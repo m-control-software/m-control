@@ -174,6 +174,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`mctl run` tells the shell how the run ended.** It exited `0` even after an
+  `error` event, a crash or a timeout, so scripts and macros could not see a
+  failure. Now: `0` success, `1` after an `error` event (or when mctl could not
+  start the run), `2` when the tool crashed or a guardrail stopped it.
+  **Migration:** nothing for tools, manifests or config. A script that calls
+  `mctl run` and stops on a non-zero exit (`set -e`, `&&`, `$LASTEXITCODE`)
+  now stops on failures it used to miss.
+
+- **A tool that exits non-zero without an `error` event is reported** as
+  `TOOL_CRASH`, and so is one killed by a signal. An uncaught exception in a
+  node or python tool ends with exit `1` and no event, which used to look like
+  a quiet success.
+
 - **Discovery stops at a tool's directory.** A directory holding
   `manifest.json` is a tool; discovery no longer scans below it, so a tool can
   ship files named `manifest.json` (chrome-bridge's extension) without `mctl`

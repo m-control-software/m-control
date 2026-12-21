@@ -168,6 +168,45 @@ describe('ProcessRunner (integration, node runtime)', () => {
     expect((error!.payload as { code: string }).code).toBe('TOOL_CRASH');
   });
 
+  it('reports a non-zero exit without an error event as a crash', async () => {
+    // What an uncaught exception looks like from outside: exit 1, no event.
+    const tool = makeTool('echo-tool', `process.exit(1);`);
+
+    const events = await collect(new ProcessRunner().run(tool, context, {}));
+    expect(events).toHaveLength(1);
+    const payload = events[0].payload as { code: string; message: string };
+    expect(payload.code).toBe('TOOL_CRASH');
+    expect(payload.message).toContain('code 1');
+  });
+
+  it('adds nothing when the tool reported its own expected failure', async () => {
+    const tool = makeTool(
+      'echo-tool',
+      `process.stdout.write(JSON.stringify({ type: 'error', ts: 'now', toolId: 'echo-tool', payload: { message: 'no', code: 'NOPE', recoverable: true } }) + '\\n');
+       process.exitCode = 1;`
+    );
+
+    const events = await collect(new ProcessRunner().run(tool, context, {}));
+    expect(events.map((e) => (e.payload as { code: string }).code)).toEqual([
+      'NOPE',
+    ]);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'reports a tool killed by a signal as a crash',
+    async () => {
+      const tool = makeTool(
+        'echo-tool',
+        `process.kill(process.pid, 'SIGKILL'); setTimeout(() => {}, 5000);`
+      );
+
+      const events = await collect(new ProcessRunner().run(tool, context, {}));
+      const payload = events[0].payload as { code: string; message: string };
+      expect(payload.code).toBe('TOOL_CRASH');
+      expect(payload.message).toContain('SIGKILL');
+    }
+  );
+
   it('enforces the timeout guardrail', async () => {
     const tool = makeTool(
       'echo-tool',
