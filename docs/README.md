@@ -9,6 +9,10 @@ Where to find what, and how the documentation is kept honest.
 2. [ai/PROJECT-CONTEXT.md](ai/PROJECT-CONTEXT.md): where the project stands, what's next, open decisions
 3. [architecture/constraints.md](architecture/constraints.md): the hard rules, and which of them are enforced where
 
+**Planning or picking up work?**
+1. [ROADMAP.md](ROADMAP.md): the control-center plan: phases, target architecture, open decisions
+2. [../BACKLOG.md](../BACKLOG.md): every work item and its status
+
 **New to the project?**
 1. [VISION.md](VISION.md): what m-control is for and where it's going
 2. [architecture/OVERVIEW.md](architecture/OVERVIEW.md): how it's put together

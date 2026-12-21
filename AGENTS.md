@@ -217,6 +217,9 @@ is missing from this list.
 
 ## Decisions and docs
 
+- What to work on next, and the status of every item: `BACKLOG.md` (the only
+  place status is kept). Phases, target architecture and open decisions:
+  `docs/ROADMAP.md`.
 - Architectural decisions get an ADR in `docs/adr/`: `yarn new:adr` (the
   `write-adr` skill). ADR-0009 and ADR-0010 are **Proposed**: read their Open
   Questions before structural work (repo layout, manifest `kind`/`visibility`).

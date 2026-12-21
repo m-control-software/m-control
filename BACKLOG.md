@@ -1,0 +1,914 @@
+# Backlog
+
+Every piece of planned work, its order and its status. **Status lives here
+and nowhere else.** Phases, target architecture and open decisions (D-xx) are
+in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Conventions
+
+- **Entry format**
+
+  ```
+  ### B-NNN · Imperative title
+  `status` · size · deps: B-xxx, D-xx
+  What and why, in one to three lines.
+  Done when: observable acceptance criteria.
+  ```
+
+- **Status:** `todo`, `doing`, `blocked` (say on what), `done`, `dropped`
+  (say why), `idea` (not accepted yet; ideas live at the bottom).
+- **Size:** `S` is about one agent session, `M` is two or three, `L` must be
+  split before it starts.
+- **Order:** work phase by phase, top to bottom within a phase, unless `deps`
+  say otherwise. A phase ends with its exit item.
+- **Specs:** an item that changes behaviour gets an OpenSpec change named
+  `b-NNN-<slug>` (once B-013 is done). Refactors, docs and dependency bumps
+  don't need one.
+- **IDs never change.** New items take the next free number in their phase
+  range, or `I-NN` for ideas. Don't renumber.
+
+---
+
+## Phase 0 · Groundwork
+
+Make the repo safe to change, coherent, and ready for agent-driven work. The
+only behaviour changes are repairs of faults the baseline found.
+
+**What blocks Phase 1 code:** B-001 to B-008, B-013, B-024, B-025 and B-026.
+The other items can finish in parallel, but before Phase 1 closes. The design
+work in B-101 has no dependencies and can start right away.
+
+#### Safety net and repairs
+
+### B-001 · Tag the current main as v0.1.0
+`todo` · S · deps: —
+ADR-0012 says known-good states are release tags, but there are none. This
+tag is the reference point every later regression compares against.
+Done when: `v0.1.0` exists on the current `main` commit via `yarn release`;
+CHANGELOG has the section.
+
+### B-002 · Add a Windows CI job
+`todo` · S · deps: —
+The stream-deck, logi-options and chrome-bridge tests skip on Ubuntu, so CI
+never runs them (about 35 tests). The repo is public, so Windows runners are
+free.
+Done when: a `windows-latest` job runs `yarn verify` on pull requests and on
+pushes to `main`; the previously skipped Windows tests run and pass there.
+B-019 adds path filtering later.
+
+### B-003 · Capture regression baselines on both machines
+`doing` · S · deps: —
+Before any toolchain change, record what the tools produce on the home and
+work machines: `doctor`, `check=true` dry runs for stream-deck and
+logi-options (including client-local packs), chrome-bridge registration,
+agent hooks and their paths, and agent-status provider health. This runs
+locally from a prompt. The output stays on each machine and never enters a
+repo.
+Work machine: captured 2026-12-21, no drift in the device profiles. It found
+four existing faults: B-022, B-023, B-024 and B-028. Home machine: pending.
+Done when: a `baseline` report exists on both machines. Every later Phase 0
+item that touches the toolchain ends with a `compare` run showing no
+regressions.
+
+### B-024 · Probe what each agent exposes on the work machine
+`todo` · S · deps: —
+Phase 2 depends on facts about the real machine. Run a local, read-only
+prompt that records:
+- whether managed settings block user hooks, HTTP hooks, agent view or Remote
+  Control (Claude: `allowManagedHooksOnly`, `allowedHttpHookUrls`,
+  `disableAllHooks`, `disableAgentView`; Copilot: policy hooks);
+- whether `claude agents --json` works on Windows, lists sessions from
+  terminals and IDEs, and how long one call takes;
+- why the Claude hook registry has never been written. The hook's own
+  8-second timer is ruled out: it cannot fire while the hook's synchronous
+  lookups run, and a simulation with 4.5-second lookups still wrote the
+  registry. The likely remaining causes are that the hooks never run, or that
+  something outside kills them;
+- which Copilot and Cursor CLI, IDE and session files exist.
+Done when: each question has a recorded answer, and the integration matrix in
+ROADMAP §3 is corrected to match.
+
+### B-022 · Make `mctl run` exit non-zero when the tool fails
+`todo` · S · deps: B-001
+`mctl run` exits 0 even after an `error` event or a runner timeout, so no
+script, macro or workflow can tell success from failure. `constraints.md`
+already forbids "error, then exit 0" for tools; the CLI breaks its own rule.
+Exit 1 after an `error` event, 2 after a guardrail stop or a crash. This
+changes the CLI surface: use the `change-contract` skill, and check the
+chrome-bridge host, which reports mctl's exit code. `apps/mctl` has no tests
+today; this item adds the first ones.
+Done when: tests cover success, expected failure, crash and timeout; the
+CHANGELOG notes the change; the B-003 `compare` is clean.
+
+### B-023 · Stop the cursor-ide provider from hanging agent-status
+`todo` · S · deps: B-001
+On a machine with a 10.6 GB Cursor global store, `agent-status` times out and
+returns nothing for *any* agent. Cause: `key LIKE 'composerData:%'` cannot use
+the index (SQLite's `LIKE` is case-insensitive), so it scans the whole
+database, and the synchronous read blocks every other provider. A key range
+(`key >= 'composerData:' AND key < 'composerData;'`) uses the index: on a 1 GB
+test database, 66 ms became 2 ms. If the database is busy, the current
+fallback copies the whole file to the temp folder, which must not happen at
+this size.
+Done when: the range query is in place; the read runs in a child process with
+its own time limit; a database above a size limit is never copied; a provider
+that fails or times out is reported as failed while the others still return.
+
+### B-027 · Make `stream-deck check=true` able to show a difference
+`todo` · S · deps: B-001
+Check mode builds the profile in a temp folder, reports counts and deletes
+it. A changed key, icon or path with the same counts looks identical, so the
+regression check for Stream Deck is weaker than the one for Logi Options+.
+Report a content hash per page and for the whole build. Compare builds with
+builds: the Stream Deck app rewrites the installed profile by itself.
+Done when: two builds of the same specs give the same hash, one changed key
+changes it, and the baseline records it. Do this before B-005 and B-007.
+
+### B-028 · Stop the Snipping Tool key from going stale
+`todo` · S · deps: —
+The generated key embeds a versioned `WindowsApps` path, so it breaks after
+each Store update. Prefer the version-free app execution alias, which the
+shared spec already lists as a fallback, for Store apps that have one.
+Done when: the generated key has no version number in its path and still works
+after a Store update.
+
+#### Toolchain
+
+### B-004 · Merge the three Dependabot updates
+`todo` · S · deps: B-001
+These are lockfile-only bumps: cross-spawn 7.1.2, fast-uri 3.1.9, vite 8.4.4.
+Merge them before B-007 replaces the lockfile.
+Done when: all three are merged with `verify` green, or closed with a reason.
+
+### B-005 · Move from Node 22 to Node 24 LTS
+`todo` · S · deps: B-004, B-027, D-02
+Node 22 reaches end of life in 2027-04. The work machine already runs Node 24
+(supported until 2028-04), and its system Node is shared with client work, so
+the project must not force an upgrade there. Update `.nvmrc`, `engines`
+(`>=24`; today it says `>=20`, although `node:sqlite` needs ≥22.5), CI, the
+Copilot setup steps and the docs. Node 26 follows when a machine needs it.
+Done when: `verify` is green on Node 24 on both CI jobs, and the B-003
+`compare` is clean on both machines.
+
+### B-006 · Move to ESLint 10 flat config and TypeScript 6.0
+`todo` · S · deps: B-004
+ESLint 8 is past end of life and ESLint 9 is already the maintenance line, so
+go straight to 10. TypeScript goes from 5.9 to 6.0 and is **pinned below
+6.1**: as of 2026-12, typescript-eslint and Angular 22 do not support 6.1 or
+7.x. Record that pin so a dependency bot does not break it.
+Done when: `eslint.config.mjs` replaces `.eslintrc.json`/`.eslintignore`, the
+rules are unchanged, and `verify` is green.
+
+### B-007 · Switch from Yarn 1 to pnpm
+`todo` · M · deps: B-004, B-005, B-027, D-03
+Get strict dependencies (no phantom imports), workspace filters, blocked
+install scripts and a minimum release age for new versions, before the hub
+and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
+`release.mjs`, `install.ps1`/`install.sh`, CI, the Copilot setup steps, the
+docs and the skills that name `yarn`.
+Done when: `pnpm verify` is green on both CI jobs; a fresh install with
+`install.ps1` works on Windows; the installed `mctl`/`mm` launchers, the
+chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
+both machines); no `yarn` references remain outside history.
+
+### B-026 · Inject diagnostics into the runner instead of writing to stderr
+`todo` · S · deps: B-001
+`ProcessRunner` writes warnings and tool stderr directly to `process.stderr`.
+Inside a server those lines need a session and a log level. Accept an
+optional diagnostics callback; the default stays as it is, so the CLI does
+not change.
+Done when: the hub can capture the diagnostics per run, and the CLI output is
+identical.
+
+### B-025 · Separate the installed copy from the development checkout
+`todo` · M · deps: B-007, D-12
+Today the installed `mctl.js` runs tools straight from the checkout, and the
+Claude hooks and the chrome-bridge host point into it. Switching a branch, or
+an agent editing a file, therefore changes the live tools. A resident hub
+makes this worse. Install a versioned copy (`~/.m-control/app/<version>/`
+with a `current` pointer) holding the CLI, tools, hub and dashboard; point
+hooks and chrome-bridge at stable launchers; keep the previous version for
+rollback. A development instance uses its own state directory and port.
+Done when: checking out another branch changes nothing in the installed
+tools; `install` and `rollback` work on Windows; the B-003 `compare` is clean.
+
+#### Direction and docs
+
+### B-008 · ADR-0015: control center architecture
+`todo` · M · deps: —
+Record the hub, dashboard and CLI split in this monorepo, the principles in
+ROADMAP §2, the target layout and dependency rules, and the seams that make
+remote devices possible later (ROADMAP §3, "Ready for trusted devices"). It
+supersedes ADR-0009's "heavyweight apps in their own repos" and the parts of
+ADR-0010 the hub makes unnecessary.
+Done when: ADR-0015 is Accepted; ADR-0009 and ADR-0010 link to it.
+
+### B-009 · Rewrite VISION.md for a personal, portable control center
+`todo` · S · deps: B-008
+Replace the SaaS phases (pricing, MRR, marketplace) with the goal in ROADMAP
+§1. Move "what's next" out of `docs/ai/PROJECT-CONTEXT.md` into this
+backlog: the AZDO PR review becomes part of B-501/B-503; the K8s inspector
+becomes I-15; the service abstractions, licensing, cloud backend and
+marketplace are dropped as not needed for a personal tool.
+Done when: VISION and PROJECT-CONTEXT agree with ROADMAP, and PROJECT-CONTEXT
+points to this file instead of GitHub Projects.
+
+### B-010 · Resolve ADR-0009's open questions
+`todo` · S · deps: B-008
+Accept the three-bucket split (public generic, private personal, client
+local). Answer the secrets question: plaintext config stays for now, the hub
+never copies or syncs it, and SOPS/age stays an option. Record the org and
+visibility answers already made.
+Done when: ADR-0009 is Accepted, or Accepted-with-supersessions.
+
+### B-011 · Resolve ADR-0010's open questions
+`todo` · S · deps: B-008
+Decide what survives now that the hub is a first-class app (`kind: app`
+likely dropped; `visibility`, `requires.bin` and `mctl apply` kept or
+deferred).
+Done when: ADR-0010 is Accepted, partly Superseded, or Rejected, with reasons.
+
+### B-012 · Slim AGENTS.md and add nested agent guides
+`todo` · M · deps: B-008
+Keep the root guide to what every session needs. Move package-specific rules
+into `packages/core/AGENTS.md`, `apps/mctl/AGENTS.md` and, later, one per new
+package. Update `docs/architecture/OVERVIEW.md` with the target state, linking
+to ROADMAP rather than restating it.
+Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
+`docs.test` passes.
+
+### B-020 · Align m-control-personal with the new direction
+`todo` · S · deps: B-008
+Document that dashboard providers and widget configurations follow the same
+three buckets as packs (a future `providers/` directory for personal ones,
+client ones in client directories). No code.
+Done when: its `CLAUDE.md` and README reflect the buckets for providers.
+
+#### Specs, tests and gates
+
+### B-013 · Set up OpenSpec with baseline specs
+`todo` · M · deps: B-007, D-13
+`openspec init --scope project`: the default installs its skills for *every*
+project on the machine, which would leak into client work. Turn telemetry
+off. Take the project context from `AGENTS.md`. Write baseline specs for
+existing behaviour: Tool Protocol v1, manifest v1, config v1, discovery, CLI
+surface. Every later change is then a delta against real behaviour.
+Done when: `openspec/specs/` holds those five capabilities; nothing was
+written outside the repo; `openspec validate --all --strict` passes and runs
+in `verify`.
+
+### B-014 · Write the `next-item` skill for this backlog
+`todo` · S · deps: B-013
+The skill picks the first `todo` item of the current phase whose deps are
+done, marks it `doing`, opens an OpenSpec change if it changes behaviour, and
+marks it `done` with the commit when finished. Add a `docs.test` check for
+the entry format (status and size present, IDs unique).
+Done when: the skill is listed in `AGENTS.md`, and the format check is in
+`verify`.
+
+### B-015 · Wire OpenSpec into the existing skills and docs
+`todo` · S · deps: B-013
+Rule: a behaviour change requires an OpenSpec change; ADRs record why;
+architecture docs link to specs instead of restating them. Update
+`add-tool`, `change-contract` and `write-adr`. Borrow two habits from
+obra/superpowers: test-first when applying a change, and a two-stage review
+(spec compliance, then quality) for M and L items.
+Done when: the skills reference the OpenSpec steps and one real change has
+gone through propose, apply and archive.
+
+### B-016 · Set the test pyramid conventions
+`todo` · S · deps: B-007
+Use Vitest projects (`unit`, `integration`), file naming (`*.test.ts`,
+`*.int.test.ts`), an `e2e/` location for Playwright (used from Phase 1), and
+golden-fixture folders. Document the convention in one place.
+Done when: `verify` runs unit and integration as separate, timed steps, and
+the existing tests are classified.
+
+### B-017 · Enforce module boundaries with dependency-cruiser
+`todo` · S · deps: B-007
+Encode the ROADMAP §3 dependency table for what exists today (`core`, `mctl`,
+`tools`, test-support), ready for the new packages.
+Done when: a `boundaries` step in `verify` takes a few seconds, and a
+deliberate violation fails it with a message saying which rule broke and why.
+
+### B-018 · Add StrykerJS mutation testing for packages/core
+`todo` · M · deps: B-016
+Use the Vitest runner in incremental mode. The break threshold is the first
+measured score minus 5 points, and it only ratchets up. On PRs, mutate only
+changed TypeScript packages; run a full pass weekly.
+Done when: `pnpm mutation` works locally, the PR job stays within the budget
+in ROADMAP §7.5, and the weekly workflow publishes the report as an artifact.
+
+### B-019 · Set the CI budget and nightly/weekly workflows
+`todo` · S · deps: B-002, B-018
+`verify` prints per-step timings. PR target: at most 10 minutes on Ubuntu.
+The Windows job is path-filtered on PRs and runs in full nightly. Add a
+recurring gate review: a gate that caught nothing in a quarter and costs more
+than a minute is removed or moved to nightly. `AGENTS.md` states that a new
+gate must give its cost and the failure it prevents.
+Done when: the workflows exist, timings show in the CI logs, and the first
+gate review date is set.
+
+### B-021 · Close Phase 0 and tag v0.2.0
+`todo` · S · deps: every other Phase 0 item
+Done when: `verify` is green on Ubuntu and Windows; the B-003 `compare` is
+clean on both machines (device profiles, client packs, chrome-bridge, hooks);
+the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.2.0` is tagged.
+
+---
+
+## Phase 1 · Design language and walking skeleton
+
+### B-101 · Design brief and mockups, reviewed before building
+`todo` · M · deps: —
+Moodboard and mockups for: the Xeneon strip (2560×720, status first, with
+"ambient" and "alert" modes), desktop 16:9, ultrawide 21:9; light and dark;
+the agent tile in every status; the "Needs me" lane; a critical alert
+takeover; the chat layout (for Phase 3). Plan for Windows display scaling:
+2560×720 at 125–150% is a much smaller CSS viewport. Judge the mockups on
+the Xeneon itself, so connect it before the review. Starts in parallel with
+Phase 0.
+Done when: the owner approves one direction; it is recorded with images
+under `docs/design/`.
+
+### B-102 · Design tokens, themes and status semantics
+`todo` · M · deps: B-101
+Colour, type, spacing, radius, elevation, motion and density tokens as CSS
+variables; light and dark themes; status shown by colour **plus** icon
+**plus** motion (colour-blind safe); touch targets of at least 44 CSS px;
+reduced-motion support.
+Done when: the tokens are the only source of these values (a lint or check
+forbids raw colours in components), and both themes pass contrast checks.
+
+### B-103 · Spike and decide the frontend stack (ADR)
+`todo` · M · deps: B-101, D-05
+Build the agent tile, the strip layout and touch drag-to-reorder in the
+recommended stack (Angular with signals, zoneless, CDK drag-drop and headless
+primitives); compare with React + shadcn/ui on the same slice if in doubt.
+Done when: the ADR is Accepted, and the spike code is kept or deleted
+deliberately.
+
+### B-104 · Hub skeleton and the contracts package
+`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, D-06, D-09, D-12
+`packages/contracts` (zod, generated TS types and JSON Schema) and
+`apps/hub`: `mctl hub start|stop|status`; loopback bind, token, `Origin` and
+`Host` checks; health endpoint; WebSocket event stream; structured logs;
+`node:sqlite` store behind repositories; generated OpenAPI. It includes the
+seams of ROADMAP §3, "Ready for trusted devices": every request has a device
+identity and scopes, every route declares its scope, the event stream resumes
+from a cursor, sessions carry a sensitivity level, and every entity carries
+`hubId`.
+Done when: the hub starts and stops cleanly on Windows and Linux; requests
+without a valid device credential, without the needed scope or from a foreign
+origin are rejected (with tests); a test fails for a route that declares no
+scope; the API schema is generated from contracts.
+
+### B-105 · Dashboard shell with layout modes
+`todo` · M · deps: B-102, B-103, B-104
+Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
+mobile reserved), navigation, theme switch (system, light, dark), a
+kitchen-sink route showing every component in every state, and a PWA
+manifest.
+Done when: the shell renders correctly at all three viewports and both
+themes, and reconnects to the hub on its own.
+
+### B-106 · Demo mode and golden fixtures
+`todo` · M · deps: B-104
+`mctl hub start --demo` generates deterministic synthetic sessions, attention
+items and providers. A fixtures folder holds recorded, scrubbed hook payloads
+and protocol transcripts, with a recorder script. The UI and the drivers can
+then be built and tested without real agents.
+Done when: e2e and integration tests run entirely on demo mode and fixtures.
+
+### B-107 · Playwright e2e harness and `ui:shot`
+`todo` · S · deps: B-105, B-106
+A smoke e2e set at the three viewports with touch emulation, plus a
+`ui:shot` script that writes screenshots in both themes for agents to look
+at. Screenshot baselines are Linux only.
+Done when: the PR smoke set stays within budget; `ui:shot` works locally and
+in CI.
+
+### B-108 · Xeneon kiosk window and autostart on Windows
+`todo` · S · deps: B-105
+A kiosk browser window placed on the Xeneon, which Windows treats as an
+ordinary touch monitor, so iCUE is not required. Map touch to the right
+screen. Start the hub at logon without a console window or admin rights.
+Done when: after a reboot, the dashboard comes up on the Xeneon with no
+manual step.
+
+### B-109 · First real slice: Claude sessions as tiles
+`todo` · S · deps: B-024, B-105, B-108
+Poll `claude agents --json` and show read-only tiles with live status. The
+`agent-status` registry is not a usable source yet (B-024).
+Done when: starting and stopping `claude` in a terminal shows up on the
+Xeneon within a few seconds. B-203 brings this down with hooks.
+
+### B-110 · Close Phase 1 and tag v0.3.0
+`todo` · S · deps: B-101 to B-109
+Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
+machine.
+
+---
+
+## Phase 2 · Agent observability and attention (the core problem)
+
+### B-201 · Agents package, session model and status machine
+`todo` · M · deps: B-104, B-013, B-016 to B-018
+`packages/agents`; the `AgentSession` spec; a status machine with source and
+`verified`; liveness by PID and lock files; stale detection. No status is
+ever guessed silently. Each source runs isolated, with its own time limit, so
+one that hangs cannot blind the others (the lesson of B-023).
+Done when: specified in OpenSpec, unit-tested, and mutation threshold met.
+
+### B-202 · Hook ingest and `mctl hub hooks install`
+`todo` · M · deps: B-201
+An ingest endpoint for hook events (direct `type: http` where the agent
+supports it, a tiny shim otherwise; Claude's `SessionStart` accepts only
+command hooks). A hook never looks up processes: starting PowerShell took
+3.5–5.4 s on the work machine. It sends what it knows, gives up fast when the
+hub is down, and never fails the agent. `install|remove|status` per agent and
+per profile, with a backup of every settings file it touches. It migrates the
+existing `agent-status` Claude hooks off their checkout path. Payloads must
+identify the harness, because Grok Build also reads Claude's and Cursor's
+hook files.
+Done when: install, remove and status are idempotent; hooks from other tools
+in the same files are left untouched; the old hooks are replaced; the shim
+adds under 200 ms on the work machine; harness is identified correctly in tests.
+
+### B-203 · Claude Code observer
+`todo` · M · deps: B-202
+Base source: `claude agents --json`, the documented list of live sessions,
+interactive ones included, with `pid`, `status` (`busy`, `waiting`, `idle`)
+and `waitingFor`. It needs no hooks, so it still works where policy blocks
+them. Hooks make changes instant and add detail: `SessionStart`,
+`UserPromptSubmit`, `PermissionRequest`, `Notification`, `Stop`,
+`StopFailure`, `Interrupt`, `SessionEnd`. Preview from the transcript tail.
+Done when: golden-fixture tests cover each transition, and it matches reality
+on the real machine.
+
+### B-204 · GitHub Copilot observer
+`todo` · M · deps: B-202
+Copilot CLI through hooks (its `notification` event covers permission prompts
+and idle) plus session state and in-use locks (which can be stale). HTTP hooks
+to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`; otherwise use the shim.
+Add our own file under `~/.copilot/hooks/`; never edit someone else's. Investigate what the VS Code agent mode exposes and record it.
+Done when: CLI sessions show the correct status; the VS Code findings are in
+the spec, as supported or as a known gap.
+
+### B-205 · Grok Build (formerly Cursor) observer
+`todo` · M · deps: B-202
+CLI sessions (hooks, sessions directory) and IDE agents (local state). Support
+both generations: machines still run Cursor under its old name (`agent`,
+`cursor-agent`, `~/.cursor`) next to the renamed `grok` CLI and `~/.grok`.
+Detect what is installed instead of assuming. Replace `agent-status`'s
+`cursor` and `cursor-ide` providers; read the IDE database only as B-023 does.
+Done when: CLI and IDE sessions show up; a broken IDE-state read shows as a
+failed source, not as zero sessions.
+
+### B-206 · Codex observer
+`todo` · S · deps: B-202
+Sessions through hooks (verify) or rollout logs, or through `codex app-server`
+`thread/list`, whichever is more reliable.
+Done when: CLI sessions show the correct status.
+
+### B-207 · Cloud agent observers
+`todo` · M · deps: B-201
+Grok Build Cloud Agents API and GitHub agent-tasks API, polled within rate
+limits, with deep links. Reuse `agent-status`'s cloud code.
+Done when: cloud sessions appear alongside local ones with a `cloud` badge
+and open in their web UI.
+
+### B-208 · Profiles and accounts per agent
+`todo` · S · deps: B-201
+Several config homes per agent (for example a private and a work Claude
+profile), labelled, each with its own hooks and status.
+Done when: two profiles of one agent show as separate, labelled sessions.
+
+### B-209 · Attention engine and the "Needs me" lane
+`todo` · M · deps: B-203
+An `AttentionItem` spec; severity and ordering rules; dedupe; acknowledge and
+snooze; "Needs me" as a lane and as a filter on the agents view (waiting for
+input, waiting for permission, finished, failed).
+Done when: every agent status that needs the user produces exactly one item,
+and acting on it clears the item.
+
+### B-210 · Notifications and escalation
+`todo` · M · deps: B-209, D-11
+In the dashboard: glow and pulse. Normal toasts through the PWA Notification
+API. For critical items, a persistent native toast that does not auto-dismiss
+**plus** a full-strip takeover on the Xeneon until acknowledged. Optional
+sound. Repeat if unacknowledged. Quiet hours and a focus mode. These channels
+are shared later by reminders (B-405).
+Done when: each severity reaches the right channels on the real machine, and
+nothing critical can disappear without an acknowledgement.
+
+### B-211 · Read-only session detail and deep links
+`todo` · M · deps: B-203
+A timeline of messages and tool calls, files touched, branch and diff stat.
+Links to open the terminal window, the IDE, the Remote Control URL or the
+cloud page. Transcripts are read on demand, never stored by the hub.
+Done when: opening any observed session shows what it is doing in at most two
+taps.
+
+### B-212 · Agent tiles: grouping, ordering and touch gestures
+`todo` · M · deps: B-209
+Tiles grouped by project, attention first, pinning. Gestures: tap opens,
+long-press opens a menu, swipe snoozes (if the design keeps it). Keyboard
+equivalents for every gesture.
+Done when: usable by touch alone on the Xeneon, and by keyboard alone on the
+desktop.
+
+### B-213 · Move agent-status onto the hub
+`todo` · S · deps: B-203 to B-207
+`mctl agents` reads from the hub when it runs and falls back to local
+scanning otherwise; the `agent-status` tool is deprecated for one release,
+then removed.
+Done when: CLI output matches the dashboard; the deprecation is noted in
+CHANGELOG.
+
+### B-214 · Remote approve for Claude sessions (stretch)
+`todo` · M · deps: B-203, B-211
+Needs user hooks to be allowed on the machine (B-024). A blocking
+`PermissionRequest` hook waits a configurable time for a decision
+from the dashboard, then falls back to the terminal prompt. Every decision
+goes into the audit log.
+Done when: a permission prompt from a terminal session can be approved or
+denied on the Xeneon, and a timeout leaves the terminal prompt intact.
+
+### B-215 · Close Phase 2 and tag v0.4.0
+`todo` · S · deps: B-201 to B-213
+Done when: a week of daily use without cycling windows to find a waiting
+agent (owner's call).
+
+---
+
+## Phase 3 · Managed sessions: native chat
+
+### B-301 · Spike and decide the driver strategy (ADR)
+`todo` · M · deps: B-215, D-07
+Run ACP against Copilot, Grok Build, and Claude/Codex through their adapters;
+measure gaps (images, interrupt, approvals, resume, model and mode) against
+the native SDKs. Also measure the universal fallback: the agent's own CLI in a
+terminal the hub owns (I-08), including `claude attach` for Claude background
+sessions. It works the same for every agent and avoids D-08, at the price of
+a terminal instead of a native chat. Note that the Claude ACP adapter is built
+on the Agent SDK, so ACP does not avoid D-08.
+Done when: the ADR names a driver per agent, with the measured reasons.
+
+### B-302 · Driver interface, capability flags and the ACP driver
+`todo` · M · deps: B-301
+`spawn`, `send`, `interrupt`, `approve`, `attach`, `resume`, plus capability
+flags the UI reads; an ACP client driver; one writer per session enforced.
+Done when: an agent running over ACP can be driven end to end against
+fixtures and against the real agent.
+
+### B-303 · Claude managed driver
+`todo` · M · deps: B-302, D-08
+Done when: D-08 is settled and recorded, and a Claude session can be
+started, chatted with, interrupted and approved from the dashboard.
+
+### B-304 · Copilot managed driver
+`todo` · M · deps: B-302
+The SDK moved: `@github/copilot-sdk` is deprecated in favour of
+`@microsoft/copilot-sdk` 2.x.
+Done when: the same as B-303, for Copilot.
+
+### B-305 · Codex managed driver
+`todo` · M · deps: B-302
+Done when: the same as B-303, for Codex.
+
+### B-306 · Grok Build managed driver
+`todo` · M · deps: B-302
+Done when: the same as B-303, for Grok Build.
+
+### B-307 · Chat UI
+`todo` · L, split before starting · deps: B-302, B-101
+Streaming messages; tool-call cards; markdown and code; a diff viewer;
+attachments (file picker, drag and drop, pasted screenshots, links);
+stop/interrupt; inline approvals; model and mode picker; resume. Composer
+history and drafts.
+Done when: the B-303 scenario works fully by touch on the Xeneon and by
+keyboard on the desktop.
+
+### B-308 · New-session flow
+`todo` · M · deps: B-307
+Choose agent, profile, repository or directory, optionally a fresh git
+worktree (parallel agents without conflicts), a starting skill or prompt
+template, and a model.
+Done when: a session is two taps away from the agents view.
+
+### B-309 · Remote approve for Copilot, Grok Build and Codex where hooks allow
+`todo` · M · deps: B-214, B-204 to B-206
+Copilot's `permissionRequest` hook fires before its own rules run, for calls
+it would have allowed anyway, so a hook that always waits would slow every
+tool call.
+Done when: each supported agent's terminal prompts can be answered from the
+dashboard, with the same timeout fallback as B-214; unsupported ones are
+listed in the spec.
+
+### B-310 · Skills and commands catalog panel
+`todo` · M · deps: B-307
+Project and global skills and commands for each agent (Claude, Copilot,
+Grok Build, Codex) in a side panel. Clicking one inserts it into the composer
+or starts a new session with it.
+Done when: the catalog matches each agent's own listing for a given directory.
+
+### B-311 · Continue an ended external session here
+`todo` · S · deps: B-302
+Once the external process has ended, "continue here" resumes the session as
+managed. While it still runs, it stays read-only (one writer).
+Done when: covered by tests for both cases.
+
+### B-312 · Audit log of actions on agents
+`todo` · S · deps: B-302
+Every prompt sent, approval and interrupt from the dashboard is recorded with
+time, session and decision.
+Done when: the audit log is viewable in the dashboard and exportable.
+
+### B-313 · Close Phase 3 and tag v0.5.0
+`todo` · S · deps: B-301 to B-312
+Done when: the Phase 3 exit criterion in ROADMAP §4 holds.
+
+---
+
+## Phase 4 · Extension platform: capabilities, providers, widgets
+
+### B-401 · Capability, provider and widget model (ADR and specs)
+`todo` · M · deps: B-215, D-10
+Additive manifest field `provides: [{ capability, version, ops }]`; the
+`{ op, args }` request shape over Tool Protocol v1; result validation against
+the capability schema; caching; refresh by polling or file watch; providers
+emitting attention items; freshness and failure shown on every widget.
+Done when: the ADR is Accepted and the specs are archived.
+
+### B-402 · Provider kit: schemas, conformance and scaffolder
+`todo` · M · deps: B-401
+JSON Schema per capability, exported from contracts. `mctl provider test <id>`
+runs the capability's conformance kit. `new:provider --capability=…` for
+node, python and powershell.
+Done when: a scaffolded provider passes its kit with no edits beyond sample
+data.
+
+### B-403 · Widget host
+`todo` · M · deps: B-401, B-105
+A tile grid; per-layout arrangement with drag and drop on touch; widget
+instances bound to one or more providers, with merged results; `markDone` and
+similar actions routed to the owning provider and hidden when it is
+read-only.
+Done when: the arrangement survives restarts, per layout mode.
+
+### B-404 · The `wire-provider` skill: describe it, an agent builds it
+`todo` · M · deps: B-402
+Works from any agent that loads repo skills; it does not need managed
+sessions. Describe the data you want ("my todos from Microsoft Graph plus a markdown
+file in my vault"); the agent builds the provider in the right
+bucket (generic, personal or client), runs the conformance kit, registers it
+in config, and shows a preview to accept. Guardrails: no secrets in code;
+bucket rules enforced.
+Done when: one real provider has been built this way end to end.
+
+### B-405 · `todo@1`: local todos and loud reminders
+`todo` · M · deps: B-402, B-210
+A built-in local provider (title, due date, remind-at, done, snooze); the hub
+scheduler fires reminders through B-210's channels; `mm todo add …` for
+quick capture from a terminal, a Stream Deck key or an Actions Ring item.
+Done when: a reminder cannot be missed (persistent until acknowledged), and
+quick capture works from the CLI.
+
+### B-406 · `checklist@1`: the Today widget (opt-in)
+`todo` · M · deps: B-402
+A generic checklist widget, separate from todos. The contract carries stable
+item ids, groups in a fixed order (meetings, act today, reviews, know, still
+open), links, due times and a footer naming sources that failed. Marking done
+toggles the checkbox in the source file: re-read first, write atomically,
+touch nothing else, and leave the file alone if it changed meanwhile. A
+`refresh` operation may start the agent run that produces the list. The
+example provider reads a markdown checklist file. Work-specific adapters (a daily-plan skill's output
+and its "mark done" path) are built on the work machine, in the client's own
+directory, through B-404 or a prompt, and never committed here.
+Done when: the widget works with the example provider, and a work adapter
+exists locally on the work machine.
+
+### B-407 · Personal tools section behind a feature flag
+`todo` · M · deps: B-403
+Run tool actions from the dashboard with typed inputs (an additive manifest
+`inputs` schema) and live progress from protocol events. First: yt-download.
+Done when: hidden unless enabled, and a download can be started and tracked
+from the dashboard.
+
+### B-408 · First personal provider in m-control-personal
+`todo` · S · deps: B-402, B-020
+For example, todos from an Obsidian markdown file.
+Done when: it lives in m-control-personal, passes its kit, and feeds
+`todo@1`.
+
+### B-409 · Close Phase 4 and tag v0.6.0
+`todo` · S · deps: B-401 to B-408
+Done when: the Phase 4 exit criterion in ROADMAP §4 holds.
+
+---
+
+## Phase 5 · Work sections
+
+### B-501 · `pull-requests@1` with a GitHub provider
+`todo` · M · deps: B-409
+Mine; review requested from me (personal and team, with noise rules for
+shared repositories); unanswered asks addressed to me. Reuses agent-status's
+GitHub code. An Azure DevOps provider follows the same contract.
+Done when: both lists match what GitHub shows, and each item states why it is
+there.
+
+### B-502 · `work-items@1` with Azure DevOps and Jira providers
+`todo` · M · deps: B-409
+Work items assigned to me that changed, are blocked, or are due soon. Client
+configuration stays local.
+Done when: the lists are correct on the work machine.
+
+### B-503 · One-tap agent actions on PRs and work items
+`todo` · M · deps: B-501, B-308
+Review a PR, address review comments, test a branch: each starts a managed
+session with the matching skill and context.
+Done when: each action starts a working session in at most two taps.
+
+### B-504 · Review requests and asks in "Needs me"
+`todo` · S · deps: B-501, B-209
+Done when: they appear with the right severity and clear when answered at the
+source.
+
+### B-505 · Close Phase 5 and tag v1.0.0
+`todo` · S · deps: B-501 to B-504
+Done when: the Phase 5 exit criterion in ROADMAP §4 holds.
+
+---
+
+## Phase 6 · Comfort layer
+
+Accepted extras. None of them blocks an earlier phase, and each can be pulled
+forward once its own dependencies are done. B-601 is the best candidate: it
+needs only Phase 2.
+
+### B-601 · Stream Deck live keys
+`todo` · M · deps: B-209; B-214 for approve
+A Stream Deck plugin: attention count, a blinking key for critical items, tap
+to open the newest one, approve and deny. Keys are placed through the existing
+deck specs, so the generator stays the only source of the profile.
+Done when: a waiting agent is visible on the deck within ~2 s, and the
+generated profile still passes its checks.
+
+### B-602 · MX Master Actions Ring actions for the hub
+`todo` · S · deps: B-214, B-405
+Approve, deny, next attention item, quick todo, placed through the logi-options
+specs. An approval always shows what is being approved before it is sent.
+Done when: each action works from the Ring and is in the audit log.
+
+### B-603 · Local voice dictation in the composer
+`todo` · M · deps: B-307
+Speech-to-text that never leaves the machine. The hub runs on a laptop without
+a large GPU, so start with a spike: measure a small local model there (CPU,
+integrated GPU or NPU) for Polish and English with code terms. Sending audio to
+the home PC's GPU would need Phase 7.
+Done when: dictating a prompt is faster than typing it on the hub's own
+machine, or the item is dropped with the measurements.
+
+### B-604 · Usage and limits meter per account
+`todo` · M · deps: B-208
+Where the agent reports it: Claude plan windows (an experimental SDK call),
+Codex rate-limit percentages, Copilot credits. Shown per profile, with "not
+available" where it is not.
+Done when: the numbers match each agent's own usage view.
+
+### B-605 · End-of-day digest of agent work
+`todo` · S · deps: B-211
+What each session did, what is still open, what needs a decision tomorrow.
+Done when: one tap produces the digest from the day's sessions.
+
+### B-606 · Command palette and global quick capture
+`todo` · S · deps: B-212, B-405
+`Ctrl+K` in the dashboard, plus a hotkey route (Stream Deck or Actions Ring)
+to capture a todo or a prompt from anywhere.
+Done when: every dashboard action is reachable from the palette.
+
+### B-607 · Prompt suggestions while typing
+`todo` · M · deps: B-307
+Suggestions in the composer from context: the session, the skills, history.
+Done when: suggestions appear without slowing typing, can be turned off, and
+their cost per day is visible.
+
+### B-608 · Close Phase 6 and tag v1.1.0
+`todo` · S · deps: B-601 to B-607, done or dropped
+Done when: the Phase 6 exit criterion in ROADMAP §4 holds.
+
+---
+
+## Phase 7 · Trusted devices: tablet, phone and other computers
+
+The hub keeps running on one machine; other devices watch it and, if allowed,
+act on it. Whoever controls the hub can run code on that machine, so security
+comes first here, not last.
+
+### B-701 · Content-free push notifications to the phone
+`todo` · S · deps: B-210, D-15
+Outbound only, through a self-hosted ntfy or similar. The message says that
+something needs attention ("1 agent is waiting"), never the repository, the
+ticket or the prompt.
+Done when: a critical item reaches the phone, and a test proves that no
+session content is in the payload.
+
+### B-702 · Threat model and remote access ADR
+`todo` · M · deps: B-215, D-14, D-15
+Cover a stolen or shared device, a compromised relay, a malicious web page, a
+leaked credential, and injected text in a session that asks for approval.
+Choose the transport: a private network or an end-to-end encrypted relay,
+always outbound from the hub.
+Done when: the ADR is Accepted, and each threat names its control and the test
+that proves it.
+
+### B-703 · Device pairing, identity and revocation
+`todo` · M · deps: B-702
+Pair by a short-lived QR code shown on the hub's own screen and confirmed
+there. Each device gets its own key pair with a non-exportable private key,
+short-lived credentials bound to it, an expiry, and a name in a device list
+where it can be revoked at once.
+Done when: a copied credential is useless on another device, and revoking a
+device cuts its open connection within seconds.
+
+### B-704 · Scopes, sensitivity and step-up for remote devices
+`todo` · M · deps: B-703
+A new device can only see status. Reading content, approving, and controlling
+sessions are granted one by one. Sessions marked `local-only` never leave the
+hub, and `status-only` ones leave without titles or content. Approving and
+controlling remotely need a fresh confirmation (passkey or biometrics). One
+switch turns all remote access off.
+Done when: tests cover every scope and sensitivity combination on the hub
+side, not in the UI.
+
+### B-705 · Remote transport
+`todo` · M · deps: B-702, B-703
+Implement the transport the ADR chose, behind the same API and event stream.
+No inbound port is opened. The hub works unchanged when the transport is off.
+Done when: a paired tablet follows status over the internet, and a network scan
+of the hub's machine shows nothing new.
+
+### B-706 · Several hubs in one dashboard
+`todo` · M · deps: B-705
+Merge sessions and attention items from several machines by `hubId`, and show
+clearly when one is offline or stale.
+Done when: two hubs show side by side, and losing one never looks like "nothing
+is waiting".
+
+### B-707 · Tablet and phone layouts
+`todo` · M · deps: B-705, B-105
+An installable web app with the reserved mobile layout mode: status first, then
+approve and reply where the device is allowed to.
+Done when: "what needs me, and act on it" works one-handed on a phone.
+
+### B-708 · Independent security review
+`todo` · M · deps: B-701, B-703 to B-707
+A review by someone, or an agent, that did not build it, against the threat
+model, plus an attempt to break pairing, scopes and revocation.
+Done when: no open finding above low severity.
+
+### B-709 · Close Phase 7 and tag v2.0.0
+`todo` · S · deps: B-708
+Done when: the Phase 7 exit criterion in ROADMAP §4 holds.
+
+---
+
+## Ideas (not accepted yet)
+
+Promote an idea by giving it a B-number in a phase. Drop it by setting it to
+`dropped` with a reason.
+
+Promoted on 2026-12-21: I-01 → B-607, I-02 → Phase 7, I-03 → B-601, I-04 → B-602, I-05 → B-603, I-06 → B-604, I-09 → B-605, I-10 → B-606, I-12 → B-706.
+
+### I-07 · Chat with cloud agents from the dashboard
+`idea` · M
+Follow-ups and stop for cloud agents through their APIs.
+
+### I-08 · Interactive terminal sessions through a hub-owned PTY
+`idea` · L
+`mm claude` (and similar) starts the agent in a PTY the hub owns, mirrored to
+the terminal, so a "terminal" session is fully interactive from the
+dashboard too. B-301 measures this as the fallback for managed sessions.
+
+### I-11 · More harnesses through ACP
+`idea` · M
+Antigravity, Gemini CLI, OpenCode and others, once the ACP driver exists.
+
+### I-13 · Session search and history
+`idea` · M
+Search past sessions across agents by repository, text or date.
+
+### I-14 · Session templates and presets
+`idea` · S
+Saved combinations of agent, profile, repository, skill and model as
+quick-launch tiles.
+
+### I-15 · Kubernetes pod inspector
+`idea` · M
+Carried over from the old PROJECT-CONTEXT "what's next".
+
+### I-16 · Presentation mode
+`idea` · S
+Hide titles and content on every dashboard while the screen is shared or
+someone is nearby. Uses the same sensitivity levels as B-704.
