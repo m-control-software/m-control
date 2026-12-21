@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A plan, and roles for working on it.** `docs/ROADMAP.md` (the control
+  center: phases, architecture, open decisions) and `BACKLOG.md` (every item
+  and its status). `yarn backlog` shows what can start, prints an item, writes
+  the prompt for another session and changes a status; the tests check the
+  file's format, ids and dependencies. The `orchestrate`, `implement-item` and
+  `verify-item` skills give a session its role, and `.claude/agents/verifier.md`
+  runs the last one in a fresh context. Prompts for the owner's own machines
+  and for market research are in `docs/prompts/`.
+
 - **Actions Ring in `logi-options` packs** (ADR-0013): a profile may carry
   `actionsRing` next to (or instead of) `buttons`: slots `top` … `top-left`
   (or `1`–`8`), each a `shortcut` (with an optional `label`), a `system`

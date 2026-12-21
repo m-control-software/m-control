@@ -210,16 +210,16 @@ Release tags follow ADR-0012.
 
 | Phase | Theme | Ends with | Tag |
 |-------|-------|-----------|-----|
-| **0** | Groundwork: safety net, repairs, hygiene, direction, SDD and quality gates | `verify` green on Ubuntu and Windows; machine baselines unchanged; docs coherent | v0.2.0 |
-| **1** | Design language and walking skeleton | On the Xeneon: a live tile per running Claude session, in an approved design; hub autostarts | v0.3.0 |
-| **2** | Agent observability and attention (**the core problem**) | A week of daily use without cycling windows: every running Claude, Copilot and Cursor / Grok Build session (plus Codex) visible with correct status within ~2 s; notifications fire | v0.4.0 |
-| **3** | Managed sessions: native chat | Start, chat, attach a screenshot, interrupt and approve for Claude and Copilot from the dashboard; Codex and Grok Build at least spawn and chat | v0.5.0 |
-| **4** | Extension platform: capabilities, providers, widgets | Todo/reminders and Today widgets live; at least one provider built by an agent from a plain description, passing its conformance kit | v0.6.0 |
+| **0** | Groundwork: safety net, repairs, hygiene, direction, SDD and quality gates | `verify` green on Ubuntu and Windows; machine baselines unchanged; docs coherent | v0.4.0 |
+| **1** | Design language and walking skeleton | On the Xeneon: a live tile per running Claude session, in an approved design; hub autostarts | v0.5.0 |
+| **2** | Agent observability and attention (**the core problem**) | A week of daily use without cycling windows: every running Claude, Copilot and Cursor / Grok Build session (plus Codex) visible with correct status within ~2 s; notifications fire | v0.6.0 |
+| **3** | Managed sessions: native chat | Start, chat, attach a screenshot, interrupt and approve for Claude and Copilot from the dashboard; Codex and Grok Build at least spawn and chat | v0.7.0 |
+| **4** | Extension platform: capabilities, providers, widgets | Todo/reminders and Today widgets live; at least one provider built by an agent from a plain description, passing its conformance kit | v0.8.0 |
 | **5** | Work sections: PRs and work items | "Needs my review" and "mine" sections with one-tap agent actions | **v1.0.0** |
 | **6** | Comfort layer: Stream Deck and Actions Ring controls, dictation, usage meter, digest, palette, suggestions | Each extra is in daily use or dropped | v1.1.0 |
 | **7** | Trusted devices: tablet, phone, other computers | A paired device sees what needs me and acts within its permissions, after an independent security review | **v2.0.0** |
 
-v1.0.0 is the owner's "first version": everything asked for on 2026-12-21
+v0.3.0 is the state before Phase 0 (B-001). v1.0.0 is the owner's "first version": everything asked for on 2026-12-21
 except what was marked for later.
 
 The order is deliberate:
@@ -241,7 +241,8 @@ Per-item detail, dependencies and done-criteria are in
 ## 5. Decision register
 
 Open decisions block the items listed. Each one becomes an ADR when it is
-decided. "Rec." is the current recommendation.
+decided, and its row then starts with **Decided**, which `yarn backlog` reads.
+"Rec." is the current recommendation.
 
 | ID | Decision | Rec. | Blocks |
 |----|----------|------|--------|
@@ -257,9 +258,10 @@ decided. "Rec." is the current recommendation.
 | D-10 | Provider execution model | Tool Protocol v1, one op per run (stateless, polyglot, reuses the runner and conformance tests). Long-running JSON-RPC providers only if a real case needs them. | B-401 |
 | D-11 | Notification channels | PWA Notification API for normal toasts; a native persistent toast plus a Xeneon takeover for critical items. Spike. | B-210 |
 | D-12 | Installation | A versioned folder install under `~/.m-control/app/` with a `current` pointer and rollback, separate from the checkout (agent SDKs ship binaries, so not a single-file bundle) | B-025, B-104 |
-| D-13 | SDD framework | OpenSpec, core profile. Borrow two habits from obra/superpowers (test-first, and a spec-then-quality review for L items) rather than installing it whole. | B-013 |
+| D-13 | SDD framework | **Decided 2026-12-21:** OpenSpec, core profile. Borrow two habits from obra/superpowers (test-first, and a spec-then-quality review for L items) rather than installing it whole. | B-013 |
 | D-14 | Remote transport | Outbound only, never an open inbound port. Either a private network (WireGuard or Tailscale, if IT allows it on the work laptop) or an end-to-end encrypted relay. Decided with a threat model. | B-702 |
 | D-15 | **Permission to use work data remotely.** Do the client and the employer allow work-session status, content or control on private devices? | Ask before Phase 7. Until there is a clear yes, work profiles are `local-only`. | B-701, B-702 |
+| D-16 | **Build, fork or adopt.** Is an existing project a better base for the hub, or for parts of it? | Build the hub, the widget platform and the Xeneon UI; reuse what the licence allows for session detection, drivers and pairing. Decided after the market sweep. | B-104 |
 
 ---
 
@@ -357,8 +359,13 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   kit, not an agent's opinion.
 - **Right-sized items.** One OpenSpec change is about one agent session (S).
   An L item is split before it starts.
-- **Skills drive procedures.** New ones: `next-item` (B-014),
-  `wire-provider` (B-404). Existing ones gain OpenSpec steps (B-015).
+- **Skills drive procedures.** New: `wire-provider` (B-404). Existing ones
+  gain OpenSpec steps (B-015).
+- **Roles keep sessions small.** One orchestrator session holds the plan, hands
+  out prompts, verifies and merges. Implementer and fixer sessions each hold
+  one item. A verifier starts fresh, so nobody grades their own work. Roles are
+  skills, because every assistant we use loads them, locally and in the cloud;
+  the state lives in `BACKLOG.md` and git, so any session can be replaced.
 
 ### 7.5 Moderation: the CI budget
 
@@ -388,6 +395,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 | The hub is developed by the agents it watches | Installed copy separate from the checkout (B-025) |
 | Terms of use for driving a subscription from our own UI | D-08 is settled before the Claude driver ships; auth is configurable per profile |
 | The hub becomes a local remote-code-execution hole | Loopback only, device credentials and scopes, `Origin`/`Host` checks, no CORS wildcard, an audit log of every action taken on an agent |
+| Someone already built most of it | B-029 looks at the market and its code before the hub is written (D-16) |
 | Scope creep | Phases with exit criteria; anything new enters as an `idea` item |
 | Regressions in device profiles and client packs | Phase 0 baselines and compare runs on both machines; core contracts change additively only |
 | Hook paths point into the checkout (`agent-status` registers `tools/agents/agent-status/hooks/claude-session-hook.js` by absolute path) | Keep the path stable until B-202 replaces it with `mctl hub hooks install`, which migrates and re-registers the hooks |

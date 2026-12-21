@@ -43,6 +43,29 @@ describe('Claude Code hooks (.claude/settings.json)', () => {
   });
 });
 
+describe('Claude Code agents (.claude/agents)', () => {
+  const dir = path.join(REPO_ROOT, '.claude', 'agents');
+
+  it.each(fs.readdirSync(dir))('%s names itself and real skills', (file) => {
+    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(
+      read(`.claude/agents/${file}`)
+    )![1];
+    expect(/^name: (.+)$/m.exec(frontmatter)?.[1]).toBe(
+      path.basename(file, '.md')
+    );
+    // A preloaded skill that was renamed is silently ignored.
+    const skills = /^skills:\n((?: {2}- .+\n?)+)/m.exec(frontmatter)?.[1] ?? '';
+    for (const [, skill] of skills.matchAll(/- (.+)/g)) {
+      expect(
+        fs.existsSync(
+          path.join(REPO_ROOT, '.claude', 'skills', skill, 'SKILL.md')
+        ),
+        skill
+      ).toBe(true);
+    }
+  });
+});
+
 describe('Cursor hooks (.cursor/hooks.json)', () => {
   const config = JSON.parse(read('.cursor/hooks.json'));
   const commands: string[] = Object.values(config.hooks ?? {}).flatMap(

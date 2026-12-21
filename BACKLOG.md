@@ -15,6 +15,9 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
   Done when: observable acceptance criteria.
   ```
 
+- **Script:** `yarn backlog` shows progress and what can start; `yarn backlog
+  set <id> <status>` changes a status. Only the orchestrator changes statuses
+  (`orchestrate` skill), so parallel sessions never conflict on this file.
 - **Status:** `todo`, `doing`, `blocked` (say on what), `done`, `dropped`
   (say why), `idea` (not accepted yet; ideas live at the bottom).
 - **Size:** `S` is about one agent session, `M` is two or three, `L` must be
@@ -24,8 +27,37 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Specs:** an item that changes behaviour gets an OpenSpec change named
   `b-NNN-<slug>` (once B-013 is done). Refactors, docs and dependency bumps
   don't need one.
+- **Deps:** `B-xxx` waits for that item, `D-xx` for a decision in ROADMAP §5
+  that must be marked **Decided** first. Text after a `;` is a note, for example
+  the decision an item settles itself.
 - **IDs never change.** New items take the next free number in their phase
   range, or `I-NN` for ideas. Don't renumber.
+
+---
+
+## Waiting for the owner
+
+Things only the owner can do. The orchestrator asks about the open ones at the
+start of every session and ticks them off here.
+
+- [ ] **O-1** · Work machine, planned for 2026-12-22: run
+  [docs/prompts/agent-sources-probe.md](docs/prompts/agent-sources-probe.md)
+  and bring back the report. Unblocks B-024 and the shape of Phase 2.
+- [ ] **O-2** · Home PC, planned for 2026-12-22: run
+  [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in
+  BASELINE mode. Finishes B-003.
+- [ ] **O-3** · Work machine: pull `main`, run `scripts/install.ps1`, then
+  `mctl run agent-status`, then the baseline prompt in COMPARE mode. Confirms
+  B-022 and B-023 on the real 10 GB database. The installed `mctl.js` is a copy,
+  so the exit-code fix arrives only with the install.
+- [ ] **O-4** · Run
+  [docs/prompts/market-research.md](docs/prompts/market-research.md) in one or
+  more separate agents and bring back the reports. Unblocks B-029.
+- [ ] **O-5** · Decide D-02 (Node 24) and D-03 (pnpm). Unblocks B-005 and B-007.
+- [ ] **O-6** · Connect the Xeneon to the work laptop before the mockup review
+  (B-101).
+- [ ] **O-7** · Ask the client and the employer about D-15. Not urgent: it
+  blocks only Phase 7.
 
 ---
 
@@ -34,18 +66,20 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
 Make the repo safe to change, coherent, and ready for agent-driven work. The
 only behaviour changes are repairs of faults the baseline found.
 
-**What blocks Phase 1 code:** B-001 to B-008, B-013, B-024, B-025 and B-026.
+**What blocks Phase 1 code:** B-001 to B-008, B-013, B-024, B-025, B-026 and
+B-029.
 The other items can finish in parallel, but before Phase 1 closes. The design
 work in B-101 has no dependencies and can start right away.
 
 #### Safety net and repairs
 
-### B-001 · Tag the current main as v0.1.0
+### B-001 · Release the current main as v0.3.0
 `todo` · S · deps: —
-ADR-0012 says known-good states are release tags, but there are none. This
-tag is the reference point every later regression compares against.
-Done when: `v0.1.0` exists on the current `main` commit via `yarn release`;
-CHANGELOG has the section.
+ADR-0012 says known-good states are release tags, but there are none. The
+CHANGELOG already has 0.2.0, so the next version is 0.3.0. This tag is the
+reference point every later regression compares against. Use the `release`
+skill.
+Done when: the tag `v0.3.0` exists on `main` and the CHANGELOG has the section.
 
 ### B-002 · Add a Windows CI job
 `todo` · S · deps: —
@@ -62,8 +96,8 @@ Before any toolchain change, record what the tools produce on the home and
 work machines: `doctor`, `check=true` dry runs for stream-deck and
 logi-options (including client-local packs), chrome-bridge registration,
 agent hooks and their paths, and agent-status provider health. This runs
-locally from a prompt. The output stays on each machine and never enters a
-repo.
+locally from [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md).
+The output stays on each machine and never enters a repo.
 Work machine: captured 2026-12-21, no drift in the device profiles. It found
 four existing faults: B-022, B-023, B-024 and B-028. Home machine: pending.
 Done when: a `baseline` report exists on both machines. Every later Phase 0
@@ -72,8 +106,9 @@ regressions.
 
 ### B-024 · Probe what each agent exposes on the work machine
 `todo` · S · deps: —
-Phase 2 depends on facts about the real machine. Run a local, read-only
-prompt that records:
+Phase 2 depends on facts about the real machine. Run
+[docs/prompts/agent-sources-probe.md](docs/prompts/agent-sources-probe.md), a
+read-only prompt that records:
 - whether managed settings block user hooks, HTTP hooks, agent view or Remote
   Control (Claude: `allowManagedHooksOnly`, `allowedHttpHookUrls`,
   `disableAllHooks`, `disableAgentView`; Copilot: policy hooks);
@@ -88,31 +123,37 @@ prompt that records:
 Done when: each question has a recorded answer, and the integration matrix in
 ROADMAP §3 is corrected to match.
 
+### B-029 · Sweep the market, then decide: build, fork or adopt
+`todo` · M · deps: —; decides D-16
+The first survey was a few searches and found no tool that covers the
+requirements. A wider look on 2026-12-21 turned up large multi-agent projects
+it had missed, some with desktop and phone apps and tens of thousands of stars.
+Before writing a hub, run the research prompt, read the code of the best
+matches, and settle D-16. Expected result: build the hub and the widget
+platform, and reuse ideas, or code where the licence allows, for session
+detection, drivers and device pairing. The research may change that.
+Done when: the merged report is in `docs/research/`; D-16 is decided with
+reasons; items it changes are updated; every reused idea or file names its
+source and licence.
+
 ### B-022 · Make `mctl run` exit non-zero when the tool fails
-`todo` · S · deps: B-001
-`mctl run` exits 0 even after an `error` event or a runner timeout, so no
-script, macro or workflow can tell success from failure. `constraints.md`
-already forbids "error, then exit 0" for tools; the CLI breaks its own rule.
-Exit 1 after an `error` event, 2 after a guardrail stop or a crash. This
-changes the CLI surface: use the `change-contract` skill, and check the
-chrome-bridge host, which reports mctl's exit code. `apps/mctl` has no tests
-today; this item adds the first ones.
+`done` · S · deps: —
+`mctl run` exited 0 even after an `error` event or a runner timeout. It now
+returns 1 after an `error` event and 2 after a crash or a guardrail stop, and
+the runner reports a tool that exits non-zero without an `error` event.
+Commit `9d068f4`.
 Done when: tests cover success, expected failure, crash and timeout; the
-CHANGELOG notes the change; the B-003 `compare` is clean.
+CHANGELOG notes the change. O-3 confirms it on the work machine.
 
 ### B-023 · Stop the cursor-ide provider from hanging agent-status
-`todo` · S · deps: B-001
-On a machine with a 10.6 GB Cursor global store, `agent-status` times out and
-returns nothing for *any* agent. Cause: `key LIKE 'composerData:%'` cannot use
-the index (SQLite's `LIKE` is case-insensitive), so it scans the whole
-database, and the synchronous read blocks every other provider. A key range
-(`key >= 'composerData:' AND key < 'composerData;'`) uses the index: on a 1 GB
-test database, 66 ms became 2 ms. If the database is busy, the current
-fallback copies the whole file to the temp folder, which must not happen at
-this size.
-Done when: the range query is in place; the read runs in a child process with
-its own time limit; a database above a size limit is never copied; a provider
-that fails or times out is reported as failed while the others still return.
+`done` · S · deps: —
+A 10.6 GB Cursor store made `agent-status` time out for every agent, because a
+`LIKE` query scanned the whole file. The query now uses the key index, the
+provider runs in a child process with its own time limit, a locked database is
+copied only when it is small, and a provider that breaks is reported as failed
+while the others still return. Commit `d32e7a6`.
+Done when: tests cover the index, the copy limit, a corrupt store and a hung
+one. O-3 confirms it on the work machine.
 
 ### B-027 · Make `stream-deck check=true` able to show a difference
 `todo` · S · deps: B-001
@@ -181,7 +222,7 @@ Done when: the hub can capture the diagnostics per run, and the CLI output is
 identical.
 
 ### B-025 · Separate the installed copy from the development checkout
-`todo` · M · deps: B-007, D-12
+`todo` · M · deps: B-007; decides D-12
 Today the installed `mctl.js` runs tools straight from the checkout, and the
 Claude hooks and the chrome-bridge host point into it. Switching a branch, or
 an agent editing a file, therefore changes the live tools. A resident hub
@@ -247,7 +288,7 @@ Done when: its `CLAUDE.md` and README reflect the buckets for providers.
 #### Specs, tests and gates
 
 ### B-013 · Set up OpenSpec with baseline specs
-`todo` · M · deps: B-007, D-13
+`todo` · M · deps: B-007
 `openspec init --scope project`: the default installs its skills for *every*
 project on the machine, which would leak into client work. Turn telemetry
 off. Take the project context from `AGENTS.md`. Write baseline specs for
@@ -257,20 +298,21 @@ Done when: `openspec/specs/` holds those five capabilities; nothing was
 written outside the repo; `openspec validate --all --strict` passes and runs
 in `verify`.
 
-### B-014 · Write the `next-item` skill for this backlog
-`todo` · S · deps: B-013
-The skill picks the first `todo` item of the current phase whose deps are
-done, marks it `doing`, opens an OpenSpec change if it changes behaviour, and
-marks it `done` with the commit when finished. Add a `docs.test` check for
-the entry format (status and size present, IDs unique).
-Done when: the skill is listed in `AGENTS.md`, and the format check is in
-`verify`.
+### B-014 · Agent roles and the backlog script
+`done` · S · deps: —
+`yarn backlog` reads and updates this file, generates role prompts and checks
+the format in the tests. Skills give a session its role: `orchestrate` (order,
+prompts, verification, merging), `implement-item` (implementer and fixer) and
+`verify-item` (independent check). The `verifier` agent runs that last one in
+a fresh context.
+Done when: the skills are listed in `AGENTS.md`, the format check is in
+`verify`, and the prompts are generated.
 
 ### B-015 · Wire OpenSpec into the existing skills and docs
 `todo` · S · deps: B-013
 Rule: a behaviour change requires an OpenSpec change; ADRs record why;
 architecture docs link to specs instead of restating them. Update
-`add-tool`, `change-contract` and `write-adr`. Borrow two habits from
+`add-tool`, `change-contract`, `write-adr` and the three role skills. Borrow two habits from
 obra/superpowers: test-first when applying a change, and a two-stage review
 (spec compliance, then quality) for M and L items.
 Done when: the skills reference the OpenSpec steps and one real change has
@@ -309,11 +351,11 @@ gate must give its cost and the failure it prevents.
 Done when: the workflows exist, timings show in the CI logs, and the first
 gate review date is set.
 
-### B-021 · Close Phase 0 and tag v0.2.0
+### B-021 · Close Phase 0 and tag v0.4.0
 `todo` · S · deps: every other Phase 0 item
 Done when: `verify` is green on Ubuntu and Windows; the B-003 `compare` is
 clean on both machines (device profiles, client packs, chrome-bridge, hooks);
-the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.2.0` is tagged.
+the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.4.0` is tagged.
 
 ---
 
@@ -341,7 +383,7 @@ Done when: the tokens are the only source of these values (a lint or check
 forbids raw colours in components), and both themes pass contrast checks.
 
 ### B-103 · Spike and decide the frontend stack (ADR)
-`todo` · M · deps: B-101, D-05
+`todo` · M · deps: B-029, B-101; decides D-05
 Build the agent tile, the strip layout and touch drag-to-reorder in the
 recommended stack (Angular with signals, zoneless, CDK drag-drop and headless
 primitives); compare with React + shadcn/ui on the same slice if in doubt.
@@ -349,7 +391,7 @@ Done when: the ADR is Accepted, and the spike code is kept or deleted
 deliberately.
 
 ### B-104 · Hub skeleton and the contracts package
-`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, D-06, D-09, D-12
+`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, D-16; decides D-06, D-09
 `packages/contracts` (zod, generated TS types and JSON Schema) and
 `apps/hub`: `mctl hub start|stop|status`; loopback bind, token, `Origin` and
 `Host` checks; health endpoint; WebSocket event stream; structured logs;
@@ -403,7 +445,7 @@ Poll `claude agents --json` and show read-only tiles with live status. The
 Done when: starting and stopping `claude` in a terminal shows up on the
 Xeneon within a few seconds. B-203 brings this down with hooks.
 
-### B-110 · Close Phase 1 and tag v0.3.0
+### B-110 · Close Phase 1 and tag v0.5.0
 `todo` · S · deps: B-101 to B-109
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
@@ -493,7 +535,7 @@ Done when: every agent status that needs the user produces exactly one item,
 and acting on it clears the item.
 
 ### B-210 · Notifications and escalation
-`todo` · M · deps: B-209, D-11
+`todo` · M · deps: B-209; decides D-11
 In the dashboard: glow and pulse. Normal toasts through the PWA Notification
 API. For critical items, a persistent native toast that does not auto-dismiss
 **plus** a full-strip takeover on the Xeneon until acknowledged. Optional
@@ -535,7 +577,7 @@ goes into the audit log.
 Done when: a permission prompt from a terminal session can be approved or
 denied on the Xeneon, and a timeout leaves the terminal prompt intact.
 
-### B-215 · Close Phase 2 and tag v0.4.0
+### B-215 · Close Phase 2 and tag v0.6.0
 `todo` · S · deps: B-201 to B-213
 Done when: a week of daily use without cycling windows to find a waiting
 agent (owner's call).
@@ -545,7 +587,7 @@ agent (owner's call).
 ## Phase 3 · Managed sessions: native chat
 
 ### B-301 · Spike and decide the driver strategy (ADR)
-`todo` · M · deps: B-215, D-07
+`todo` · M · deps: B-215; decides D-07
 Run ACP against Copilot, Grok Build, and Claude/Codex through their adapters;
 measure gaps (images, interrupt, approvals, resume, model and mode) against
 the native SDKs. Also measure the universal fallback: the agent's own CLI in a
@@ -625,7 +667,7 @@ Every prompt sent, approval and interrupt from the dashboard is recorded with
 time, session and decision.
 Done when: the audit log is viewable in the dashboard and exportable.
 
-### B-313 · Close Phase 3 and tag v0.5.0
+### B-313 · Close Phase 3 and tag v0.7.0
 `todo` · S · deps: B-301 to B-312
 Done when: the Phase 3 exit criterion in ROADMAP §4 holds.
 
@@ -634,7 +676,7 @@ Done when: the Phase 3 exit criterion in ROADMAP §4 holds.
 ## Phase 4 · Extension platform: capabilities, providers, widgets
 
 ### B-401 · Capability, provider and widget model (ADR and specs)
-`todo` · M · deps: B-215, D-10
+`todo` · M · deps: B-215; decides D-10
 Additive manifest field `provides: [{ capability, version, ops }]`; the
 `{ op, args }` request shape over Tool Protocol v1; result validation against
 the capability schema; caching; refresh by polling or file watch; providers
@@ -702,7 +744,7 @@ For example, todos from an Obsidian markdown file.
 Done when: it lives in m-control-personal, passes its kit, and feeds
 `todo@1`.
 
-### B-409 · Close Phase 4 and tag v0.6.0
+### B-409 · Close Phase 4 and tag v0.8.0
 `todo` · S · deps: B-401 to B-408
 Done when: the Phase 4 exit criterion in ROADMAP §4 holds.
 
@@ -815,7 +857,7 @@ Done when: a critical item reaches the phone, and a test proves that no
 session content is in the payload.
 
 ### B-702 · Threat model and remote access ADR
-`todo` · M · deps: B-215, D-14, D-15
+`todo` · M · deps: B-215, D-15; decides D-14
 Cover a stolen or shared device, a compromised relay, a malicious web page, a
 leaked credential, and injected text in a session that asks for approval.
 Choose the transport: a private network or an end-to-end encrypted relay,
