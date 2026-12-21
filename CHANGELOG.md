@@ -246,6 +246,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`agent-status` no longer hangs on a large Cursor store.** With a 10.6 GB
+  global store the `cursor-ide` provider ran past the 30 s budget and took the
+  other providers' results with it. Its query used `LIKE`, which cannot use the
+  key index, and so read the whole file; it is now a key range. The provider
+  also runs in its own process, which is stopped after 12 s
+  (`providerTimeoutSeconds`), and a locked database is copied only up to
+  256 MB. Any provider that breaks or times out is reported as failed
+  (`"failed": true`) while the others still return.
+
 - **Dev dependencies: 0 known vulnerabilities** (was 45 high, 24 moderate, all
   in ESLint, typescript-eslint and Vitest, none in what mctl ships). Vitest
   4.1.11; brace-expansion, js-yaml, flatted, picomatch, nanoid and
