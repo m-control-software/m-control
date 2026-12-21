@@ -174,6 +174,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`mctl run` tells the shell how the run ended.** It exited `0` even after an
+  `error` event, a crash or a timeout, so scripts and macros could not see a
+  failure. Now: `0` success, `1` after an `error` event (or when mctl could not
+  start the run), `2` when the tool crashed or a guardrail stopped it.
+  **Migration:** nothing for tools, manifests or config. A script that calls
+  `mctl run` and stops on a non-zero exit (`set -e`, `&&`, `$LASTEXITCODE`)
+  now stops on failures it used to miss.
+
+- **A tool that exits non-zero without an `error` event is reported** as
+  `TOOL_CRASH`, and so is one killed by a signal. An uncaught exception in a
+  node or python tool ends with exit `1` and no event, which used to look like
+  a quiet success.
+
 - **Discovery stops at a tool's directory.** A directory holding
   `manifest.json` is a tool; discovery no longer scans below it, so a tool can
   ship files named `manifest.json` (chrome-bridge's extension) without `mctl`
@@ -232,6 +245,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tags.
 
 ### Fixed
+
+- **`agent-status` no longer hangs on a large Cursor store.** With a 10.6 GB
+  global store the `cursor-ide` provider ran past the 30 s budget and took the
+  other providers' results with it. Its query used `LIKE`, which cannot use the
+  key index, and so read the whole file; it is now a key range. The provider
+  also runs in its own process, which is stopped after 12 s
+  (`providerTimeoutSeconds`), and a locked database is copied only up to
+  256 MB. Any provider that breaks or times out is reported as failed
+  (`"failed": true`) while the others still return.
 
 - **Dev dependencies: 0 known vulnerabilities** (was 45 high, 24 moderate, all
   in ESLint, typescript-eslint and Vitest, none in what mctl ships). Vitest

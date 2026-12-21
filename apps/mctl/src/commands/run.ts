@@ -6,6 +6,8 @@ import {
   declaredConfigKeys,
   resolveTimeoutMs,
   createEventSink,
+  exitCodeForEvent,
+  EXIT_CODES,
   getRunner,
   RunContext,
   ToolInput,
@@ -44,10 +46,14 @@ function parseArgs(args: string[]): {
 // Command
 // ---------------------------------------------------------------------------
 
-export async function runRun(args: string[]): Promise<void> {
+/**
+ * Runs one tool and returns the exit code for the shell: 0 success, 1 expected
+ * failure (or mctl could not start the run), 2 crash or guardrail stop.
+ */
+export async function runRun(args: string[]): Promise<number> {
   if (!args[0]) {
     console.error('Usage: mctl run <tool-id> [key=value ...] [--json]');
-    process.exit(1);
+    return EXIT_CODES.EXPECTED_FAILURE;
   }
 
   const { toolId, jsonMode, input } = parseArgs(args);
@@ -60,7 +66,7 @@ export async function runRun(args: string[]): Promise<void> {
       `No config found. Run 'mctl init' to create ~/.m-control/config.json,\n` +
         `then run 'mctl run ${toolId}' again.`
     );
-    process.exit(1);
+    return EXIT_CODES.EXPECTED_FAILURE;
   }
 
   let config;
@@ -70,7 +76,7 @@ export async function runRun(args: string[]): Promise<void> {
     console.error(
       `Config error: ${err instanceof Error ? err.message : String(err)}`
     );
-    process.exit(1);
+    return EXIT_CODES.EXPECTED_FAILURE;
   }
 
   // -------------------------------------------------------------------------
@@ -91,7 +97,7 @@ export async function runRun(args: string[]): Promise<void> {
     console.error(`Unknown tool: "${toolId}"`);
     console.error(`Available: ${known}`);
     console.error(`Run 'mctl list' to see all tools.`);
-    process.exit(1);
+    return EXIT_CODES.EXPECTED_FAILURE;
   }
 
   // -------------------------------------------------------------------------
@@ -122,15 +128,18 @@ export async function runRun(args: string[]): Promise<void> {
     maxEvents: 10_000,
   };
 
+  let exitCode: number = EXIT_CODES.SUCCESS;
   try {
     for await (const event of runner.run(tool, context, input, runnerOptions)) {
       sink.emit(event);
+      exitCode = Math.max(exitCode, exitCodeForEvent(event));
     }
     sink.flush?.();
+    return exitCode;
   } catch (err) {
     console.error(
       `Runner error: ${err instanceof Error ? err.message : String(err)}`
     );
-    process.exit(1);
+    return EXIT_CODES.EXPECTED_FAILURE;
   }
 }

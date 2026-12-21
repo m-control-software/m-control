@@ -15,6 +15,7 @@ mctl run agent-status providers=claude-code,cursor
 mctl run agent-status maxAgeHours=8            # narrower window
 mctl run agent-status showIdle=true            # include stale/abandoned sessions
 mctl run agent-status debug=true               # provider-level diagnostics (what was scanned/found)
+mctl run agent-status providerTimeoutSeconds=20 # default 12, per provider
 mctl run agent-status --json                   # raw NDJSON for scripting/widgets
 
 # Poor man's live widget:
@@ -23,12 +24,12 @@ watch -n 30 mctl run agent-status
 
 ## Statuses
 
-| Status | Meaning |
-|--------|---------|
+| Status           | Meaning                                                             |
+| ---------------- | ------------------------------------------------------------------- |
 | `awaiting-input` | The agent finished and is waiting on **you** (a reply/PR to review) |
-| `working` | The agent is actively doing something right now |
-| `failed` | The agent errored or expired |
-| `idle` | Closed or stale session (hidden unless `showIdle=true`) |
+| `working`        | The agent is actively doing something right now                     |
+| `failed`         | The agent errored or expired                                        |
+| `idle`           | Closed or stale session (hidden unless `showIdle=true`)             |
 
 Each agent also carries `verified: true|false` — whether the status is backed
 by a live-process check (hooks/PID/API) or is only a log-file heuristic.
@@ -63,13 +64,13 @@ Codex (which has no hook API).
 
 ## Providers
 
-| Provider | Source | Needs config? |
-|----------|--------|---------------|
-| `claude-code` | Local session logs in `~/.claude/projects/` | no |
-| `codex` | Local Codex CLI session logs in `~/.codex/sessions/` | no |
-| `cursor` | Cursor **cloud Background Agents** API (`api.cursor.com`) | `cursorApiKey` |
-| `cursor-ide` | Chats/agents inside the **Cursor desktop app** (local SQLite state) | no (Node ≥ 22.5) |
-| `copilot` | GitHub API — open PRs authored by the Copilot coding agent | `githubToken` |
+| Provider      | Source                                                              | Needs config?    |
+| ------------- | ------------------------------------------------------------------- | ---------------- |
+| `claude-code` | Local session logs in `~/.claude/projects/`                         | no               |
+| `codex`       | Local Codex CLI session logs in `~/.codex/sessions/`                | no               |
+| `cursor`      | Cursor **cloud Background Agents** API (`api.cursor.com`)           | `cursorApiKey`   |
+| `cursor-ide`  | Chats/agents inside the **Cursor desktop app** (local SQLite state) | no (Node ≥ 22.5) |
+| `copilot`     | GitHub API — open PRs authored by the Copilot coding agent          | `githubToken`    |
 
 Note the Cursor split: the API only knows about cloud Background Agents
 (launched from cursor.com/agents or "run in background"); sessions inside the
@@ -77,27 +78,34 @@ desktop IDE never appear there. `cursor-ide` covers those by reading Cursor's
 local state (`workspaceStorage`/`globalStorage` `state.vscdb`) via `node:sqlite`.
 If no Cursor process is running, IDE sessions are reported closed.
 
-Providers that lack config or local data are skipped with a log line — never
-an error. Claude Code **web** sessions have no public status API yet; local
+Cursor's global store keeps every conversation and can exceed 10 GB. The
+provider therefore reads it only through the key index, copies a locked
+database only up to 256 MB, and runs in a child process that is stopped after
+`providerTimeoutSeconds`. The queries are in `lib/cursor-store.js`.
+
+Providers that lack config or local data are **skipped** with a log line — never
+an error. A provider that breaks or runs out of time is reported as **failed**
+(`"failed": true` in `providers[]`, a warning in the output) and the others
+still return. Read a failed provider as "unknown", not as "nothing waiting". Claude Code **web** sessions have no public status API yet; local
 CLI sessions are covered.
 
 ## Config
 
 All keys optional, under `tools.agent-status` in `~/.m-control/config.json`:
 
-| Key | Description |
-|-----|-------------|
-| `cursorApiKey` | Cursor API key (see below) |
-| `githubToken` | GitHub PAT (see below) |
-| `githubOwners` | Comma-separated owners/orgs to scope the Copilot PR search. Default: PRs involving you or awaiting your review |
-| `claudeProjectsDir` | Override the Claude Code projects dir |
-| `codexSessionsDir` | Override the Codex sessions dir |
-| `cursorIdeDir` | Override the Cursor `User` dir (default: `%APPDATA%\Cursor\User` / `~/Library/Application Support/Cursor/User` / `~/.config/Cursor/User`) |
+| Key                 | Description                                                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `cursorApiKey`      | Cursor API key (see below)                                                                                                                |
+| `githubToken`       | GitHub PAT (see below)                                                                                                                    |
+| `githubOwners`      | Comma-separated owners/orgs to scope the Copilot PR search. Default: PRs involving you or awaiting your review                            |
+| `claudeProjectsDir` | Override the Claude Code projects dir                                                                                                     |
+| `codexSessionsDir`  | Override the Codex sessions dir                                                                                                           |
+| `cursorIdeDir`      | Override the Cursor `User` dir (default: `%APPDATA%\Cursor\User` / `~/Library/Application Support/Cursor/User` / `~/.config/Cursor/User`) |
 
 ### Getting the tokens
 
 **Cursor** — [cursor.com/dashboard](https://cursor.com/dashboard) →
-**Integrations** → **API Keys** → *Create API Key* (requires a plan with
+**Integrations** → **API Keys** → _Create API Key_ (requires a plan with
 Background Agents). Copy the `key_...` value:
 
 ```json
@@ -105,9 +113,9 @@ Background Agents). Copy the `key_...` value:
 ```
 
 **GitHub Copilot** — [github.com/settings/tokens](https://github.com/settings/tokens)
-→ *Generate new token (classic)* → scope: `repo` (private repos) or
-`public_repo`. Fine-grained tokens also work with *Pull requests: read* +
-*Contents: read* on the relevant repos:
+→ _Generate new token (classic)_ → scope: `repo` (private repos) or
+`public_repo`. Fine-grained tokens also work with _Pull requests: read_ +
+_Contents: read_ on the relevant repos:
 
 ```json
 "tools": { "agent-status": { "githubToken": "ghp_...", "githubOwners": "your-org" } }

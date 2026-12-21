@@ -9,6 +9,7 @@ import {
   ToolRuntime,
   RunnerOptions,
   EXIT_CODES,
+  RUNNER_ERROR_CODES,
 } from '../types';
 import { RunnerError } from '../errors';
 import { DEFAULT_TIMEOUT_MS } from '../config';
@@ -191,7 +192,7 @@ async function* spawnAndStream(
         `Tool exceeded timeout of ${opts.timeoutMs}ms. If it needs longer, ` +
           `raise it in ~/.m-control/config.json under ` +
           `timeouts.tools["${toolId}"] (milliseconds).`,
-        'RUNNER_TIMEOUT'
+        RUNNER_ERROR_CODES.TIMEOUT
       ),
     });
   }, opts.timeoutMs);
@@ -221,6 +222,7 @@ async function* spawnAndStream(
   // -------------------------------------------------------------------------
   let bytesRead = 0;
   let eventsEmitted = 0;
+  let errorReported = false;
   let lineBuffer = '';
 
   proc.stdout!.on('data', (chunk: Buffer) => {
@@ -236,7 +238,7 @@ async function* spawnAndStream(
         event: makeErrorEvent(
           toolId,
           `Tool stdout exceeded maxOutputBytes limit (${opts.maxOutputBytes} bytes)`,
-          'RUNNER_MAX_OUTPUT_BYTES'
+          RUNNER_ERROR_CODES.MAX_OUTPUT_BYTES
         ),
       });
       return;
@@ -264,12 +266,13 @@ async function* spawnAndStream(
           event: makeErrorEvent(
             toolId,
             `Tool exceeded maxEvents limit (${opts.maxEvents} events)`,
-            'RUNNER_MAX_EVENTS'
+            RUNNER_ERROR_CODES.MAX_EVENTS
           ),
         });
         break;
       }
 
+      if (event.type === 'error') errorReported = true;
       push({ kind: 'event', event });
     }
   });
@@ -279,7 +282,10 @@ async function* spawnAndStream(
     const line = lineBuffer.trim();
     if (line) {
       const event = parseLine(line, toolId);
-      if (event) push({ kind: 'event', event });
+      if (event) {
+        if (event.type === 'error') errorReported = true;
+        push({ kind: 'event', event });
+      }
     }
   });
 
@@ -297,19 +303,30 @@ async function* spawnAndStream(
     });
   });
 
-  proc.on('close', (code) => {
+  proc.on('close', (code, signal) => {
     clearTimeout(timeoutHandle);
 
-    // Emit a synthetic crash event if the tool exited badly without emitting error
-    if (!guardrailHit && code !== null && code >= EXIT_CODES.CRASH_MIN) {
-      push({
-        kind: 'event',
-        event: makeErrorEvent(
-          toolId,
-          `Tool crashed with exit code ${code}`,
-          'TOOL_CRASH'
-        ),
-      });
+    // Emit a synthetic crash event when the tool ended badly without saying so
+    // itself. Exit 1 needs it too: an uncaught exception ends a node or python
+    // tool with 1, which would otherwise look like a quiet success.
+    if (!guardrailHit) {
+      const crashed = code === null || code >= EXIT_CODES.CRASH_MIN;
+      const silentFailure = code !== EXIT_CODES.SUCCESS && !errorReported;
+      if (crashed || silentFailure) {
+        push({
+          kind: 'event',
+          event: makeErrorEvent(
+            toolId,
+            code === null
+              ? `Tool was killed by ${signal ?? 'a signal'}`
+              : crashed
+                ? `Tool crashed with exit code ${code}`
+                : `Tool exited with code ${code} without reporting an error. ` +
+                  `Its stderr should say why.`,
+            RUNNER_ERROR_CODES.CRASH
+          ),
+        });
+      }
     }
 
     push({ kind: 'done', exitCode: code });

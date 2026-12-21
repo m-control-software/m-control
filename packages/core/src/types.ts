@@ -249,6 +249,18 @@ export const EXIT_CODES = {
   CRASH_MIN: 2,
 } as const;
 
+/**
+ * `error.payload.code` values the runner itself emits, as opposed to codes a
+ * tool chooses. They mean the run did not end the way the protocol allows.
+ */
+export const RUNNER_ERROR_CODES = {
+  TIMEOUT: 'RUNNER_TIMEOUT',
+  MAX_OUTPUT_BYTES: 'RUNNER_MAX_OUTPUT_BYTES',
+  MAX_EVENTS: 'RUNNER_MAX_EVENTS',
+  /** Exit >= 2, killed by a signal, or a non-zero exit with no error event. */
+  CRASH: 'TOOL_CRASH',
+} as const;
+
 // ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------

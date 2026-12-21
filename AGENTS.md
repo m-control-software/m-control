@@ -102,6 +102,10 @@ tool's directory). Add a new check to `verify.mjs`, never only to the workflow.
   goes in `log` events or stderr.
 - Exit: `0` success, `1` expected failure (after an `error` event), `≥2` crash.
   `error.payload.recoverable`: `true` = the user can fix it, `false` = a bug.
+- `mctl run` returns the same scale to the shell: `0` success, `1` after an
+  `error` event (or when mctl could not start the run), `2` when the tool
+  crashed or a guardrail stopped it. A non-zero exit with no `error` event
+  counts as a crash.
 - `mctl run <id> k=v …` puts bare `key=value` pairs into `input` as **strings**.
   `--flags` are consumed by mctl and never reach the tool — tools take options
   from `input` (e.g. `check=true`), never from argv.
