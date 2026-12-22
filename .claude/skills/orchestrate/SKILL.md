@@ -94,6 +94,10 @@ Add the commit to the item in `BACKLOG.md`, tick off anything it settles in the
 owner's list, delete the branch, and look at CI. A red `main` comes before any
 new work.
 
+A Claude Code cloud session can push branches only. Deleting a branch or pushing a
+tag ends in HTTP 403. Do not look for a way around it: give the owner the command,
+and finish the rest.
+
 `BACKLOG.md` status changes are the one thing you may commit to `main`
 without asking: `chore(backlog): …`, after `yarn backlog check`.
 
