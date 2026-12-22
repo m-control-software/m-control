@@ -17,6 +17,10 @@ import {
  * If either of those regresses, `mctl run stream-deck check=true` silently
  * performs a real install over the user's live profile - which is why this is
  * a test rather than a note in the README.
+ *
+ * The tool always loads the shared pack, and an `app` key whose app is not
+ * installed fails the build. The fixture pack redefines those apps (a later
+ * pack wins), so the build does not depend on what this machine has installed.
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');
@@ -29,6 +33,24 @@ function runTool(
   input: Record<string, string>
 ): ToolRun {
   return runToolProcess(TOOL_DIR, { config, input });
+}
+
+/** Writes a pack that points every app of the shared pack at notepad.exe. */
+function writeAppsPack(dir: string): void {
+  const shared = JSON.parse(
+    fs.readFileSync(path.join(TOOL_DIR, 'specs', 'shared.deck.json'), 'utf-8')
+  ) as { apps: Record<string, unknown> };
+  const notepad = { candidates: ['%SYSTEMROOT%\\System32\\notepad.exe'] };
+  fs.writeFileSync(
+    path.join(dir, 'test-apps.deck.json'),
+    JSON.stringify({
+      specVersion: 1,
+      pack: 'test-apps',
+      apps: Object.fromEntries(
+        Object.keys(shared.apps).map((app) => [app, notepad])
+      ),
+    })
+  );
 }
 
 /** Content hash of every file under dir, keyed by relative path. */
@@ -54,10 +76,23 @@ function snapshot(dir: string): Record<string, string> {
 windowsOnly('stream-deck check mode', () => {
   let profilesRoot: string;
   let packDir: string;
+  let stateDir: string;
+  let config: Record<string, string>;
 
   beforeEach(() => {
     profilesRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-profiles-'));
     packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-packs-'));
+    stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-state-'));
+    writeAppsPack(packDir);
+    config = {
+      'stream-deck.profileName': 'MCtl Test',
+      'stream-deck.profilesRoot': profilesRoot,
+      'stream-deck.packDirs': packDir,
+      // check=false may really install, and an install deletes launchers its
+      // profile does not use. Never let that reach the user's own ones.
+      'stream-deck.launchersDir': path.join(stateDir, 'launchers'),
+      'stream-deck.backupDir': stateDir,
+    };
     // One existing bundle, purely so the device serial is discoverable.
     const bundle = path.join(
       profilesRoot,
@@ -82,22 +117,15 @@ windowsOnly('stream-deck check mode', () => {
   afterEach(() => {
     fs.rmSync(profilesRoot, { recursive: true, force: true });
     fs.rmSync(packDir, { recursive: true, force: true });
+    fs.rmSync(stateDir, { recursive: true, force: true });
   });
 
   it('writes nothing to the profiles root', () => {
     const before = snapshot(profilesRoot);
 
-    const { events, status } = runTool(
-      {
-        'stream-deck.profileName': 'MCtl Test',
-        'stream-deck.profilesRoot': profilesRoot,
-        // Required; an empty pack dir adds nothing to the shared pack.
-        'stream-deck.packDirs': packDir,
-      },
-      { check: 'true' }
-    );
+    const { events, status, stdout } = runTool(config, { check: 'true' });
 
-    expect(status).toBe(0);
+    expect(status, stdout).toBe(0);
 
     const result = events.find((e) => e.type === 'result');
     expect(result).toBeDefined();
@@ -108,15 +136,7 @@ windowsOnly('stream-deck check mode', () => {
   }, 60_000);
 
   it('treats check=false as a real run, not as truthy', () => {
-    const { events } = runTool(
-      {
-        'stream-deck.profileName': 'MCtl Test',
-        'stream-deck.profilesRoot': profilesRoot,
-        // Required; an empty pack dir adds nothing to the shared pack.
-        'stream-deck.packDirs': packDir,
-      },
-      { check: 'false' }
-    );
+    const { events } = runTool(config, { check: 'false' });
 
     // It must NOT report check mode. Whether it then installs or is blocked by
     // a running Stream Deck app is environment-dependent and not asserted here.
@@ -126,15 +146,7 @@ windowsOnly('stream-deck check mode', () => {
   }, 60_000);
 
   it('rejects an uninterpretable flag value instead of guessing', () => {
-    const { events, status } = runTool(
-      {
-        'stream-deck.profileName': 'MCtl Test',
-        'stream-deck.profilesRoot': profilesRoot,
-        // Required; an empty pack dir adds nothing to the shared pack.
-        'stream-deck.packDirs': packDir,
-      },
-      { check: 'banana' }
-    );
+    const { events, status } = runTool(config, { check: 'banana' });
 
     expect(status).toBe(1);
     const err = events.find((e) => e.type === 'error');
@@ -143,15 +155,7 @@ windowsOnly('stream-deck check mode', () => {
   }, 60_000);
 
   it('emits only NDJSON ToolEvent lines on stdout', () => {
-    const run = runTool(
-      {
-        'stream-deck.profileName': 'MCtl Test',
-        'stream-deck.profilesRoot': profilesRoot,
-        // Required; an empty pack dir adds nothing to the shared pack.
-        'stream-deck.packDirs': packDir,
-      },
-      { check: 'true' }
-    );
+    const run = runTool(config, { check: 'true' });
     // Strict parse plus event order, attribution and exit-code agreement.
     expectProtocol(run, 'stream-deck');
   }, 60_000);

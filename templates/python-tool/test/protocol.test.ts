@@ -15,7 +15,7 @@ import {
  * Add a test per input rule and per error code the tool can emit, asserting
  * the `code` and `recoverable` value. A tool that needs Windows or an
  * installed app gates those tests with describe.skipIf and keeps the rest
- * platform-independent (CI is Ubuntu).
+ * platform-independent (CI runs on Ubuntu and Windows, with no apps installed).
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');

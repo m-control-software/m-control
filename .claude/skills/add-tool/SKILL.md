@@ -69,7 +69,8 @@ required-config check in `main.ps1`.
   `tools/agents/agent-status/test/protocol.test.ts`). Nothing may touch real
   user state or the network.
 - Tests needing Windows or an installed app use `describe.skipIf`; keep a
-  platform-independent test for everything else (CI is Ubuntu).
+  platform-independent test for everything else (CI runs on Ubuntu and Windows,
+  with no apps installed).
 - `requiredConfig` non-empty → add `<tool>/test/smoke-config.json` supplying each key
   (`${toolDir}` expands to the tool directory).
 - Missing-config and malformed-request behaviour is already covered for every
