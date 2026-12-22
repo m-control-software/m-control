@@ -238,10 +238,24 @@ shared spec already lists as a fallback, for Store apps that have one.
 Done when: the generated key has no version number in its path and still works
 after a Store update.
 
+### B-032 · Make the tests that pass without checking anything prove it
+`todo` · S · deps: B-031
+Found while verifying B-002 and B-031. In `stream-deck/test/check-mode.test.ts`,
+`check=false` passes on any error, and `check=true` does not look at `launchersDir`,
+so a check mode that deletes launchers would pass. In
+`chrome-bridge/test/protocol.test.ts`, "warns when the mctl it wires in differs"
+returns early in CI, because `verify` tests before it builds. In `agent-status`, no
+test covers the second read of a half-written session file. Also correct
+three texts: the header of `AppResolver.ps1` and ADR-0010 say administrators cannot list
+WindowsApps (an elevated process can), and the stream-deck README calls the Windows
+job "the only check". Touches the same tests as B-027, so not in parallel with it.
+Done when: each of the four tests fails when the behaviour it names is broken, on
+the Windows CI job where it needs Windows; the three texts are right.
+
 #### Toolchain
 
 ### B-004 · Merge the three Dependabot updates
-`todo` · S · deps: B-001
+`doing` · S · deps: B-001
 These are lockfile-only bumps: cross-spawn 7.1.2, fast-uri 3.1.9, vite 8.4.4.
 Merge them before B-007 replaces the lockfile.
 Done when: all three are merged with `verify` green, or closed with a reason.
@@ -512,7 +526,8 @@ step, and a tap does not interrupt typing in another window.
 `todo` · S · deps: B-031, B-105, B-108
 Watch Claude's session registry with the reader from B-031 and show read-only
 tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
-on the work machine.
+on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they hold
+credentials.
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
@@ -560,7 +575,10 @@ adds under 200 ms on the work machine; harness is identified correctly in tests.
 Base source: the session registry (B-031), watched, with a rescan every 2 s.
 Cross-check with `claude agents --json` rarely and on doubt: it is documented but
 slow, and one open report says it can leave Git processes behind on Windows. Show
-the wait reason; `dialog open` can be a menu the user opened, so it never alarms.
+the wait reason. `dialog open` alone never alarms, because it can be a menu the user
+opened. It can also block a turn (seen in B-031, when auto mode could not run its
+safety check), so treat it as a real wait when the session was `busy` just before.
+Skip the `<pid>.<hash>.key` files next to the session files: they hold credentials.
 One registry per profile. Terminal, VS Code and desktop-app sessions are all in it.
 Compare start times through one helper process that stays open, not a new PowerShell
 each time. Where hooks are allowed (B-202) they add detail:
