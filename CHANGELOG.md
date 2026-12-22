@@ -15,9 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every other log is closed. A finished turn is now `idle`, not `awaiting-input`,
   and a status it does not know is `unknown`. On Windows the process start time is
   compared too, so a reused process ID is not taken for a session. New fields on
-  agents: `live`, `waitingFor`, `entrypoint`, `statusSince`, `lastTurn`. Without that
-  folder nothing changes, except that `setup=claude-hooks` stops with
-  `HOOKS_BLOCKED_BY_POLICY` when a managed policy blocks user hooks.
+  agents: `live`, `waitingFor`, `entrypoint`, `statusSince`, `lastTurn`; new count in
+  `summary`: `unknown`, which now sorts before `idle`. Without that folder the
+  statuses do not change. `setup=claude-hooks` warns when it finds a managed policy
+  that may block user hooks.
 
 ### Planned
 - AZDO PR review tool (Claude-powered)

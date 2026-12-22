@@ -45,15 +45,15 @@ const ALL_PROVIDERS = [
 //   awaiting-input — the agent is waiting on you (the money shot)
 //   working        — the agent is actively doing something
 //   failed         — the agent errored / expired
+//   unknown        — the source says something this tool cannot interpret
 //   idle           — open but not running a turn (live: true), or closed / stale
 //                    (hidden unless showIdle=true)
-//   unknown        — the source says something this tool cannot interpret
 const STATUS_ORDER = {
   'awaiting-input': 0,
   working: 1,
   failed: 2,
-  idle: 3,
-  unknown: 4,
+  unknown: 3,
+  idle: 4,
 };
 const STATUS_ICONS = {
   'awaiting-input': '◉',
@@ -360,9 +360,13 @@ async function indexClaudeLogs(root) {
   return { complete, logs };
 }
 
+/** An API error or a usage limit, logged by Claude Code as an assistant line. */
+const NOT_FROM_AGENT_RE =
+  /"isApiErrorMessage"\s*:\s*true|"model"\s*:\s*"<synthetic>"/;
+
 /**
  * Tells a finished turn ('finished') from a session nobody has used yet
- * ('none'). Anything else, an interrupted turn included, is 'unknown'.
+ * ('none'). Anything else, an interrupted or failed turn included, is 'unknown'.
  */
 async function lastTurnOf(entry, logFile, logsComplete) {
   if (!logFile) return entry.sessionId && logsComplete ? 'none' : 'unknown';
@@ -376,7 +380,10 @@ async function lastTurnOf(entry, logFile, logsComplete) {
   if (actor === 'assistant') {
     // A tool call with nothing after it was cut off, for example by a crash.
     const cutOff = /"stop_reason"\s*:\s*"tool_use"/.test(line);
-    return entry.status === 'idle' && !cutOff ? 'finished' : 'unknown';
+    const failed = NOT_FROM_AGENT_RE.test(line);
+    return entry.status === 'idle' && !cutOff && !failed
+      ? 'finished'
+      : 'unknown';
   }
   const sawWholeLog = Buffer.byteLength(tail) < TAIL_BYTES;
   const hasTurn = /"(?:type|role)"\s*:\s*"(?:user|assistant)"/.test(tail);
@@ -1205,22 +1212,9 @@ const HOOK_EVENTS = [
 const HOOK_MARKER = 'claude-session-hook.js';
 
 const describeHookBlock = ({ setting, source }) =>
-  `a managed policy blocks user hooks in Claude Code (${setting} in ${source}), ` +
-  'so installing them would have no effect';
+  `a managed policy may block user hooks in Claude Code (${setting} in ${source})`;
 
 async function setupClaudeHooks(action) {
-  if (action === 'install') {
-    const block = await findHookBlock();
-    if (block)
-      throw Object.assign(
-        new Error(
-          `${describeHookBlock(block)}. Nothing was changed. ` +
-            'agent-status needs no hooks when Claude Code writes ~/.claude/sessions'
-        ),
-        { code: 'HOOKS_BLOCKED_BY_POLICY' }
-      );
-  }
-
   const settingsPath = path.join(os.homedir(), '.claude', 'settings.json');
   const hookScript = path.join(__dirname, 'hooks', 'claude-session-hook.js');
   const command = `node "${hookScript}"`;
@@ -1284,14 +1278,23 @@ async function setupClaudeHooks(action) {
     log(
       'info',
       state === 'absent'
-        ? 'from then on, agent-status reports verified live status for claude-code'
+        ? 'once the hooks run, agent-status reports verified live status for claude-code'
         : 'agent-status does not need these hooks here: it reads ~/.claude/sessions instead'
     );
-    log(
-      'info',
-      'no policy that blocks hooks was found on this machine, but one set on the Claude ' +
-        'server may not be visible here; if the hooks never run, check /status in Claude Code'
-    );
+    // Not a refusal: a policy that ranks higher can override the one found.
+    const block = await findHookBlock();
+    if (block)
+      log(
+        'warn',
+        `${describeHookBlock(block)}, so the installed hooks may never run; ` +
+          'check /status in Claude Code'
+      );
+    else
+      log(
+        'info',
+        'no policy that blocks hooks was found on this machine, but one set on the Claude ' +
+          'server may not be visible here; if the hooks never run, check /status in Claude Code'
+      );
   } else {
     log('info', `agent-status hooks removed from ${settingsPath}`);
   }
@@ -1311,16 +1314,22 @@ async function setupClaudeHooks(action) {
 const timeOf = (a) => String((a.live ? a.statusSince : a.lastActivity) ?? '');
 const byRecency = (a, b) => timeOf(b).localeCompare(timeOf(a));
 
-/** Within idle: finished turns, then other open sessions, then closed ones. */
+/**
+ * Within idle: open dialogs (one can block a turn), then finished turns, then
+ * other open sessions, then closed ones.
+ */
 function idleRank(a) {
   if (a.status !== 'idle') return 0;
-  if (!a.live) return 2;
-  return a.lastTurn === 'finished' ? 0 : 1;
+  if (!a.live) return 3;
+  if (a.waitingFor === claudeSessions.DIALOG_OPEN) return 0;
+  return a.lastTurn === 'finished' ? 1 : 2;
 }
 
 function statusText(a) {
   const age = a.live && !a.statusSince ? '' : relTime(timeOf(a));
   if (a.live && a.status === 'idle') {
+    if (a.waitingFor === claudeSessions.DIALOG_OPEN)
+      return age ? `idle · dialog open · ${age}` : 'idle · dialog open';
     if (a.lastTurn === 'finished') return `idle · finished ${age}`.trimEnd();
     return a.lastTurn === 'none' ? 'idle · no turn yet' : 'idle';
   }
@@ -1483,12 +1492,13 @@ async function main() {
     awaitingInput: count('awaiting-input'),
     working: count('working'),
     failed: count('failed'),
+    unknown: count('unknown'),
   };
 
   log(
     'info',
     `${summary.awaitingInput} awaiting input, ${summary.working} working, ` +
-      `${summary.failed} failed · providers: ${providers
+      `${summary.failed} failed${summary.unknown ? `, ${summary.unknown} unknown` : ''} · providers: ${providers
         .map(
           (p) => `${p.id}(${p.ok ? p.count : p.failed ? 'FAILED' : 'skipped'})`
         )

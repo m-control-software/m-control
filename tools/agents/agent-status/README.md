@@ -29,8 +29,11 @@ watch -n 30 mctl run agent-status
 | `awaiting-input` | The agent is waiting on **you** (a permission, a question, a reply, a PR)      |
 | `working`        | The agent is actively doing something right now                                |
 | `failed`         | The agent errored or expired                                                   |
-| `idle`           | Open but not running a turn, or closed / stale (hidden unless `showIdle=true`) |
 | `unknown`        | The source reports something this tool cannot interpret                        |
+| `idle`           | Open but not running a turn, or closed / stale (hidden unless `showIdle=true`) |
+
+This is also the order of the list. `summary` in the `result` payload counts all
+but `idle`; the summary line mentions `unknown` only when there is one.
 
 Each agent also carries `verified: true|false` — whether the status is backed
 by a live-process check (start time/hooks/PID/API) or not.
@@ -47,23 +50,26 @@ exists it is the truth, and no hooks are needed:
   sessions are listed only with `showIdle=true`.
 - If the folder exists but cannot be read, the provider is **failed**, not empty.
 
-| Claude Code says                                       | Shown as                                 |
-| ------------------------------------------------------ | ---------------------------------------- |
-| `busy`                                                 | `working`                                |
-| `waiting`                                              | `awaiting-input`, reason in `waitingFor` |
-| `waiting` for `dialog open` (can be a menu you opened) | `idle`                                   |
-| `idle`                                                 | `idle`; a finished turn is not a request |
-| anything else, or a session file that cannot be parsed | `unknown`                                |
+| Claude Code says                                       | Shown as                                              |
+| ------------------------------------------------------ | ----------------------------------------------------- |
+| `busy`                                                 | `working`                                             |
+| `waiting`                                              | `awaiting-input`, reason in `waitingFor`              |
+| `waiting` for `dialog open`                            | `idle`, as `idle · dialog open`, first among the idle |
+| `idle`                                                 | `idle`; a finished turn is not a request              |
+| anything else, or a session file that cannot be parsed | `unknown`                                             |
+
+An open dialog can block a turn, or be a menu you opened yourself. The session
+file does not tell which, so it is shown but not counted as awaiting input.
 
 Extra fields on these agents in the `result` payload:
 
-| Field         | Meaning                                                                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `live`        | `true` = the session is open, `false` = closed. Absent where the tool cannot know                                                            |
-| `waitingFor`  | The wait reason, as Claude Code writes it                                                                                                    |
-| `entrypoint`  | Where it runs, as Claude Code writes it: `cli` (terminal), `claude-vscode`, `claude-desktop…`                                                |
-| `statusSince` | When the status last changed. Absent when Claude Code does not say; the text then shows no age                                               |
-| `lastTurn`    | Idle only. `finished` = the agent spoke last; `none` = no turn yet; `unknown` = anything else, such as an interrupted turn or an open dialog |
+| Field         | Meaning                                                                                                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `live`        | `true` = the session is open, `false` = closed. Absent where the tool cannot know                                                                                                         |
+| `waitingFor`  | The wait reason, as Claude Code writes it                                                                                                                                                 |
+| `entrypoint`  | Where it runs, as Claude Code writes it: `cli` (terminal), `claude-vscode`, `claude-desktop…`                                                                                             |
+| `statusSince` | When the status last changed. Absent when Claude Code does not say; the text then shows no age                                                                                            |
+| `lastTurn`    | Idle only. `finished` = the agent spoke last; `none` = no turn yet; `unknown` = anything else, such as an interrupted turn, a turn that failed (API error, usage limit) or an open dialog |
 
 `verified` is `true` when the process start time matches the session file, so a
 reused process ID is not mistaken for the session. That check exists on Windows
@@ -100,11 +106,13 @@ is ignored once `~/.claude/sessions` exists; remove the hooks then.
 
 **Managed policy.** An organization can block user hooks (`allowManagedHooksOnly`
 or `disableAllHooks` in
-[managed settings](https://code.claude.com/docs/en/managed-settings)). Setup then
-stops with `HOOKS_BLOCKED_BY_POLICY` and changes nothing. It looks in the managed
-settings files, the Windows registry policy, and `~/.claude/remote-settings.json`,
-the local cache of a server-managed policy. It cannot see a server-managed policy
-that is not cached, or a macOS configuration profile.
+[managed settings](https://code.claude.com/docs/en/managed-settings)). When setup
+finds such a setting, it installs the hooks but warns, naming the setting and where
+it is: the hooks may never run. It does not work out which policy wins when there
+are several. It looks in the managed settings files, the Windows registry policy,
+and `~/.claude/remote-settings.json`, the local cache of a server-managed policy. It
+cannot see a server-managed policy that is not cached, or a macOS configuration
+profile.
 
 Without hooks the tool falls back to heuristics, with one hard guarantee: if
 **no** `claude` process is running on the machine, stale sessions are reported

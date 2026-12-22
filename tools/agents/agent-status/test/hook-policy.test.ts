@@ -3,13 +3,9 @@ import { createRequire } from 'module';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  expectProtocol,
-  expectRecoverableError,
-  runTool,
-} from '@m-control/test-support';
+import { expectProtocol, runTool } from '@m-control/test-support';
 
-/** Where a policy blocks user hooks, say so instead of suggesting them. */
+/** Where a policy may block user hooks, say so instead of suggesting them. */
 
 const TOOL_DIR = path.resolve(__dirname, '..');
 const { findHookBlock } = createRequire(__filename)(
@@ -74,13 +70,21 @@ describe('agent-status under a hook policy', { timeout: 30_000 }, () => {
     write('.claude/remote-settings.json', POLICY);
   });
 
-  it('refuses to install hooks and changes nothing', () => {
+  it('installs hooks, but warns that they may never run', () => {
     const r = run({ setup: 'claude-hooks' });
-    expectRecoverableError(r, 'agent-status');
-    expect(r.error?.code).toBe('HOOKS_BLOCKED_BY_POLICY');
-    expect(fs.existsSync(path.join(sandbox, '.claude/settings.json'))).toBe(
-      false
+    expectProtocol(r, 'agent-status');
+    expect(
+      fs.readFileSync(path.join(sandbox, '.claude/settings.json'), 'utf-8')
+    ).toContain('claude-session-hook.js');
+    const warnings = r.events
+      .filter((e) => e.type === 'log' && e.payload.level === 'warn')
+      .map((e) => String(e.payload.message));
+    expect(warnings).toEqual([expect.stringContaining('may never run')]);
+    expect(warnings[0]).toContain('allowManagedHooksOnly');
+    expect(warnings[0]).toContain(
+      path.join(sandbox, '.claude', 'remote-settings.json')
     );
+    expect(r.stdout).not.toContain('no policy that blocks hooks was found');
   });
 
   it('still removes hooks', () => {
@@ -91,7 +95,7 @@ describe('agent-status under a hook policy', { timeout: 30_000 }, () => {
     write('.claude/projects/demo/abcdef12.jsonl', '{"type":"user"}\n');
     const r = run({});
     expectProtocol(r, 'agent-status');
-    expect(r.stdout).toContain('a managed policy blocks user hooks');
+    expect(r.stdout).toContain('may block user hooks');
     expect(r.stdout).not.toContain('setup=claude-hooks');
   });
 });

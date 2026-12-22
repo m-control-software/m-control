@@ -1,10 +1,11 @@
 /**
- * Finds out whether a managed policy stops Claude Code from running user hooks.
+ * Finds out whether a managed policy may stop Claude Code from running user hooks.
  *
  * Places and keys: https://code.claude.com/docs/en/managed-settings and
  * https://code.claude.com/docs/en/settings-reference. Not covered: macOS
  * configuration profiles, and a server-managed policy whose local cache is
- * missing. So "nothing found" is not proof that hooks will run.
+ * missing. So "nothing found" is not proof that hooks will run. Nor is a finding
+ * proof that they will not: which policy wins when several exist is not checked.
  */
 
 'use strict';
@@ -71,7 +72,7 @@ async function readPolicies({
   return found.filter(Boolean);
 }
 
-/** { setting, source } of a policy that blocks user hooks, or null if none is visible. */
+/** { setting, source } of a policy that may block user hooks, or null if none is visible. */
 async function findHookBlock(places) {
   for (const { source, content } of await readPolicies(places)) {
     // A pattern, not a parser: how the cache wraps the settings is undocumented.

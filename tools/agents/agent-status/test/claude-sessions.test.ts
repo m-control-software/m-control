@@ -66,6 +66,14 @@ describe('session file reader', () => {
     ['start time unreadable', START, facts(null), 'unverified'],
     ['no procStart in the file', undefined, facts(START), 'unverified'],
     ['procStart in an unknown format', 'Mon 09:00', facts(START), 'unverified'],
+    ['procStart in Unix ms', '1766437200000', facts(START), 'unverified'],
+    [
+      'procStart in .NET ticks',
+      '639020340000000000',
+      facts(START),
+      'unverified',
+    ],
+    ['procStart in Linux ticks', '8412345', facts(START), 'unverified'],
     ['process gone', START, facts(null, false), 'gone'],
   ])('%s', (_name, procStart, f, expected) => {
     expect(sessions.processState(entry({ procStart }), f)).toBe(expected);
@@ -181,6 +189,16 @@ const TOOL_CALL = {
   type: 'assistant',
   message: { role: 'assistant', stop_reason: 'tool_use' },
 };
+/** Claude Code writes its own errors to the log as if the agent had spoken. */
+const API_ERROR = {
+  type: 'assistant',
+  isApiErrorMessage: true,
+  message: {
+    role: 'assistant',
+    model: '<synthetic>',
+    stop_reason: 'stop_sequence',
+  },
+};
 const minutesAgo = (n: number) => Date.now() - n * 60_000;
 
 function run(input: Record<string, string> = {}) {
@@ -245,11 +263,15 @@ describe('claude-code with session files', { timeout: 30_000 }, () => {
     expect(r.stdout).toContain('awaiting input: permission prompt');
   });
 
-  it('does not count an open dialog as waiting', () => {
+  it.each([
+    [minutesAgo(3), /— idle · dialog open · 3m ago"/],
+    [undefined, /— idle · dialog open"/],
+  ])('shows an open dialog, but not as waiting', (statusUpdatedAt, text) => {
     writeSession(LIVE_PID, {
       sessionId: 'live-0001',
       status: 'waiting',
       waitingFor: 'dialog open',
+      statusUpdatedAt,
     });
     writeLog('live-0001', [USER, AGENT]);
     const r = run();
@@ -260,11 +282,46 @@ describe('claude-code with session files', { timeout: 30_000 }, () => {
       live: true,
     });
     expect(r.result?.summary).toMatchObject({ awaitingInput: 0 });
+    expect(r.stdout).toMatch(text);
   });
 
-  it('reports an unknown status as unknown', () => {
+  it('lists an open dialog before a finished turn', () => {
+    writeSession(LIVE_PID, {
+      sessionId: 'dialog-1',
+      status: 'waiting',
+      waitingFor: 'dialog open',
+      statusUpdatedAt: minutesAgo(30),
+    });
+    writeSession(process.ppid, {
+      sessionId: 'finished',
+      status: 'idle',
+      statusUpdatedAt: minutesAgo(1),
+    });
+    writeLog('finished', [USER, AGENT]);
+    expect(agentsOf(run()).map((a) => a.id)).toEqual(['dialog-1', 'finished']);
+  });
+
+  it('reports an unknown status as unknown, before idle sessions', () => {
     writeSession(LIVE_PID, { sessionId: 'live-0001', status: 'compacting' });
-    expect(agentsOf(run())[0]).toMatchObject({ status: 'unknown', live: true });
+    writeSession(process.ppid, {
+      sessionId: 'live-0002',
+      status: 'idle',
+      statusUpdatedAt: minutesAgo(1),
+    });
+    const r = run();
+    expect(agentsOf(r)).toEqual([
+      expect.objectContaining({ status: 'unknown', live: true }),
+      expect.objectContaining({ status: 'idle', live: true }),
+    ]);
+    expect(r.result?.summary).toMatchObject({ total: 2, unknown: 1 });
+    expect(r.stdout).toContain('0 failed, 1 unknown · providers');
+  });
+
+  it('leaves unknown out of the summary line when there is none', () => {
+    writeSession(LIVE_PID, { sessionId: 'live-0001', status: 'busy' });
+    const r = run();
+    expect(r.result?.summary).toMatchObject({ unknown: 0 });
+    expect(r.stdout).toContain('0 failed · providers');
   });
 
   it.each([
@@ -273,6 +330,19 @@ describe('claude-code with session files', { timeout: 30_000 }, () => {
     ['no log', null, 'none', /idle · no turn yet"/],
     ['an interrupted turn', [USER, AGENT, USER], 'unknown', /— idle"/],
     ['a tool call that never ran', [USER, TOOL_CALL], 'unknown', /— idle"/],
+    ['an API error', [USER, API_ERROR], 'unknown', /— idle"/],
+    [
+      'an API error that names a model',
+      [USER, { ...API_ERROR, message: AGENT.message }],
+      'unknown',
+      /— idle"/,
+    ],
+    [
+      'a line Claude Code wrote itself',
+      [USER, { ...API_ERROR, isApiErrorMessage: undefined }],
+      'unknown',
+      /— idle"/,
+    ],
     [
       'a turn too far back to see',
       [USER, AGENT, ...Array(60).fill({ type: 'mode' })],
@@ -387,9 +457,9 @@ describe('claude-code with session files', { timeout: 30_000 }, () => {
     writeLog('live-0001', [USER, AGENT]);
     const r = run({ showIdle: 'true' });
     expect(agentsOf(r)).toEqual([
+      expect.objectContaining({ status: 'unknown', live: true }),
       // Its log cannot be matched, so "closed" is not certain.
       expect.objectContaining({ id: 'live-000', live: false, verified: false }),
-      expect.objectContaining({ status: 'unknown', live: true }),
     ]);
   });
 

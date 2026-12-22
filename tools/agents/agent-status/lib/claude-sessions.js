@@ -135,6 +135,20 @@ async function readSessions(dir) {
   return { state, code, entries: entries.filter(Boolean) };
 }
 
+/** The years 2000 to 2100 as Windows FILETIMEs (100 ns units since 1601). */
+const FILETIME_2000 = 125_911_584_000_000_000n;
+const FILETIME_2100 = 157_469_184_000_000_000n;
+
+/**
+ * `value` as a FILETIME, or null when it cannot be one. Unix ms, .NET ticks and
+ * Linux clock ticks are all digits too, but far outside this range.
+ */
+function parseFileTime(value) {
+  if (!/^\d{1,20}$/.test(value ?? '')) return null;
+  const time = BigInt(value);
+  return time >= FILETIME_2000 && time < FILETIME_2100 ? time : null;
+}
+
 /**
  * Is the process that wrote the file still running? A PID alone does not tell,
  * because the system reuses it, so the start time has to match too.
@@ -145,10 +159,14 @@ async function readSessions(dir) {
  */
 function processState(entry, facts) {
   if (!facts.isRunning(entry.pid)) return 'gone';
-  const startTime = facts.startTime(entry.pid);
-  if (!startTime || !/^\d+$/.test(entry.procStart ?? '')) return 'unverified';
-  return startTime === entry.procStart ? 'verified' : 'reused';
+  const actual = parseFileTime(facts.startTime(entry.pid));
+  const recorded = parseFileTime(entry.procStart);
+  if (actual === null || recorded === null) return 'unverified';
+  return actual === recorded ? 'verified' : 'reused';
 }
+
+/** A wait reason that can be a prompt from the agent or a menu the user opened. */
+const DIALOG_OPEN = 'dialog open';
 
 /** Documented statuses: https://code.claude.com/docs/en/agent-view */
 function mapStatus(entry) {
@@ -156,8 +174,8 @@ function mapStatus(entry) {
     case 'busy':
       return { status: 'working', detail: 'agent is working' };
     case 'waiting':
-      // This can be a menu the user opened, so it must not look like a request.
-      if (entry.waitingFor === 'dialog open')
+      // Nothing here tells the two apart, so it must not look like a request.
+      if (entry.waitingFor === DIALOG_OPEN)
         return { status: 'idle', detail: 'a dialog is open in the session' };
       return {
         status: 'awaiting-input',
@@ -186,6 +204,7 @@ function placeName(entrypoint) {
 }
 
 module.exports = {
+  DIALOG_OPEN,
   listSessionPids,
   mapStatus,
   parseEntry,
