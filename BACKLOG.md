@@ -75,10 +75,7 @@ holds that item back.
     change.
   If the answer is no, nothing else is lost: status, notifications and sessions
   started from the dashboard do not need it. Never work around the policy.
-- [ ] **O-10** · Push the tag `v0.3.0`. The release commit `d23706b3cf32` is on `main`, but
-  the cloud session that made it may push branches only. On your machine:
-  `git pull --ff-only`, `git tag -a v0.3.0 d23706b3cf32 -m "m-control v0.3.0"`,
-  `git push origin v0.3.0`. Then B-001 is done.
+- [x] **O-10** · Push the tag `v0.3.0`. Done 2026-12-22; it points at `d23706b`.
 
 ---
 
@@ -95,7 +92,7 @@ work in B-101 has no dependencies and can start right away.
 #### Safety net and repairs
 
 ### B-001 · Release the current main as v0.3.0
-`doing` · S · deps: —
+`done` · S · deps: —
 ADR-0012 says known-good states are release tags, but there are none. The
 CHANGELOG already has 0.2.0, so the next version is 0.3.0. This tag is the
 reference point every later regression compares against. Use the `release`
