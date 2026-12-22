@@ -49,12 +49,11 @@ holds that item back.
   on the work machine only for now. If a machine that already has m-control is ever
   updated, run [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md)
   there in BASELINE mode first. A fresh install has nothing to compare with.
-- [ ] **O-3** · Work machine: run
-  [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in COMPARE
-  mode. The new version is installed there, and `agent-status` finished with exit
-  code 0 on the real database (2026-12-22), which confirms B-023. The compare run
-  is what is left. It does not hold back v0.3.0, because no device tool changed
-  since the baseline, but it has to be clean before B-005.
+- [x] **O-3** · Work machine: compare run on v0.3.0. Done 2026-12-22, on Node 24.21.
+  Clean: Stream Deck and Logi dry runs, `doctor` and hooks are identical, and
+  `agent-status` now finishes. Two differences, both harmless: chrome-bridge would
+  rewrite its launcher because the tools root is spelled `C:` instead of `c:`, and
+  one client-local script was edited.
 - [x] **O-4** · Market research in separate agents. Done 2026-12-22: four reports,
   merged in B-029.
 - [x] **O-5** · Decide D-02 and D-03. Done 2026-12-22: Node 24 LTS and pnpm.
@@ -77,6 +76,11 @@ holds that item back.
   If the answer is no, nothing else is lost: status, notifications and sessions
   started from the dashboard do not need it. Never work around the policy.
 - [x] **O-10** · Push the tag `v0.3.0`. Done 2026-12-22; it points at `d23706b`.
+- [ ] **O-11** · Work machine, once B-027 is on `main`: pull, run
+  `scripts/install.ps1`, then
+  [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in BASELINE
+  mode. It records the new Stream Deck hashes and today's accepted state, so that the
+  compare after B-007 (pnpm) shows only what pnpm changed.
 
 ---
 
@@ -119,6 +123,7 @@ locally from [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md
 The output stays on the machine and never enters a repo.
 Captured 2026-12-21, no drift in the device profiles. It found four existing
 faults: B-022, B-023, B-024 and B-028. The home PC is out for now (O-2).
+First compare, 2026-12-22: clean (O-3). The next reference is O-11.
 Done when: a `baseline` report exists on the work machine. Every later Phase 0
 item that touches the toolchain ends with a `compare` run showing no
 regressions.
@@ -221,7 +226,7 @@ regression check for Stream Deck is weaker than the one for Logi Options+.
 Report a content hash per page and for the whole build. Compare builds with
 builds: the Stream Deck app rewrites the installed profile by itself.
 Done when: two builds of the same specs give the same hash, one changed key
-changes it, and the baseline records it. Do this before B-005 and B-007.
+changes it, and the baseline records it (O-11). Do this before B-007.
 
 ### B-028 · Stop the Snipping Tool key from going stale
 `todo` · S · deps: —
@@ -240,14 +245,15 @@ Merge them before B-007 replaces the lockfile.
 Done when: all three are merged with `verify` green, or closed with a reason.
 
 ### B-005 · Move from Node 22 to Node 24 LTS
-`todo` · S · deps: B-004, B-027, D-02, O-3
+`todo` · S · deps: B-002, B-004, D-02, O-3
 Node 22 reaches end of life in 2027-04. The work machine already runs Node 24
 (supported until 2028-04), and its system Node is shared with client work, so
 the project must not force an upgrade there. Update `.nvmrc`, `engines`
 (`>=24`; today it says `>=20`, although `node:sqlite` needs ≥22.5), CI, the
-Copilot setup steps and the docs. Node 26 follows when a machine needs it.
-Done when: `verify` is green on Node 24 on both CI jobs, and the B-003
-`compare` is clean on the work machine.
+Copilot setup steps and the docs. Node 26 follows when a machine needs it. Nothing
+changes on the work machine: the installed tools already run on Node 24 there, and
+the compare of 2026-12-22 was clean on it (O-3).
+Done when: `verify` is green on Node 24 on both CI jobs.
 
 ### B-006 · Move to ESLint 10 flat config and TypeScript 6.0
 `todo` · S · deps: B-004
@@ -259,7 +265,7 @@ Done when: `eslint.config.mjs` replaces `.eslintrc.json`/`.eslintignore`, the
 rules are unchanged, and `verify` is green.
 
 ### B-007 · Switch from Yarn 1 to pnpm
-`todo` · M · deps: B-004, B-005, B-027, D-03
+`todo` · M · deps: B-004, B-005, B-027, D-03, O-11
 Get strict dependencies (no phantom imports), workspace filters, blocked
 install scripts and a minimum release age for new versions, before the hub
 and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
@@ -586,9 +592,10 @@ Detect what is installed instead of assuming. Replace `agent-status`'s
 "Waiting" may exist for the Cursor IDE (a field in its database) and Grok 1.x
 (hooks, event log), and is not known for the Cursor CLI and Grok 2.x. Prove each
 one with a recorded fixture; until then show `unknown`, never "working". For Cursor,
-take the newest ids from `composerHeaders` by `recency` (indexed; `lastUpdatedAt` is
-not) and read each `composerData:<id>` by exact key, then check
-`hasBlockingPendingActions` while a command waits for approval.
+`agent-status` found 0 of 1,856 stored chats recent while Cursor was running, so do
+not trust that reader's zero. Take the newest ids from `composerHeaders` by
+`recency` (indexed; `lastUpdatedAt` is not) and read each `composerData:<id>` by
+exact key, then check `hasBlockingPendingActions` while a command waits for approval.
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
 
