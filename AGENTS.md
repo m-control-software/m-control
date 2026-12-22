@@ -169,8 +169,9 @@ read `.claude/skills/add-tool/SKILL.md`.
    `runTool` from `@m-control/test-support`, and assert with `expectProtocol`.
    Tests that need Windows or an installed app skip themselves elsewhere. CI
    runs on Ubuntu and Windows, with no apps installed — keep a
-   platform-independent test for anything that can be checked without them. A tool with `requiredConfig` also ships
-   `<tool>/test/smoke-config.json` (see "Commands").
+   platform-independent test for anything that can be checked without them. A
+   tool with `requiredConfig` also ships `<tool>/test/smoke-config.json` (see
+   "Commands").
 6. Write the `README.md` (the scaffold has one): usage, config keys, external
    dependencies. The README is where config keys are documented — `mctl init`
    writes no tool sections. Add the tool to "Tools today" above.
