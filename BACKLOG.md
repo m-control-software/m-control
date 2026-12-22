@@ -105,13 +105,14 @@ skill.
 Done when: the tag `v0.3.0` exists on `main` and the CHANGELOG has the section.
 
 ### B-002 · Add a Windows CI job
-`todo` · S · deps: —
+`doing` · S · deps: — · branch: b-002-add-a-windows-ci-job
 The stream-deck, logi-options and chrome-bridge tests skip on Ubuntu, so CI
 never runs them (about 35 tests). The repo is public, so Windows runners are
 free.
 Done when: a `windows-latest` job runs `yarn verify` on pull requests and on
-pushes to `main`; the previously skipped Windows tests run and pass there.
-B-019 adds path filtering later.
+pushes to `main`; the 22 tool tests that need only Windows run and pass there.
+The 13 in `logi-options/test/protocol.test.ts` need Logi Options+ installed: they
+stay skipped in CI and run on the work machine. B-019 adds path filtering later.
 
 ### B-003 · Capture a regression baseline on the work machine
 `done` · S · deps: —
@@ -201,7 +202,7 @@ install over an existing config adds nothing; a config that already holds both
 entries gives no warnings.
 
 ### B-031 · Give agent-status the real Claude status, without hooks
-`todo` · S · deps: —
+`doing` · S · deps: — · branch: b-031-give-agent-status-the-real-claude-status-w
 `agent-status` calls a session "awaiting input" when the last line of its log is
 from the agent. On 2026-12-22 it listed 27 waiting sessions while about five were
 open. Read `~/.claude/sessions/<pid>.json` instead: show live sessions with their
