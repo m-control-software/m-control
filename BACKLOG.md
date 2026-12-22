@@ -105,7 +105,7 @@ skill.
 Done when: the tag `v0.3.0` exists on `main` and the CHANGELOG has the section.
 
 ### B-002 · Add a Windows CI job
-`doing` · S · deps: — · branch: b-002-add-a-windows-ci-job
+`done` · S · deps: —
 The stream-deck, logi-options and chrome-bridge tests skip on Ubuntu, so CI
 never runs them (about 35 tests). The repo is public, so Windows runners are
 free.
@@ -113,6 +113,7 @@ Done when: a `windows-latest` job runs `yarn verify` on pull requests and on
 pushes to `main`; the 22 tool tests that need only Windows run and pass there.
 The 13 in `logi-options/test/protocol.test.ts` need Logi Options+ installed: they
 stay skipped in CI and run on the work machine. B-019 adds path filtering later.
+Merged on 2026-12-22 as 60f4ede (#9); the first run on `main` is green on both jobs.
 
 ### B-003 · Capture a regression baseline on the work machine
 `done` · S · deps: —
