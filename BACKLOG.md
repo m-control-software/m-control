@@ -192,7 +192,7 @@ Done when: tests cover the index, the copy limit, a corrupt store and a hung
 one. O-3 confirms it on the work machine.
 
 ### B-030 · Stop the installer from registering the same tools root twice
-`todo` · S · deps: —
+`doing` · S · deps: — · branch: b-030-stop-the-installer-from-registering-the-sa
 `install.ps1` compares paths as text, so `c:/x/tools/` in the config and
 `C:\x\tools` from the script count as two roots. Every `mctl` command then warns
 about seven duplicate tools. Seen on the work machine on 2026-12-22. Compare
