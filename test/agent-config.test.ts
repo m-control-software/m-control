@@ -104,3 +104,27 @@ describe('Copilot setup steps', () => {
     expect(workflow).toContain(line);
   });
 });
+
+describe('CI jobs (.github/workflows/ci.yml)', () => {
+  /** Job id -> its text without comments and blank lines. */
+  const jobs = Object.fromEntries(
+    read('.github/workflows/ci.yml')
+      .replace(/^\s*(#.*)?\n/gm, '')
+      .split(/^jobs:\n/m)[1]
+      .split(/^(?= {2}\S)/m)
+      .map((job) => [/^ {2}([\w-]+):/.exec(job)![1], job])
+  );
+  const steps = (job: string) => job.split(/^ {4}steps:\n/m)[1];
+
+  it('runs on Ubuntu and on Windows', () => {
+    expect(jobs.ci).toContain('runs-on: ubuntu-latest');
+    expect(jobs['ci-windows']).toContain('runs-on: windows-latest');
+  });
+
+  // Two jobs instead of a matrix, so only the Windows one can be path-filtered.
+  // The price is two copies of the steps; this keeps them the same.
+  it('runs the same steps on both', () => {
+    expect(steps(jobs.ci)).toContain('run: node scripts/verify.mjs');
+    expect(steps(jobs['ci-windows'])).toBe(steps(jobs.ci));
+  });
+});
