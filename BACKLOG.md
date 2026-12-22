@@ -255,10 +255,12 @@ the Windows CI job where it needs Windows; the three texts are right.
 #### Toolchain
 
 ### B-004 · Merge the three Dependabot updates
-`doing` · S · deps: B-001
+`done` · S · deps: B-001
 These are lockfile-only bumps: cross-spawn 7.1.2, fast-uri 3.1.9, vite 8.4.4.
 Merge them before B-007 replaces the lockfile.
 Done when: all three are merged with `verify` green, or closed with a reason.
+Merged on 2026-12-22 as f838478 (#7), 05a4366 (#8) and 5af0c2b (#6), each with both
+CI jobs green.
 
 ### B-005 · Move from Node 22 to Node 24 LTS
 `todo` · S · deps: B-002, B-004, D-02, O-3
