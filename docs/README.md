@@ -13,6 +13,7 @@ Where to find what, and how the documentation is kept honest.
 1. [ROADMAP.md](ROADMAP.md): the control-center plan: phases, target architecture, open decisions
 2. [../BACKLOG.md](../BACKLOG.md): every work item and its status (`yarn backlog`)
 3. [prompts/](prompts/): prompts the owner runs on their own machines or in separate agents
+4. [research/](research/): what other projects do, and what we take from them
 
 **New to the project?**
 1. [VISION.md](VISION.md): what m-control is for and where it's going
@@ -32,6 +33,7 @@ docs/
 ├── VISION.md               Product north star
 ├── adr/                    Architecture Decision Records (yarn new:adr creates one)
 ├── prompts/                Prompts to run elsewhere: machine checks, market research
+├── research/               Merged market and code research, dated
 ├── architecture/
 │   ├── OVERVIEW.md         Component map, run flow, tool kinds
 │   ├── constraints.md      ⚠️ The hard rules + what enforces them

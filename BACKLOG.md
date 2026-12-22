@@ -40,24 +40,28 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
 Things only the owner can do. The orchestrator asks about the open ones at the
 start of every session and ticks them off here.
 
-- [ ] **O-1** · Work machine, planned for 2026-12-22: run
-  [docs/prompts/agent-sources-probe.md](docs/prompts/agent-sources-probe.md)
-  and bring back the report. Unblocks B-024 and the shape of Phase 2.
+- [x] **O-1** · Work machine: agent-sources probe. Done 2026-12-22; results in
+  B-024. What it left open is O-8.
 - [ ] **O-2** · Home PC, planned for 2026-12-22: run
   [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in
   BASELINE mode. Finishes B-003.
-- [ ] **O-3** · Work machine: pull `main`, run `scripts/install.ps1`, then
-  `mctl run agent-status`, then the baseline prompt in COMPARE mode. Confirms
-  B-022 and B-023 on the real 10 GB database. The installed `mctl.js` is a copy,
-  so the exit-code fix arrives only with the install.
-- [ ] **O-4** · Run
-  [docs/prompts/market-research.md](docs/prompts/market-research.md) in one or
-  more separate agents and bring back the reports. Unblocks B-029.
+- [ ] **O-3** · Work machine: run
+  [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in COMPARE
+  mode. The new version is installed there, and `agent-status` finished with exit
+  code 0 on the real database (2026-12-22), which confirms B-023. The compare run
+  is what is left; B-001 waits for it.
+- [x] **O-4** · Market research in separate agents. Done 2026-12-22: four reports,
+  merged in B-029.
 - [ ] **O-5** · Decide D-02 (Node 24) and D-03 (pnpm). Unblocks B-005 and B-007.
 - [ ] **O-6** · Connect the Xeneon to the work laptop before the mockup review
   (B-101).
 - [ ] **O-7** · Ask the client and the employer about D-15. Not urgent: it
-  blocks only Phase 7.
+  blocks only Phase 7. If approving terminal sessions from the dashboard is wanted
+  at work (B-214), ask about that hook in the same conversation.
+- [ ] **O-8** · Work machine, short: run
+  [docs/prompts/agent-sources-probe-2.md](docs/prompts/agent-sources-probe-2.md)
+  with VS Code and Cursor open. Needed before B-204, B-205 and B-216, not before
+  the first Claude tiles.
 
 ---
 
@@ -74,7 +78,7 @@ work in B-101 has no dependencies and can start right away.
 #### Safety net and repairs
 
 ### B-001 · Release the current main as v0.3.0
-`todo` · S · deps: —
+`todo` · S · deps: —; after O-3
 ADR-0012 says known-good states are release tags, but there are none. The
 CHANGELOG already has 0.2.0, so the next version is 0.3.0. This tag is the
 reference point every later regression compares against. Use the `release`
@@ -105,33 +109,31 @@ item that touches the toolchain ends with a `compare` run showing no
 regressions.
 
 ### B-024 · Probe what each agent exposes on the work machine
-`todo` · S · deps: —
-Phase 2 depends on facts about the real machine. Run
-[docs/prompts/agent-sources-probe.md](docs/prompts/agent-sources-probe.md), a
-read-only prompt that records:
-- whether managed settings block user hooks, HTTP hooks, agent view or Remote
-  Control (Claude: `allowManagedHooksOnly`, `allowedHttpHookUrls`,
-  `disableAllHooks`, `disableAgentView`; Copilot: policy hooks);
-- whether `claude agents --json` works on Windows, lists sessions from
-  terminals and IDEs, and how long one call takes;
-- why the Claude hook registry has never been written. The hook's own
-  8-second timer is ruled out: it cannot fire while the hook's synchronous
-  lookups run, and a simulation with 4.5-second lookups still wrote the
-  registry. The likely remaining causes are that the hooks never run, or that
-  something outside kills them;
-- which Copilot and Cursor CLI, IDE and session files exist.
+`done` · S · deps: —
+Run on 2026-12-22. Facts that shape Phase 2:
+- A managed policy blocks user hooks in Claude Code. That is why the hook registry
+  was never written; the hook itself works, but takes 7–12 s. Hooks that the
+  Agent SDK registers in process are exempt from that policy.
+- `~/.claude/sessions/<pid>.json` shows every live terminal session, with status
+  and wait reason, in milliseconds and without hooks. It also holds a credential
+  field that must never be copied.
+- `claude agents --json` works and starts no background service, but takes 5–9 s
+  (median) and up to 15 s per call.
+- Copilot CLI: hooks are not restricted; 6 of 7 in-use locks were stale.
+- Cursor's `agent ls` needs a terminal, so it is not a source.
+- The hub can probably start at logon without admin rights, and ports
+  47800–47820 are free.
+Sessions in an IDE, the VS Code agent host and Cursor's database were not
+covered: O-8.
 Done when: each question has a recorded answer, and the integration matrix in
 ROADMAP §3 is corrected to match.
 
 ### B-029 · Sweep the market, then decide: build, fork or adopt
-`todo` · M · deps: —; decides D-16
-The first survey was a few searches and found no tool that covers the
-requirements. A wider look on 2026-12-21 turned up large multi-agent projects
-it had missed, some with desktop and phone apps and tens of thousands of stars.
-Before writing a hub, run the research prompt, read the code of the best
-matches, and settle D-16. Expected result: build the hub and the widget
-platform, and reuse ideas, or code where the licence allows, for session
-detection, drivers and device pairing. The research may change that.
+`done` · M · deps: —; decides D-16
+Four reports, merged into
+[docs/research/2026-12-22-market-research.md](docs/research/2026-12-22-market-research.md),
+with the claims our plan depends on checked in the cited code. Result: build the
+hub, reuse small MIT and Apache parts, use native drivers first.
 Done when: the merged report is in `docs/research/`; D-16 is decided with
 reasons; items it changes are updated; every reused idea or file names its
 source and licence.
@@ -154,6 +156,31 @@ copied only when it is small, and a provider that breaks is reported as failed
 while the others still return. Commit `d32e7a6`.
 Done when: tests cover the index, the copy limit, a corrupt store and a hung
 one. O-3 confirms it on the work machine.
+
+### B-030 · Stop the installer from registering the same tools root twice
+`todo` · S · deps: —
+`install.ps1` compares paths as text, so `c:/x/tools/` in the config and
+`C:\x\tools` from the script count as two roots. Every `mctl` command then warns
+about seven duplicate tools. Seen on the work machine on 2026-12-22. Compare
+normalised paths in both installers, and let `resolveToolsRoots` drop roots that
+are the same directory, ignoring case on Windows.
+Done when: tests cover slash style, a trailing slash and drive-letter case; an
+install over an existing config adds nothing; a config that already holds both
+entries gives no warnings.
+
+### B-031 · Give agent-status the real Claude status, without hooks
+`todo` · S · deps: —
+`agent-status` calls a session "awaiting input" when the last line of its log is
+from the agent. On 2026-12-22 it listed 27 waiting sessions while about five were
+open. Read `~/.claude/sessions/<pid>.json` instead: show live sessions with their
+real status and wait reason, and the rest as closed. This is useful at once, and
+it tests the source that B-109 and B-203 build on. Start from Seshboard's MIT
+reader (see the research report), and add what it lacks: PID **and** start time, an
+`unknown` status, `waitingFor`, and an allowlist of fields. Say plainly when a
+policy blocks hooks instead of suggesting to install them.
+Done when: tests cover working, waiting, idle, killed, a reused PID, a half-written
+file and an unknown status; no credential field can reach the output; on the work
+machine the list matches the open terminals.
 
 ### B-027 · Make `stream-deck check=true` able to show a difference
 `todo` · S · deps: B-001
@@ -402,8 +429,8 @@ from a cursor, sessions carry a sensitivity level, and every entity carries
 `hubId`.
 Done when: the hub starts and stops cleanly on Windows and Linux; requests
 without a valid device credential, without the needed scope or from a foreign
-origin are rejected (with tests); a test fails for a route that declares no
-scope; the API schema is generated from contracts.
+origin are rejected (with tests); a route without a declared scope fails at start
+and in a test; the API schema is generated from contracts.
 
 ### B-105 · Dashboard shell with layout modes
 `todo` · M · deps: B-102, B-103, B-104
@@ -432,18 +459,23 @@ in CI.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
 `todo` · S · deps: B-105
-A kiosk browser window placed on the Xeneon, which Windows treats as an
-ordinary touch monitor, so iCUE is not required. Map touch to the right
-screen. Start the hub at logon without a console window or admin rights.
-Done when: after a reboot, the dashboard comes up on the Xeneon with no
-manual step.
+A full-screen window on the Xeneon, which Windows treats as an ordinary touch
+monitor, so iCUE is not required. Settle one question first: does tapping a
+browser kiosk take focus from the window you are typing in? If it does, use a
+small WebView2 window that never activates (SideCrab, MIT, does this on the same
+display), and design how the chat box gets the keyboard. Find the Xeneon by its
+display id, and place it again after sleep. Start the hub at logon without a
+console window or admin rights.
+Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
+step, and a tap does not interrupt typing in another window.
 
 ### B-109 · First real slice: Claude sessions as tiles
-`todo` · S · deps: B-024, B-105, B-108
-Poll `claude agents --json` and show read-only tiles with live status. The
-`agent-status` registry is not a usable source yet (B-024).
-Done when: starting and stopping `claude` in a terminal shows up on the
-Xeneon within a few seconds. B-203 brings this down with hooks.
+`todo` · S · deps: B-031, B-105, B-108
+Watch Claude's session registry with the reader from B-031 and show read-only
+tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
+on the work machine.
+Done when: starting and stopping `claude` in a terminal, and a permission prompt
+in it, show up on the Xeneon within about two seconds.
 
 ### B-110 · Close Phase 1 and tag v0.5.0
 `todo` · S · deps: B-101 to B-109
@@ -457,10 +489,15 @@ machine.
 ### B-201 · Agents package, session model and status machine
 `todo` · M · deps: B-104, B-013, B-016 to B-018
 `packages/agents`; the `AgentSession` spec; a status machine with source and
-`verified`; liveness by PID and lock files; stale detection. No status is
-ever guessed silently. Each source runs isolated, with its own time limit, so
-one that hangs cannot blind the others (the lesson of B-023).
-Done when: specified in OpenSpec, unit-tested, and mutation threshold met.
+`verified`. Keep facts apart: process alive, turn running, a **set** of open
+requests, unread result, and the age of the last good read. The shown status is
+derived from them. `unknown` is a status, and nothing is guessed silently.
+Identity is PID plus start time. A failed read keeps the last state and marks it
+old. Each source runs isolated, with its own time limit, so one that hangs cannot
+blind the others (the lesson of B-023).
+Done when: specified in OpenSpec, unit-tested, mutation threshold met; six
+situations are tested for every agent (working, waiting, idle, killed, reused PID,
+subagent), plus two requests open at once.
 
 ### B-202 · Hook ingest and `mctl hub hooks install`
 `todo` · M · deps: B-201
@@ -472,30 +509,34 @@ hub is down, and never fails the agent. `install|remove|status` per agent and
 per profile, with a backup of every settings file it touches. It migrates the
 existing `agent-status` Claude hooks off their checkout path. Payloads must
 identify the harness, because Grok Build also reads Claude's and Cursor's
-hook files.
+hook files. Hooks are an addition, never a requirement: on the work machine a
+managed policy blocks Claude's (B-024), so `status` must say "blocked by policy".
+Start Claude hooks in exec form (`command` plus `args`), which needs no shell.
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
 
 ### B-203 · Claude Code observer
-`todo` · M · deps: B-202
-Base source: `claude agents --json`, the documented list of live sessions,
-interactive ones included, with `pid`, `status` (`busy`, `waiting`, `idle`)
-and `waitingFor`. It needs no hooks, so it still works where policy blocks
-them. Hooks make changes instant and add detail: `SessionStart`,
-`UserPromptSubmit`, `PermissionRequest`, `Notification`, `Stop`,
-`StopFailure`, `Interrupt`, `SessionEnd`. Preview from the transcript tail.
-Done when: golden-fixture tests cover each transition, and it matches reality
-on the real machine.
+`todo` · M · deps: B-201, B-031
+Base source: the session registry (B-031), watched, with a rescan every 2 s.
+Cross-check with `claude agents --json` rarely and on doubt: it is documented but
+slow, and one open report says it can leave Git processes behind on Windows. Show
+the wait reason; `dialog open` can be a menu the user opened, so it never alarms.
+One registry per profile. Where hooks are allowed (B-202) they add detail:
+`PermissionRequest`, `Notification`, `Stop`, `StopFailure`, `Interrupt`. Note that
+`Stop` does not fire on an interrupt. Preview from the transcript tail.
+Done when: golden-fixture tests cover each transition, it works with hooks
+blocked, and it matches reality on the real machine.
 
-### B-204 · GitHub Copilot observer
-`todo` · M · deps: B-202
-Copilot CLI through hooks (its `notification` event covers permission prompts
-and idle) plus session state and in-use locks (which can be stale). HTTP hooks
-to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`; otherwise use the shim.
-Add our own file under `~/.copilot/hooks/`; never edit someone else's. Investigate what the VS Code agent mode exposes and record it.
-Done when: CLI sessions show the correct status; the VS Code findings are in
-the spec, as supported or as a known gap.
+### B-204 · GitHub Copilot CLI observer
+`todo` · S · deps: B-201, B-202; needs O-8
+Session folders with a live in-use lock (most locks are stale) and the tail of
+`events.jsonl`, where an open `permission.requested` is a prompt. Hooks add
+instant changes: `notification` covers permission prompts and idle. HTTP hooks to
+localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`; otherwise use the shim. Add our
+own file under `~/.copilot/hooks/`; never edit someone else's. VS Code is B-216.
+Done when: CLI sessions show the correct status, also when the open request is far
+back in a long log.
 
 ### B-205 · Grok Build (formerly Cursor) observer
 `todo` · M · deps: B-202
@@ -504,14 +545,20 @@ both generations: machines still run Cursor under its old name (`agent`,
 `cursor-agent`, `~/.cursor`) next to the renamed `grok` CLI and `~/.grok`.
 Detect what is installed instead of assuming. Replace `agent-status`'s
 `cursor` and `cursor-ide` providers; read the IDE database only as B-023 does.
-Done when: CLI and IDE sessions show up; a broken IDE-state read shows as a
-failed source, not as zero sessions.
+"Waiting" may exist for the Cursor IDE (a field in its database) and Grok 1.x
+(hooks, event log), and is not known for the Cursor CLI and Grok 2.x. Prove each
+one with a recorded fixture; until then show `unknown`, never "working".
+Done when: CLI and IDE sessions show up; each surface is labelled with what it can
+tell; a broken IDE-state read shows as a failed source, not as zero sessions.
 
 ### B-206 · Codex observer
-`todo` · S · deps: B-202
-Sessions through hooks (verify) or rollout logs, or through `codex app-server`
-`thread/list`, whichever is more reliable.
-Done when: CLI sessions show the correct status.
+`todo` · M · deps: B-201, B-202
+Hooks for changes (Codex has 14 events, `PermissionRequest` among them; each must
+be trusted once in Codex) and `codex app-server` for the list. A second app-server
+sees history, not another server's live waits. Do not parse rollout files: newer
+versions moved history to SQLite.
+Done when: CLI sessions show the correct status; tested with two servers that
+share one home.
 
 ### B-207 · Cloud agent observers
 `todo` · M · deps: B-201
@@ -542,7 +589,9 @@ API. For critical items, a persistent native toast that does not auto-dismiss
 sound. Repeat if unacknowledged. Quiet hours and a focus mode. These channels
 are shared later by reminders (B-405).
 Done when: each severity reaches the right channels on the real machine, and
-nothing critical can disappear without an acknowledgement.
+nothing critical can disappear without an acknowledgement. Starting the hub raises
+nothing for old results, but one item for every wait that is still open; Do not
+disturb ends with one summary; an open wait is repeated once, not in a stream.
 
 ### B-211 · Read-only session detail and deep links
 `todo` · M · deps: B-203
@@ -569,18 +618,32 @@ Done when: CLI output matches the dashboard; the deprecation is noted in
 CHANGELOG.
 
 ### B-214 · Remote approve for Claude sessions (stretch)
-`todo` · M · deps: B-203, B-211
-Needs user hooks to be allowed on the machine (B-024). A blocking
+`todo` · M · deps: B-202, B-203, B-211
+Only for sessions started in a terminal; sessions the dashboard starts answer
+through the SDK (B-303). Needs Claude hooks to be allowed on the machine, and the
+work machine blocks them (B-024), so at work this waits for O-7. A blocking
 `PermissionRequest` hook waits a configurable time for a decision
-from the dashboard, then falls back to the terminal prompt. Every decision
-goes into the audit log.
+from the dashboard, then falls back to the terminal prompt. Each answer is bound to
+one request id and checked again when it is sent; any failure leaves the terminal
+in charge and never means "deny". Every decision goes into the audit log.
 Done when: a permission prompt from a terminal session can be approved or
 denied on the Xeneon, and a timeout leaves the terminal prompt intact.
 
 ### B-215 · Close Phase 2 and tag v0.6.0
-`todo` · S · deps: B-201 to B-213
+`todo` · S · deps: B-201 to B-213, B-216
 Done when: a week of daily use without cycling windows to find a waiting
 agent (owner's call).
+
+### B-216 · Copilot in VS Code observer
+`todo` · M · deps: B-201; needs O-8
+VS Code publishes a local endpoint for its agent host: one file per window under
+`agent-host/local-endpoint/entries/`, with a named pipe and a token. Sessions there
+have an "input needed" status. Use Microsoft's MIT client for the Agent Host
+Protocol. The token gives full control of that host, so read it when connecting,
+never store or log it, and subscribe only. If a policy keeps the older local chat,
+show "not visible" instead of nothing.
+Done when: a chat waiting for a tool confirmation shows as waiting within about two
+seconds, or the spec records why it cannot.
 
 ---
 
@@ -588,19 +651,23 @@ agent (owner's call).
 
 ### B-301 · Spike and decide the driver strategy (ADR)
 `todo` · M · deps: B-215; decides D-07
-Run ACP against Copilot, Grok Build, and Claude/Codex through their adapters;
+Start from native drivers for Codex and Copilot and ACP for Grok Build (D-07).
+Run ACP against Copilot and against Claude/Codex through their adapters too;
 measure gaps (images, interrupt, approvals, resume, model and mode) against
 the native SDKs. Also measure the universal fallback: the agent's own CLI in a
 terminal the hub owns (I-08), including `claude attach` for Claude background
 sessions. It works the same for every agent and avoids D-08, at the price of
 a terminal instead of a native chat. Note that the Claude ACP adapter is built
 on the Agent SDK, so ACP does not avoid D-08.
+Include two requests open at once and a reconnect while one is open.
 Done when: the ADR names a driver per agent, with the measured reasons.
 
 ### B-302 · Driver interface, capability flags and the ACP driver
 `todo` · M · deps: B-301
 `spawn`, `send`, `interrupt`, `approve`, `attach`, `resume`, plus capability
-flags the UI reads; an ACP client driver; one writer per session enforced.
+flags the UI reads; an ACP client driver; one writer per session enforced. Clear
+`CLAUDE_CODE_CHILD_SESSION` and `CLAUDECODE` when starting an agent, or its
+sessions can be hidden from every list.
 Done when: an agent running over ACP can be driven end to end against
 fixtures and against the real agent.
 
@@ -705,8 +772,9 @@ Works from any agent that loads repo skills; it does not need managed
 sessions. Describe the data you want ("my todos from Microsoft Graph plus a markdown
 file in my vault"); the agent builds the provider in the right
 bucket (generic, personal or client), runs the conformance kit, registers it
-in config, and shows a preview to accept. Guardrails: no secrets in code;
-bucket rules enforced.
+in config, and shows a preview to accept. The agent gets tools to check the
+result, read its errors and see a picture of it. It never grants permissions.
+Guardrails: no secrets in code; bucket rules enforced.
 Done when: one real provider has been built this way end to end.
 
 ### B-405 · `todo@1`: local todos and loud reminders
@@ -885,7 +953,7 @@ Done when: tests cover every scope and sensitivity combination on the hub
 side, not in the UI.
 
 ### B-705 · Remote transport
-`todo` · M · deps: B-702, B-703
+`todo` · M · deps: B-702, B-703, B-704
 Implement the transport the ADR chose, behind the same API and event stream.
 No inbound port is opened. The hub works unchanged when the transport is off.
 Done when: a paired tablet follows status over the internet, and a network scan

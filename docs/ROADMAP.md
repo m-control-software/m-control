@@ -100,7 +100,7 @@ These apply to every phase. A change that breaks one needs an ADR.
 ## 3. Target architecture
 
 ```
- hooks (http/command)    agent SDKs / ACP      cloud APIs        provider tools
+ session files, hooks    agent SDKs / ACP      cloud APIs        provider tools
  Claude, Copilot,        Claude, Copilot,      Grok Build cloud, (Tool Protocol v1,
  Grok Build, Codex       Codex, Grok Build     Copilot tasks     op-based)
         │                       │                    │                 │
@@ -146,9 +146,9 @@ These apply to every phase. A change that breaks one needs an ADR.
   codex | …), `surface` (cli | ide | cloud), `control` (managed | observed |
   cloud), `profile` (account or config dir), `cwd`, `repo`, `branch`,
   `worktree`, `title`, `status` (starting | working | awaiting-permission |
-  awaiting-input | idle | done | failed | stale | ended), `statusSince`,
-  `statusSource`, `verified`, `pendingRequest?`, `links[]`, `capabilities`,
-  `sensitivity`. `hubId` is there from day one so that one dashboard can show
+  awaiting-input | idle | done | failed | stale | ended | unknown), `statusSince`,
+  `statusSource`, `verified`, `observedAt`, `pendingRequests[]` (each with its own
+  id and kind), `links[]`, `capabilities`, `sensitivity`. `hubId` is there from day one so that one dashboard can show
   several machines' hubs later (B-706).
 - **AttentionItem**: `id`, `source`, `kind` (agent-input | agent-permission |
   agent-done | agent-failed | review-request | reminder | custom), `severity`
@@ -174,7 +174,7 @@ nothing more:
 | Seam, built in B-104 | Why it matters later |
 |----------------------|----------------------|
 | Every request carries a **device identity**. The local dashboard is simply the first paired device. | No code path means "local, so trusted". |
-| Every route and event topic declares a **scope**: `status`, `content`, `approve`, `control`, `admin`. A test fails when one is missing. | A phone can be given status without content or control. |
+| Every route and event topic declares a **scope**: `status`, `content`, `approve`, `control`, `admin`. A test fails when one is missing. | A phone can be given status without content or control. `control` is not a mild one: whoever controls an agent runs code as the user. |
 | Every session has a **sensitivity**: `local-only`, `status-only` or `full`, set by profile, enforced in the hub. | Client sessions can stay on the machine while private ones travel. |
 | The event stream has **sequence numbers and a resume cursor**: a snapshot, then changes. | Phones lose connections all the time. |
 | Every action has an **idempotency key and an audit record** naming the device. | A retried approval must not run twice. |
@@ -191,15 +191,17 @@ for work profiles. Without it, work sessions stay `local-only`.
 
 ### Agent integration matrix
 
-Checked on 2026-12-21 against vendor docs and published packages. B-024
-confirms it on the real machine, and each driver item re-checks it.
+Checked on 2026-12-22 against vendor docs, the source of other tools
+([research](research/2026-12-22-market-research.md)) and the work machine
+(B-024). Each observer and driver item re-checks its own row.
 
 | Agent | Observe a local session | Managed (spawn and chat) | Cloud | Watch out for |
 |-------|-------------------------|--------------------------|-------|---------------|
-| Claude Code | [`claude agents --json`](https://code.claude.com/docs/en/agent-view) lists every live session, interactive ones included, with `pid`, `status` and `waitingFor`; no hooks needed. [Hooks](https://code.claude.com/docs/en/hooks) add instant changes. Transcript JSONL for preview. | Agent SDK, or ACP through `claude-agent-acp` (built on the same SDK), or the installed CLI in a hub-owned terminal. Auth is D-08. | Remote Control deep links; no public API for web sessions known | `SessionStart` takes no HTTP hooks. Managed settings can block user hooks, HTTP hook URLs and agent view. `PermissionRequest` hooks can answer prompts. |
-| GitHub Copilot CLI | [Hooks](https://docs.github.com/en/copilot/reference/hooks-reference) in `~/.copilot/hooks/*.json`; `notification` covers permission prompts and idle. `session-state/<id>/events.jsonl` (undocumented); `inuse.<pid>.lock` (can be stale). | `@microsoft/copilot-sdk` 2.x (replaces the deprecated `@github/copilot-sdk`), or `copilot --acp` | Agent-tasks REST API (public preview); PRs | HTTP hooks to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`, and permission hooks need `https`, so use a command shim. VS Code is a different surface. |
-| Grok Build (formerly Cursor) | Two generations side by side: Cursor (`agent`, `~/.cursor/hooks.json`, `%APPDATA%\Cursor`) and the renamed CLI (`grok`, `~/.grok/hooks/*.json`, which also reads Claude's and Cursor's hook files). IDE agents only through local state (fragile, can exceed 10 GB). | ACP via [`agent acp`](https://cursor.com/docs/cli/acp) or `grok agent stdio` | Cloud Agents API v1 (beta) | In ACP mode some lifecycle hooks do not fire, so managed sessions take status from ACP. Identify the harness from the payload. |
-| Codex | Rollout logs; `codex app-server` `thread/list` shows CLI and VS Code sessions; hooks exist (verify) | `codex app-server` (JSON-RPC: threads, turns, `turn/interrupt`, approval requests), or `codex-acp` | Verify | Not installed on the work machine, so test it on the home machine |
+| Claude Code | The session registry `~/.claude/sessions/<pid>.json`: live terminal sessions with `status` and `waitingFor`, read in milliseconds, no hooks needed. Undocumented, so cross-check with [`claude agents --json`](https://code.claude.com/docs/en/agent-view), which is documented but took 5–15 s per call. [Hooks](https://code.claude.com/docs/en/hooks) add detail and an approval channel where they are allowed. Transcript JSONL for preview. | Agent SDK, or ACP through `claude-agent-acp` (built on the same SDK), or the installed CLI in a hub-owned terminal. Auth is D-08. | Remote Control deep links; no public API for web sessions known | A managed policy can block user hooks, and does on the work machine; [hooks the SDK registers still run](https://code.claude.com/docs/en/settings-reference#allowmanagedhooksonly). The registry holds a credential field. The desktop app is in neither source. IDE sessions: O-8. |
+| GitHub Copilot CLI | `session-state/<id>/`: `inuse.<pid>.lock` (often stale) and `events.jsonl` (undocumented). [Hooks](https://docs.github.com/en/copilot/reference/hooks-reference) in `~/.copilot/hooks/*.json`; `notification` covers permission prompts and idle. | `@microsoft/copilot-sdk` 2.x (replaces the deprecated `@github/copilot-sdk`), or `copilot --acp` | Agent-tasks REST API (public preview); PRs | HTTP hooks to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`, and permission hooks need `https`, so use a command shim. |
+| Copilot in VS Code | A local endpoint of the VS Code agent host (named pipe, Agent Host Protocol) with an "input needed" status. In the VS Code source; not yet tested on our machines (O-8). | Not planned; use Copilot CLI | – | Its token gives full control of that host. A policy can keep the older local chat, which is not visible this way. |
+| Grok Build (formerly Cursor) | Two generations side by side: Cursor (`agent`, `~/.cursor/hooks.json`, `%APPDATA%\Cursor`) and the renamed CLI (`grok`, `~/.grok/hooks/*.json`, which also reads Claude's and Cursor's hook files). IDE agents through local state (fragile, can exceed 10 GB). **Waiting** is not known for the Cursor CLI and Grok 2.x, and has to be proven for the Cursor IDE and Grok 1.x. | ACP via [`agent acp`](https://cursor.com/docs/cli/acp) or `grok agent stdio` | Cloud Agents API v1 (beta) | In ACP mode some lifecycle hooks do not fire, so managed sessions take status from ACP. Identify the harness from the payload. |
+| Codex | Hooks (14 events, each trusted once in Codex) and `codex app-server` for the list. A second app-server sees history, not another server's live waits. | `codex app-server` (JSON-RPC: threads, turns, `turn/interrupt`, approval requests), or `codex-acp` | Verify | Not installed on the work machine, so test it on the home machine. Rollout files are being replaced by SQLite; do not parse them. |
 
 ---
 
@@ -212,7 +214,7 @@ Release tags follow ADR-0012.
 |-------|-------|-----------|-----|
 | **0** | Groundwork: safety net, repairs, hygiene, direction, SDD and quality gates | `verify` green on Ubuntu and Windows; machine baselines unchanged; docs coherent | v0.4.0 |
 | **1** | Design language and walking skeleton | On the Xeneon: a live tile per running Claude session, in an approved design; hub autostarts | v0.5.0 |
-| **2** | Agent observability and attention (**the core problem**) | A week of daily use without cycling windows: every running Claude, Copilot and Cursor / Grok Build session (plus Codex) visible with correct status within ~2 s; notifications fire | v0.6.0 |
+| **2** | Agent observability and attention (**the core problem**) | A week of daily use without cycling windows: every running Claude, Copilot and Cursor / Grok Build session (plus Codex) is visible within ~2 s, with a correct status wherever its source can tell and `unknown` where it cannot; notifications fire | v0.6.0 |
 | **3** | Managed sessions: native chat | Start, chat, attach a screenshot, interrupt and approve for Claude and Copilot from the dashboard; Codex and Grok Build at least spawn and chat | v0.7.0 |
 | **4** | Extension platform: capabilities, providers, widgets | Todo/reminders and Today widgets live; at least one provider built by an agent from a plain description, passing its conformance kit | v0.8.0 |
 | **5** | Work sections: PRs and work items | "Needs my review" and "mine" sections with one-tap agent actions | **v1.0.0** |
@@ -252,16 +254,16 @@ decided, and its row then starts with **Decided**, which `yarn backlog` reads.
 | D-04 | Task orchestrator (Nx, Turborepo) | None for now; pnpm filters plus `verify`. Revisit only if the CI budget is breached. | — |
 | D-05 | Frontend stack | Angular (owner's strongest stack, which matters because agents write most of the code and the owner reviews it): signals, zoneless, CDK drag-drop with touch, headless primitives, tokens in CSS variables. React + shadcn/ui is the alternative. Decided after a spike. | B-103 |
 | D-06 | Hub HTTP framework | Fastify or Hono, with zod-driven routes and generated OpenAPI. Decided in B-104 by the smaller amount of glue. | B-104 |
-| D-07 | Managed-session driver strategy | ACP first (one client covers Copilot, Grok Build, and Claude and Codex through adapters). A native driver only where a spike measures a real gap. The agent's own CLI in a hub-owned terminal is the fallback that works for all of them. | B-301 |
+| D-07 | Managed-session driver strategy | Native first for Codex (`app-server`) and Copilot (SDK), ACP for Grok Build; Claude through the Agent SDK once D-08 is settled. Changed on 2026-12-22: the projects that drive several agents use native drivers for Claude and Codex, and are split on Copilot. The agent's own CLI in a hub-owned terminal is the fallback that works for all of them. The spike still decides. | B-301 |
 | D-08 | Claude managed-session auth | Open. The [Agent SDK docs](https://code.claude.com/docs/en/agent-sdk/overview) do not allow third-party developers to offer claude.ai login or its rate limits in their products without prior approval, and point to API keys. They do not address a personal tool used only by its author, so check with Anthropic or use an API key. The ACP adapter uses the same SDK; the installed CLI in a terminal does not. At work the client's policy applies too. | B-303 |
 | D-09 | Hub storage | `node:sqlite` (no native build) behind repository interfaces | B-104 |
 | D-10 | Provider execution model | Tool Protocol v1, one op per run (stateless, polyglot, reuses the runner and conformance tests). Long-running JSON-RPC providers only if a real case needs them. | B-401 |
-| D-11 | Notification channels | PWA Notification API for normal toasts; a native persistent toast plus a Xeneon takeover for critical items. Spike. | B-210 |
+| D-11 | Notification channels | PWA Notification API for normal toasts; a native persistent toast (Windows "reminder" type, looping sound) plus a Xeneon takeover for critical items. No approve button in a toast. Spike. | B-210 |
 | D-12 | Installation | A versioned folder install under `~/.m-control/app/` with a `current` pointer and rollback, separate from the checkout (agent SDKs ship binaries, so not a single-file bundle) | B-025, B-104 |
 | D-13 | SDD framework | **Decided 2026-12-21:** OpenSpec, core profile. Borrow two habits from obra/superpowers (test-first, and a spec-then-quality review for L items) rather than installing it whole. | B-013 |
 | D-14 | Remote transport | Outbound only, never an open inbound port. Either a private network (WireGuard or Tailscale, if IT allows it on the work laptop) or an end-to-end encrypted relay. Decided with a threat model. | B-702 |
 | D-15 | **Permission to use work data remotely.** Do the client and the employer allow work-session status, content or control on private devices? | Ask before Phase 7. Until there is a clear yes, work profiles are `local-only`. | B-701, B-702 |
-| D-16 | **Build, fork or adopt.** Is an existing project a better base for the hub, or for parts of it? | Build the hub, the widget platform and the Xeneon UI; reuse what the licence allows for session detection, drivers and pairing. Decided after the market sweep. | B-104 |
+| D-16 | **Build, fork or adopt.** Is an existing project a better base for the hub, or for parts of it? | **Decided 2026-12-22:** build the hub, the widget platform and the Xeneon UI; reuse small MIT and Apache parts for session detection, the kiosk window, toasts and pairing. Four independent reports agree ([research](research/2026-12-22-market-research.md)). Seshboard is the closest base, but has one author, no Cursor or Grok support and no touch layout. | — |
 
 ---
 
