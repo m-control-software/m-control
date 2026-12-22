@@ -13,7 +13,7 @@ import {
  * Input rules and the download path. yt-dlp is replaced by
  * test/fixtures/fake-yt-dlp.js, HOME points into a temp dir, and nothing
  * touches the network. The fake is a shebang script, which Windows cannot
- * spawn directly, so the download suites run on POSIX only (CI is Ubuntu).
+ * spawn directly, so the download suites run on POSIX only (in CI: Ubuntu).
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');

@@ -35,3 +35,32 @@ jobs:
       # drift apart. Add a check there, not here.
       - name: Verify
         run: node scripts/verify.mjs
+
+  # The Windows-only tool tests (stream-deck, chrome-bridge, logi-options) skip
+  # on Ubuntu; this job is where they run. A job of its own rather than a matrix
+  # entry, so it can be filtered separately. Its steps must equal the ones above:
+  # test/agent-config.test.ts compares them.
+  ci-windows:
+    name: yarn verify (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'yarn'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Setup linters
+        run: node scripts/setup-linters.mjs
+
+      - name: Verify
+        run: node scripts/verify.mjs

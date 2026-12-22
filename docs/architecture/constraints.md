@@ -118,9 +118,9 @@ Established by stream-deck and logi-options (ADR-0010, ADR-0011):
   extraction, tools-root resolution, the runner's protocol handling and
   guardrails, and every tool's protocol behaviour.
 - Test missing, empty and invalid config.
-- Tests that need Windows or an installed app skip themselves elsewhere; CI is
-  Ubuntu, so keep a platform-independent test for anything that can be checked
-  without them (see `tools/artifacts/logi-options/test/budget.test.ts`).
+- Tests that need Windows or an installed app skip themselves elsewhere. CI runs
+  on Ubuntu and Windows, with no apps installed, so keep a platform-independent
+  test for anything that can be checked without them (see `tools/artifacts/logi-options/test/budget.test.ts`).
 
 ---
 
