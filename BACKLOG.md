@@ -28,7 +28,8 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
   `b-NNN-<slug>` (once B-013 is done). Refactors, docs and dependency bumps
   don't need one.
 - **Deps:** `B-xxx` waits for that item, `D-xx` for a decision in ROADMAP §5
-  that must be marked **Decided** first. Text after a `;` is a note, for example
+  that must be marked **Decided** first, `O-n` for an action in "Waiting for the
+  owner" that must be ticked first. Text after a `;` is a note, for example
   the decision an item settles itself.
 - **IDs never change.** New items take the next free number in their phase
   range, or `I-NN` for ideas. Don't renumber.
@@ -38,7 +39,9 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
 ## Waiting for the owner
 
 Things only the owner can do. The orchestrator asks about the open ones at the
-start of every session and ticks them off here.
+start of every session and ticks them off here. An action that an item lists in
+its `deps` comes back by itself: `yarn backlog` shows it as soon as nothing else
+holds that item back.
 
 - [x] **O-1** · Work machine: agent-sources probe. Done 2026-12-22; results in
   B-024. What it left open is O-8.
@@ -49,19 +52,29 @@ start of every session and ticks them off here.
   [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in COMPARE
   mode. The new version is installed there, and `agent-status` finished with exit
   code 0 on the real database (2026-12-22), which confirms B-023. The compare run
-  is what is left; B-001 waits for it.
+  is what is left. It does not hold back v0.3.0, because no device tool changed
+  since the baseline, but it has to be clean before B-005.
 - [x] **O-4** · Market research in separate agents. Done 2026-12-22: four reports,
   merged in B-029.
-- [ ] **O-5** · Decide D-02 (Node 24) and D-03 (pnpm). Unblocks B-005 and B-007.
+- [x] **O-5** · Decide D-02 and D-03. Done 2026-12-22: Node 24 LTS and pnpm.
 - [ ] **O-6** · Connect the Xeneon to the work laptop before the mockup review
   (B-101).
 - [ ] **O-7** · Ask the client and the employer about D-15. Not urgent: it
-  blocks only Phase 7. If approving terminal sessions from the dashboard is wanted
-  at work (B-214), ask about that hook in the same conversation.
-- [ ] **O-8** · Work machine, short: run
-  [docs/prompts/agent-sources-probe-2.md](docs/prompts/agent-sources-probe-2.md)
-  with VS Code and Cursor open. Needed before B-204, B-205 and B-216, not before
-  the first Claude tiles.
+  blocks only Phase 7. If O-9 comes first, ask both in one conversation.
+- [x] **O-8** · Work machine: second agent-sources probe. Done 2026-12-22; results
+  in B-024.
+- [ ] **O-9** · **Not yet.** Ask an owner of the work Claude organization to allow
+  one hook, when B-214 is next. By then the hook exists, so the request can be exact:
+  - one `PermissionRequest` hook, added to the
+    [managed configuration](https://code.claude.com/docs/en/server-managed-settings)
+    itself. The lock on all other hooks stays on;
+  - for one group only, if the plan allows it (Enterprise does; on Team one
+    configuration applies to everybody);
+  - attached: the exact command, the script's source, and what it reads and sends
+    (loopback only). Offer to keep the script in a folder only an administrator can
+    change.
+  If the answer is no, nothing else is lost: status, notifications and sessions
+  started from the dashboard do not need it. Never work around the policy.
 
 ---
 
@@ -78,7 +91,7 @@ work in B-101 has no dependencies and can start right away.
 #### Safety net and repairs
 
 ### B-001 · Release the current main as v0.3.0
-`todo` · S · deps: —; after O-3
+`todo` · S · deps: —
 ADR-0012 says known-good states are release tags, but there are none. The
 CHANGELOG already has 0.2.0, so the next version is 0.3.0. This tag is the
 reference point every later regression compares against. Use the `release`
@@ -121,10 +134,22 @@ Run on 2026-12-22. Facts that shape Phase 2:
   (median) and up to 15 s per call.
 - Copilot CLI: hooks are not restricted; 6 of 7 in-use locks were stale.
 - Cursor's `agent ls` needs a terminal, so it is not a source.
-- The hub can probably start at logon without admin rights, and ports
-  47800–47820 are free.
-Sessions in an IDE, the VS Code agent host and Cursor's database were not
-covered: O-8.
+- The hub can probably start at logon without admin rights. Ports 47800–47820 are
+  free and not reserved by Windows.
+A second probe the same day (O-8) added:
+- A permission prompt shows as `waiting` / `permission prompt`; after a deny the
+  session is `idle` and `waitingFor` is gone.
+- VS Code and desktop-app sessions of Claude Code are in the registry too;
+  `entrypoint` tells them apart. In VS Code the file appeared about 14 s after the
+  process started, and no process starts before the panel is first shown.
+- `procStart` is the process start time as a Windows FILETIME string, and matched
+  exactly for three processes. One lookup takes about 1 ms in a PowerShell that is
+  already running; starting PowerShell is the slow part.
+- A Copilot chat in VS Code writes the same session folder as Copilot CLI, and its
+  last event at a tool confirmation is `permission.requested`.
+- VS Code 1.148 publishes its agent-host endpoint; 3 of 4 entries were stale.
+- Cursor's newest chats can be found through an index (`recency`). Whether its
+  database shows a wait is still unproven. No Grok Build 1.x files exist there.
 Done when: each question has a recorded answer, and the integration matrix in
 ROADMAP §3 is corrected to match.
 
@@ -176,11 +201,15 @@ open. Read `~/.claude/sessions/<pid>.json` instead: show live sessions with thei
 real status and wait reason, and the rest as closed. This is useful at once, and
 it tests the source that B-109 and B-203 build on. Start from Seshboard's MIT
 reader (see the research report), and add what it lacks: PID **and** start time, an
-`unknown` status, `waitingFor`, and an allowlist of fields. Say plainly when a
-policy blocks hooks instead of suggesting to install them.
+`unknown` status, `waitingFor`, where the session runs (`entrypoint`: terminal, VS
+Code, desktop app), and an allowlist of fields. On Windows `procStart` equals
+`(Get-Process -Id <pid>).StartTime.ToFileTimeUtc()`: ask for all PIDs in **one**
+PowerShell call per run, never one call per session. Only files named `<pid>.json`
+count. Say plainly when a policy blocks hooks instead of suggesting to install
+them.
 Done when: tests cover working, waiting, idle, killed, a reused PID, a half-written
 file and an unknown status; no credential field can reach the output; on the work
-machine the list matches the open terminals.
+machine the list matches the open terminals, VS Code panels and desktop sessions.
 
 ### B-027 · Make `stream-deck check=true` able to show a difference
 `todo` · S · deps: B-001
@@ -209,7 +238,7 @@ Merge them before B-007 replaces the lockfile.
 Done when: all three are merged with `verify` green, or closed with a reason.
 
 ### B-005 · Move from Node 22 to Node 24 LTS
-`todo` · S · deps: B-004, B-027, D-02
+`todo` · S · deps: B-004, B-027, D-02, O-3
 Node 22 reaches end of life in 2027-04. The work machine already runs Node 24
 (supported until 2028-04), and its system Node is shared with client work, so
 the project must not force an upgrade there. Update `.nvmrc`, `engines`
@@ -522,21 +551,28 @@ Base source: the session registry (B-031), watched, with a rescan every 2 s.
 Cross-check with `claude agents --json` rarely and on doubt: it is documented but
 slow, and one open report says it can leave Git processes behind on Windows. Show
 the wait reason; `dialog open` can be a menu the user opened, so it never alarms.
-One registry per profile. Where hooks are allowed (B-202) they add detail:
+One registry per profile. Terminal, VS Code and desktop-app sessions are all in it.
+Compare start times through one helper process that stays open, not a new PowerShell
+each time. Where hooks are allowed (B-202) they add detail:
 `PermissionRequest`, `Notification`, `Stop`, `StopFailure`, `Interrupt`. Note that
 `Stop` does not fire on an interrupt. Preview from the transcript tail.
 Done when: golden-fixture tests cover each transition, it works with hooks
-blocked, and it matches reality on the real machine.
+blocked, and it matches reality on the real machine, including a VS Code session
+at a permission prompt (not seen yet).
 
-### B-204 · GitHub Copilot CLI observer
-`todo` · S · deps: B-201, B-202; needs O-8
-Session folders with a live in-use lock (most locks are stale) and the tail of
-`events.jsonl`, where an open `permission.requested` is a prompt. Hooks add
-instant changes: `notification` covers permission prompts and idle. HTTP hooks to
-localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`; otherwise use the shim. Add our
-own file under `~/.copilot/hooks/`; never edit someone else's. VS Code is B-216.
-Done when: CLI sessions show the correct status, also when the open request is far
-back in a long log.
+### B-204 · GitHub Copilot observer, CLI and VS Code
+`todo` · M · deps: B-201, B-202
+One source for both: `~/.copilot/session-state/<id>/`. A session is live when the
+process named in its in-use lock is alive (most locks are stale); in VS Code that is
+`copilot-runtime`. In the tail of `events.jsonl`, an open `permission.requested` is a
+prompt. The file appears only once a chat is active. Record which field tells VS Code
+from the CLI. Hooks add instant changes: `notification` covers permission prompts and
+idle. HTTP hooks to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`; otherwise use
+the shim. Add our own file under `~/.copilot/hooks/`; never edit someone else's.
+VS Code's older local chat does not use this folder as far as we know: show "not
+visible" for it.
+Done when: sessions from both show the correct status, also when the open request is
+far back in a long log.
 
 ### B-205 · Grok Build (formerly Cursor) observer
 `todo` · M · deps: B-202
@@ -547,7 +583,10 @@ Detect what is installed instead of assuming. Replace `agent-status`'s
 `cursor` and `cursor-ide` providers; read the IDE database only as B-023 does.
 "Waiting" may exist for the Cursor IDE (a field in its database) and Grok 1.x
 (hooks, event log), and is not known for the Cursor CLI and Grok 2.x. Prove each
-one with a recorded fixture; until then show `unknown`, never "working".
+one with a recorded fixture; until then show `unknown`, never "working". For Cursor,
+take the newest ids from `composerHeaders` by `recency` (indexed; `lastUpdatedAt` is
+not) and read each `composerData:<id>` by exact key, then check
+`hasBlockingPendingActions` while a command waits for approval.
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
 
@@ -618,10 +657,10 @@ Done when: CLI output matches the dashboard; the deprecation is noted in
 CHANGELOG.
 
 ### B-214 · Remote approve for Claude sessions (stretch)
-`todo` · M · deps: B-202, B-203, B-211
+`todo` · M · deps: B-202, B-203, B-211, O-9
 Only for sessions started in a terminal; sessions the dashboard starts answer
 through the SDK (B-303). Needs Claude hooks to be allowed on the machine, and the
-work machine blocks them (B-024), so at work this waits for O-7. A blocking
+work machine blocks them (B-024), hence O-9. A blocking
 `PermissionRequest` hook waits a configurable time for a decision
 from the dashboard, then falls back to the terminal prompt. Each answer is bound to
 one request id and checked again when it is sent; any failure leaves the terminal
@@ -630,20 +669,19 @@ Done when: a permission prompt from a terminal session can be approved or
 denied on the Xeneon, and a timeout leaves the terminal prompt intact.
 
 ### B-215 · Close Phase 2 and tag v0.6.0
-`todo` · S · deps: B-201 to B-213, B-216
+`todo` · S · deps: B-201 to B-213
 Done when: a week of daily use without cycling windows to find a waiting
 agent (owner's call).
 
-### B-216 · Copilot in VS Code observer
-`todo` · M · deps: B-201; needs O-8
-VS Code publishes a local endpoint for its agent host: one file per window under
-`agent-host/local-endpoint/entries/`, with a named pipe and a token. Sessions there
-have an "input needed" status. Use Microsoft's MIT client for the Agent Host
-Protocol. The token gives full control of that host, so read it when connecting,
-never store or log it, and subscribe only. If a policy keeps the older local chat,
-show "not visible" instead of nothing.
-Done when: a chat waiting for a tool confirmation shows as waiting within about two
-seconds, or the spec records why it cannot.
+### B-216 · Answer Copilot in VS Code from the dashboard (stretch)
+`todo` · M · deps: B-204, B-211
+Watching needs only B-204. Answering goes through the local endpoint of VS Code's
+agent host: one file per window under `agent-host/local-endpoint/entries/`, with a
+named pipe and a token. Use Microsoft's MIT client for the Agent Host Protocol. Check
+that the owning process is alive, because old entries stay behind. The token gives
+full control of that host, so read it when connecting and never store or log it.
+Done when: a tool confirmation in VS Code can be allowed or denied on the Xeneon, or
+the spec records why not; a failure leaves the prompt in VS Code.
 
 ---
 

@@ -11,7 +11,8 @@
 //
 // The format is described at the top of BACKLOG.md. An item is ready when it is
 // `todo`, every B- item before the first `;` in its deps is `done` or
-// `dropped`, and every D- decision there is marked **Decided** in ROADMAP §5.
+// `dropped`, every D- decision there is marked **Decided** in ROADMAP §5, and
+// every O- action there is ticked in "Waiting for the owner".
 //
 // --root=<dir> points at another checkout (used by the tests).
 
@@ -84,6 +85,16 @@ function decisionsIn(roadmap) {
   );
 }
 
+/** The "Waiting for the owner" list: id → whether it is ticked. */
+function ownerActionsIn(text) {
+  return new Map(
+    [...text.matchAll(/^- \[([ x])\] \*\*(O-\d+)\*\*/gm)].map((m) => [
+      m[2],
+      m[1] === 'x',
+    ])
+  );
+}
+
 /** What an item waits for. Text after the first `;` is a note, not a dependency. */
 function dependenciesOf(item, items) {
   const text = item.meta.deps.split(';')[0];
@@ -103,24 +114,26 @@ function dependenciesOf(item, items) {
     }
     return '';
   });
-  for (const [id] of singles.matchAll(/[BDI]-\d+/g)) ids.add(id);
+  for (const [id] of singles.matchAll(/[BDIO]-\d+/g)) ids.add(id);
   return [...ids];
 }
 
 function load(root) {
   const file = join(root, 'BACKLOG.md');
-  const { lines, items } = parseBacklog(readFileSync(file, 'utf8'));
+  const text = readFileSync(file, 'utf8');
+  const { lines, items } = parseBacklog(text);
+  const ownerActions = ownerActionsIn(text);
   const decisions = decisionsIn(
     readFileSync(join(root, 'docs/ROADMAP.md'), 'utf8')
   );
   const byId = new Map(items.map((i) => [i.id, i]));
   const openDeps = (item) =>
-    dependenciesOf(item, items).filter((id) =>
-      id.startsWith('D-')
-        ? !decisions.get(id)
-        : !CLOSED.includes(byId.get(id)?.meta?.status)
-    );
-  return { root, file, lines, items, byId, decisions, openDeps };
+    dependenciesOf(item, items).filter((id) => {
+      if (id.startsWith('D-')) return !decisions.get(id);
+      if (id.startsWith('O-')) return !ownerActions.get(id);
+      return !CLOSED.includes(byId.get(id)?.meta?.status);
+    });
+  return { root, file, lines, items, byId, decisions, ownerActions, openDeps };
 }
 
 function find(backlog, id) {
@@ -134,7 +147,7 @@ function find(backlog, id) {
 // ---------------------------------------------------------------------------
 
 function problemsIn(backlog) {
-  const { items, byId, decisions, openDeps } = backlog;
+  const { items, byId, decisions, ownerActions, openDeps } = backlog;
   const problems = [];
   const report = (item, text) =>
     problems.push(`BACKLOG.md:${item.line} ${item.id}: ${text}`);
@@ -164,7 +177,7 @@ function problemsIn(backlog) {
     if (!item.meta.deps) report(item, 'deps are missing (write "deps: —")');
     if (!/^Done when: /m.test(item.body)) report(item, 'has no "Done when:"');
     for (const id of dependenciesOf(item, items)) {
-      if (!byId.has(id) && !decisions.has(id))
+      if (!byId.has(id) && !decisions.has(id) && !ownerActions.has(id))
         report(item, `depends on ${id}, which does not exist`);
     }
     if (status === 'done') {
@@ -203,6 +216,13 @@ const readyItems = (b) =>
     (i) => i.meta?.status === 'todo' && b.openDeps(i).length === 0
   );
 
+/** Items that only an action by the owner still holds back. */
+const waitingForOwner = (b) =>
+  b.items.filter((i) => {
+    const open = i.meta?.status === 'todo' ? b.openDeps(i) : [];
+    return open.length > 0 && open.every((id) => id.startsWith('O-'));
+  });
+
 function status(b) {
   const out = [];
   const phases = new Map();
@@ -226,6 +246,11 @@ function status(b) {
   );
   group('Blocked:', withStatus('blocked'), (i) => `  ${oneLine(i)}`);
   group('Can start now:', readyItems(b), (i) => `  ${oneLine(i)}`);
+  group(
+    'Waiting only for the owner:',
+    waitingForOwner(b),
+    (i) => `  ${b.openDeps(i).join(', ')} → ${oneLine(i)}`
+  );
   return out.join('\n');
 }
 
@@ -242,6 +267,8 @@ function show(b, item) {
   const deps = dependenciesOf(item, b.items).map((id) => {
     if (id.startsWith('D-'))
       return `  ${id}: ${b.decisions.get(id) ? 'decided' : 'OPEN (ROADMAP §5)'}`;
+    if (id.startsWith('O-'))
+      return `  ${id}: ${b.ownerActions.get(id) ? 'done' : 'OPEN ("Waiting for the owner")'}`;
     const dep = b.byId.get(id);
     return `  ${id}: ${dep.meta.status}, ${dep.title}`;
   });

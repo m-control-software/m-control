@@ -103,6 +103,30 @@ describe('yarn backlog next', () => {
   });
 });
 
+describe('an action by the owner', () => {
+  const withOwner = (box: string) =>
+    BACKLOG.replace(
+      '## Phase 0',
+      `## Waiting for the owner\n\n- [${box}] **O-1** · Ask first.\n\n## Phase 0`
+    ).replace('deps: B-001, D-01; decides D-02', 'deps: B-001, O-1');
+
+  it('holds the item back and is named as the only thing missing', () => {
+    write(withOwner(' '));
+    expect(backlog('next').stdout).not.toContain('(M)');
+    expect(backlog('status').stdout).toContain(
+      'Waiting only for the owner:\n  O-1 → B-002 (M) Ready thing'
+    );
+    expect(backlog('set', 'B-002', 'doing').stderr).toContain('waits on O-1');
+    expect(backlog('show', 'B-002').stdout).toContain('O-1: OPEN');
+  });
+
+  it('releases the item once it is ticked', () => {
+    write(withOwner('x'));
+    expect(backlog('next').stdout.trim()).toBe('B-002 (M) Ready thing');
+    expect(backlog('status').stdout).not.toContain('Waiting only');
+  });
+});
+
 describe('yarn backlog set', () => {
   it('changes one line and leaves the rest of the file alone', () => {
     expect(backlog('set', 'B-002', 'doing', '--branch=b-002-x').status).toBe(0);
@@ -155,6 +179,7 @@ describe('yarn backlog check', () => {
     ['a missing size', '`todo` · M · ', '`todo` · ', 'size must be'],
     ['a dependency that does not exist', 'B-001, D-01', 'B-777', 'B-777'],
     ['a decision that does not exist', 'B-001, D-01', 'D-77', 'D-77'],
+    ['an owner action that does not exist', 'B-001, D-01', 'O-77', 'O-77'],
     ['a duplicate id', '### B-003 ', '### B-002 ', 'used twice'],
     ['a missing "Done when"', 'Done when: it works.', '', 'Done when'],
     [

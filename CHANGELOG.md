@@ -338,6 +338,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/00-DOCS-STRUCTURE.md` (stale duplicate of root `DOCS-STRUCTURE.md`) and
   `.cursorrules` (described the pre-monorepo architecture).
 
+### Known issues
+
+- `scripts/install.ps1` can register the tools folder a second time when the
+  config already has it in another spelling (`c:/x/tools/`). Every command then
+  warns about duplicate tools. Keep one entry in `paths.toolsRoots`; the fix is
+  B-030.
+
 ### Planned
 - AZDO PR review tool (Claude-powered)
 - Kubernetes pod inspector
