@@ -50,5 +50,15 @@ Pushing a tag publishes the known-good state. Ask the user, then:
 git push origin main vX.Y.Z
 ```
 
+A Claude Code cloud session can push `main` but not the tag (HTTP 403). Push
+`main` there, then give the user these commands for their own machine, and call the
+release done only when `git ls-remote --tags origin` shows the tag:
+
+```bash
+git pull --ff-only
+git tag -a vX.Y.Z <release commit> -m "m-control vX.Y.Z"
+git push origin vX.Y.Z
+```
+
 To install on another machine: check out the tag, run
 `scripts/install.ps1` (Windows) or `scripts/install.sh`.

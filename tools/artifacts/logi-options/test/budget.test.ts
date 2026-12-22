@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * the manifest declares the same budget: without a declared timeoutMs a user's
  * config.timeouts.default would apply instead, and a lower one would kill the
  * tool while the Options+ agent is stopped. Platform-independent, so it runs
- * in CI unlike the Windows-only suites.
+ * everywhere, unlike the suites that need Windows or Options+.
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');

@@ -1,6 +1,6 @@
 {
   "name": "@m-control/core",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "m-control runtime engine — plugin discovery, protocol, runner interface",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

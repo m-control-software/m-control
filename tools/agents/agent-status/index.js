@@ -7,10 +7,13 @@
  *   claude-code  — local Claude Code CLI sessions (~/.claude/projects/*.jsonl)
  *   codex        — local Codex CLI sessions (~/.codex/sessions/**.jsonl)
  *   cursor       — Cursor background agents (api.cursor.com, needs API key)
+ *   cursor-ide   — chats inside the Cursor desktop app (local SQLite state)
  *   copilot      — GitHub Copilot coding-agent PRs (api.github.com, needs token)
  *
  * Providers with missing config or missing local data are skipped gracefully —
- * the tool reports what it could see and why the rest was skipped.
+ * the tool reports what it could see and why the rest was skipped. A provider
+ * that breaks or runs out of time is reported as failed; the others still
+ * return (see runProvider).
  *
  * stdin  <- JSON ToolRequest (read to EOF before doing any work)
  * stdout -> NDJSON ToolEvent lines ONLY (never raw console.log)
@@ -23,6 +26,7 @@
 const fs = require('fs/promises');
 const path = require('path');
 const os = require('os');
+const cursorStore = require('./lib/cursor-store');
 
 const TOOL_ID = 'agent-status';
 
@@ -317,86 +321,6 @@ async function readSessionRegistry() {
   return { present: false, sessions: {} };
 }
 
-// ---------------------------------------------------------------------------
-// SQLite access (for Cursor IDE local state) — no dependencies
-// ---------------------------------------------------------------------------
-// node:sqlite ships with Node >=22.5 (unflagged in recent 22.x/23.4+). Prefer
-// the in-process module; fall back to re-spawning ourselves with
-// --experimental-sqlite for Node versions where it is still flag-gated.
-
-let sqliteModule; // undefined = not probed, null = unavailable in-process
-function getSqliteInProcess() {
-  if (sqliteModule === undefined) {
-    // Silence the ExperimentalWarning that requiring node:sqlite prints to
-    // stderr — it shows up in every mctl run otherwise. The warning fires on
-    // nextTick, so restore the default listeners one tick later.
-    const prev = process.rawListeners('warning');
-    process.removeAllListeners('warning');
-    try {
-      sqliteModule = require('node:sqlite');
-    } catch {
-      sqliteModule = null;
-    } finally {
-      setImmediate(() => prev.forEach((l) => process.on('warning', l)));
-    }
-  }
-  return sqliteModule;
-}
-
-function querySqliteSync(dbPath, sql, params) {
-  const sqlite = getSqliteInProcess();
-  if (!sqlite)
-    throw Object.assign(new Error('node:sqlite unavailable'), {
-      code: 'NO_SQLITE',
-    });
-  const db = new sqlite.DatabaseSync(dbPath, { readOnly: true });
-  try {
-    return db.prepare(sql).all(...params);
-  } finally {
-    db.close();
-  }
-}
-
-/** Query a SQLite db, tolerating flag-gated node:sqlite and busy/locked files. */
-async function querySqlite(dbPath, sql, params = []) {
-  try {
-    return querySqliteSync(dbPath, sql, params);
-  } catch (err) {
-    if (err.code === 'NO_SQLITE') {
-      // Older Node: re-exec this script in helper mode with the flag.
-      const out = await execFileP(
-        process.execPath,
-        [
-          '--experimental-sqlite',
-          __filename,
-          '--sqlite-helper',
-          dbPath,
-          sql,
-          JSON.stringify(params),
-        ],
-        {
-          timeout: 15_000,
-          maxBuffer: 64 * 1024 * 1024,
-          encoding: 'utf-8',
-          windowsHide: true,
-        }
-      );
-      return JSON.parse(out);
-    }
-    // Likely SQLITE_BUSY while the app is writing — retry against a temp copy.
-    const tmp = path.join(
-      os.tmpdir(),
-      `agent-status-${process.pid}-${Date.now()}.vscdb`
-    );
-    try {
-      await fs.copyFile(dbPath, tmp);
-      return querySqliteSync(tmp, sql, params);
-    } finally {
-      await fs.rm(tmp, { force: true }).catch(() => {});
-    }
-  }
-}
-
 /** Drop registry entries whose process died without a SessionEnd hook firing. */
 async function pruneSessionRegistry(deadIds) {
   if (deadIds.length === 0) return;
@@ -677,6 +601,7 @@ async function fetchCursor(config, opts) {
     return {
       provider,
       ok: false,
+      failed: true,
       reason: `Cursor API error: ${err.message}`,
       agents: [],
     };
@@ -794,23 +719,11 @@ async function scanCursorIde(config, opts, sys) {
 
       let rows;
       try {
-        rows = await querySqlite(
-          db,
-          "SELECT value FROM ItemTable WHERE key = 'composer.composerData'"
-        );
+        rows = await cursorStore.query(db, cursorStore.WORKSPACE_COMPOSERS_SQL);
       } catch (err) {
-        if (
-          err.code === 'NO_SQLITE' ||
-          /unknown or not supported|bad option/i.test(String(err.message))
-        ) {
-          return {
-            provider,
-            ok: false,
-            reason: 'reading Cursor IDE state needs Node >= 22.5 (node:sqlite)',
-            agents: [],
-          };
-        }
-        continue; // this workspace's db is unreadable right now — skip it
+        // One unreadable workspace costs its chats, not the whole provider.
+        dbg(`${ws.name}: unreadable, skipped (${err.message})`);
+        continue;
       }
       if (!rows[0]) {
         dbg(`${ws.name}: no composer.composerData key`);
@@ -837,22 +750,22 @@ async function scanCursorIde(config, opts, sys) {
     return {
       provider,
       ok: false,
+      failed: true,
       reason: `failed to read Cursor state: ${err.message}`,
       agents: [],
     };
   }
 
   // Newer Cursor builds register chats only in the global store, not in the
-  // workspace ItemTable — scan cursorDiskKV directly for anything we missed.
-  // substr() keeps this cheap: timestamps/name live at the head of the JSON,
-  // and full conversations (potentially MBs) are never pulled here.
+  // workspace ItemTable — read cursorDiskKV directly for anything we missed.
   const globalDb = path.join(userDir, 'globalStorage', 'state.vscdb');
+  const hasGlobalDb = Boolean(await safeStat(globalDb));
+  let globalError = null;
   try {
     const known = new Set(composers.map((c) => c.id));
-    const rows = await querySqlite(
-      globalDb,
-      "SELECT key, substr(value, 1, 4096) AS head FROM cursorDiskKV WHERE key LIKE 'composerData:%'"
-    );
+    const rows = hasGlobalDb
+      ? await cursorStore.query(globalDb, cursorStore.COMPOSER_HEADS_SQL)
+      : [];
     dbg(`global store: ${rows.length} composerData entries`);
     let added = 0;
     for (const row of rows) {
@@ -881,17 +794,18 @@ async function scanCursorIde(config, opts, sys) {
       `global store: ${added} recent composers not listed in any workspace db`
     );
   } catch (err) {
+    globalError = err;
     dbg(`global store scan failed: ${err.message}`);
   }
 
   // One lookup in the global conversation store to see who spoke last.
   const lastTypeById = new Map();
-  if (composers.length > 0) {
+  if (composers.length > 0 && hasGlobalDb && !globalError) {
     try {
       const keys = composers.map((c) => `composerData:${c.id}`);
-      const rows = await querySqlite(
-        path.join(userDir, 'globalStorage', 'state.vscdb'),
-        `SELECT key, value FROM cursorDiskKV WHERE key IN (${keys.map(() => '?').join(',')})`,
+      const rows = await cursorStore.query(
+        globalDb,
+        cursorStore.composersByKeySql(keys.length),
         keys
       );
       for (const row of rows) {
@@ -904,8 +818,9 @@ async function scanCursorIde(config, opts, sys) {
           /* single bad row — leave unknown */
         }
       }
-    } catch {
-      /* The global store is unreadable: statuses degrade to idle/working below. */
+    } catch (err) {
+      globalError = err;
+      dbg(`global store lookup failed: ${err.message}`);
     }
   }
 
@@ -945,6 +860,17 @@ async function scanCursorIde(config, opts, sys) {
       verified,
       lastActivity: toIso(c.lastUpdatedAt),
     });
+  }
+  if (globalError) {
+    // Without the global store some chats are missing and nobody knows who spoke
+    // last, so say the provider failed; "0 waiting" would be a guess.
+    return {
+      provider,
+      ok: false,
+      failed: true,
+      reason: `Cursor's conversation store is unreadable: ${globalError.message}`,
+      agents,
+    };
   }
   return { provider, ok: true, agents };
 }
@@ -1023,6 +949,7 @@ async function fetchCopilot(config, opts) {
     return {
       provider,
       ok: false,
+      failed: true,
       reason: `GitHub API error: ${err.message}`,
       agents: [],
     };
@@ -1038,6 +965,127 @@ const PROVIDERS = {
 };
 
 const LOCAL_PROVIDERS = ['claude-code', 'codex', 'cursor-ide'];
+
+// ---------------------------------------------------------------------------
+// Isolation: one bad provider must not cost the user the other four
+// ---------------------------------------------------------------------------
+
+/**
+ * Providers that do synchronous work. A timer cannot interrupt that, so they
+ * run in a child process, which can be killed.
+ */
+const CHILD_PROCESS_PROVIDERS = ['cursor-ide'];
+const CHILD_FLAG = '--scan-provider';
+
+const failure = (provider, reason) => ({
+  provider,
+  ok: false,
+  failed: true,
+  reason,
+  agents: [],
+});
+
+/** Never rejects and never outlives opts.providerTimeoutMs. */
+async function runProvider(provider, config, opts, sys) {
+  const scan = CHILD_PROCESS_PROVIDERS.includes(provider)
+    ? scanInChild(provider, config, opts, sys)
+    : withTimeout(
+        provider,
+        PROVIDERS[provider](config, opts, sys),
+        opts.providerTimeoutMs
+      );
+  try {
+    return await scan;
+  } catch (err) {
+    return failure(provider, err.message);
+  }
+}
+
+const timedOut = (provider, ms) =>
+  failure(
+    provider,
+    `timed out after ${ms / 1000} s (raise it with providerTimeoutSeconds=…)`
+  );
+
+function withTimeout(provider, promise, ms) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(timedOut(provider, ms)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Runs one provider as `node index.js --scan-provider <id>`. The child writes
+ * its log events and then one `provider-result` line; log events are passed on
+ * as they come, so debug output survives a timeout.
+ */
+function scanInChild(provider, config, opts, sys) {
+  const { spawn } = require('child_process');
+  const support = cursorStore.sqliteSupport();
+  if (support === 'none') {
+    return Promise.resolve({
+      provider,
+      ok: false,
+      reason: 'reading Cursor IDE state needs Node >= 22.5 (node:sqlite)',
+      agents: [],
+    });
+  }
+
+  return new Promise((resolve) => {
+    const child = spawn(
+      process.execPath,
+      [
+        '--no-warnings',
+        ...(support === 'flag' ? ['--experimental-sqlite'] : []),
+        __filename,
+        CHILD_FLAG,
+        provider,
+      ],
+      { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
+    );
+
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      resolve(timedOut(provider, opts.providerTimeoutMs));
+    }, opts.providerTimeoutMs);
+
+    let scanned = null;
+    let stderr = '';
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    require('readline')
+      .createInterface({ input: child.stdout })
+      .on('line', (line) => {
+        const message = JSON.parse(line);
+        if (message.type === 'provider-result') scanned = message.payload;
+        else process.stdout.write(line + '\n');
+      });
+
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      resolve(failure(provider, `could not start: ${err.message}`));
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      const lastLine = stderr.trim().split('\n').pop();
+      resolve(
+        scanned ??
+          failure(provider, `crashed: ${lastLine || `exit code ${code}`}`)
+      );
+    });
+
+    child.stdin.on('error', () => {
+      /* The child died before reading its input; 'close' reports why. */
+    });
+    child.stdin.end(JSON.stringify({ config, opts, sys }));
+  });
+}
+
+/** The other end of scanInChild. */
+async function childMain(provider) {
+  const { config, opts, sys } = await readRequest();
+  emit('provider-result', await PROVIDERS[provider](config, opts, sys));
+}
 
 // ---------------------------------------------------------------------------
 // setup=claude-hooks — install/remove the lifecycle hooks in ~/.claude/settings.json
@@ -1134,6 +1182,7 @@ async function setupClaudeHooks(action) {
 function parseOptions(input) {
   const maxAgeHours = Number(input.maxAgeHours ?? 24);
   const activeSeconds = Number(input.activeSeconds ?? 120);
+  const providerTimeout = Number(input.providerTimeoutSeconds);
   const requested = String(input.providers ?? '')
     .split(',')
     .map((s) => s.trim())
@@ -1165,6 +1214,8 @@ function parseOptions(input) {
     maxAgeMs: (Number.isFinite(maxAgeHours) ? maxAgeHours : 24) * 3_600_000,
     activeMs: (Number.isFinite(activeSeconds) ? activeSeconds : 120) * 1_000,
     httpTimeoutMs: 10_000,
+    // Has to fit, with the process scan before it, into the runner's 30 s.
+    providerTimeoutMs: (providerTimeout > 0 ? providerTimeout : 12) * 1_000,
     showIdle: String(input.showIdle ?? '') === 'true',
     debug: String(input.debug ?? '') === 'true',
     maxPerProvider: 50,
@@ -1217,7 +1268,7 @@ async function main() {
   }
 
   const results = await Promise.all(
-    opts.providers.map((p) => PROVIDERS[p](config, opts, sys))
+    opts.providers.map((p) => runProvider(p, config, opts, sys))
   );
 
   const providers = [];
@@ -1228,11 +1279,13 @@ async function main() {
     providers.push({
       id: r.provider,
       ok: r.ok,
+      ...(r.failed ? { failed: true } : {}),
       ...(r.reason ? { reason: r.reason } : {}),
       count: r.agents.length,
     });
     if (!r.ok) {
-      log('info', `[${r.provider}] skipped: ${r.reason}`);
+      if (r.failed) log('warn', `[${r.provider}] failed: ${r.reason}`);
+      else log('info', `[${r.provider}] skipped: ${r.reason}`);
     }
     agents.push(
       ...r.agents
@@ -1276,7 +1329,9 @@ async function main() {
     'info',
     `${summary.awaitingInput} awaiting input, ${summary.working} working, ` +
       `${summary.failed} failed · providers: ${providers
-        .map((p) => `${p.id}${p.ok ? `(${p.count})` : '(skipped)'}`)
+        .map(
+          (p) => `${p.id}(${p.ok ? p.count : p.failed ? 'FAILED' : 'skipped'})`
+        )
         .join(', ')}`
   );
   for (const hint of hints) {
@@ -1287,26 +1342,14 @@ async function main() {
   process.exit(0);
 }
 
-// Helper mode: `node --experimental-sqlite index.js --sqlite-helper <db> <sql> <paramsJson>`
-// Used when node:sqlite is flag-gated in the host Node. Prints raw JSON rows —
-// this is a subprocess of the tool itself, not a Tool Protocol endpoint.
-if (process.argv[2] === '--sqlite-helper') {
-  try {
-    const [, , , dbPath, sql, paramsJson] = process.argv;
-    const { DatabaseSync } = require('node:sqlite');
-    const db = new DatabaseSync(dbPath, { readOnly: true });
-    process.stdout.write(
-      JSON.stringify(db.prepare(sql).all(...JSON.parse(paramsJson)))
-    );
-    db.close();
-    process.exit(0);
-  } catch (err) {
-    process.stderr.write(String(err.message));
-    process.exit(1);
-  }
+if (process.argv[2] === CHILD_FLAG) {
+  childMain(process.argv[3]).catch((err) => {
+    process.stderr.write(String(err.message) + '\n');
+    process.exitCode = 1;
+  });
+} else {
+  main().catch((err) => {
+    error(`Unhandled error: ${err.message}`, 'UNHANDLED_ERROR', false);
+    process.exit(2);
+  });
 }
-
-main().catch((err) => {
-  error(`Unhandled error: ${err.message}`, 'UNHANDLED_ERROR', false);
-  process.exit(2);
-});

@@ -4,6 +4,8 @@ import {
   LogEvent,
   ResultEvent,
   ErrorEvent,
+  EXIT_CODES,
+  RUNNER_ERROR_CODES,
 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -28,6 +30,23 @@ export interface EventSink {
   emit(event: ToolEvent): void;
   /** Called once after the event stream ends (success or error). */
   flush?(): void;
+}
+
+// ---------------------------------------------------------------------------
+// Exit code of a run
+// ---------------------------------------------------------------------------
+
+/**
+ * The exit code a run deserves once `event` has been seen: what a caller such
+ * as `mctl run` returns to the shell. Take the highest over all events.
+ */
+export function exitCodeForEvent(event: ToolEvent): number {
+  if (event.type !== 'error') return EXIT_CODES.SUCCESS;
+  const { code } = event.payload; // optional: a tool may leave it out
+  const fromRunner = Object.values<string | undefined>(
+    RUNNER_ERROR_CODES
+  ).includes(code);
+  return fromRunner ? EXIT_CODES.CRASH_MIN : EXIT_CODES.EXPECTED_FAILURE;
 }
 
 // ---------------------------------------------------------------------------

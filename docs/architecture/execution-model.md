@@ -134,6 +134,20 @@ Levels: `debug | info | warn | error`
 | `1` | Expected failure | `started`, optional `log`s, `error` |
 | `≥2` | Crash | Anything or nothing — treat as unrecoverable |
 
+The runner adds a `TOOL_CRASH` error event when a tool ends with `≥2`, is
+killed by a signal, or exits non-zero without an `error` event of its own. The
+last case is what an uncaught exception looks like in node and python: exit
+`1` and nothing on stdout.
+
+**What `mctl run` returns to the shell** is derived from the events, so scripts
+and macros can rely on it (`exitCodeForEvent` in `packages/core/src/events.ts`):
+
+| Code | When |
+|------|------|
+| `0` | No `error` event. A tool that only logged a problem still succeeded. |
+| `1` | The tool emitted an `error` event, or mctl could not start the run (unknown tool, invalid config, missing interpreter). |
+| `2` | The runner emitted the error: `TOOL_CRASH`, or a guardrail (`RUNNER_*`). |
+
 ---
 
 ## Runner Guardrails

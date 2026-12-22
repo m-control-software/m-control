@@ -60,7 +60,8 @@ async function main(): Promise<void> {
       break;
 
     case 'run':
-      await runRun(rest);
+      // Not process.exit(): that can cut off output still queued for a pipe.
+      process.exitCode = await runRun(rest);
       break;
 
     case 'doctor':
