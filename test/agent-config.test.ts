@@ -43,6 +43,29 @@ describe('Claude Code hooks (.claude/settings.json)', () => {
   });
 });
 
+describe('Claude Code agents (.claude/agents)', () => {
+  const dir = path.join(REPO_ROOT, '.claude', 'agents');
+
+  it.each(fs.readdirSync(dir))('%s names itself and real skills', (file) => {
+    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(
+      read(`.claude/agents/${file}`)
+    )![1];
+    expect(/^name: (.+)$/m.exec(frontmatter)?.[1]).toBe(
+      path.basename(file, '.md')
+    );
+    // A preloaded skill that was renamed is silently ignored.
+    const skills = /^skills:\n((?: {2}- .+\n?)+)/m.exec(frontmatter)?.[1] ?? '';
+    for (const [, skill] of skills.matchAll(/- (.+)/g)) {
+      expect(
+        fs.existsSync(
+          path.join(REPO_ROOT, '.claude', 'skills', skill, 'SKILL.md')
+        ),
+        skill
+      ).toBe(true);
+    }
+  });
+});
+
 describe('Cursor hooks (.cursor/hooks.json)', () => {
   const config = JSON.parse(read('.cursor/hooks.json'));
   const commands: string[] = Object.values(config.hooks ?? {}).flatMap(
@@ -79,5 +102,29 @@ describe('Copilot setup steps', () => {
   ])('pins the toolchain the same way CI does: %s', (line) => {
     expect(ci).toContain(line);
     expect(workflow).toContain(line);
+  });
+});
+
+describe('CI jobs (.github/workflows/ci.yml)', () => {
+  /** Job id -> its text without comments and blank lines. */
+  const jobs = Object.fromEntries(
+    read('.github/workflows/ci.yml')
+      .replace(/^\s*(#.*)?\n/gm, '')
+      .split(/^jobs:\n/m)[1]
+      .split(/^(?= {2}\S)/m)
+      .map((job) => [/^ {2}([\w-]+):/.exec(job)![1], job])
+  );
+  const steps = (job: string) => job.split(/^ {4}steps:\n/m)[1];
+
+  it('runs on Ubuntu and on Windows', () => {
+    expect(jobs.ci).toContain('runs-on: ubuntu-latest');
+    expect(jobs['ci-windows']).toContain('runs-on: windows-latest');
+  });
+
+  // Two jobs instead of a matrix, so only the Windows one can be path-filtered.
+  // The price is two copies of the steps; this keeps them the same.
+  it('runs the same steps on both', () => {
+    expect(steps(jobs.ci)).toContain('run: node scripts/verify.mjs');
+    expect(steps(jobs['ci-windows'])).toBe(steps(jobs.ci));
   });
 });

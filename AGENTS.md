@@ -25,9 +25,9 @@ and, longer term, a product for developer teams (`docs/VISION.md`).
 | `templates/node-tool`, `templates/python-tool` | What `yarn new:tool` copies. Changing one changes every future tool. |
 | `test-support/` | Shared Vitest helpers for tool tests (`runTool`, `expectProtocol`), imported as `@m-control/test-support` — a Vitest/tsconfig alias, not a package. |
 | `test/` | Repo-wide tests: every tool's conformance, the scaffolder, docs. |
-| `scripts/` | `verify.mjs` (= CI), `smoke.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`, installers. |
+| `scripts/` | `verify.mjs` (= CI), `smoke.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`, installers. |
 | `docs/` | ADRs, architecture, project context. Index: `docs/README.md`. |
-| `.claude/` | Skills (procedures, see below) and hook scripts, shared with Cursor via `.cursor/hooks.json`. |
+| `.claude/` | Skills (procedures, see below), the verifier agent and hook scripts, shared with Cursor via `.cursor/hooks.json`. |
 
 Tools today: `hello-world` (node) and `hello-python` (python) as protocol
 references; `agent-status` (node) — dashboard of AI coding-agent sessions;
@@ -54,6 +54,7 @@ yarn test                   # Vitest: packages/*/test, tools/**/test, test/
 yarn smoke                  # the built bundle end to end, in a throwaway HOME
 yarn new:tool --id=… --category=… --runtime=node|python --description="…"
 yarn new:adr --title="…"
+yarn backlog                # progress and what can start; also next, show, prompt, set, check
 yarn release --version=X.Y.Z   # on main only; see the release skill
 yarn setup:linters          # ruff + PSScriptAnalyzer at the versions in linters.json
 node apps/mctl/dist/bundle/index.js <init|list|run|doctor>
@@ -102,6 +103,10 @@ tool's directory). Add a new check to `verify.mjs`, never only to the workflow.
   goes in `log` events or stderr.
 - Exit: `0` success, `1` expected failure (after an `error` event), `≥2` crash.
   `error.payload.recoverable`: `true` = the user can fix it, `false` = a bug.
+- `mctl run` returns the same scale to the shell: `0` success, `1` after an
+  `error` event (or when mctl could not start the run), `2` when the tool
+  crashed or a guardrail stopped it. A non-zero exit with no `error` event
+  counts as a crash.
 - `mctl run <id> k=v …` puts bare `key=value` pairs into `input` as **strings**.
   `--flags` are consumed by mctl and never reach the tool — tools take options
   from `input` (e.g. `check=true`), never from argv.
@@ -162,10 +167,11 @@ read `.claude/skills/add-tool/SKILL.md`.
      on Windows.
 5. Tests go in `tools/<category>/<id>/test/*.test.ts`, spawn the tool through
    `runTool` from `@m-control/test-support`, and assert with `expectProtocol`.
-   Tests that need Windows or an installed app skip themselves elsewhere (CI is
-   Ubuntu) — keep a platform-independent test for anything that can be checked
-   without them. A tool with `requiredConfig` also ships
-   `<tool>/test/smoke-config.json` (see "Commands").
+   Tests that need Windows or an installed app skip themselves elsewhere. CI
+   runs on Ubuntu and Windows, with no apps installed — keep a
+   platform-independent test for anything that can be checked without them. A
+   tool with `requiredConfig` also ships `<tool>/test/smoke-config.json` (see
+   "Commands").
 6. Write the `README.md` (the scaffold has one): usage, config keys, external
    dependencies. The README is where config keys are documented — `mctl init`
    writes no tool sections. Add the tool to "Tools today" above.
@@ -192,6 +198,17 @@ is missing from this list.
 | `release` | Cut and tag a version (the known-good state, ADR-0012). | `yarn release` |
 | `author-deck-profile` | Write or change Stream Deck specs (`*.deck.json`) and apply them. | `mctl run stream-deck` |
 | `author-logi-profile` | Write or change MX Master 4 profiles (`*.logi.json`) and apply them. | `mctl run logi-options` |
+| `orchestrate` | Hold the plan: choose the next item, write prompts for other sessions, check and merge their work. | `yarn backlog` |
+| `implement-item` | Implement one backlog item, or fix findings on it, and hand it over. | `yarn backlog show` |
+| `verify-item` | Judge independently whether a branch delivers its item. | `yarn backlog show` |
+
+**Roles.** Work on the backlog runs in separate sessions: one orchestrator, and
+one implementer, fixer or verifier per item. The role is the skill a session is
+told to use; the prompts come from `yarn backlog prompt <id> --role=…`. This
+works the same locally and in the cloud, because all state is in `BACKLOG.md`
+and git. `.claude/agents/verifier.md` lets Claude Code run the verifier as a
+subagent with a fresh context. A session without a role simply does what the
+user asks.
 
 ## Code rules
 
@@ -217,6 +234,9 @@ is missing from this list.
 
 ## Decisions and docs
 
+- What to work on next, and the status of every item: `BACKLOG.md` (the only
+  place status is kept; read it with `yarn backlog`). Phases, target architecture and open decisions:
+  `docs/ROADMAP.md`.
 - Architectural decisions get an ADR in `docs/adr/`: `yarn new:adr` (the
   `write-adr` skill). ADR-0009 and ADR-0010 are **Proposed**: read their Open
   Questions before structural work (repo layout, manifest `kind`/`visibility`).

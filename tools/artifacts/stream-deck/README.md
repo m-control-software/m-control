@@ -82,5 +82,5 @@ Code, the `author-deck-profile` skill drives both.
 ## Tests
 
 `test/*.test.ts` spawn the tool against fixture profile roots, never the live
-one. They are Windows-only and skip elsewhere, so CI (Ubuntu) doesn't run
-them. Run `yarn test` on Windows after changing anything under `lib/`.
+one. They are Windows-only and skip elsewhere; the Windows CI job runs them.
+Off Windows, that job is the only check of a change under `lib/`.

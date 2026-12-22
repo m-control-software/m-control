@@ -49,4 +49,6 @@ Changing either means the `change-contract` and `write-adr` skills.
 
 ## Backlog
 
-GitHub Projects; issues use `.github/ISSUE_TEMPLATE/` (feature, bug).
+[../../BACKLOG.md](../../BACKLOG.md) holds every work item and its status;
+[../ROADMAP.md](../ROADMAP.md) holds the phases. The "What's next" list above
+predates both; B-009 folds it into the backlog.

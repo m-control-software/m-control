@@ -1,7 +1,7 @@
 {
   "name": "m-control",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Michał's personal command center — monorepo",
   "workspaces": [
     "apps/*",
@@ -20,6 +20,7 @@
     "setup:linters": "node scripts/setup-linters.mjs",
     "release": "node scripts/release.mjs",
     "new:adr": "node scripts/new-adr.mjs",
+    "backlog": "node scripts/backlog.mjs",
     "dev": "yarn workspace @m-control/mctl dev",
     "clean": "node scripts/clean.mjs"
   },
