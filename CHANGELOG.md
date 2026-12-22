@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned
+- AZDO PR review tool (Claude-powered)
+- Kubernetes pod inspector
+- Service abstractions (auth, logger, telemetry stubs)
+
+---
+
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - **A plan, and roles for working on it.** `docs/ROADMAP.md` (the control
@@ -344,11 +353,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   config already has it in another spelling (`c:/x/tools/`). Every command then
   warns about duplicate tools. Keep one entry in `paths.toolsRoots`; the fix is
   B-030.
-
-### Planned
-- AZDO PR review tool (Claude-powered)
-- Kubernetes pod inspector
-- Service abstractions (auth, logger, telemetry stubs)
 
 ---
 
