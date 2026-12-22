@@ -4,7 +4,7 @@
  *
  * Aggregates the status of pending AI coding-agent sessions into one view:
  *
- *   claude-code  — local Claude Code CLI sessions (~/.claude/projects/*.jsonl)
+ *   claude-code  — local Claude Code sessions (~/.claude/sessions, ~/.claude/projects)
  *   codex        — local Codex CLI sessions (~/.codex/sessions/**.jsonl)
  *   cursor       — Cursor background agents (api.cursor.com, needs API key)
  *   cursor-ide   — chats inside the Cursor desktop app (local SQLite state)
@@ -26,7 +26,10 @@
 const fs = require('fs/promises');
 const path = require('path');
 const os = require('os');
+const claudeSessions = require('./lib/claude-sessions');
 const cursorStore = require('./lib/cursor-store');
+const { findHookBlock } = require('./lib/hook-policy');
+const { isPidAlive, listProcesses, processFacts } = require('./lib/processes');
 
 const TOOL_ID = 'agent-status';
 
@@ -39,10 +42,12 @@ const ALL_PROVIDERS = [
 ];
 
 // Status vocabulary (ordered by how much the user cares):
-//   awaiting-input — the agent finished and is waiting on you (the money shot)
+//   awaiting-input — the agent is waiting on you (the money shot)
 //   working        — the agent is actively doing something
 //   failed         — the agent errored / expired
-//   idle           — stale session, probably abandoned (hidden unless showIdle=true)
+//   idle           — open but not running a turn (live: true), or closed / stale
+//                    (hidden unless showIdle=true)
+//   unknown        — the source says something this tool cannot interpret
 const STATUS_ORDER = {
   'awaiting-input': 0,
   working: 1,
@@ -117,8 +122,10 @@ async function listDir(p) {
   }
 }
 
+const TAIL_BYTES = 64 * 1024;
+
 /** Read up to `bytes` from the end of a file (session logs can be huge). */
-async function readTail(file, bytes = 64 * 1024) {
+async function readTail(file, bytes = TAIL_BYTES) {
   const handle = await fs.open(file, 'r');
   try {
     const { size } = await handle.stat();
@@ -163,15 +170,22 @@ function extractCwd(text) {
  * files (`"role":"assistant"`, `"task_complete"`).
  */
 function inferLastActor(tailText) {
+  return findLastAct(tailText).actor;
+}
+
+/** The same, with the log line it was read from. */
+function findLastAct(tailText) {
   const lines = tailText.split('\n').filter((l) => l.trim().length > 0);
   const from = Math.max(0, lines.length - 50);
   for (let i = lines.length - 1; i >= from; i--) {
     const line = lines[i];
-    if (/"task_complete"/.test(line)) return 'assistant';
-    if (/"(?:type|role)"\s*:\s*"assistant"/.test(line)) return 'assistant';
-    if (/"(?:type|role)"\s*:\s*"user"/.test(line)) return 'user';
+    if (/"task_complete"/.test(line)) return { actor: 'assistant', line };
+    if (/"(?:type|role)"\s*:\s*"assistant"/.test(line))
+      return { actor: 'assistant', line };
+    if (/"(?:type|role)"\s*:\s*"user"/.test(line))
+      return { actor: 'user', line };
   }
-  return 'unknown';
+  return { actor: 'unknown', line: '' };
 }
 
 /** Recursively collect .jsonl files under dir (bounded depth). */
@@ -217,8 +231,9 @@ function toIso(ms) {
 }
 
 // ---------------------------------------------------------------------------
-// Liveness: hook registry + process scan
+// Liveness without session files: hook registry + process scan
 // ---------------------------------------------------------------------------
+// For Codex, and for Claude Code versions that write no ~/.claude/sessions.
 // JSONL heuristics cannot tell "agent replied, waiting for you" apart from
 // "terminal was closed" — the log file looks identical. Two extra signals fix
 // that:
@@ -236,72 +251,6 @@ const CLAUDE_CMD_RE =
   /(?:^|[\\/\s"'=])claude(?:\.exe|\.cmd|\.js|\.mjs)?(?:["'\s]|$)/i;
 const CODEX_CMD_RE =
   /(?:^|[\\/\s"'=])codex(?:\.exe|\.cmd|\.js|\.mjs)?(?:["'\s]|$)/i;
-
-function execFileP(cmd, args, options) {
-  const { execFile } = require('child_process');
-  return new Promise((resolve, reject) => {
-    execFile(cmd, args, options, (err, stdout) =>
-      err ? reject(err) : resolve(stdout)
-    );
-  });
-}
-
-/** List running processes as [{ pid, cmd }], or null if the scan failed. */
-async function listProcesses() {
-  try {
-    if (process.platform === 'win32') {
-      const out = await execFileP(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress',
-        ],
-        {
-          timeout: 15_000,
-          windowsHide: true,
-          maxBuffer: 32 * 1024 * 1024,
-          encoding: 'utf-8',
-        }
-      );
-      const parsed = JSON.parse(out);
-      const list = Array.isArray(parsed) ? parsed : [parsed];
-      return list.map((p) => ({
-        pid: Number(p.ProcessId),
-        cmd: String(p.CommandLine || p.Name || ''),
-      }));
-    }
-    const out = await execFileP('ps', ['-eo', 'pid=,args='], {
-      timeout: 15_000,
-      maxBuffer: 32 * 1024 * 1024,
-      encoding: 'utf-8',
-    });
-    return out
-      .split('\n')
-      .map((line) => line.trim().match(/^(\d+)\s+(.*)$/))
-      .filter(Boolean)
-      .map((m) => ({ pid: Number(m[1]), cmd: m[2] }));
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Is `pid` alive? Prefer the scan snapshot (immune to PID reuse by unrelated
- * processes when combined with a cmd match upstream); fall back to signal 0.
- * Returns true / false, or null when it cannot be determined.
- */
-function isPidAlive(pid, procs) {
-  if (!Number.isFinite(pid) || pid == null) return null;
-  if (procs) return procs.some((p) => p.pid === pid);
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return err.code === 'EPERM' ? true : false;
-  }
-}
 
 /** Registry written by hooks/claude-session-hook.js. */
 async function readSessionRegistry() {
@@ -352,13 +301,165 @@ function relTime(iso) {
 // ---------------------------------------------------------------------------
 // Each provider returns: { provider, ok, reason?, agents: Agent[] }
 // Agent: { provider, id, title, status, detail, lastActivity, url? }
+// claude-code adds live, waitingFor, entrypoint, statusSince, lastTurn (README).
+
+const claudeSessionsDir = () => path.join(os.homedir(), '.claude', 'sessions');
+
+const claudeProjectsDir = (config) =>
+  config['agent-status.claudeProjectsDir'] ||
+  path.join(os.homedir(), '.claude', 'projects');
 
 async function scanClaudeCode(config, opts, sys) {
+  const dir = claudeSessionsDir();
+  const registry = await claudeSessions.readSessions(dir);
+  if (opts.debug)
+    log(
+      'info',
+      `[claude-code debug] session files: ${registry.state}, ${registry.entries.length} read, ` +
+        `${registry.entries.filter((e) => !e.readable).length} unusable`
+    );
+  if (registry.state === 'absent') return scanClaudeLogs(config, opts, sys);
+  if (registry.state === 'failed')
+    return failure(
+      'claude-code',
+      `the session folder ${dir} exists but cannot be read (${registry.code})`
+    );
+  return scanClaudeSessions(config, opts, sys, registry.entries);
+}
+
+/**
+ * All session logs. `complete: false` when a folder could not be read, so that
+ * a log missing from the list is not taken for a session without one.
+ */
+async function indexClaudeLogs(root) {
+  const logs = [];
+  let complete = true;
+  const list = async (dir) => {
+    try {
+      return await fs.readdir(dir, { withFileTypes: true });
+    } catch (err) {
+      if (err.code !== 'ENOENT') complete = false;
+      return [];
+    }
+  };
+  for (const project of await list(root)) {
+    if (!project.isDirectory()) continue;
+    for (const entry of await list(path.join(root, project.name))) {
+      if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue;
+      const file = path.join(root, project.name, entry.name);
+      const stat = await safeStat(file);
+      if (!stat) continue;
+      logs.push({
+        sessionId: entry.name.replace(/\.jsonl$/, ''),
+        project: project.name,
+        file,
+        mtimeMs: stat.mtimeMs,
+      });
+    }
+  }
+  return { complete, logs };
+}
+
+/**
+ * Tells a finished turn ('finished') from a session nobody has used yet
+ * ('none'). Anything else, an interrupted turn included, is 'unknown'.
+ */
+async function lastTurnOf(entry, logFile, logsComplete) {
+  if (!logFile) return entry.sessionId && logsComplete ? 'none' : 'unknown';
+  let tail;
+  try {
+    tail = await readTail(logFile);
+  } catch {
+    return 'unknown';
+  }
+  const { actor, line } = findLastAct(tail);
+  if (actor === 'assistant') {
+    // A tool call with nothing after it was cut off, for example by a crash.
+    const cutOff = /"stop_reason"\s*:\s*"tool_use"/.test(line);
+    return entry.status === 'idle' && !cutOff ? 'finished' : 'unknown';
+  }
+  const sawWholeLog = Buffer.byteLength(tail) < TAIL_BYTES;
+  const hasTurn = /"(?:type|role)"\s*:\s*"(?:user|assistant)"/.test(tail);
+  return sawWholeLog && !hasTurn ? 'none' : 'unknown';
+}
+
+/** Live sessions come from their session files; every other log is closed. */
+async function scanClaudeSessions(config, opts, sys, entries) {
   const provider = 'claude-code';
-  const root =
-    config['agent-status.claudeProjectsDir'] ||
-    '' ||
-    path.join(os.homedir(), '.claude', 'projects');
+  const facts = processFacts(sys.procs);
+  const { complete, logs } = await indexClaudeLogs(claudeProjectsDir(config));
+  const logOf = new Map();
+  for (const l of logs)
+    if (!(logOf.get(l.sessionId)?.mtimeMs > l.mtimeMs))
+      logOf.set(l.sessionId, l);
+
+  const agents = [];
+  const liveIds = new Set();
+  const closedBecause = new Map();
+  let allIdentified = true;
+
+  for (const entry of entries) {
+    const state = claudeSessions.processState(entry, facts);
+    if (state === 'gone' || state === 'reused') {
+      closedBecause.set(
+        entry.sessionId,
+        state === 'gone'
+          ? 'its process is gone'
+          : 'its process ID now belongs to another process'
+      );
+      continue;
+    }
+    if (entry.sessionId) liveIds.add(entry.sessionId);
+    else allIdentified = false;
+
+    const sessionLog = logOf.get(entry.sessionId);
+    const { status, detail } = claudeSessions.mapStatus(entry);
+    agents.push({
+      provider,
+      id: entry.sessionId?.slice(0, 8) ?? `pid-${entry.pid}`,
+      title: entry.cwd ?? sessionLog?.project ?? 'Claude Code session',
+      status,
+      detail,
+      verified: state === 'verified',
+      live: true,
+      waitingFor: entry.waitingFor,
+      entrypoint: entry.entrypoint,
+      statusSince: entry.statusSince,
+      lastTurn:
+        status === 'idle'
+          ? await lastTurnOf(entry, sessionLog?.file, complete)
+          : undefined,
+      lastActivity: sessionLog ? toIso(sessionLog.mtimeMs) : null,
+    });
+  }
+
+  for (const { sessionId, project, file, mtimeMs } of logs) {
+    if (liveIds.has(sessionId) || Date.now() - mtimeMs > opts.maxAgeMs)
+      continue;
+    const reason = closedBecause.get(sessionId);
+    const certain = Boolean(reason) || allIdentified;
+    // One unreadable old log must not cost the user the open sessions.
+    const head = await readHead(file).catch(() => '');
+    agents.push({
+      provider,
+      id: sessionId.slice(0, 8),
+      title: extractCwd(head) || project,
+      status: 'idle',
+      detail: certain
+        ? `session closed (${reason ?? 'it has no session file'})`
+        : 'session probably closed (it has no session file, but an open session could not be identified)',
+      verified: certain,
+      live: false,
+      lastActivity: toIso(mtimeMs),
+    });
+  }
+  return { provider, ok: true, agents };
+}
+
+/** For Claude Code versions without session files: guesses from the logs. */
+async function scanClaudeLogs(config, opts, sys) {
+  const provider = 'claude-code';
+  const root = claudeProjectsDir(config);
 
   if (!(await safeStat(root))) {
     return {
@@ -459,9 +560,12 @@ async function scanClaudeCode(config, opts, sys) {
 
   await pruneSessionRegistry(deadIds);
   if (!registry.present && agents.length > 0) {
+    const block = await findHookBlock();
     hints.push(
-      "claude-code statuses are heuristic — run 'mctl run agent-status setup=claude-hooks' " +
-        'once to install lifecycle hooks and get verified live status'
+      block
+        ? `claude-code statuses are heuristic — ${describeHookBlock(block)}`
+        : "claude-code statuses are heuristic — run 'mctl run agent-status setup=claude-hooks' " +
+            'once to install lifecycle hooks and get verified live status'
     );
   }
   return { provider, ok: true, agents, hints };
@@ -1100,7 +1204,23 @@ const HOOK_EVENTS = [
 ];
 const HOOK_MARKER = 'claude-session-hook.js';
 
+const describeHookBlock = ({ setting, source }) =>
+  `a managed policy blocks user hooks in Claude Code (${setting} in ${source}), ` +
+  'so installing them would have no effect';
+
 async function setupClaudeHooks(action) {
+  if (action === 'install') {
+    const block = await findHookBlock();
+    if (block)
+      throw Object.assign(
+        new Error(
+          `${describeHookBlock(block)}. Nothing was changed. ` +
+            'agent-status needs no hooks when Claude Code writes ~/.claude/sessions'
+        ),
+        { code: 'HOOKS_BLOCKED_BY_POLICY' }
+      );
+  }
+
   const settingsPath = path.join(os.homedir(), '.claude', 'settings.json');
   const hookScript = path.join(__dirname, 'hooks', 'claude-session-hook.js');
   const command = `node "${hookScript}"`;
@@ -1160,9 +1280,17 @@ async function setupClaudeHooks(action) {
       `hooks installed in ${settingsPath} (${HOOK_EVENTS.join(', ')})`
     );
     log('info', 'restart any running Claude Code sessions to activate them');
+    const { state } = await claudeSessions.listSessionPids(claudeSessionsDir());
     log(
       'info',
-      'from then on, agent-status reports verified live status for claude-code'
+      state === 'absent'
+        ? 'from then on, agent-status reports verified live status for claude-code'
+        : 'agent-status does not need these hooks here: it reads ~/.claude/sessions instead'
+    );
+    log(
+      'info',
+      'no policy that blocks hooks was found on this machine, but one set on the Claude ' +
+        'server may not be visible here; if the hooks never run, check /status in Claude Code'
     );
   } else {
     log('info', `agent-status hooks removed from ${settingsPath}`);
@@ -1173,6 +1301,36 @@ async function setupClaudeHooks(action) {
     hookScript,
     events: action === 'install' ? HOOK_EVENTS : [],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Order and text of the list
+// ---------------------------------------------------------------------------
+
+/** For an open session only its status has a known age, not its log. */
+const timeOf = (a) => String((a.live ? a.statusSince : a.lastActivity) ?? '');
+const byRecency = (a, b) => timeOf(b).localeCompare(timeOf(a));
+
+/** Within idle: finished turns, then other open sessions, then closed ones. */
+function idleRank(a) {
+  if (a.status !== 'idle') return 0;
+  if (!a.live) return 2;
+  return a.lastTurn === 'finished' ? 0 : 1;
+}
+
+function statusText(a) {
+  const age = a.live && !a.statusSince ? '' : relTime(timeOf(a));
+  if (a.live && a.status === 'idle') {
+    if (a.lastTurn === 'finished') return `idle · finished ${age}`.trimEnd();
+    return a.lastTurn === 'none' ? 'idle · no turn yet' : 'idle';
+  }
+  let label = a.live === false ? 'closed' : a.status;
+  if (a.status === 'awaiting-input') {
+    label = 'awaiting input';
+    if (a.waitingFor) label += `: ${a.waitingFor}`;
+    if (a.verified === false) label += ' (unverified)';
+  }
+  return age ? `${label} · ${age}` : label;
 }
 
 // ---------------------------------------------------------------------------
@@ -1259,7 +1417,10 @@ async function main() {
 
   // One process-list snapshot shared by the local providers for liveness checks.
   const needsLocal = opts.providers.some((p) => LOCAL_PROVIDERS.includes(p));
-  const sys = { procs: needsLocal ? await listProcesses() : null };
+  const { pids } = opts.providers.includes('claude-code')
+    ? await claudeSessions.listSessionPids(claudeSessionsDir())
+    : { pids: [] };
+  const sys = { procs: needsLocal ? await listProcesses(pids) : null };
   if (opts.debug && needsLocal) {
     log(
       'info',
@@ -1287,33 +1448,32 @@ async function main() {
       if (r.failed) log('warn', `[${r.provider}] failed: ${r.reason}`);
       else log('info', `[${r.provider}] skipped: ${r.reason}`);
     }
-    agents.push(
-      ...r.agents
-        .sort((a, b) =>
-          String(b.lastActivity).localeCompare(String(a.lastActivity))
-        )
-        .slice(0, opts.maxPerProvider)
-    );
+    // The limit is for history: an open session is never cut off.
+    const live = r.agents.filter((a) => a.live);
+    const others = r.agents
+      .filter((a) => !a.live)
+      .sort(byRecency)
+      .slice(0, Math.max(0, opts.maxPerProvider - live.length));
+    agents.push(...live, ...others);
   }
 
   if (!opts.showIdle) {
-    agents = agents.filter((a) => a.status !== 'idle');
+    agents = agents.filter((a) => a.status !== 'idle' || a.live);
   }
 
   agents.sort(
     (a, b) =>
       (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) ||
-      String(b.lastActivity).localeCompare(String(a.lastActivity))
+      idleRank(a) - idleRank(b) ||
+      byRecency(a, b)
   );
 
   for (const a of agents) {
     const icon = STATUS_ICONS[a.status] ?? '?';
-    let label = a.status === 'awaiting-input' ? 'awaiting input' : a.status;
-    if (a.status === 'awaiting-input' && a.verified === false)
-      label += ' (unverified)';
+    const place = claudeSessions.placeName(a.entrypoint);
     log(
       'info',
-      `${icon} [${a.provider}] ${a.title} (${a.id}) — ${label} · ${relTime(a.lastActivity)}`
+      `${icon} [${a.provider}] ${a.title} (${a.id}${place ? `, ${place}` : ''}) — ${statusText(a)}`
     );
   }
 
