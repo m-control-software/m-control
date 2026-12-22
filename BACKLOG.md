@@ -91,7 +91,7 @@ work in B-101 has no dependencies and can start right away.
 #### Safety net and repairs
 
 ### B-001 · Release the current main as v0.3.0
-`todo` · S · deps: —
+`done` · S · deps: —
 ADR-0012 says known-good states are release tags, but there are none. The
 CHANGELOG already has 0.2.0, so the next version is 0.3.0. This tag is the
 reference point every later regression compares against. Use the `release`
