@@ -45,9 +45,10 @@ holds that item back.
 
 - [x] **O-1** · Work machine: agent-sources probe. Done 2026-12-22; results in
   B-024. What it left open is O-8.
-- [ ] **O-2** · Home PC, planned for 2026-12-22: run
-  [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in
-  BASELINE mode. Finishes B-003.
+- [x] **O-2** · Home PC baseline: not needed. Decided 2026-12-22: m-control is used
+  on the work machine only for now. If a machine that already has m-control is ever
+  updated, run [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md)
+  there in BASELINE mode first. A fresh install has nothing to compare with.
 - [ ] **O-3** · Work machine: run
   [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in COMPARE
   mode. The new version is installed there, and `agent-status` finished with exit
@@ -108,17 +109,17 @@ Done when: a `windows-latest` job runs `yarn verify` on pull requests and on
 pushes to `main`; the previously skipped Windows tests run and pass there.
 B-019 adds path filtering later.
 
-### B-003 · Capture regression baselines on both machines
-`doing` · S · deps: —
-Before any toolchain change, record what the tools produce on the home and
-work machines: `doctor`, `check=true` dry runs for stream-deck and
+### B-003 · Capture a regression baseline on the work machine
+`done` · S · deps: —
+Before any toolchain change, record what the tools produce on the machine that
+uses them: `doctor`, `check=true` dry runs for stream-deck and
 logi-options (including client-local packs), chrome-bridge registration,
 agent hooks and their paths, and agent-status provider health. This runs
 locally from [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md).
-The output stays on each machine and never enters a repo.
-Work machine: captured 2026-12-21, no drift in the device profiles. It found
-four existing faults: B-022, B-023, B-024 and B-028. Home machine: pending.
-Done when: a `baseline` report exists on both machines. Every later Phase 0
+The output stays on the machine and never enters a repo.
+Captured 2026-12-21, no drift in the device profiles. It found four existing
+faults: B-022, B-023, B-024 and B-028. The home PC is out for now (O-2).
+Done when: a `baseline` report exists on the work machine. Every later Phase 0
 item that touches the toolchain ends with a `compare` run showing no
 regressions.
 
@@ -246,7 +247,7 @@ the project must not force an upgrade there. Update `.nvmrc`, `engines`
 (`>=24`; today it says `>=20`, although `node:sqlite` needs ≥22.5), CI, the
 Copilot setup steps and the docs. Node 26 follows when a machine needs it.
 Done when: `verify` is green on Node 24 on both CI jobs, and the B-003
-`compare` is clean on both machines.
+`compare` is clean on the work machine.
 
 ### B-006 · Move to ESLint 10 flat config and TypeScript 6.0
 `todo` · S · deps: B-004
@@ -267,7 +268,7 @@ docs and the skills that name `yarn`.
 Done when: `pnpm verify` is green on both CI jobs; a fresh install with
 `install.ps1` works on Windows; the installed `mctl`/`mm` launchers, the
 chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
-both machines); no `yarn` references remain outside history.
+the work machine); no `yarn` references remain outside history.
 
 ### B-026 · Inject diagnostics into the runner instead of writing to stderr
 `todo` · S · deps: B-001
@@ -411,7 +412,7 @@ gate review date is set.
 ### B-021 · Close Phase 0 and tag v0.4.0
 `todo` · S · deps: every other Phase 0 item
 Done when: `verify` is green on Ubuntu and Windows; the B-003 `compare` is
-clean on both machines (device profiles, client packs, chrome-bridge, hooks);
+clean on the work machine (device profiles, client packs, chrome-bridge, hooks);
 the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.4.0` is tagged.
 
 ---
@@ -596,7 +597,9 @@ tell; a broken IDE-state read shows as a failed source, not as zero sessions.
 Hooks for changes (Codex has 14 events, `PermissionRequest` among them; each must
 be trusted once in Codex) and `codex app-server` for the list. A second app-server
 sees history, not another server's live waits. Do not parse rollout files: newer
-versions moved history to SQLite.
+versions moved history to SQLite. Codex is not installed on the work machine, the
+only one that uses m-control for now: ask the owner whether this item is still
+wanted before starting it.
 Done when: CLI sessions show the correct status; tested with two servers that
 share one home.
 
