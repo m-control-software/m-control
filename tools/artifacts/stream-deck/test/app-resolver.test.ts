@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest';
 /**
  * Guards app resolution, and in particular Store apps.
  *
- * C:\Program Files\WindowsApps denies directory enumeration to everyone, so a
- * glob candidate under it can never match even though Test-Path on the full
- * path of the same file returns true. The Snipping Tool silently fell back to
- * the %LOCALAPPDATA% shim and lost is_bundle/bundle_id, which is what the
- * Stream Deck app needs to launch a packaged app. These tests pin the
- * behaviour that replaced the glob.
+ * C:\Program Files\WindowsApps denies directory enumeration to a process that
+ * is not elevated, which is how mctl normally runs, so a glob candidate under
+ * it does not match even though Test-Path on the full path of the same file
+ * returns true. The Snipping Tool silently fell back to the %LOCALAPPDATA%
+ * shim and lost is_bundle/bundle_id, which is what the Stream Deck app needs to
+ * launch a packaged app. These tests pin the behaviour that replaced the glob.
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');
@@ -49,13 +49,17 @@ windowsOnly('stream-deck app resolution', () => {
     expect(noBundle).toBe('True');
   }, 60_000);
 
-  it('cannot resolve a Store app by globbing WindowsApps', () => {
-    // The premise of the appx branch. If this ever starts matching, the extra
-    // machinery can go away - so assert the constraint rather than assume it.
-    const out = ps(`
-      @(Resolve-Path 'C:\\Program Files\\WindowsApps\\Microsoft.*\\*.exe' -ErrorAction SilentlyContinue).Count
-    `);
-    expect(out).toBe('0');
+  it('can glob WindowsApps only when elevated', () => {
+    // The premise of the appx branch. If this ever starts matching without
+    // elevation, the extra machinery can go away - so assert the constraint
+    // rather than assume it. Hosted CI runners are elevated.
+    const [elevated, matches] = ps(`
+      $me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+      $elevated = $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+      $hits = @(Resolve-Path 'C:\\Program Files\\WindowsApps\\Microsoft.*\\*.exe' -ErrorAction SilentlyContinue)
+      "$elevated|$($hits.Count -gt 0)"
+    `).split('|');
+    expect(matches).toBe(elevated);
   }, 60_000);
 
   it('resolves a Store app through its package family and reports its AUMID', () => {
@@ -68,7 +72,11 @@ windowsOnly('stream-deck app resolution', () => {
       $hit = Resolve-DeckApp -Definition $d
       if ($null -eq $hit) { 'NOTINSTALLED' } else { "$($hit.Path)|$($hit.BundleId)" }
     `);
-    if (out === 'NOTINSTALLED') return; // Snipping Tool is removable.
+    if (out === 'NOTINSTALLED') {
+      // Snipping Tool is removable. Say so: this pass proves nothing.
+      console.warn('Snipping Tool is not installed; Store app not checked.');
+      return;
+    }
 
     const [resolved, bundleId] = out.split('|');
     expect(resolved).toMatch(/WindowsApps/i);

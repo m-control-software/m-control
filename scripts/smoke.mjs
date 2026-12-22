@@ -13,6 +13,7 @@
 //   3. merge every tool's test/smoke-config.json into the config
 //   4. doctor must PASS
 //   5. run the protocol reference tools
+//   6. a run that fails must say so in its exit code
 //
 // A tool with requiredConfig must ship test/smoke-config.json that supplies
 // every required key (tools/conformance.test.ts enforces it). The file holds a
@@ -55,6 +56,7 @@ const env = { ...process.env, HOME: home, USERPROFILE: home };
 delete env.M_CONTROL_TOOLS_ROOT;
 const configPath = join(home, '.m-control', 'config.json');
 
+/** `expectFail`: true for any non-zero exit, or the exact code expected. */
 function mctl(args, { expectFail = false } = {}) {
   console.log(`\n$ mctl ${args.join(' ')}`);
   const r = spawnSync(process.execPath, [bundle, ...args], {
@@ -62,12 +64,15 @@ function mctl(args, { expectFail = false } = {}) {
     env,
     stdio: 'inherit',
   });
-  const failed = r.status !== 0;
-  if (failed !== expectFail) {
-    const why = expectFail
-      ? 'expected a non-zero exit, got 0'
-      : `exited ${r.status ?? r.signal}`;
-    throw new Error(`mctl ${args.join(' ')}: ${why}`);
+  const got = r.status ?? r.signal;
+  const ok =
+    typeof expectFail === 'number'
+      ? got === expectFail
+      : (got !== 0) === expectFail;
+  if (!ok) {
+    const want =
+      expectFail === true ? 'a non-zero exit' : `exit ${+expectFail}`;
+    throw new Error(`mctl ${args.join(' ')}: expected ${want}, got ${got}`);
   }
 }
 
@@ -124,6 +129,10 @@ try {
   applySmokeConfig();
   mctl(['doctor']);
   for (const [id, ...args] of SMOKE_RUN) mctl(['run', id, ...args]);
+  // Rejected before the tool looks at anything on the machine.
+  mctl(['run', 'agent-status', 'providers=no-such-provider'], {
+    expectFail: 1,
+  });
   console.log('\nsmoke: all checks passed');
 } catch (err) {
   console.error(

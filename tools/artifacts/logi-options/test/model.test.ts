@@ -32,5 +32,7 @@ windowsOnly('logi-options compiler (python unittest)', () => {
     );
     // unittest reports on stderr; surface it when something fails.
     expect(r.status, r.stderr + r.stdout).toBe(0);
+    // Its last line counts the cases skipped without Options+: "OK (skipped=N)".
+    console.log(`test_model.py: ${r.stderr.trim().split(/\r?\n/).pop()}`);
   }, 60_000);
 });
