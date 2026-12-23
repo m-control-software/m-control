@@ -95,7 +95,11 @@ holds that item back.
      does.
   4. **B-002:** `yarn test` in a shell without administrator rights, with the Stream Deck
      app closed: the Snipping Tool, WindowsApps and Logi Options+ cases pass.
-  5. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
+  5. **B-027**, still before pnpm: `mctl run stream-deck check=true --json` twice, with no
+     pack edited. `buildHash` and every `pageHashes` entry are equal, and there is one for
+     each page. Change one key title in a pack: only its page and `buildHash` differ. Undo
+     it: the first hashes come back.
+  6. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
      and later items changed on purpose may differ.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
@@ -209,7 +213,7 @@ Done when: tests cover the index, the copy limit, a corrupt store and a hung
 one. O-3 confirms it on the work machine.
 
 ### B-030 · Stop the installer from registering the same tools root twice
-`doing` · S · deps: — · branch: b-030-stop-the-installer-from-registering-the-sa
+`done` · S · deps: —
 `install.ps1` compares paths as text, so `c:/x/tools/` in the config and
 `C:\x\tools` from the script count as two roots. Every `mctl` command then warns
 about seven duplicate tools. Seen on the work machine on 2026-12-22. Compare
@@ -218,6 +222,7 @@ are the same directory, ignoring case on Windows.
 Done when: tests cover slash style, a trailing slash and drive-letter case; an
 install over an existing config adds nothing; a config that already holds both
 entries gives no warnings.
+The real install is open until O-12. Merged on 2026-12-23 as c5af14f (#11).
 
 ### B-031 · Give agent-status the real Claude status, without hooks
 `done` · S · deps: —
@@ -253,6 +258,8 @@ changes it, and the baseline records it (O-12). Do this before B-007.
 The generated key embeds a versioned `WindowsApps` path, so it breaks after
 each Store update. Prefer the version-free app execution alias, which the
 shared spec already lists as a fallback, for Store apps that have one.
+Do this before the baseline in O-12: a Store update between the two runs would
+change the page hash of B-027 and look like a regression.
 Done when: the generated key has no version number in its path and still works
 after a Store update.
 
@@ -271,12 +278,14 @@ Done when: each of the four tests fails when the behaviour it names is broken, o
 the Windows CI job where it needs Windows; the three texts are right.
 
 ### B-033 · Repair two faults in the config loader
-`todo` · S · deps: B-030
+`doing` · S · deps: B-030 · branch: b-033-repair-two-faults-in-the-config-loader
 Found while doing B-030, and confirmed in `packages/core/src/config.ts`. `loadLayer`
 passes on the message of `JSON.parse`, which can quote part of the file, and the
 config holds tokens. `mergeConfigs` drops `timeouts` as soon as a project config
 exists, so the user's own limits stop working without a word. Also accept a byte order
 mark: Windows PowerShell 5.1 and older editors write one, and today it stops `mctl`.
+In `scripts/register-tools-root.mjs`, treat `null` for `paths` or `toolsRoots` as not
+set, as `install.sh` did before B-030.
 Done when: no error message quotes the content of a config (tested with a fake token);
 `timeouts` from both layers are merged, the project winning per tool; a config with a
 byte order mark loads.
@@ -312,7 +321,7 @@ Done when: `eslint.config.mjs` replaces `.eslintrc.json`/`.eslintignore`, the
 rules are unchanged, and `verify` is green.
 
 ### B-007 · Switch from Yarn 1 to pnpm
-`todo` · M · deps: B-004, B-005, B-027, D-03
+`todo` · M · deps: B-004, B-005, B-027, B-028, D-03
 Get strict dependencies (no phantom imports), workspace filters, blocked
 install scripts and a minimum release age for new versions, before the hub
 and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
@@ -331,6 +340,20 @@ optional diagnostics callback; the default stays as it is, so the CLI does
 not change.
 Done when: the hub can capture the diagnostics per run, and the CLI output is
 identical.
+
+### B-034 · Repair three faults in the runner before the hub uses it
+`todo` · S · deps: B-026
+Found while doing B-026, and all three reproduced on `main`:
+- A tool that exits before it has read a large input ends the whole process that runs
+  it: `proc.stdin` has no `error` listener, so `EPIPE` is uncaught. In a hub that stops
+  everything.
+- A UTF-8 character split across two stdout chunks reaches the event as `U+FFFD`, because
+  each chunk is decoded alone.
+- A consumer that stops reading the event stream does not stop the tool; it runs until
+  it ends or times out.
+Done when: a test covers each one and fails without its repair; an early exit gives the
+tool's own events or a normal error; leaving the stream stops the tool and its children;
+the listener that hides `EPIPE` in the B-026 tests is gone.
 
 ### B-025 · Separate the installed copy from the development checkout
 `todo` · M · deps: B-007; decides D-12
@@ -502,7 +525,7 @@ Done when: the ADR is Accepted, and the spike code is kept or deleted
 deliberately.
 
 ### B-104 · Hub skeleton and the contracts package
-`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, D-16, O-12; decides D-06, D-09
+`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, B-034, D-16, O-12; decides D-06, D-09
 `packages/contracts` (zod, generated TS types and JSON Schema) and
 `apps/hub`: `mctl hub start|stop|status`; loopback bind, token, `Origin` and
 `Host` checks; health endpoint; WebSocket event stream; structured logs;

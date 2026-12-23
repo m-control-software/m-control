@@ -104,20 +104,9 @@ try {
         # Ensure the installed mctl can find this repo's tools: a globally
         # installed bundle has no repo-relative fallback, it relies on
         # paths.toolsRoots in the config.
-        $config = Get-Content $configPath -Raw | ConvertFrom-Json
-        if (-not $config.paths) {
-            $config | Add-Member -MemberType NoteProperty -Name "paths" -Value ([pscustomobject]@{ toolsRoots = @() })
-        }
-        if (-not $config.paths.toolsRoots) {
-            $config.paths | Add-Member -MemberType NoteProperty -Name "toolsRoots" -Value @() -Force
-        }
-        if ($config.paths.toolsRoots -notcontains $repoToolsRoot) {
-            $config.paths.toolsRoots = @($config.paths.toolsRoots) + $repoToolsRoot
-            $config | ConvertTo-Json -Depth 10 | Set-Content -Path $configPath -Encoding UTF8
-            Write-Host "OK Registered tools root in config: $repoToolsRoot" -ForegroundColor Green
-        } else {
-            Write-Host "OK Tools root already registered: $repoToolsRoot" -ForegroundColor Green
-        }
+        $registerScript = Join-Path $RepoRoot "scripts\register-tools-root.mjs"
+        node $registerScript $configPath $repoToolsRoot
+        if ($LASTEXITCODE -ne 0) { throw "Tools root not registered, see the message above" }
     }
 
     Write-Host ""

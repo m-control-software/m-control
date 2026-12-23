@@ -131,10 +131,10 @@ tool's directory). Add a new check to `verify.mjs`, never only to the workflow.
 **Discovery** — the first non-empty source of tools roots wins (they are not
 merged): `M_CONTROL_TOOLS_ROOT` (several paths joined by the OS path
 delimiter), then `paths.toolsRoots` in config, then the repo's `tools/` (only
-when mctl runs from a checkout). Discovery is automatic; there is no
-registration step. A directory holding `manifest.json` is a tool, and
-discovery never descends into it: files below it (a browser extension's own
-`manifest.json`) belong to the tool.
+when mctl runs from a checkout); the same directory in two spellings counts
+once. Discovery is automatic; there is no registration step. A directory
+holding `manifest.json` is a tool, and discovery never descends into it: files
+below it (a browser extension's own `manifest.json`) belong to the tool.
 
 **Runtimes** — one `ProcessRunner` for all of them; the runtime only changes the
 spawn command (`resolveSpawnCommand`): node → the running Node binary; python →
