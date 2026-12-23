@@ -401,6 +401,52 @@ describe('loadConfig', () => {
         `unsupported configVersion: ${shown}. Expected the number 1.`
       );
     });
+
+    // A string is iterable: "/ab" was once read as the roots "/", "a" and "b".
+    it.each<[string, unknown, string]>([
+      [
+        'paths: a string',
+        FAKE_TOKEN,
+        'paths must be an object, but it is a string',
+      ],
+      [
+        'paths: a list',
+        [FAKE_TOKEN],
+        'paths must be an object, but it is an array',
+      ],
+      ...(
+        [
+          ['a string', FAKE_TOKEN, 'it is a string'],
+          ['a number', 1234567890, 'it is a number'],
+          ['an object', { [FAKE_TOKEN]: FAKE_TOKEN }, 'it is an object'],
+          [
+            'a number in the list',
+            [FAKE_TOKEN, 1234567890],
+            'entry 2 is a number',
+          ],
+          ['a list in the list', [[FAKE_TOKEN]], 'entry 1 is an array'],
+          ['null in the list', [FAKE_TOKEN, null], 'entry 2 is null'],
+        ] as Array<[string, unknown, string]>
+      ).map(([what, toolsRoots, found]): [string, unknown, string] => [
+        `toolsRoots: ${what}`,
+        { toolsRoots },
+        `paths.toolsRoots must be an array of strings, but ${found}`,
+      ]),
+    ])(
+      'names the key and the type, not the value: %s',
+      (_what, paths, says) => {
+        const inUser = loadError({ ...valid, paths });
+        expect(inUser.message).toContain(globalConfigPath());
+
+        const inProject = loadError(valid, { ...valid, paths });
+        expect(inProject.message).toContain(projectConfigPath(cwd));
+
+        for (const err of [inUser, inProject]) {
+          expect(err.message).toContain(says);
+          expect(everythingIn(err)).not.toMatch(/fake|567890/);
+        }
+      }
+    );
   });
 
   it('accepts a byte order mark in both layers', () => {
@@ -456,6 +502,21 @@ describe('loadConfig', () => {
       expect(load(unset, set).timeouts).toEqual(user);
       expect(() => load(unset, unset)).not.toThrow();
     });
+  });
+
+  it.each([
+    ['null for paths', null],
+    ['null for toolsRoots', { toolsRoots: null }],
+    ['an empty list', { toolsRoots: [] }],
+  ])('accepts %s in either layer, as no roots', (_what, paths) => {
+    vi.stubEnv('M_CONTROL_TOOLS_ROOT', '');
+    const fallback = path.resolve('/fallback');
+    for (const loaded of [
+      load({ ...valid, paths }),
+      load(valid, { ...valid, paths }),
+    ]) {
+      expect(resolveToolsRoots(loaded, [fallback])).toEqual([fallback]);
+    }
   });
 
   it('keeps how paths and runtimes are merged', () => {

@@ -53,6 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of `tools` on its own, the project winning.
 - **A config that starts with a byte order mark loads**, as Windows PowerShell
   5.1 and some editors save it.
+- **A `paths.toolsRoots` that is not a list of strings is a clear error.** A plain
+  string was read letter by letter, so `"/ab"` made `mctl` scan the disk from `/`.
+  The error names the file, the key and the type found, never the value. `null`
+  still counts as not set.
 
 ### Planned
 - AZDO PR review tool (Claude-powered)

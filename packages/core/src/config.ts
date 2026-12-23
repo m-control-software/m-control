@@ -339,7 +339,38 @@ function validateConfig(
     );
   }
 
+  const problem = findPathsProblem(obj['paths']);
+  if (problem) {
+    throw new ConfigError(
+      `${layer} config at ${filePath}: ${problem}. Fix it in a text editor.`
+    );
+  }
+
   return obj as unknown as MControlConfig;
+}
+
+/**
+ * What is wrong with `paths`, without its values, or undefined. null counts as
+ * not set.
+ *
+ * A wrong `toolsRoots` must not get past this: a string is iterable, so code
+ * that expects a list would take "/ab" for the roots "/", "a" and "b".
+ */
+function findPathsProblem(paths: unknown): string | undefined {
+  if (paths === undefined || paths === null) return undefined;
+  if (typeof paths !== 'object' || Array.isArray(paths)) {
+    return `paths must be an object, but it is ${describeType(paths)}`;
+  }
+
+  const roots = (paths as Record<string, unknown>)['toolsRoots'];
+  if (roots === undefined || roots === null) return undefined;
+
+  const rule = 'paths.toolsRoots must be an array of strings';
+  if (!Array.isArray(roots)) return `${rule}, but it is ${describeType(roots)}`;
+  const wrong = roots.findIndex((root) => typeof root !== 'string');
+  return wrong === -1
+    ? undefined
+    : `${rule}, but entry ${wrong + 1} is ${describeType(roots[wrong])}`;
 }
 
 /** Deep merge: project values override global, undefined project values fall back to global. */

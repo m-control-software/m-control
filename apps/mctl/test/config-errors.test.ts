@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { discoverTools } from '@m-control/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runDoctor } from '../src/commands/doctor';
 import { runList } from '../src/commands/list';
@@ -14,6 +15,12 @@ import { runRun } from '../src/commands/run';
  * HOME points at a sandbox and M_CONTROL_TOOLS_ROOT at an empty folder, so the
  * tests never read the machine's own config.
  */
+
+// Real code, but a test can see which roots would be scanned.
+vi.mock('@m-control/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@m-control/core')>();
+  return { ...core, discoverTools: vi.fn(core.discoverTools) };
+});
 
 const FAKE_TOKEN = 'fake-token-1234567890';
 
@@ -64,5 +71,38 @@ describe.each([
     expect(output).toContain(configPath);
     // Node shortens what it quotes, so look for parts of the token too.
     expect(output).not.toMatch(/fake|token-1|567890/);
+  });
+});
+
+describe('a config with a string for toolsRoots', () => {
+  beforeEach(() => {
+    fs.writeFileSync(
+      configPath,
+      '{ "configVersion": 1, "tools": {}, "paths": { "toolsRoots": "/" } }'
+    );
+  });
+
+  it('makes mctl list warn and scan nothing from it', () => {
+    // The variable would win over the config and hide the fault.
+    vi.stubEnv('M_CONTROL_TOOLS_ROOT', '');
+    // Never the real thing here: a failure would scan the whole disk.
+    const scan = vi
+      .mocked(discoverTools)
+      .mockClear()
+      .mockReturnValueOnce({ tools: [], errors: [] });
+
+    runList();
+
+    expect(scan).toHaveBeenCalledTimes(1);
+    expect(scan.mock.calls[0][0]).not.toContain(path.resolve('/'));
+    expect(output).toContain('[warn] ignoring invalid config');
+    expect(output).toContain('paths.toolsRoots must be an array of strings');
+  });
+
+  it('is reported by mctl doctor, which finishes its other checks', () => {
+    runDoctor();
+    expect(output).toMatch(/\[FAIL\] .*paths\.toolsRoots must be an array/);
+    expect(output).toContain('Tool config');
+    expect(process.exit).toHaveBeenCalledWith(1);
   });
 });
