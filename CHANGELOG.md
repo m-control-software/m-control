@@ -29,11 +29,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file alone, and `mctl` counts one directory in two spellings once (ignoring
   case on Windows), so a config that already holds both needs no edit.
 - **`install.ps1` no longer breaks the config under Windows PowerShell 5.1.**
-  It saved the file with a byte order mark, which `mctl` rejects as invalid
+  It saved the file with a byte order mark, which `mctl` rejected as invalid
   JSON, and damaged non-ASCII text. Both installers now use
   `scripts/register-tools-root.mjs`, which reads a file with or without the
   mark, never writes one, and stops the install, without changing the file or
-  printing its content, when the config is not usable.
+  printing its content, when the config is not usable. `null` for `paths` or
+  `paths.toolsRoots` counts as not set.
+- **An error about the config no longer shows what is in it.** For invalid JSON,
+  `mctl run`, `list` and `doctor` printed the text around the error, which can be
+  a token. They now name the file, say how to fix it and, when Node reports it,
+  give the line and column. A wrong `configVersion` is shown only if it is a
+  number.
+- **`timeouts` in the user config work in a folder with a project config.** The
+  whole section was dropped there. Both are now merged: `default` and each entry
+  of `tools` on its own, the project winning.
+- **A config that starts with a byte order mark loads**, as Windows PowerShell
+  5.1 and some editors save it.
 
 ### Planned
 - AZDO PR review tool (Claude-powered)
