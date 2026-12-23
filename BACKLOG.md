@@ -209,7 +209,7 @@ Done when: tests cover the index, the copy limit, a corrupt store and a hung
 one. O-3 confirms it on the work machine.
 
 ### B-030 · Stop the installer from registering the same tools root twice
-`doing` · S · deps: — · branch: b-030-stop-the-installer-from-registering-the-sa
+`done` · S · deps: —
 `install.ps1` compares paths as text, so `c:/x/tools/` in the config and
 `C:\x\tools` from the script count as two roots. Every `mctl` command then warns
 about seven duplicate tools. Seen on the work machine on 2026-12-22. Compare
@@ -218,6 +218,7 @@ are the same directory, ignoring case on Windows.
 Done when: tests cover slash style, a trailing slash and drive-letter case; an
 install over an existing config adds nothing; a config that already holds both
 entries gives no warnings.
+The real install is open until O-12. Merged on 2026-12-23 as c5af14f (#11).
 
 ### B-031 · Give agent-status the real Claude status, without hooks
 `done` · S · deps: —
@@ -277,6 +278,8 @@ passes on the message of `JSON.parse`, which can quote part of the file, and the
 config holds tokens. `mergeConfigs` drops `timeouts` as soon as a project config
 exists, so the user's own limits stop working without a word. Also accept a byte order
 mark: Windows PowerShell 5.1 and older editors write one, and today it stops `mctl`.
+In `scripts/register-tools-root.mjs`, treat `null` for `paths` or `toolsRoots` as not
+set, as `install.sh` did before B-030.
 Done when: no error message quotes the content of a config (tested with a fake token);
 `timeouts` from both layers are merged, the project winning per tool; a config with a
 byte order mark loads.
@@ -331,6 +334,20 @@ optional diagnostics callback; the default stays as it is, so the CLI does
 not change.
 Done when: the hub can capture the diagnostics per run, and the CLI output is
 identical.
+
+### B-034 · Repair three faults in the runner before the hub uses it
+`todo` · S · deps: B-026
+Found while doing B-026, and all three reproduced on `main`:
+- A tool that exits before it has read a large input ends the whole process that runs
+  it: `proc.stdin` has no `error` listener, so `EPIPE` is uncaught. In a hub that stops
+  everything.
+- A UTF-8 character split across two stdout chunks reaches the event as `U+FFFD`, because
+  each chunk is decoded alone.
+- A consumer that stops reading the event stream does not stop the tool; it runs until
+  it ends or times out.
+Done when: a test covers each one and fails without its repair; an early exit gives the
+tool's own events or a normal error; leaving the stream stops the tool and its children;
+the listener that hides `EPIPE` in the B-026 tests is gone.
 
 ### B-025 · Separate the installed copy from the development checkout
 `todo` · M · deps: B-007; decides D-12
@@ -502,7 +519,7 @@ Done when: the ADR is Accepted, and the spike code is kept or deleted
 deliberately.
 
 ### B-104 · Hub skeleton and the contracts package
-`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, D-16, O-12; decides D-06, D-09
+`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, B-034, D-16, O-12; decides D-06, D-09
 `packages/contracts` (zod, generated TS types and JSON Schema) and
 `apps/hub`: `mctl hub start|stop|status`; loopback bind, token, `Origin` and
 `Host` checks; health endpoint; WebSocket event stream; structured logs;
