@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ToolRun,
   expectProtocol,
+  readManifest,
   runTool as runToolProcess,
 } from '@m-control/test-support';
 
@@ -31,10 +32,9 @@ const windowsOnly = process.platform === 'win32' ? describe : describe.skip;
 
 function runTool(
   config: Record<string, string>,
-  input: Record<string, string>,
-  env?: NodeJS.ProcessEnv
+  input: Record<string, string>
 ): ToolRun {
-  return runToolProcess(TOOL_DIR, { config, input, env });
+  return runToolProcess(TOOL_DIR, { config, input });
 }
 
 /**
@@ -179,50 +179,53 @@ windowsOnly('stream-deck check mode', () => {
 
   /**
    * The real `snip` app of the shared pack, on a machine whose Snipping Tool is
-   * a stub: a module that shadows Get-AppxPackage, and temporary files.
+   * a stub. The tool runs through a wrapper that defines Get-AppxPackage,
+   * because PowerShell always prefers a function to the cmdlet.
    */
   describe('the Snipping Tool key', () => {
     let localAppData: string;
+    let wrapperDir: string;
 
     beforeEach(() => {
       writeAppsPack(packDir, ['snip']);
       localAppData = path.join(stateDir, 'Local');
-      const module = path.join(stateDir, 'modules', 'StubAppx');
-      fs.mkdirSync(module, { recursive: true });
+      wrapperDir = path.join(stateDir, 'wrapper');
+      fs.mkdirSync(wrapperDir);
       fs.writeFileSync(
-        path.join(module, 'StubAppx.psm1'),
-        `function Get-AppxPackage {
-          [CmdletBinding()] param([string]$Name)
-          [pscustomobject]@{ Version = [version]'1.0'; InstallLocation = $env:MCTL_TEST_APPX }
-        }
-        Export-ModuleMember -Function Get-AppxPackage`
+        path.join(wrapperDir, 'manifest.json'),
+        JSON.stringify({ ...readManifest(TOOL_DIR), entry: 'wrapper.ps1' })
       );
       fs.writeFileSync(
-        path.join(module, 'StubAppx.psd1'),
-        `@{ ModuleVersion = '1.0'; RootModule = 'StubAppx.psm1'; FunctionsToExport = @('Get-AppxPackage') }`
+        path.join(wrapperDir, 'wrapper.ps1'),
+        `function Get-AppxPackage {
+          [CmdletBinding()] param([string]$Name)
+          if ($env:MCTL_TEST_APPX) {
+            [pscustomobject]@{ Version = [version]'1.0'; InstallLocation = $env:MCTL_TEST_APPX }
+          }
+        }
+        & '${path.join(TOOL_DIR, 'main.ps1').replace(/'/g, "''")}'
+        exit $LASTEXITCODE`
       );
     });
 
-    function check(version: string): ToolRun {
-      const install = path.join(stateDir, `Microsoft.ScreenSketch_${version}`);
-      fs.mkdirSync(path.join(install, 'SnippingTool'), { recursive: true });
-      fs.writeFileSync(
-        path.join(install, 'SnippingTool', 'SnippingTool.exe'),
-        ''
-      );
-      const run = runTool(
+    /** Runs check=true with this package version installed, or none. */
+    function check(version: string | null): ToolRun {
+      let install = '';
+      if (version !== null) {
+        install = path.join(stateDir, `Microsoft.ScreenSketch_${version}`);
+        const exe = path.join(install, 'SnippingTool', 'SnippingTool.exe');
+        fs.mkdirSync(path.dirname(exe), { recursive: true });
+        fs.writeFileSync(exe, '');
+      }
+      const run = runToolProcess(wrapperDir, {
         config,
-        { check: 'true' },
-        {
+        input: { check: 'true' },
+        env: {
           ...process.env,
           LOCALAPPDATA: localAppData,
           MCTL_TEST_APPX: install,
-          PSModulePath: [
-            path.join(stateDir, 'modules'),
-            process.env.PSModulePath,
-          ].join(path.delimiter),
-        }
-      );
+        },
+      });
       expectProtocol(run, 'stream-deck');
       expect(run.status, run.stdout).toBe(0);
       return run;
@@ -245,6 +248,13 @@ windowsOnly('stream-deck check mode', () => {
       expect(aliasWarnings(before)).toEqual([]);
       expect(after.result!.pageHashes).toEqual(before.result!.pageHashes);
       expect(after.result!.buildHash).toBe(before.result!.buildHash);
+
+      // Without the package the path is the same alias, from the candidates,
+      // but the key has no bundle id. So the builds above did carry one.
+      const withoutPackage = check(null);
+      expect(withoutPackage.result!.buildHash).not.toBe(
+        before.result!.buildHash
+      );
     }, 120_000);
 
     it('logs a warning that names the app when the alias is off', () => {
@@ -254,7 +264,7 @@ windowsOnly('stream-deck check mode', () => {
       expect(aliasWarnings(before)).toEqual([
         expect.stringMatching(/'snip'.*Store update/),
       ]);
-      // Proves that the stub is in use, and that this is what the alias fixes.
+      // This is what the alias fixes.
       expect(after.result!.buildHash).not.toBe(before.result!.buildHash);
     }, 120_000);
   });
