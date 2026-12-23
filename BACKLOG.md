@@ -221,7 +221,7 @@ file and an unknown status; no credential field can reach the output; on the wor
 machine the list matches the open terminals, VS Code panels and desktop sessions.
 
 ### B-027 · Make `stream-deck check=true` able to show a difference
-`todo` · S · deps: B-001
+`doing` · S · deps: B-001 · branch: b-027-make-stream-deck-check-true-able-to-show-a
 Check mode builds the profile in a temp folder, reports counts and deletes
 it. A changed key, icon or path with the same counts looks identical, so the
 regression check for Stream Deck is weaker than the one for Logi Options+.
@@ -295,7 +295,7 @@ chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
 the work machine); no `yarn` references remain outside history.
 
 ### B-026 · Inject diagnostics into the runner instead of writing to stderr
-`todo` · S · deps: B-001
+`doing` · S · deps: B-001 · branch: b-026-inject-diagnostics-into-the-runner-instead
 `ProcessRunner` writes warnings and tool stderr directly to `process.stderr`.
 Inside a server those lines need a session and a log level. Accept an
 optional diagnostics callback; the default stays as it is, so the CLI does
