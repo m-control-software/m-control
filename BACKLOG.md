@@ -290,7 +290,7 @@ Done when: each of the four tests fails when the behaviour it names is broken, o
 the Windows CI job where it needs Windows; the texts are right; two devices give the
 same hash in every run.
 
-### B-033 · Repair two faults in the config loader
+### B-033 · Repair the faults in the config loader
 `doing` · S · deps: B-030 · branch: b-033-repair-two-faults-in-the-config-loader
 Found while doing B-030, and confirmed in `packages/core/src/config.ts`. `loadLayer`
 passes on the message of `JSON.parse`, which can quote part of the file, and the
@@ -298,10 +298,11 @@ config holds tokens. `mergeConfigs` drops `timeouts` as soon as a project config
 exists, so the user's own limits stop working without a word. Also accept a byte order
 mark: Windows PowerShell 5.1 and older editors write one, and today it stops `mctl`.
 In `scripts/register-tools-root.mjs`, treat `null` for `paths` or `toolsRoots` as not
-set, as `install.sh` did before B-030.
+set, as `install.sh` did before B-030. And check `paths.toolsRoots`: since B-030 a plain
+string there is read letter by letter, so `"/ab"` makes discovery scan the disk from `/`.
 Done when: no error message quotes the content of a config (tested with a fake token);
 `timeouts` from both layers are merged, the project winning per tool; a config with a
-byte order mark loads.
+byte order mark loads; a `toolsRoots` that is not a list of strings is a clear error.
 
 #### Toolchain
 
