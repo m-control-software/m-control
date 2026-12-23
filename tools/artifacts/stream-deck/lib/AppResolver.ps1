@@ -22,20 +22,57 @@ function Expand-AppPath {
     return [Environment]::ExpandEnvironmentVariables($Path)
 }
 
+function Select-DeckAppxPath {
+    <#
+        Chooses the path a key stores for an installed Store app.
+
+        The package folder carries the version, so a key that stores
+        $PackagePath breaks after the next Store update. The execution alias has
+        the same path in every version, so it wins whenever it exists. An empty
+        $AliasPath means that the spec names no alias.
+
+        File.Exists, because it only asks for the attributes: an alias is a
+        zero-byte reparse point that cannot be opened like a file.
+
+        Returns @{ Path; AliasMissing }, or $null when neither file exists.
+        AliasMissing is $true when the spec names an alias that is not there.
+    #>
+    [CmdletBinding()] param(
+        [Parameter(Mandatory)][string]$PackagePath,
+        [string]$AliasPath
+    )
+    if ($AliasPath -and [System.IO.File]::Exists($AliasPath)) {
+        return @{ Path = $AliasPath; AliasMissing = $false }
+    }
+    if (-not (Test-Path -LiteralPath $PackagePath -PathType Leaf)) { return $null }
+    return @{ Path = $PackagePath; AliasMissing = [bool]$AliasPath }
+}
+
 function Resolve-DeckAppx {
     <#
         Locates a Store app from its package family.
 
-        Returns @{ Path; BundleId } or $null. Get-AppxPackage is a Windows
-        PowerShell cmdlet; under pwsh it is either absent or fails, so every
-        failure here falls through to the ordinary candidate list rather than
-        aborting the run.
+        The package is looked up even when the spec names an alias: only an
+        installed package makes the AppUserModelId valid, and the Stream Deck
+        app needs that id to launch the app.
+
+        Returns @{ Path; BundleId; MissingAlias } or $null. MissingAlias is the
+        alias that the spec names but this machine lacks.
+
+        Get-AppxPackage is a Windows PowerShell cmdlet; under pwsh it is either
+        absent or fails, so every failure here falls through to the ordinary
+        candidate list rather than aborting the run.
     #>
     [CmdletBinding()] param([Parameter(Mandatory)]$Appx)
 
     $package = Get-SpecProperty $Appx 'package'
     $exe     = Get-SpecProperty $Appx 'exe'
     $aumid   = Get-SpecProperty $Appx 'aumid'
+    $alias   = Get-SpecProperty $Appx 'alias'
+    if ($alias -and $alias -match '[\\/:]') {
+        throw ("App alias '$alias' must be a bare file name such as 'SnippingTool.exe'; " +
+               'it is looked up in %LOCALAPPDATA%\Microsoft\WindowsApps.')
+    }
     if (-not $package -or -not $exe) { return $null }
 
     try {
@@ -46,10 +83,18 @@ function Resolve-DeckAppx {
     }
     if (-not $pkg -or -not $pkg.InstallLocation) { return $null }
 
-    $full = Join-Path $pkg.InstallLocation $exe
-    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { return $null }
+    $aliasPath = ''
+    if ($alias) {
+        $aliasPath = Join-Path (Expand-AppPath '%LOCALAPPDATA%\Microsoft\WindowsApps') $alias
+    }
+    $choice = Select-DeckAppxPath -PackagePath (Join-Path $pkg.InstallLocation $exe) -AliasPath $aliasPath
+    if (-not $choice) { return $null }
 
-    return @{ Path = $full; BundleId = $aumid }
+    return @{
+        Path         = $choice.Path
+        BundleId     = $aumid
+        MissingAlias = $(if ($choice.AliasMissing) { $alias } else { $null })
+    }
 }
 
 function Resolve-DeckApp {
@@ -57,7 +102,8 @@ function Resolve-DeckApp {
         Resolves one app definition.
 
         Definition fields:
-          appx       : { package, exe, aumid } for Store apps; tried first
+          appx       : { package, exe, aumid, alias } for Store apps; tried
+                       first. alias is optional: see Resolve-DeckAppx
           candidates : ordered list of absolute paths; may contain wildcards
           command    : bare command name to look up on PATH as a last resort
 
@@ -65,7 +111,8 @@ function Resolve-DeckApp {
         the newest version for paths carrying a version number.
 
         Returns @{ Path; BundleId } - BundleId is $null for ordinary apps - or
-        $null when nothing matches. Callers decide whether that is fatal.
+        $null when nothing matches. Callers decide whether that is fatal. A
+        Store app also carries MissingAlias.
     #>
     [CmdletBinding()] param([Parameter(Mandatory)]$Definition)
 
@@ -104,23 +151,35 @@ function Resolve-DeckApp {
 function Resolve-DeckApps {
     <#
         Resolves every app declared across all packs.
-        Returns @{ Resolved = @{id->path}; BundleIds = @{id->aumid}; Missing = @(id) }.
+        Returns @{ Resolved = @{id->path}; BundleIds = @{id->aumid};
+        Missing = @(id); Warnings = @(message) }. The caller logs the warnings:
+        stdout belongs to the protocol, so this file never writes to it.
     #>
     [CmdletBinding()] param([Parameter(Mandatory)]$Model)
 
     $resolved  = @{}
     $bundleIds = @{}
     $missing   = [System.Collections.Generic.List[string]]::new()
+    $warnings  = [System.Collections.Generic.List[string]]::new()
 
     foreach ($id in $Model.Apps.Keys) {
         $hit = Resolve-DeckApp -Definition $Model.Apps[$id].Def
         if ($hit) {
             $resolved[$id] = $hit.Path
             if ($hit.BundleId) { $bundleIds[$id] = $hit.BundleId }
+            $missingAlias = Get-SpecProperty $hit 'MissingAlias'
+            if ($missingAlias) {
+                $warnings.Add("App '$id': the execution alias '$missingAlias' is not available, so its key " +
+                    'stores a path with a version number and can break after a Store update. ' +
+                    'Switch the alias on in the Windows settings (App execution aliases) and run this again.')
+            }
         } else {
             $missing.Add($id)
         }
     }
 
-    return @{ Resolved = $resolved; BundleIds = $bundleIds; Missing = @($missing) }
+    return @{
+        Resolved = $resolved; BundleIds = $bundleIds
+        Missing  = @($missing); Warnings = @($warnings)
+    }
 }

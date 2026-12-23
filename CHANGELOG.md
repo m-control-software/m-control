@@ -36,6 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The Stream Deck Snipping Tool key no longer breaks after a Store update**
+  (`stream-deck` 0.3.0). It stored the package folder, which has the version in
+  its name. An `appx` block in a spec can now name the app's execution alias
+  (`"alias": "SnippingTool.exe"`), and the key stores that path instead; it keeps
+  `is_bundle` and `bundle_id`. If the alias is switched off in Windows, the
+  versioned path stays and the tool logs a warning. Specs without `alias` do not
+  change. The hash of the page with this key, and `buildHash`, change once with
+  this version.
 - **The installers no longer register the same tools folder twice.** They
   compared paths as text, so `c:/x/tools/` in the config and `C:\x\tools` from
   `install.ps1` became two roots, and every command warned about duplicate

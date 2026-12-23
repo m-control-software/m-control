@@ -137,6 +137,7 @@ try {
         Write-ToolLog -Level 'warn' -Message 'Some apps could not be resolved on this machine.' `
             -Data @{ missing = $apps.Missing }
     }
+    foreach ($warning in $apps.Warnings) { Write-ToolLog -Level 'warn' -Message $warning }
 
     $profilesRoot = Get-StreamDeckProfilesRoot -Override (Get-ConfigValue $config 'profilesRoot')
     $scan         = Get-ProfileBundles -ProfilesRoot $profilesRoot

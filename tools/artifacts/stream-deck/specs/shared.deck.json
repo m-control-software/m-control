@@ -68,7 +68,8 @@
                               "appx":  {
                                            "package":  "Microsoft.ScreenSketch",
                                            "exe":  "SnippingTool\\SnippingTool.exe",
-                                           "aumid":  "Microsoft.ScreenSketch_8wekyb3d8bbwe!App"
+                                           "aumid":  "Microsoft.ScreenSketch_8wekyb3d8bbwe!App",
+                                           "alias":  "SnippingTool.exe"
                                        },
                               "candidates":  [
                                                  "%LOCALAPPDATA%\\Microsoft\\WindowsApps\\SnippingTool.exe"
