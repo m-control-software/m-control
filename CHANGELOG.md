@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`RunnerOptions.onDiagnostic` in `@m-control/core`**: an optional callback,
+  set per run, that receives the runner's own warnings and the tool's stderr
+  as typed `RunnerDiagnostic` values instead of having them written to
+  `process.stderr`. Additive: without it nothing changes, and `mctl` does not
+  use it.
+
 - **`stream-deck` reports content hashes of the build** (0.2.0): `buildHash`
   for all of it and `pageHashes` per page id, with `check=true` and on install.
   A changed title, icon, path or script key now shows up even when the counts
