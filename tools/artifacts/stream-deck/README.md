@@ -23,6 +23,28 @@ key launchers, and anything that couldn't be resolved on this machine
 (`missingApps`, `missingProfiles`); after an install also the target path, the
 backup location and any stale launchers removed (`removedLaunchers`).
 
+### Did the output change?
+
+Both modes also report content hashes (SHA-256) of the build:
+
+- `pageHashes`: one per page, keyed by the page id from the spec. Covers the
+  page's manifest and its rendered icons.
+- `buildHash`: the whole build. Covers every page, the bundle manifest and the
+  content of the `script` key launchers. It does not cover the scripts
+  themselves, only which script a key runs and how.
+
+The same specs give the same hashes, so keep the ones from an earlier run and
+compare. A different page hash says which page to look at; a different
+`buildHash` with equal page hashes means the bundle manifest (profile name,
+device) or a launcher changed.
+
+- **Compare on one machine only.** A build holds absolute paths, the device
+  serial and icons drawn with the local fonts, so two machines may differ
+  without anything being wrong. For the same reason an app that moved, for
+  example into a new version folder, changes the hashes.
+- **Compare builds with builds**, never with the installed profile: the Stream
+  Deck app rewrites that by itself.
+
 ## Config (`tools.stream-deck` in `~/.m-control/config.json`)
 
 | Key | Required | Meaning |
@@ -83,4 +105,5 @@ Code, the `author-deck-profile` skill drives both.
 
 `test/*.test.ts` spawn the tool against fixture profile roots, never the live
 one. They are Windows-only and skip elsewhere; the Windows CI job runs them.
-Off Windows, that job is the only check of a change under `lib/`.
+Off Windows, that job is the only check of a change under `lib/`, except for
+`lib/BuildHash.ps1`: `test/build-hash.test.ts` runs wherever `pwsh` is installed.

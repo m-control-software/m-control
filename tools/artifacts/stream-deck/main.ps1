@@ -22,7 +22,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-foreach ($lib in 'Protocol', 'Uuid5', 'Spec', 'Actions', 'AppResolver', 'IconEngine', 'Render', 'Generate') {
+foreach ($lib in 'Protocol', 'Uuid5', 'Spec', 'Actions', 'AppResolver', 'IconEngine', 'Render', 'Generate', 'BuildHash') {
     . (Join-Path $here "lib\$lib.ps1")
 }
 
@@ -186,6 +186,10 @@ try {
         Write-ToolLog -Level 'info' -Message ("Built $($built.Stats.Pages) page(s), " +
             "$($built.Stats.Keys) key(s), $($built.Stats.Icons) icon(s).")
 
+        # Before the install, which moves the staged bundle away.
+        $hashes = Get-DeckBuildHash -BundleDir $built.BundleDir `
+            -PageGuids $pageGuids -Launchers $runContext.Launchers
+
         $missingProfiles = @($runContext.MissingProfiles)
         if ($missingProfiles.Count -gt 0) {
             Write-ToolLog -Level 'warn' `
@@ -199,6 +203,7 @@ try {
                 profileGuid = $built.Guid
                 packs = @($model.Packs.Keys); pages = @($model.Pages.Keys)
                 pageCount = $built.Stats.Pages; keyCount = $built.Stats.Keys
+                buildHash = $hashes.Build; pageHashes = $hashes.Pages
                 missingApps = $apps.Missing
                 missingProfiles = $missingProfiles
                 launchers = @($runContext.Launchers.Keys)
@@ -222,6 +227,7 @@ try {
                 backup = $installed.Backup
                 packs = @($model.Packs.Keys)
                 pageCount = $built.Stats.Pages; keyCount = $built.Stats.Keys
+                buildHash = $hashes.Build; pageHashes = $hashes.Pages
                 missingApps = $apps.Missing
                 missingProfiles = $missingProfiles
                 launchers = @($runContext.Launchers.Keys)

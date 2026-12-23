@@ -89,6 +89,10 @@ them.
    Save the raw NDJSON (redacted) and summarise: profiles, pages and keys
    found, what would change, warnings, errors. If a dry run already reports
    changes, that is pre-existing drift; record it as such.
+   From the stream-deck result, copy `buildHash` and every entry of
+   `pageHashes` into the report in full. They are content hashes, not
+   credentials: do not redact them. If the result has no such fields, the
+   installed m-control is older than they are; say so.
 
 8. **chrome-bridge.** `mctl run chrome-bridge action=install check=true --json`.
    Record whether the native messaging host is registered and which `mctl.js`
@@ -125,6 +129,11 @@ difference) or **new failure**. Treat these as regressions:
 - a change in the dry runs' "would change" results or their warnings and
   errors;
 - a pack file hash that changed when I did not edit that pack;
+- a stream-deck `buildHash` or `pageHashes` entry that changed, appeared or
+  disappeared when I did not edit a pack (step 4 shows whether I did). Name the
+  pages. If only `buildHash` changed, say that it is the bundle manifest or a
+  script launcher. If the baseline has no hashes, record today's and report the
+  section as **not comparable**, not as a regression;
 - a dependent command that no longer resolves;
 - a hook path that no longer exists;
 - a chrome-bridge target that moved or disappeared;
