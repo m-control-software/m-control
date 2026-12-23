@@ -85,7 +85,8 @@ export function initConfig(options?: { toolsRoots?: string[] }): void {
  *   1. Global:  ~/.m-control/config.json   (required)
  *   2. Project: <cwd>/.m-control/config.json (optional — merged over global)
  *
- * Merge strategy: deep merge of `tools` keys — project values win.
+ * Merge strategy: `tools`, `runtimes` and `timeouts` are merged per key, the
+ * project winning; a project `paths` replaces the global one.
  * Both layers are validated for configVersion before merging.
  *
  * @param cwd  Working directory for project config resolution (default: process.cwd())
@@ -281,14 +282,36 @@ function loadLayer(
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    // Windows PowerShell 5.1 and some editors start the file with a BOM.
+    parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch (err) {
+    // The config holds tokens, and JSON.parse quotes the text around the
+    // error. Neither its message nor the error itself may leave this function.
     throw new ConfigError(
-      `Invalid JSON in ${layer} config at ${filePath}: ${err instanceof Error ? err.message : String(err)}`
+      `Invalid JSON in ${layer} config at ${filePath}${jsonErrorPosition(err)}. ` +
+        `Fix it in a text editor and save it as UTF-8.`
     );
   }
 
   return validateConfig(parsed, filePath, layer);
+}
+
+/**
+ * Where JSON.parse stopped, as ` (line 3 column 5)`, or '' when Node does not
+ * say. Takes only the two numbers at the very end of the message: a message
+ * that quotes the file ends differently.
+ */
+function jsonErrorPosition(err: unknown): string {
+  const message = err instanceof Error ? err.message : '';
+  return / \(line \d+ column \d+\)$/.exec(message)?.[0] ?? '';
+}
+
+/** Names a value's type for a message that must not show the value. */
+function describeType(value: unknown): string {
+  if (value === undefined) return 'not set';
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'an array';
+  return typeof value === 'object' ? 'an object' : `a ${typeof value}`;
 }
 
 function validateConfig(
@@ -304,15 +327,50 @@ function validateConfig(
 
   const obj = raw as Record<string, unknown>;
 
-  if (obj['configVersion'] !== CONFIG_VERSION) {
+  const version = obj['configVersion'];
+  if (version !== CONFIG_VERSION) {
+    // Anything but a number may be a misplaced token, so only its type is shown.
+    const shown =
+      typeof version === 'number' ? String(version) : describeType(version);
     throw new ConfigError(
-      `${layer} config at ${filePath}: unsupported configVersion: ${String(obj['configVersion'])}. ` +
-        `Expected ${CONFIG_VERSION}. ` +
+      `${layer} config at ${filePath}: unsupported configVersion: ${shown}. ` +
+        `Expected the number ${CONFIG_VERSION}. ` +
         `If you upgraded m-control, update your config file manually or delete it and run 'mctl init'.`
     );
   }
 
+  const problem = findPathsProblem(obj['paths']);
+  if (problem) {
+    throw new ConfigError(
+      `${layer} config at ${filePath}: ${problem}. Fix it in a text editor.`
+    );
+  }
+
   return obj as unknown as MControlConfig;
+}
+
+/**
+ * What is wrong with `paths`, without its values, or undefined. null counts as
+ * not set.
+ *
+ * A wrong `toolsRoots` must not get past this: a string is iterable, so code
+ * that expects a list would take "/ab" for the roots "/", "a" and "b".
+ */
+function findPathsProblem(paths: unknown): string | undefined {
+  if (paths === undefined || paths === null) return undefined;
+  if (typeof paths !== 'object' || Array.isArray(paths)) {
+    return `paths must be an object, but it is ${describeType(paths)}`;
+  }
+
+  const roots = (paths as Record<string, unknown>)['toolsRoots'];
+  if (roots === undefined || roots === null) return undefined;
+
+  const rule = 'paths.toolsRoots must be an array of strings';
+  if (!Array.isArray(roots)) return `${rule}, but it is ${describeType(roots)}`;
+  const wrong = roots.findIndex((root) => typeof root !== 'string');
+  return wrong === -1
+    ? undefined
+    : `${rule}, but entry ${wrong + 1} is ${describeType(roots[wrong])}`;
 }
 
 /** Deep merge: project values override global, undefined project values fall back to global. */
@@ -320,6 +378,7 @@ function mergeConfigs(
   global: MControlConfig,
   project: MControlConfig
 ): MControlConfig {
+  const timeouts = mergeTimeouts(global.timeouts, project.timeouts);
   return {
     configVersion: CONFIG_VERSION,
     tools: {
@@ -337,13 +396,29 @@ function mergeConfigs(
         })
       ),
     },
-    // Project paths/runtimes win wholesale when present (no partial merge —
-    // toolsRoots is an ordered list, mixing layers would be surprising).
+    // Project paths win wholesale when present: toolsRoots is an ordered list,
+    // mixing layers would be surprising. Runtimes are merged per runtime.
     ...((project.paths ?? global.paths)
       ? { paths: project.paths ?? global.paths }
       : {}),
     ...((project.runtimes ?? global.runtimes)
       ? { runtimes: { ...global.runtimes, ...project.runtimes } }
       : {}),
+    ...(timeouts ? { timeouts } : {}),
+  };
+}
+
+/**
+ * Merge run budgets per key. Nothing validates this section when it is loaded,
+ * so either layer, and any value in it, can also be null.
+ */
+function mergeTimeouts(
+  global: MControlConfig['timeouts'],
+  project: MControlConfig['timeouts']
+): MControlConfig['timeouts'] {
+  if (!global || !project) return project ?? global;
+  return {
+    default: project.default ?? global.default,
+    tools: { ...global.tools, ...project.tools },
   };
 }

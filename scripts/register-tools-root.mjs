@@ -67,14 +67,13 @@ function readConfig(configPath) {
   if (!isObject(config)) {
     fail(`The config must be a JSON object. Fix it by hand: ${configPath}`);
   }
-  if (config.paths !== undefined && !isObject(config.paths)) {
+  // null counts as not set, as it does for mctl.
+  const paths = config.paths ?? {};
+  if (!isObject(paths)) {
     fail(`"paths" must be an object. Fix it by hand: ${configPath}`);
   }
-  const roots = config.paths?.toolsRoots;
-  if (
-    roots !== undefined &&
-    !(Array.isArray(roots) && roots.every((r) => typeof r === 'string'))
-  ) {
+  const roots = paths.toolsRoots ?? [];
+  if (!(Array.isArray(roots) && roots.every((r) => typeof r === 'string'))) {
     fail(
       `"paths.toolsRoots" must be an array of strings. Fix it by hand: ${configPath}`
     );

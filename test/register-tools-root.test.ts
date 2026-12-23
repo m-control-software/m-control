@@ -113,12 +113,26 @@ describe('a root that is not registered yet', () => {
 
   it.each([
     ['no paths', undefined],
+    ['null for paths', null],
     ['no toolsRoots', {}],
+    ['null for toolsRoots', { toolsRoots: null }],
     ['an empty list', { toolsRoots: [] }],
   ])('is added to a config with %s', (_what, paths) => {
     fs.writeFileSync(configPath, configWith(paths));
     expect(register().status).toBe(0);
-    expect(readConfig().paths).toEqual({ toolsRoots: [toolsRoot] });
+    expect(readConfig()).toEqual({
+      ...JSON.parse(configWith()),
+      paths: { toolsRoots: [toolsRoot] },
+    });
+  });
+
+  it('replaces null for toolsRoots and keeps the rest of paths', () => {
+    fs.writeFileSync(configPath, configWith({ toolsRoots: null, extra: true }));
+    expect(register().status).toBe(0);
+    expect(readConfig().paths).toEqual({
+      toolsRoots: [toolsRoot],
+      extra: true,
+    });
   });
 
   it('is added although a relative entry points there today', () => {
@@ -236,10 +250,6 @@ describe('a config it cannot use', () => {
     [
       'toolsRoots that is not an array',
       `{ ${secret}, "paths": { "toolsRoots": "${FAKE_TOKEN}" } }`,
-    ],
-    [
-      'toolsRoots that is null',
-      `{ ${secret}, "paths": { "toolsRoots": null } }`,
     ],
     [
       'toolsRoots with something else than strings',

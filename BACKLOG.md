@@ -258,7 +258,7 @@ changes it, and the baseline records it (O-12). Do this before B-007.
 The owner's packs and device are open until O-12. Merged on 2026-12-23 as 3778573 (#13).
 
 ### B-028 · Stop the Snipping Tool key from going stale
-`doing` · S · deps: — · branch: b-028-stop-the-snipping-tool-key-from-going-st
+`done` · S · deps: —
 The generated key embeds a versioned `WindowsApps` path, so it breaks after
 each Store update. Prefer the version-free app execution alias, which the
 shared spec already lists as a fallback, for Store apps that have one.
@@ -266,10 +266,12 @@ Do this before the baseline in O-12: a Store update between the two runs would
 change the page hash of B-027 and look like a regression.
 Done when: the generated key has no version number in its path and still works
 after a Store update.
+The real key is open until O-12; if it fails there, remove the `alias` line of `snip` in
+`specs/shared.deck.json`. Merged on 2026-12-24 as 60858c9 (#15).
 
-### B-032 · Make the tests that pass without checking anything prove it
-`todo` · S · deps: B-031
-Found while verifying B-002 and B-031. In `stream-deck/test/check-mode.test.ts`,
+### B-032 · Clear the small leftovers of the Phase 0 reviews
+`doing` · S · deps: B-028, B-033 · branch: b-032-clear-the-small-leftovers-of-the-phase-0-r
+Found while verifying B-002 and B-031: tests that pass without checking anything. In `stream-deck/test/check-mode.test.ts`,
 `check=false` passes on any error, and `check=true` does not look at `launchersDir`,
 so a check mode that deletes launchers would pass. In
 `chrome-bridge/test/protocol.test.ts`, "warns when the mctl it wires in differs"
@@ -285,13 +287,20 @@ job "the only check". From the verification of B-027, also:
   example of "equal page hashes".
 - `Resolve-DeviceBlock` in `Generate.ps1` picks a device from an unordered hashtable when
   there are several; sort by profile name, so the same machine always gives the same hash.
-Touches the same files as B-028, so not in parallel with it.
+From B-028: `Resolve-DeckAppx` hides every `Get-AppxPackage` error, and the key then loses
+`is_bundle` and `bundle_id` without a word; warn instead. In `docs/spec-format.md`, say how
+to find `aumid` and the alias name, and that an alias of another app is not noticed.
+From B-033: a project value in `timeouts` that cannot be used (`null`, `0`) hides the user's
+limit instead of counting as not set; the sample error in `docs/ai/CODING-GUIDELINES.md`
+prints a raw config value; the CHANGELOG does not say that a `paths` that is not an object is
+refused, and that `run` stops on a wrong `toolsRoots` even with `M_CONTROL_TOOLS_ROOT` set.
 Done when: each of the four tests fails when the behaviour it names is broken, on
 the Windows CI job where it needs Windows; the texts are right; two devices give the
-same hash in every run.
+same hash in every run; a failed package lookup is a warning; an unusable project limit
+leaves the user's in force.
 
 ### B-033 · Repair the faults in the config loader
-`doing` · S · deps: B-030 · branch: b-033-repair-two-faults-in-the-config-loader
+`done` · S · deps: B-030
 Found while doing B-030, and confirmed in `packages/core/src/config.ts`. `loadLayer`
 passes on the message of `JSON.parse`, which can quote part of the file, and the
 config holds tokens. `mergeConfigs` drops `timeouts` as soon as a project config
@@ -303,6 +312,7 @@ string there is read letter by letter, so `"/ab"` makes discovery scan the disk 
 Done when: no error message quotes the content of a config (tested with a fake token);
 `timeouts` from both layers are merged, the project winning per tool; a config with a
 byte order mark loads; a `toolsRoots` that is not a list of strings is a clear error.
+Merged on 2026-12-23 as 56cba6d (#14).
 
 #### Toolchain
 

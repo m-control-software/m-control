@@ -82,12 +82,25 @@ drawing code there.
 
 ## Apps (`apps.<id>`)
 
-Resolved per machine, tried in order: `appx` (`{ package, exe, aumid }`, Store
-apps), then `candidates` (absolute paths with `%VAR%` and wildcards; the
+Resolved per machine, tried in order: `appx` (Store apps, see below), then `candidates` (absolute paths with `%VAR%` and wildcards; the
 highest-sorting match wins), then `command` (looked up on PATH). Unresolved
 apps are listed in a warning and in the result's `missingApps`, and an `app`
 key that uses one **fails the build** — run `check=true` on the target machine
 to see which before installing.
+
+### Store apps (`apps.<id>.appx`)
+
+| Field | Required | Meaning |
+|-------|----------|---------|
+| `package` | yes | Package name for `Get-AppxPackage`. Not installed → `candidates` are tried |
+| `exe` | yes | Path of the executable inside the package folder |
+| `aumid` | for launching | AppUserModelId (`<family>!<app>`). Stream Deck needs it to launch a packaged app |
+| `alias` | no | File name of the app's execution alias, for example `SnippingTool.exe`. Looked up only in `%LOCALAPPDATA%\Microsoft\WindowsApps`; a path is an error |
+
+Name the `alias` when the app has one. The package folder has the version in its
+name, so without an alias the key stores a path that the next Store update
+breaks. With it, the key stores the alias path, which stays the same. When the
+alias is not there, the versioned path is used and the tool logs a warning.
 
 ## Plugins (`plugins.<id>`)
 

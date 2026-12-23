@@ -82,6 +82,32 @@ outside this repo. To migrate a hand-built setup, use
 [docs/import-existing-setup.md](docs/import-existing-setup.md). With Claude
 Code, the `author-deck-profile` skill drives both.
 
+### Store apps
+
+A Store app is declared with an `appx` block, like `snip` in the shared pack:
+
+```json
+"snip": {
+  "appx": {
+    "package": "Microsoft.ScreenSketch",
+    "exe": "SnippingTool\\SnippingTool.exe",
+    "aumid": "Microsoft.ScreenSketch_8wekyb3d8bbwe!App",
+    "alias": "SnippingTool.exe"
+  }
+}
+```
+
+`alias` is optional. With it, the key stores the app's execution alias in
+`%LOCALAPPDATA%\Microsoft\WindowsApps`, a path that stays the same after a Store
+update.
+
+**"the execution alias … is not available"** in a warning means that the app is
+installed but Windows has no such alias, usually because it was switched off.
+The key works now, but it stores the versioned package folder and can break
+after a Store update. Switch the alias on in the Windows settings (search for
+"App execution aliases") and run the tool again; or run the tool again after
+each update.
+
 ## Safety
 
 - Refuses to install while the Stream Deck app runs: the app rewrites
@@ -106,4 +132,6 @@ Code, the `author-deck-profile` skill drives both.
 `test/*.test.ts` spawn the tool against fixture profile roots, never the live
 one. They are Windows-only and skip elsewhere; the Windows CI job runs them.
 Off Windows, that job is the only check of a change under `lib/`, except for
-`lib/BuildHash.ps1`: `test/build-hash.test.ts` runs wherever `pwsh` is installed.
+`lib/BuildHash.ps1` and the choice of a Store app's path in
+`lib/AppResolver.ps1`: `test/build-hash.test.ts` and the alias tests in
+`test/app-resolver.test.ts` run wherever `pwsh` is installed.

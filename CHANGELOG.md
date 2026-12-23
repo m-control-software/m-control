@@ -57,6 +57,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   split between two reads of stdout.
 - **An `onDiagnostic` callback cannot end the process** by rejecting with a
   promise from another realm or by throwing a value that has no text form.
+- **The Stream Deck Snipping Tool key no longer breaks after a Store update**
+  (`stream-deck` 0.3.0). It stored the package folder, which has the version in
+  its name. An `appx` block in a spec can now name the app's execution alias
+  (`"alias": "SnippingTool.exe"`), and the key stores that path instead; it keeps
+  `is_bundle` and `bundle_id`. If the alias is switched off in Windows, the
+  versioned path stays and the tool logs a warning. Specs without `alias` do not
+  change. The hash of the page with this key, and `buildHash`, change once with
+  this version.
 - **The installers no longer register the same tools folder twice.** They
   compared paths as text, so `c:/x/tools/` in the config and `C:\x\tools` from
   `install.ps1` became two roots, and every command warned about duplicate
@@ -64,11 +72,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file alone, and `mctl` counts one directory in two spellings once (ignoring
   case on Windows), so a config that already holds both needs no edit.
 - **`install.ps1` no longer breaks the config under Windows PowerShell 5.1.**
-  It saved the file with a byte order mark, which `mctl` rejects as invalid
+  It saved the file with a byte order mark, which `mctl` rejected as invalid
   JSON, and damaged non-ASCII text. Both installers now use
   `scripts/register-tools-root.mjs`, which reads a file with or without the
   mark, never writes one, and stops the install, without changing the file or
-  printing its content, when the config is not usable.
+  printing its content, when the config is not usable. `null` for `paths` or
+  `paths.toolsRoots` counts as not set.
+- **An error about the config no longer shows what is in it.** For invalid JSON,
+  `mctl run`, `list` and `doctor` printed the text around the error, which can be
+  a token. They now name the file, say how to fix it and, when Node reports it,
+  give the line and column. A wrong `configVersion` is shown only if it is a
+  number.
+- **`timeouts` in the user config work in a folder with a project config.** The
+  whole section was dropped there. Both are now merged: `default` and each entry
+  of `tools` on its own, the project winning.
+- **A config that starts with a byte order mark loads**, as Windows PowerShell
+  5.1 and some editors save it.
+- **A `paths.toolsRoots` that is not a list of strings is a clear error.** A plain
+  string was read letter by letter, so `"/ab"` made `mctl` scan the disk from `/`.
+  The error names the file, the key and the type found, never the value. `null`
+  still counts as not set.
 
 ### Planned
 - AZDO PR review tool (Claude-powered)

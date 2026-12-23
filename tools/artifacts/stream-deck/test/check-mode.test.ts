@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ToolRun,
   expectProtocol,
+  readManifest,
   runTool as runToolProcess,
 } from '@m-control/test-support';
 
@@ -36,8 +37,11 @@ function runTool(
   return runToolProcess(TOOL_DIR, { config, input });
 }
 
-/** Writes a pack that points every app of the shared pack at notepad.exe. */
-function writeAppsPack(dir: string): void {
+/**
+ * Writes a pack that points every app of the shared pack at notepad.exe,
+ * except the ones in `keep`, which stay as the shared pack declares them.
+ */
+function writeAppsPack(dir: string, keep: string[] = []): void {
   const shared = JSON.parse(
     fs.readFileSync(path.join(TOOL_DIR, 'specs', 'shared.deck.json'), 'utf-8')
   ) as { apps: Record<string, unknown> };
@@ -48,7 +52,9 @@ function writeAppsPack(dir: string): void {
       specVersion: 1,
       pack: 'test-apps',
       apps: Object.fromEntries(
-        Object.keys(shared.apps).map((app) => [app, notepad])
+        Object.keys(shared.apps)
+          .filter((app) => !keep.includes(app))
+          .map((app) => [app, notepad])
       ),
     })
   );
@@ -170,6 +176,98 @@ windowsOnly('stream-deck check mode', () => {
     // Strict parse plus event order, attribution and exit-code agreement.
     expectProtocol(run, 'stream-deck');
   }, 60_000);
+
+  /**
+   * The real `snip` app of the shared pack, on a machine whose Snipping Tool is
+   * a stub. The tool runs through a wrapper that defines Get-AppxPackage,
+   * because PowerShell always prefers a function to the cmdlet.
+   */
+  describe('the Snipping Tool key', () => {
+    let localAppData: string;
+    let wrapperDir: string;
+
+    beforeEach(() => {
+      writeAppsPack(packDir, ['snip']);
+      localAppData = path.join(stateDir, 'Local');
+      wrapperDir = path.join(stateDir, 'wrapper');
+      fs.mkdirSync(wrapperDir);
+      fs.writeFileSync(
+        path.join(wrapperDir, 'manifest.json'),
+        JSON.stringify({ ...readManifest(TOOL_DIR), entry: 'wrapper.ps1' })
+      );
+      fs.writeFileSync(
+        path.join(wrapperDir, 'wrapper.ps1'),
+        `function Get-AppxPackage {
+          [CmdletBinding()] param([string]$Name)
+          if ($env:MCTL_TEST_APPX) {
+            [pscustomobject]@{ Version = [version]'1.0'; InstallLocation = $env:MCTL_TEST_APPX }
+          }
+        }
+        & '${path.join(TOOL_DIR, 'main.ps1').replace(/'/g, "''")}'
+        exit $LASTEXITCODE`
+      );
+    });
+
+    /** Runs check=true with this package version installed, or none. */
+    function check(version: string | null): ToolRun {
+      let install = '';
+      if (version !== null) {
+        install = path.join(stateDir, `Microsoft.ScreenSketch_${version}`);
+        const exe = path.join(install, 'SnippingTool', 'SnippingTool.exe');
+        fs.mkdirSync(path.dirname(exe), { recursive: true });
+        fs.writeFileSync(exe, '');
+      }
+      const run = runToolProcess(wrapperDir, {
+        config,
+        input: { check: 'true' },
+        env: {
+          ...process.env,
+          LOCALAPPDATA: localAppData,
+          MCTL_TEST_APPX: install,
+        },
+      });
+      expectProtocol(run, 'stream-deck');
+      expect(run.status, run.stdout).toBe(0);
+      return run;
+    }
+
+    const aliasWarnings = (run: ToolRun) =>
+      run.events
+        .filter((e) => e.type === 'log' && e.payload.level === 'warn')
+        .map((e) => String(e.payload.message))
+        .filter((message) => message.includes('SnippingTool.exe'));
+
+    it('survives a Store update when the alias is on', () => {
+      const aliases = path.join(localAppData, 'Microsoft', 'WindowsApps');
+      fs.mkdirSync(aliases, { recursive: true });
+      fs.writeFileSync(path.join(aliases, 'SnippingTool.exe'), '');
+
+      const before = check('11.2607.23.0');
+      const after = check('11.2611.4.0');
+
+      expect(aliasWarnings(before)).toEqual([]);
+      expect(after.result!.pageHashes).toEqual(before.result!.pageHashes);
+      expect(after.result!.buildHash).toBe(before.result!.buildHash);
+
+      // Without the package the path is the same alias, from the candidates,
+      // but the key has no bundle id. So the builds above did carry one.
+      const withoutPackage = check(null);
+      expect(withoutPackage.result!.buildHash).not.toBe(
+        before.result!.buildHash
+      );
+    }, 120_000);
+
+    it('logs a warning that names the app when the alias is off', () => {
+      const before = check('11.2607.23.0');
+      const after = check('11.2611.4.0');
+
+      expect(aliasWarnings(before)).toEqual([
+        expect.stringMatching(/'snip'.*Store update/),
+      ]);
+      // This is what the alias fixes.
+      expect(after.result!.buildHash).not.toBe(before.result!.buildHash);
+    }, 120_000);
+  });
 
   /**
    * Every run is a process of its own and renders its icons again, so equal
