@@ -95,7 +95,11 @@ holds that item back.
      does.
   4. **B-002:** `yarn test` in a shell without administrator rights, with the Stream Deck
      app closed: the Snipping Tool, WindowsApps and Logi Options+ cases pass.
-  5. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
+  5. **B-027**, still before pnpm: `mctl run stream-deck check=true --json` twice, with no
+     pack edited. `buildHash` and every `pageHashes` entry are equal, and there is one for
+     each page. Change one key title in a pack: only its page and `buildHash` differ. Undo
+     it: the first hashes come back.
+  6. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
      and later items changed on purpose may differ.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
@@ -254,6 +258,8 @@ changes it, and the baseline records it (O-12). Do this before B-007.
 The generated key embeds a versioned `WindowsApps` path, so it breaks after
 each Store update. Prefer the version-free app execution alias, which the
 shared spec already lists as a fallback, for Store apps that have one.
+Do this before the baseline in O-12: a Store update between the two runs would
+change the page hash of B-027 and look like a regression.
 Done when: the generated key has no version number in its path and still works
 after a Store update.
 
@@ -272,7 +278,7 @@ Done when: each of the four tests fails when the behaviour it names is broken, o
 the Windows CI job where it needs Windows; the three texts are right.
 
 ### B-033 · Repair two faults in the config loader
-`todo` · S · deps: B-030
+`doing` · S · deps: B-030 · branch: b-033-repair-two-faults-in-the-config-loader
 Found while doing B-030, and confirmed in `packages/core/src/config.ts`. `loadLayer`
 passes on the message of `JSON.parse`, which can quote part of the file, and the
 config holds tokens. `mergeConfigs` drops `timeouts` as soon as a project config
@@ -315,7 +321,7 @@ Done when: `eslint.config.mjs` replaces `.eslintrc.json`/`.eslintignore`, the
 rules are unchanged, and `verify` is green.
 
 ### B-007 · Switch from Yarn 1 to pnpm
-`todo` · M · deps: B-004, B-005, B-027, D-03
+`todo` · M · deps: B-004, B-005, B-027, B-028, D-03
 Get strict dependencies (no phantom imports), workspace filters, blocked
 install scripts and a minimum release age for new versions, before the hub
 and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
