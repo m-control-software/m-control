@@ -76,11 +76,28 @@ holds that item back.
   If the answer is no, nothing else is lost: status, notifications and sessions
   started from the dashboard do not need it. Never work around the policy.
 - [x] **O-10** · Push the tag `v0.3.0`. Done 2026-12-22; it points at `d23706b`.
-- [ ] **O-11** · Work machine, once B-027 is on `main`: pull, run
-  `scripts/install.ps1`, then
-  [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in BASELINE
-  mode. It records the new Stream Deck hashes and today's accepted state, so that the
-  compare after B-007 (pnpm) shows only what pnpm changed.
+- [x] **O-11** · Folded into O-12 on 2026-12-23: its baseline is step 1 there.
+- [ ] **O-12** · **Batch check on the work machine, once Phase 0 code is done.** Decided
+  2026-12-23: items merge on green CI and an accepted verification, and what only this
+  machine can show collects here. Until then, no `git pull` and no install there: it
+  stays on v0.3.0. The orchestrator adds a line for every such item before marking it
+  `done`, and gives the owner one script for the whole visit. In this order:
+  1. **Before pnpm.** Copy `config.json` first (it holds tokens; delete the copy at the
+     end). Check out the last commit before B-007 (`<fill in when B-007 merges>`), run
+     `scripts/install.ps1`, then
+     [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in BASELINE
+     mode.
+  2. **B-030**, during that install: it says "Tools root already registered", the config
+     is byte for byte the same, and `mctl list` warns about no duplicates.
+  3. **B-031:** the table in pull request #10, run with the installed `mctl`, so without
+     its worktree steps. The list matches the open terminals, VS Code panels and desktop
+     sessions; `verified` is true for each; `statusUpdatedAt` changes only when the status
+     does.
+  4. **B-002:** `yarn test` in a shell without administrator rights, with the Stream Deck
+     app closed: the Snipping Tool, WindowsApps and Logi Options+ cases pass.
+  5. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
+     and later items changed on purpose may differ.
+  If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
 ---
 
@@ -125,7 +142,7 @@ locally from [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md
 The output stays on the machine and never enters a repo.
 Captured 2026-12-21, no drift in the device profiles. It found four existing
 faults: B-022, B-023, B-024 and B-028. The home PC is out for now (O-2).
-First compare, 2026-12-22: clean (O-3). The next reference is O-11.
+First compare, 2026-12-22: clean (O-3). The next reference is step 1 of O-12.
 Done when: a `baseline` report exists on the work machine. Every later Phase 0
 item that touches the toolchain ends with a `compare` run showing no
 regressions.
@@ -203,7 +220,7 @@ install over an existing config adds nothing; a config that already holds both
 entries gives no warnings.
 
 ### B-031 · Give agent-status the real Claude status, without hooks
-`doing` · S · deps: — · branch: b-031-give-agent-status-the-real-claude-status-w
+`done` · S · deps: —
 `agent-status` calls a session "awaiting input" when the last line of its log is
 from the agent. On 2026-12-22 it listed 27 waiting sessions while about five were
 open. Read `~/.claude/sessions/<pid>.json` instead: show live sessions with their
@@ -219,16 +236,17 @@ them.
 Done when: tests cover working, waiting, idle, killed, a reused PID, a half-written
 file and an unknown status; no credential field can reach the output; on the work
 machine the list matches the open terminals, VS Code panels and desktop sessions.
+The last point is open until O-12. Merged on 2026-12-23 as 47deeb9 (#10).
 
 ### B-027 · Make `stream-deck check=true` able to show a difference
-`todo` · S · deps: B-001
+`doing` · S · deps: B-001 · branch: b-027-make-stream-deck-check-true-able-to-show-a
 Check mode builds the profile in a temp folder, reports counts and deletes
 it. A changed key, icon or path with the same counts looks identical, so the
 regression check for Stream Deck is weaker than the one for Logi Options+.
 Report a content hash per page and for the whole build. Compare builds with
 builds: the Stream Deck app rewrites the installed profile by itself.
 Done when: two builds of the same specs give the same hash, one changed key
-changes it, and the baseline records it (O-11). Do this before B-007.
+changes it, and the baseline records it (O-12). Do this before B-007.
 
 ### B-028 · Stop the Snipping Tool key from going stale
 `todo` · S · deps: —
@@ -251,6 +269,17 @@ WindowsApps (an elevated process can), and the stream-deck README calls the Wind
 job "the only check". Touches the same tests as B-027, so not in parallel with it.
 Done when: each of the four tests fails when the behaviour it names is broken, on
 the Windows CI job where it needs Windows; the three texts are right.
+
+### B-033 · Repair two faults in the config loader
+`todo` · S · deps: B-030
+Found while doing B-030, and confirmed in `packages/core/src/config.ts`. `loadLayer`
+passes on the message of `JSON.parse`, which can quote part of the file, and the
+config holds tokens. `mergeConfigs` drops `timeouts` as soon as a project config
+exists, so the user's own limits stop working without a word. Also accept a byte order
+mark: Windows PowerShell 5.1 and older editors write one, and today it stops `mctl`.
+Done when: no error message quotes the content of a config (tested with a fake token);
+`timeouts` from both layers are merged, the project winning per tool; a config with a
+byte order mark loads.
 
 #### Toolchain
 
@@ -283,7 +312,7 @@ Done when: `eslint.config.mjs` replaces `.eslintrc.json`/`.eslintignore`, the
 rules are unchanged, and `verify` is green.
 
 ### B-007 · Switch from Yarn 1 to pnpm
-`todo` · M · deps: B-004, B-005, B-027, D-03, O-11
+`todo` · M · deps: B-004, B-005, B-027, D-03
 Get strict dependencies (no phantom imports), workspace filters, blocked
 install scripts and a minimum release age for new versions, before the hub
 and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
@@ -292,10 +321,10 @@ docs and the skills that name `yarn`.
 Done when: `pnpm verify` is green on both CI jobs; a fresh install with
 `install.ps1` works on Windows; the installed `mctl`/`mm` launchers, the
 chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
-the work machine); no `yarn` references remain outside history.
+the work machine, in O-12); no `yarn` references remain outside history.
 
 ### B-026 · Inject diagnostics into the runner instead of writing to stderr
-`todo` · S · deps: B-001
+`doing` · S · deps: B-001 · branch: b-026-inject-diagnostics-into-the-runner-instead
 `ProcessRunner` writes warnings and tool stderr directly to `process.stderr`.
 Inside a server those lines need a session and a log level. Accept an
 optional diagnostics callback; the default stays as it is, so the CLI does
@@ -434,7 +463,7 @@ Done when: the workflows exist, timings show in the CI logs, and the first
 gate review date is set.
 
 ### B-021 · Close Phase 0 and tag v0.4.0
-`todo` · S · deps: every other Phase 0 item
+`todo` · S · deps: every other Phase 0 item, O-12
 Done when: `verify` is green on Ubuntu and Windows; the B-003 `compare` is
 clean on the work machine (device profiles, client packs, chrome-bridge, hooks);
 the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.4.0` is tagged.
@@ -473,7 +502,7 @@ Done when: the ADR is Accepted, and the spike code is kept or deleted
 deliberately.
 
 ### B-104 · Hub skeleton and the contracts package
-`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, D-16; decides D-06, D-09
+`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, D-16, O-12; decides D-06, D-09
 `packages/contracts` (zod, generated TS types and JSON Schema) and
 `apps/hub`: `mctl hub start|stop|status`; loopback bind, token, `Origin` and
 `Host` checks; health endpoint; WebSocket event stream; structured logs;

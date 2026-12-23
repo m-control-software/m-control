@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`agent-status` shows the real status of Claude Code sessions, without hooks**
+  (tool version 0.5.0). It reads `~/.claude/sessions/<pid>.json`: open sessions in
+  the terminal, VS Code and the desktop app are always listed, with the wait reason;
+  every other log is closed. A finished turn is now `idle`, not `awaiting-input`,
+  and a status it does not know is `unknown`. On Windows the process start time is
+  compared too, so a reused process ID is not taken for a session. New fields on
+  agents: `live`, `waitingFor`, `entrypoint`, `statusSince`, `lastTurn`; new count in
+  `summary`: `unknown`, which now sorts before `idle`. Without that folder the
+  statuses do not change. `setup=claude-hooks` warns when it finds a managed policy
+  that may block user hooks.
+
 ### Fixed
 
 - **The installers no longer register the same tools folder twice.** They
