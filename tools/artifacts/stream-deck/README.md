@@ -52,7 +52,7 @@ device) or a launcher changed.
 | `profileName` | yes | Name of the generated profile; overrides the spec's `profile` |
 | `packDirs` | yes | Directories holding personal or client packs (array, or one `;`-separated string; `%VAR%` expanded) |
 | `profilesRoot` | no | Stream Deck profiles folder. Default `%APPDATA%\Elgato\StreamDeck\ProfilesV3` |
-| `deviceModel` | no | Which device to bind to when several are known |
+| `deviceModel` | no | Which device to bind to when several are known. The device of the profile itself always comes first; without a match the tool takes the first by profile name |
 | `backupDir` | no | Where the previous profile is copied before replacement. Default `%TEMP%` |
 | `launchersDir` | no | Where the `.vbs` launchers for `script` keys are written on install (tool-owned; stale ones are deleted). Default `%LOCALAPPDATA%\m-control\stream-deck\launchers` |
 
@@ -107,6 +107,12 @@ The key works now, but it stores the versioned package folder and can break
 after a Store update. Switch the alias on in the Windows settings (search for
 "App execution aliases") and run the tool again; or run the tool again after
 each update.
+
+**"the Store package could not be looked up"** means that `Get-AppxPackage`
+failed, not that the app is missing. The tool still tries the app's
+`candidates` and `command`, but such a key has no bundle id and may not launch
+the app. The usual cause is `runtimes.powershell` set to PowerShell 7, where the
+cmdlet may not work; the default, Windows PowerShell 5.1, has it.
 
 ## Safety
 

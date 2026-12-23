@@ -125,8 +125,9 @@ tool's directory). Add a new check to `verify.mjs`, never only to the workflow.
   key they need is empty.
 - `runtimes` overrides interpreter commands per machine (e.g. `{ "python": "py" }`).
 - `timeouts` sets run budgets. Precedence, highest first: `timeouts.tools[<id>]`,
-  `manifest.timeoutMs`, `timeouts.default`, built-in 30 000 ms. Other guardrails:
-  10 MB of stdout, 10 000 events.
+  `manifest.timeoutMs`, `timeouts.default`, built-in 30 000 ms. A value that is
+  not a positive number counts as not set, also when the layers are merged.
+  Other guardrails: 10 MB of stdout, 10 000 events.
 
 **Discovery** — the first non-empty source of tools roots wins (they are not
 merged): `M_CONTROL_TOOLS_ROOT` (several paths joined by the OS path
