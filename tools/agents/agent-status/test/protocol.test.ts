@@ -52,6 +52,7 @@ describe('agent-status', { timeout: 30_000 }, () => {
       awaitingInput: 0,
       working: 0,
       failed: 0,
+      unknown: 0,
     });
   });
 
