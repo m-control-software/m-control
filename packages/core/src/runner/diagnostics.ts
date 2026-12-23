@@ -12,7 +12,7 @@ export interface DiagnosticsOutput {
   warn(message: string): void;
   /** One chunk of the tool's stderr, exactly as it arrived. */
   toolStderr(chunk: Buffer): void;
-  /** The tool's stderr has ended; delivers what a split character held back. */
+  /** No more stderr is read; delivers what a split character held back. */
   toolStderrEnd(): void;
 }
 
@@ -21,12 +21,13 @@ export interface DiagnosticsOutput {
  * `[runner:<id>]` lines, tool stderr as the same bytes. With it, everything
  * goes to the callback and nothing to process.stderr.
  *
- * `onCallbackError` is called the first time the callback throws or rejects.
+ * `onCallbackError` is called the first time the callback throws or rejects,
+ * with the reason as text.
  */
 export function createDiagnosticsOutput(
   toolId: string,
   onDiagnostic: RunnerOptions['onDiagnostic'],
-  onCallbackError: (err: unknown) => void
+  onCallbackError: (reason: string) => void
 ): DiagnosticsOutput {
   if (!onDiagnostic) {
     return {
@@ -44,14 +45,14 @@ export function createDiagnosticsOutput(
   const fail = (err: unknown): void => {
     if (failed) return;
     failed = true;
-    onCallbackError(err);
+    onCallbackError(describeThrown(err));
   };
   const deliver = (diagnostic: RunnerDiagnostic): void => {
     try {
       // An async function is assignable to a void callback, and its unhandled
-      // rejection would end the whole process, not just this run.
-      const returned: unknown = onDiagnostic(diagnostic);
-      if (returned instanceof Promise) returned.catch(fail);
+      // rejection would end the whole process, not just this run. Resolving
+      // adopts anything with a `then`, also a promise from another realm.
+      Promise.resolve(onDiagnostic(diagnostic) as unknown).catch(fail);
     } catch (err) {
       fail(err);
     }
@@ -68,4 +69,13 @@ export function createDiagnosticsOutput(
     toolStderr: (chunk) => deliverText(decoder.write(chunk)),
     toolStderrEnd: () => deliverText(decoder.end()),
   };
+}
+
+/** Anything can be thrown, also a value that throws when read as text. */
+function describeThrown(err: unknown): string {
+  try {
+    return String(err instanceof Error ? err.message : err);
+  } catch {
+    return 'it threw a value that cannot be shown as text';
+  }
 }

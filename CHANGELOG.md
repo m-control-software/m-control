@@ -34,8 +34,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   statuses do not change. `setup=claude-hooks` warns when it finds a managed policy
   that may block user hooks.
 
+- **Consumers of the runner in `@m-control/core` see three differences.**
+  No type, event or exit code changed, and `mctl run` prints the same for a tool
+  that follows the protocol. The rules are in
+  `docs/architecture/execution-model.md`, "Runner Interface".
+  - Leaving the event stream (`break`, `return`, a throw) now stops the tool and
+    its children. Before, the tool ran on.
+  - A guardrail that stops a tool after its `result` or `error` no longer adds a
+    `RUNNER_*` error; it is a warning in the diagnostics. For such a tool
+    `mctl run` now returns `0` or `1` instead of `2`.
+  - The `log` event about a failing `onDiagnostic` callback comes after the first
+    event of the tool and before the outcome, or not at all.
+
 ### Fixed
 
+- **A tool can no longer end or hold up the process that runs it.** One that
+  exits without reading a large input ended `mctl` with an uncaught `EPIPE`; one
+  that left a child holding its output open made the run last as long as the
+  child, and added a `RUNNER_TIMEOUT` to its `result`. A run now also ends in
+  time when a guardrail could not stop everything.
+- **Non-ASCII text in tool events is no longer damaged** when a character is
+  split between two reads of stdout.
+- **An `onDiagnostic` callback cannot end the process** by rejecting with a
+  promise from another realm or by throwing a value that has no text form.
 - **The installers no longer register the same tools folder twice.** They
   compared paths as text, so `c:/x/tools/` in the config and `C:\x\tools` from
   `install.ps1` became two roots, and every command warned about duplicate

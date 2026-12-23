@@ -1,0 +1,534 @@
+import { ChildProcess, spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import { RunnerDiagnostic, RunnerOptions, ToolEvent } from '../src/types';
+import {
+  breakTreeKill,
+  captureStderr,
+  dir,
+  EMIT,
+  HUGE_INPUT,
+  isAlive,
+  makeTool,
+  readPid,
+  run,
+  sleep,
+  start,
+  useRunnerSandbox,
+  waitFor,
+  writePid,
+} from './runner-harness';
+
+useRunnerSandbox();
+
+/** `started`, `RUNNER_TIMEOUT`, …: an error event by its code, others by type. */
+function names(events: ToolEvent[]): string[] {
+  return events.map((e) =>
+    e.type === 'error' ? (e.payload.code ?? 'error') : e.type
+  );
+}
+
+/** Collects the runner's own warnings of a run. */
+function warnings(): {
+  list: string[];
+  onDiagnostic: (d: RunnerDiagnostic) => void;
+} {
+  const list: string[] = [];
+  return {
+    list,
+    onDiagnostic: (d) => {
+      if (d.kind === 'runner') list.push(d.message);
+    },
+  };
+}
+
+/**
+ * Script lines that start a child which holds the tool's stdout and stderr
+ * open for `ms`. Detached, because on Windows a child of a node process
+ * otherwise ends with it.
+ */
+function holdOutputOpen(ms: number): string {
+  return `
+    const child = require('child_process').spawn(
+      process.execPath, ['-e', 'setTimeout(() => {}, ${ms})'],
+      { stdio: ['ignore', 'inherit', 'inherit'], detached: true, windowsHide: true });
+    child.unref();
+    ${writePid('child', 'child.pid')}
+  `;
+}
+
+const STILL_OPEN = /still holds its output open/;
+
+describe('a tool that does not read its input', () => {
+  const cases: Array<{ name: string; script: string; events: string[] }> = [
+    {
+      name: 'exits without a word',
+      script: `process.exit(0);`,
+      events: [],
+    },
+    {
+      name: 'reports its own failure and exits',
+      script: `
+        ${EMIT}
+        emit('started', {});
+        emit('error', { message: 'no', code: 'NOPE', recoverable: true });
+        process.exit(1);
+      `,
+      events: ['started', 'NOPE'],
+    },
+    {
+      name: 'crashes',
+      script: `process.exit(3);`,
+      events: ['TOOL_CRASH'],
+    },
+    {
+      name: 'closes its input and goes on',
+      script: `
+        ${EMIT}
+        fs.closeSync(0);
+        emit('started', {});
+        setTimeout(() => { emit('result', {}); process.exit(0); }, 500);
+      `,
+      events: ['started', 'result'],
+    },
+  ];
+
+  it.each(cases)(
+    'keeps the run and the process alive when it $name',
+    async ({ script, events }) => {
+      const uncaught = vi.fn();
+      process.on('uncaughtException', uncaught);
+      try {
+        const seen = warnings();
+        expect(names(await run(makeTool(script), seen, HUGE_INPUT))).toEqual(
+          events
+        );
+        await sleep(50);
+        expect(seen.list).toEqual([
+          expect.stringMatching(/^stdin write error: ./),
+        ]);
+        expect(uncaught).not.toHaveBeenCalled();
+      } finally {
+        process.off('uncaughtException', uncaught);
+      }
+    }
+  );
+});
+
+describe('stdout decoding', () => {
+  it('joins a UTF-8 character split across two chunks', async () => {
+    const events = await run(
+      makeTool(`
+        const fs = require('fs');
+        const line = Buffer.from(JSON.stringify({ type: 'result', ts: 'now',
+          toolId: 'test-tool', payload: 'zażółć € 🎉' }) + '\\n');
+        let at = 0;
+        const timer = setInterval(() => {
+          fs.writeSync(1, line.subarray(at, ++at));
+          if (at === line.length) clearInterval(timer);
+        }, 2);
+      `)
+    );
+    expect(events.map((e) => e.payload)).toEqual(['zażółć € 🎉']);
+  });
+
+  it('counts bytes, not characters, for maxOutputBytes', async () => {
+    const script = `${EMIT} emit('result', '€'.repeat(1_000)); setTimeout(() => {}, 300);`;
+    const limit = (maxOutputBytes: number): Promise<ToolEvent[]> =>
+      run(makeTool(script), { maxOutputBytes, onDiagnostic: () => {} });
+    expect(names(await limit(2_000))).toEqual(['RUNNER_MAX_OUTPUT_BYTES']);
+    expect(names(await limit(4_000))).toEqual(['result']);
+  });
+});
+
+describe('a consumer that leaves the stream', () => {
+  /** Hangs, with a child that hangs too. */
+  const hanging = (): string => `
+    ${EMIT}
+    const child = require('child_process').spawn(
+      process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+    ${writePid('child', 'child.pid')}
+    ${writePid('tool')}
+    emit('started', {});
+    setTimeout(() => {}, 60000);
+  `;
+
+  const leave: Array<{
+    name: string;
+    consume: (events: AsyncIterable<ToolEvent>) => Promise<void>;
+  }> = [
+    {
+      name: 'break',
+      consume: async (events) => {
+        for await (const _event of events) break;
+      },
+    },
+    {
+      name: 'return',
+      consume: async (events) => {
+        for await (const _event of events) return;
+      },
+    },
+    {
+      name: 'a throw',
+      consume: async (events) => {
+        const loop = async (): Promise<void> => {
+          for await (const _event of events) throw new Error('consumer bug');
+        };
+        await expect(loop()).rejects.toThrow('consumer bug');
+      },
+    },
+  ];
+
+  it.each(leave)(
+    'stops the tool and its children on $name',
+    async ({ consume }) => {
+      const seen = warnings();
+      await consume(start(makeTool(hanging()), seen));
+
+      const pids = [readPid('tool'), readPid('child')];
+      await waitFor(() => !pids.some(isAlive));
+      expect(pids.filter(isAlive)).toEqual([]);
+      expect(seen.list).toEqual([]);
+    },
+    15_000
+  );
+
+  it('kills nothing when the tool has already exited', async () => {
+    const kill = vi.spyOn(ChildProcess.prototype, 'kill');
+    breakTreeKill(); // a tree kill would now leave a warning
+    const seen = warnings();
+    const tool = makeTool(`
+      ${EMIT}
+      ${holdOutputOpen(20_000)}
+      ${writePid('tool')}
+      emit('started', {});
+      process.exit(0);
+    `);
+    for await (const _event of start(tool, seen)) {
+      await waitFor(() => !isAlive(readPid('tool')));
+      await sleep(100); // let the runner notice it too
+      break;
+    }
+    await sleep(1_500);
+    expect(isAlive(readPid('child'))).toBe(true);
+    expect(kill).not.toHaveBeenCalled();
+    expect(seen.list.filter((m) => !STILL_OPEN.test(m))).toEqual([]);
+  }, 15_000);
+});
+
+describe('a child that keeps the output open', () => {
+  const HOLD_MS = 20_000;
+  /** Far below HOLD_MS, far above what a slow CI machine needs. */
+  const SOON_MS = 8_000;
+
+  const exits: Array<{ name: string; end: string; events: string[] }> = [
+    {
+      name: 'a result',
+      end: `emit('result', {}); process.exit(0);`,
+      events: ['started', 'result'],
+    },
+    {
+      name: 'its own error',
+      end: `emit('error', { message: 'no', code: 'NOPE', recoverable: true }); process.exit(1);`,
+      events: ['started', 'NOPE'],
+    },
+    {
+      name: 'a crash',
+      end: `process.exit(3);`,
+      events: ['started', 'TOOL_CRASH'],
+    },
+    {
+      name: 'a last event without a line break',
+      end: `
+        fs.writeSync(1, JSON.stringify({ type: 'result', ts: 'now', toolId: 'test-tool', payload: {} }));
+        process.exit(0);`,
+      events: ['started', 'result'],
+    },
+  ];
+
+  it.each(exits)(
+    'does not hold up a run that ended with $name',
+    async ({ end, events }) => {
+      const seen = warnings();
+      const startedAt = Date.now();
+      const got = await run(
+        makeTool(
+          `${EMIT} ${holdOutputOpen(HOLD_MS)} emit('started', {}); ${end}`
+        ),
+        { timeoutMs: 5_000, ...seen }
+      );
+
+      expect(names(got)).toEqual(events);
+      expect(Date.now() - startedAt).toBeLessThan(SOON_MS);
+      expect(seen.list).toEqual([expect.stringMatching(STILL_OPEN)]);
+      expect(isAlive(readPid('child'))).toBe(true); // it may outlive the tool
+    },
+    30_000
+  );
+
+  it('does not hold up a run whose guardrail could not stop it', async () => {
+    breakTreeKill(); // stops the tool only
+    const startedAt = Date.now();
+    const seen = warnings();
+    const got = await run(
+      makeTool(`
+        ${EMIT} ${holdOutputOpen(HOLD_MS)}
+        emit('started', {});
+        setTimeout(() => {}, 60000);
+      `),
+      { timeoutMs: 1_500, ...seen }
+    );
+    expect(names(got)).toEqual(['started', 'RUNNER_TIMEOUT']);
+    expect(Date.now() - startedAt).toBeLessThan(SOON_MS);
+    expect(seen.list.at(-1)).toMatch(STILL_OPEN);
+  }, 30_000);
+
+  it('ends in time when the tool itself cannot be stopped', async () => {
+    breakTreeKill();
+    // What node does when the OS refuses: an 'error' event, and no kill.
+    vi.spyOn(ChildProcess.prototype, 'kill').mockImplementation(function (
+      this: ChildProcess
+    ) {
+      this.emit('error', new Error('kill EPERM'));
+      return false;
+    });
+    const startedAt = Date.now();
+    const seen = warnings();
+    const got = await run(
+      makeTool(`
+        ${EMIT} ${writePid('tool')}
+        emit('started', {});
+        setTimeout(() => {}, 60000);
+      `),
+      { timeoutMs: 1_500, ...seen }
+    );
+    expect(names(got)).toEqual(['started', 'RUNNER_TIMEOUT']);
+    expect(Date.now() - startedAt).toBeLessThan(SOON_MS);
+    expect(isAlive(readPid('tool'))).toBe(true);
+    expect(seen.list).toEqual([
+      expect.stringMatching(/^could not stop the tool's child processes/),
+      expect.stringMatching(/^could not stop the tool: kill EPERM/),
+      expect.stringMatching(/may still be running/),
+    ]);
+  }, 30_000);
+});
+
+describe('a run that is over does not keep the caller alive', () => {
+  // In a process of its own, because only its natural end shows that no pipe,
+  // timer or process handle was left behind.
+  const BUDGET_MS = 25_000;
+
+  /** Runs `consumer` (it sees `events`) and returns how long node took to end. */
+  function timeCaller(tool: string, consumer: string): number {
+    const { entryPath } = makeTool(tool);
+    const runner = path.join(compileCore(), 'runner', 'process-runner.js');
+    const caller = path.join(dir, 'caller.js');
+    fs.writeFileSync(
+      caller,
+      `
+      const { ProcessRunner } = require(${JSON.stringify(runner)});
+      const events = new ProcessRunner().run(
+        { manifest: { id: 'test-tool', runtime: 'node' }, entryPath: ${JSON.stringify(entryPath)} },
+        { toolId: 'test-tool', config: {}, workspaceRoot: '/' }, {},
+        { timeoutMs: ${BUDGET_MS}, onDiagnostic: () => {} });
+      (async () => { ${consumer} })();
+      `
+    );
+    const startedAt = Date.now();
+    const { status, stderr } = spawnSync(process.execPath, [caller], {
+      encoding: 'utf-8',
+      timeout: BUDGET_MS,
+    });
+    expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+    return Date.now() - startedAt;
+  }
+
+  /** Core's sources as plain CommonJS files in the sandbox. */
+  function compileCore(): string {
+    const from = path.resolve(__dirname, '../src');
+    const to = path.join(dir, 'core');
+    for (const file of fs.readdirSync(from, { recursive: true }) as string[]) {
+      if (!file.endsWith('.ts')) continue;
+      const target = path.join(to, file.replace(/\.ts$/, '.js'));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      const { outputText } = ts.transpileModule(
+        fs.readFileSync(path.join(from, file), 'utf-8'),
+        {
+          compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2022,
+          },
+        }
+      );
+      fs.writeFileSync(target, outputText);
+    }
+    return to;
+  }
+
+  it('after a child kept the output open', () => {
+    const tool = `${EMIT} ${holdOutputOpen(20_000)} emit('result', {}); process.exit(0);`;
+    expect(timeCaller(tool, `for await (const e of events);`)).toBeLessThan(
+      10_000
+    );
+  }, 30_000);
+
+  it('after the consumer left', () => {
+    const tool = `${EMIT} emit('started', {}); setTimeout(() => {}, 20000);`;
+    expect(
+      timeCaller(tool, `for await (const e of events) break;`)
+    ).toBeLessThan(10_000);
+  }, 30_000);
+
+  it('after a tool that could not be stopped', () => {
+    const tool = `${EMIT} ${writePid('tool')} emit('started', {}); setTimeout(() => {}, 20000);`;
+    const refuseKill = `
+      process.env.PATH = '';
+      require('child_process').ChildProcess.prototype.kill = () => false;`;
+    expect(
+      timeCaller(tool, `${refuseKill} for await (const e of events) break;`)
+    ).toBeLessThan(10_000);
+    expect(isAlive(readPid('tool'))).toBe(true);
+  }, 30_000);
+});
+
+describe('the last events of a tool that exits right after writing them', () => {
+  const payload = '€'.repeat(400_000);
+  const script = `
+    ${EMIT}
+    emit('started', {});
+    emit('result', '€'.repeat(400_000));
+    process.exit(0);
+  `;
+
+  it('arrive whole', async () => {
+    const seen = warnings();
+    const events = await run(makeTool(script), seen);
+    expect(names(events)).toEqual(['started', 'result']);
+    expect(events[1].payload === payload).toBe(true);
+    expect(seen.list).toEqual([]);
+  });
+
+  it('arrive whole while a child keeps the output open', async () => {
+    const events = await run(
+      makeTool(`${holdOutputOpen(10_000)} ${script}`),
+      warnings()
+    );
+    expect(names(events)).toEqual(['started', 'result']);
+    expect(events[1].payload === payload).toBe(true);
+  }, 15_000);
+
+  it('are not replaced by a timeout when the consumer blocked the process', async () => {
+    // The tool is done long before its budget; this process only looks late.
+    const events: ToolEvent[] = [];
+    for await (const event of start(
+      makeTool(`
+        ${EMIT}
+        emit('started', {});
+        setTimeout(() => { emit('result', {}); process.exit(0); }, 200);
+      `),
+      { timeoutMs: 1_500, ...warnings() }
+    )) {
+      events.push(event);
+      if (event.type === 'started') {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2_500);
+      }
+    }
+    expect(names(events)).toEqual(['started', 'result']);
+  }, 15_000);
+});
+
+describe('one outcome per run', () => {
+  const stopped: Array<{
+    name: string;
+    script: string;
+    options: RunnerOptions;
+    events: string[];
+    warning: RegExp;
+  }> = [
+    {
+      name: 'timeoutMs after a result',
+      script: `emit('result', {});`,
+      options: { timeoutMs: 1_500 },
+      events: ['started', 'result'],
+      warning: /exceeded timeout of 1500ms/,
+    },
+    {
+      name: 'timeoutMs after an error',
+      script: `emit('error', { message: 'no', code: 'NOPE', recoverable: true });`,
+      options: { timeoutMs: 1_500 },
+      events: ['started', 'NOPE'],
+      warning: /exceeded timeout of 1500ms/,
+    },
+    {
+      name: 'maxEvents after a result',
+      script: `emit('result', {}); emit('log', {});`,
+      options: { maxEvents: 2 },
+      events: ['started', 'result'],
+      warning: /exceeded maxEvents limit/,
+    },
+    {
+      name: 'maxOutputBytes after a result',
+      script: `emit('result', {}); setTimeout(() => emit('log', 'x'.repeat(5_000)), 200);`,
+      options: { maxOutputBytes: 4_000 },
+      events: ['started', 'result'],
+      warning: /exceeded maxOutputBytes limit/,
+    },
+  ];
+
+  it.each(stopped)(
+    'stops the tool, but only warns, on $name',
+    async ({ script, options, events, warning }) => {
+      const seen = warnings();
+      const got = await run(
+        makeTool(`
+          ${EMIT} ${writePid('tool')}
+          emit('started', {});
+          ${script}
+          setTimeout(() => {}, 60000);
+        `),
+        { ...options, ...seen }
+      );
+      expect(names(got)).toEqual(events);
+      expect(seen.list).toEqual([expect.stringMatching(warning)]);
+      expect(isAlive(readPid('tool'))).toBe(false);
+    },
+    15_000
+  );
+
+  it('ignores a half-written event when a guardrail stops the tool', async () => {
+    const events = await run(
+      makeTool(`
+        const fs = require('fs');
+        fs.writeSync(1, JSON.stringify({ type: 'result', ts: 'now', toolId: 'test-tool', payload: {} }));
+        setTimeout(() => {}, 60000);
+      `),
+      { timeoutMs: 1_500, ...warnings() }
+    );
+    expect(names(events)).toEqual(['RUNNER_TIMEOUT']);
+  }, 15_000);
+
+  it('still reports a tool that crashes after its result', async () => {
+    const events = await run(
+      makeTool(
+        `${EMIT} emit('started', {}); emit('result', {}); process.exit(3);`
+      )
+    );
+    expect(names(events)).toEqual(['started', 'result', 'TOOL_CRASH']);
+  });
+
+  it('applies maxEvents to a last event without a line break', async () => {
+    captureStderr();
+    const events = await run(
+      makeTool(`
+        ${EMIT}
+        emit('started', {});
+        fs.writeSync(1, JSON.stringify({ type: 'result', ts: 'now', toolId: 'test-tool', payload: {} }));
+      `),
+      { maxEvents: 1 }
+    );
+    expect(names(events)).toEqual(['started', 'RUNNER_MAX_EVENTS']);
+  });
+});
