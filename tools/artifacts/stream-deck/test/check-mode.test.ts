@@ -31,13 +31,17 @@ const windowsOnly = process.platform === 'win32' ? describe : describe.skip;
 
 function runTool(
   config: Record<string, string>,
-  input: Record<string, string>
+  input: Record<string, string>,
+  env?: NodeJS.ProcessEnv
 ): ToolRun {
-  return runToolProcess(TOOL_DIR, { config, input });
+  return runToolProcess(TOOL_DIR, { config, input, env });
 }
 
-/** Writes a pack that points every app of the shared pack at notepad.exe. */
-function writeAppsPack(dir: string): void {
+/**
+ * Writes a pack that points every app of the shared pack at notepad.exe,
+ * except the ones in `keep`, which stay as the shared pack declares them.
+ */
+function writeAppsPack(dir: string, keep: string[] = []): void {
   const shared = JSON.parse(
     fs.readFileSync(path.join(TOOL_DIR, 'specs', 'shared.deck.json'), 'utf-8')
   ) as { apps: Record<string, unknown> };
@@ -48,7 +52,9 @@ function writeAppsPack(dir: string): void {
       specVersion: 1,
       pack: 'test-apps',
       apps: Object.fromEntries(
-        Object.keys(shared.apps).map((app) => [app, notepad])
+        Object.keys(shared.apps)
+          .filter((app) => !keep.includes(app))
+          .map((app) => [app, notepad])
       ),
     })
   );
@@ -170,6 +176,88 @@ windowsOnly('stream-deck check mode', () => {
     // Strict parse plus event order, attribution and exit-code agreement.
     expectProtocol(run, 'stream-deck');
   }, 60_000);
+
+  /**
+   * The real `snip` app of the shared pack, on a machine whose Snipping Tool is
+   * a stub: a module that shadows Get-AppxPackage, and temporary files.
+   */
+  describe('the Snipping Tool key', () => {
+    let localAppData: string;
+
+    beforeEach(() => {
+      writeAppsPack(packDir, ['snip']);
+      localAppData = path.join(stateDir, 'Local');
+      const module = path.join(stateDir, 'modules', 'StubAppx');
+      fs.mkdirSync(module, { recursive: true });
+      fs.writeFileSync(
+        path.join(module, 'StubAppx.psm1'),
+        `function Get-AppxPackage {
+          [CmdletBinding()] param([string]$Name)
+          [pscustomobject]@{ Version = [version]'1.0'; InstallLocation = $env:MCTL_TEST_APPX }
+        }
+        Export-ModuleMember -Function Get-AppxPackage`
+      );
+      fs.writeFileSync(
+        path.join(module, 'StubAppx.psd1'),
+        `@{ ModuleVersion = '1.0'; RootModule = 'StubAppx.psm1'; FunctionsToExport = @('Get-AppxPackage') }`
+      );
+    });
+
+    function check(version: string): ToolRun {
+      const install = path.join(stateDir, `Microsoft.ScreenSketch_${version}`);
+      fs.mkdirSync(path.join(install, 'SnippingTool'), { recursive: true });
+      fs.writeFileSync(
+        path.join(install, 'SnippingTool', 'SnippingTool.exe'),
+        ''
+      );
+      const run = runTool(
+        config,
+        { check: 'true' },
+        {
+          ...process.env,
+          LOCALAPPDATA: localAppData,
+          MCTL_TEST_APPX: install,
+          PSModulePath: [
+            path.join(stateDir, 'modules'),
+            process.env.PSModulePath,
+          ].join(path.delimiter),
+        }
+      );
+      expectProtocol(run, 'stream-deck');
+      expect(run.status, run.stdout).toBe(0);
+      return run;
+    }
+
+    const aliasWarnings = (run: ToolRun) =>
+      run.events
+        .filter((e) => e.type === 'log' && e.payload.level === 'warn')
+        .map((e) => String(e.payload.message))
+        .filter((message) => message.includes('SnippingTool.exe'));
+
+    it('survives a Store update when the alias is on', () => {
+      const aliases = path.join(localAppData, 'Microsoft', 'WindowsApps');
+      fs.mkdirSync(aliases, { recursive: true });
+      fs.writeFileSync(path.join(aliases, 'SnippingTool.exe'), '');
+
+      const before = check('11.2607.23.0');
+      const after = check('11.2611.4.0');
+
+      expect(aliasWarnings(before)).toEqual([]);
+      expect(after.result!.pageHashes).toEqual(before.result!.pageHashes);
+      expect(after.result!.buildHash).toBe(before.result!.buildHash);
+    }, 120_000);
+
+    it('logs a warning that names the app when the alias is off', () => {
+      const before = check('11.2607.23.0');
+      const after = check('11.2611.4.0');
+
+      expect(aliasWarnings(before)).toEqual([
+        expect.stringMatching(/'snip'.*Store update/),
+      ]);
+      // Proves that the stub is in use, and that this is what the alias fixes.
+      expect(after.result!.buildHash).not.toBe(before.result!.buildHash);
+    }, 120_000);
+  });
 
   /**
    * Every run is a process of its own and renders its icons again, so equal
