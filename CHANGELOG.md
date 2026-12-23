@@ -70,7 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A `paths.toolsRoots` that is not a list of strings is a clear error.** A plain
   string was read letter by letter, so `"/ab"` made `mctl` scan the disk from `/`.
   The error names the file, the key and the type found, never the value. `null`
-  still counts as not set.
+  still counts as not set. A `paths` that is not an object is refused in the same
+  way. `mctl run` stops on both even when `M_CONTROL_TOOLS_ROOT` is set and the
+  roots in the config would not be used.
 - **An unusable project timeout no longer hides the user's.** `null`, `0`, a
   negative number or anything that is not a number in the project's `timeouts`
   now counts as not set when the two configs are merged, for `default` and for

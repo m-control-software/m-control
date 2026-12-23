@@ -5,11 +5,11 @@
     path on the current machine. That indirection is the whole portability fix:
     no spec ever stores C:\Users\<name>\... .
 
-    Store apps need their own branch. C:\Program Files\WindowsApps denies
-    directory enumeration to everyone including administrators, so a glob over
-    Microsoft.ScreenSketch_*_x64__8wekyb3d8bbwe never matches even though
-    Test-Path on the full path of the same file returns true. Such apps declare
-    an "appx" block and are located through Get-AppxPackage instead.
+    Store apps need their own branch. Only an elevated process can list
+    C:\Program Files\WindowsApps, and mctl normally runs without elevation. There
+    a glob over Microsoft.ScreenSketch_*_x64__8wekyb3d8bbwe never matches, even
+    though Test-Path on the full path of the same file returns true. Such apps
+    declare an "appx" block and are located through Get-AppxPackage instead.
 
     Generalised from the original Repair-StreamDeckPaths.ps1.
 #>
