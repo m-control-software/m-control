@@ -357,7 +357,7 @@ identical.
 Merged on 2026-12-23 as 0fece4e (#12).
 
 ### B-034 · Repair the runner before the hub uses it
-`todo` · S · deps: B-026
+`doing` · S · deps: B-026 · branch: b-034-repair-the-runner-before-the-hub-uses-it
 Found while doing and verifying B-026. The first four are reproduced on `main`:
 - A tool that exits before it has read a large input ends the whole process that runs
   it: `proc.stdin` has no `error` listener, so `EPIPE` is uncaught. In a hub that stops
