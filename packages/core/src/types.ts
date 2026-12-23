@@ -183,7 +183,39 @@ export interface ToolRequest {
 // Runner Interface
 // ---------------------------------------------------------------------------
 
-/** Options for runner execution guardrails. */
+/**
+ * Something a run reports that is not a ToolEvent.
+ *
+ * Treat `message` and `text` as untrusted: both can quote the tool's raw
+ * output, which may hold secrets or terminal escape codes. Redact and escape
+ * before storing or showing them.
+ */
+export type RunnerDiagnostic =
+  | {
+      /** A warning from the runner itself, e.g. malformed NDJSON on stdout. */
+      kind: 'runner';
+      /** ID of the tool this run executes. */
+      toolId: string;
+      /** Same scale as `log` events. The runner only reports `warn` today. */
+      level: LogEvent['payload']['level'];
+      /** One whole message, without `[runner:<id>]` or a trailing line break. */
+      message: string;
+    }
+  | {
+      /** Raw stderr output of the tool. */
+      kind: 'tool-stderr';
+      /** ID of the tool this run executes. */
+      toolId: string;
+      /**
+       * A piece of the output as it arrived, NOT a whole line: it can hold
+       * several lines, or start and end in the middle of one. It never splits
+       * a UTF-8 character, so joining the pieces of a run gives the full text
+       * (invalid UTF-8 becomes U+FFFD). `maxOutputBytes` does not limit it.
+       */
+      text: string;
+    };
+
+/** Options for one run: guardrails, and where its diagnostics go. */
 export interface RunnerOptions {
   /**
    * Maximum execution time in milliseconds.
@@ -202,6 +234,20 @@ export interface RunnerOptions {
    * @default 10_000
    */
   maxEvents?: number;
+  /**
+   * Receives this run's diagnostics. When set, the runner writes nothing to
+   * process.stderr for this run.
+   *
+   * Called synchronously, in order of arrival. It can still be called after
+   * the event stream has ended or the consumer stopped reading it.
+   *
+   * If it throws (or returns a promise that rejects), the run goes on and the
+   * callback keeps being called. The first failure is reported as a `log`
+   * event of level `warn` in the event stream; once the stream has ended there
+   * is nowhere left to report it, so handle errors in the callback itself.
+   * @default undefined - diagnostics are written to process.stderr
+   */
+  onDiagnostic?: (diagnostic: RunnerDiagnostic) => void;
 }
 
 /**

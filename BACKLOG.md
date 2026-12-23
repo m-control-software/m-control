@@ -347,17 +347,18 @@ chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
 the work machine, in O-12); no `yarn` references remain outside history.
 
 ### B-026 · Inject diagnostics into the runner instead of writing to stderr
-`doing` · S · deps: B-001 · branch: b-026-inject-diagnostics-into-the-runner-instead
+`done` · S · deps: B-001
 `ProcessRunner` writes warnings and tool stderr directly to `process.stderr`.
 Inside a server those lines need a session and a log level. Accept an
 optional diagnostics callback; the default stays as it is, so the CLI does
 not change.
 Done when: the hub can capture the diagnostics per run, and the CLI output is
 identical.
+Merged on 2026-12-23 as 0fece4e (#12).
 
-### B-034 · Repair three faults in the runner before the hub uses it
-`todo` · S · deps: B-026
-Found while doing B-026, and all three reproduced on `main`:
+### B-034 · Repair the runner before the hub uses it
+`doing` · S · deps: B-026 · branch: b-034-repair-the-runner-before-the-hub-uses-it
+Found while doing and verifying B-026. The first four are reproduced on `main`:
 - A tool that exits before it has read a large input ends the whole process that runs
   it: `proc.stdin` has no `error` listener, so `EPIPE` is uncaught. In a hub that stops
   everything.
@@ -365,9 +366,15 @@ Found while doing B-026, and all three reproduced on `main`:
   each chunk is decoded alone.
 - A consumer that stops reading the event stream does not stop the tool; it runs until
   it ends or times out.
+- A tool that exits while a child of it holds its output open outlives its budget: with
+  1 s, a run took 6 s and gave a `result` and then `RUNNER_TIMEOUT`.
+- `onDiagnostic`: the event that reports a failing callback can come before `started` or
+  after the outcome; a rejected promise from another realm, or a thrown value that cannot
+  become a string, still ends the process. Four small gaps in its tests.
 Done when: a test covers each one and fails without its repair; an early exit gives the
 tool's own events or a normal error; leaving the stream stops the tool and its children;
-the listener that hides `EPIPE` in the B-026 tests is gone.
+no run takes clearly longer than its budget, and none gives two outcomes; the listener
+that hides `EPIPE` in the B-026 tests is gone.
 
 ### B-025 · Separate the installed copy from the development checkout
 `todo` · M · deps: B-007; decides D-12

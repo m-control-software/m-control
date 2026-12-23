@@ -50,15 +50,18 @@ export function parsePsTable(stdout: string): Array<[number, number]> {
 /**
  * Stop `proc` and all its descendants. Never throws: a guardrail must always
  * end the run, so every failure falls back to stopping the tool process alone,
- * with a warning on stderr (the runner's only terminal output besides
- * forwarding the tool's own stderr).
+ * with a warning. `warn` must not throw, and on Windows it can be called after
+ * this function has returned, once taskkill reports back.
  */
-export function killProcessTree(proc: ChildProcess, toolId: string): void {
+export function killProcessTree(
+  proc: ChildProcess,
+  warn: (message: string) => void
+): void {
   const pid = proc.pid;
   if (pid === undefined) return; // never started; 'error' reports it
   const fallback = (why: string): void => {
-    process.stderr.write(
-      `[runner:${toolId}] could not stop the tool's child processes (${why}); stopping the tool only\n`
+    warn(
+      `could not stop the tool's child processes (${why}); stopping the tool only`
     );
     proc.kill('SIGTERM');
   };

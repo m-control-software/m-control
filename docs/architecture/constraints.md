@@ -13,8 +13,9 @@ rule in an ADR. `AGENTS.md` carries the condensed version for day-to-day work.
   values and the error hierarchy. It writes to the terminal in exactly two
   places: the `EventSink` implementations (`events.ts`), and the runner
   forwarding a tool's stderr plus its own `[runner:<id>]` diagnostics to
-  stderr. Keep it that way. Its public API is exactly what `src/index.ts`
-  exports.
+  stderr. A run started with `RunnerOptions.onDiagnostic` sends both to that
+  callback instead, and the runner writes nothing to the terminal for it. Keep
+  it that way. Its public API is exactly what `src/index.ts` exports.
 - **The CLI owns the terminal.** `apps/mctl` renders tool events only through
   an `EventSink` (`createEventSink`). Its own command output (`list`, `doctor`,
   `init`, usage errors) is plain console output — that is the CLI's UI, not
