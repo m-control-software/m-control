@@ -202,6 +202,20 @@ interface Runner {
 `resolveSpawnCommand` is the only runtime-specific part (see `AGENTS.md` →
 Runtimes).
 
+### Diagnostics
+
+The runner's own warnings (malformed NDJSON, a failed stdin write, a process
+tree it could not stop) and the tool's stderr are not events. By default both
+go to `process.stderr`, warnings as `[runner:<id>] …` lines and tool stderr as
+the same bytes; `mctl run` relies on that.
+
+A consumer that runs many tools at once passes `options.onDiagnostic`, per run.
+It then receives each one as a `RunnerDiagnostic` (`kind: 'runner'` or
+`'tool-stderr'`), and the runner writes nothing to `process.stderr` for that
+run. The comments on both types in `packages/core/src/types.ts` say what a
+piece of stderr is, when a diagnostic can arrive late, and what happens when
+the callback fails. Treat the text as untrusted: it quotes raw tool output.
+
 ---
 
 ## CLI Modes

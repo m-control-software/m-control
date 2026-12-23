@@ -267,9 +267,9 @@ change the page hash of B-027 and look like a regression.
 Done when: the generated key has no version number in its path and still works
 after a Store update.
 
-### B-032 · Make the tests that pass without checking anything prove it
-`todo` · S · deps: B-031
-Found while verifying B-002 and B-031. In `stream-deck/test/check-mode.test.ts`,
+### B-032 · Clear the small leftovers of the Phase 0 reviews
+`todo` · S · deps: B-028, B-033
+Found while verifying B-002 and B-031: tests that pass without checking anything. In `stream-deck/test/check-mode.test.ts`,
 `check=false` passes on any error, and `check=true` does not look at `launchersDir`,
 so a check mode that deletes launchers would pass. In
 `chrome-bridge/test/protocol.test.ts`, "warns when the mctl it wires in differs"
@@ -285,23 +285,31 @@ job "the only check". From the verification of B-027, also:
   example of "equal page hashes".
 - `Resolve-DeviceBlock` in `Generate.ps1` picks a device from an unordered hashtable when
   there are several; sort by profile name, so the same machine always gives the same hash.
-Touches the same files as B-028, so not in parallel with it.
+From B-028: `Resolve-DeckAppx` hides every `Get-AppxPackage` error, and the key then loses
+`is_bundle` and `bundle_id` without a word; warn instead.
+From B-033: a project value in `timeouts` that cannot be used (`null`, `0`) hides the user's
+limit instead of counting as not set; the sample error in `docs/ai/CODING-GUIDELINES.md`
+prints a raw config value; the CHANGELOG does not say that a `paths` that is not an object is
+refused, and that `run` stops on a wrong `toolsRoots` even with `M_CONTROL_TOOLS_ROOT` set.
 Done when: each of the four tests fails when the behaviour it names is broken, on
 the Windows CI job where it needs Windows; the texts are right; two devices give the
-same hash in every run.
+same hash in every run; a failed package lookup is a warning; an unusable project limit
+leaves the user's in force.
 
-### B-033 · Repair two faults in the config loader
-`doing` · S · deps: B-030 · branch: b-033-repair-two-faults-in-the-config-loader
+### B-033 · Repair the faults in the config loader
+`done` · S · deps: B-030
 Found while doing B-030, and confirmed in `packages/core/src/config.ts`. `loadLayer`
 passes on the message of `JSON.parse`, which can quote part of the file, and the
 config holds tokens. `mergeConfigs` drops `timeouts` as soon as a project config
 exists, so the user's own limits stop working without a word. Also accept a byte order
 mark: Windows PowerShell 5.1 and older editors write one, and today it stops `mctl`.
 In `scripts/register-tools-root.mjs`, treat `null` for `paths` or `toolsRoots` as not
-set, as `install.sh` did before B-030.
+set, as `install.sh` did before B-030. And check `paths.toolsRoots`: since B-030 a plain
+string there is read letter by letter, so `"/ab"` makes discovery scan the disk from `/`.
 Done when: no error message quotes the content of a config (tested with a fake token);
 `timeouts` from both layers are merged, the project winning per tool; a config with a
-byte order mark loads.
+byte order mark loads; a `toolsRoots` that is not a list of strings is a clear error.
+Merged on 2026-12-23 as 56cba6d (#14).
 
 #### Toolchain
 
@@ -346,17 +354,18 @@ chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
 the work machine, in O-12); no `yarn` references remain outside history.
 
 ### B-026 · Inject diagnostics into the runner instead of writing to stderr
-`doing` · S · deps: B-001 · branch: b-026-inject-diagnostics-into-the-runner-instead
+`done` · S · deps: B-001
 `ProcessRunner` writes warnings and tool stderr directly to `process.stderr`.
 Inside a server those lines need a session and a log level. Accept an
 optional diagnostics callback; the default stays as it is, so the CLI does
 not change.
 Done when: the hub can capture the diagnostics per run, and the CLI output is
 identical.
+Merged on 2026-12-23 as 0fece4e (#12).
 
-### B-034 · Repair three faults in the runner before the hub uses it
-`todo` · S · deps: B-026
-Found while doing B-026, and all three reproduced on `main`:
+### B-034 · Repair the runner before the hub uses it
+`doing` · S · deps: B-026 · branch: b-034-repair-the-runner-before-the-hub-uses-it
+Found while doing and verifying B-026. The first four are reproduced on `main`:
 - A tool that exits before it has read a large input ends the whole process that runs
   it: `proc.stdin` has no `error` listener, so `EPIPE` is uncaught. In a hub that stops
   everything.
@@ -364,9 +373,15 @@ Found while doing B-026, and all three reproduced on `main`:
   each chunk is decoded alone.
 - A consumer that stops reading the event stream does not stop the tool; it runs until
   it ends or times out.
+- A tool that exits while a child of it holds its output open outlives its budget: with
+  1 s, a run took 6 s and gave a `result` and then `RUNNER_TIMEOUT`.
+- `onDiagnostic`: the event that reports a failing callback can come before `started` or
+  after the outcome; a rejected promise from another realm, or a thrown value that cannot
+  become a string, still ends the process. Four small gaps in its tests.
 Done when: a test covers each one and fails without its repair; an early exit gives the
 tool's own events or a normal error; leaving the stream stops the tool and its children;
-the listener that hides `EPIPE` in the B-026 tests is gone.
+no run takes clearly longer than its budget, and none gives two outcomes; the listener
+that hides `EPIPE` in the B-026 tests is gone.
 
 ### B-025 · Separate the installed copy from the development checkout
 `todo` · M · deps: B-007; decides D-12

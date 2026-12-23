@@ -1,10 +1,13 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { inspect } from 'util';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   initConfig,
   globalConfigPath,
+  loadConfig,
+  projectConfigPath,
   extractToolConfig,
   declaredConfigKeys,
   resolveToolsRoots,
@@ -12,6 +15,7 @@ import {
   missingRequiredConfig,
   DEFAULT_TIMEOUT_MS,
 } from '../src/config';
+import { ConfigError } from '../src/errors';
 import { MControlConfig, ToolManifest } from '../src/types';
 
 const config: MControlConfig = {
@@ -295,5 +299,240 @@ describe('initConfig', () => {
     expect(fs.readFileSync(globalConfigPath(), 'utf-8')).toBe(
       '{"configVersion":1,"tools":{"x":{}}}'
     );
+  });
+});
+
+describe('loadConfig', () => {
+  const BOM = '\uFEFF';
+  const FAKE_TOKEN = 'fake-token-1234567890';
+
+  let sandbox: string;
+  let cwd: string;
+
+  beforeEach(() => {
+    sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'mctl-load-'));
+    cwd = path.join(sandbox, 'project');
+    const home = path.join(sandbox, 'home');
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  });
+
+  function write(file: string, content: unknown): void {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      typeof content === 'string' ? content : JSON.stringify(content)
+    );
+  }
+
+  /** Loads a user config and, when given, a project config on top of it. */
+  function load(user: unknown, project?: unknown): MControlConfig {
+    write(globalConfigPath(), user);
+    if (project !== undefined) write(projectConfigPath(cwd), project);
+    return loadConfig(cwd);
+  }
+
+  function loadError(user: unknown, project?: unknown): ConfigError {
+    try {
+      load(user, project);
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConfigError);
+      return err as ConfigError;
+    }
+    throw new Error('loadConfig accepted the config');
+  }
+
+  /** Everything a caller could print about an error, its cause included. */
+  function everythingIn(err: ConfigError): string {
+    return inspect(err, { depth: null, showHidden: true });
+  }
+
+  const valid = { configVersion: 1, tools: {} };
+
+  describe('a config it cannot use', () => {
+    const contents: Array<[string, string]> = [
+      ['only the token', FAKE_TOKEN],
+      ['the token without quotes', `{ "token": ${FAKE_TOKEN} }`],
+      ['a missing comma', `{ "token": "${FAKE_TOKEN}" "x": 1 }`],
+      ['a file cut off in the token', `{ "token": "${FAKE_TOKEN}`],
+      ['only the token, as a JSON string', `"${FAKE_TOKEN}"`],
+      ['the token as configVersion', `{ "configVersion": "${FAKE_TOKEN}" }`],
+      [
+        'the token in a list as configVersion',
+        `{ "configVersion": ["${FAKE_TOKEN}"] }`,
+      ],
+    ];
+
+    it.each(contents)('is named and never quoted: %s', (_what, content) => {
+      const inUser = loadError(content);
+      expect(inUser.message).toContain(globalConfigPath());
+
+      const inProject = loadError(valid, content);
+      expect(inProject.message).toContain(projectConfigPath(cwd));
+
+      for (const err of [inUser, inProject]) {
+        // Node shortens what it quotes, so look for the start of the token too.
+        expect(everythingIn(err)).not.toMatch(/fake|token-1|567890/);
+        expect(err.cause).toBeUndefined();
+      }
+    });
+
+    it('says what to do about broken JSON, and where it breaks', () => {
+      const err = loadError('{\n  "configVersion": 1\n  "tools": {}\n}');
+      expect(err.message).toContain('line 3 column 3');
+      expect(err.message).toMatch(/Fix it/);
+    });
+
+    it.each([
+      [2, '2'],
+      ['1', 'a string'],
+      [null, 'null'],
+      [[1], 'an array'],
+      [{}, 'an object'],
+      [true, 'a boolean'],
+      [undefined, 'not set'],
+    ])('says what configVersion %j is', (configVersion, shown) => {
+      expect(loadError({ configVersion, tools: {} }).message).toContain(
+        `unsupported configVersion: ${shown}. Expected the number 1.`
+      );
+    });
+
+    // A string is iterable: "/ab" was once read as the roots "/", "a" and "b".
+    it.each<[string, unknown, string]>([
+      [
+        'paths: a string',
+        FAKE_TOKEN,
+        'paths must be an object, but it is a string',
+      ],
+      [
+        'paths: a list',
+        [FAKE_TOKEN],
+        'paths must be an object, but it is an array',
+      ],
+      ...(
+        [
+          ['a string', FAKE_TOKEN, 'it is a string'],
+          ['a number', 1234567890, 'it is a number'],
+          ['an object', { [FAKE_TOKEN]: FAKE_TOKEN }, 'it is an object'],
+          [
+            'a number in the list',
+            [FAKE_TOKEN, 1234567890],
+            'entry 2 is a number',
+          ],
+          ['a list in the list', [[FAKE_TOKEN]], 'entry 1 is an array'],
+          ['null in the list', [FAKE_TOKEN, null], 'entry 2 is null'],
+        ] as Array<[string, unknown, string]>
+      ).map(([what, toolsRoots, found]): [string, unknown, string] => [
+        `toolsRoots: ${what}`,
+        { toolsRoots },
+        `paths.toolsRoots must be an array of strings, but ${found}`,
+      ]),
+    ])(
+      'names the key and the type, not the value: %s',
+      (_what, paths, says) => {
+        const inUser = loadError({ ...valid, paths });
+        expect(inUser.message).toContain(globalConfigPath());
+
+        const inProject = loadError(valid, { ...valid, paths });
+        expect(inProject.message).toContain(projectConfigPath(cwd));
+
+        for (const err of [inUser, inProject]) {
+          expect(err.message).toContain(says);
+          expect(everythingIn(err)).not.toMatch(/fake|567890/);
+        }
+      }
+    );
+  });
+
+  it('accepts a byte order mark in both layers', () => {
+    const loaded = load(
+      BOM + JSON.stringify({ ...valid, tools: { a: { x: 1 } } }),
+      BOM + JSON.stringify({ ...valid, tools: { a: { y: 2 } } })
+    );
+    expect(loaded.tools).toEqual({ a: { x: 1, y: 2 } });
+  });
+
+  describe('timeouts', () => {
+    const user = { default: 45_000, tools: { slow: 200_000, both: 1_000 } };
+
+    it('keeps the user limits when the project config sets none', () => {
+      expect(load({ ...valid, timeouts: user }, valid).timeouts).toEqual(user);
+    });
+
+    it('takes the project limits when the user config sets none', () => {
+      expect(load(valid, { ...valid, timeouts: user }).timeouts).toEqual(user);
+    });
+
+    it('merges per tool, the project winning', () => {
+      const project = { tools: { both: 2_000, own: 3_000 } };
+      expect(
+        load({ ...valid, timeouts: user }, { ...valid, timeouts: project })
+          .timeouts
+      ).toEqual({
+        default: 45_000,
+        tools: { slow: 200_000, both: 2_000, own: 3_000 },
+      });
+    });
+
+    it('takes the project default and keeps the user tools', () => {
+      expect(
+        load(
+          { ...valid, timeouts: user },
+          { ...valid, timeouts: { default: 5_000 } }
+        ).timeouts
+      ).toEqual({ default: 5_000, tools: user.tools });
+    });
+
+    it('adds nothing when neither layer sets them', () => {
+      expect(load(valid, valid)).not.toHaveProperty('timeouts');
+    });
+
+    it.each([
+      ['timeouts', null],
+      ['the values in it', { default: null, tools: null }],
+    ])('treats null for %s as not set, in either layer', (_what, empty) => {
+      const set = { ...valid, timeouts: user };
+      const unset = { ...valid, timeouts: empty };
+      expect(load(set, unset).timeouts).toEqual(user);
+      expect(load(unset, set).timeouts).toEqual(user);
+      expect(() => load(unset, unset)).not.toThrow();
+    });
+  });
+
+  it.each([
+    ['null for paths', null],
+    ['null for toolsRoots', { toolsRoots: null }],
+    ['an empty list', { toolsRoots: [] }],
+  ])('accepts %s in either layer, as no roots', (_what, paths) => {
+    vi.stubEnv('M_CONTROL_TOOLS_ROOT', '');
+    const fallback = path.resolve('/fallback');
+    for (const loaded of [
+      load({ ...valid, paths }),
+      load(valid, { ...valid, paths }),
+    ]) {
+      expect(resolveToolsRoots(loaded, [fallback])).toEqual([fallback]);
+    }
+  });
+
+  it('keeps how paths and runtimes are merged', () => {
+    const loaded = load(
+      {
+        ...valid,
+        paths: { toolsRoots: ['/user'] },
+        runtimes: { python: 'py', node: 'node20' },
+      },
+      {
+        ...valid,
+        paths: { toolsRoots: ['/project'] },
+        runtimes: { python: 'python3.12' },
+      }
+    );
+    expect(loaded.paths).toEqual({ toolsRoots: ['/project'] });
+    expect(loaded.runtimes).toEqual({ python: 'python3.12', node: 'node20' });
   });
 });
