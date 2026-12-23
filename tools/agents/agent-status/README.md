@@ -13,7 +13,7 @@ tab-cycling through every app.
 mctl run agent-status                          # all providers, last 24h
 mctl run agent-status providers=claude-code,cursor
 mctl run agent-status maxAgeHours=8            # narrower window
-mctl run agent-status showIdle=true            # include stale/abandoned sessions
+mctl run agent-status showIdle=true            # include closed and stale sessions
 mctl run agent-status debug=true               # provider-level diagnostics (what was scanned/found)
 mctl run agent-status providerTimeoutSeconds=20 # default 12, per provider
 mctl run agent-status --json                   # raw NDJSON for scripting/widgets
@@ -24,21 +24,67 @@ watch -n 30 mctl run agent-status
 
 ## Statuses
 
-| Status           | Meaning                                                             |
-| ---------------- | ------------------------------------------------------------------- |
-| `awaiting-input` | The agent finished and is waiting on **you** (a reply/PR to review) |
-| `working`        | The agent is actively doing something right now                     |
-| `failed`         | The agent errored or expired                                        |
-| `idle`           | Closed or stale session (hidden unless `showIdle=true`)             |
+| Status           | Meaning                                                                        |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `awaiting-input` | The agent is waiting on **you** (a permission, a question, a reply, a PR)      |
+| `working`        | The agent is actively doing something right now                                |
+| `failed`         | The agent errored or expired                                                   |
+| `unknown`        | The source reports something this tool cannot interpret                        |
+| `idle`           | Open but not running a turn, or closed / stale (hidden unless `showIdle=true`) |
+
+This is also the order of the list. `summary` in the `result` payload counts all
+but `idle`; the summary line mentions `unknown` only when there is one.
 
 Each agent also carries `verified: true|false` — whether the status is backed
-by a live-process check (hooks/PID/API) or is only a log-file heuristic.
+by a live-process check (start time/hooks/PID/API) or not.
 Unverified `awaiting-input` is marked `(unverified)` in the output.
 
-## Verified live status for Claude Code (recommended)
+## Claude Code: live sessions
 
-Log files alone cannot distinguish "agent replied, waiting for you" from
-"terminal was closed" — the file looks identical. Fix it once with:
+Claude Code keeps one file per running session, `~/.claude/sessions/<pid>.json`,
+for the terminal, the VS Code extension and the desktop app. When that folder
+exists it is the truth, and no hooks are needed:
+
+- **Open sessions are always listed**, also when idle.
+- **A log without a running session is closed**, however new it is. Closed
+  sessions are listed only with `showIdle=true`.
+- If the folder exists but cannot be read, the provider is **failed**, not empty.
+
+| Claude Code says                                       | Shown as                                              |
+| ------------------------------------------------------ | ----------------------------------------------------- |
+| `busy`                                                 | `working`                                             |
+| `waiting`                                              | `awaiting-input`, reason in `waitingFor`              |
+| `waiting` for `dialog open`                            | `idle`, as `idle · dialog open`, first among the idle |
+| `idle`                                                 | `idle`; a finished turn is not a request              |
+| anything else, or a session file that cannot be parsed | `unknown`                                             |
+
+An open dialog can block a turn, or be a menu you opened yourself. The session
+file does not tell which, so it is shown but not counted as awaiting input.
+
+Extra fields on these agents in the `result` payload:
+
+| Field         | Meaning                                                                                                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `live`        | `true` = the session is open, `false` = closed. Absent where the tool cannot know                                                                                                         |
+| `waitingFor`  | The wait reason, as Claude Code writes it                                                                                                                                                 |
+| `entrypoint`  | Where it runs, as Claude Code writes it: `cli` (terminal), `claude-vscode`, `claude-desktop…`                                                                                             |
+| `statusSince` | When the status last changed. Absent when Claude Code does not say; the text then shows no age                                                                                            |
+| `lastTurn`    | Idle only. `finished` = the agent spoke last; `none` = no turn yet; `unknown` = anything else, such as an interrupted turn, a turn that failed (API error, usage limit) or an open dialog |
+
+`verified` is `true` when the process start time matches the session file, so a
+reused process ID is not mistaken for the session. That check exists on Windows
+only; elsewhere, and when the start time cannot be read, an open session is
+`verified: false`.
+
+The session files are undocumented and also hold credentials. `lib/claude-sessions.js`
+picks the few fields it needs one by one and never reports a parse error's text.
+The folder is always `~/.claude/sessions`, also when `claudeProjectsDir` is set.
+
+## Older Claude Code versions: hooks
+
+Without `~/.claude/sessions` the tool has only the logs, which cannot
+distinguish "agent replied, waiting for you" from "terminal was closed".
+Lifecycle hooks fix that:
 
 ```bash
 mctl run agent-status setup=claude-hooks     # setup=remove-claude-hooks to undo
@@ -55,7 +101,18 @@ after backing it up) that maintain a live-session registry at
 
 On every run the tool verifies each registered PID is still alive, so even a
 killed terminal (where `SessionEnd` never fired) is reported as closed and
-pruned. Restart any running Claude Code sessions after installing.
+pruned. Restart any running Claude Code sessions after installing. The registry
+is ignored once `~/.claude/sessions` exists; remove the hooks then.
+
+**Managed policy.** An organization can block user hooks (`allowManagedHooksOnly`
+or `disableAllHooks` in
+[managed settings](https://code.claude.com/docs/en/managed-settings)). When setup
+finds such a setting, it installs the hooks but warns, naming the setting and where
+it is: the hooks may never run. It does not work out which policy wins when there
+are several. It looks in the managed settings files, the Windows registry policy,
+and `~/.claude/remote-settings.json`, the local cache of a server-managed policy. It
+cannot see a server-managed policy that is not cached, or a macOS configuration
+profile.
 
 Without hooks the tool falls back to heuristics, with one hard guarantee: if
 **no** `claude` process is running on the machine, stale sessions are reported
@@ -64,13 +121,13 @@ Codex (which has no hook API).
 
 ## Providers
 
-| Provider      | Source                                                              | Needs config?    |
-| ------------- | ------------------------------------------------------------------- | ---------------- |
-| `claude-code` | Local session logs in `~/.claude/projects/`                         | no               |
-| `codex`       | Local Codex CLI session logs in `~/.codex/sessions/`                | no               |
-| `cursor`      | Cursor **cloud Background Agents** API (`api.cursor.com`)           | `cursorApiKey`   |
-| `cursor-ide`  | Chats/agents inside the **Cursor desktop app** (local SQLite state) | no (Node ≥ 22.5) |
-| `copilot`     | GitHub API — open PRs authored by the Copilot coding agent          | `githubToken`    |
+| Provider      | Source                                                                | Needs config?    |
+| ------------- | --------------------------------------------------------------------- | ---------------- |
+| `claude-code` | Session files in `~/.claude/sessions/`, logs in `~/.claude/projects/` | no               |
+| `codex`       | Local Codex CLI session logs in `~/.codex/sessions/`                  | no               |
+| `cursor`      | Cursor **cloud Background Agents** API (`api.cursor.com`)             | `cursorApiKey`   |
+| `cursor-ide`  | Chats/agents inside the **Cursor desktop app** (local SQLite state)   | no (Node ≥ 22.5) |
+| `copilot`     | GitHub API — open PRs authored by the Copilot coding agent            | `githubToken`    |
 
 Note the Cursor split: the API only knows about cloud Background Agents
 (launched from cursor.com/agents or "run in background"); sessions inside the
@@ -86,8 +143,9 @@ database only up to 256 MB, and runs in a child process that is stopped after
 Providers that lack config or local data are **skipped** with a log line — never
 an error. A provider that breaks or runs out of time is reported as **failed**
 (`"failed": true` in `providers[]`, a warning in the output) and the others
-still return. Read a failed provider as "unknown", not as "nothing waiting". Claude Code **web** sessions have no public status API yet; local
-CLI sessions are covered.
+still return. Read a failed provider as "unknown", not as "nothing waiting".
+Claude Code **web** sessions have no public status API yet; local sessions are
+covered.
 
 ## Config
 
@@ -123,7 +181,8 @@ _Contents: read_ on the relevant repos:
 
 ## How local status is inferred (fallback heuristics)
 
-When the hook registry is not available:
+For Codex, and for Claude Code when neither session files nor the hook registry
+are available:
 
 - Session file modified in the last `activeSeconds` (default 120) → `working`
 - Otherwise the tail of the log is scanned: last actor `assistant` →
@@ -133,7 +192,7 @@ When the hook registry is not available:
 - Sessions untouched for more than `maxAgeHours` (default 24) are ignored
 
 These heuristics work against undocumented local log formats and may need
-updating when the CLIs change their formats — prefer installing the hooks.
+updating when the CLIs change their formats.
 
 ## Notes / future
 
