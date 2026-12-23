@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import { createRequire } from 'module';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectProtocol, runTool } from '@m-control/test-support';
 
 /**
@@ -221,6 +221,45 @@ beforeEach(() => {
 });
 afterEach(() => {
   fs.rmSync(sandbox, { recursive: true, force: true });
+});
+
+describe('a session file that Claude Code is writing', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is read again and used once it is complete', async () => {
+    writeSession(LIVE_PID, { sessionId: 'live-0001', status: 'busy' });
+    const file = path.join(sessionsDir, `${LIVE_PID}.json`);
+    const complete = fs.readFileSync(file, 'utf-8');
+    fs.writeFileSync(file, complete.slice(0, complete.length / 2));
+
+    // The same object the reader calls. The first read gets the half file; the
+    // rest arrives right after it, so nothing here depends on the clock.
+    const promises = nodeRequire('fs/promises') as typeof fs.promises;
+    const { readFile } = promises;
+    const reads: unknown[] = [];
+    vi.spyOn(promises, 'readFile').mockImplementation((async (
+      ...args: Parameters<typeof readFile>
+    ) => {
+      const content = await readFile(...args);
+      reads.push(content);
+      fs.writeFileSync(file, complete);
+      return content;
+    }) as typeof readFile);
+
+    const { entries } = await sessions.readSessions(sessionsDir);
+
+    expect(reads).toEqual([complete.slice(0, complete.length / 2), complete]);
+    expect(entries).toEqual([
+      expect.objectContaining({
+        pid: LIVE_PID,
+        readable: true,
+        sessionId: 'live-0001',
+        status: 'busy',
+      }),
+    ]);
+  });
 });
 
 // See protocol.test.ts for the timeout: Windows runs start PowerShell.
