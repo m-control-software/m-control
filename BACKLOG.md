@@ -99,7 +99,10 @@ holds that item back.
      pack edited. `buildHash` and every `pageHashes` entry are equal, and there is one for
      each page. Change one key title in a pack: only its page and `buildHash` differ. Undo
      it: the first hashes come back.
-  6. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
+  6. **B-028**, still before pnpm: install the profile for real (`mctl run stream-deck`, app
+     closed; it makes a backup). The Snipping Tool key opens the tool, a second press brings
+     it to the front, and a long press closes it. If one fails, restore the backup.
+  7. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
      and later items changed on purpose may differ.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
@@ -244,7 +247,7 @@ machine the list matches the open terminals, VS Code panels and desktop sessions
 The last point is open until O-12. Merged on 2026-12-23 as 47deeb9 (#10).
 
 ### B-027 · Make `stream-deck check=true` able to show a difference
-`doing` · S · deps: B-001 · branch: b-027-make-stream-deck-check-true-able-to-show-a
+`done` · S · deps: B-001
 Check mode builds the profile in a temp folder, reports counts and deletes
 it. A changed key, icon or path with the same counts looks identical, so the
 regression check for Stream Deck is weaker than the one for Logi Options+.
@@ -252,9 +255,10 @@ Report a content hash per page and for the whole build. Compare builds with
 builds: the Stream Deck app rewrites the installed profile by itself.
 Done when: two builds of the same specs give the same hash, one changed key
 changes it, and the baseline records it (O-12). Do this before B-007.
+The owner's packs and device are open until O-12. Merged on 2026-12-23 as 3778573 (#13).
 
 ### B-028 · Stop the Snipping Tool key from going stale
-`todo` · S · deps: —
+`doing` · S · deps: — · branch: b-028-stop-the-snipping-tool-key-from-going-st
 The generated key embeds a versioned `WindowsApps` path, so it breaks after
 each Store update. Prefer the version-free app execution alias, which the
 shared spec already lists as a fallback, for Store apps that have one.
@@ -273,9 +277,18 @@ returns early in CI, because `verify` tests before it builds. In `agent-status`,
 test covers the second read of a half-written session file. Also correct
 three texts: the header of `AppResolver.ps1` and ADR-0010 say administrators cannot list
 WindowsApps (an elevated process can), and the stream-deck README calls the Windows
-job "the only check". Touches the same tests as B-027, so not in parallel with it.
+job "the only check". From the verification of B-027, also:
+- `docs/prompts/machine-baseline.md`: when the old baseline has no hashes, only the
+  stream-deck hashes are "not comparable", and the rest of the dry runs is still compared.
+  An app that moved changes a hash with no pack edited, so name that as a possible cause.
+- the stream-deck README: a changed profile name changes every page hash, so it is not an
+  example of "equal page hashes".
+- `Resolve-DeviceBlock` in `Generate.ps1` picks a device from an unordered hashtable when
+  there are several; sort by profile name, so the same machine always gives the same hash.
+Touches the same files as B-028, so not in parallel with it.
 Done when: each of the four tests fails when the behaviour it names is broken, on
-the Windows CI job where it needs Windows; the three texts are right.
+the Windows CI job where it needs Windows; the texts are right; two devices give the
+same hash in every run.
 
 ### B-033 · Repair two faults in the config loader
 `doing` · S · deps: B-030 · branch: b-033-repair-two-faults-in-the-config-loader
