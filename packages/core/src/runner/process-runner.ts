@@ -13,13 +13,18 @@ import {
 } from '../types';
 import { RunnerError } from '../errors';
 import { DEFAULT_TIMEOUT_MS } from '../config';
+import { createDiagnosticsOutput } from './diagnostics';
 import { killProcessTree } from './kill-tree';
 
 // ---------------------------------------------------------------------------
 // Defaults
 // ---------------------------------------------------------------------------
 
-const DEFAULTS: Required<RunnerOptions> = {
+/** Options after defaults: every guardrail set, the callback still optional. */
+type ResolvedOptions = Required<Omit<RunnerOptions, 'onDiagnostic'>> &
+  Pick<RunnerOptions, 'onDiagnostic'>;
+
+const DEFAULTS: ResolvedOptions = {
   timeoutMs: DEFAULT_TIMEOUT_MS,
   maxOutputBytes: 10 * 1024 * 1024, // 10 MB
   maxEvents: 10_000,
@@ -97,7 +102,8 @@ export function resolveSpawnCommand(
  * Protocol (Tool Protocol v1):
  *   stdin  <- JSON ToolRequest (written once, then closed)
  *   stdout -> NDJSON ToolEvent lines (parsed and yielded)
- *   stderr -> raw text (forwarded to process.stderr unparsed)
+ *   stderr -> raw text (forwarded unparsed: to options.onDiagnostic if set,
+ *             else to process.stderr)
  *   exit      0=success, 1=expected failure, >=2=crash
  *
  * Guardrails (each stops the tool and every process it started, see
@@ -106,8 +112,8 @@ export function resolveSpawnCommand(
  *   - maxOutputBytes: if stdout exceeds N bytes
  *   - maxEvents:      after N events yielded
  *
- * Malformed NDJSON lines from stdout are skipped with a stderr warning -
- * they never crash the orchestrator.
+ * Malformed NDJSON lines from stdout are skipped with a warning (which goes
+ * where stderr goes) - they never crash the orchestrator.
  */
 export class ProcessRunner implements Runner {
   constructor(private readonly overrides?: RuntimeCommandOverrides) {}
@@ -118,7 +124,7 @@ export class ProcessRunner implements Runner {
     input: ToolInput,
     options?: RunnerOptions
   ): AsyncIterable<ToolEvent> {
-    const opts: Required<RunnerOptions> = { ...DEFAULTS, ...options };
+    const opts: ResolvedOptions = { ...DEFAULTS, ...options };
     const request: ToolRequest = { context, input };
     const requestJson = JSON.stringify(request);
 
@@ -140,7 +146,7 @@ async function* spawnAndStream(
   spawnCommand: SpawnCommand,
   requestJson: string,
   toolId: string,
-  opts: Required<RunnerOptions>
+  opts: ResolvedOptions
 ): AsyncIterable<ToolEvent> {
   // Bridge between event-based child process API and async generator:
   // child process pushes items into queue, generator pulls them.
@@ -161,6 +167,27 @@ async function* spawnAndStream(
     queue.push(item);
     notify();
   };
+
+  const diagnostics = createDiagnosticsOutput(
+    toolId,
+    opts.onDiagnostic,
+    (err) =>
+      push({
+        kind: 'event',
+        event: {
+          type: 'log',
+          ts: new Date().toISOString(),
+          toolId,
+          payload: {
+            level: 'warn',
+            message:
+              `The onDiagnostic callback failed: ${err instanceof Error ? err.message : String(err)}. ` +
+              `Diagnostics of this run may be missing. Handle errors inside ` +
+              `the callback; further failures in this run are not reported.`,
+          },
+        },
+      })
+  );
 
   // -------------------------------------------------------------------------
   // Spawn
@@ -184,7 +211,7 @@ async function* spawnAndStream(
 
   const timeoutHandle = setTimeout(() => {
     guardrailHit = true;
-    killProcessTree(proc, toolId);
+    killProcessTree(proc, diagnostics.warn);
     push({
       kind: 'event',
       event: makeErrorEvent(
@@ -203,19 +230,17 @@ async function* spawnAndStream(
   proc.stdin!.write(requestJson, 'utf-8', (writeErr) => {
     if (writeErr && !guardrailHit) {
       // Process likely died before reading - will be caught by 'error' or 'close'
-      process.stderr.write(
-        `[runner:${toolId}] stdin write error: ${writeErr.message}\n`
-      );
+      diagnostics.warn(`stdin write error: ${writeErr.message}`);
     }
     proc.stdin!.end();
   });
 
   // -------------------------------------------------------------------------
-  // stderr - forward raw to orchestrator's stderr
+  // stderr - forward raw, see diagnostics.ts. 'end' comes before the process's
+  // 'close', so the last piece is delivered before the run ends.
   // -------------------------------------------------------------------------
-  proc.stderr!.on('data', (chunk: Buffer) => {
-    process.stderr.write(chunk);
-  });
+  proc.stderr!.on('data', diagnostics.toolStderr);
+  proc.stderr!.on('end', diagnostics.toolStderrEnd);
 
   // -------------------------------------------------------------------------
   // stdout - NDJSON line parser
@@ -232,7 +257,7 @@ async function* spawnAndStream(
     bytesRead += chunk.length;
     if (bytesRead > opts.maxOutputBytes) {
       guardrailHit = true;
-      killProcessTree(proc, toolId);
+      killProcessTree(proc, diagnostics.warn);
       push({
         kind: 'event',
         event: makeErrorEvent(
@@ -253,14 +278,14 @@ async function* spawnAndStream(
       const line = raw.trim();
       if (!line) continue;
 
-      const event = parseLine(line, toolId);
+      const event = parseLine(line, diagnostics.warn);
       if (!event) continue; // malformed - warned in parseLine
 
       // Guardrail: maxEvents
       eventsEmitted++;
       if (eventsEmitted > opts.maxEvents) {
         guardrailHit = true;
-        killProcessTree(proc, toolId);
+        killProcessTree(proc, diagnostics.warn);
         push({
           kind: 'event',
           event: makeErrorEvent(
@@ -281,7 +306,7 @@ async function* spawnAndStream(
     // Flush any remaining buffered incomplete line
     const line = lineBuffer.trim();
     if (line) {
-      const event = parseLine(line, toolId);
+      const event = parseLine(line, diagnostics.warn);
       if (event) {
         if (event.type === 'error') errorReported = true;
         push({ kind: 'event', event });
@@ -361,19 +386,20 @@ async function* spawnAndStream(
 // Helpers
 // ---------------------------------------------------------------------------
 
-function parseLine(line: string, toolId: string): ToolEvent | null {
+function parseLine(
+  line: string,
+  warn: (message: string) => void
+): ToolEvent | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
   } catch {
-    process.stderr.write(`[runner:${toolId}] malformed NDJSON: ${line}\n`);
+    warn(`malformed NDJSON: ${line}`);
     return null;
   }
 
   if (!isToolEvent(parsed)) {
-    process.stderr.write(
-      `[runner:${toolId}] unexpected stdout shape: ${line}\n`
-    );
+    warn(`unexpected stdout shape: ${line}`);
     return null;
   }
 

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`RunnerOptions.onDiagnostic` in `@m-control/core`**: an optional callback,
+  set per run, that receives the runner's own warnings and the tool's stderr
+  as typed `RunnerDiagnostic` values instead of having them written to
+  `process.stderr`. Additive: without it nothing changes, and `mctl` does not
+  use it.
+
 ### Planned
 - AZDO PR review tool (Claude-powered)
 - Kubernetes pod inspector
