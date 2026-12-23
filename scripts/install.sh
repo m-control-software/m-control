@@ -78,21 +78,7 @@ else
   # Ensure the installed mctl can find this repo's tools: a globally
   # installed bundle has no repo-relative fallback, it relies on
   # paths.toolsRoots in the config.
-  MCTL_CONFIG_PATH="$CONFIG_PATH" MCTL_TOOLS_ROOT="$REPO_TOOLS_ROOT" node <<'NODE'
-const fs = require('fs');
-const configPath = process.env.MCTL_CONFIG_PATH;
-const toolsRoot = process.env.MCTL_TOOLS_ROOT;
-const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-config.paths = config.paths ?? {};
-config.paths.toolsRoots = config.paths.toolsRoots ?? [];
-if (!config.paths.toolsRoots.includes(toolsRoot)) {
-  config.paths.toolsRoots.push(toolsRoot);
-  fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n');
-  console.log(`OK Registered tools root in config: ${toolsRoot}`);
-} else {
-  console.log(`OK Tools root already registered: ${toolsRoot}`);
-}
-NODE
+  node "$REPO_ROOT/scripts/register-tools-root.mjs" "$CONFIG_PATH" "$REPO_TOOLS_ROOT"
 fi
 
 echo ""
