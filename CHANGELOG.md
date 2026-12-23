@@ -20,6 +20,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   statuses do not change. `setup=claude-hooks` warns when it finds a managed policy
   that may block user hooks.
 
+### Fixed
+
+- **The installers no longer register the same tools folder twice.** They
+  compared paths as text, so `c:/x/tools/` in the config and `C:\x\tools` from
+  `install.ps1` became two roots, and every command warned about duplicate
+  tools. An install over a config that already has the folder now leaves the
+  file alone, and `mctl` counts one directory in two spellings once (ignoring
+  case on Windows), so a config that already holds both needs no edit.
+- **`install.ps1` no longer breaks the config under Windows PowerShell 5.1.**
+  It saved the file with a byte order mark, which `mctl` rejects as invalid
+  JSON, and damaged non-ASCII text. Both installers now use
+  `scripts/register-tools-root.mjs`, which reads a file with or without the
+  mark, never writes one, and stops the install, without changing the file or
+  printing its content, when the config is not usable.
+
 ### Planned
 - AZDO PR review tool (Claude-powered)
 - Kubernetes pod inspector

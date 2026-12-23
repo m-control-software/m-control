@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { MControlConfig, ToolManifest, CONFIG_VERSION } from './types';
 import { ConfigError } from './errors';
+import { uniqueRoots } from './tools-roots';
 
 // ---------------------------------------------------------------------------
 // Paths
@@ -213,7 +214,8 @@ export function declaredConfigKeys(manifest: ToolManifest): string[] {
  *   2. config.paths.toolsRoots
  *   3. fallbackRoots (e.g. repo-relative tools/ during development)
  *
- * Missing directories are fine — discovery treats them as empty.
+ * Roots that name the same directory in two spellings count once (see
+ * uniqueRoots). Missing directories are fine — discovery treats them as empty.
  */
 export function resolveToolsRoots(
   config: MControlConfig | undefined,
@@ -224,19 +226,15 @@ export function resolveToolsRoots(
     .map((p) => p.trim())
     .filter((p) => p.length > 0);
   if (fromEnv.length > 0) {
-    return dedupe(fromEnv.map((p) => path.resolve(p)));
+    return uniqueRoots(fromEnv);
   }
 
   const fromConfig = config?.paths?.toolsRoots ?? [];
   if (fromConfig.length > 0) {
-    return dedupe(fromConfig.map((p) => path.resolve(p)));
+    return uniqueRoots(fromConfig);
   }
 
-  return dedupe(fallbackRoots.map((p) => path.resolve(p)));
-}
-
-function dedupe(paths: string[]): string[] {
-  return [...new Set(paths)];
+  return uniqueRoots(fallbackRoots);
 }
 
 /**
