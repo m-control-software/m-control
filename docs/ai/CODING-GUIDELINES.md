@@ -48,8 +48,8 @@ import { ConfigError } from '@m-control/core';
 // Actionable: what's wrong, where, and how to fix it. The type, not the value:
 // a config holds tokens, and one may be in the wrong place.
 throw new ConfigError(
-  `${filePath}: configVersion must be the number 1, but it is ${describeType(v)}. ` +
-    `Fix it in a text editor.`
+  `${filePath}: paths.toolsRoots must be an array of strings, ` +
+    `but its type is ${typeof roots}. Fix it in a text editor.`
 );
 
 // Adding context when rethrowing
@@ -65,8 +65,13 @@ try {
 - Pick the class by cause (`ConfigError`, `ManifestError`, `DiscoveryError`,
   `RunnerError`, `RunnerGuardrailError`, `NotImplementedError`). Never a raw
   `Error`; never an empty `catch`.
-- Never put a value from the config into a message, nor the message of a
-  `JSON.parse` error, which quotes the text around it.
+- When a config value has the wrong type, name the key and the type it has, not
+  the value: it may be a token in the wrong place. Never pass on the message of a
+  `JSON.parse` error either, which quotes the text around it.
+- A folder or a command from the config may be shown once it is known to be a
+  string, because the user needs it to fix the problem ("mctl not found at …").
+  So may a value from `input`, which the user has just typed. A key that holds a
+  secret is never shown.
 - Collect-and-report beats throw-on-first when one bad item shouldn't block the
   rest — discovery returns `{ tools, errors }` instead of failing on one
   invalid manifest.
@@ -136,4 +141,4 @@ try {
 
 `yarn verify`. Then the judgment calls in `REVIEW.md`.
 
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24

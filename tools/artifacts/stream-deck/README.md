@@ -112,7 +112,7 @@ each update.
 **"the Store package could not be looked up"** means that `Get-AppxPackage`
 failed, not that the app is missing. The tool still tries the app's
 `candidates` and `command`, but such a key has no bundle id and may not launch
-the app. The usual cause is `runtimes.powershell` set to PowerShell 7, where the
+the app. One cause is `runtimes.powershell` set to PowerShell 7, where the
 cmdlet may not work; the default, Windows PowerShell 5.1, has it.
 
 ## Safety

@@ -103,11 +103,18 @@ function parseInput(input) {
   return { action: input.action, check: parseBool(input.check, 'check') };
 }
 
+/** Names a value's type for a message that must not show the value. */
+function describeType(value) {
+  if (Array.isArray(value)) return 'an array';
+  return typeof value === 'object' ? 'an object' : `a ${typeof value}`;
+}
+
 function mctlPath(config) {
   const v = config['chrome-bridge.mctlPath'];
   if (v !== undefined && v !== null && v !== '' && typeof v !== 'string') {
     throw new ToolFailure(
-      `tools.chrome-bridge.mctlPath must be a path string, got ${JSON.stringify(v)}.`,
+      `tools.chrome-bridge.mctlPath must be a path string, but it is ${describeType(v)}. ` +
+        `Fix it in ~/.m-control/config.json.`,
       'CONFIG_INVALID'
     );
   }
@@ -157,6 +164,7 @@ async function main() {
   const config = context.config || {};
   requireConfig(config);
   const { action, check } = parseInput(input);
+  const mctl = mctlPath(config);
 
   if (process.platform !== 'win32') {
     throw new ToolFailure(
@@ -165,7 +173,6 @@ async function main() {
       'UNSUPPORTED_PLATFORM'
     );
   }
-  const mctl = mctlPath(config);
   if (action === 'install' && !fs.existsSync(mctl)) {
     throw new ToolFailure(
       `mctl not found at ${mctl}. Install it (scripts/install.ps1) or set tools.chrome-bridge.mctlPath.`,

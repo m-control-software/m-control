@@ -21,6 +21,12 @@ function resolveUserPath(value, base) {
   return path.resolve(base, expanded);
 }
 
+/** Names a value's type for a message that must not show the value. */
+function describeType(value) {
+  if (Array.isArray(value)) return 'an array';
+  return typeof value === 'object' ? 'an object' : `a ${typeof value}`;
+}
+
 /**
  * Reads an optional string config key and resolves it as a path relative to
  * the home directory. Returns undefined when the key is unset or empty.
@@ -30,7 +36,7 @@ function configPath(config, key) {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'string') {
     throw new ToolFailure(
-      `tools.${key} must be a path string, got ${JSON.stringify(value)}. ` +
+      `tools.${key} must be a path string, but it is ${describeType(value)}. ` +
         `Fix it in ~/.m-control/config.json.`,
       'CONFIG_INVALID'
     );

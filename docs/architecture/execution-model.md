@@ -174,6 +174,12 @@ that must outlive the run must therefore not be a descendant of the tool
 When the tool has already reported its outcome, a guardrail still stops it, but
 adds no `error` event; the reason is a warning in the diagnostics.
 
+`maxOutputBytes` and `maxEvents` can also be hit after the tool has exited, by
+what is left in the output. If the runner already knew of the exit, the exit code
+still counts: a `TOOL_CRASH` follows the tool's own outcome, but never the
+guardrail's `error` event. An exit that comes after the runner stopped the tool
+is not a crash, whatever its code.
+
 ### When a run ends
 
 The tool's own exit decides the outcome, and `RUNNER_TIMEOUT` cannot come after
@@ -183,7 +189,10 @@ with a warning; the process is not killed. It loses its output, though, so give
 a process that must live on its own stdout and stderr (or none).
 
 After a guardrail stops a tool, the run ends within about two seconds, even if
-the tool or a child of it survived. A warning says so.
+the tool or a child of it survived. A warning says so when the tool itself did
+not exit, when its children could not be stopped, or when a child still holds the
+output open. Not every survivor is noticed: on Linux and macOS, a child that
+ignores SIGTERM and does not hold the output lives on without a warning.
 
 ### Resolving `timeoutMs`
 
@@ -199,9 +208,14 @@ renders 93 icons or drives a desktop app, so the budget is per tool.
 | built-in `30_000` | |
 
 A manifest budget wins over `timeouts.default`: the default covers tools that
-never said what they need, it is not a cap on the ones that did. Values that
-are not positive finite numbers are rejected at discovery, because a zero
-budget would kill every run instantly.
+never said what they need, it is not a cap on the ones that did.
+
+A zero budget would kill every run instantly, so only a positive finite number
+is a budget. A manifest with any other `timeoutMs` is rejected at discovery. In
+the config, any other value counts as not set, and the next source in the table
+is used. The same holds when the project config is merged over the user's: such a
+value in the project, or a whole `timeouts` that is not an object, does not hide
+the user's limits.
 
 ---
 
@@ -222,7 +236,8 @@ What a consumer of `run()` can rely on:
 
 - **The runner never adds a second outcome.** An outcome is a `result` or
   `error` event. The one exception is a tool that ends badly after its outcome:
-  a `TOOL_CRASH` follows, and it overrides what came before.
+  a `TOOL_CRASH` follows, and it overrides what came before. It never follows the
+  `error` event of a guardrail.
 - **The first outcome of a tool that follows the protocol is its only one.** The
   runner does not check that. If a tool sends more, they are passed on as they
   are, and a guardrail that then cuts it off shows only as a warning.

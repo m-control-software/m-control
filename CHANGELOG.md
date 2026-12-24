@@ -69,6 +69,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that left a child holding its output open made the run last as long as the
   child, and added a `RUNNER_TIMEOUT` to its `result`. A run now also ends in
   time when a guardrail could not stop everything.
+- **A guardrail no longer hides a crash.** When a tool had already exited by
+  itself, and what was left of its output then went over `maxEvents` or
+  `maxOutputBytes`, its exit code was ignored. It now counts: `TOOL_CRASH`
+  follows the tool's own outcome and `mctl run` returns `2`, where it returned `0`
+  or `1`. A tool that the guardrail had to stop is still not a crash.
 - **Non-ASCII text in tool events is no longer damaged** when a character is
   split between two reads of stdout.
 - **An `onDiagnostic` callback cannot end the process** by rejecting with a
@@ -112,8 +117,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   roots in the config would not be used.
 - **An unusable project timeout no longer hides the user's.** `null`, `0`, a
   negative number or anything that is not a number in the project's `timeouts`
-  now counts as not set when the two configs are merged, for `default` and for
-  each tool.
+  now counts as not set when the two configs are merged, for `default`, for each
+  tool and for the whole section.
+- **`chrome-bridge` and `yt-download` no longer print a config value of the wrong
+  type**, which can be a token in the wrong place. The error names the key and the
+  type. `chrome-bridge` now checks `mctlPath` before the platform, so this error
+  comes first on Linux and macOS too.
 - **`stream-deck` picks the same device in every run** (0.3.1). With several
   known devices and no profile of its own yet, it could take another one, and so
   change every hash. It now takes the first by profile name. Its own device and

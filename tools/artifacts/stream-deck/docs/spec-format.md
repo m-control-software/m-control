@@ -106,7 +106,10 @@ To find the values, in Windows PowerShell on a machine that has the app:
 
 ```powershell
 # aumid: the AppID column. package: the part of it before the first "_".
-Get-StartApps | Where-Object Name -like '*Snipping*'
+# Filter by AppID, not by Name: Windows translates the name, and the AppID can
+# differ from it (the Snipping Tool is Microsoft.ScreenSketch). Without the
+# filter you see every app.
+Get-StartApps | Where-Object AppID -like '*ScreenSketch*'
 # alias: the file names in this folder.
 Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WindowsApps" -Filter *.exe
 ```
