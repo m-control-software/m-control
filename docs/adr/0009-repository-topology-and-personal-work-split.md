@@ -8,6 +8,11 @@
 > **Proposed — not decided.** Open questions are listed at the bottom.
 > Resolve them, then flip status to Accepted and record the answers in
 > the Decision section.
+>
+> **Superseded in part by [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md)
+> (Proposed):** the agent dashboard and the notification center do not get their own repos. They
+> become the hub and the dashboard in this monorepo. This changes rule 2 and those two rows of the
+> layout below. The rest stays open here (B-010).
 
 ## Context
 
@@ -224,6 +229,7 @@ itself. Adding a personal root is a one-line edit to `paths.toolsRoots`.
 - **Related to:** ADR-0010 (tool kinds and `visibility` filtering)
 - **Related to:** ADR-0005 (branching strategy — why Free-plan rulesets don't bite yet)
 - **Related to:** ADR-0004 (CLI distribution strategy)
+- **Superseded in part by:** [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md) (Proposed)
 
 ## References
 
