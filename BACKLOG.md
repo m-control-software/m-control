@@ -479,7 +479,7 @@ tools; `install` and `rollback` work on Windows; the B-003 `compare` is clean.
 #### Direction and docs
 
 ### B-008 · ADR-0015: control center architecture
-`todo` · M · deps: —
+`doing` · M · deps: — · branch: b-008-adr-0015-control-center-architecture
 Record the hub, dashboard and CLI split in this monorepo, the principles in
 ROADMAP §2, the target layout and dependency rules, and the seams that make
 remote devices possible later (ROADMAP §3, "Ready for trusted devices"). It
