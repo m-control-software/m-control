@@ -55,11 +55,16 @@ rule in an ADR. `AGENTS.md` carries the condensed version for day-to-day work.
   `config.json` and `.env`.
 - **Personal and client data stays out of the repo.** Specs, packs, names and
   machine paths live in directories the user points a tool at through config
-  (e.g. `tools.logi-options.packDirs`, `tools.stream-deck.packDirs`). See
-  ADR-0009.
+  (e.g. `tools.logi-options.packDirs`, `tools.stream-deck.packDirs`). Client
+  data stays in the client's own directories, never in another repo of ours
+  (ADR-0009, three buckets).
 - **Credentials are plaintext in `~/.m-control/config.json` today.** OS
   keychain storage is future work; don't build features that make the
-  plaintext file more exposed (e.g. syncing it).
+  plaintext file more exposed (e.g. syncing it). The hub may read the config,
+  hand a tool its declared keys on stdin, and sign in to the service a
+  credential is for. It never writes a credential anywhere else, and never
+  sends one to the dashboard, the CLI, a hook or another device (ADR-0009,
+  rule 4).
 
 ## 4. Tools that change live state
 
@@ -150,4 +155,4 @@ the code. A rule that the codebase can't or won't follow is worse than no
 rule: agents will either obey it and break things, or learn to ignore the
 whole document.
 
-**Last updated:** 2026-09-25
+**Last updated:** 2026-12-24

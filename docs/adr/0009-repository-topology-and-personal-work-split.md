@@ -5,15 +5,18 @@
 **Deciders:** Michał + Claude
 **Tags:** architecture, distribution, repo-structure, security
 
-> **Proposed — not decided.** Open questions are listed at the bottom.
-> Resolve them, then flip status to Accepted and record the answers in
-> the Decision section.
+> **Proposed.** Four of the five open questions are answered, and the answers are in the Decision
+> section. Rule 5 is a recommendation that waits for the owner.
 >
-> **Superseded in part by [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md)
-> (Accepted):** the agent dashboard and the notification center do not get their own repos. They
-> become the hub and the dashboard in this monorepo. This changes rule 2 and those two rows of the
-> layout below. Other apps, such as the teleprompter, still get their own repo. The rest stays open
-> here (B-010).
+> **Superseded in part by [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md):**
+> the agent dashboard and the notification center do not get their own repos. They become the hub
+> and the dashboard in this monorepo.
+>
+> **Revised 2026-12-24:** three buckets instead of two, and the answers to the open questions. The
+> Decision as first proposed is in this file at commit `704bc8f`.
+> Context, Consequences and Alternatives are the reasoning of 2026-08-05, left as written apart from
+> dated notes. Two things in them no longer hold: the two-way split into personal and work, and the
+> SaaS path, which [ROADMAP §1](../ROADMAP.md#1-goal) drops. Plans, prices and limits are as of August.
 
 ## Context
 
@@ -63,32 +66,45 @@ Forces at play:
 
 ## Decision
 
-**Proposed — pending the open questions below.**
+**Every piece of material belongs to one of three buckets, and the bucket decides where it lives.**
 
-Use a **GitHub Free organization** as the umbrella so every repo lives in
-one namespace, with this layout:
+| Bucket | What belongs in it | Where it lives |
+|--------|--------------------|----------------|
+| Generic | Useful to anyone, and names nobody | `m-control`: this repo, public, MIT |
+| Personal | The owner's own, unrelated to a client | `m-control-personal`: a private repo |
+| Client | Shows a client's or an employer's names, repos, environments, endpoints or process | The client's own directories, never in a repo of ours |
 
-```
-<org>/
-├── m-control              engine + shared/work tools  ← the shareable one
-├── m-control-personal     (private) second tools root
-├── teleprompter           (private) Electron app, ships GitHub Releases
-├── agent-dashboard        (private) Electron app, ships GitHub Releases
-└── notification-center    (private) Electron app, ships GitHub Releases
-```
+A tool can be generic while its settings are not. Then the code lives here, and the names and
+tokens stay in the config of the machine.
 
-Three rules follow from it:
+The proposal had two buckets, personal and work, with work tools in this repo. That left client
+material without a home. Whether it may live in a repo of ours is a question of contract, not of
+architecture, so it stays where it is and mctl is pointed at it. Leaving a client then means
+deleting config lines.
 
-1. **The personal/work split is a repo boundary**, assembled at runtime
-   via `paths.toolsRoots`. Manifest-level `visibility` (ADR-0010) is a
-   UX filter layered on top — it is *not* the sharing mechanism.
-2. **Heavyweight apps live in their own repos and ship Releases.** Their
-   manifests live in a tools root and point at a release asset. Electron
-   build output is never vendored into a tools repo — that would add
-   hundreds of MB to every clone and defeat the "transfer to a new
-   machine easily" goal that motivates all of this.
-3. **`m-control` stays free of anything personal, from the first commit
-   onward** — so it can be shared, or open-sourced, with nothing to strip.
+1. **The split is a boundary between repos and directories**, joined at run time through the config:
+   `paths.toolsRoots` for tools, and a tool's own key, such as `packDirs`, for its specs.
+   Manifest-level `visibility` (ADR-0010) could only filter a list. It is not the sharing mechanism.
+2. **A heavyweight app outside the control center lives in its own repo and ships Releases**, such
+   as the teleprompter. Its build output is never committed to a tools repo, because that would add
+   hundreds of MB to every clone. The proposal said the same of the agent dashboard and the
+   notification center; ADR-0015 replaced that. How mctl starts such an app is open in ADR-0010.
+3. **`m-control` stays free of personal and client material, in every commit.** It is public under
+   MIT, in the [`m-control-software`](https://github.com/m-control-software) organization, so its
+   whole history is published.
+4. **Credentials stay in plaintext in `~/.m-control/config.json` for now, and the hub never copies
+   or syncs them.** This also holds for a project's `.m-control/config.json`.
+   - The hub **may** read the config into memory, hand a tool the keys that its manifest declares, on
+     stdin as `mctl run` does, and use a credential to sign in to the service it is for.
+   - The hub **must not** write a credential anywhere else (its database, logs, audit records,
+     backups), send it to the dashboard, the CLI, a hook, another device or another hub, or sync the
+     config file. Its API may say that a key is set, never its value.
+   - No repo holds credentials, `m-control-personal` included.
+   - Encrypting them with SOPS and age stays an option, for when they have to travel between
+     machines. That would change this rule and `constraints.md` §3.
+5. **Recommended, not decided: the repos are independent clones, joined by hand.** On a new machine:
+   clone, run the installer, and add the other directories to the config. No submodules, and no
+   `mctl sync` for now. See open question 5.
 
 ## Consequences
 
@@ -102,17 +118,21 @@ Three rules follow from it:
 
 ### Negative
 - ❌ Multiple repos to clone and keep in sync on a new machine — makes a
-  `mctl sync`/bootstrap step necessary rather than optional
+  `mctl sync`/bootstrap step necessary rather than optional *(rule 5 recommends to wait with it)*
 - ❌ Cross-repo CI needs a PAT or GitHub App token; Actions' default
   `GITHUB_TOKEN` is scoped to a single repo
 - ❌ Changes spanning engine + personal tool need two commits in two repos
 - ❌ Free org does not enforce rulesets/branch protection on private repos
+- ❌ *(2026-12-24)* Any program that runs as the user can read the plaintext credentials
+- ❌ *(2026-12-24)* The credentials and the list of directories have to be set again by hand on every
+  new machine
 
 ### Neutral
 - ⚪ Repo transfer preserves history, issues, PRs and leaves URL redirects
 - ⚪ Solo today, so per-user pricing is effectively a flat $4/month if
   Team is ever needed
 - ⚪ `tools/` in this repo remains the work/shared root — no move required
+  *(2026-12-24: the generic one)*
 
 ## Alternatives Considered
 
@@ -169,32 +189,32 @@ to avoid.
 
 ## Open Questions
 
-Resolve before flipping to Accepted:
+The numbers are those of the proposal.
 
-1. **Secrets handling.** A private repo is an access-control boundary, not
-   a secrets boundary: every collaborator gets full history, rotation does
-   not erase the old value from `git log`, and it contradicts
-   `docs/architecture/constraints.md` ("NEVER commit secrets to git").
-   Options: (a) **SOPS + age** — encrypts JSON *values*, keeps structure
-   diffable, one age key carried per machine; (b) plaintext in a private
-   repo, accepting the above; (c) no secrets repo — `~/.m-control/config.json`
-   stays manual per machine. Preference: (a). **Undecided.**
-2. ~~**Org name.**~~ **Resolved 2026-08-08:** org created as
-   [`m-control-software`](https://github.com/m-control-software).
-3. **Is `m-control` public or private at the start?** Public unlocks free
-   rulesets; private defers the open-source decision.
-4. **Transfer timing.** Move `michalmig/m-control` into the org now, or
-   after the personal split is done? Check whether the personal account is
-   on Pro first — moving a private repo into a *Free* org can lose
-   Pro-only private-repo features (wikis, Pages, the larger Actions allowance).
-5. **How are sibling roots assembled?** Git submodule inside `m-control`,
-   vs. independent clones + a `mctl sync` command reading `paths.toolsRoots`.
-   Preference: independent clones — submodules couple the repos back
-   together, which is what this ADR is trying to avoid.
+1. ~~**Secrets handling.**~~ **Answered 2026-12-24: (c), rule 4.** A private repo is an
+   access-control boundary, not a secrets boundary: every collaborator gets full history, and
+   rotation does not erase the old value from `git log`. It would also break `constraints.md` §3,
+   which allows no tokens in files under version control. The options were (a) **SOPS + age**, which
+   encrypts JSON *values*, keeps the structure diffable and needs one age key per machine;
+   (b) plaintext in a private repo, accepting the above; (c) no secrets repo, so
+   `~/.m-control/config.json` stays manual per machine. The proposal preferred (a). With one machine
+   in use (D-01 in the [ROADMAP](../ROADMAP.md#5-decision-register)), nothing has to travel yet.
+2. ~~**Org name.**~~ **Answered 2026-08-08:** `m-control-software`.
+3. ~~**Is `m-control` public or private at the start?**~~ **Answered: public, under MIT.** Rule 3.
+4. ~~**Transfer timing.**~~ **Done:** the repo is in the organization.
+5. **How are sibling roots assembled?** The options are git submodules inside `m-control`,
+   independent clones with a `mctl sync` command that reads `paths.toolsRoots`, and independent
+   clones joined by hand. Submodules couple the repos back together, and a public repo would then
+   carry one that nobody else can fetch. A sync command saves a few
+   `git pull`s, but has to handle local changes, directories that are not repos, and client repos
+   that it must not touch. With two repos and one machine, that is not worth it yet.
+   **Recommendation:** by hand (rule 5). Reconsider with a second machine or a third repo.
 
 ## Implementation Notes
 
-Verified plan facts (2026-08-05):
+Facts as of 2026-08-05, before this repo became public. They are not kept up to date. The limits for
+private repos no longer concern `m-control`, and the CI budget is now in
+[ROADMAP §7.5](../ROADMAP.md#75-moderation-the-ci-budget).
 
 - **GitHub Free for organizations:** unlimited public and private repos,
   unlimited collaborators, 2,000 Actions minutes/month for private repos,
@@ -222,13 +242,13 @@ Verified plan facts (2026-08-05):
   tools, an Electron app, and a browser extension gets slow and noisy.
 
 Migration path is additive — no code change is required for the split
-itself. Adding a personal root is a one-line edit to `paths.toolsRoots`.
+itself. Adding a personal or client root is a one-line edit to `paths.toolsRoots`.
 
 ## Related Decisions
 
 - **Depends on:** ADR-0007 (config-driven tools roots — supplies the multi-root mechanism)
 - **Related to:** ADR-0010 (tool kinds and `visibility` filtering)
-- **Related to:** ADR-0005 (branching strategy — why Free-plan rulesets don't bite yet)
+- **Related to:** [ADR-0012](0012-trunk-based-on-main.md) (branching, replaced ADR-0005 — why Free-plan rulesets don't bite yet)
 - **Related to:** ADR-0004 (CLI distribution strategy)
 - **Superseded in part by:** [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md)
 
@@ -239,4 +259,4 @@ itself. Adding a personal root is a one-line edit to `paths.toolsRoots`.
 - [Rulesets not enforced on Free private repos (community discussion)](https://github.com/orgs/community/discussions/184363)
 - [Private repositories with unlimited collaborators (changelog)](https://github.blog/changelog/2020-04-14-private-repositories-with-unlimited-collaborators-available-to-all-github-accounts-and-changes-to-github-paid-plans/)
 - [GitHub's plans — GitHub Docs](https://docs.github.com/get-started/learning-about-github/githubs-products)
-- `docs/architecture/constraints.md` — "NEVER commit secrets to git"
+- [`constraints.md` §3](../architecture/constraints.md#3-security-and-data): the rules on secrets and on personal and client data
