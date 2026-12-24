@@ -1,54 +1,47 @@
-# m-control — Project Context
+# m-control: Project Context
 
 **Read `AGENTS.md` first**: layout, commands, contracts, procedures and code
 rules live there and nowhere else. This file is the project-level picture a
-new session needs on top of that: where the project stands, what's next, and
-what is undecided. It deliberately does not repeat structure, commands or
-rules — those went stale every time they were copied here.
+new session needs on top of that. It deliberately does not repeat structure,
+commands, rules or status, because those went stale every time they were copied
+here.
 
 ## What it is
 
-A personal CLI orchestrator for developer productivity: `mctl` discovers and
-runs standalone tool processes over a small JSON/NDJSON protocol. Personal use
-today; a product for developer teams is the long-term direction
-(`docs/VISION.md`).
+A personal control center for one developer's working day. It is a personal tool,
+not a product. [VISION.md](../VISION.md) says why it exists and what it will never
+be.
 
-## Where it stands (2026-09-25)
+## Where it stands
 
-- Core and CLI are stable: discovery across several tools roots, one process
-  runner for node / python / powershell / dotnet, per-tool run budgets,
-  `init` / `list` / `run` / `doctor`.
-- Real tools: `agent-status` (AI coding-agent sessions dashboard),
-  `stream-deck` and `logi-options` (device profiles generated from specs and
-  applied to live state). The list with one-liners is in `AGENTS.md`.
-- Engineering is AI-first: every rule that can be checked is a test or a lint
-  (`yarn verify`, which CI runs verbatim), scaffolding is a script
-  (`yarn new:tool`, `yarn new:adr`, `yarn release`), and multi-step
-  procedures are skills (`AGENTS.md` → "Procedures (skills)").
+- **What exists is the CLI and its tools.** `mctl` discovers and runs standalone
+  tool processes over a small JSON/NDJSON protocol. The tools are listed in
+  `AGENTS.md` → "Tools today".
+- **They are in real use on a work machine**, device profiles and client packs
+  included. New work must not break them ([ROADMAP §2](../ROADMAP.md#2-principles)).
+- **The control center is being built next to them**: a resident hub, with a
+  dashboard and the CLI as its clients. The layout table in
+  [ROADMAP §3](../ROADMAP.md#3-target-architecture) says which parts exist already
+  and which item brings each of the others.
 
-## What's next
+## Where to look
 
-- First work tool: AZDO PR review (Claude-powered)
-- Kubernetes pod inspector
-- Service abstractions (auth, logger, telemetry stubs)
-- Longer term: license system (v0.5), cloud backend (v1.0), marketplace
+| Question | Home |
+|----------|------|
+| What is being worked on, and what comes next | [BACKLOG.md](../../BACKLOG.md), the only place status is kept |
+| Phases and target architecture | [ROADMAP.md](../ROADMAP.md) |
+| How the code that exists is put together | [architecture/OVERVIEW.md](../architecture/OVERVIEW.md) |
+| Why the control center is a hub with clients | [ADR-0015](../adr/0015-control-center-a-hub-with-clients-in-this-monorepo.md) |
+| How the dashboard should look and behave | [design/](../design/README.md) |
 
-## Open decisions — read before structural work
+## Open decisions: read before structural work
 
-Two ADRs are **Proposed, not Accepted**. They change repo layout and the
-manifest schema, so resolve them before structural work:
+- [ROADMAP §5](../ROADMAP.md#5-decision-register) lists the open decisions and the
+  items they block.
+- [ADR-0009](../adr/0009-repository-topology-and-personal-work-split.md): what
+  belongs in this repo, in the personal one, or with the client; secrets.
+- [ADR-0010](../adr/0010-tool-kinds-task-app-artifact.md): optional manifest fields
+  and `mctl apply`.
 
-- `docs/adr/0009-repository-topology-and-personal-work-split.md` — m-control
-  as a personal + work control center; GitHub org, personal tools as a second
-  tools root, secrets handling.
-- `docs/adr/0010-tool-kinds-task-app-artifact.md` — optional manifest `kind` /
-  `visibility` / `requires.bin`, plus `mctl apply` for config artifacts.
-
-Each has an **Open Questions** section listing exactly what is undecided.
-Changing either means the `change-contract` and `write-adr` skills.
-
-## Backlog
-
-[../../BACKLOG.md](../../BACKLOG.md) holds every work item and its status;
-[../ROADMAP.md](../ROADMAP.md) holds the phases. The "What's next" list above
-predates both; B-009 folds it into the backlog.
+Each ADR states its own status and what is still open. Changing one goes through
+the `write-adr` skill, and a manifest change also through `change-contract`.

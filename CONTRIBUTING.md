@@ -4,7 +4,7 @@ This document describes how to work with the m-control project: branching, CI, c
 
 ## Project philosophy
 
-**This is an evolving product, not a finished library.**
+**This is a personal tool that keeps evolving, not a finished library.**
 - MVP first, optimize later
 - Ship fast, iterate based on real usage
 - Document decisions (ADRs), not just code

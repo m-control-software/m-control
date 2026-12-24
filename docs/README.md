@@ -6,7 +6,7 @@ Where to find what, and how the documentation is kept honest.
 
 **Working on the code (human or AI agent)?**
 1. [AGENTS.md](../AGENTS.md): layout, commands, contracts, procedures (skills), code rules
-2. [ai/PROJECT-CONTEXT.md](ai/PROJECT-CONTEXT.md): where the project stands, what's next, open decisions
+2. [ai/PROJECT-CONTEXT.md](ai/PROJECT-CONTEXT.md): where the project stands, and where to look
 3. [architecture/constraints.md](architecture/constraints.md): the hard rules, and which of them are enforced where
 
 **Planning or picking up work?**
@@ -17,7 +17,7 @@ Where to find what, and how the documentation is kept honest.
 5. [design/](design/): the approved dashboard design, with a clickable mockup
 
 **New to the project?**
-1. [VISION.md](VISION.md): what m-control is for and where it's going
+1. [VISION.md](VISION.md): why m-control exists, and what it will never be
 2. [architecture/OVERVIEW.md](architecture/OVERVIEW.md): how it's put together
 3. [../QUICKSTART.md](../QUICKSTART.md), then [../ONBOARDING.md](../ONBOARDING.md)
 
@@ -31,7 +31,7 @@ Where to find what, and how the documentation is kept honest.
 ```
 docs/
 ├── README.md               👈 You are here
-├── VISION.md               Product north star
+├── VISION.md               Why it exists, for whom, what it will never be
 ├── adr/                    Architecture Decision Records (yarn new:adr creates one)
 ├── prompts/                Prompts to run elsewhere: machine checks, market research
 ├── research/               Merged market and code research, dated

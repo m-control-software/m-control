@@ -14,8 +14,8 @@ whether it can be a check.
 ## What this is
 
 A personal CLI orchestrator (`mctl`) that discovers and runs standalone tool
-processes, growing into a personal + work control center (ADR-0015)
-and, longer term, a product for developer teams (`docs/VISION.md`).
+processes, growing into a personal control center for one developer's working
+day (ADR-0015). It is a personal tool, not a product (`docs/VISION.md`).
 
 | Path | What it is |
 |------|------------|
