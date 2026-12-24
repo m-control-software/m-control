@@ -176,7 +176,10 @@ describe('the installer', () => {
     expect(r.status, output).not.toBe(0);
     expect(r.status, output).not.toBeNull();
     expect(output).not.toContain('Complete');
-    expect(snapshot(home)).toEqual({});
+    // PowerShell itself may leave an AppData.
+    expect(fs.readdirSync(home).filter((name) => name !== 'AppData')).toEqual(
+      []
+    );
     expect(snapshot(repo)).toEqual(before);
     return output;
   }

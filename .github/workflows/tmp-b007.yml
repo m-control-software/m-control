@@ -1,83 +1,22 @@
-# Temporary: removed again before review. Checks on a real Windows what CI does not.
+# Temporary: removed again before review.
 name: tmp B-007 Windows
 on:
   push:
     branches: [claude/beautiful-goldberg-wic68w]
 jobs:
-  switch:
+  format-before:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     defaults:
       run:
         shell: powershell
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
+        with: { ref: 1717d1462f4a04746877617c892d8012f1ce61ad }
       - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc }
-      - name: A checkout from before, with its node_modules
-        run: |
-          git checkout -q 1717d14
-          yarn --version
+      - run: |
           yarn install --frozen-lockfile
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          git checkout -q $env:GITHUB_SHA
-          (Get-ChildItem node_modules).Count
-      - name: No pnpm, installer stops
-        run: |
-          $PSVersionTable.PSVersion.ToString()
-          Get-Command pnpm -ErrorAction SilentlyContinue | Format-List Source
-          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
-          "exit $LASTEXITCODE"; "changed: " + (Test-Path "$env:USERPROFILE\.m-control")
-          exit 0
-      - name: An old pnpm 10 from npm switches by itself
-        run: |
-          npm install -g pnpm@10.28.0
-          Get-Command pnpm -All | Select-Object Source
-          pnpm --version
-          "exit $LASTEXITCODE"
-          node scripts\check-pnpm.mjs
-      - name: install.ps1 on top of the old node_modules
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          "entries: " + (Get-ChildItem node_modules).Count
-          node -e "try{require.resolve('esquery');console.log('NOT strict')}catch{console.log('strict')}"
-      - name: The one-time step
-        run: |
-          pnpm pm clean
-          "exit $LASTEXITCODE"
-          pnpm install
-          "exit $LASTEXITCODE"
-          node -e "try{require.resolve('esquery');console.log('NOT strict')}catch{console.log('strict')}"
-          git status --short
-      - name: Installed launchers and the chrome-bridge host
-        run: |
-          $env:PATH = "$env:USERPROFILE\.m-control;$env:PATH"
-          Set-Location $env:TEMP
-          mctl list
-          mm run hello-world name=x
-          "exit $LASTEXITCODE"
-          mctl run chrome-bridge action=install check=true --json
-          "exit $LASTEXITCODE"
-      - name: Arguments
-        run: |
-          pnpm backlog show B-007 | Select-Object -First 3
-          pnpm new:tool --id=foo-bar --category=misc --runtime=node --description="two words" --dry-run
-          pnpm verify --from=nope
-          pnpm dev list
-          pnpm vitest run test/installers.test.ts
-          pnpm format | Select-Object -Last 4
+          yarn format
           "format exit $LASTEXITCODE"
-          git status --short
           exit 0
-      - name: pnpm from get-pnpm instead, the way the installer names
-        run: |
-          npm uninstall -g pnpm
-          npx --yes get-pnpm
-          "exit $LASTEXITCODE"
-          $env:PATH = "$env:LOCALAPPDATA\pnpm\bin;$env:PATH"
-          Get-Command pnpm -All | Select-Object Source
-          Remove-Item -Recurse -Force "$env:USERPROFILE\.m-control"
-          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
-          "exit $LASTEXITCODE"

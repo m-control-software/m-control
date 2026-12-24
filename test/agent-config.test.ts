@@ -97,8 +97,7 @@ describe('Copilot setup steps', () => {
 
   it.each([
     'node-version-file: .nvmrc',
-    // Without a version, so it takes the one from package.json.
-    /- name: Setup pnpm\n +uses: pnpm\/action-setup@[0-9a-f]{40} # v[\d.]+\n\n/,
+    /- name: Setup pnpm\n +uses: pnpm\/setup@[0-9a-f]{40} # v[\d.]+\n(?: {8}.+\n)+\n/,
     'python-version-file: .python-version',
     'node scripts/setup-linters.mjs',
   ])('pins the toolchain the same way CI does: %s', (step) => {
@@ -106,6 +105,11 @@ describe('Copilot setup steps', () => {
     expect(line).toBeDefined();
     expect(ci).toContain(line);
     expect(workflow).toContain(line);
+  });
+
+  // The action then takes the version from package.json.
+  it('names no pnpm version', () => {
+    expect(ci + workflow).not.toMatch(/^ +version:/m);
   });
 });
 
