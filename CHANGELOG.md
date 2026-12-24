@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and stop, before they change anything, with the version they need and the one
   they found. They never install or switch Node.
 
+- **`yarn lint` runs on ESLint 10** with `eslint.config.mjs`; ESLint 8 is past end
+  of life. It reports the same as before: where a default of ESLint 10 differs,
+  the config keeps the old one.
+
 - **`agent-status` shows the real status of Claude Code sessions, without hooks**
   (tool version 0.5.0). It reads `~/.claude/sessions/<pid>.json`: open sessions in
   the terminal, VS Code and the desktop app are always listed, with the wait reason;
