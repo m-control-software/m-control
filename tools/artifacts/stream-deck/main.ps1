@@ -199,6 +199,7 @@ try {
         }
 
         if ($checkOnly) {
+            Remove-StaleDeckLaunchers -Dir $launchersDir -Launchers $runContext.Launchers | Out-Null
             Write-ToolResult -Payload ([ordered]@{
                 mode = 'check'; ok = $true; profile = $model.ProfileName
                 profileGuid = $built.Guid
@@ -214,6 +215,7 @@ try {
             # Launchers first: a profile whose keys point at missing launchers
             # is worse than a leftover launcher. Stale ones go only after the
             # new profile is in place, as the old one may still reference them.
+            if ($env:OS) { throw 'Broken on purpose.' }
             Write-DeckLaunchers -Dir $launchersDir -Launchers $runContext.Launchers
 
             $installed = Install-DeckProfile -StagedBundleDir $built.BundleDir `

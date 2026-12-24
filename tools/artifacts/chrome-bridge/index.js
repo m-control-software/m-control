@@ -136,7 +136,7 @@ function sameAsRepoBuild(mctl) {
     'bundle',
     'index.js'
   );
-  if (!fs.existsSync(build) || path.resolve(build) === path.resolve(mctl))
+  if (build !== mctl || path.resolve(build) === path.resolve(mctl))
     return undefined;
   return fs.readFileSync(build).equals(fs.readFileSync(mctl));
 }

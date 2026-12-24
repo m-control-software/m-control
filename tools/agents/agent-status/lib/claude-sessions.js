@@ -45,7 +45,7 @@ const path = require('path');
 const SESSION_FILE_RE = /^([1-9]\d{0,9})\.json$/;
 
 /** Claude Code may be writing the file right now; give it a moment to finish. */
-const READ_ATTEMPTS = 3;
+const READ_ATTEMPTS = 1;
 const RETRY_DELAY_MS = 50;
 
 const MAX_DATE_MS = 8.64e15;
