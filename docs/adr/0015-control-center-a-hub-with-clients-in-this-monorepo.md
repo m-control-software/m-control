@@ -78,9 +78,10 @@ enforces them. The rules that are easy to get wrong:
 hooks are each a client with a credential and scopes. A hook gets a scope of its own, `ingest`: it
 can report events and wait for the answer to its own request, nothing else. Credentials protect
 the hub against websites and other devices, not against a process of the same user: an agent with a
-shell can read what the user can read. What the hub may do with the credentials in the config is
-[ADR-0009](0009-repository-topology-and-personal-work-split.md), rule 4: it uses them, and never
-copies, syncs or returns them.
+shell can read what the user can read. The credentials in the config,
+and those that the hub reads from an agent's files, are another matter: the hub uses them, but never
+copies or syncs them, and never sends them to a client, another device or another hub
+([ADR-0009](0009-repository-topology-and-personal-work-split.md), rule 4).
 
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
@@ -116,7 +117,7 @@ gets its credential and which scopes the CLI gets (B-104), installation (D-12, B
 
 ## Alternatives Considered
 
-### Option A: Separate repos for the apps (ADR-0009 as it stands)
+### Option A: Separate repos for the apps (ADR-0009 as first proposed)
 
 **Pros:** each app has its own release rhythm and CI budget; the tools repo stays small.
 

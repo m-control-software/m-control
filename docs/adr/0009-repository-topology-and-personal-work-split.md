@@ -10,10 +10,11 @@
 > and the dashboard in this monorepo.
 >
 > **Accepted 2026-12-24**, with three buckets instead of two and answers to all open questions. The
-> Decision as first proposed is in this file at commit `704bc8f`. Context, Consequences and
-> Alternatives are the reasoning of 2026-08-05, left as written apart from dated notes. Two things
-> in them no longer hold: the two-way split into personal and work, and the SaaS path, which
-> [ROADMAP §1](../ROADMAP.md#1-goal) drops. Plans, prices and limits are as of August.
+> Decision and the Open Questions as first proposed are in this file at commit `704bc8f`. Context,
+> Consequences and Alternatives are the reasoning of 2026-08-05, left as written apart from dated
+> notes. Three things in them no longer hold: the two-way split into personal and work; the SaaS
+> path, which [ROADMAP §1](../ROADMAP.md#1-goal) drops; and "transferable to a new machine in one
+> step", which rule 5 gives up for now. Plans, prices and limits are as of August.
 
 ## Context
 
@@ -91,6 +92,9 @@ deleting config lines.
    whole history is published.
 4. **Credentials stay in plaintext in `~/.m-control/config.json` for now, and the hub never copies
    or syncs them.** This also holds for a project's `.m-control/config.json`.
+   - For the hub, the rule covers the credentials in the config and those that it reads from an
+     agent's files. It does not cover the ones that the hub itself issues to its clients (ADR-0015,
+     "Trust").
    - The hub **may** read the config into memory, hand a tool the keys that its manifest declares, on
      stdin as `mctl run` does, and use a credential to sign in to the service it is for.
    - The hub **must not** write a credential anywhere else (its database, logs, audit records,
@@ -204,7 +208,8 @@ The numbers are those of the proposal.
    `paths.toolsRoots`, and independent clones joined by hand. Submodules couple the repos back
    together, and a public repo would then carry one that nobody else can fetch. A sync command saves
    a few `git pull`s, but has to handle local changes, directories that are not repos, and client
-   repos that it must not touch. With two repos and one machine, that is not worth it yet.
+   repos that it must not touch. The proposal preferred clones with the sync command. With two repos
+   and one machine, that command is not worth it yet.
 
 ## Implementation Notes
 

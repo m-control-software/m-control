@@ -60,11 +60,14 @@ rule in an ADR. `AGENTS.md` carries the condensed version for day-to-day work.
   (ADR-0009, three buckets).
 - **Credentials are plaintext in `~/.m-control/config.json` today.** OS
   keychain storage is future work; don't build features that make the
-  plaintext file more exposed (e.g. syncing it). The hub may read the config,
-  hand a tool its declared keys on stdin, and sign in to the service a
-  credential is for. It never writes a credential anywhere else, and never
-  sends one to the dashboard, the CLI, a hook or another device (ADR-0009,
-  rule 4).
+  plaintext file more exposed (e.g. syncing it).
+- **The hub never copies or syncs credentials.** This covers the
+  credentials in the config and those that the hub reads from an agent's
+  files, not the ones that the hub itself issues to its clients. The hub may
+  read the config into memory, hand a tool its declared keys on stdin, and use
+  a credential to sign in to the service it is for. It never writes a
+  credential anywhere else, and never sends one to the dashboard, the CLI, a
+  hook, another device or another hub (ADR-0009, rule 4).
 
 ## 4. Tools that change live state
 
