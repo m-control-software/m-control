@@ -151,24 +151,27 @@ describe('the installer', () => {
         ]
       : ['bash', []];
     const script = WINDOWS ? 'install.ps1' : 'install.sh';
+    // M_CONTROL_INSTALL_PATH and M_CONTROL_BIN_DIR would move the installation
+    // out of this HOME, and the modules of PowerShell 7 break 5.1.
+    const inherited = Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => !/^(PATH|PSModulePath|M_CONTROL_.*)$/i.test(key)
+      )
+    );
     const r = spawnSync(
       command,
       [...args, path.join(repo, 'scripts', script)],
       {
         cwd: repo,
         encoding: 'utf8',
-        // Nothing else from the environment: M_CONTROL_INSTALL_PATH and
-        // M_CONTROL_BIN_DIR would move the installation out of this HOME, and the
-        // PSModulePath of PowerShell 7 breaks 5.1.
         env: {
+          ...inherited,
           HOME: home,
           USERPROFILE: home,
           PATH,
-          PATHEXT: process.env.PATHEXT,
-          SystemRoot: process.env.SystemRoot,
-          ComSpec: process.env.ComSpec,
-          TEMP: process.env.TEMP,
-          TMP: process.env.TMP,
+          ...(WINDOWS && {
+            PSModulePath: `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\Modules`,
+          }),
         },
       }
     );
