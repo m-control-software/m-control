@@ -120,7 +120,10 @@ function Resolve-DeviceBlock {
         run, so the serial is read from whatever bundle already exists.
 
         Prefers the target profile's own device (regenerating in place), then
-        any other bundle. Errors actionably if the app has never seen a device.
+        a device of $PreferModel, then any other one. Among several it takes the
+        first by profile name: a hashtable has no fixed order, and another
+        serial is another build hash. Errors actionably if the app has never
+        seen a device.
     #>
     [CmdletBinding()] param([hashtable]$Bundles, [string]$ProfileName, [string]$PreferModel)
 
@@ -128,7 +131,12 @@ function Resolve-DeviceBlock {
         return $Bundles[$ProfileName].Device
     }
 
-    $candidates = @($Bundles.Values | Where-Object { $_.Device })
+    $names = [System.Collections.Generic.List[string]]::new()
+    foreach ($entry in $Bundles.GetEnumerator()) {
+        if ($entry.Value.Device) { $names.Add($entry.Key) }
+    }
+    $names.Sort([System.StringComparer]::Ordinal)
+    $candidates = @(foreach ($name in $names) { $Bundles[$name] })
     if ($PreferModel) {
         $match = @($candidates | Where-Object { (Get-SpecProperty $_.Device 'Model') -eq $PreferModel })
         if ($match.Count -gt 0) { return $match[0].Device }

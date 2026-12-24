@@ -86,7 +86,8 @@ export function initConfig(options?: { toolsRoots?: string[] }): void {
  *   2. Project: <cwd>/.m-control/config.json (optional — merged over global)
  *
  * Merge strategy: `tools`, `runtimes` and `timeouts` are merged per key, the
- * project winning; a project `paths` replaces the global one.
+ * project winning; a project `paths` replaces the global one. A project
+ * timeout that no run can use counts as not set.
  * Both layers are validated for configVersion before merging.
  *
  * @param cwd  Working directory for project config resolution (default: process.cwd())
@@ -144,6 +145,14 @@ export function extractToolConfig(
 export const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
+ * Whether a configured or declared budget can be used. Anything else counts as
+ * not set: a zero budget, for one, would kill every run instantly.
+ */
+function isUsableTimeout(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+/**
  * Resolve the wall-clock budget for one run.
  *
  * Precedence, highest first:
@@ -154,20 +163,18 @@ export const DEFAULT_TIMEOUT_MS = 30_000;
  *
  * A tool declaring more than the configured default is honoured: the default
  * is a floor for tools that never said what they need, not a cap on the ones
- * that did. Non-positive or non-finite values are ignored rather than obeyed,
- * since a zero budget would kill every run instantly.
+ * that did. Unusable values are skipped, see isUsableTimeout.
  */
 export function resolveTimeoutMs(
   manifest: ToolManifest,
   config: MControlConfig
 ): number {
-  const usable = (v: unknown): v is number =>
-    typeof v === 'number' && Number.isFinite(v) && v > 0;
-
   const perTool = config.timeouts?.tools?.[manifest.id];
-  if (usable(perTool)) return perTool;
-  if (usable(manifest.timeoutMs)) return manifest.timeoutMs;
-  if (usable(config.timeouts?.default)) return config.timeouts.default;
+  if (isUsableTimeout(perTool)) return perTool;
+  if (isUsableTimeout(manifest.timeoutMs)) return manifest.timeoutMs;
+  if (isUsableTimeout(config.timeouts?.default)) {
+    return config.timeouts.default;
+  }
   return DEFAULT_TIMEOUT_MS;
 }
 
@@ -410,7 +417,8 @@ function mergeConfigs(
 
 /**
  * Merge run budgets per key. Nothing validates this section when it is loaded,
- * so either layer, and any value in it, can also be null.
+ * so either layer, and any value in it, can also be null or of a wrong type. A
+ * project value that resolveTimeoutMs would skip must not hide the user's.
  */
 function mergeTimeouts(
   global: MControlConfig['timeouts'],
@@ -418,7 +426,16 @@ function mergeTimeouts(
 ): MControlConfig['timeouts'] {
   if (!global || !project) return project ?? global;
   return {
-    default: project.default ?? global.default,
-    tools: { ...global.tools, ...project.tools },
+    default: isUsableTimeout(project.default)
+      ? project.default
+      : global.default,
+    tools: {
+      ...global.tools,
+      ...Object.fromEntries(
+        Object.entries(project.tools ?? {}).filter(([, value]) =>
+          isUsableTimeout(value)
+        )
+      ),
+    },
   };
 }

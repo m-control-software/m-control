@@ -21,6 +21,7 @@ import {
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(TOOL_DIR, '..', '..', '..');
 const { id } = readManifest(TOOL_DIR);
 const windows = process.platform === 'win32';
 
@@ -29,9 +30,10 @@ let regKey: string;
 
 function run(
   input: Record<string, string>,
-  config: Record<string, unknown> = {}
+  config: Record<string, unknown> = {},
+  toolDir = TOOL_DIR
 ) {
-  return runTool(TOOL_DIR, {
+  return runTool(toolDir, {
     input,
     config: { 'chrome-bridge.mctlPath': path.join(home, 'mctl.js'), ...config },
     env: {
@@ -144,34 +146,45 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(`${id} protocol`, () => {
       });
 
       it('warns when the mctl it wires in differs from the repo build', () => {
-        const build = path.resolve(
-          TOOL_DIR,
-          '..',
-          '..',
-          '..',
+        // A checkout of its own: the tests run before mctl is built, so the
+        // real one may have no build to compare with.
+        const checkout = path.join(home, 'checkout');
+        const toolDir = path.join(checkout, path.relative(REPO_ROOT, TOOL_DIR));
+        fs.cpSync(TOOL_DIR, toolDir, { recursive: true });
+        const build = path.join(
+          checkout,
           'apps',
           'mctl',
           'dist',
           'bundle',
           'index.js'
         );
-        const r = run({ action: 'install', check: 'true' }); // the sandbox mctl.js is a stub
-        if (!fs.existsSync(build)) {
-          expect(r.result!.mctlCurrent).toBeUndefined();
-          return;
-        }
-        expect(r.result!.mctlCurrent).toBe(false);
-        expect(
+        const check = () =>
+          run({ action: 'install', check: 'true' }, {}, toolDir);
+        const warned = (r: ReturnType<typeof check>) =>
           r.events.some(
             (e) =>
               e.type === 'log' &&
+              e.payload.level === 'warn' &&
               String(e.payload.message).includes('RUNNER_TIMEOUT')
-          )
-        ).toBe(true);
+          );
+
+        const withoutBuild = check();
+        expectProtocol(withoutBuild, id);
+        expect(withoutBuild.result).not.toHaveProperty('mctlCurrent');
+        expect(warned(withoutBuild)).toBe(false);
+
+        fs.mkdirSync(path.dirname(build), { recursive: true });
+        fs.writeFileSync(build, '// a newer mctl\n');
+        const outdated = check();
+        expectProtocol(outdated, id);
+        expect(outdated.result!.mctlCurrent).toBe(false);
+        expect(warned(outdated)).toBe(true);
+
         fs.copyFileSync(build, path.join(home, 'mctl.js'));
-        expect(
-          run({ action: 'install', check: 'true' }).result!.mctlCurrent
-        ).toBe(true);
+        const current = check();
+        expect(current.result!.mctlCurrent).toBe(true);
+        expect(warned(current)).toBe(false);
       });
 
       it('fails recoverably when mctl is not where the config says', () => {

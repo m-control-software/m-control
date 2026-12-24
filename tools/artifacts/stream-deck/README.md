@@ -35,8 +35,9 @@ Both modes also report content hashes (SHA-256) of the build:
 
 The same specs give the same hashes, so keep the ones from an earlier run and
 compare. A different page hash says which page to look at; a different
-`buildHash` with equal page hashes means the bundle manifest (profile name,
-device) or a launcher changed.
+`buildHash` with equal page hashes means the bundle manifest (for example the
+device) or a launcher changed. A new profile name changes every page hash,
+because the id of every key is derived from it.
 
 - **Compare on one machine only.** A build holds absolute paths, the device
   serial and icons drawn with the local fonts, so two machines may differ
@@ -52,7 +53,7 @@ device) or a launcher changed.
 | `profileName` | yes | Name of the generated profile; overrides the spec's `profile` |
 | `packDirs` | yes | Directories holding personal or client packs (array, or one `;`-separated string; `%VAR%` expanded) |
 | `profilesRoot` | no | Stream Deck profiles folder. Default `%APPDATA%\Elgato\StreamDeck\ProfilesV3` |
-| `deviceModel` | no | Which device to bind to when several are known |
+| `deviceModel` | no | Which device to bind to when several are known. The device of the profile itself always comes first; without a match the tool takes the first by profile name |
 | `backupDir` | no | Where the previous profile is copied before replacement. Default `%TEMP%` |
 | `launchersDir` | no | Where the `.vbs` launchers for `script` keys are written on install (tool-owned; stale ones are deleted). Default `%LOCALAPPDATA%\m-control\stream-deck\launchers` |
 
@@ -108,6 +109,12 @@ after a Store update. Switch the alias on in the Windows settings (search for
 "App execution aliases") and run the tool again; or run the tool again after
 each update.
 
+**"the Store package could not be looked up"** means that `Get-AppxPackage`
+failed, not that the app is missing. The tool still tries the app's
+`candidates` and `command`, but such a key has no bundle id and may not launch
+the app. The usual cause is `runtimes.powershell` set to PowerShell 7, where the
+cmdlet may not work; the default, Windows PowerShell 5.1, has it.
+
 ## Safety
 
 - Refuses to install while the Stream Deck app runs: the app rewrites
@@ -129,9 +136,12 @@ each update.
 
 ## Tests
 
-`test/*.test.ts` spawn the tool against fixture profile roots, never the live
-one. They are Windows-only and skip elsewhere; the Windows CI job runs them.
-Off Windows, that job is the only check of a change under `lib/`, except for
-`lib/BuildHash.ps1` and the choice of a Store app's path in
-`lib/AppResolver.ps1`: `test/build-hash.test.ts` and the alias tests in
-`test/app-resolver.test.ts` run wherever `pwsh` is installed.
+The tests use temporary folders, never the live profiles. Which ones run
+depends on the machine:
+
+- Wherever PowerShell is installed (`pwsh` off Windows):
+  `test/build-hash.test.ts`, and the alias and package lookup tests in
+  `test/app-resolver.test.ts`.
+- On Windows only, so also in the Windows CI job: everything else, such as the
+  whole tool, the install and the `script` launchers. Off Windows, a change to
+  those is not tested before that job.

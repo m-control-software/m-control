@@ -270,7 +270,7 @@ The real key is open until O-12; if it fails there, remove the `alias` line of `
 `specs/shared.deck.json`. Merged on 2026-12-24 as 60858c9 (#15).
 
 ### B-032 · Clear the small leftovers of the Phase 0 reviews
-`doing` · S · deps: B-028, B-033 · branch: b-032-clear-the-small-leftovers-of-the-phase-0-r
+`done` · S · deps: B-028, B-033
 Found while verifying B-002 and B-031: tests that pass without checking anything. In `stream-deck/test/check-mode.test.ts`,
 `check=false` passes on any error, and `check=true` does not look at `launchersDir`,
 so a check mode that deletes launchers would pass. In
@@ -298,6 +298,23 @@ Done when: each of the four tests fails when the behaviour it names is broken, o
 the Windows CI job where it needs Windows; the texts are right; two devices give the
 same hash in every run; a failed package lookup is a warning; an unusable project limit
 leaves the user's in force.
+Merged on 2026-12-24 as 8ccb3ab (#17).
+
+### B-035 · Clear what the verification of B-032 left
+`todo` · S · deps: B-034
+- `docs/architecture/execution-model.md`, "Resolving `timeoutMs`": say that a value that is not
+  a positive number counts as not set, also when the two configs are merged.
+- `mergeTimeouts`: a whole project `timeouts` of `0`, `false` or `""` still hides the user's
+  limits. Count it as not set too.
+- `docs/ai/CODING-GUIDELINES.md`: "never put a value from the config into a message" is
+  stricter than the code. `chrome-bridge` and `yt-download` print a value of the wrong
+  type, where a token could be in the wrong place: print the type there. A folder or a
+  command may be shown. Say so in the rule. Its sample uses `describeType`, which is
+  private to `config.ts`.
+- stream-deck `docs/spec-format.md`: `Get-StartApps` filtered by "Snipping" matches the display
+  name, which Windows translates. Find the app by its AppID. The README calls PowerShell 7
+  "the usual cause" of a failed lookup without evidence: say "one cause".
+Done when: each point is done, with a test for `timeouts` and for both tool messages.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030

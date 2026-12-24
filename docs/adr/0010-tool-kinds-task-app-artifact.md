@@ -334,9 +334,9 @@ problem. It is not Stream Deck specific.
 failures" into one clear preflight message.
 
 **Observed:** the hard dependency here was the Snipping Tool, a Store app.
-`C:\Program Files\WindowsApps` denies directory enumeration to everyone
-including administrators, so a wildcard `Resolve-Path` returns zero matches
-while `Test-Path` on the exact same file returns `True`. Store apps are
+Only an elevated process can list `C:\Program Files\WindowsApps`. In a normal
+one, which is how mctl runs, a wildcard `Resolve-Path` returns zero matches
+while `Test-Path` on the exact same file returns `True`. There, Store apps are
 locatable only via `Get-AppxPackage`, and launching one needs both
 `is_bundle: true` and the AppUserModelId — neither of which is a binary on
 `PATH`.

@@ -132,8 +132,11 @@ difference) or **new failure**. Treat these as regressions:
 - a stream-deck `buildHash` or `pageHashes` entry that changed, appeared or
   disappeared when I did not edit a pack (step 4 shows whether I did). Name the
   pages. If only `buildHash` changed, say that it is the bundle manifest or a
-  script launcher. If the baseline has no hashes, record today's and report the
-  section as **not comparable**, not as a regression;
+  script launcher. An app that moved, for example into a new version folder,
+  also changes the hash of each page that uses it, with no pack edited: name
+  that as a possible cause. If the baseline has no hashes, record today's and
+  report only these hashes as **not comparable**, not as a regression. Still
+  compare everything else in the dry runs;
 - a dependent command that no longer resolves;
 - a hook path that no longer exists;
 - a chrome-bridge target that moved or disappeared;
