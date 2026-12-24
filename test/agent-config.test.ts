@@ -160,10 +160,25 @@ describe('TypeScript version', () => {
     expect(range).toMatch(/^~6\.0\.\d+$/);
   });
 
-  it('is the only one in yarn.lock', () => {
-    const requested = [
-      ...read('yarn.lock').matchAll(/^"?(typescript@[^"\n]+)"?:$/gm),
-    ].map((m) => m[1]);
-    expect(requested).toEqual([`typescript@${range}`]);
+  // A TypeScript that some other package brings along does not count: the root
+  // still gets its own.
+  it('is asked for by the root package.json only', () => {
+    const workspaces: string[] = JSON.parse(read('package.json')).workspaces;
+    const files = workspaces.flatMap((pattern) => {
+      const found = fs.globSync(`${pattern}/package.json`, { cwd: REPO_ROOT });
+      expect(found, `workspaces matching ${pattern}`).not.toEqual([]);
+      return found.map((f) => f.replaceAll('\\', '/'));
+    });
+
+    // Every field, not only the *dependencies: "resolutions" would override
+    // the range above, and may name it as "<package>/typescript".
+    const asking = ['package.json', ...files].flatMap((file) =>
+      Object.entries<unknown>(JSON.parse(read(file)))
+        .filter(([, value]) =>
+          Object.keys(Object(value)).some((k) => /(^|\/)typescript$/.test(k))
+        )
+        .map(([field]) => `${file}: ${field}`)
+    );
+    expect(asking).toEqual(['package.json: devDependencies']);
   });
 });

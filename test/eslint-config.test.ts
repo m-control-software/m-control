@@ -12,12 +12,17 @@ import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
+function lintScript(pkg: string): string {
+  const file = path.join(REPO_ROOT, pkg, 'package.json');
+  return JSON.parse(fs.readFileSync(file, 'utf-8')).scripts.lint;
+}
+
 /** The targets of the `eslint …` command in a package's `lint` script. */
 function lintTargets(pkg: string): string[] {
-  const file = path.join(REPO_ROOT, pkg, 'package.json');
-  const script: string = JSON.parse(fs.readFileSync(file, 'utf-8')).scripts
-    .lint;
+  const script = lintScript(pkg);
   const targets = /(?:^|&& )eslint ([^&]+)$/.exec(script)?.[1].split(' ') ?? [];
+  // Without a target, lintFiles() would take the whole folder.
+  expect(targets, `eslint targets in ${pkg}: "${script}"`).not.toEqual([]);
   // An option would need more than a list of files to imitate.
   expect(targets.filter((t) => t === '' || t.startsWith('-'))).toEqual([]);
   return targets;
@@ -51,6 +56,10 @@ function trackedFiles(): string[] {
 }
 
 describe('yarn lint', () => {
+  it('runs the lint scripts of the workspaces', () => {
+    expect(lintScript('.')).toMatch(/(^|&& )yarn workspaces run lint( &&|$)/);
+  });
+
   it('reaches every tracked TS/JS file, hooks included', async () => {
     const linted = await lintedFiles();
     const missed = trackedFiles().filter(
