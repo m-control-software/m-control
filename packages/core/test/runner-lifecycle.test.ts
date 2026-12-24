@@ -386,13 +386,18 @@ describe('a run that is over does not keep the caller alive', () => {
     // Reads its request, as the protocol demands: on Windows an unread one holds
     // the caller whatever the runner does (see endAfter in process-runner.ts).
     const tool = `${EMIT} ${writePid('tool')} fs.readFileSync(0); emit('started', {}); setTimeout(() => {}, 20000);`;
-    const refuseKill = `
+    // Checked while the caller ends, not later: on Windows a child that is not
+    // detached ends together with the node process that started it.
+    const pidFile = JSON.stringify(path.join(dir, 'tool.pid'));
+    const survivor = `
       process.env.PATH = '';
-      require('child_process').ChildProcess.prototype.kill = () => false;`;
+      require('child_process').ChildProcess.prototype.kill = () => false;
+      process.on('exit', () => {
+        process.kill(Number(require('fs').readFileSync(${pidFile}, 'utf-8')), 0);
+      });`;
     expect(
-      timeCaller(tool, `${refuseKill} for await (const e of events) break;`)
+      timeCaller(tool, `${survivor} for await (const e of events) break;`)
     ).toBeLessThan(10_000);
-    expect(isAlive(readPid('tool'))).toBe(true);
   }, 30_000);
 });
 
