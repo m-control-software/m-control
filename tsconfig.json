@@ -8,7 +8,6 @@
     "declaration": false,
     "declarationMap": false,
     "sourceMap": false,
-    "types": ["node"],
     // Keep in sync with resolve.alias in vitest.config.ts.
     "paths": {
       "@m-control/core": ["./packages/core/src/index.ts"],

@@ -150,3 +150,20 @@ describe('Node version', () => {
     }
   );
 });
+
+describe('TypeScript version', () => {
+  // Pinned below 6.1: as of 2026-12, typescript-eslint and Angular 22 support
+  // neither 6.1 nor 7.x. Lift it when both do, here and in package.json.
+  const range = JSON.parse(read('package.json')).devDependencies.typescript;
+
+  it('has a range that cannot reach 6.1', () => {
+    expect(range).toMatch(/^~6\.0\.\d+$/);
+  });
+
+  it('is the only one in yarn.lock', () => {
+    const requested = [
+      ...read('yarn.lock').matchAll(/^"?(typescript@[^"\n]+)"?:$/gm),
+    ].map((m) => m[1]);
+    expect(requested).toEqual([`typescript@${range}`]);
+  });
+});

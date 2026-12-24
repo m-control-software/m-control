@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of life. It reports the same as before: where a default of ESLint 10 differs,
   the config keeps the old one.
 
+- **TypeScript is 6.0**, pinned below 6.1 until typescript-eslint and Angular
+  support a newer one. The compiled output does not change. `tsc` now resolves
+  modules the way Node does (`module: node20`).
+
 - **`agent-status` shows the real status of Claude Code sessions, without hooks**
   (tool version 0.5.0). It reads `~/.claude/sessions/<pid>.json`: open sessions in
   the terminal, VS Code and the desktop app are always listed, with the wait reason;
