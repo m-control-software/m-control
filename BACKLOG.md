@@ -411,23 +411,27 @@ The installer under Windows PowerShell 5.1 is open until O-12. Merged on 2026-12
 0191ef0 (#18).
 
 ### B-006 · Move to ESLint 10 flat config and TypeScript 6.0
-`doing` · S · deps: B-004 · branch: b-006-move-to-eslint-10-flat-config-and-typescri
+`done` · S · deps: B-004
 ESLint 8 is past end of life and ESLint 9 is already the maintenance line, so
 go straight to 10. TypeScript goes from 5.9 to 6.0 and is **pinned below
 6.1**: as of 2026-12, typescript-eslint and Angular 22 do not support 6.1 or
 7.x. Record that pin so a dependency bot does not break it.
 Done when: `eslint.config.mjs` replaces `.eslintrc.json`/`.eslintignore`, the
 rules are unchanged, and `verify` is green.
+Merged on 2026-12-24 as 2098af5 (#21). The compiled output did not change, so there is
+nothing to check on the work machine.
 
 ### B-007 · Switch from Yarn 1 to pnpm
-`todo` · M · deps: B-004, B-005, B-027, B-028, D-03
+`doing` · M · deps: B-004, B-005, B-027, B-028, D-03 · branch: b-007-switch-from-yarn-1-to-pnpm
 Get strict dependencies (no phantom imports), workspace filters, blocked
 install scripts and a minimum release age for new versions, before the hub
 and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
 `release.mjs`, `install.ps1`/`install.sh`, CI, the Copilot setup steps, the
 docs, the session-start hook and the skills that name `yarn`. On the way, stop
 `verify.mjs` from passing arguments together with `shell: true`: Node 24 warns about it
-on Windows (DEP0190).
+on Windows (DEP0190). The test of the TypeScript pin reads the `workspaces` field, so it needs
+a change here. Let it also reject an alias: with `"typescript7": "npm:typescript@7.1.2"` in the
+root, `tsc` was 7.1.2 and every test passed.
 Done when: `pnpm verify` is green on both CI jobs; a fresh install with
 `install.ps1` works on Windows; the installed `mctl`/`mm` launchers, the
 chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on

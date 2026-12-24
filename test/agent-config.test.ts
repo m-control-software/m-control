@@ -150,3 +150,35 @@ describe('Node version', () => {
     }
   );
 });
+
+describe('TypeScript version', () => {
+  // Pinned below 6.1: as of 2026-12, typescript-eslint and Angular 22 support
+  // neither 6.1 nor 7.x. Lift it when both do, here and in package.json.
+  const range = JSON.parse(read('package.json')).devDependencies.typescript;
+
+  it('has a range that cannot reach 6.1', () => {
+    expect(range).toMatch(/^~6\.0\.\d+$/);
+  });
+
+  // A TypeScript that some other package brings along does not count: the root
+  // still gets its own.
+  it('is asked for by the root package.json only', () => {
+    const workspaces: string[] = JSON.parse(read('package.json')).workspaces;
+    const files = workspaces.flatMap((pattern) => {
+      const found = fs.globSync(`${pattern}/package.json`, { cwd: REPO_ROOT });
+      expect(found, `workspaces matching ${pattern}`).not.toEqual([]);
+      return found.map((f) => f.replaceAll('\\', '/'));
+    });
+
+    // Every field, not only the *dependencies: "resolutions" would override
+    // the range above, and may name it as "<package>/typescript".
+    const asking = ['package.json', ...files].flatMap((file) =>
+      Object.entries<unknown>(JSON.parse(read(file)))
+        .filter(([, value]) =>
+          Object.keys(Object(value)).some((k) => /(^|\/)typescript$/.test(k))
+        )
+        .map(([field]) => `${file}: ${field}`)
+    );
+    expect(asking).toEqual(['package.json: devDependencies']);
+  });
+});
