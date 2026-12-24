@@ -57,9 +57,12 @@ holds that item back.
 - [x] **O-4** · Market research in separate agents. Done 2026-12-22: four reports,
   merged in B-029.
 - [x] **O-5** · Decide D-02 and D-03. Done 2026-12-22: Node 24 LTS and pnpm.
-- [ ] **O-6** · Connect the Xeneon to a computer before the mockup review (B-101).
-  Any Windows computer will do, changed 2026-12-24: the mockups are plain pages in a
-  browser, and the Xeneon is an ordinary touch monitor.
+- [ ] **O-6** · Look at the approved mockup on the real Xeneon, before B-102 starts. Any
+  Windows computer will do: open `docs/design/mockup.html` in a browser, F for full screen,
+  H to hide the bar. Check that a finger hits the smallest buttons, that the smallest text is
+  readable from the chair, that a full strip in the evening is not too bright, that the slow
+  pulse helps, and that the one-second wait before Approve feels right. Say also what you
+  think of the settings screens and the red failure alert: they came after the approval.
 - [ ] **O-7** · Ask the client and the employer about D-15. Not urgent: it
   blocks only Phase 7. If O-9 comes first, ask both in one conversation.
 - [x] **O-8** · Work machine: second agent-sources probe. Done 2026-12-22; results
@@ -346,8 +349,8 @@ The first example still returns 0, and that is accepted: that tool is still runn
 limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged on
 2026-12-24 as 32e8226 (#20).
 
-### B-036 · Clear what the verification of B-035 left
-`todo` · S · deps: B-035
+### B-036 · Clear what the verifications of B-035 and B-006 left
+`todo` · S · deps: B-006, B-035
 - `agent-status` prints a config value of the wrong type, in a `log` event and in the result:
   `claudeProjectsDir`, `codexSessionsDir` or `cursorIdeDir` set to `["<token>"]` shows the
   token. Name the type, as `docs/ai/CODING-GUIDELINES.md` says.
@@ -360,6 +363,10 @@ limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged
   `execution-model.md`.
 - `orchestrate` skill, section 5, assumes that a pull request exists. Say who opens one when
   there is none.
+- Switch on the seven new recommended rules of ESLint 10, which B-006 left off (owner,
+  2026-12-24). They reported nothing then. If one does now, repair the code.
+- Lint `packages/core/test` and `apps/mctl/test` too, as `docs/architecture/constraints.md`
+  says. That gave four unused variables. Remove the exception from `test/eslint-config.test.ts`.
 Done when: each point is done, with a test for the first three.
 
 ### B-033 · Repair the faults in the config loader
@@ -472,7 +479,7 @@ tools; `install` and `rollback` work on Windows; the B-003 `compare` is clean.
 #### Direction and docs
 
 ### B-008 · ADR-0015: control center architecture
-`todo` · M · deps: —
+`doing` · M · deps: — · branch: b-008-adr-0015-control-center-architecture
 Record the hub, dashboard and CLI split in this monorepo, the principles in
 ROADMAP §2, the target layout and dependency rules, and the seams that make
 remote devices possible later (ROADMAP §3, "Ready for trusted devices"). It
@@ -598,7 +605,7 @@ the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.4.0` is tagged.
 ## Phase 1 · Design language and walking skeleton
 
 ### B-101 · Design brief and mockups, reviewed before building
-`doing` · M · deps: — · branch: b-101-design-brief-and-mockups-reviewed-before
+`done` · M · deps: —
 Moodboard and mockups for: the Xeneon strip (2560×720, status first, with
 "ambient" and "alert" modes), desktop 16:9, ultrawide 21:9; light and dark;
 the agent tile in every status; the "Needs me" lane; a critical alert
@@ -608,15 +615,21 @@ the Xeneon itself, so connect it before the review. Starts in parallel with
 Phase 0.
 Done when: the owner approves one direction; it is recorded with images
 under `docs/design/`.
+The owner approved "Place" on 2026-12-24, without having seen it on the Xeneon: that is O-6.
+Merged on 2026-12-24 as 90c60de (#19).
 
 ### B-102 · Design tokens, themes and status semantics
-`todo` · M · deps: B-101
+`todo` · M · deps: B-101, O-6
 Colour, type, spacing, radius, elevation, motion and density tokens as CSS
 variables; light and dark themes; status shown by colour **plus** icon
-**plus** motion (colour-blind safe); touch targets of at least 44 CSS px;
-reduced-motion support.
+**plus** motion (colour-blind safe); reduced-motion support. The source is
+`docs/design/`: six themes, each dark and light, and six fonts. On the strip, sizes are in mm
+(1 % of the height): touch targets 10 mm, Approve and Deny 14 mm, text 3.5 mm, because
+44 CSS px is only 6 to 9 mm there. Elsewhere touch targets are at least 44 CSS px. Fonts that
+ship need their licence text next to them (`docs/design/OFL.txt`).
 Done when: the tokens are the only source of these values (a lint or check
-forbids raw colours in components), and both themes pass contrast checks.
+forbids raw colours in components), and an automatic check passes for every theme and font:
+contrast, and no word cut off. The mockup fails the second in most fonts.
 
 ### B-103 · Spike and decide the frontend stack (ADR)
 `todo` · M · deps: B-029, B-101; decides D-05
@@ -635,7 +648,8 @@ deliberately.
 seams of ROADMAP §3, "Ready for trusted devices": every request has a device
 identity and scopes, every route declares its scope, the event stream resumes
 from a cursor, sessions carry a sensitivity level, and every entity carries
-`hubId`.
+`hubId`. Decide where settings live: some are shared by all screens (alerts, agents), some
+belong to one screen (theme, brightness, font, motion).
 Done when: the hub starts and stops cleanly on Windows and Linux; requests
 without a valid device credential, without the needed scope or from a foreign
 origin are rejected (with tests); a route without a declared scope fails at start
@@ -646,7 +660,8 @@ and in a test; the API schema is generated from contracts.
 Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
 mobile reserved), navigation, theme switch (system, light, dark), a
 kitchen-sink route showing every component in every state, and a PWA
-manifest.
+manifest. The logo and the version label, with `-dev` for a development build. The logo files
+come from the owner's brand kit, which is not in the repo: ask for them before starting.
 Done when: the shell renders correctly at all three viewports and both
 themes, and reconnects to the hub on its own.
 
@@ -687,8 +702,16 @@ credentials.
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
+### B-111 · Settings page
+`todo` · M · deps: B-104, B-105
+Sections on the left and one page on the right, as in `docs/design/`. The lane stays visible,
+and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
+observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
+Done when: the three sections work by touch, mouse and keyboard on all three screens; a
+shared setting reaches the other screens at once, and a screen's own setting does not.
+
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109
+`todo` · S · deps: B-101 to B-109, B-111
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
@@ -803,9 +826,19 @@ Done when: two profiles of one agent show as separate, labelled sessions.
 `todo` · M · deps: B-203
 An `AttentionItem` spec; severity and ordering rules; dedupe; acknowledge and
 snooze; "Needs me" as a lane and as a filter on the agents view (waiting for
-input, waiting for permission, finished, failed).
+input, waiting for permission, finished, failed). The rules are in `docs/design/README.md`:
+the alert and takeover limits come from settings, and a failed session raises an alert.
+The design left these open; decided on 2026-12-24, and the brief is updated with this item:
+- An alert is due for the oldest wait that is **not covered** by "Got it" or "Remind me".
+- The latest tap wins, for every wait that the alert or the takeover named.
+- After a tap, whatever is still due comes next: a failure, or a wait that was not named.
+- "Got it" on a failure ends that alert for good. The tile stays red until the session is
+  opened.
+- Esc never confirms anything while a chat is open: it leads back to the board.
+- "Can't tell" also when no session can be read, not only when a source has failed.
+- The list of waits adds the title when a project has several sessions.
 Done when: every agent status that needs the user produces exactly one item,
-and acting on it clears the item.
+and acting on it clears the item; each rule above has a test.
 
 ### B-210 · Notifications and escalation
 `todo` · M · deps: B-209; decides D-11
@@ -813,7 +846,8 @@ In the dashboard: glow and pulse. Normal toasts through the PWA Notification
 API. For critical items, a persistent native toast that does not auto-dismiss
 **plus** a full-strip takeover on the Xeneon until acknowledged. Optional
 sound. Repeat if unacknowledged. Quiet hours and a focus mode. These channels
-are shared later by reminders (B-405).
+are shared later by reminders (B-405). A takeover ignores touch **and keys** for its first
+second, so that nobody dismisses it by accident. Sound and quiet hours are in the settings.
 Done when: each severity reaches the right channels on the real machine, and
 nothing critical can disappear without an acknowledgement. Starting the hub raises
 nothing for old results, but one item for every wait that is still open; Do not
@@ -829,9 +863,11 @@ taps.
 
 ### B-212 · Agent tiles: grouping, ordering and touch gestures
 `todo` · M · deps: B-209
-Tiles grouped by project, attention first, pinning. Gestures: tap opens,
-long-press opens a menu, swipe snoozes (if the design keeps it). Keyboard
-equivalents for every gesture.
+Tiles grouped by project. They keep their spot and never sort themselves: "attention first"
+is the job of the lane (`docs/design/`). A tap opens the chat of a managed session and the
+details of an observed one. The design has no swipe and no long press, and no gesture ever
+approves anything. The approved design shows neither pinning nor a menu: ask the owner
+before adding one. Keyboard equivalents for everything.
 Done when: usable by touch alone on the Xeneon, and by keyboard alone on the
 desktop.
 
@@ -851,7 +887,8 @@ work machine blocks them (B-024), hence O-9. A blocking
 `PermissionRequest` hook waits a configurable time for a decision
 from the dashboard, then falls back to the terminal prompt. Each answer is bound to
 one request id and checked again when it is sent; any failure leaves the terminal
-in charge and never means "deny". Every decision goes into the audit log.
+in charge and never means "deny". Every decision goes into the audit log. The rules in
+`docs/design/README.md`, "When Approve and Deny work", hold here too.
 Done when: a permission prompt from a terminal session can be approved or
 denied on the Xeneon, and a timeout leaves the terminal prompt intact.
 
@@ -920,9 +957,11 @@ Done when: the same as B-303, for Grok Build.
 Streaming messages; tool-call cards; markdown and code; a diff viewer;
 attachments (file picker, drag and drop, pasted screenshots, links);
 stop/interrupt; inline approvals; model and mode picker; resume. Composer
-history and drafts.
+history and drafts. Build the request sheet by `docs/design/README.md`, "When Approve and Deny
+work": a double tap must never answer a request that nobody has read. The design shows two open
+requests; add a layout for three and more.
 Done when: the B-303 scenario works fully by touch on the Xeneon and by
-keyboard on the desktop.
+keyboard on the desktop; each of those rules has a test, by touch, mouse and keyboard.
 
 ### B-308 · New-session flow
 `todo` · M · deps: B-307
