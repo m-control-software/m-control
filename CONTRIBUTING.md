@@ -143,6 +143,10 @@ The `release` skill covers choosing the version. The script refuses to run off
   old `node_modules`, but leaves its packages there, so an undeclared import
   works for you and fails in CI. Once: `pnpm pm clean`, then `pnpm install`.
   (`pnpm clean` is our own script; it removes `dist/`.)
+- **`pnpm-lock.yaml` changed although you only ran a command:** some pnpm 11
+  versions (seen with 11.0.0, 11.2.0 and 11.5.0) add `@pnpm/exe` entries near its
+  top while they switch to the pinned version; `git checkout pnpm-lock.yaml`
+  undoes it.
 - **Stale build:** `pnpm clean && pnpm build`.
 - **Type errors in one package:** `pnpm --filter @m-control/core typecheck`.
 - **Formatting:** `pnpm format`.

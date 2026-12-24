@@ -23,12 +23,13 @@ const found = r.stdout?.trim();
 if (r.status === 0 && found === needed) {
   console.log(`OK pnpm detected: ${found}`);
 } else {
-  const why =
-    r.status === 0
-      ? `found ${found}, which does not switch by itself`
-      : `but \`pnpm --version\` failed: ${(r.error?.message ?? r.stderr).trim()}`;
+  // pnpm explains on stderr why it did not switch, also when it exits with 0.
+  const said =
+    r.error?.message ??
+    [r.stderr, r.status !== 0 && r.stdout].filter(Boolean).join('\n').trim();
   console.error(
-    `FAIL pnpm ${needed} is needed, ${why}.\n` +
+    `FAIL pnpm ${needed} is needed, ${r.status === 0 ? `found ${found}` : 'but `pnpm --version` failed'}.\n` +
+      (said ? `Reported: ${said}\n` : '') +
       'Nothing was installed. To get it, run this, then open a new terminal and run the installer again:\n' +
       `  cd "${repoRoot}"\n` +
       '  npx get-pnpm\n' +

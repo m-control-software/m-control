@@ -91,13 +91,17 @@ describe('the installer', () => {
     fs.rmSync(sandbox, { recursive: true, force: true });
   });
 
-  /** A pnpm that logs its arguments, knows its version and fails at one command. */
+  /**
+   * A pnpm that logs its arguments, knows its version and fails at one command.
+   * When it is not the pinned one, it says why, as pnpm 11 does.
+   */
   function standIn(version: string, failsAt: string) {
+    const warning = version === PINNED ? '' : 'WARN Cannot use the pinned one';
     if (!WINDOWS) {
       fs.writeFileSync(
         path.join(bin, 'pnpm'),
         `#!/bin/sh\necho "$*" >> '${log}'\n` +
-          `case "$1" in --version) echo ${version};; ${failsAt}) exit 7;; esac\n`,
+          `case "$1" in --version) echo ${version}; echo '${warning}' >&2;; ${failsAt}) exit 7;; esac\n`,
         { mode: 0o755 }
       );
       return;
@@ -113,6 +117,7 @@ describe('the installer', () => {
       path.join(bin, 'pnpm.cmd'),
       `@echo off\r\n>>"${log}" echo %*\r\n` +
         `if "%~1"=="--version" echo ${version}\r\n` +
+        `if "%~1"=="--version" >&2 echo.${warning}\r\n` +
         `if "%~1"=="${failsAt}" exit /b 7\r\nexit /b 0\r\n`
     );
   }
@@ -199,6 +204,7 @@ describe('the installer', () => {
     standIn('9.15.9', 'install');
     const output = expectStop();
     expect(output).toContain(`pnpm ${PINNED} is needed, found 9.15.9`);
+    expect(output).toContain('WARN Cannot use the pinned one');
     expect(output).toContain('npx get-pnpm');
     expect(calls()).toEqual(['--version']);
   }, 60_000);

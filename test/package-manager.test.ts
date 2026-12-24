@@ -96,12 +96,62 @@ describe('pnpm', () => {
     expect(settings).not.toMatch(
       /minimumReleaseAge(Strict|IgnoreMissingTime)|trustLockfile/
     );
-    const exempt =
-      /^minimumReleaseAgeExclude:\n((?: +- .+\n?)+)/m.exec(settings)?.[1] ?? '';
-    for (const [, entry] of exempt.matchAll(/- (.+)/g)) {
-      expect(entry).toMatch(/^'.+@\d+\.\d+\.\d+'$/);
+    // Everything below the key, so that no other way to write a list slips by.
+    // No name with a `*` either: pnpm 11 refuses it together with a version, and
+    // then cannot switch to the pinned one.
+    const exempt = settings.split(/^minimumReleaseAgeExclude:\n/m)[1] ?? '';
+    for (const line of exempt.split(/^(?=\S)/m)[0].split('\n')) {
+      expect(line).toMatch(/^( {2}- '[^'*]+@\d+\.\d+\.\d+'( #.*)?)?$/);
     }
   });
+
+  // A closed list, because other settings can weaken the ones above, such as
+  // `include` and `configDependencies`. A setting that is needed is added here.
+  it('has no other setting, and no hook that could change one', () => {
+    const known =
+      /^(packages:|engineStrict: true|verifyDepsBeforeRun: false|minimumReleaseAge: 10080|minimumReleaseAgeExclude:|allowBuilds:)$/;
+    const topLevel = settings.split('\n').filter((line) => /^\S/.test(line));
+    expect(topLevel.filter((line) => !known.test(line))).toEqual([]);
+    expect(
+      fs.readdirSync(REPO_ROOT).filter((name) => /pnpmfile/i.test(name))
+    ).toEqual([]);
+  });
+
+  // pnpm would bring the lockfile up to date before verify.mjs starts, and its
+  // `install --frozen-lockfile` could never fail.
+  it('installs nothing by itself when a script starts', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pnpm-run-'));
+    try {
+      fs.writeFileSync(
+        path.join(dir, 'pnpm-workspace.yaml'),
+        read('pnpm-workspace.yaml')
+      );
+      fs.writeFileSync(
+        path.join(dir, 'package.json'),
+        JSON.stringify({
+          packageManager: pinned,
+          scripts: { hello: 'node --version' },
+          devDependencies: { globals: '13.24.0' },
+        })
+      );
+      const r = spawnSync('pnpm hello', {
+        cwd: dir,
+        encoding: 'utf8',
+        shell: true,
+        // `pnpm test` turns the check off for what it starts; not here.
+        env: Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([key]) => !/^p?npm_config_/i.test(key)
+          )
+        ),
+      });
+      expect(r.status, r.stderr).toBe(0);
+      expect(r.stdout).toContain(process.version);
+      expect(fs.existsSync(path.join(dir, 'node_modules'))).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 
   it('refuses to install on a Node.js that is too old', () => {
     expect(settings).toMatch(/^engineStrict: true$/m);
