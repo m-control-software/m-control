@@ -476,20 +476,23 @@ an agent editing a file, therefore changes the live tools. A resident hub
 makes this worse. Install a versioned copy (`~/.m-control/app/<version>/`
 with a `current` pointer) holding the CLI, tools, hub and dashboard; point
 hooks and chrome-bridge at stable launchers; keep the previous version for
-rollback. A development instance uses its own state directory and port.
+rollback. A development instance uses its own state directory and port. Install the whole
+bundle folder, not only `index.js`: a child script that ncc bundles becomes a second file. `mctl`
+finds the hub relative to its own file (ADR-0015), so install the two side by side.
 Done when: checking out another branch changes nothing in the installed
 tools; `install` and `rollback` work on Windows; the B-003 `compare` is clean.
 
 #### Direction and docs
 
 ### B-008 · ADR-0015: control center architecture
-`doing` · M · deps: — · branch: b-008-adr-0015-control-center-architecture
+`done` · M · deps: —
 Record the hub, dashboard and CLI split in this monorepo, the principles in
 ROADMAP §2, the target layout and dependency rules, and the seams that make
 remote devices possible later (ROADMAP §3, "Ready for trusted devices"). It
 supersedes ADR-0009's "heavyweight apps in their own repos" and the parts of
 ADR-0010 the hub makes unnecessary.
 Done when: ADR-0015 is Accepted; ADR-0009 and ADR-0010 link to it.
+The owner accepted it on 2026-12-24. Merged on 2026-12-24 as 76d6718 (#22).
 
 ### B-009 · Rewrite VISION.md for a personal, portable control center
 `todo` · S · deps: B-008
@@ -521,7 +524,9 @@ Done when: ADR-0010 is Accepted, partly Superseded, or Rejected, with reasons.
 Keep the root guide to what every session needs. Move package-specific rules
 into `packages/core/AGENTS.md`, `apps/mctl/AGENTS.md` and, later, one per new
 package. Update `docs/architecture/OVERVIEW.md` with the target state, linking
-to ROADMAP rather than restating it.
+to ROADMAP rather than restating it. `AGENTS.md` ("Code rules") and `constraints.md` ask for
+the error classes of `core` everywhere, but `packages/contracts`, the dashboard and the hub's
+`domain` may not import `core` (ADR-0015): add the exception.
 Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 `docs.test` passes.
 
@@ -574,7 +579,7 @@ Done when: `verify` runs unit and integration as separate, timed steps, and
 the existing tests are classified.
 
 ### B-017 · Enforce module boundaries with dependency-cruiser
-`todo` · S · deps: B-007
+`todo` · S · deps: B-007, B-008
 Encode the ROADMAP §3 dependency table for what exists today (`core`, `mctl`,
 `tools`, test-support), ready for the new packages.
 Done when: a `boundaries` step in `verify` takes a few seconds, and a
@@ -653,7 +658,10 @@ seams of ROADMAP §3, "Ready for trusted devices": every request has a device
 identity and scopes, every route declares its scope, the event stream resumes
 from a cursor, sessions carry a sensitivity level, and every entity carries
 `hubId`. Decide where settings live: some are shared by all screens (alerts, agents), some
-belong to one screen (theme, brightness, font, motion).
+belong to one screen (theme, brightness, font, motion). Decide how the dashboard, the CLI and
+the hooks each get a credential, and with which scopes (ADR-0015). Do not give the CLI `approve`:
+an agent with a shell could then approve its own request with `mctl`. That only makes it harder,
+because a process of the same user can read what the user can read.
 Done when: the hub starts and stops cleanly on Windows and Linux; requests
 without a valid device credential, without the needed scope or from a foreign
 origin are rejected (with tests); a route without a declared scope fails at start
@@ -702,7 +710,9 @@ step, and a tap does not interrupt typing in another window.
 Watch Claude's session registry with the reader from B-031 and show read-only
 tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
 on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they hold
-credentials.
+credentials. This item starts `packages/agents`: port the reader from
+`tools/agents/agent-status/lib/claude-sessions.js` into it. The tool keeps its own copy until
+B-213 (ADR-0015).
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
@@ -749,6 +759,10 @@ identify the harness, because Grok Build also reads Claude's and Cursor's
 hook files. Hooks are an addition, never a requirement: on the work machine a
 managed policy blocks Claude's (B-024), so `status` must say "blocked by policy".
 Start Claude hooks in exec form (`command` plus `args`), which needs no shell.
+Only the CLI installs hooks, and the dashboard may show the command (ADR-0015). A hook has the
+scope `ingest`. An event is bound to its own request: it never changes the text of a request that
+is already open, and never closes the request of another hook. Otherwise the owner approves one
+text and another command runs.
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
@@ -892,7 +906,8 @@ work machine blocks them (B-024), hence O-9. A blocking
 from the dashboard, then falls back to the terminal prompt. Each answer is bound to
 one request id and checked again when it is sent; any failure leaves the terminal
 in charge and never means "deny". Every decision goes into the audit log. The rules in
-`docs/design/README.md`, "When Approve and Deny work", hold here too.
+`docs/design/README.md`, "When Approve and Deny work", hold here too. What the owner sees is
+exactly what the answer is bound to: no later event can change it (B-202).
 Done when: a permission prompt from a terminal session can be approved or
 denied on the Xeneon, and a timeout leaves the terminal prompt intact.
 
@@ -933,7 +948,8 @@ Done when: the ADR names a driver per agent, with the measured reasons.
 `spawn`, `send`, `interrupt`, `approve`, `attach`, `resume`, plus capability
 flags the UI reads; an ACP client driver; one writer per session enforced. Clear
 `CLAUDE_CODE_CHILD_SESSION` and `CLAUDECODE` when starting an agent, or its
-sessions can be hidden from every list.
+sessions can be hidden from every list. Drivers and agent SDKs live in `apps/hub`, not in
+`packages/agents` (ADR-0015). That holds for B-303 to B-306 too.
 Done when: an agent running over ACP can be driven end to end against
 fixtures and against the real agent.
 
@@ -1049,9 +1065,10 @@ Done when: one real provider has been built this way end to end.
 `todo` · M · deps: B-402, B-210
 A built-in local provider (title, due date, remind-at, done, snooze); the hub
 scheduler fires reminders through B-210's channels; `mm todo add …` for
-quick capture from a terminal, a Stream Deck key or an Actions Ring item.
+quick capture from a terminal, a Stream Deck key or an Actions Ring item. The command fails
+while the hub is off (ADR-0015), and a key or a Ring item has to show that.
 Done when: a reminder cannot be missed (persistent until acknowledged), and
-quick capture works from the CLI.
+quick capture works from the CLI and never loses a todo without saying so.
 
 ### B-406 · `checklist@1`: the Today widget (opt-in)
 `todo` · M · deps: B-402
@@ -1129,14 +1146,18 @@ needs only Phase 2.
 `todo` · M · deps: B-209; B-214 for approve
 A Stream Deck plugin: attention count, a blinking key for critical items, tap
 to open the newest one, approve and deny. Keys are placed through the existing
-deck specs, so the generator stays the only source of the profile.
+deck specs, so the generator stays the only source of the profile. The plugin is an app under
+`apps/` and a client of the hub's API (ADR-0015). The design says that no single key approves
+anything (`docs/design/README.md`), and this item asks for exactly that: settle it with the owner
+first.
 Done when: a waiting agent is visible on the deck within ~2 s, and the
 generated profile still passes its checks.
 
 ### B-602 · MX Master Actions Ring actions for the hub
 `todo` · S · deps: B-214, B-405
 Approve, deny, next attention item, quick todo, placed through the logi-options
-specs. An approval always shows what is being approved before it is sent.
+specs. An approval always shows what is being approved before it is sent. The same question as in
+B-601: the design allows no approval by a single press.
 Done when: each action works from the Ring and is in the audit log.
 
 ### B-603 · Local voice dictation in the composer
@@ -1152,7 +1173,8 @@ machine, or the item is dropped with the measurements.
 `todo` · M · deps: B-208
 Where the agent reports it: Claude plan windows (an experimental SDK call),
 Codex rate-limit percentages, Copilot credits. Shown per profile, with "not
-available" where it is not.
+available" where it is not. A call that needs an agent SDK belongs to `apps/hub`, also when it only
+reads: `packages/agents` may not import one.
 Done when: the numbers match each agent's own usage view.
 
 ### B-605 · End-of-day digest of agent work

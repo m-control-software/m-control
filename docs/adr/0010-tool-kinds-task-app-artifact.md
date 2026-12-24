@@ -8,6 +8,11 @@
 > **Proposed — not decided.** Open questions are listed at the bottom.
 > Resolve them, then flip status to Accepted.
 >
+> **Superseded in part by [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md)
+> (Accepted):** the agent dashboard and the notification center become the hub and the dashboard.
+> They are not tools, so they need neither `kind: "app"` nor `AppLauncher`. Whether anything else
+> needs them, and all other parts, stay open here (B-011).
+>
 > **Revised 2026-08-08** — the "generated artifact" pattern below replaced
 > the original plan to version Stream Deck profiles as `artifact`. This
 > narrowed the `artifact` kind and defused two open questions.
@@ -429,6 +434,7 @@ depends on.
 - **Extends:** ADR-0003 (NDJSON protocol — `task` kind is unchanged protocol v1)
 - **Related to:** ADR-0006 (multi-runtime process runner — `app` sits beside it)
 - **Depends on:** ADR-0007 (config-driven discovery)
+- **Superseded in part by:** [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md)
 
 ## References
 
