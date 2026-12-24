@@ -495,7 +495,7 @@ Done when: ADR-0015 is Accepted; ADR-0009 and ADR-0010 link to it.
 The owner accepted it on 2026-12-24. Merged on 2026-12-24 as 76d6718 (#22).
 
 ### B-009 · Rewrite VISION.md for a personal, portable control center
-`todo` · S · deps: B-008
+`doing` · S · deps: B-008 · branch: b-009-rewrite-vision-md-for-a-personal-portable
 Replace the SaaS phases (pricing, MRR, marketplace) with the goal in ROADMAP
 §1. Move "what's next" out of `docs/ai/PROJECT-CONTEXT.md` into this
 backlog: the AZDO PR review becomes part of B-501/B-503; the K8s inspector
@@ -505,7 +505,7 @@ Done when: VISION and PROJECT-CONTEXT agree with ROADMAP, and PROJECT-CONTEXT
 points to this file instead of GitHub Projects.
 
 ### B-010 · Resolve ADR-0009's open questions
-`todo` · S · deps: B-008
+`doing` · S · deps: B-008 · branch: b-010-resolve-adr-0009-s-open-questions
 Accept the three-bucket split (public generic, private personal, client
 local). Answer the secrets question: plaintext config stays for now, the hub
 never copies or syncs it, and SOPS/age stays an option. Record the org and
