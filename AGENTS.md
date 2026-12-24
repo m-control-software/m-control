@@ -100,7 +100,8 @@ tool's directory). Add a new check to `verify.mjs`, never only to the workflow.
   Read to EOF before doing anything.
 - stdout: NDJSON `ToolEvent` lines **only** (`started` → `log`* → `result` | `error`),
   each with `type`, `ts` (ISO-8601), `toolId`, `payload`. Anything human-readable
-  goes in `log` events or stderr.
+  goes in `log` events or stderr. Exactly one outcome (`result` or `error`), as
+  the last event; interim values are `log` events.
 - Exit: `0` success, `1` expected failure (after an `error` event), `≥2` crash.
   `error.payload.recoverable`: `true` = the user can fix it, `false` = a bug.
 - `mctl run` returns the same scale to the shell: `0` success, `1` after an

@@ -44,7 +44,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `RUNNER_*` error; it is a warning in the diagnostics. For such a tool
     `mctl run` now returns `0` or `1` instead of `2`.
   - The `log` event about a failing `onDiagnostic` callback comes after the first
-    event of the tool and before the outcome, or not at all.
+    event of the tool and before the outcome. A failure after the outcome is not
+    reported.
+
+- **Tool Protocol v1 now says that a tool sends exactly one outcome**, a `result`
+  or an `error`, as its last event. The old text allowed several results, with
+  the last one winning; interim values now go into `log` events. No tool in this
+  repo sends more than one. Nothing enforces it at run time, but because a
+  guardrail after the first outcome only warns, a tool in another root that sends
+  interim results and is then cut off looks finished. **Migration:** send them as
+  `log` events, with the value in `data`.
 
 ### Fixed
 

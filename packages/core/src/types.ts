@@ -108,9 +108,10 @@ export interface LogEvent extends BaseEvent {
 }
 
 /**
- * Final result payload. A tool SHOULD emit exactly one `result` event.
- * Multiple results are allowed for streaming use cases but consumers
- * may treat the last one as authoritative.
+ * The outcome of a successful run. A tool sends exactly one outcome, a `result`
+ * or an `error`, as its last event; interim values go into `log` events. The
+ * runner passes more outcomes on as they are, but a guardrail after the first
+ * one only warns.
  */
 export interface ResultEvent extends BaseEvent {
   type: 'result';
