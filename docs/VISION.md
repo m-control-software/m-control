@@ -12,16 +12,16 @@ cloud. Each one stops now and then to ask something. Finding out which one is wa
 means cycling through many windows.
 
 That is the core problem. If m-control solves only this, it has paid for itself.
-Reminders, the day's plan, pull requests, work items and personal tools have the same
-shape: something needs you, and you should not have to go looking for it. They are built
-on top.
+Everything else is built on top. Reminders, pull requests and work items have the same
+shape: something needs you, and you should not have to go looking for it. The day's plan
+and personal tools are there because they belong to the same working day.
 
 ## For whom
 
 For its owner: one developer, at a desk with up to three screens.
 
 It has to survive a change of employer. Generic code lives in this repository, personal
-material in a private one, and client material never leaves the client's own directories
+material in a private one, and client material stays in the client's own directories
 ([ADR-0009](adr/0009-repository-topology-and-personal-work-split.md)).
 
 The repository is public under the MIT licence, so anyone may read it and take from it.
@@ -39,7 +39,8 @@ This is the goal, not today's state.
 - **You are told when you are not looking.** The longer a wait lasts, the harder it is to
   miss. A reminder is as hard to miss as an agent.
 - **You act where you are.** A session that m-control started is answered on the
-  dashboard. For any other, it says where to answer.
+  dashboard. For any other, it says where to answer. Some agents offer a channel for
+  permission requests. Where that works, you can approve or deny on the dashboard too.
 - **Work that waits on you comes with its reason.** A pull request says why it is there,
   and two taps start an agent on it.
 - **The command line works on its own.** `mctl` and its tools run as before, also with the
@@ -51,7 +52,8 @@ This is the goal, not today's state.
 - **A cloud service.** It runs on your own machine, and nothing is exposed to the
   internet. Your phone or tablet may connect to it one day, but it stays on your machine.
 - **A replacement for the tools you work with.** Editors, CI, monitoring and issue
-  trackers keep their jobs. m-control shows what waits there and helps you act on it.
+  trackers keep their jobs. Of what happens there, m-control shows only the pull requests
+  and work items that wait on you, and helps you act on them.
 - **A hidden hand in your sessions.** It writes only to sessions it owns. It answers in
   another one only through a channel that the agent offers for it.
 - **A copy of client data.** It keeps metadata. Transcripts stay in the agent's own
