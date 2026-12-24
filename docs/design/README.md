@@ -1,0 +1,230 @@
+# Dashboard design
+
+The approved direction for the m-control dashboard (B-101), and the reasons for it.
+
+- **Status:** approved by the owner on 2026-12-24, after three rounds: "This version
+  is good enough for now, thank you, I approve it!" The same message asked for two
+  additions: the settings screen with sections, and an alert when a session fails.
+  Both are in this version.
+- **Mockup:** [mockup.html](mockup.html). Download it and open it in a browser. It
+  needs no network. Tiles and settings work by touch, mouse and keyboard.
+- **Images:** [images/](images/), every screen, dark above light.
+- **Not product code.** The mockup is plain HTML, CSS and JavaScript with invented
+  data. B-102 turns its CSS variables into tokens, B-103 chooses the stack.
+
+## What the design must do
+
+1. **Answer from the chair.** One look says how many sessions need you, which ones,
+   and for how long.
+2. **Never lie by looking calm.** A session that cannot be read never looks idle.
+3. **Promise nothing it cannot do.** Most sessions are only observed, so most tiles
+   say where to answer and have no button.
+
+## The direction: Place
+
+Every session keeps its spot on the board, like a light on a cockpit warning panel:
+quiet while all is normal, lit where something is not. A lane on the left counts and
+orders the waits.
+
+![The strip with two sessions waiting, dark and light](images/strip-two-waiting.png)
+
+**Why this one.** Nothing moves under a finger. You learn where each session lives,
+so the light alone tells you which one it is. Twenty sessions fit without hiding
+one. The quiet state leaves room for a real alert.
+
+**Its weak point** was that a 4-minute and a 40-minute wait looked the same. The wait
+bar, borrowed from the rejected direction "Time", fixes that.
+
+## Status
+
+Solid means known. Hatched means not known. Colour always comes with an icon and words.
+
+![A tile in every status](images/strip-every-status.png)
+
+| Status in the model | Words on the tile | Look |
+|---------------------|-------------------|------|
+| `awaiting-permission` | Needs permission | The theme's strongest colour, wait bar |
+| `awaiting-input` | Needs an answer | The same, another icon |
+| `failed` | Failed | Red |
+| `done` | Done, not read | A bright band across the tile |
+| `working` | Working | Plain tile, coloured icon that turns |
+| `starting` | Starting | Plain tile, dashed icon |
+| `idle` | Idle | Plain tile, muted text |
+| `stale` | No reading | Hatched, dashed edge, "Was working when last read" |
+| `unknown` | Status unknown | Hatched, dashed edge, "It cannot say if it waits" |
+| `ended` | Ended | Outline only |
+
+- **Inferred** statuses say so: "Probably working", "Inferred from the log".
+- **Age of the reading** is on every large tile: "read 2 s ago". Compact tiles
+  (more than 8 sessions) drop it, and "No reading" still shows how long ago it was.
+- **Two open requests** in one session: "2 requests are open".
+- The strongest colour means "needs you" and nothing else, in every theme.
+
+## The wait bar and the three modes
+
+Every wait has a bar, on its tile and in the lane. It runs from 0 to the takeover
+limit, with a mark at the alert limit. All bars share one scale, so you can compare
+waits without reading.
+
+| Mode | Starts when | What changes | How it ends |
+|------|-------------|--------------|-------------|
+| **Ambient** | A session starts to wait | Its tile lights up and pulses three times. The lane counts it. | You answer the agent |
+| **Alert** | The oldest wait reaches 10 min | The lane fills with the strongest colour, the edge pulses slowly, the other tiles step back. Nothing moves. | You answer, or tap "Remind me in 15 min" |
+| **Alert, failed** | A session fails, at once | The same, in red. It never becomes a takeover, because nothing is blocked. | You open the session, or tap "Got it" |
+| **Critical** | A wait reaches 30 min. Later also a reminder marked as critical (B-405). | One message takes the whole strip. | You tap "Got it". The wait stays lit, and the strip takes over once more after another 30 min. |
+
+- The limits are settings. The bar and its mark follow them.
+- If a long wait and a failure alert together, the wait gets the lane and the failure
+  is listed below it.
+- **"Got it" never answers the agent**, and the screen says so.
+- **The takeover ignores touch for its first second**, so a finger on its way to a tile
+  cannot dismiss it.
+- On a desktop, critical is a banner that covers nothing.
+- With a chat open, only the left column changes, so typing is never interrupted.
+
+[Alert](images/strip-alert-wait.png) · [Failed](images/strip-alert-failed.png) ·
+[Critical](images/strip-critical.png) · [Critical during a chat](images/strip-chat-critical.png)
+
+## Three kinds of empty
+
+| Case | What it says |
+|------|--------------|
+| [Nothing needs you](images/strip-nothing-waiting.png) | "Nothing needs you", and which session cannot say if it waits |
+| [No sources set up](images/strip-empty-no-sources.png) | "No agents connected", with the list of agents |
+| [A source has failed](images/strip-empty-source-failed.png) | "Can't tell", and which source is not read since when |
+
+## Layout per screen
+
+| Screen | Layout |
+|--------|--------|
+| **Strip** | Lane, then the board: up to 8 large tiles, up to 20 compact ones |
+| **[Desktop 16:9](images/desktop-two-waiting.png)** | The same lane and tiles, with one open session below the board |
+| **[Ultrawide 21:9](images/ultrawide-two-waiting.png)** | The board in one row, or two rows with 20 sessions, and two open sessions side by side |
+
+- **Tiles never sort themselves.** They sit by project and keep their spot. Only the
+  lane sorts, oldest wait first.
+- The board changes between large and compact only when nobody has touched it for
+  10 seconds. The spot of an ended session stays empty for a while.
+- More than 20 sessions is not designed. The last spot should then say how many are
+  not shown.
+
+## Acting on a session
+
+- **What looks like a button is one, and nothing else is.** Observed sessions say
+  "Answer in the terminal". Only managed sessions get ["Answer here"](images/strip-answerable-tile.png).
+- **Nothing is approved on the board.** "Answer here" opens
+  [the exact request](images/strip-open-requests.png). Each pair of buttons answers
+  one request. No swipe, long press, drag or single key approves anything.
+- **[Chat](images/strip-chat.png)** on the strip has three columns: the count and small
+  tiles, the conversation, and the text box. The [on-screen keys](images/strip-chat-keyboard.png)
+  belong to the page, so they need no window focus. Tapping the text box asks for the
+  real keyboard. This holds whatever B-108 finds out about focus.
+
+## Touch, mouse and keyboard
+
+All three do everything. Mouse-over, keyboard focus and pressed each have
+[their own look](images/strip-touch-mouse-keyboard.png).
+
+| Key | Does |
+|-----|------|
+| Arrows | Move between sessions and buttons |
+| Enter | Open, or press the button |
+| Esc | Back to the board |
+| N | Jump to the longest wait |
+| ? | List the keys |
+
+## Settings
+
+Laid out as in an IDE: [sections on the left, one page on the right](images/strip-settings-alerts.png).
+Three things are different, because this is a status board:
+
+- The lane stays visible, so you never miss a wait while changing a setting.
+- A change applies at once. There is no Save button.
+- The alert limits are shown on the wait bar itself, which moves as you change them.
+
+| Section | Holds | Applies to |
+|---------|-------|------------|
+| Alerts | Alert limit, takeover limit, "remind me" time, what a failure does, sound, quiet hours | All screens |
+| [Appearance](images/strip-settings-appearance.png) | Theme, brightness, font, motion | This screen only |
+| [Agents](images/strip-settings-agents.png) | Which sources are read | All screens |
+| [Keyboard](images/strip-settings-keyboard.png) | The list of keys | |
+| [About](images/strip-settings-about.png) | Versions, licences | |
+
+**Themes:** Panel (default), Signal (the brand colours), Pine, Plum, Harbour and High
+contrast, [each in dark and light](images/themes.png). **Fonts:** Barlow (default),
+Sofia Sans, Inter Tight, Atkinson Hyperlegible, Iosevka and the system font
+([five of them](images/fonts.png)).
+
+A theme is only a list of colours, and a font is a name plus a width factor. Neither
+can change the layout. Every theme and font has to pass an automatic check (contrast,
+nothing cut off), or one of them will break without anyone noticing.
+
+## Sizes
+
+The Xeneon Edge is about 355 × 100 mm, so 1 mm is 1 % of the strip's height. Everything
+on the strip is sized that way, so Windows scaling changes nothing you see.
+
+| | Minimum | At 100 % | At 125 % | At 150 % |
+|---|---------|----------|----------|----------|
+| Viewport | | 2560 × 720 | 2048 × 576 | 1707 × 480 |
+| Any touch target | **10 mm**, 2 mm apart where a slip matters | 72 px | 58 px | 48 px |
+| Approve and Deny | **14 mm**, 8 mm apart | 101 px | 81 px | 67 px |
+| Text | **3.5 mm** | 25 px | 20 px | 17 px |
+| 44 CSS px, for comparison | | 6.1 mm | 7.6 mm | 9.1 mm |
+
+Labels are placed by their visible letters (`text-box: trim-both cap alphabetic`), not
+by the font's line box. That keeps them centred in every font. It works in the
+Chromium used for these checks (159); check it in any other browser.
+
+## Logo and version
+
+The full logo is on the desktop, the symbol on the strip, a one-colour version on alert
+colours. The version is next to it. A development build should say `v0.3.0-dev`, so that
+nobody mistakes it for the installed one.
+
+## Not confirmed yet
+
+- **On a real Xeneon:** the 10 mm and 3.5 mm minimums, the brightness of a full strip in
+  the evening, and whether the slow pulse helps or annoys. The mockup assumes about
+  70 cm between eyes and strip.
+- **The real Segoe UI font.** The checks ran on Linux.
+- **The settings page and the red alert** were added after the approval, at the owner's
+  request.
+- **Where settings are stored.** The design needs two places: one shared by all screens,
+  one per screen. B-104 or B-105 decides.
+
+## What this changes for other items
+
+| Item | Consequence |
+|------|-------------|
+| B-102 | Touch targets in mm on the strip, because 44 CSS px is too small there at every scale. Six themes, six fonts, and a check over all of them. |
+| B-105 | A settings page with sections, the logo and the version label. |
+| B-209 | A failure raises an alert. The limits come from settings. |
+| B-210 | Sound and quiet hours have a place in the settings. |
+| B-212 | "Attention first" is the lane's job. Tiles keep their spot. |
+
+## Rejected directions
+
+**[Time](images/rejected-time.png).** Each session is a line that runs to now, as on a
+strip-chart recorder. Best at showing how long a wait or a lost reading lasts. Rejected
+because it starts empty after a hub restart and fits only eight rows.
+
+**[Need](images/rejected-need.png).** The longest wait takes most of the strip. Best from
+across the room. Rejected because the layout moves with every wait, and a real alert has
+little left to add.
+
+## References and licences
+
+- Annunciator panels and the "dark cockpit" idea: normal is unlit, each light has a fixed
+  spot.
+- Strip-chart recorders: when the pen lifts, the paper shows it.
+- [SideCrab](https://github.com/Dixie-sketch/Clawdeck): a signal that grows with the age
+  of the oldest question.
+- [Seshboard](https://github.com/estruyf/seshboard): "next oldest wait" as the main order.
+- [c9watch](https://github.com/minchenlee/c9watch): say how many sessions are not shown.
+
+Fonts in the mockup, all under the
+[SIL Open Font License 1.1](https://openfontlicense.org): Barlow Semi Condensed, Sofia Sans
+Semi Condensed, Inter Tight, Atkinson Hyperlegible Next, and Iosevka cut down to Latin
+characters. The status icons were drawn for this mockup. The logo is from the owner's
+brand kit.

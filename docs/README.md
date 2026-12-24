@@ -14,6 +14,7 @@ Where to find what, and how the documentation is kept honest.
 2. [../BACKLOG.md](../BACKLOG.md): every work item and its status (`yarn backlog`)
 3. [prompts/](prompts/): prompts the owner runs on their own machines or in separate agents
 4. [research/](research/): what other projects do, and what we take from them
+5. [design/](design/): the approved dashboard design, with a clickable mockup
 
 **New to the project?**
 1. [VISION.md](VISION.md): what m-control is for and where it's going
@@ -34,6 +35,7 @@ docs/
 ├── adr/                    Architecture Decision Records (yarn new:adr creates one)
 ├── prompts/                Prompts to run elsewhere: machine checks, market research
 ├── research/               Merged market and code research, dated
+├── design/                 Approved dashboard design: brief, mockup, images
 ├── architecture/
 │   ├── OVERVIEW.md         Component map, run flow, tool kinds
 │   ├── constraints.md      ⚠️ The hard rules + what enforces them
@@ -58,6 +60,7 @@ reviewer checks), `LESSONS-LEARNED.md` (why things changed), `CHANGELOG.md`,
 | Change the manifest, protocol, config or CLI | `change-contract` skill |
 | Understand the tool protocol | [architecture/execution-model.md](architecture/execution-model.md) |
 | Know why we chose X over Y | [adr/](adr/) |
+| See how the dashboard should look and behave | [design/](design/) |
 | Record a decision | `write-adr` skill (`yarn new:adr`) |
 | Review a change | [../REVIEW.md](../REVIEW.md) |
 | Record a mistake so it isn't repeated | [../LESSONS-LEARNED.md](../LESSONS-LEARNED.md) — and, if it can be checked, a test |
