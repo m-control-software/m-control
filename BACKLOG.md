@@ -95,6 +95,9 @@ holds that item back.
      does.
   4. **B-002:** `yarn test` in a shell without administrator rights, with the Stream Deck
      app closed: the Snipping Tool, WindowsApps and Logi Options+ cases pass.
+     **B-032:** then open the app and run
+     `yarn vitest run tools/artifacts/stream-deck/test/check-mode.test.ts`: it passes too,
+     because the tool refuses to install while the app runs.
   5. **B-027**, still before pnpm: `mctl run stream-deck check=true --json` twice, with no
      pack edited. `buildHash` and every `pageHashes` entry are equal, and there is one for
      each page. Change one key title in a pack: only its page and `buildHash` differ. Undo
