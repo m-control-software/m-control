@@ -156,7 +156,13 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .reqs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-1);min-height:0}
 .req{background:var(--c-tile);padding:var(--sp-4);display:flex;flex-direction:column;gap:calc(var(--u)*2);min-height:0;min-width:0}
 .req h3{font-size:calc(var(--u)*6);font-weight:700;display:flex;gap:var(--sp-2);align-items:center} .req .cmd{font-family:var(--mono);font-size:calc(var(--u)*3.9);line-height:1.35;background:var(--c-field);padding:var(--sp-2) var(--sp-3);overflow-wrap:anywhere;color:var(--c-ink)} 
-.req .btns{margin-top:auto;display:flex;gap:calc(var(--u)*8)} .req .btns .btn{flex:1;min-height:var(--touch-decide);font-size:calc(var(--u)*6)}
+.reqbody{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:calc(var(--u)*2);outline-offset:0!important} .reqbody>*{flex:none} .reqbody::-webkit-scrollbar{width:calc(var(--u)*2.4)} .reqbody::-webkit-scrollbar-thumb{background:var(--c-edge)} .req .cmd{white-space:pre-wrap}
+.reqbody:focus-visible{outline:calc(var(--u)*.8) solid var(--c-focus)}
+/* The hint keeps its place when it goes, so the buttons never move because of it. */
+.hint{flex:none;display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-text);font-weight:700} .hint .i{font-size:calc(var(--u)*4.6)} .hint.off{visibility:hidden}
+.btn[aria-disabled=true]{opacity:.35;cursor:default}
+.ask{background:var(--c-need);color:var(--c-on-need);display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);font-weight:700}
+.req .btns{flex:none;display:flex;gap:calc(var(--u)*8)} .req .btns .btn{flex:1;min-height:var(--touch-decide);font-size:calc(var(--u)*6)}
 
 /* ── chat ── */
 .rail{flex:0 0 calc(var(--u)*66);display:flex;flex-direction:column;gap:var(--sp-1);min-height:0;min-width:0}
@@ -195,7 +201,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .desk .none{grid-row:2/-1;grid-column:1/-1}
 
 /* ── brand ── */
-.logo{display:block;flex:none;height:calc(var(--u)*8)} .logo .k{fill:var(--c-brand-ink)} .logo .o{fill:#FF6900}
+.logo{display:block;flex:none;height:calc(var(--u)*8)} .logo .k{fill:var(--c-brand-ink)} .logo .o{fill:var(--c-brand-spot)}
 .logo.one .k,.logo.one .o{fill:#000}
 .ver{font-size:var(--fs-meta);color:var(--c-mute);white-space:nowrap}
 .icbtn{width:var(--touch);padding:0;flex:none} .icbtn .i{font-size:calc(var(--u)*5.4)}
@@ -211,7 +217,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .tile[data-open]:active,.btn:active,.key:active,.is-press{transform:scale(.975);filter:none}
 .tile:focus-visible,.litem:focus-visible,.btn:focus-visible,.key:focus-visible,.pick:focus-visible,.is-focus{outline:calc(var(--u)*1.1) solid var(--c-focus)!important;outline-offset:calc(var(--u)*.3);z-index:4;box-shadow:0 0 0 calc(var(--u)*.3) var(--c-grout)}
 @media (any-pointer:coarse){.desk .btn{min-height:max(44px,calc(var(--u)*11))}}
-.ctl{flex:1;display:grid;grid-template:auto calc(var(--u)*46) auto/repeat(5,minmax(0,1fr));gap:calc(var(--u)*4) var(--sp-4);padding:var(--sp-3) var(--sp-4);background:var(--c-panel);align-content:center} .ctl h3{font-size:var(--fs-item);font-weight:700} .ctl .two{display:grid;gap:var(--sp-3)} .ctl .btn{min-height:calc(var(--u)*12)}
+.ctl{flex:1;display:grid;grid-template:auto calc(var(--u)*46) auto/repeat(5,minmax(0,1fr));gap:var(--sp-3) var(--sp-4);padding:var(--sp-2) var(--sp-4);background:var(--c-panel);align-content:center} .ctl h3{font-size:var(--fs-item);font-weight:700} .ctl .two{display:grid;gap:calc(var(--u)*8)} .ctl .btn{min-height:var(--touch-decide);font-size:calc(var(--u)*6)}
 
 /* ── settings: sections on the left, one page on the right, the lane stays ── */
 .settings{flex:1;min-width:0;display:grid;grid-template-columns:calc(var(--u)*47) minmax(0,1fr);gap:var(--sp-1);min-height:0} .desk .settings{grid-row:2/-1;grid-column:2}
@@ -362,7 +368,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </template>
 <script>/* A theme is only data: the same tokens, once for dark and once for light. */
 const T=(grout,panel,tile,spot,ink,mute,need,onNeed,needMute,track,fail,onFail,plate,onPlate,ok,start,hatch,edge)=>({grout,panel,tile,spot,ink,mute,need,'on-need':onNeed,'need-mute':needMute,'need-track':track,fail,'on-fail':onFail,plate,'on-plate':onPlate,ok,start,hatch,edge});
-const COMMON={dark:{add:'#1d4632',del:'#54282b',field:'#0d1114',focus:'#5cb0ff','brand-ink':'#F8F6F2'},light:{add:'#b4dcc1',del:'#eebfc0',field:'#f4f7f8',focus:'#0058c8','brand-ink':'#0C0D10'}};
+const COMMON={dark:{add:'#1d4632',del:'#54282b',field:'#0d1114',focus:'#5cb0ff','brand-ink':'#F8F6F2','brand-spot':'#FF6900'},light:{add:'#b4dcc1',del:'#eebfc0',field:'#f4f7f8',focus:'#0058c8','brand-ink':'#0C0D10','brand-spot':'#FF6900'}};
 const THEMES={
  panel:{name:'Panel',
   dark:T('#11171b','#1a2329','#26323a','#1c262c','#e9eff2','#a5b4bc','#ffb21a','#1d1300','#4a3300','#c98500','#c8232c','#ffffff','#dfe8ec','#131b20','#6fd39a','#74c9ee','#33424b','#7b8d97'),
@@ -384,7 +390,7 @@ const THEMES={
   light:T('#4a4a4a','#ffffff','#ffffff','#ffffff','#000000','#1f1f1f','#ffd500','#000000','#000000','#a88c00','#a30000','#ffffff','#000000','#ffffff','#00582a','#00457a','#d4d4d4','#000000')}};
 /* name, family, width factor: wide fonts are set a little smaller, so that no status word is ever cut. */
 const FONTS={barlow:['Barlow','"Barlow Semi Condensed"'],sofia:['Sofia Sans','"Sofia Sans Semi Condensed"',.98],inter:['Inter Tight','"Inter Tight"',.96],atkinson:['Atkinson','"Atkinson Hyperlegible Next"',.89],iosevka:['Iosevka','"Iosevka"',.92],system:['System','"Segoe UI Variable Text","Segoe UI",system-ui',.89]};
-const vars=(p,m,f)=>Object.entries({...COMMON[m],...(p==='contrast'?{field:m==='dark'?'#000000':'#ffffff'}:{}),...THEMES[p][m]}).map(([k,v])=>`--c-${k}:${v}`).join(';')+`;--font:${FONTS[f][1]},sans-serif;--k:${FONTS[f][2]||1}`;
+const vars=(p,m,f)=>Object.entries({...COMMON[m],...(p==='contrast'?{field:m==='dark'?'#000000':'#ffffff'}:{}),/* The brand orange means “needs you” in Signal, so its logo has one colour. */...(p==='signal'?{'brand-spot':COMMON[m]['brand-ink']}:{}),...THEMES[p][m]}).map(([k,v])=>`--c-${k}:${v}`).join(';')+`;--font:${FONTS[f][1]},sans-serif;--k:${FONTS[f][2]||1}`;
 'use strict';
 const P={
  starting:'<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 3.5"/>',
@@ -428,11 +434,11 @@ const two=[
  S0('quillbase-document-renderer-service','fix/table-overflow','Tables overflow the page','Claude Code','Desktop','idle',26,'Read from the registry'),
  S0('moss','main','Theme switcher','Grok Build','Terminal','unknown',null,'It cannot say if it waits',{read:'4 s'})];
 const mod=(l,o)=>l.map((s,i)=>o[i]?{...s,...o[i]}:s);
-const calm=mod(two,{0:{status:'working',m:14,sub:'Read from the registry'},4:{status:'working',m:41,sub:'Read from hooks'},5:{status:'idle',m:6,sub:'Read from the registry',read:'1 s'}});
+const calm=mod(two,{0:{status:'working',m:14,sub:'Read from the registry'},4:{status:'working',m:41,sub:'Read from hooks'}});
 const alertL=mod(two,{0:{m:6},1:{m:16},2:{m:11},3:{m:7},4:{m:12},5:{status:'working',m:21,sub:'Read from the registry',read:'1 s'},6:{m:30}});
 const failL=mod(two,{2:{status:'failed',m:1,sub:'Stopped with an error'},4:{status:'working',m:41,sub:'Read from hooks'},5:{status:'working',m:21,sub:'Read from the registry',read:'1 s'}});
 const critL=mod(alertL,{0:{m:24},4:{m:30}});
-const srcL=mod(calm,{2:{status:'stale',m:12,sub:'Was working when last read',read:'12 min'},3:{status:'stale',m:12,sub:'Had finished when last read',read:'12 min'}});
+const srcL=mod(calm,{5:{status:'idle',m:6,sub:'Read from the registry',read:'1 s'},2:{status:'stale',m:12,sub:'Was working when last read',read:'12 min'},3:{status:'stale',m:12,sub:'Had finished when last read',read:'12 min'}});
 const mk=(repo,title,agent,at,status,m,x={})=>S0(repo,'main',title,agent,at,status,m,'',x);
 const many=[two[0],two[1],mk('tidepool','Release notes for 2.4','Claude Code','Terminal','idle',41),two[2],mk('larkspur-api','Pagination contract tests','Claude Code','VS Code','working',2),
  two[3],mk('larkspur-web','Keyboard shortcuts','Claude Code','VS Code','idle',33),two[4],two[5],two[6],
@@ -441,13 +447,28 @@ const many=[two[0],two[1],mk('tidepool','Release notes for 2.4','Claude Code','T
 const every=[{...two[0],m:4},{...two[4],m:22},{...two[0],title:'Rename the storage module',m:11,sub:'2 requests are open'},
  S0('fernhill-mobile','fix/cold-start','Crash on cold start','Codex','Terminal','failed',6,'Stopped with an error'),two[3],two[1],
  S0('moss','chore/icons','Icon set clean-up','Grok Build','Terminal','working',8,'Inferred from the log',{likely:true}),S0('harbour','feature/queue-metrics','Metrics for the queue','Codex','Terminal','starting',.1,'Process found 6 s ago',{read:'6 s'}),two[6],{...two[5],agent:'Codex'},two[7],S0('larkspur-api','chore/sdk','Bump the SDK','Copilot','VS Code','ended',2,'The process is gone')];
-const answer=mod(two,{0:{title:'Rename the storage module',managed:true,sub:'2 requests are open'}});
+const answer=mod(two,{0:{title:'Rename the storage module',managed:true}});
+/* The open requests of the managed session. S.reqs and S.reqsLong list the ones not answered yet. */
+const REQ={
+ 1:{h:'Run a command',cmd:'npm run migrate -- --from storage/v1 --to storage/v2',why:'“Moves the saved data to the new format.”<br>In the tidepool folder, asked 2 min ago.'},
+ 2:{h:'Change a file outside the project',cmd:'~/.config/tidepool/storage.json',why:'“Points the app at the new data.”<br>Changes 2 lines, asked 1 min ago.'},
+ 3:{h:'Run a command',long:true,cmd:`for box in inbox outbox drafts archive; do
+  npm run migrate -- --box "$box" \\
+    --from storage/v1 --to storage/v2 \\
+    --log "logs/migrate-$box.log" || exit 1
+done
+npm run verify-storage -- --all
+npm run build
+npm test -- storage
+rm -rf ~/.local/share/tidepool/storage-v1`,why:'“Moves the saved data to the new format, then deletes the old copy.”<br>In the tidepool folder, asked 2 min ago.'}};
+const reqKey=()=>S.state==='long'?'reqsLong':'reqs',openText=n=>n===1?'1 request is open':n+' requests are open';
+const answerNow=()=>answer.map(s=>!s.managed?s:S.reqs?{...s,sub:openText(S.reqs.length)}:{...s,status:'working',m:0,sub:'Read from its own channel'});
 const chatL=mod(two,{0:{...two[0],status:'working',m:5,sub:'Read from the registry'},1:{status:'input',m:1,managed:true}});
 
 const byWait=l=>l.filter(isNeed).sort((a,b)=>b.m-a.m);
 const cnt=(l,k)=>l.filter(s=>s.status===k).length;
 const sum=l=>['working','starting','idle','done','failed'].filter(k=>cnt(l,k)).map(k=>`${cnt(l,k)} ${k}`).join(', ');
-const TIME={alert:'14:36',critical:'14:54',criticalChat:'14:54'};
+const TIME={alert:'14:36',later:'14:36',critical:'14:54',after:'14:54',criticalChat:'14:54'};
 
 let SEL=[];
 function tile(s,i,l,cols){
@@ -462,16 +483,20 @@ const COLS={8:4,12:6,20:5};
 const board=(l,n=l.length,wide)=>`<div class="board g${n}">${l.map((s,i)=>tile(s,i,l,wide&&n!==12?n===8?8:10:COLS[n])).join('')}${'<div class="spot"></div>'.repeat(n-l.length)}</div>`;
 const litem=s=>`<div class="litem" data-open="${esc(s.title)}" tabindex="0" role="button"><div class="r"><span class="age num">${age(s.m)}</span><div class="min0"><div class="n clip">${mid(s.repo)}</div><div class="w clip">${word(s)} · ${s.managed?'here':s.at}</div></div></div>${waitbar(s.m)}</div>`;
 const also=l=>['failed','done'].filter(k=>cnt(l,k)).map(k=>`<div class="also">${icon(k)}<span>${cnt(l,k)} ${k==='done'?'done, not read':k}</span></div>`).join('');
+/* Every session that cannot say if it waits, by name. The title is added only where the project has more sessions. */
+const blind=l=>{const u=l.filter(s=>s.status==='stale'||s.status==='unknown');if(!u.length)return '';
+ const names=u.length>3?[...new Set(u.map(s=>s.repo))].map(r=>{const n=u.filter(s=>s.repo===r).length;return n>1?`${r} (${n})`:r;}):u.map(s=>l.filter(x=>x.repo===s.repo).length>1?`${s.repo} (${s.title})`:s.repo);
+ return `<p class="note">${esc(names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0])} cannot say if ${u.length>1?'they wait':'it waits'}. Look there yourself.</p>`;};
 function lane(l,mode){
  if(!l.length)return `<aside class="lane"><div class="calm">No agents</div><p class="note">Turn one on in Settings, under Agents.</p><div class="lanefoot">${mark()}<span class="ver">${VERSION}</span><span class="clock num">14:32</span>${setBtn}</div></aside>`;
  const w=byWait(l),clear=l.length-cnt(l,'stale')-cnt(l,'unknown');
  const foot=`<div class="lanefoot">${mark()}<span class="ver">${VERSION}</span><span class="clock num">${TIME[mode]||'14:32'}</span>${setBtn}</div>`,read=`${clear} of ${l.length} read clearly`;
  if(mode==='alert'){const o=w[0];return `<aside class="lane on-need"><div class="oldest"><span class="age num">${age(o.m)}</span><div class="n clip">${mid(o.repo)}</div><div class="w clip">${word(o)} · ${o.at}</div></div>${waitbar(o.m)}
-  <button class="btn">Remind me in ${S.snooze} min</button>${w.slice(1,2).map(litem).join('')}<div class="lanefoot">${mark('one')}<span class="ver">${VERSION}</span><span class="clock num">${TIME.alert}</span>${setBtn}</div></aside>`;}
+  <button class="btn" data-go="later">Remind me in ${S.snooze} min</button>${w.slice(1,2).map(litem).join('')}<div class="lanefoot">${mark('one')}<span class="ver">${VERSION}</span><span class="clock num">${TIME.alert}</span>${setBtn}</div></aside>`;}
  if(mode==='failed'){const f=l.find(s=>s.status==='failed');return `<aside class="lane on-fail"><div class="failhead" data-open="${esc(f.title)}" tabindex="0" role="button">${icon('failed')}<div class="min0"><div class="n clip">${mid(f.repo)}</div><div class="w clip">Failed ${age(f.m)} ago · ${f.at}</div></div></div>
   <button class="btn">Got it</button>${w.slice(0,2).map(litem).join('')}<div class="lanefoot">${mark(f?'fail':'')}<span class="ver">${VERSION}</span><span class="clock num">14:32</span>${setBtn}</div></aside>`;}
- if(mode==='source') return `<aside class="lane"><div class="calm">Can’t tell</div><p class="note">5 of 8 sessions need nothing.</p><div class="srcfail"><b>Copilot cannot be read</b><span>Last reading 12 min ago. Its 2 sessions may be waiting for you.</span></div>${foot}</aside>`;
- if(!w.length){const u=l.filter(s=>s.status==='unknown');return `<aside class="lane"><div class="calm">Nothing needs you</div><p class="note">${sum(l)}. ${read}.</p>${u.length?`<p class="note">${u[0].repo} cannot say if it waits. Look there yourself.</p>`:''}${foot}</aside>`;}
+ if(mode==='source') return `<aside class="lane"><div class="calm">Can’t tell</div><p class="note">5 of 8 sessions need nothing.</p><div class="srcfail"><b>Copilot cannot be read</b><span>Last reading 12 min ago. larkspur-api and larkspur-web may be waiting for you.</span></div>${blind(l.filter(s=>s.agent!=='Copilot'))}${foot}</aside>`;
+ if(!w.length)return `<aside class="lane"><div class="calm">Nothing needs you</div><p class="note">${sum(l)}. ${read}.</p>${blind(l)}${foot}</aside>`;
  return `<aside class="lane"><div class="lanehead"><span class="count num">${w.length}</span><b>${w.length===1?'needs':'need'} you<small>${read}</small></b></div>${w.slice(0,3).map(litem).join('')}${w.length<3?also(l):''}${foot}</aside>`;}
 
 const MSG=`<div class="me">Keep the uploads in order after a reconnect.</div>
@@ -479,14 +504,18 @@ const MSG=`<div class="me">Keep the uploads in order after a reconnect.</div>
  <div class="tool"><div class="h"><b>Edited src/queue.ts</b><span>+3 −1</span></div><div class="diff"><div class="d">- queue.push(upload);</div><div class="a">+ upload.seq ??= nextSeq();</div><div class="a">+ queue.push(upload);</div><div class="a">+ queue.sort((a, b) => a.seq - b.seq);</div></div></div>
  <div class="tool"><div class="h"><b>Ran</b><code>npm test -- queue</code><span>42 passed, 3 s</span></div></div>
  <div class="ag">The uploads now keep their order. Should a failed upload block the ones behind it?</div>`;
+const MSG2=()=>`<div class="me">Move the saved data to the new storage format.</div>
+ <div class="ag">I will move the data first, then point the app at it. Both steps need your permission.</div>
+ <div class="tool"><div class="h"><b>Edited src/storage/index.ts</b><span>+41 −12</span></div></div>
+ ${S.reqs?`<div class="ask on-need"><span class="tb">${openText(S.reqs.length)}</span><button class="btn" data-go="request">Answer here</button></div>`:'<div class="ag">You have answered both requests. I am working on it.</div>'}`;
 const convhead=(s,x)=>`<div class="convhead"><div class="min0"><div class="name clip">${mid(s.repo)}</div><div class="sub clip">${esc(s.title)} · ${s.agent}</div></div><div class="st">${icon(s.status)}<span>${word(s)}</span></div>${x}</div>`;
 const close='<button class="btn line" data-go="two">Close</button>';
 const kb=()=>`<div class="keys">${['qwertyuiop','asdfghjkl','zxcvbnm'].map((r,i)=>`<div class="kr">${i===2?'<button class="key w2">Shift</button>':''}${[...r].map(c=>`<button class="key">${c}</button>`).join('')}${i===2?'<button class="key w2">Del</button>':''}</div>`).join('')}<div class="kr"><button class="key w2" data-go="chat">Hide</button><button class="key">,</button><button class="key sp">space</button><button class="key">.</button><button class="key">?</button><button class="key go">Send</button></div></div>`;
 function rail(l,crit){const w=byWait(l),o=w.find(s=>!s.managed)||w[0];
- const top=crit?`<div class="railneed on-need"><div class="rt"><span class="count num">30</span><div class="min0"><b>min</b><div class="w clip">gantry is waiting</div></div></div>${waitbar(1e3)}<button class="btn">Got it</button></div>`
+ const top=crit?`<div class="railneed on-need"><div class="rt"><span class="count num">30</span><div class="min0"><b>min</b><div class="w clip">gantry is waiting</div></div></div>${waitbar(1e3)}<button class="btn" data-go="chat" data-base="after">Got it</button></div>`
   :`<div class="railneed on-need"><div class="rt"><span class="count num">${w.length}</span><div class="min0"><b>need you</b><div class="w clip">${o.repo}, ${age(o.m)}</div></div></div></div>`;
  return `<div class="rail ${crit?'':''}">${top}<div class="minis">${l.map(s=>`<div class="mini-t t-${s.status} ${isNeed(s)?'need':''} ${s.managed?'cur':''}">${icon(s.status)}<div class="min0"><b class="clip">${mid(s.repo)}</b>${crit?'':`<div class="clip">${({permission:'Permission',input:'Question',done:'Done',unknown:'Unknown'})[s.status]||WORD[s.status]}</div>`}</div>${isNeed(s)?waitbar(s.m):''}</div>`).join('')}</div></div>`;}
-const compose=k=>`<div class="compose"><div class="box">${k?'No, skip it and retry later<span class="caret"></span>':'<span style="color:var(--c-mute)">Tap here, then type on your keyboard</span>'}</div>${k?kb():`<div class="btnrow"><button class="btn line">Yes, block them</button><button class="btn line">No, skip it</button></div><div class="btnrow"><button class="btn line">Attach</button><button class="btn line" data-go="keyboard">Keyboard</button><button class="btn line">Stop</button><button class="btn">Send</button></div>`}</div>`;
+const compose=(k,quick=true)=>`<div class="compose"><div class="box">${k?(quick?'No, skip it and retry later':'Keep a copy of the old data')+'<span class="caret"></span>':'<span style="color:var(--c-mute)">Tap here, then type on your keyboard</span>'}</div>${k?kb():`${quick?'<div class="btnrow"><button class="btn line">Yes, block them</button><button class="btn line">No, skip it</button></div>':''}<div class="btnrow"><button class="btn line">Attach</button><button class="btn line" data-go="keyboard">Keyboard</button><button class="btn line">Stop</button><button class="btn">Send</button></div>`}</div>`;
 const sources=['Claude Code','GitHub Copilot','Codex','Grok Build'].map(a=>`<div class="src"><b>${a}</b><span>Not set up</span></div>`).join('');
 const none=`<div class="none"><div>${logo()}<h2 class="calm">No agents connected</h2><p>There is nothing to show until you turn one on. You find them in Settings, under Agents.</p><button class="btn" data-go="setAgents">Open the agent settings</button><p class="ver" style="font-size:var(--fs-text)">${VERSION}</p></div><div>${sources}</div></div>`;
 
@@ -506,26 +535,28 @@ const PAGE={
   <div><h3 class="tb">Font</h3><div class="fonts" role="radiogroup" aria-label="Font">${Object.entries(FONTS).map(([k,[n,f]])=>`<button class="pick opt" role="radio" aria-checked="${S.font===k}" data-set="font" data-v="${k}" style='font-family:${f}'>${n}${S.font===k?icon('check'):''}</button>`).join('')}</div></div>
   ${choice('Motion','motion',[['on','Full'],['off','Reduced']])}</div>`,
  setAgents:()=>`<div class="col full">${[['claude','Claude Code','4 sessions, read 1 s ago'],['copilot','GitHub Copilot','2 sessions, read 2 s ago'],['codex','Codex','1 session, read 2 s ago'],['grok','Grok Build','1 session. It cannot say if it waits.']].map(([k,n,d])=>`<div class="line2 ag2"><div class="min0"><div class="n clip">${n}</div><div class="w clip">${S[src(k)]==='off'?(S.base==='none'?'Not set up':'Off. Its sessions are not shown.'):d}</div></div><div class="seg" role="radiogroup" aria-label="${n}">${segm(src(k),[['on','On'],['off','Off']])}</div></div>`).join('')}</div>`,
- setKeys:()=>`<div class="col full"><dl class="kbd">${[['Arrows','Move between sessions and buttons'],['Enter','Open, or press the button'],['Esc','Back to the board'],['N','Jump to the longest wait'],['?','Show this list']].map(([a,b])=>`<dt class="tb">${a}</dt><dd class="tb">${b}</dd>`).join('')}</dl><p class="note">No single key approves anything. Move to Approve, then press Enter.</p></div>`,
+ setKeys:()=>`<div class="col full"><dl class="kbd">${[['Arrows','Move between sessions and buttons'],['Enter','Open, or press the button'],['Esc','Back to the board'],['N','On the board: jump to the longest wait'],['?','Show this list']].map(([a,b])=>`<dt class="tb">${a}</dt><dd class="tb">${b}</dd>`).join('')}</dl><p class="note">No single key approves anything. Move to Approve, then press Enter.</p></div>`,
  setAbout:()=>`<div class="col full about">${logo()}<dl class="kbd"><dt class="tb">Dashboard</dt><dd class="tb">${VERSION}</dd><dt class="tb">Hub</dt><dd class="tb">${VERSION}</dd></dl><p class="note">Fonts: Barlow, Sofia Sans, Inter Tight, Atkinson Hyperlegible Next and Iosevka, under the SIL Open Font License 1.1.</p></div>`};
 const settings=p=>{const[,n,where]=SECT.find(x=>x[0]===p);return `<section class="settings"><nav class="snav" aria-label="Settings"><h2 class="tb">Settings</h2>${SECT.map(([k,l])=>`<button class="pick sec" data-go="${k}" ${k===p?'aria-current="page"':''}>${l}</button>`).join('')}<button class="btn line" data-go="two">Close</button></nav><div class="page"><header><h2 class="tb">${n}</h2><span class="tb">${where}</span></header>${PAGE[p]()}</div></section>`;};
-const BOARD={two,calm,one:[calm[1]],many,every,alert:alertL,failed:failL,source:srcL,answer,none:null};
+const after=critL,later=alertL;
+const BOARD={two,calm,after,later,one:[calm[1]],many,every,alert:alertL,failed:failL,source:srcL,get answer(){return answerNow();},none:null};
+/* The exact requests. The text scrolls and the buttons stay. When they work is decided in “the guard”, further down. */
+const sheet=()=>{const ids=[...S[reqKey()]],l=BOARD.answer;return lane(l)+`<section class="sheet"><div class="sheethead"><div class="min0"><div class="name clip">tidepool</div><div class="title clip">Rename the storage module · ${openText(ids.length)}</div></div><button class="btn line" data-go="answer">Back to the board</button></div><div class="reqs">${ids.map(id=>{const q=REQ[id];return `
+  <div class="req" data-req="${id}"><h3>${icon('permission')}<span>${q.h}</span></h3><div class="reqbody" tabindex="0" role="group" aria-label="The request"><div class="cmd">${esc(q.cmd)}</div><div class="note">${q.why}</div></div>${q.long?`<div class="hint"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5L12 19l6.5-6.5"/></svg><span class="tb">Scroll to the end to approve</span></div>`:''}<div class="btns"><button class="btn line" data-decide="deny">Deny</button><button class="btn" data-decide="approve" ${q.long?'aria-disabled="true"':''}>Approve</button></div></div>`;}).join('')}${ids.length<2?'<div class="spot"></div>':''}</div></section>`;};
+const talk=k=>{const own=S.base==='answer',l=own?BOARD.answer:S.base==='after'?mod(chatL,{4:{m:30}}):chatL,s=l.find(s=>s.managed);return rail(l)+`<section class="conv">${convhead(s,close)}<div class="msgs">${own?MSG2():MSG}</div></section>`+compose(k,!own);};
 const strip={
  two:()=>lane(two)+board(two), calm:()=>lane(calm)+board(calm), one:()=>lane([calm[1]])+board([calm[1]],8), many:()=>lane(many)+board(many),
  every:()=>board(every), alert:()=>lane(alertL,'alert')+board(alertL)+'<div class="edge"></div>', failed:()=>lane(failL,'failed')+board(failL)+'<div class="edge fail"></div>',
  critical:()=>null, source:()=>lane(srcL,'source')+board(srcL), none:()=>none,
- answer:()=>lane(answer)+board(answer),
- request:()=>lane(answer)+`<section class="sheet"><div class="sheethead"><div class="min0"><div class="name clip">tidepool</div><div class="title clip">Rename the storage module · 2 requests are open</div></div><button class="btn line" data-go="answer">Back to the board</button></div><div class="reqs">
-  <div class="req"><h3>${icon('permission')}<span>Run a command</span></h3><div class="cmd">npm run migrate -- --from storage/v1 --to storage/v2</div><div class="note">“Moves the saved data to the new format.”<br>In the tidepool folder, asked 2 min ago.</div><div class="btns"><button class="btn line">Deny</button><button class="btn">Approve</button></div></div>
-  <div class="req"><h3>${icon('permission')}<span>Change a file outside the project</span></h3><div class="cmd">~/.config/tidepool/storage.json</div><div class="note">“Points the app at the new data.”<br>Changes 2 lines, asked 1 min ago.</div><div class="btns"><button class="btn line">Deny</button><button class="btn">Approve</button></div></div></div></section>`,
- chat:()=>rail(chatL)+`<section class="conv">${convhead(chatL[1],close)}<div class="msgs">${MSG}</div></section>`+compose(false),
- keyboard:()=>rail(chatL)+`<section class="conv">${convhead(chatL[1],close)}<div class="msgs">${MSG}</div></section>`+compose(true),
- detail:()=>{const l=BOARD[S.base]||two;const s=l.find(s=>s.title===S.open)||two[4];return lane(l,['alert','failed','source'].includes(S.base)?S.base:'')+observed(s,close);},
+ answer:()=>lane(BOARD.answer)+board(BOARD.answer), after:()=>lane(after,'after')+board(after), later:()=>lane(later,'later')+board(later),
+ request:()=>sheet(), long:()=>sheet(),
+ chat:()=>talk(false), keyboard:()=>talk(true),
+ detail:()=>{const l=BOARD[S.base]||two;const s=l.find(s=>s.title===S.open)||two[4];return lane(l,S.base)+observed(s,close);},
  ...Object.fromEntries(SECT.map(([k])=>[k,()=>lane(S.base==='none'?[]:two)+settings(k)])),
  controls:()=>{const c=[['At rest',''],['Mouse over','is-hover'],['Keyboard focus','is-focus'],['Pressed','is-press'],['Open','sel']];return `<div class="ctl">${c.map(([n])=>`<h3 class="tb">${n}</h3>`).join('')}${c.map(([,k],i)=>tile({...(i%2?two[4]:two[1]),cls:k},0,two,4)).join('')}${c.map(([,k])=>`<div class="two"><button class="btn ${k==='sel'?'':k}">Approve</button><button class="btn line ${k==='sel'?'':k}">Deny</button></div>`).join('')}</div>`;},
  criticalChat:()=>{const l=mod(chatL,{4:{m:30}});return rail(l,true)+`<section class="conv">${convhead(l[1],close)}<div class="msgs">${MSG}</div></section>`+compose(true);}
 };
-const take=()=>`<div class="ui take on-need"><div class="big">${icon('input')}<div class="min0"><h2>gantry needs an answer</h2><p>Move the build to workspaces · Codex</p><p><b>Answer in the terminal</b></p></div></div><div class="side"><span class="age num">30 min</span>${waitbar(1e3)}<button class="btn" data-go="two">Got it</button><small>Stops this alert. Does not answer the agent.</small></div><div class="bottom">${mark('one')}<span>Also waiting: tidepool, 24 min</span><b class="num" style="margin-left:auto">14:54</b></div><div class="edge"></div></div>`;
+const take=()=>`<div class="ui take on-need"><div class="big">${icon('input')}<div class="min0"><h2>gantry needs an answer</h2><p>Move the build to workspaces · Codex</p><p><b>Answer in the terminal</b></p></div></div><div class="side"><span class="age num">30 min</span>${waitbar(1e3)}<button class="btn" data-go="after">Got it</button><small>Stops this alert. Does not answer the agent.</small></div><div class="bottom">${mark('one')}<span>Also waiting: tidepool, 24 min</span><b class="num" style="margin-left:auto">14:54</b></div><div class="edge"></div></div>`;
 
 const LOG={
  'Move the build to workspaces':{ev:[['13:51','You asked: “Move the build to workspaces, keep the scripts.”'],['13:58','Read package.json and 11 more files'],['14:06','Edited package.json, build/pack.mjs and 4 more files'],['14:19','Ran npm run build. It passed in 48 s.']],ask:'“The old lockfile is still used by the release script. Keep it?”',now:'Running npm test',files:[['package.json','+18 −41'],['build/pack.mjs','+52 −12'],['build/paths.mjs','+9 −9'],['.npmrc','+1 −0']],n:6},
@@ -535,21 +566,21 @@ const observed=(s,x='')=>{const g=LOG[s.title]||generic(s),need=isNeed(s),rest=g
  ${need?`<div class="hot"><time>14:24</time><span><b>${s.status==='permission'?'Asked for permission.':'Asked you a question.'}</b> ${g.ask}</span></div>`:`<div><time>Now</time><span>${g.now}</span></div>`}</div>
  <div class="facts"><div><h4>${need?'Answer':'Runs'} in ${s.at==='Terminal'?'the terminal':s.at==='Desktop'?'the desktop app':s.at}</h4><p class="note">m-control only watches this session, so it cannot answer for you.</p></div><div class="btnrow"><button class="btn">${s.at==='Terminal'?'Show the terminal':s.at==='Desktop'?'Show the app':'Show '+s.at}</button><button class="btn line">Open the folder</button></div><div><h4>${g.n} ${g.n===1?'file':'files'} changed</h4>${g.files.map(([a,b])=>`<div class="f"><span class="clip">${a}</span><span class="num">${b}</span></div>`).join('')}${rest?`<div class="f"><span>${rest} more</span></div>`:''}</div></div></section>`;};
 const chatPane=s=>`<section class="pane chat">${convhead(s,'')}<div class="msgs">${MSG}</div><div class="compose"><div class="box"><span style="color:var(--c-mute)">Answer, or give the next task</span></div><div class="btnrow"><button class="btn line">Attach</button><button class="btn line">Stop</button><button class="btn">Send</button></div></div></section>`;
-const DESK={...Object.fromEntries(SECT.map(([k])=>[k,[two]])),two:[two],calm:[calm],many:[many],alert:[alertL],failed:[failL],critical:[critL],source:[srcL],none:[null],chat:[chatL]};
+const DESK={...Object.fromEntries(SECT.map(([k])=>[k,[two]])),two:[two],calm:[calm],many:[many],alert:[alertL],failed:[failL],critical:[critL],after:[after],later:[later],source:[srcL],none:[null],chat:[chatL]};
 function desk(state,wide){
  const l=DESK[state][0],crit=state==='critical',top=`<header class="top"><div class="brandrow">${logo()}<span class="ver">${VERSION}</span></div><div class="nav"><b>Agents</b><span>Today</span><span>Reviews</span><span>Tools</span></div><button class="btn line" data-go="setAlerts">Settings</button><span class="clock num">${TIME[state]||'14:32'}</span></header>`;
  if(!l)return `<div class="ui desk ${wide?'wide':''}">${top}${none}</div>`;
  if(state in PAGE)return `<div class="ui desk ${wide?'wide':''}">${top}${lane(S.base==='none'?[]:l)}${settings(state)}</div>`;
  const g=(state==='failed'&&l.find(s=>s.status==='failed'))||l.find(s=>s.title===S.open)||l.find(s=>s.repo==='gantry'),q=l.find(s=>s.title==='Offline queue for uploads'),chat=state==='chat';
  const panes=chat?(wide?observed(g):'')+chatPane(q):observed(g)+(wide?observed(q===g?l.find(s=>s.repo==='gantry'):q):'');SEL=wide?[g.title,q===g?l.find(s=>s.repo==='gantry').title:q.title]:[chat?q.title:g.title];
- return `<div class="ui desk ${wide?'wide':''} ${state==='alert'||state==='failed'?'is-alert':''} ${crit?'has-banner':''}">${top}${crit?`<div class="banner on-need">${icon('input')}<b>gantry needs an answer</b><span>It has waited 30 min. Answer in the terminal.</span><button class="btn">Got it</button></div>`:''}${lane(l,['alert','failed','source'].includes(state)?state:crit?'critical':'')}${board(l,l.length,wide)}<div class="panes">${panes}</div></div>`;}
+ return `<div class="ui desk ${wide?'wide':''} ${state==='alert'||state==='failed'?'is-alert':''} ${crit?'has-banner':''}">${top}${crit?`<div class="banner on-need">${icon('input')}<b>gantry needs an answer</b><span>It has waited 30 min. Answer in the terminal.</span><button class="btn" data-go="after">Got it</button></div>`:''}${lane(l,['alert','failed','source'].includes(state)?state:crit?'critical':'')}${board(l,l.length,wide)}<div class="panes">${panes}</div></div>`;}
 
 const STATES=[
  ['Ambient',[['two','Two waiting'],['calm','Nothing needs you'],['one','One session'],['many','20 sessions'],['every','Every status'],['detail','One open session'],['controls','Touch, mouse, keyboard']]],
- ['Alert',[['alert','Alert: a long wait'],['failed','Alert: a session failed'],['critical','Critical: takes the strip']]],
+ ['Alert',[['alert','Alert: a long wait'],['failed','Alert: a session failed'],['critical','Critical: takes the strip'],['later','After “Remind me”'],['after','After “Got it”']]],
  ['Empty',[['none','No sources set up'],['source','A source has failed']]],
  ['Settings',SECT.map(([k,l])=>[k,'Settings: '+l])],
- ['Phase 3',[['answer','A tile you can answer'],['request','Two open requests'],['chat','Chat'],['keyboard','Chat, on-screen keys'],['criticalChat','Chat, critical alert']]]];
+ ['Phase 3',[['answer','A tile you can answer'],['request','Two open requests'],['long','A long request'],['chat','Chat'],['keyboard','Chat, on-screen keys'],['criticalChat','Chat, critical alert']]]];
 const has=(screen,st)=>screen==='strip'?st in strip:st in DESK;
 const SIZE={strip:{'100':[2560,720],'125':[2048,576],'150':[1707,480]},desk:[1920,1080],wide:[3440,1440]};
 const wrap=h=>h.replace(/(<button[^>]*>)([^<]+)(?=<)/g,'$1<span class="tb">$2</span>');
@@ -559,7 +590,7 @@ const html=(screen,st)=>wrap(raw(screen,st));
 const mode=()=>S.theme==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):S.theme;
 const stage=(h,p=S.palette,m=mode())=>`<div class="stage" data-m="${m}" style="${esc(vars(p,m,S.font)).replace(/"/g,'&quot;')};--tick:${S.alert/S.take*100}%">${h}</div>`;
 /* ── shell ── */
-const S=Object.assign({screen:'notes',state:'two',theme:'dark',palette:'panel',font:'barlow',size:'auto',motion:'on',ui:'on',base:'two',alert:10,take:30,snooze:15,fail:'alert',sound:'critical',quiet:'off',a_claude:'on',a_copilot:'on',a_codex:'on',a_grok:'on',n_claude:'off',n_copilot:'off',n_codex:'off',n_grok:'off',open:'Move the build to workspaces'},Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+const S=Object.assign({screen:'notes',state:'two',theme:'dark',palette:'panel',font:'barlow',size:'auto',motion:'on',ui:'on',base:'two',alert:10,take:30,snooze:15,fail:'alert',sound:'critical',quiet:'off',a_claude:'on',a_copilot:'on',a_codex:'on',a_grok:'on',n_claude:'off',n_copilot:'off',n_codex:'off',n_grok:'off',reqs:'12',reqsLong:'32',open:'Move the build to workspaces'},Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
 for(const k of ['alert','take','snooze'])S[k]=+S[k];
 const DIM=k=>k==='strip'?SIZE.strip['125']:SIZE[k];
 function render(){
@@ -567,21 +598,56 @@ function render(){
  const app=document.getElementById('app');document.body.classList.toggle('full',S.screen!=='notes');
  if(S.screen==='notes'){app.innerHTML=document.getElementById('notes').innerHTML;
   app.querySelectorAll('.gal[data-screen]').forEach(g=>{const k=g.dataset.screen,[w,h]=DIM(k);g.innerHTML=STATES.flatMap(x=>x[1]).filter(([v])=>has(k,v)).map(([v,t])=>`<div class="card" role="button" tabindex="0" data-s="${k}" data-v="${v}"><div class="th stagebox" style="aspect-ratio:${w}/${h}" data-w="${w}" data-h="${h}" inert>${stage(html(k,v))}</div><span class="cap">${t}</span></div>`).join('');
-   g.querySelectorAll('.card').forEach(b=>{b.onclick=()=>set({screen:b.dataset.s,state:b.dataset.v,base:b.dataset.v in BOARD?b.dataset.v:'two'});b.onkeydown=e=>{if(e.key==='Enter')b.click();};});});
+   g.querySelectorAll('.card').forEach(b=>{b.onclick=()=>set({screen:b.dataset.s,...enter(b.dataset.v)});b.onkeydown=e=>{if(e.key==='Enter')b.click();};});});
  const tg=app.querySelector('.tgal');if(tg){tg.innerHTML=Object.entries(THEMES).flatMap(([p,v])=>['dark','light'].map(m=>`<div class="card" role="button" tabindex="0" data-p="${p}" data-m="${m}"><div class="th stagebox" style="aspect-ratio:2048/576" data-w="2048" data-h="576" inert>${stage(html('strip',p==='panel'?'two':'two'),p,m)}</div><span class="cap">${v.name}, ${m}</span></div>`)).join('');
    tg.querySelectorAll('.card').forEach(b=>{b.onclick=()=>set({screen:'strip',state:'two',palette:b.dataset.p,theme:b.dataset.m});b.onkeydown=e=>{if(e.key==='Enter')b.click();};});}
- }else{if(!has(S.screen,S.state))S.state=S.state==='request'||S.state==='answer'?'two':S.state==='one'?'calm':'chat';
+ }else{if(!has(S.screen,S.state))S.state=['request','long','answer'].includes(S.state)?'two':S.state==='one'?'calm':'chat';
   app.innerHTML=`<div class="stagebox" style="width:100vw;height:100vh">${stage(html(S.screen,S.state))}</div>`;
   wire(app);}
- size();bar();}
-const back=()=>set({state:has(S.screen,S.base)?S.base:'two'});
+ size();bar();if(decide())tick();}
+/* A picture opened from the list or the menu starts fresh, with both requests open. */
+const enter=v=>({state:v,base:v in BOARD?v:v==='request'||v==='long'?'answer':'two',reqs:'12',reqsLong:'32'});
+/* Esc on the takeover does what “Got it” does: the board that follows shows the wait. */
+const back=()=>S.state==='critical'?set({state:'after',base:'after'}):set({state:has(S.screen,S.base)?S.base:'two'});
+/* Tapping a session: one that m-control started opens its chat, an observed one opens its details. */
+const openSession=title=>{const strip=S.screen==='strip',l=(strip?BOARD[S.state]||BOARD[S.base]:(DESK[S.state]||[])[0])||two,chat=l.find(s=>s.title===title)?.managed,base=BOARD[S.state]?S.state:S.base;
+ if(strip)set({open:title,state:chat?'chat':'detail',base});else set({open:title,state:chat?'chat':DESK[S.state]&&S.state!=='chat'&&!(S.state in PAGE)?S.state:'two'});};
+
+/* ── the guard: when Approve and Deny work ──
+   A press counts only if it started after the sheet had been still for one second. The second starts again whenever
+   the buttons move or the list of requests changes. Approve also waits until the end of its request has been on the screen. */
+const STILL=1000;let sheetSig='',movedAt=0,press=null,lastKey=false,ticking=false;const seen=new Set();
+const decide=()=>S.screen==='strip'&&(S.state==='request'||S.state==='long');
+const sheetNow=()=>[...document.querySelectorAll('.stage .req')].map(q=>{const r=q.querySelector('.btns').getBoundingClientRect();return[q.dataset.req,r.x,r.y,r.width,r.height].map(v=>+v?Math.round(v):v).join();}).join(';');
+function look(){const sig=sheetNow();if(sig!==sheetSig){sheetSig=sig;movedAt=performance.now();}
+ document.querySelectorAll('.stage .req').forEach(q=>{const b=q.querySelector('.reqbody');if(b.clientHeight&&b.scrollTop+b.clientHeight>=b.scrollHeight-2)seen.add(q.dataset.req);});}
+const works=b=>{look();return performance.now()-movedAt>=STILL&&(b.dataset.decide==='deny'||seen.has(b.closest('.req').dataset.req));};
+function paint(){document.querySelectorAll('.stage [data-decide]').forEach(b=>{const v=String(!works(b));if(b.getAttribute('aria-disabled')!==v)b.setAttribute('aria-disabled',v);});
+ document.querySelectorAll('.stage .hint').forEach(h=>h.classList.toggle('off',seen.has(h.closest('.req').dataset.req)));}
+function tick(){paint();if(ticking)return;ticking=true;requestAnimationFrame(function next(){if(!decide()){ticking=false;seen.clear();sheetSig='';return;}paint();requestAnimationFrame(next);});}
+const start=t=>{const b=t.closest?.('[data-decide]')||null;press={b,ok:!!b&&works(b),sig:sheetSig};};
+addEventListener('pointerdown',e=>{lastKey=false;start(e.target);},true);
+/* A press that does not count does not take the focus either, or the next Enter would approve. */
+addEventListener('mousedown',e=>{const b=e.target.closest?.('.stage [data-decide]');if(b&&decide()&&!(press?.b===b&&press.ok))e.preventDefault();},true);
+/* A held key must not press again, and never something that came under the focus meanwhile. */
+addEventListener('keydown',e=>{lastKey=true;if(e.key!=='Enter'&&e.key!==' ')return;if(e.repeat){if(e.target.closest?.('[data-decide]'))e.preventDefault();return;}start(e.target);},true);
+/* A press that ended without a click is forgotten. */
+for(const e of ['pointerup','keyup'])addEventListener(e,()=>{if(press)press.end=performance.now();},true);
+/* With no press before it, the click comes from a screen reader or similar: then it counts as a press that starts now. */
+addEventListener('click',e=>{const b=e.target.closest?.('.stage [data-decide]'),p=press&&!(performance.now()-press.end>700)?press:null;press=null;if(!b||!decide())return;const now=works(b);
+ if(p?p.b===b&&p.ok&&p.sig===sheetSig:now)answered(b.closest('.req').dataset.req);},true);
+function answered(id){const k=reqKey(),left=S[k].replace(id,'');seen.delete(id);if(left){set({[k]:left});focusSheet();}else set({state:'answer',base:'answer',reqs:''});}
+/* The focus starts on the text of the first request, never on a button. */
+const focusSheet=()=>document.querySelector('.stage .reqbody')?.focus({preventScroll:true,focusVisible:lastKey});
 function wire(app){
- app.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();const g=b.dataset.go;if(g==='two')return back();const v=g==='request'&&S.screen!=='strip'?'chat':g;if(has(S.screen,v))set({state:v,base:S.state in BOARD?S.state:S.base});});
+ app.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();const g=b.dataset.go;if(g==='two')return back();const v=g==='request'&&S.screen!=='strip'?'chat':g;if(!has(S.screen,v))return;if(v==='request'){seen.clear();sheetSig='';}set({state:v,base:b.dataset.base||(v in BOARD?v:S.state in BOARD||S.state==='critical'?S.state:S.base)});if(v==='request')focusSheet();});
  app.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set,v=b.dataset.v;set({[k]:v});document.querySelector(`[data-set=${k}][data-v=${v}]`)?.focus({focusVisible:false});});
  app.querySelectorAll('[data-step-key]').forEach(b=>b.onclick=()=>{const k=b.dataset.stepKey,by=b.dataset.by;set({[k]:S[k]+ +by});const n=document.querySelector(`[data-step-key=${k}][data-by="${by}"]`);(n.disabled?document.querySelector(`[data-step-key=${k}]:not(:disabled)`):n)?.focus({focusVisible:false});});
- app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{if(S.screen==='strip'){if(S.state!=='controls')set({open:b.dataset.open,state:'detail',base:BOARD[S.state]?S.state:S.base});}else set({open:b.dataset.open,state:DESK[S.state]&&S.state!=='chat'&&!(S.state in PAGE)?S.state:'two'});});}
+ app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{if(S.state!=='controls')openSession(b.dataset.open);});}
 /* Arrow keys move to the nearest control in that direction. */
-function move(dx,dy){const all=[...document.querySelectorAll('.stage :is([data-open],button,[role=radio]):not([inert] *)')],cur=document.activeElement;if(!all.includes(cur)){(document.querySelector('.stage .tile')||all[0])?.focus();return;}
+function move(dx,dy){const all=[...document.querySelectorAll('.stage :is([data-open],button,[role=radio],.reqbody):not([inert] *)')],cur=document.activeElement;if(!all.includes(cur)){(document.querySelector('.stage .tile')||all[0])?.focus();return;}
+ /* On the text of a request, up and down scroll first. Down at the end goes to Deny. */
+ if(dy&&cur.matches('.reqbody')){const top=cur.scrollTop;cur.scrollTop+=dy*cur.clientHeight*.6;if(cur.scrollTop!==top)return;if(dy>0)return cur.closest('.req').querySelector('[data-decide=deny]').focus();}
  const c=e=>{const b=e.getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2];},[x,y]=c(cur);let best,bd=1e9;for(const e of all){if(e===cur)continue;const[a,b]=c(e),p=(a-x)*dx+(b-y)*dy,o=Math.abs((a-x)*dy)+Math.abs((b-y)*dx);if(p<=2)continue;const d=p+o*2.5;if(d<bd){bd=d;best=e;}}best?.focus();}
 function size(){document.querySelectorAll('.stagebox').forEach(b=>{const th=b.dataset.w,bw=b.clientWidth,bh=b.clientHeight,a=bw/bh;let w,h;
   if(th)[w,h]=[+th,+b.dataset.h];
@@ -592,10 +658,10 @@ function bar(){const g=(k,o)=>`<div class="g">${o.map(([v,t])=>`<button data-k="
  document.getElementById('bar').innerHTML=g('screen',[['notes','Notes'],['strip','Strip'],['desk','16:9'],['wide','21:9']])
  +(n?`<select id="state" aria-label="State">${STATES.map(([l,o])=>`<optgroup label="${l}">${o.filter(([v])=>has(S.screen,v)).map(([v,t])=>`<option value="${v}" ${v===S.state?'selected':''}>${t}</option>`).join('')}</optgroup>`).join('')}</select><div class="g"><button data-step="-1" aria-label="Previous state">‹ Prev</button><button data-step="1" aria-label="Next state">Next ›</button></div>`:'')
  +sel('palette',Object.entries(THEMES).map(([k,v])=>[k,v.name]),'Theme')+g('theme',[['dark','Dark'],['light','Light']])+sel('font',Object.entries(FONTS).map(([k,v])=>[k,v[0]]),'Font')+(S.screen==='strip'?g('size',[['auto','Window'],['100','100%'],['125','125%'],['150','150%']]):'')+'<div class="g"><button data-act="full">Full screen</button><button data-act="hide">Hide</button></div>';
- document.querySelectorAll('[data-sel]').forEach(x=>x.onchange=()=>set({[x.dataset.sel]:x.value}));const s=document.getElementById('state');if(s)s.onchange=()=>set({state:s.value,base:s.value in BOARD?s.value:'two'});}
+ document.querySelectorAll('[data-sel]').forEach(x=>x.onchange=()=>set({[x.dataset.sel]:x.value}));const s=document.getElementById('state');if(s)s.onchange=()=>set(enter(s.value));}
 function set(o){Object.assign(S,o);history.replaceState(null,'','#'+new URLSearchParams(S));render();if(o.screen)scrollTo(0,0);}
 const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
-const step=d=>{if(S.screen==='notes')return;const o=STATES.flatMap(x=>x[1]).map(x=>x[0]).filter(v=>has(S.screen,v));const v=o[(o.indexOf(S.state)+d+o.length)%o.length];set({state:v,base:v in BOARD?v:'two'});};
+const step=d=>{if(S.screen==='notes')return;const o=STATES.flatMap(x=>x[1]).map(x=>x[0]).filter(v=>has(S.screen,v));const v=o[(o.indexOf(S.state)+d+o.length)%o.length];set(enter(v));};
 document.getElementById('bar').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.act==='full')full();else if(b.dataset.act==='hide')set({ui:'off'});else if(b.dataset.step)step(+b.dataset.step);else set({[b.dataset.k]:b.dataset.v});};
 document.getElementById('reveal').onclick=()=>set({ui:'on'});
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return;const k=e.key.toLowerCase();if(S.screen!=='notes'){

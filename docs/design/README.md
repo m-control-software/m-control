@@ -58,7 +58,8 @@ Solid means known. Hatched means not known. Colour always comes with an icon and
 - **Age of the reading** is on every large tile: "read 2 s ago". Compact tiles
   (more than 8 sessions) drop it, and "No reading" still shows how long ago it was.
 - **Two open requests** in one session: "2 requests are open".
-- The strongest colour means "needs you" and nothing else, in every theme.
+- The strongest colour means "needs you" and nothing else, in every theme. In Signal that
+  colour is the brand orange, so the logo there has one colour.
 
 ## The wait bar and the three modes
 
@@ -69,9 +70,9 @@ waits without reading.
 | Mode | Starts when | What changes | How it ends |
 |------|-------------|--------------|-------------|
 | **Ambient** | A session starts to wait | Its tile lights up and pulses three times. The lane counts it. | You answer the agent |
-| **Alert** | The oldest wait reaches 10 min | The lane fills with the strongest colour, the edge pulses slowly, the other tiles step back. Nothing moves. | You answer, or tap "Remind me in 15 min" |
+| **Alert** | The oldest wait reaches 10 min | The lane fills with the strongest colour, the edge pulses slowly, the other tiles step back. Nothing moves. | You answer, or tap ["Remind me in 15 min"](#after-you-tap-got-it-or-remind-me) |
 | **Alert, failed** | A session fails, at once | The same, in red. It never becomes a takeover, because nothing is blocked. | You open the session, or tap "Got it" |
-| **Critical** | A wait reaches 30 min. Later also a reminder marked as critical (B-405). | One message takes the whole strip. | You tap "Got it". The wait stays lit, and the strip takes over once more after another 30 min. |
+| **Critical** | A wait reaches 30 min. Later also a reminder marked as critical (B-405). | One message takes the whole strip. | You tap ["Got it"](#after-you-tap-got-it-or-remind-me). The wait stays lit, and the strip takes over once more after another 30 min. |
 
 - The limits are settings. The bar and its mark follow them.
 - If a long wait and a failure alert together, the wait gets the lane and the failure
@@ -85,13 +86,31 @@ waits without reading.
 [Alert](images/strip-alert-wait.png) · [Failed](images/strip-alert-failed.png) ·
 [Critical](images/strip-critical.png) · [Critical during a chat](images/strip-chat-critical.png)
 
+### After you tap "Got it" or "Remind me"
+
+Both lead back to the ambient board, or to the chat if one was open. The wait goes on: its
+tile stays lit, the lane still counts it, and its bar keeps filling and then stays full.
+
+| You tap | Until when that wait raises nothing | What comes then |
+|---------|-------------------------------------|-----------------|
+| **"Got it"** on a takeover ([the board after it](images/strip-after-got-it.png)) | Until the second takeover, 30 min after the tap | The second takeover. After its "Got it", nothing more. |
+| **"Remind me in 15 min"** ([the board after it](images/strip-after-remind-me.png)) | For exactly 15 min, also if it passes the takeover limit meanwhile | An alert, or a takeover if the wait is over that limit by then |
+
+- **Both cover only the waits that were shown**, which means named on the alert or the
+  takeover. "Also waiting: tidepool, 24 min" is named. A wait that is only lit on the board
+  behind it is not.
+- **A new wait follows its own clock**, also in a session whose earlier wait was covered.
+- If you answer the agent, nothing more comes for that wait.
+- Both times are settings: the takeover limit and the "remind me" time.
+- Esc on a takeover does the same as "Got it".
+
 ## Three kinds of empty
 
 | Case | What it says |
 |------|--------------|
-| [Nothing needs you](images/strip-nothing-waiting.png) | "Nothing needs you", and which session cannot say if it waits |
+| [Nothing needs you](images/strip-nothing-waiting.png) | "Nothing needs you", and the name of every session that cannot say if it waits, `stale` as well as `unknown` |
 | [No sources set up](images/strip-empty-no-sources.png) | "No agents connected", with the list of agents and a button that opens Settings → Agents |
-| [A source has failed](images/strip-empty-source-failed.png) | "Can't tell", and which source is not read since when |
+| [A source has failed](images/strip-empty-source-failed.png) | "Can't tell", which source is not read since when, and the same names |
 
 ## Layout per screen
 
@@ -105,6 +124,8 @@ waits without reading.
   lane sorts, oldest wait first.
 - The board changes between large and compact only when nobody has touched it for
   10 seconds. The spot of an ended session stays empty for a while.
+- In the lane, a session is named by its project, and also by its title if the project has
+  more than one. With more than three names, a project with several is counted: "gantry (2)".
 - More than 20 sessions is not designed. The last spot should then say how many are
   not shown.
 
@@ -112,6 +133,9 @@ waits without reading.
 
 - **What looks like a button is one, and nothing else is.** Observed sessions say
   "Answer in the terminal". Only managed sessions get ["Answer here"](images/strip-answerable-tile.png).
+- **Tapping the tile itself** opens the chat of a managed session, and
+  [the details](images/strip-open-session.png) of an observed one. The items in the lane do
+  the same. The chat says which requests are open and leads to them.
 - **Nothing is approved on the board.** "Answer here" opens
   [the exact request](images/strip-open-requests.png). Each pair of buttons answers
   one request. No swipe, long press, drag or single key approves anything.
@@ -120,6 +144,24 @@ waits without reading.
   belong to the page, so they need no window focus. Tapping the text box asks for the
   real keyboard. This holds whatever B-108 finds out about focus.
 
+### When Approve and Deny work
+
+A tile and the buttons on the request sheet can lie at the same point, so a double tap on
+"Answer here" would answer a request nobody has read. These rules prevent it, for touch,
+mouse and Enter alike:
+
+- **A press counts only if it started after the sheet had been still for one second.**
+  Until then both buttons are dimmed.
+- **The second starts again whenever the buttons move or the requests change:** one is
+  answered, arrives or disappears, or the window changes its size.
+- **A press that does not count does nothing**, however long it is held. Holding Enter
+  never presses twice.
+- **The keyboard focus never starts on Approve.** It starts on the text of the first
+  request, and again there after each answer. Down leads to Deny first.
+- **The buttons are always on the screen, and [a long request scrolls](images/strip-long-request.png)
+  above them.** Approve works only after the end of the request has been on the screen, and
+  a line above the buttons says so. Deny does not need the end.
+
 ## Touch, mouse and keyboard
 
 All three do everything. Mouse-over, keyboard focus and pressed each have
@@ -127,10 +169,10 @@ All three do everything. Mouse-over, keyboard focus and pressed each have
 
 | Key | Does |
 |-----|------|
-| Arrows | Move between sessions and buttons |
+| Arrows | Move between sessions and buttons. On a long request, up and down scroll it first. |
 | Enter | Open, or press the button |
 | Esc | Back to the board |
-| N | Jump to the longest wait |
+| N | Jump to the longest wait. Works on the board only. |
 | ? | List the keys |
 
 ## Settings
@@ -170,7 +212,7 @@ on the strip is sized that way, so Windows scaling changes nothing you see.
 | Any touch target | **10 mm**, 2 mm apart where a slip matters | 72 px | 58 px | 48 px |
 | Approve and Deny | **14 mm**, 8 mm apart | 101 px | 81 px | 67 px |
 | Text | **3.5 mm** | 25 px | 20 px | 17 px |
-| 44 CSS px, for comparison | | 6.1 mm | 7.6 mm | 9.1 mm |
+| 44 CSS px, for comparison | | 6.1 mm | 7.6 mm | 9.2 mm |
 
 Labels are placed by their visible letters (`text-box: trim-both cap alphabetic`), not
 by the font's line box. That keeps them centred in every font. It works in the
@@ -179,8 +221,8 @@ Chromium used for these checks (159); check it in any other browser.
 ## Logo and version
 
 The full logo is on the desktop, the symbol on the strip, a one-colour version on alert
-colours. The version is next to it. A development build should say `v0.3.0-dev`, so that
-nobody mistakes it for the installed one.
+colours and everywhere in the Signal theme. The version is next to it. A development build
+should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
 
 ## Not confirmed yet
 
@@ -188,6 +230,11 @@ nobody mistakes it for the installed one.
   the evening, and whether the slow pulse helps or annoys. The mockup assumes about
   70 cm between eyes and strip.
 - **The real Segoe UI font.** The checks ran on Linux.
+- **Some fonts cut off words**, although none may. "Needs permission · Terminal" in the lane
+  is cut in Sofia Sans, Atkinson and Iosevka. On the narrower tiles of
+  [12 sessions](images/strip-every-status.png), "Was working when last read" is cut in every
+  font except Barlow. There are more. The mockup is left as it is. This is work for B-102,
+  whose automatic check has to catch them.
 - **The settings page and the red alert** were added after the approval, at the owner's
   request.
 - **Where settings are stored.** The design needs two places: one shared by all screens,
@@ -197,9 +244,9 @@ nobody mistakes it for the installed one.
 
 | Item | Consequence |
 |------|-------------|
-| B-102 | Touch targets in mm on the strip, because 44 CSS px is too small there at every scale. Six themes, six fonts, and a check over all of them. |
+| B-102 | Touch targets in mm on the strip, because 44 CSS px is too small there at every scale. Six themes, six fonts, and a check over all of them, which has to find the words that are cut off today. |
 | B-105 | A settings page with sections, the logo and the version label. |
-| B-209 | A failure raises an alert. The limits come from settings. |
+| B-209 | A failure raises an alert. The limits come from settings. What "Got it" and "Remind me" silence, and for how long, is defined above. |
 | B-210 | Sound and quiet hours have a place in the settings. |
 | B-212 | "Attention first" is the lane's job. Tiles keep their spot. |
 
