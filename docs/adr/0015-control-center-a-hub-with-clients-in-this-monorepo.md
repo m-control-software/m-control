@@ -23,8 +23,7 @@ dashboard and a notification center as Electron apps, each in its own private re
 - The hub, the dashboard and the CLI share one set of data shapes, and those will change
   often while they are being built.
 
-It has to be decided now because the module boundaries (B-017), the specs (B-013) and the hub
-itself (B-104) build on it.
+The module boundaries (B-017), the specs (B-013) and the hub itself (B-104) build on this.
 
 ## Decision
 
@@ -42,31 +41,31 @@ this monorepo.**
    stopped or has crashed.
 4. **The hub and the dashboard are not tools.** They have no manifest, and discovery does not see
    them. `ProcessRunner` and Tool Protocol v1 stay as they are, and the hub runs tools through
-   `core`, as the CLI does.
+   `core`.
 5. **Apps outside the control center keep their own repo**, such as the teleprompter in ADR-0009.
    They share no contracts with the hub.
 6. **The principles in [ROADMAP §2](../ROADMAP.md#2-principles)** apply to all of it. Breaking one
    needs an ADR.
 
 The layout and the import rules are in [ROADMAP §3](../ROADMAP.md#3-target-architecture), and B-017
-enforces them. These are the rules that are easy to get wrong, with their reasons:
+enforces them. The rules that are easy to get wrong:
 
 - **Agent observers are a package, agent drivers are not.** `packages/agents` finds sessions and
-  derives their status. The hub and the CLI both import it, so both judge a session by the same rules. Drivers
-  live in the hub, because only the hub may write to a session. This also keeps the agent SDKs,
-  which ship binaries, out of the CLI's single-file bundle.
+  derives their status. The hub and the CLI both import it, so both judge a session by the same
+  rules. Drivers live in the hub, because only the hub may write to a session. This also keeps the
+  agent SDKs, which ship binaries, out of the CLI's single-file bundle.
 - **`packages/agents` may use Node built-ins** (files, processes, `node:sqlite`), call cloud APIs,
   and import `core` for its errors. It may not use native addons or agent SDKs, and it opens no
   port.
-- **`mctl` starts the hub as a process and never imports it.** It finds the hub relative to its
-  own file, as it finds `tools/` in a checkout today. So a checkout starts its own hub, and an
-  installed copy starts the one of its own version. It never searches the config or the current
+- **`mctl hub start` starts the hub as a process and never imports it.** It finds the hub relative
+  to its own file, as it finds `tools/` in a checkout today. So a checkout starts its own hub, and
+  an installed copy starts the one of its own version. It never searches the config or the current
   directory, and never falls back to another copy. B-025 has to install the two side by side.
 - **`mctl hub hooks install` runs in the CLI**, with the hub running or not, and only there. Hooks
-  are commands that agents run, so a hub route that writes them would let a stolen dashboard
-  credential plant code that stays after the credential is revoked. The dashboard can show the
-  command to run. What is written for each agent is code in `packages/agents`, next to that agent's
-  observer. The hook script itself imports nothing from the monorepo.
+  are commands that agents run. With no route for them in the API, a stolen credential with a weaker
+  scope than `control` cannot plant one. With `control` it still can, by starting an agent that
+  writes hooks itself. What is written for each agent is code in `packages/agents`, next to that
+  agent's observer. The hook script itself imports nothing from the monorepo.
 - **Tools still import nothing, so a provider needs no schema at run time.** The hub checks every
   result against `packages/contracts`. For the author, the scaffolder (B-402) puts the generated
   JSON Schema and an example next to the provider, in any language and any repo, and
@@ -77,16 +76,18 @@ enforces them. These are the rules that are easy to get wrong, with their reason
 
 **Trust.** No request is trusted because it comes from loopback. The dashboard, the CLI and the
 hooks are each a client with a credential and scopes. A hook gets a scope of its own, `ingest`: it
-can report events and wait for the answer to its own request, nothing else.
+can report events and wait for the answer to its own request, nothing else. Credentials protect
+the hub against websites and other devices, not against a process of the same user: an agent with a
+shell can read what the user can read.
 
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
 resumable event stream, idempotent and audited actions, and a transport behind an interface.
-Adding them later would touch every route. Pairing and remote access wait for Phase 7.
+Pairing and remote access wait for Phase 7.
 
-**Left open here:** HTTP framework (D-06), storage (D-09), where settings live and how a client
-gets its credential (B-104), installation (D-12, B-025), frontend (D-05, B-103), drivers
-(D-07, B-301).
+**Left open here:** HTTP framework (D-06), storage (D-09), where settings live, how a client
+gets its credential and which scopes the CLI gets (B-104), installation (D-12, B-025), frontend
+(D-05, B-103), drivers (D-07, B-301).
 
 ## Consequences
 
@@ -108,8 +109,8 @@ gets its credential (B-104), installation (D-12, B-025), frontend (D-05, B-103),
 - ❌ The seams cost work now, for devices that may never come
 
 ### Neutral
-- ⚪ `packages/contracts` and the dashboard run in a browser, so they cannot use the error classes
-  of `core`
+- ⚪ `packages/contracts`, the dashboard and the hub's `domain` may not import `core`, so they cannot
+  use its error classes
 
 ## Alternatives Considered
 
@@ -138,8 +139,8 @@ the better choice for one window on one screen.
 ## Related Decisions
 
 - **Supersedes in part:** [ADR-0009](0009-repository-topology-and-personal-work-split.md): own repos
-  for the agent dashboard and the notification center. Its rule stays for other apps. The split into generic, personal and
-  client material stays; B-010 settles the rest.
+  for the agent dashboard and the notification center. The split into generic, personal and client
+  material stays; B-010 settles the rest.
 - **Supersedes in part:** [ADR-0010](0010-tool-kinds-task-app-artifact.md): `kind: "app"` and
   `AppLauncher` as the way to run them. B-011 settles whether anything else needs the kind.
 - **Depends on:** [ADR-0007](0007-config-driven-tool-discovery.md) (tools roots, open config)
