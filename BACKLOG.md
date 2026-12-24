@@ -87,7 +87,8 @@ holds that item back.
      end). Check out the last commit before B-007 (`<fill in when B-007 merges>`), run
      `scripts/install.ps1`, then
      [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in BASELINE
-     mode.
+     mode. **B-005:** start the installer in Windows PowerShell 5.1 (`powershell`, not
+     `pwsh`). It says "OK Node.js detected: v24…" and goes on.
   2. **B-030**, during that install: it says "Tools root already registered", the config
      is byte for byte the same, and `mctl list` warns about no duplicates.
   3. **B-031:** the table in pull request #10, run with the installed `mctl`, so without
@@ -304,8 +305,8 @@ same hash in every run; a failed package lookup is a warning; an unusable projec
 leaves the user's in force.
 Merged on 2026-12-24 as 8ccb3ab (#17).
 
-### B-035 · Clear what the verifications of B-032 and B-034 left
-`todo` · S · deps: B-034
+### B-035 · Clear what the verifications of B-032, B-034 and B-005 left
+`doing` · S · deps: B-034 · branch: b-035-clear-what-the-verifications-of-b-032-b-03
 - The runner hides a crash: when a guardrail fires after the outcome, the crash check is
   skipped, even if the tool had already exited by itself. `started`, `result`, 10,000 `log`
   lines and exit 3 gave exit code 2 before B-034 and give 0 now, without `TOOL_CRASH`.
@@ -329,8 +330,15 @@ Merged on 2026-12-24 as 8ccb3ab (#17).
   from a cloud session: update the branch with `main` through the API, wait until both CI
   jobs are green on that exact commit, mark the draft ready, then squash-merge with the
   commit pinned. No rebase and no force-push.
-Done when: each point is done, with a test for both runner points, for `timeouts` and for
-both tool messages.
+- `test/check-node.test.ts`: "the installers check Node before they change anything" only
+  compares the check with the first `yarn install`, so a folder created before it goes
+  unnoticed. Run `install.sh` with a stand-in old `node` and an empty HOME, and assert that
+  nothing was written. For `install.ps1`, give the test a title that says what it checks.
+- The workflows use `actions/checkout@v4`, `setup-node@v4` and `setup-python@v5`, which
+  target Node 20. GitHub already forces them onto Node 24 and warns in every run. Move to
+  the versions that target Node 24.
+Done when: each point is done, with a test for both runner points, for `timeouts`, for
+both tool messages and for `install.sh`; no CI run warns about Node 20.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
@@ -358,7 +366,7 @@ Merged on 2026-12-22 as f838478 (#7), 05a4366 (#8) and 5af0c2b (#6), each with b
 CI jobs green.
 
 ### B-005 · Move from Node 22 to Node 24 LTS
-`doing` · S · deps: B-002, B-004, D-02, O-3 · branch: b-005-move-from-node-22-to-node-24-lts
+`done` · S · deps: B-002, B-004, D-02, O-3
 Node 22 reaches end of life in 2027-04. The work machine already runs Node 24
 (supported until 2028-04), and its system Node is shared with client work, so
 the project must not force an upgrade there. Update `.nvmrc`, `engines`
@@ -370,6 +378,8 @@ Cloud sessions start with Node 22, and Yarn 1 refuses to install when `engines` 
 match, so the session setup must pick Node 24 (checked 2026-12-24).
 Done when: `verify` is green on Node 24 on both CI jobs, and a fresh cloud session can
 install.
+The installer under Windows PowerShell 5.1 is open until O-12. Merged on 2026-12-24 as
+0191ef0 (#18).
 
 ### B-006 · Move to ESLint 10 flat config and TypeScript 6.0
 `todo` · S · deps: B-004
@@ -386,7 +396,9 @@ Get strict dependencies (no phantom imports), workspace filters, blocked
 install scripts and a minimum release age for new versions, before the hub
 and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
 `release.mjs`, `install.ps1`/`install.sh`, CI, the Copilot setup steps, the
-docs and the skills that name `yarn`.
+docs, the session-start hook and the skills that name `yarn`. On the way, stop
+`verify.mjs` from passing arguments together with `shell: true`: Node 24 warns about it
+on Windows (DEP0190).
 Done when: `pnpm verify` is green on both CI jobs; a fresh install with
 `install.ps1` works on Windows; the installed `mctl`/`mm` launchers, the
 chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
