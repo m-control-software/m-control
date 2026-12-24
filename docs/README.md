@@ -23,7 +23,7 @@ Where to find what, and how the documentation is kept honest.
 
 **Making an architectural change?**
 1. [architecture/constraints.md](architecture/constraints.md): non-negotiable rules
-2. [adr/](adr/): past decisions; ADR-0009 and ADR-0010 are still Proposed
+2. [adr/](adr/): past decisions; ADR-0015 is the control center architecture; ADR-0009 and ADR-0010 are still Proposed
 3. The `change-contract` and `write-adr` skills (`AGENTS.md` → "Procedures")
 
 ## Layout
