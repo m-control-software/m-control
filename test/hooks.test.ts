@@ -93,4 +93,100 @@ describe('session-start', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
   });
+
+  describe('when node is older than .nvmrc', () => {
+    let root: string;
+    let envFile: string;
+
+    // A copy in a repo of its own that asks for a Node nobody has.
+    beforeEach(() => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), 'session-hook-'));
+      envFile = path.join(root, 'env');
+      fs.mkdirSync(path.join(root, '.claude', 'hooks'), { recursive: true });
+      fs.copyFileSync(
+        path.join(HOOKS, 'session-start.mjs'),
+        path.join(root, '.claude', 'hooks', 'session-start.mjs')
+      );
+      fs.writeFileSync(path.join(root, '.nvmrc'), '999\n');
+    });
+
+    afterEach(() => {
+      fs.rmSync(root, { recursive: true, force: true });
+    });
+
+    /** Runs the copy, with `opt` in the place of /opt. */
+    const start = (opt: string, env: NodeJS.ProcessEnv = {}) =>
+      spawnSync(
+        process.execPath,
+        [path.join(root, '.claude', 'hooks', 'session-start.mjs'), opt],
+        {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            CLAUDE_CODE_REMOTE: 'true',
+            CLAUDE_ENV_FILE: envFile,
+            ...env,
+          },
+        }
+      );
+
+    it('says in one line what is missing, and installs nothing', () => {
+      const r = start(path.join(root, 'opt'));
+      expect(r.status, r.stderr).toBe(0);
+      expect(r.stdout.trimEnd().split('\n')).toHaveLength(1);
+      expect(r.stdout).toContain('Node 999');
+      expect(r.stdout).toContain(process.version);
+      expect(r.stdout).toContain(path.join(root, 'opt', 'node999', 'bin'));
+      expect(fs.existsSync(envFile)).toBe(false);
+    });
+
+    // Cloud sessions run on Linux; the stand-ins are shell scripts.
+    describe.skipIf(process.platform === 'win32')('and /opt has it', () => {
+      let bin: string;
+
+      beforeEach(() => {
+        bin = path.join(root, 'opt', 'node999', 'bin');
+        const other = path.join(root, 'other');
+        fs.mkdirSync(bin, { recursive: true });
+        fs.mkdirSync(other);
+        const script = (file: string, body: string) =>
+          fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+        script(path.join(bin, 'node'), 'echo v999.0.0');
+        // Like the cloud image: yarn is not next to the newer node.
+        script(
+          path.join(other, 'yarn'),
+          `echo "$(node --version) $*" >> "${root}/yarn.log"`
+        );
+      });
+
+      const PATH = () => `${path.join(root, 'other')}:${process.env.PATH}`;
+
+      it('installs with it and puts it first in PATH for the session', () => {
+        fs.writeFileSync(envFile, 'export KEPT=1\n');
+        const r = start(path.join(root, 'opt'), { PATH: PATH() });
+        expect(r.status, r.stderr).toBe(0);
+        expect(r.stdout.trimEnd().split('\n')).toHaveLength(1);
+        expect(fs.readFileSync(path.join(root, 'yarn.log'), 'utf-8')).toBe(
+          'v999.0.0 install --frozen-lockfile\n' +
+            'v999.0.0 workspace @m-control/core build\n'
+        );
+        const later = spawnSync(
+          'sh',
+          ['-c', `. "${envFile}"; echo "$KEPT $(node --version)"`],
+          { encoding: 'utf8' }
+        );
+        expect(later.stdout).toBe('1 v999.0.0\n');
+      });
+
+      it('asks for the PATH when the session cannot take it', () => {
+        const r = start(path.join(root, 'opt'), {
+          PATH: PATH(),
+          CLAUDE_ENV_FILE: '',
+        });
+        expect(r.status, r.stderr).toBe(0);
+        expect(r.stdout.trimEnd().split('\n')).toHaveLength(1);
+        expect(r.stdout).toContain(`Put ${bin} first in PATH`);
+      });
+    });
+  });
 });

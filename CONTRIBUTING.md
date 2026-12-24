@@ -14,7 +14,7 @@ This document describes how to work with the m-control project: branching, CI, c
 
 ### Prerequisites
 
-- Node.js 20+ (22 recommended, `.nvmrc`)
+- Node.js 24+ (`.nvmrc`)
 - Yarn 1.22 (pinned by `packageManager`)
 - Git
 - Python 3.10+ (for Python tools and their tests)

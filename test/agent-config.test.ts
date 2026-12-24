@@ -128,3 +128,25 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
     expect(steps(jobs['ci-windows'])).toBe(steps(jobs.ci));
   });
 });
+
+describe('Node version', () => {
+  const nvmrc = read('.nvmrc').trim();
+
+  // The installers and the session-start hook compare it as a number.
+  it('is a bare major version in .nvmrc', () => {
+    expect(nvmrc).toMatch(/^\d+$/);
+  });
+
+  it('is the minimum in "engines"', () => {
+    expect(JSON.parse(read('package.json')).engines.node).toBe(`>=${nvmrc}`);
+  });
+
+  // Newer types would offer an API that the runtime does not have.
+  it.each(['packages/core/package.json', 'apps/mctl/package.json'])(
+    'is the major version of @types/node in %s',
+    (file) => {
+      const range = JSON.parse(read(file)).devDependencies['@types/node'];
+      expect(/^\^(\d+)\./.exec(range)?.[1]).toBe(nvmrc);
+    }
+  );
+});

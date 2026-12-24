@@ -60,6 +60,10 @@ yarn setup:linters          # ruff + PSScriptAnalyzer at the versions in linters
 node apps/mctl/dist/bundle/index.js <init|list|run|doctor>
 ```
 
+When `node --version` is older than `.nvmrc`, put a matching Node first in PATH
+in every command (cloud images have one in `/opt/node<major>/bin`): Yarn refuses
+to install on an older one.
+
 CI runs `scripts/verify.mjs` and nothing else, so `yarn verify` passing locally
 is the bar before pushing. Its steps: install `--frozen-lockfile`, build core,
 typecheck (workspaces, plus every test file via the root `tsconfig.json`),

@@ -25,7 +25,7 @@
     "clean": "node scripts/clean.mjs"
   },
   "engines": {
-    "node": ">=20.0.0",
+    "node": ">=24",
     "yarn": ">=1.22.0 <2"
   },
   "packageManager": "yarn@1.22.22",

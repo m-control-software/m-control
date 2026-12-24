@@ -5,16 +5,45 @@
 // core. Local sessions are left alone — a developer's checkout is already set
 // up, and a hook must not reinstall dependencies on every start.
 //
+// The cloud image's default `node` can be older than .nvmrc, and Yarn 1 then
+// refuses to install. The image keeps other versions in /opt/node<major>, so
+// this picks the one from .nvmrc, for its own commands and, through
+// CLAUDE_ENV_FILE, for every later Bash command of the session. The optional
+// argument replaces /opt in tests.
+//
 // Whatever this prints on stdout is added to the session's context, so it
 // stays to one line.
 
 import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 if (process.env.CLAUDE_CODE_REMOTE !== 'true') process.exit(0);
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const shell = process.platform === 'win32';
+
+const needed = Number(readFileSync(join(repoRoot, '.nvmrc'), 'utf-8'));
+const found = Number(process.versions.node.split('.')[0]);
+let nodeNote = '';
+if (found < needed) {
+  const bin = join(process.argv[2] ?? '/opt', `node${needed}`, 'bin');
+  if (!existsSync(join(bin, 'node'))) {
+    console.log(
+      `m-control: nothing installed. Node ${needed} or newer is needed (.nvmrc), but \`node\` is ${process.version} and there is none in ${bin}.`
+    );
+    process.exit(0);
+  }
+  process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
+  if (process.env.CLAUDE_ENV_FILE) {
+    // Append: other hooks write to this file too.
+    appendFileSync(process.env.CLAUDE_ENV_FILE, `export PATH="${bin}:$PATH"\n`);
+    nodeNote = ` Node ${needed} from ${bin} is first in PATH.`;
+  } else {
+    nodeNote = ` Put ${bin} first in PATH in every command: \`node\` is ${process.version}, .nvmrc needs ${needed}.`;
+  }
+}
 
 for (const args of [
   ['install', '--frozen-lockfile'],
@@ -28,11 +57,11 @@ for (const args of [
   if (r.status !== 0) {
     // Non-zero would not stop the session; say what broke instead.
     console.log(
-      `m-control session setup failed at 'yarn ${args.join(' ')}'. Run it manually.`
+      `m-control session setup failed at 'yarn ${args.join(' ')}'.${nodeNote} Run it manually.`
     );
     process.exit(0);
   }
 }
 console.log(
-  'm-control: dependencies installed and core built. `yarn verify` is the bar before pushing.'
+  `m-control: dependencies installed and core built.${nodeNote} \`yarn verify\` is the bar before pushing.`
 );
