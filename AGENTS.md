@@ -14,7 +14,7 @@ whether it can be a check.
 ## What this is
 
 A personal CLI orchestrator (`mctl`) that discovers and runs standalone tool
-processes, growing into a personal + work control center (ADR-0015, Proposed)
+processes, growing into a personal + work control center (ADR-0015)
 and, longer term, a product for developer teams (`docs/VISION.md`).
 
 | Path | What it is |
@@ -244,8 +244,9 @@ user asks.
   place status is kept; read it with `yarn backlog`). Phases, target architecture and open decisions:
   `docs/ROADMAP.md`.
 - Architectural decisions get an ADR in `docs/adr/`: `yarn new:adr` (the
-  `write-adr` skill). ADR-0009, ADR-0010 and ADR-0015 are **Proposed**: read their Open
-  Questions before structural work (repo layout, manifest `kind`/`visibility`, hub and dashboard).
+  `write-adr` skill). ADR-0009 and ADR-0010 are **Proposed**: read their Open
+  Questions before structural work (repo layout, manifest `kind`/`visibility`).
+  ADR-0015 is the architecture of the hub, the dashboard and the CLI.
 - Where to update what, when you change it:
   - a contract (manifest, protocol, config, CLI surface) → this file,
     `docs/architecture/execution-model.md`, and `CHANGELOG.md`;
