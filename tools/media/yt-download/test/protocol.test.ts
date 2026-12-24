@@ -105,13 +105,21 @@ describe(`${id} dependency resolution`, () => {
     expect(String(r.error?.message)).toContain('tools.yt-download.ytDlpPath');
   });
 
-  it('fails with CONFIG_INVALID when a path key is not a string', () => {
+  it.each([
+    ['a string in a list', ['fake-token-123'], 'an array'],
+    ['an object', { token: 'fake-token-123' }, 'an object'],
+    ['a number', 4242424242, 'a number'],
+  ])('names the type of a path that is %s, not the value', (...row) => {
+    const [, value, type] = row;
     const r = run(
       { url: 'https://youtu.be/abcdefghijk' },
-      { 'yt-download.outputDir': 42 }
+      { 'yt-download.outputDir': value }
     );
     expectRecoverableError(r, id);
     expect(r.error?.code).toBe('CONFIG_INVALID');
+    expect(r.error?.message).toContain('tools.yt-download.outputDir');
+    expect(r.error?.message).toContain(`but it is ${type}`);
+    expect(r.stdout + r.stderr).not.toMatch(/fake-token-123|4242424242/);
   });
 });
 

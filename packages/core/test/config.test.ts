@@ -493,9 +493,15 @@ describe('loadConfig', () => {
     });
 
     it.each([
-      ['timeouts', null],
-      ['the values in it', { default: null, tools: null }],
-    ])('treats null for %s as not set, in either layer', (_what, empty) => {
+      ['null', null],
+      ['0', 0],
+      ['false', false],
+      ['an empty string', ''],
+      ['a number', 60_000],
+      ['a string', '60000'],
+      ['a list', [60_000]],
+      ['null for the values in it', { default: null, tools: null }],
+    ])('treats %s as not set, in either layer', (_what, empty) => {
       const set = { ...valid, timeouts: user };
       const unset = { ...valid, timeouts: empty };
       expect(load(set, unset).timeouts).toEqual(user);
