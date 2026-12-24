@@ -89,7 +89,7 @@ function Resolve-DeckAppx {
         if ($_.Exception -is [System.Management.Automation.CommandNotFoundException]) {
             $reason = 'this PowerShell has no usable Get-AppxPackage'
         }
-        if ($null -eq $LookupFailures) { $LookupFailures.Add($reason) }
+        if ($null -ne $LookupFailures) { $LookupFailures.Add($reason) }
         return $null
     }
     if (-not $pkg -or -not $pkg.InstallLocation) { return $null }

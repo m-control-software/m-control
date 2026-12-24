@@ -135,6 +135,7 @@ function Resolve-DeviceBlock {
     foreach ($entry in $Bundles.GetEnumerator()) {
         if ($entry.Value.Device) { $names.Add($entry.Key) }
     }
+    $names.Sort([System.StringComparer]::Ordinal)
     $candidates = @(foreach ($name in $names) { $Bundles[$name] })
     if ($PreferModel) {
         $match = @($candidates | Where-Object { (Get-SpecProperty $_.Device 'Model') -eq $PreferModel })
