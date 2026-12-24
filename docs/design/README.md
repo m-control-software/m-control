@@ -90,7 +90,7 @@ waits without reading.
 | Case | What it says |
 |------|--------------|
 | [Nothing needs you](images/strip-nothing-waiting.png) | "Nothing needs you", and which session cannot say if it waits |
-| [No sources set up](images/strip-empty-no-sources.png) | "No agents connected", with the list of agents |
+| [No sources set up](images/strip-empty-no-sources.png) | "No agents connected", with the list of agents and a button that opens Settings → Agents |
 | [A source has failed](images/strip-empty-source-failed.png) | "Can't tell", and which source is not read since when |
 
 ## Layout per screen
@@ -223,8 +223,8 @@ little left to add.
 - [Seshboard](https://github.com/estruyf/seshboard): "next oldest wait" as the main order.
 - [c9watch](https://github.com/minchenlee/c9watch): say how many sessions are not shown.
 
-Fonts in the mockup, all under the
-[SIL Open Font License 1.1](https://openfontlicense.org): Barlow Semi Condensed, Sofia Sans
-Semi Condensed, Inter Tight, Atkinson Hyperlegible Next, and Iosevka cut down to Latin
-characters. The status icons were drawn for this mockup. The logo is from the owner's
+Fonts in the mockup, all under the SIL Open Font License 1.1: Barlow Semi Condensed, Sofia
+Sans Semi Condensed, Inter Tight, Atkinson Hyperlegible Next, and Iosevka cut down to Latin
+characters. The licence and the five copyright lines are in [OFL.txt](OFL.txt), and at the
+bottom of the mockup's first page, so they travel with the file. The status icons were drawn for this mockup. The logo is from the owner's
 brand kit.
