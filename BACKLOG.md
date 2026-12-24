@@ -57,8 +57,9 @@ holds that item back.
 - [x] **O-4** · Market research in separate agents. Done 2026-12-22: four reports,
   merged in B-029.
 - [x] **O-5** · Decide D-02 and D-03. Done 2026-12-22: Node 24 LTS and pnpm.
-- [ ] **O-6** · Connect the Xeneon to the work laptop before the mockup review
-  (B-101).
+- [ ] **O-6** · Connect the Xeneon to a computer before the mockup review (B-101).
+  Any Windows computer will do, changed 2026-12-24: the mockups are plain pages in a
+  browser, and the Xeneon is an ordinary touch monitor.
 - [ ] **O-7** · Ask the client and the employer about D-15. Not urgent: it
   blocks only Phase 7. If O-9 comes first, ask both in one conversation.
 - [x] **O-8** · Work machine: second agent-sources probe. Done 2026-12-22; results
@@ -324,6 +325,10 @@ Merged on 2026-12-24 as 8ccb3ab (#17).
 - stream-deck `docs/spec-format.md`: `Get-StartApps` filtered by "Snipping" matches the display
   name, which Windows translates. Find the app by its AppID. The README calls PowerShell 7
   "the usual cause" of a failed lookup without evidence: say "one cause".
+- `orchestrate` skill, section 5, still says rebase and fast-forward. Describe what works
+  from a cloud session: update the branch with `main` through the API, wait until both CI
+  jobs are green on that exact commit, mark the draft ready, then squash-merge with the
+  commit pinned. No rebase and no force-push.
 Done when: each point is done, with a test for both runner points, for `timeouts` and for
 both tool messages.
 
@@ -559,7 +564,7 @@ the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.4.0` is tagged.
 ## Phase 1 · Design language and walking skeleton
 
 ### B-101 · Design brief and mockups, reviewed before building
-`todo` · M · deps: —
+`doing` · M · deps: — · branch: b-101-design-brief-and-mockups-reviewed-before
 Moodboard and mockups for: the Xeneon strip (2560×720, status first, with
 "ambient" and "alert" modes), desktop 16:9, ultrawide 21:9; light and dark;
 the agent tile in every status; the "Needs me" lane; a critical alert
