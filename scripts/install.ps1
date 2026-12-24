@@ -18,13 +18,13 @@ Write-Host "=== m-control Installer ===" -ForegroundColor Cyan
 Write-Host "Repo root: $RepoRoot"
 Write-Host ""
 
-try {
-    $nodeVersion = node --version
-    Write-Host "OK Node.js detected: $nodeVersion" -ForegroundColor Green
-} catch {
-    Write-Host "FAIL Node.js not found. Install Node.js 20+ first." -ForegroundColor Red
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    $nodeNeeded = Get-Content -LiteralPath (Join-Path $RepoRoot ".nvmrc") -TotalCount 1
+    Write-Host "FAIL Node.js not found. Install Node.js $nodeNeeded or newer first." -ForegroundColor Red
     exit 1
 }
+node (Join-Path $PSScriptRoot "check-node.mjs")
+if ($LASTEXITCODE -ne 0) { exit 1 }
 
 try {
     $yarnVersion = yarn --version

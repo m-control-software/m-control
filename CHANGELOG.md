@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **m-control now needs Node.js 24 LTS or newer** (was 20; 22 was recommended).
+  `.nvmrc`, `engines` and CI are on 24. **What to do:** install Node 24, check that
+  `node --version` shows it, then pull and run the installer again. With an older
+  Node, `yarn install` refuses to run. Both installers now check the version first
+  and stop, before they change anything, with the version they need and the one
+  they found. They never install or switch Node.
+
 - **`agent-status` shows the real status of Claude Code sessions, without hooks**
   (tool version 0.5.0). It reads `~/.claude/sessions/<pid>.json`: open sessions in
   the terminal, VS Code and the desktop app are always listed, with the wait reason;

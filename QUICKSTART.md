@@ -21,7 +21,7 @@ m-control/
 
 ## Prerequisites
 
-- Node.js 20+ (22 recommended, see `.nvmrc`)
+- Node.js 24+ (`.nvmrc`)
 - Yarn 1.22+
 - Git
 - Python 3.10+ (for Python tools such as `hello-python`)

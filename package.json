@@ -25,7 +25,7 @@
     "clean": "node scripts/clean.mjs"
   },
   "engines": {
-    "node": ">=20.0.0",
+    "node": ">=24",
     "yarn": ">=1.22.0 <2"
   },
   "packageManager": "yarn@1.22.22",
@@ -38,6 +38,6 @@
     "eslint-plugin-prettier": "^5.5.5",
     "prettier": "^3.8.1",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

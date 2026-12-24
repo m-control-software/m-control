@@ -11,7 +11,7 @@ Michał's personal CLI orchestrator — discovers and runs standalone tool proce
 
 ## Requirements
 
-- Node.js 20 or higher (22 recommended, see `.nvmrc`)
+- Node.js 24 or higher (`.nvmrc`)
 - Yarn 1.22+
 
 ## Project structure
