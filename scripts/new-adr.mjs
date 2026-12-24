@@ -1,7 +1,7 @@
-// `yarn new:adr --title="…"` — create docs/adr/NNNN-<slug>.md from TEMPLATE.md
+// `pnpm new:adr --title="…"` — create docs/adr/NNNN-<slug>.md from TEMPLATE.md
 // with the next free number, today's date and the header filled in.
 //
-//   yarn new:adr --title="Tool kinds: task, app, artifact" [--status=Accepted]
+//   pnpm new:adr --title="Tool kinds: task, app, artifact" [--status=Accepted]
 //     [--tags=architecture,manifest] [--dry-run]
 //
 // Numbering is the error-prone part of writing an ADR by hand (two branches
@@ -31,7 +31,7 @@ function parseArgs(argv) {
     const m = /^--(title|status|tags|root)=(.*)$/s.exec(arg);
     if (!m) {
       fail(
-        `unknown argument '${arg}'. Usage: yarn new:adr --title="<decision>" ` +
+        `unknown argument '${arg}'. Usage: pnpm new:adr --title="<decision>" ` +
           `[--status=Proposed|Accepted] [--tags=a,b] [--dry-run]`
       );
     }

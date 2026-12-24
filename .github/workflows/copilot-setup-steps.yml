@@ -1,12 +1,12 @@
 name: Copilot Setup Steps
 
 # Prepares the GitHub Copilot cloud agent's environment before it starts work,
-# so it can run `yarn verify` like CI does instead of discovering setup by
+# so it can run `pnpm verify` like CI does instead of discovering setup by
 # trial and error. Runs as a normal workflow when this file changes, and can
 # be started by hand from the Actions tab.
 #
-# Toolchain pins come from the same files CI uses (.nvmrc, .python-version,
-# linters.json); test/agent-config.test.ts fails if they drift apart.
+# Toolchain pins come from the same files CI uses (.nvmrc, package.json,
+# .python-version, linters.json); test/agent-config.test.ts fails if they drift apart.
 on:
   workflow_dispatch:
   push:
@@ -29,11 +29,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: 'yarn'
+          cache: 'pnpm'
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -41,12 +44,12 @@ jobs:
           python-version-file: .python-version
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       # mctl and the typecheck compile against core's dist/.
       - name: Build core
-        run: yarn workspace @m-control/core build
+        run: pnpm --filter @m-control/core build
 
-      # ruff and PSScriptAnalyzer, so every `yarn verify` step can run.
+      # ruff and PSScriptAnalyzer, so every `pnpm verify` step can run.
       - name: Setup linters
         run: node scripts/setup-linters.mjs

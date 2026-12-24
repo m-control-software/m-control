@@ -1,7 +1,7 @@
 <#
     Lints every *.ps1 under tools/, templates/ and scripts/ with
     PSScriptAnalyzer, using PSScriptAnalyzerSettings.psd1 at the repo root.
-    Exits 1 on any finding, so `yarn verify` fails.
+    Exits 1 on any finding, so `pnpm verify` fails.
 
     Needs PSScriptAnalyzer at the version pinned in linters.json;
     `node scripts/setup-linters.mjs` installs it.

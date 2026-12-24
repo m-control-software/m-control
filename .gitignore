@@ -8,17 +8,15 @@ __pycache__/
 # Logs
 *.log
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+pnpm-debug.log*
 
 # m-control config (may hold secrets). Global config lives in ~/.m-control/,
 # outside the repo; this catches a project config created at the repo root.
 .m-control/
 .env
 
-# Package managers other than the pinned Yarn (see packageManager)
+# Package managers other than the pinned pnpm (see packageManager)
 package-lock.json
-pnpm-lock.yaml
 
 # OS
 .DS_Store

@@ -18,4 +18,4 @@ there, not here. This file only adds what is specific to Claude Code.
 - `.claude/settings.json` — shared permissions and hooks for this repo.
   `.claude/settings.local.json` and `CLAUDE.local.md` are personal and
   git-ignored.
-- Before reporting work as done, run `yarn verify` and quote its summary line.
+- Before reporting work as done, run `pnpm verify` and quote its summary line.

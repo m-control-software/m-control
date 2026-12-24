@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2025-02-25  
 
+> **Note, 2026-12-24:** the package manager is now pnpm, not Yarn 1. See decision
+> D-03 in [ROADMAP.md](../ROADMAP.md) §5. The rest still holds: plain workspaces
+> with a flat layout, no Nx.
+
 ---
 
 ## Context

@@ -120,7 +120,7 @@ symptom is `EXTRACTION_FAILED`. To move to a new release:
    `autobuild-YYYY-MM-DD-HH-MM` release of `yt-dlp/FFmpeg-Builds`, because
    those are retained long-term and the daily ones are pruned. Take the hashes
    from its `checksums.sha256` and the `binDir` from the archive name.
-5. `yarn verify`, commit, then `mctl run yt-download action=setup` on each
+5. `pnpm verify`, commit, then `mctl run yt-download action=setup` on each
    machine.
 
 `M_CONTROL_YT_DOWNLOAD_DEPS=<file>` replaces `deps.json`. Tests use it to pin

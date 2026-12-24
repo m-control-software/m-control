@@ -8,18 +8,23 @@ on:
 
 jobs:
   ci:
-    name: yarn verify
+    name: pnpm verify
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The version comes from "packageManager" in package.json. Pinned by commit,
+      # because this action is not GitHub's own.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: 'yarn'
+          cache: 'pnpm'
 
       # Tools must run on the minimum supported Python (AGENTS.md: 3.10+).
       - name: Setup Python
@@ -31,7 +36,7 @@ jobs:
       - name: Setup linters
         run: node scripts/setup-linters.mjs
 
-      # Every check lives in scripts/verify.mjs so CI and `yarn verify` cannot
+      # Every check lives in scripts/verify.mjs so CI and `pnpm verify` cannot
       # drift apart. Add a check there, not here.
       - name: Verify
         run: node scripts/verify.mjs
@@ -41,18 +46,21 @@ jobs:
   # entry, so it can be filtered separately. Its steps must equal the ones above:
   # test/agent-config.test.ts compares them.
   ci-windows:
-    name: yarn verify (Windows)
+    name: pnpm verify (Windows)
     runs-on: windows-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: 'yarn'
+          cache: 'pnpm'
 
       - name: Setup Python
         uses: actions/setup-python@v7

@@ -1,13 +1,13 @@
-// `yarn backlog` — reads and updates BACKLOG.md so that no agent has to parse
+// `pnpm backlog` — reads and updates BACKLOG.md so that no agent has to parse
 // it by eye or edit it by hand.
 //
-//   yarn backlog                       phase progress, what is in flight, what is next
-//   yarn backlog next                  items that can start now, in order
-//   yarn backlog show B-024            one item, with the state of its dependencies
-//   yarn backlog prompt B-024 --role=implementer|verifier|fixer [--branch=…]
+//   pnpm backlog                       phase progress, what is in flight, what is next
+//   pnpm backlog next                  items that can start now, in order
+//   pnpm backlog show B-024            one item, with the state of its dependencies
+//   pnpm backlog prompt B-024 --role=implementer|verifier|fixer [--branch=…]
 //                                      a ready-to-paste prompt for that session
-//   yarn backlog set B-024 doing [--branch=…]
-//   yarn backlog check                 format, ids, dependencies (runs in the tests)
+//   pnpm backlog set B-024 doing [--branch=…]
+//   pnpm backlog check                 format, ids, dependencies (runs in the tests)
 //
 // The format is described at the top of BACKLOG.md. An item is ready when it is
 // `todo`, every B- item before the first `;` in its deps is `done` or

@@ -26,27 +26,22 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 node (Join-Path $PSScriptRoot "check-node.mjs")
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
-try {
-    $yarnVersion = yarn --version
-    Write-Host "OK yarn detected: $yarnVersion" -ForegroundColor Green
-} catch {
-    Write-Host "FAIL yarn not found. Install via: npm install -g yarn" -ForegroundColor Red
-    exit 1
-}
+node (Join-Path $PSScriptRoot "check-pnpm.mjs")
+if ($LASTEXITCODE -ne 0) { exit 1 }
 
 Push-Location $RepoRoot
 
 try {
     Write-Host ""
     Write-Host "Installing dependencies..." -ForegroundColor Yellow
-    yarn install
-    if ($LASTEXITCODE -ne 0) { throw "yarn install failed" }
+    pnpm install --frozen-lockfile
+    if ($LASTEXITCODE -ne 0) { throw "pnpm install failed" }
     Write-Host "OK Dependencies installed" -ForegroundColor Green
 
     Write-Host ""
     Write-Host "Building project..." -ForegroundColor Yellow
-    yarn build
-    if ($LASTEXITCODE -ne 0) { throw "yarn build failed" }
+    pnpm build
+    if ($LASTEXITCODE -ne 0) { throw "pnpm build failed" }
     Write-Host "OK Build successful" -ForegroundColor Green
 
     $mctlBundle = Join-Path $RepoRoot "apps\mctl\dist\bundle\index.js"

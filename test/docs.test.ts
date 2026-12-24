@@ -88,7 +88,7 @@ describe('paths quoted in agent instructions', () => {
           ROOTED.some((r) => p.startsWith(r)) &&
           !/[<>*{}$…]/.test(p) &&
           !PERSONAL.has(p) &&
-          // Build outputs exist only after `yarn build`, which runs after tests.
+          // Build outputs exist only after `pnpm build`, which runs after tests.
           !/(^|\/)dist(\/|$)/.test(p)
       )
       .map((p) => p.replace(/[:.,]+$/, '').replace(/:\d+$/, ''))

@@ -3,7 +3,7 @@
 What to look for when reviewing a change to m-control — for human reviewers
 and review bots alike. Everything mechanical (types, lint, formatting,
 PowerShell 5.1 syntax, protocol conformance, manifest validity, docs links,
-tool layout) is already enforced by `yarn verify`, which CI runs; don't spend
+tool layout) is already enforced by `pnpm verify`, which CI runs; don't spend
 review on it. Flag these instead:
 
 ## Contracts

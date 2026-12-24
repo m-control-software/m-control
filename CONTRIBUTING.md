@@ -15,25 +15,27 @@ This document describes how to work with the m-control project: branching, CI, c
 ### Prerequisites
 
 - Node.js 24+ (`.nvmrc`)
-- Yarn 1.22 (pinned by `packageManager`)
+- pnpm 10 or newer. It switches to the version pinned in `package.json`
+  (`packageManager`) by itself. If you have none, run `npx get-pnpm` in the
+  checkout: it goes into a folder of its own, not into Node.js
 - Git
 - Python 3.10+ (for Python tools and their tests)
-- Optional, for the full `yarn verify`: PowerShell 7 (`pwsh`); then
-  `yarn setup:linters` installs ruff and PSScriptAnalyzer at the pinned versions
+- Optional, for the full `pnpm verify`: PowerShell 7 (`pwsh`); then
+  `pnpm setup:linters` installs ruff and PSScriptAnalyzer at the pinned versions
 
 ### Setup
 
 ```bash
 git clone <repo>
 cd m-control
-yarn install
-yarn build
+pnpm install
+pnpm build
 ```
 
 ### Development workflow
 
-The commands, and what `yarn verify` runs, are in `AGENTS.md` → "Commands".
-`yarn verify` passing is the bar before anything reaches `main`.
+The commands, and what `pnpm verify` runs, are in `AGENTS.md` → "Commands".
+`pnpm verify` passing is the bar before anything reaches `main`.
 
 ## Branching strategy
 
@@ -41,7 +43,7 @@ Trunk-based on `main` (ADR-0012, superseding ADR-0005):
 
 1. `main` is the only long-lived branch. Work on a short-lived branch (coding
    agents create `claude/<topic>`), or commit small changes directly.
-2. Run `yarn verify` before anything reaches `main`; CI runs the same script on
+2. Run `pnpm verify` before anything reaches `main`; CI runs the same script on
    every push and PR to `main`.
 3. A red `main` gets fixed before new work lands.
 4. The known-good state is the latest release tag `vX.Y.Z`, not the tip of
@@ -73,26 +75,26 @@ Reads PR diff from stdin, calls Claude, emits review as result event.
 
 GitHub Actions runs on every push and pull request targeting `main`. The
 workflow (`.github/workflows/ci.yml`) runs `scripts/verify.mjs` and nothing
-else, so `yarn verify` locally is the same check. The step list lives in that
+else, so `pnpm verify` locally is the same check. The step list lives in that
 script; `AGENTS.md` → "Commands" describes it.
 
 ### Reading failures
 
-The failing step prints `yarn verify --from=<step>`; fix and resume there.
+The failing step prints `pnpm verify --from=<step>`; fix and resume there.
 
 **Typecheck fails:** the error names the file and line. Don't reach for `// @ts-ignore` unless the cause is an upstream type bug.
 
-**Lint fails:** `yarn workspace <pkg> lint --fix` fixes what is fixable.
+**Lint fails:** `pnpm --filter <pkg> lint --fix` fixes what is fixable.
 
-**Test fails:** `yarn vitest run <path>` runs one file. Tool tests spawn the tool, so its stderr is in the output.
+**Test fails:** `pnpm vitest run <path>` runs one file. Tool tests spawn the tool, so its stderr is in the output.
 
 **Build fails:** usually a missing import or build order; `packages/core/dist/` must exist before `mctl` builds.
 
-**Smoke fails:** `yarn smoke` reproduces it in the same throwaway HOME. `doctor` exits 1 on any `[FAIL]` line; a tool with `requiredConfig` and no `test/smoke-config.json` fails the second `doctor` run.
+**Smoke fails:** `pnpm smoke` reproduces it in the same throwaway HOME. `doctor` exits 1 on any `[FAIL]` line; a tool with `requiredConfig` and no `test/smoke-config.json` fails the second `doctor` run.
 
 ## Adding a new tool
 
-`yarn new:tool --id=<id> --category=<category> --runtime=<node|python> --description="…"`,
+`pnpm new:tool --id=<id> --category=<category> --runtime=<node|python> --description="…"`,
 then follow `AGENTS.md` → "Adding a tool" (the `add-tool` skill runs it with a
 design gate).
 
@@ -108,13 +110,13 @@ Create an Architecture Decision Record when:
 
 ### How to create an ADR
 
-`yarn new:adr --title="…"` takes the next number and fills the header; the
+`pnpm new:adr --title="…"` takes the next number and fills the header; the
 `write-adr` skill covers the content and superseding.
 
 ## Code style
 
-Enforced by `yarn verify` (ESLint + Prettier, TypeScript strict, ruff,
-PSScriptAnalyzer); `yarn format` fixes formatting. Rules: `AGENTS.md` →
+Enforced by `pnpm verify` (ESLint + Prettier, TypeScript strict, ruff,
+PSScriptAnalyzer); `pnpm format` fixes formatting. Rules: `AGENTS.md` →
 "Code rules" and `docs/architecture/constraints.md`; style beyond the rules:
 `docs/ai/CODING-GUIDELINES.md`; what reviewers look for: `REVIEW.md`.
 
@@ -127,8 +129,8 @@ way, add it to `LESSONS-LEARNED.md` — and if it can be checked, add the check.
 ## Release process
 
 ```bash
-yarn release --version=X.Y.Z --dry-run
-yarn release --version=X.Y.Z        # changelog, versions, verify, commit, tag
+pnpm release --version=X.Y.Z --dry-run
+pnpm release --version=X.Y.Z        # changelog, versions, verify, commit, tag
 git push origin main vX.Y.Z
 ```
 
@@ -137,10 +139,14 @@ The `release` skill covers choosing the version. The script refuses to run off
 
 ## Troubleshooting
 
-- **Stale build:** `yarn clean && yarn build`.
-- **Type errors in one package:** `yarn workspace @m-control/core typecheck`.
-- **Formatting:** `yarn format`.
-- **A verify step failed:** fix it, then `yarn verify --from=<step>`.
+- **Checkout from before the move to pnpm:** `pnpm install` works on top of the
+  old `node_modules`, but leaves its packages there, so an undeclared import
+  works for you and fails in CI. Once: `pnpm pm clean`, then `pnpm install`.
+  (`pnpm clean` is our own script; it removes `dist/`.)
+- **Stale build:** `pnpm clean && pnpm build`.
+- **Type errors in one package:** `pnpm --filter @m-control/core typecheck`.
+- **Formatting:** `pnpm format`.
+- **A verify step failed:** fix it, then `pnpm verify --from=<step>`.
 
 ## Working with AI assistants
 

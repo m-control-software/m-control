@@ -152,10 +152,10 @@ describe('session-start', () => {
         const script = (file: string, body: string) =>
           fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
         script(path.join(bin, 'node'), 'echo v999.0.0');
-        // Like the cloud image: yarn is not next to the newer node.
+        // Like the cloud image: pnpm is not next to the newer node.
         script(
-          path.join(other, 'yarn'),
-          `echo "$(node --version) $*" >> "${root}/yarn.log"`
+          path.join(other, 'pnpm'),
+          `echo "$(node --version) $*" >> "${root}/pnpm.log"`
         );
       });
 
@@ -166,9 +166,9 @@ describe('session-start', () => {
         const r = start(path.join(root, 'opt'), { PATH: PATH() });
         expect(r.status, r.stderr).toBe(0);
         expect(r.stdout.trimEnd().split('\n')).toHaveLength(1);
-        expect(fs.readFileSync(path.join(root, 'yarn.log'), 'utf-8')).toBe(
+        expect(fs.readFileSync(path.join(root, 'pnpm.log'), 'utf-8')).toBe(
           'v999.0.0 install --frozen-lockfile\n' +
-            'v999.0.0 workspace @m-control/core build\n'
+            'v999.0.0 --filter @m-control/core build\n'
         );
         const later = spawnSync(
           'sh',
