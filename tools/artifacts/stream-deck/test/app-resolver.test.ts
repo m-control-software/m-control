@@ -333,6 +333,95 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(
   }
 );
 
+/**
+ * A failed package lookup costs the key its bundle id, which it needs to launch
+ * a Store app, so the user has to hear about it. A package that is simply not
+ * installed is normal and stays silent.
+ */
+describe.skipIf(!runtimeAvailable(TOOL_DIR))(
+  'stream-deck package lookup',
+  () => {
+    let candidate: string;
+
+    beforeEach(() => {
+      candidate = path.join(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'sd-lookup-')),
+        'app.exe'
+      );
+      fs.writeFileSync(candidate, '');
+    });
+
+    afterEach(() => {
+      fs.rmSync(path.dirname(candidate), { recursive: true, force: true });
+    });
+
+    interface Apps {
+      resolved: Record<string, string>;
+      bundleIds: Record<string, string>;
+      missing: string[];
+      warnings: string[];
+    }
+
+    /** Resolves two Store apps and an ordinary one after `setup` has run. */
+    function resolveApps(setup: string): Apps {
+      const store = (name: string, candidates: string) =>
+        `@{ Def = @{ appx = @{ package = '${name}'; exe = 'x.exe'; aumid = 'a!b' }; candidates = @(${candidates}) } }`;
+      return JSON.parse(
+        ps(`
+          # Loaded up front, because a test may switch module loading off.
+          Import-Module Microsoft.PowerShell.Management, Microsoft.PowerShell.Utility
+          ${setup}
+          $apps = Resolve-DeckApps -Model @{ Apps = [ordered]@{
+            first  = ${store('P.First', `'${q(candidate)}'`)}
+            plain  = @{ Def = @{ candidates = @('${q(candidate)}') } }
+            second = ${store('P.Second', '')}
+          } }
+          @{
+            resolved = $apps.Resolved; bundleIds = $apps.BundleIds
+            missing = @($apps.Missing); warnings = @($apps.Warnings)
+          } | ConvertTo-Json -Depth 5 -Compress
+        `)
+      ) as Apps;
+    }
+
+    const stub = (body: string) =>
+      `function Get-AppxPackage { [CmdletBinding()] param([string]$Name) ${body} }`;
+
+    it('warns with the app and the reason, and still tries the candidates', () => {
+      const apps = resolveApps(
+        stub(
+          `if ($Name -eq 'P.First') { Write-Error 'The deployment service is off.' }`
+        )
+      );
+
+      expect(apps.warnings).toHaveLength(1);
+      expect(apps.warnings[0]).toContain("'first'");
+      expect(apps.warnings[0]).toContain('The deployment service is off.');
+      expect(apps.warnings[0]).not.toMatch(/'plain'|'second'/);
+      expect(apps.resolved).toEqual({ first: candidate, plain: candidate });
+      expect(apps.bundleIds).toEqual({});
+    }, 60_000);
+
+    it('gives one warning for the run when PowerShell has no Get-AppxPackage', () => {
+      const apps = resolveApps(`$PSModuleAutoLoadingPreference = 'None'`);
+
+      expect(apps.warnings).toHaveLength(1);
+      expect(apps.warnings[0]).toMatch(/'first', 'second'.*Get-AppxPackage/);
+      expect(apps.warnings[0]).not.toContain("'plain'");
+      // A warning only: what can be resolved without the cmdlet still is.
+      expect(apps.resolved).toEqual({ first: candidate, plain: candidate });
+      expect(apps.missing).toEqual(['second']);
+    }, 60_000);
+
+    it('says nothing about a package that is not installed', () => {
+      const apps = resolveApps(stub(''));
+
+      expect(apps.warnings).toEqual([]);
+      expect(apps.missing).toEqual(['second']);
+    }, 60_000);
+  }
+);
+
 windowsOnly('a real execution alias', () => {
   // App Installer ships winget.exe with an alias, also on Windows Server 2025,
   // which is what the hosted runner is. A real alias is a reparse point that

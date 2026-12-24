@@ -5,11 +5,11 @@
     path on the current machine. That indirection is the whole portability fix:
     no spec ever stores C:\Users\<name>\... .
 
-    Store apps need their own branch. C:\Program Files\WindowsApps denies
-    directory enumeration to everyone including administrators, so a glob over
-    Microsoft.ScreenSketch_*_x64__8wekyb3d8bbwe never matches even though
-    Test-Path on the full path of the same file returns true. Such apps declare
-    an "appx" block and are located through Get-AppxPackage instead.
+    Store apps need their own branch. Only an elevated process can list
+    C:\Program Files\WindowsApps, and mctl normally runs without elevation. There
+    a glob over Microsoft.ScreenSketch_*_x64__8wekyb3d8bbwe never matches, even
+    though Test-Path on the full path of the same file returns true. Such apps
+    declare an "appx" block and are located through Get-AppxPackage instead.
 
     Generalised from the original Repair-StreamDeckPaths.ps1.
 #>
@@ -59,11 +59,16 @@ function Resolve-DeckAppx {
         Returns @{ Path; BundleId; MissingAlias } or $null. MissingAlias is the
         alias that the spec names but this machine lacks.
 
-        Get-AppxPackage is a Windows PowerShell cmdlet; under pwsh it is either
-        absent or fails, so every failure here falls through to the ordinary
-        candidate list rather than aborting the run.
+        Get-AppxPackage is a Windows PowerShell cmdlet; under pwsh it can be
+        absent or fail. A failed lookup does not abort the run: the ordinary
+        candidate list is still tried. But it costs the key its bundle id, so
+        the reason is added to $LookupFailures for the caller to report. A
+        package that is not installed is no failure.
     #>
-    [CmdletBinding()] param([Parameter(Mandatory)]$Appx)
+    [CmdletBinding()] param(
+        [Parameter(Mandatory)]$Appx,
+        [System.Collections.Generic.List[string]]$LookupFailures
+    )
 
     $package = Get-SpecProperty $Appx 'package'
     $exe     = Get-SpecProperty $Appx 'exe'
@@ -79,6 +84,12 @@ function Resolve-DeckAppx {
         $pkg = @(Get-AppxPackage -Name $package -ErrorAction Stop) |
                Sort-Object -Property Version -Descending | Select-Object -First 1
     } catch {
+        $reason = $_.Exception.Message
+        # Its own message talks about a misspelled name.
+        if ($_.Exception -is [System.Management.Automation.CommandNotFoundException]) {
+            $reason = 'this PowerShell has no usable Get-AppxPackage'
+        }
+        if ($null -ne $LookupFailures) { $LookupFailures.Add($reason) }
         return $null
     }
     if (-not $pkg -or -not $pkg.InstallLocation) { return $null }
@@ -112,13 +123,17 @@ function Resolve-DeckApp {
 
         Returns @{ Path; BundleId } - BundleId is $null for ordinary apps - or
         $null when nothing matches. Callers decide whether that is fatal. A
-        Store app also carries MissingAlias.
+        Store app also carries MissingAlias. $LookupFailures: see
+        Resolve-DeckAppx.
     #>
-    [CmdletBinding()] param([Parameter(Mandatory)]$Definition)
+    [CmdletBinding()] param(
+        [Parameter(Mandatory)]$Definition,
+        [System.Collections.Generic.List[string]]$LookupFailures
+    )
 
     $appx = Get-SpecProperty $Definition 'appx'
     if ($appx) {
-        $hit = Resolve-DeckAppx -Appx $appx
+        $hit = Resolve-DeckAppx -Appx $appx -LookupFailures $LookupFailures
         if ($hit) { return $hit }
     }
 
@@ -161,9 +176,16 @@ function Resolve-DeckApps {
     $bundleIds = @{}
     $missing   = [System.Collections.Generic.List[string]]::new()
     $warnings  = [System.Collections.Generic.List[string]]::new()
+    # reason -> app ids. One cause usually hits every Store app, and is one warning.
+    $lookupFailures = [ordered]@{}
 
     foreach ($id in $Model.Apps.Keys) {
-        $hit = Resolve-DeckApp -Definition $Model.Apps[$id].Def
+        $reasons = [System.Collections.Generic.List[string]]::new()
+        $hit = Resolve-DeckApp -Definition $Model.Apps[$id].Def -LookupFailures $reasons
+        foreach ($reason in $reasons) {
+            if (-not $lookupFailures.Contains($reason)) { $lookupFailures[$reason] = @() }
+            $lookupFailures[$reason] += "'$id'"
+        }
         if ($hit) {
             $resolved[$id] = $hit.Path
             if ($hit.BundleId) { $bundleIds[$id] = $hit.BundleId }
@@ -176,6 +198,12 @@ function Resolve-DeckApps {
         } else {
             $missing.Add($id)
         }
+    }
+
+    foreach ($reason in $lookupFailures.Keys) {
+        $warnings.Add("App $($lookupFailures[$reason] -join ', '): the Store package could not be looked up " +
+            "($reason). Without it a key has no bundle id, which the Stream Deck app needs to launch a Store app. " +
+            'Run this with Windows PowerShell 5.1, and check that Get-AppxPackage works there.')
     }
 
     return @{

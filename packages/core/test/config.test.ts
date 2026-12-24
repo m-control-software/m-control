@@ -502,6 +502,22 @@ describe('loadConfig', () => {
       expect(load(unset, set).timeouts).toEqual(user);
       expect(() => load(unset, unset)).not.toThrow();
     });
+
+    // As JSON text: 1e999 is how a file gets to a number that is not finite.
+    it.each(['null', '0', '-1', '1e999', '"60000"', 'true', '[60000]', '{}'])(
+      'keeps the user limits when the project sets %s, which no run can use',
+      (value) => {
+        const loaded = load(
+          { ...valid, timeouts: user },
+          `{ "configVersion": 1, "tools": {}, "timeouts":
+             { "default": ${value}, "tools": { "slow": ${value}, "own": 3000 } } }`
+        );
+        expect(loaded.timeouts).toEqual({
+          default: 45_000,
+          tools: { slow: 200_000, both: 1_000, own: 3_000 },
+        });
+      }
+    );
   });
 
   it.each([

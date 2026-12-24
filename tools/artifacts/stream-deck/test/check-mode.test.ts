@@ -94,12 +94,14 @@ windowsOnly('stream-deck check mode', () => {
   let profilesRoot: string;
   let packDir: string;
   let stateDir: string;
+  let launchersDir: string;
   let config: Record<string, string>;
 
   beforeEach(() => {
     profilesRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-profiles-'));
     packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-packs-'));
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-state-'));
+    launchersDir = path.join(stateDir, 'launchers');
     writeAppsPack(packDir);
     config = {
       'stream-deck.profileName': 'MCtl Test',
@@ -107,7 +109,7 @@ windowsOnly('stream-deck check mode', () => {
       'stream-deck.packDirs': packDir,
       // check=false may really install, and an install deletes launchers its
       // profile does not use. Never let that reach the user's own ones.
-      'stream-deck.launchersDir': path.join(stateDir, 'launchers'),
+      'stream-deck.launchersDir': launchersDir,
       'stream-deck.backupDir': stateDir,
     };
     // One existing bundle, purely so the device serial is discoverable.
@@ -137,8 +139,13 @@ windowsOnly('stream-deck check mode', () => {
     fs.rmSync(stateDir, { recursive: true, force: true });
   });
 
-  it('writes nothing to the profiles root', () => {
-    const before = snapshot(profilesRoot);
+  it('changes neither the profiles nor the launchers', () => {
+    // No key uses this one, so an install would delete it as stale.
+    fs.mkdirSync(launchersDir);
+    fs.writeFileSync(path.join(launchersDir, 'Old-00000000.vbs'), "' old");
+    const profiles = snapshot(profilesRoot);
+    const launchers = snapshot(launchersDir);
+    expect(Object.keys(launchers)).toEqual(['Old-00000000.vbs']);
 
     const { events, status, stdout } = runTool(config, { check: 'true' });
 
@@ -149,17 +156,37 @@ windowsOnly('stream-deck check mode', () => {
     expect(result!.payload.mode).toBe('check');
     expect(result!.payload.installed).toBe(false);
 
-    expect(snapshot(profilesRoot)).toEqual(before);
+    expect(snapshot(profilesRoot)).toEqual(profiles);
+    expect(snapshot(launchersDir)).toEqual(launchers);
   }, 60_000);
 
   it('treats check=false as a real run, not as truthy', () => {
-    const { events } = runTool(config, { check: 'false' });
+    const before = snapshot(profilesRoot);
+    const blocked = streamDeckRunning();
 
-    // It must NOT report check mode. Whether it then installs or is blocked by
-    // a running Stream Deck app is environment-dependent and not asserted here.
-    expect(
-      events.some((e) => e.type === 'result' && e.payload.mode === 'check')
-    ).toBe(false);
+    const run = runTool(config, { check: 'false' });
+    expectProtocol(run, 'stream-deck');
+
+    // Only a real run looks for the app at all, so both outcomes prove it.
+    if (blocked) {
+      expect(run.error, run.stdout).toMatchObject({
+        code: 'STREAM_DECK_FAILED',
+        message: expect.stringContaining('Stream Deck app is running'),
+      });
+      expect(snapshot(profilesRoot)).toEqual(before);
+      return;
+    }
+
+    expect(run.status, run.stdout).toBe(0);
+    expect(run.result).toMatchObject({ mode: 'generate', installed: true });
+    const installed = path.join(
+      profilesRoot,
+      `${String(run.result!.profileGuid)}.sdProfile`,
+      'manifest.json'
+    );
+    expect(JSON.parse(fs.readFileSync(installed, 'utf-8'))).toMatchObject({
+      Name: 'MCtl Test',
+    });
   }, 60_000);
 
   it('rejects an uninterpretable flag value instead of guessing', () => {

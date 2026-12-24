@@ -70,7 +70,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A `paths.toolsRoots` that is not a list of strings is a clear error.** A plain
   string was read letter by letter, so `"/ab"` made `mctl` scan the disk from `/`.
   The error names the file, the key and the type found, never the value. `null`
-  still counts as not set.
+  still counts as not set. A `paths` that is not an object is refused in the same
+  way. `mctl run` stops on both even when `M_CONTROL_TOOLS_ROOT` is set and the
+  roots in the config would not be used.
+- **An unusable project timeout no longer hides the user's.** `null`, `0`, a
+  negative number or anything that is not a number in the project's `timeouts`
+  now counts as not set when the two configs are merged, for `default` and for
+  each tool.
+- **`stream-deck` picks the same device in every run** (0.3.1). With several
+  known devices and no profile of its own yet, it could take another one, and so
+  change every hash. It now takes the first by profile name. Its own device and
+  `deviceModel` still come first.
+- **`stream-deck` warns when it cannot look up a Store package** (0.3.1). The key
+  lost its bundle id without a word. A failure that hits several apps, such as
+  a PowerShell without `Get-AppxPackage`, is one warning.
 
 ### Planned
 - AZDO PR review tool (Claude-powered)

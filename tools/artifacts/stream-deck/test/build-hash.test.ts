@@ -112,6 +112,75 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))('stream-deck build hash', () => {
     }, 60_000);
   });
 
+  // The device serial is part of the build, so a machine with several devices
+  // only gets the same hash every time if the same device is chosen.
+  describe('choice of the device', () => {
+    // By ordinal, not by culture: that would put 'alpha' before 'Beta'.
+    const PROFILES = [
+      'Beta',
+      'Gamma',
+      'Work 10',
+      'Work 2',
+      'Zeta',
+      'alpha',
+      'delta',
+      'omega',
+    ];
+
+    /**
+     * The device chosen from ever fewer profiles, as the profile it came from:
+     * all of them, then all but the first, and so on. A hashtable does not come
+     * out sorted for every one of these, whatever order it uses.
+     */
+    function chosen(model: (index: number) => string, args: string): string[] {
+      const bundles = PROFILES.map(
+        (name, i) =>
+          `@{ Name = '${name}'; Device = [pscustomobject]@{ UUID = '${name}'; Model = '${model(i)}' } }`
+      ).join(', ');
+      return ps(`
+        $all = @(${bundles})
+        for ($from = 0; $from -lt $all.Count; $from++) {
+          $bundles = @{}
+          # Backwards, so that the order of insertion is wrong too.
+          for ($i = $all.Count - 1; $i -ge $from; $i--) {
+            $bundles[$all[$i].Name] = @{ Device = $all[$i].Device }
+          }
+          $bundles['No device'] = @{ Device = $null }
+          (Resolve-DeviceBlock -Bundles $bundles ${args}).UUID
+        }
+      `).split(/\r?\n/);
+    }
+
+    it('takes the first profile by name', () => {
+      expect(chosen(() => 'M', `-ProfileName 'New'`)).toEqual(PROFILES);
+    }, 60_000);
+
+    it('takes the first profile with the preferred model, if there is one', () => {
+      const model = (i: number) => (i % 2 === 0 ? 'Other' : 'Wanted');
+      expect(chosen(model, `-ProfileName 'New' -PreferModel 'Wanted'`)).toEqual(
+        PROFILES.map((_, i) => PROFILES[i % 2 === 0 ? i + 1 : i])
+      );
+      expect(chosen(model, `-ProfileName 'New' -PreferModel 'None'`)).toEqual(
+        PROFILES
+      );
+    }, 60_000);
+
+    it("takes the profile's own device before any other", () => {
+      expect(
+        chosen(
+          (i) => (i === 0 ? 'Wanted' : 'Other'),
+          `-ProfileName 'omega' -PreferModel 'Wanted'`
+        )
+      ).toEqual(PROFILES.map(() => 'omega'));
+    }, 60_000);
+
+    it('says what to do when no profile has a device', () => {
+      expect(() =>
+        ps(`Resolve-DeviceBlock -Bundles @{} -ProfileName 'New'`)
+      ).toThrow(/Open the Stream Deck app once/);
+    }, 60_000);
+  });
+
   describe('of a staged bundle', () => {
     const HOME = '00000000-0000-0000-0000-0000000000aa';
     const MEDIA = '00000000-0000-0000-0000-0000000000bb';

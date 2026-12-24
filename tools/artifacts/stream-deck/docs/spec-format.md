@@ -92,7 +92,7 @@ to see which before installing.
 
 | Field | Required | Meaning |
 |-------|----------|---------|
-| `package` | yes | Package name for `Get-AppxPackage`. Not installed → `candidates` are tried |
+| `package` | yes | Package name for `Get-AppxPackage`. Not installed → `candidates` are tried. A lookup that fails does the same and logs a warning |
 | `exe` | yes | Path of the executable inside the package folder |
 | `aumid` | for launching | AppUserModelId (`<family>!<app>`). Stream Deck needs it to launch a packaged app |
 | `alias` | no | File name of the app's execution alias, for example `SnippingTool.exe`. Looked up only in `%LOCALAPPDATA%\Microsoft\WindowsApps`; a path is an error |
@@ -101,6 +101,19 @@ Name the `alias` when the app has one. The package folder has the version in its
 name, so without an alias the key stores a path that the next Store update
 breaks. With it, the key stores the alias path, which stays the same. When the
 alias is not there, the versioned path is used and the tool logs a warning.
+
+To find the values, in Windows PowerShell on a machine that has the app:
+
+```powershell
+# aumid: the AppID column. package: the part of it before the first "_".
+Get-StartApps | Where-Object Name -like '*Snipping*'
+# alias: the file names in this folder.
+Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WindowsApps" -Filter *.exe
+```
+
+Check the alias by running it. The tool only looks whether the file exists, so
+it does not notice the alias of another app: the key would then hold the path of
+that app with the `aumid` of this one.
 
 ## Plugins (`plugins.<id>`)
 
