@@ -300,8 +300,15 @@ same hash in every run; a failed package lookup is a warning; an unusable projec
 leaves the user's in force.
 Merged on 2026-12-24 as 8ccb3ab (#17).
 
-### B-035 · Clear what the verification of B-032 left
+### B-035 · Clear what the verifications of B-032 and B-034 left
 `todo` · S · deps: B-034
+- The runner hides a crash: when a guardrail fires after the outcome, the crash check is
+  skipped, even if the tool had already exited by itself. `started`, `result`, 10,000 `log`
+  lines and exit 3 gave exit code 2 before B-034 and give 0 now, without `TOOL_CRASH`.
+- No test covers "no `RUNNER_TIMEOUT` after the exit": hold the output open with a child,
+  `timeoutMs` 1000, exit at 700 ms.
+- `execution-model.md`, "When a run ends", promises a warning for every survivor. On POSIX a
+  child that ignores SIGTERM and holds no output survives without one.
 - `docs/architecture/execution-model.md`, "Resolving `timeoutMs`": say that a value that is not
   a positive number counts as not set, also when the two configs are merged.
 - `mergeTimeouts`: a whole project `timeouts` of `0`, `false` or `""` still hides the user's
@@ -314,7 +321,8 @@ Merged on 2026-12-24 as 8ccb3ab (#17).
 - stream-deck `docs/spec-format.md`: `Get-StartApps` filtered by "Snipping" matches the display
   name, which Windows translates. Find the app by its AppID. The README calls PowerShell 7
   "the usual cause" of a failed lookup without evidence: say "one cause".
-Done when: each point is done, with a test for `timeouts` and for both tool messages.
+Done when: each point is done, with a test for both runner points, for `timeouts` and for
+both tool messages.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
@@ -342,7 +350,7 @@ Merged on 2026-12-22 as f838478 (#7), 05a4366 (#8) and 5af0c2b (#6), each with b
 CI jobs green.
 
 ### B-005 · Move from Node 22 to Node 24 LTS
-`todo` · S · deps: B-002, B-004, D-02, O-3
+`doing` · S · deps: B-002, B-004, D-02, O-3 · branch: b-005-move-from-node-22-to-node-24-lts
 Node 22 reaches end of life in 2027-04. The work machine already runs Node 24
 (supported until 2028-04), and its system Node is shared with client work, so
 the project must not force an upgrade there. Update `.nvmrc`, `engines`
@@ -350,7 +358,10 @@ the project must not force an upgrade there. Update `.nvmrc`, `engines`
 Copilot setup steps and the docs. Node 26 follows when a machine needs it. Nothing
 changes on the work machine: the installed tools already run on Node 24 there, and
 the compare of 2026-12-22 was clean on it (O-3).
-Done when: `verify` is green on Node 24 on both CI jobs.
+Cloud sessions start with Node 22, and Yarn 1 refuses to install when `engines` does not
+match, so the session setup must pick Node 24 (checked 2026-12-24).
+Done when: `verify` is green on Node 24 on both CI jobs, and a fresh cloud session can
+install.
 
 ### B-006 · Move to ESLint 10 flat config and TypeScript 6.0
 `todo` · S · deps: B-004
@@ -384,7 +395,7 @@ identical.
 Merged on 2026-12-23 as 0fece4e (#12).
 
 ### B-034 · Repair the runner before the hub uses it
-`doing` · S · deps: B-026 · branch: b-034-repair-the-runner-before-the-hub-uses-it
+`done` · S · deps: B-026
 Found while doing and verifying B-026. The first four are reproduced on `main`:
 - A tool that exits before it has read a large input ends the whole process that runs
   it: `proc.stdin` has no `error` listener, so `EPIPE` is uncaught. In a hub that stops
@@ -402,6 +413,7 @@ Done when: a test covers each one and fails without its repair; an early exit gi
 tool's own events or a normal error; leaving the stream stops the tool and its children;
 no run takes clearly longer than its budget, and none gives two outcomes; the listener
 that hides `EPIPE` in the B-026 tests is gone.
+Merged on 2026-12-24 as 4ca31fd (#16).
 
 ### B-025 · Separate the installed copy from the development checkout
 `todo` · M · deps: B-007; decides D-12
@@ -573,7 +585,7 @@ Done when: the ADR is Accepted, and the spike code is kept or deleted
 deliberately.
 
 ### B-104 · Hub skeleton and the contracts package
-`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, B-034, D-16, O-12; decides D-06, D-09
+`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, B-034, B-035, D-16, O-12; decides D-06, D-09
 `packages/contracts` (zod, generated TS types and JSON Schema) and
 `apps/hub`: `mctl hub start|stop|status`; loopback bind, token, `Origin` and
 `Host` checks; health endpoint; WebSocket event stream; structured logs;
