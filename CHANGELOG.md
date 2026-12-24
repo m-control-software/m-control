@@ -34,8 +34,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   statuses do not change. `setup=claude-hooks` warns when it finds a managed policy
   that may block user hooks.
 
+- **Consumers of the runner in `@m-control/core` see three differences.**
+  No type, event or exit code changed, and `mctl run` prints the same for a tool
+  that follows the protocol. The rules are in
+  `docs/architecture/execution-model.md`, "Runner Interface".
+  - Leaving the event stream (`break`, `return`, a throw) now stops the tool and
+    its children. Before, the tool ran on.
+  - A guardrail that stops a tool after its `result` or `error` no longer adds a
+    `RUNNER_*` error; it is a warning in the diagnostics. For such a tool
+    `mctl run` now returns `0` or `1` instead of `2`.
+  - The `log` event about a failing `onDiagnostic` callback comes after the first
+    event of the tool and before the outcome. A failure after the outcome is not
+    reported.
+
+- **Tool Protocol v1 now says that a tool sends exactly one outcome**, a `result`
+  or an `error`, as its last event. The old text allowed several results, with
+  the last one winning; interim values now go into `log` events. No tool in this
+  repo sends more than one. Nothing enforces it at run time, but because a
+  guardrail after the first outcome only warns, a tool in another root that sends
+  interim results and is then cut off looks finished. **Migration:** send them as
+  `log` events, with the value in `data`.
+
 ### Fixed
 
+- **A tool can no longer end or hold up the process that runs it.** One that
+  exits without reading a large input ended `mctl` with an uncaught `EPIPE`; one
+  that left a child holding its output open made the run last as long as the
+  child, and added a `RUNNER_TIMEOUT` to its `result`. A run now also ends in
+  time when a guardrail could not stop everything.
+- **Non-ASCII text in tool events is no longer damaged** when a character is
+  split between two reads of stdout.
+- **An `onDiagnostic` callback cannot end the process** by rejecting with a
+  promise from another realm or by throwing a value that has no text form.
 - **The Stream Deck Snipping Tool key no longer breaks after a Store update**
   (`stream-deck` 0.3.0). It stored the package folder, which has the version in
   its name. An `appx` block in a spec can now name the app's execution alias

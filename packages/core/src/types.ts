@@ -108,9 +108,10 @@ export interface LogEvent extends BaseEvent {
 }
 
 /**
- * Final result payload. A tool SHOULD emit exactly one `result` event.
- * Multiple results are allowed for streaming use cases but consumers
- * may treat the last one as authoritative.
+ * The outcome of a successful run. A tool sends exactly one outcome, a `result`
+ * or an `error`, as its last event; interim values go into `log` events. The
+ * runner passes more outcomes on as they are, but a guardrail after the first
+ * one only warns.
  */
 export interface ResultEvent extends BaseEvent {
   type: 'result';
@@ -218,19 +219,21 @@ export type RunnerDiagnostic =
 /** Options for one run: guardrails, and where its diagnostics go. */
 export interface RunnerOptions {
   /**
-   * Maximum execution time in milliseconds.
+   * Maximum execution time in milliseconds, counted until the tool process
+   * itself exits. The run ends at most a few seconds later, even when a process
+   * the tool started keeps its output open.
    * @default 30_000
    */
   timeoutMs?: number;
   /**
    * Maximum stdout bytes the runner will consume.
-   * Excess triggers an `error` event + SIGTERM.
+   * Excess stops the tool and triggers an `error` event.
    * @default 10_485_760 (10 MB)
    */
   maxOutputBytes?: number;
   /**
    * Maximum number of events the runner will relay.
-   * Excess triggers an `error` event + SIGTERM.
+   * Excess stops the tool and triggers an `error` event.
    * @default 10_000
    */
   maxEvents?: number;
@@ -243,8 +246,11 @@ export interface RunnerOptions {
    *
    * If it throws (or returns a promise that rejects), the run goes on and the
    * callback keeps being called. The first failure is reported as a `log`
-   * event of level `warn` in the event stream; once the stream has ended there
-   * is nowhere left to report it, so handle errors in the callback itself.
+   * event of level `warn` in the event stream: after the tool's first event
+   * and before the outcome (the first `result` or `error`). Only when the
+   * outcome is the first event, or there is no event, does it come first. A
+   * failure after the outcome is dropped, so handle errors in the callback
+   * itself.
    * @default undefined - diagnostics are written to process.stderr
    */
   onDiagnostic?: (diagnostic: RunnerDiagnostic) => void;
@@ -267,7 +273,16 @@ export interface ResolvedTool {
  * Runner - the interface every runtime implementation must satisfy.
  *
  * Returns an AsyncIterable so consumers can stream events as they arrive,
- * enabling live output, early abort, and future parallel execution.
+ * enabling live output, early abort, and parallel execution. What a consumer
+ * can rely on is in docs/architecture/execution-model.md, "Runner Interface".
+ *
+ * Leaving the stream (`break`, `return` or a throw inside `for await`) stops
+ * the tool and every process it started, unless the tool has already exited.
+ * It does not wait for them to be gone.
+ *
+ * This works only between two events. Calling `return()` on the iterator while
+ * a `next()` is pending waits for that `next()`, so a silent tool runs on until
+ * its next event or its timeout. There is no way to abort such a run yet.
  *
  * Implementations:
  *   - NodeRunner (Chunk E) - spawns a child process, pipes stdin/stdout

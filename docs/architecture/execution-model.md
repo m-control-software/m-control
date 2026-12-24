@@ -101,6 +101,11 @@ interface BaseEvent {
 
 #### Event types
 
+A tool sends exactly one **outcome**, a `result` or an `error`, as its last
+event. Interim values go into `log` events. The runner does not enforce this:
+more outcomes are passed on as they are, but a guardrail after the first one only
+warns, so a tool that is then cut off looks finished.
+
 **`started`** — emitted immediately after tool init, before any work:
 ```json
 {"type":"started","ts":"2025-02-25T10:00:00.000Z","toolId":"hello-world","payload":{}}
@@ -112,12 +117,12 @@ interface BaseEvent {
 ```
 Levels: `debug | info | warn | error`
 
-**`result`** — final payload (last one wins if multiple):
+**`result`** — the outcome of a successful run:
 ```json
 {"type":"result","ts":"...","toolId":"hello-world","payload":{"review":"LGTM"}}
 ```
 
-**`error`** — structured failure:
+**`error`** — the outcome of a failed run:
 ```json
 {"type":"error","ts":"...","toolId":"hello-world","payload":{"message":"PAT expired","code":"AUTH_FAILED","recoverable":true}}
 ```
@@ -134,7 +139,8 @@ Levels: `debug | info | warn | error`
 | `1` | Expected failure | `started`, optional `log`s, `error` |
 | `≥2` | Crash | Anything or nothing — treat as unrecoverable |
 
-The runner adds a `TOOL_CRASH` error event when a tool ends with `≥2`, is
+The runner adds a `TOOL_CRASH` error event, also after a `result` or `error`
+of the tool (except exit `1` after an `error`), when a tool ends with `≥2`, is
 killed by a signal, or exits non-zero without an `error` event of its own. The
 last case is what an uncaught exception looks like in node and python: exit
 `1` and nothing on stdout.
@@ -164,6 +170,20 @@ and macros can rely on it (`exitCodeForEvent` in `packages/core/src/events.ts`):
 and to each descendant found in a `ps` snapshot taken just before. A process
 that must outlive the run must therefore not be a descendant of the tool
 (`constraints.md` §4).
+
+When the tool has already reported its outcome, a guardrail still stops it, but
+adds no `error` event; the reason is a warning in the diagnostics.
+
+### When a run ends
+
+The tool's own exit decides the outcome, and `RUNNER_TIMEOUT` cannot come after
+it. The runner then reads what is left in the output. If a process the tool
+started still holds that output open, the run ends after half a second anyway,
+with a warning; the process is not killed. It loses its output, though, so give
+a process that must live on its own stdout and stderr (or none).
+
+After a guardrail stops a tool, the run ends within about two seconds, even if
+the tool or a child of it survived. A warning says so.
 
 ### Resolving `timeoutMs`
 
@@ -197,6 +217,25 @@ interface Runner {
   ): AsyncIterable<ToolEvent>;
 }
 ```
+
+What a consumer of `run()` can rely on:
+
+- **The runner never adds a second outcome.** An outcome is a `result` or
+  `error` event. The one exception is a tool that ends badly after its outcome:
+  a `TOOL_CRASH` follows, and it overrides what came before.
+- **The first outcome of a tool that follows the protocol is its only one.** The
+  runner does not check that. If a tool sends more, they are passed on as they
+  are, and a guardrail that then cuts it off shows only as a warning.
+- **A run can end without an outcome**: a tool that exits `0` and says nothing.
+  The stream then just ends.
+- **The iteration throws** (`RunnerError`) only when the tool could not be
+  started. A tool that exits without reading its input is not an error of the
+  run: that is one warning, and the tool's own events and exit code count.
+- **Nothing from the tool follows an `error` event of a guardrail.**
+- **Leaving the stream stops the tool** and its children, like a guardrail does,
+  unless the tool has already exited. So read to the end if the tool should
+  finish on its own, also after its `result`. A `return()` during a pending
+  `next()` waits; see the comment on `Runner` in `packages/core/src/types.ts`.
 
 `getRunner(manifest, runtimes)` returns a `ProcessRunner` for every runtime;
 `resolveSpawnCommand` is the only runtime-specific part (see `AGENTS.md` →
@@ -242,7 +281,7 @@ not `--check`.
 - [ ] Read all of stdin, parse as `ToolRequest` JSON
 - [ ] Emit `started` event before doing any work
 - [ ] All human output → `log` events or stderr (never raw stdout)
-- [ ] Emit `result` on success, `error` on expected failure
+- [ ] Emit exactly one outcome, as the last event: `result` on success, `error` on expected failure
 - [ ] Set `ts` (ISO string) and `toolId` in every event
 - [ ] Exit 0 / 1 / ≥2 appropriately
 
@@ -256,5 +295,5 @@ not `--check`.
 
 ---
 
-**Last updated:** 2026-09-24 — Runner signature, input/flags, optionalConfig  
+**Last updated:** 2026-12-24 — one outcome per tool, when a run ends, what a consumer can rely on  
 **Supersedes:** Previous temp-file-based execution model (`docs/archive/plugin-contract.md`)

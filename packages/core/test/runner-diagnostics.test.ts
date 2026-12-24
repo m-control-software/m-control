@@ -1,130 +1,28 @@
-import type * as ChildProcess from 'child_process';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ProcessRunner } from '../src/runner/process-runner';
+import { runInNewContext } from 'vm';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  ResolvedTool,
-  RunContext,
   RunnerDiagnostic,
   RunnerOptions,
   ToolEvent,
   ToolInput,
 } from '../src/types';
+import {
+  breakTreeKill,
+  captureStderr,
+  EMIT,
+  HUGE_INPUT,
+  isAlive,
+  makeTool,
+  readPid,
+  run,
+  sleep,
+  start,
+  useRunnerSandbox,
+  waitFor,
+  writePid,
+} from './runner-harness';
 
-// A failed stdin write also emits 'error' on the stream, which the runner does
-// not listen for, so Vitest would report an uncaught EPIPE. The listener added
-// here silences only that; the write callback under test still runs.
-vi.mock('child_process', async (importOriginal) => {
-  const actual = await importOriginal<typeof ChildProcess>();
-  const spawn = (
-    command: string,
-    args: string[],
-    options: ChildProcess.SpawnOptions
-  ): ChildProcess.ChildProcess => {
-    const proc = actual.spawn(command, args, options);
-    proc.stdin?.on('error', () => {});
-    return proc;
-  };
-  return { ...actual, spawn, default: { ...actual, spawn } };
-});
-
-const context: RunContext = {
-  toolId: 'diag-tool',
-  config: {},
-  workspaceRoot: '/workspace',
-};
-
-/** Defines `emit(type, payload)` in a tool script. */
-const EMIT = `
-  const fs = require('fs');
-  const emit = (type, payload) => fs.writeSync(1, JSON.stringify(
-    { type, ts: new Date().toISOString(), toolId: 'diag-tool', payload }) + '\\n');
-`;
-
-/** Bigger than any OS pipe buffer, so the write cannot finish unread. */
-const HUGE_INPUT: ToolInput = { filler: 'x'.repeat(5_000_000) };
-
-let dir: string;
-
-beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mctl-diag-'));
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllEnvs();
-  fs.rmSync(dir, { recursive: true, force: true });
-});
-
-function makeTool(script: string, id = 'diag-tool'): ResolvedTool {
-  const entryPath = path.join(dir, `${id}.js`);
-  fs.writeFileSync(entryPath, script);
-  return {
-    manifest: {
-      manifestVersion: 1,
-      id,
-      version: '0.1.0',
-      name: id,
-      description: 'test tool',
-      runtime: 'node',
-      entry: `${id}.js`,
-    },
-    dir,
-    entryPath,
-  };
-}
-
-async function run(
-  tool: ResolvedTool,
-  options?: RunnerOptions,
-  input: ToolInput = {}
-): Promise<ToolEvent[]> {
-  const out: ToolEvent[] = [];
-  for await (const e of new ProcessRunner().run(
-    tool,
-    context,
-    input,
-    options
-  )) {
-    out.push(e);
-  }
-  return out;
-}
-
-/** Everything written to process.stderr, as bytes, without printing it. */
-function captureStderr(): () => Buffer {
-  const chunks: Buffer[] = [];
-  vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
-    chunks.push(Buffer.from(chunk as Uint8Array));
-    return true;
-  });
-  return () => Buffer.concat(chunks);
-}
-
-/** Makes `ps` and `taskkill` unfindable. Tools run by absolute path. */
-function breakTreeKill(): void {
-  const empty = path.join(dir, 'empty-path');
-  fs.mkdirSync(empty);
-  vi.stubEnv('PATH', empty);
-}
-
-async function waitFor(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  while (!condition() && Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 25));
-  }
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
+useRunnerSandbox();
 
 /** The five places the runner reports from, and what each one says. */
 const PLACES: Array<{
@@ -183,7 +81,7 @@ describe('runner diagnostics without a callback', () => {
       if (kind === 'tool-stderr') {
         expect(written).toMatch(text);
       } else {
-        const prefix = '[runner:diag-tool] ';
+        const prefix = '[runner:test-tool] ';
         expect(written.startsWith(prefix)).toBe(true);
         expect(written.endsWith('\n')).toBe(true);
         expect(written.slice(prefix.length, -1)).toMatch(text);
@@ -221,7 +119,7 @@ describe('runner diagnostics with a callback', () => {
       );
 
       expect(new Set(seen.map((d) => d.kind))).toEqual(new Set([kind]));
-      expect(seen.every((d) => d.toolId === 'diag-tool')).toBe(true);
+      expect(seen.every((d) => d.toolId === 'test-tool')).toBe(true);
       expect(
         seen.map((d) => (d.kind === 'runner' ? d.message : d.text)).join('')
       ).toMatch(text);
@@ -262,6 +160,35 @@ describe('runner diagnostics with a callback', () => {
     }
   });
 
+  it('keeps the split characters of two runs at the same time apart', async () => {
+    // Both tools stop inside a character while the other one writes, so one
+    // decoder shared by the runs would mix their bytes.
+    const script = (word: string): string => `
+      const fs = require('fs');
+      const bytes = Buffer.from('${word}'.repeat(10));
+      let at = 0;
+      const timer = setInterval(() => {
+        fs.writeSync(2, bytes.subarray(at, ++at));
+        if (at === bytes.length) clearInterval(timer);
+      }, 10);
+    `;
+    const words: Record<string, string> = { alpha: 'żółć', beta: '€漢🎉' };
+    const text: Record<string, string> = { alpha: '', beta: '' };
+    await Promise.all(
+      Object.keys(words).map((id) =>
+        run(makeTool(script(words[id]), id), {
+          onDiagnostic: (d) => {
+            if (d.kind === 'tool-stderr') text[id] += d.text;
+          },
+        })
+      )
+    );
+    expect(text).toEqual({
+      alpha: words.alpha.repeat(10),
+      beta: words.beta.repeat(10),
+    });
+  });
+
   it('joins a UTF-8 character split across two chunks', async () => {
     let text = '';
     await run(
@@ -287,24 +214,23 @@ describe('runner diagnostics with a callback', () => {
     expect(text).toBe('end\uFFFD');
   });
 
-  it('delivers a diagnostic that arrives after the consumer stopped reading', async () => {
+  it('delivers what the tool still says after the consumer left', async () => {
     breakTreeKill();
     const stderr = captureStderr();
     const seen: RunnerDiagnostic[] = [];
     const tool = makeTool(
       `${EMIT} emit('started', {}); setTimeout(() => {}, 60000);`
     );
-    for await (const _event of new ProcessRunner().run(
-      tool,
-      context,
-      {},
-      { timeoutMs: 1_500, onDiagnostic: (d) => seen.push(d) }
-    )) {
+    for await (const _event of start(tool, {
+      timeoutMs: 1_500,
+      onDiagnostic: (d) => seen.push(d),
+    })) {
       break;
     }
-    expect(seen).toEqual([]);
 
+    // One warning, from stopping the tool; none later from the timeout.
     await waitFor(() => seen.length > 0);
+    await sleep(2_000);
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ kind: 'runner', level: 'warn' });
     expect(stderr()).toHaveLength(0);
@@ -314,7 +240,7 @@ describe('runner diagnostics with a callback', () => {
 describe('a diagnostics callback that fails', () => {
   const failures: Array<{
     name: string;
-    fail: () => void;
+    fail: () => unknown;
   }> = [
     {
       name: 'throws',
@@ -323,6 +249,18 @@ describe('a diagnostics callback that fails', () => {
       },
     },
     { name: 'rejects', fail: () => Promise.reject(new Error('disk full')) },
+    {
+      name: 'rejects with a promise from another realm',
+      fail: () =>
+        runInNewContext(`Promise.reject(new Error('disk full'))`) as unknown,
+    },
+    {
+      name: 'returns a thenable that rejects',
+      fail: () => ({
+        then: (_: unknown, reject: (err: Error) => void) =>
+          reject(new Error('disk full')),
+      }),
+    },
   ];
 
   it.each(failures)(
@@ -348,7 +286,7 @@ describe('a diagnostics callback that fails', () => {
       const logs = events.filter((e) => e.type === 'log');
       expect(logs).toHaveLength(1);
       expect(logs[0]).toMatchObject({
-        toolId: 'diag-tool',
+        toolId: 'test-tool',
         payload: {
           level: 'warn',
           message: expect.stringContaining('disk full'),
@@ -358,27 +296,178 @@ describe('a diagnostics callback that fails', () => {
     }
   );
 
-  it('still stops the tool when it throws during the kill', async () => {
-    breakTreeKill();
-    const pidFile = path.join(dir, 'tool.pid');
+  const unprintable: Array<{ name: string; value: unknown }> = [
+    { name: 'an object without a prototype', value: Object.create(null) },
+    { name: 'a symbol', value: Symbol('disk full') },
+    {
+      name: 'an error whose message throws',
+      value: Object.defineProperty(new Error(), 'message', {
+        get: () => {
+          throw new Error('no message for you');
+        },
+      }),
+    },
+    {
+      name: 'an error whose message is not text',
+      value: Object.assign(new Error(), { message: Object.create(null) }),
+    },
+  ];
+
+  it.each(unprintable)(
+    'finishes the run when it throws $name',
+    async ({ value }) => {
+      const events = await run(
+        makeTool(`
+          ${EMIT}
+          emit('started', {});
+          fs.writeSync(2, 'text');
+          setTimeout(() => emit('result', {}), 200);
+        `),
+        {
+          onDiagnostic: () => {
+            throw value;
+          },
+        }
+      );
+      expect(events.map((e) => e.type)).toEqual(['started', 'log', 'result']);
+      expect((events[1].payload as { message: string }).message).toMatch(
+        /^The onDiagnostic callback failed: ./
+      );
+    }
+  );
+
+  /** Fails on every diagnostic, and counts them. */
+  function failing(): { onDiagnostic: () => void; calls: () => number } {
+    let calls = 0;
+    return {
+      onDiagnostic: () => {
+        calls++;
+        throw new Error('disk full');
+      },
+      calls: () => calls,
+    };
+  }
+
+  it('reports it after `started`, even when it failed before', async () => {
+    const callback = failing();
     const events = await run(
       makeTool(`
-        require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
-        setTimeout(() => {}, 60000);
+        ${EMIT}
+        fs.writeSync(2, 'text');
+        setTimeout(() => {
+          emit('started', {});
+          setTimeout(() => emit('result', {}), 200);
+        }, 200);
       `),
-      {
-        timeoutMs: 1_500,
-        onDiagnostic: () => {
-          throw new Error('disk full');
-        },
-      }
+      callback
     );
+    expect(callback.calls()).toBe(1);
+    expect(events.map((e) => e.type)).toEqual(['started', 'log', 'result']);
+  });
 
-    expect(
-      events.flatMap((e) => (e.type === 'error' ? [e.payload.code] : []))
-    ).toEqual(['RUNNER_TIMEOUT']);
-    const pid = Number(fs.readFileSync(pidFile, 'utf-8'));
-    await waitFor(() => !isAlive(pid));
-    expect(isAlive(pid)).toBe(false);
-  }, 15_000);
+  it('reports nothing once the outcome is out', async () => {
+    const callback = failing();
+    const events = await run(
+      makeTool(`
+        ${EMIT}
+        emit('started', {});
+        emit('result', {});
+        setTimeout(() => fs.writeSync(2, 'text'), 200);
+      `),
+      callback
+    );
+    expect(callback.calls()).toBe(1);
+    expect(events.map((e) => e.type)).toEqual(['started', 'result']);
+  });
+
+  it('reports it before the outcome when the outcome is the first event', async () => {
+    const callback = failing();
+    const events = await run(
+      makeTool(`
+        ${EMIT}
+        fs.writeSync(2, 'text');
+        setTimeout(() => emit('error', { message: 'no', recoverable: true }), 200);
+        setTimeout(() => process.exit(1), 300);
+      `),
+      callback
+    );
+    expect(events.map((e) => e.type)).toEqual(['log', 'error']);
+  });
+
+  it('reports it when the tool sends no event at all', async () => {
+    const events = await run(
+      makeTool(`require('fs').writeSync(2, 'text');`),
+      failing()
+    );
+    expect(events.map((e) => e.type)).toEqual(['log']);
+  });
+
+  it('finishes the run when it throws in the flush at the end of stdout', async () => {
+    const callback = failing();
+    const events = await run(
+      makeTool(
+        `${EMIT} emit('started', {}); fs.writeSync(1, 'no line break');`
+      ),
+      callback
+    );
+    expect(callback.calls()).toBe(1);
+    expect(events.map((e) => e.type)).toEqual(['started', 'log']);
+  });
+
+  const kills: Array<{
+    name: string;
+    script: string;
+    options: RunnerOptions;
+    code: string;
+  }> = [
+    {
+      name: 'timeoutMs',
+      script: '',
+      options: { timeoutMs: 1_500 },
+      code: 'RUNNER_TIMEOUT',
+    },
+    {
+      name: 'maxOutputBytes',
+      script: `setTimeout(() => fs.writeSync(1, 'x'.repeat(5_000)), 200);`,
+      options: { maxOutputBytes: 4_000 },
+      code: 'RUNNER_MAX_OUTPUT_BYTES',
+    },
+    {
+      name: 'maxEvents',
+      script: `emit('log', {}); emit('log', {});`,
+      options: { maxEvents: 2 },
+      code: 'RUNNER_MAX_EVENTS',
+    },
+  ];
+
+  it.each(kills)(
+    'still stops the tool when it throws during the $name kill',
+    async ({ script, options, code }) => {
+      breakTreeKill();
+      const callback = failing();
+      const events = await run(
+        makeTool(`
+          ${EMIT}
+          ${writePid('tool')}
+          emit('started', {});
+          ${script}
+          setTimeout(() => {}, 60000);
+        `),
+        { ...options, ...callback }
+      );
+
+      expect(errorCodes(events)).toEqual([code]);
+      expect(events[0].type).toBe('started');
+      expect(events.at(-1)!.type).toBe('error'); // no log after the outcome
+      expect(callback.calls()).toBeGreaterThan(0);
+      const pid = readPid('tool');
+      await waitFor(() => !isAlive(pid));
+      expect(isAlive(pid)).toBe(false);
+    },
+    15_000
+  );
 });
+
+function errorCodes(events: ToolEvent[]): Array<string | undefined> {
+  return events.flatMap((e) => (e.type === 'error' ? [e.payload.code] : []));
+}

@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { StringDecoder } from 'string_decoder';
 import {
   Runner,
   ResolvedTool,
@@ -29,6 +30,16 @@ const DEFAULTS: ResolvedOptions = {
   maxOutputBytes: 10 * 1024 * 1024, // 10 MB
   maxEvents: 10_000,
 };
+
+/**
+ * How long the output may stay open after the tool has exited, when a process
+ * it started still holds it. Only this case waits: a normal run ends as soon as
+ * the output closes, usually within milliseconds of the exit.
+ */
+const EXIT_GRACE_MS = 500;
+
+/** How long a tool that was stopped may take to exit. */
+const KILL_GRACE_MS = 2_000;
 
 /** Per-runtime command overrides, e.g. { python: 'py' }. */
 export type RuntimeCommandOverrides = Partial<Record<ToolRuntime, string>>;
@@ -112,6 +123,12 @@ export function resolveSpawnCommand(
  *   - maxOutputBytes: if stdout exceeds N bytes
  *   - maxEvents:      after N events yielded
  *
+ * The tool's own exit ends the run. Output still in the pipe is read first, but
+ * a process that keeps the output open does not hold the run up.
+ *
+ * A consumer that leaves the stream stops the tool the same way a guardrail
+ * does (see Runner in types.ts).
+ *
  * Malformed NDJSON lines from stdout are skipped with a warning (which goes
  * where stderr goes) - they never crash the orchestrator.
  */
@@ -152,41 +169,54 @@ async function* spawnAndStream(
   // child process pushes items into queue, generator pulls them.
   type QueueItem =
     | { kind: 'event'; event: ToolEvent }
-    | { kind: 'done'; exitCode: number | null }
+    | { kind: 'done' }
     | { kind: 'error'; err: Error };
 
   const queue: QueueItem[] = [];
   let wakeUp: (() => void) | null = null;
-  const notify = (): void => {
+  const push = (item: QueueItem): void => {
+    queue.push(item);
     if (wakeUp) {
       wakeUp();
       wakeUp = null;
     }
   };
-  const push = (item: QueueItem): void => {
-    queue.push(item);
-    notify();
+
+  // -------------------------------------------------------------------------
+  // Events - every one goes through sendEvent, which knows whether the run has
+  // its outcome and keeps the report of a failed callback in its place: after
+  // the first event (a consumer may rely on `started` coming first) and before
+  // the outcome (a consumer may stop listening there).
+  // -------------------------------------------------------------------------
+  let anyEventSent = false;
+  let outcomeSent = false;
+  let heldWarning: string | null = null;
+
+  const releaseHeldWarning = (): void => {
+    if (heldWarning === null) return;
+    push({ kind: 'event', event: makeWarnEvent(toolId, heldWarning) });
+    heldWarning = null;
+  };
+  const sendEvent = (event: ToolEvent): void => {
+    const isOutcome = event.type === 'result' || event.type === 'error';
+    if (isOutcome) releaseHeldWarning();
+    push({ kind: 'event', event });
+    anyEventSent = true;
+    if (isOutcome) outcomeSent = true;
+    else releaseHeldWarning();
   };
 
   const diagnostics = createDiagnosticsOutput(
     toolId,
     opts.onDiagnostic,
-    (err) =>
-      push({
-        kind: 'event',
-        event: {
-          type: 'log',
-          ts: new Date().toISOString(),
-          toolId,
-          payload: {
-            level: 'warn',
-            message:
-              `The onDiagnostic callback failed: ${err instanceof Error ? err.message : String(err)}. ` +
-              `Diagnostics of this run may be missing. Handle errors inside ` +
-              `the callback; further failures in this run are not reported.`,
-          },
-        },
-      })
+    (reason) => {
+      if (outcomeSent) return; // documented on RunnerOptions.onDiagnostic
+      heldWarning =
+        `The onDiagnostic callback failed: ${reason}. ` +
+        `Diagnostics of this run may be missing. Handle errors inside ` +
+        `the callback; further failures in this run are not reported.`;
+      if (anyEventSent) releaseHeldWarning();
+    }
   );
 
   // -------------------------------------------------------------------------
@@ -205,42 +235,154 @@ async function* spawnAndStream(
   }
 
   // -------------------------------------------------------------------------
+  // Run state
+  // -------------------------------------------------------------------------
+  /** Set once the tool process itself has exited; its children may live on. */
+  let exit: { code: number | null; signal: NodeJS.Signals | null } | null =
+    null;
+  /** A guardrail was hit or the consumer left: no more events from the tool. */
+  let stopped = false;
+  /** The end of the run is in the queue. */
+  let finished = false;
+  let graceTimer: NodeJS.Timeout | undefined;
+
+  /** Stop the tool and its children, unless it has already exited. */
+  const stopTool = (): void => {
+    stopped = true;
+    clearTimeout(timeoutTimer);
+    // After the exit the PID may belong to another process, and whatever the
+    // tool left running is allowed to outlive it (constraints.md, section 4).
+    if (exit) return;
+    killProcessTree(proc, diagnostics.warn);
+    endAfter(KILL_GRACE_MS);
+  };
+
+  const hitGuardrail = (code: string, message: string): void => {
+    stopTool();
+    if (outcomeSent) {
+      diagnostics.warn(
+        `${message} The tool was stopped; its outcome was already reported.`
+      );
+    } else {
+      sendEvent(makeErrorEvent(toolId, message, code));
+    }
+  };
+
+  /**
+   * End the run after `ms` even if the output is still open. Replaces an
+   * earlier deadline.
+   */
+  const endAfter = (ms: number): void => {
+    clearTimeout(graceTimer);
+    const timer = setTimeout(
+      () =>
+        afterPendingIo(() => {
+          if (finished || timer !== graceTimer) return; // over, or replaced
+          if (!exit) {
+            diagnostics.warn(
+              `the tool did not exit within ${ms}ms of being stopped and may ` +
+                `still be running; ended the run without waiting for it`
+            );
+          } else if (
+            !proc.stdout!.readableEnded ||
+            !proc.stderr!.readableEnded
+          ) {
+            diagnostics.warn(
+              `the tool exited, but a process it started still holds its ` +
+                `output open; ended the run without waiting for it`
+            );
+          }
+          finish();
+          // Open pipes and the handle of a live process would keep the caller's
+          // process from ending. One case is out of reach: on Windows, closing
+          // a pipe waits in libuv until its data is read (FlushFileBuffers), so
+          // a tool that never read its request and also survived the kill holds
+          // the caller's process, though not the run.
+          proc.stdin!.destroy();
+          proc.stdout!.destroy();
+          proc.stderr!.destroy();
+          proc.unref();
+        }),
+      ms
+    );
+    graceTimer = timer;
+  };
+
+  const finish = (): void => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timeoutTimer);
+    clearTimeout(graceTimer);
+    flushStdout();
+    diagnostics.toolStderrEnd();
+
+    // Emit a synthetic crash event when the tool ended badly without saying so
+    // itself. Exit 1 needs it too: an uncaught exception ends a node or python
+    // tool with 1, which would otherwise look like a quiet success.
+    if (exit && !stopped) {
+      const { code, signal } = exit;
+      const crashed = code === null || code >= EXIT_CODES.CRASH_MIN;
+      const silentFailure = code !== EXIT_CODES.SUCCESS && !errorReported;
+      if (crashed || silentFailure) {
+        sendEvent(
+          makeErrorEvent(
+            toolId,
+            code === null
+              ? `Tool was killed by ${signal ?? 'a signal'}`
+              : crashed
+                ? `Tool crashed with exit code ${code}`
+                : `Tool exited with code ${code} without reporting an error. ` +
+                  `Its stderr should say why.`,
+            RUNNER_ERROR_CODES.CRASH
+          )
+        );
+      }
+    }
+
+    releaseHeldWarning(); // a run without any event still reports it
+    push({ kind: 'done' });
+  };
+
+  // -------------------------------------------------------------------------
   // Guardrail: timeout
   // -------------------------------------------------------------------------
-  let guardrailHit = false;
-
-  const timeoutHandle = setTimeout(() => {
-    guardrailHit = true;
-    killProcessTree(proc, diagnostics.warn);
-    push({
-      kind: 'event',
-      event: makeErrorEvent(
-        toolId,
-        `Tool exceeded timeout of ${opts.timeoutMs}ms. If it needs longer, ` +
-          `raise it in ~/.m-control/config.json under ` +
-          `timeouts.tools["${toolId}"] (milliseconds).`,
-        RUNNER_ERROR_CODES.TIMEOUT
-      ),
-    });
-  }, opts.timeoutMs);
+  const timeoutTimer = setTimeout(
+    () =>
+      afterPendingIo(() => {
+        if (exit || stopped || finished) return;
+        hitGuardrail(
+          RUNNER_ERROR_CODES.TIMEOUT,
+          `Tool exceeded timeout of ${opts.timeoutMs}ms. If it needs longer, ` +
+            `raise it in ~/.m-control/config.json under ` +
+            `timeouts.tools["${toolId}"] (milliseconds).`
+        );
+      }),
+    opts.timeoutMs
+  );
 
   // -------------------------------------------------------------------------
   // stdin - write request then close
   // -------------------------------------------------------------------------
+  let stdinFailed = false;
+  const onStdinError = (err: Error): void => {
+    // Reaches us twice, or only through the write callback, depending on
+    // whether the tool closed the pipe or its exit destroyed the stream.
+    if (stdinFailed || stopped) return;
+    stdinFailed = true;
+    // The tool did not read its request. That is its own business: the run
+    // goes on to whatever outcome the tool reaches.
+    diagnostics.warn(`stdin write error: ${err.message}`);
+  };
+  proc.stdin!.on('error', onStdinError);
   proc.stdin!.write(requestJson, 'utf-8', (writeErr) => {
-    if (writeErr && !guardrailHit) {
-      // Process likely died before reading - will be caught by 'error' or 'close'
-      diagnostics.warn(`stdin write error: ${writeErr.message}`);
-    }
+    if (writeErr) onStdinError(writeErr);
     proc.stdin!.end();
   });
 
   // -------------------------------------------------------------------------
-  // stderr - forward raw, see diagnostics.ts. 'end' comes before the process's
-  // 'close', so the last piece is delivered before the run ends.
+  // stderr - forward raw, see diagnostics.ts. finish() delivers the last piece.
   // -------------------------------------------------------------------------
   proc.stderr!.on('data', diagnostics.toolStderr);
-  proc.stderr!.on('end', diagnostics.toolStderrEnd);
 
   // -------------------------------------------------------------------------
   // stdout - NDJSON line parser
@@ -249,76 +391,74 @@ async function* spawnAndStream(
   let eventsEmitted = 0;
   let errorReported = false;
   let lineBuffer = '';
+  const decoder = new StringDecoder('utf-8');
+
+  const handleLine = (raw: string): void => {
+    const line = raw.trim();
+    if (!line) return;
+
+    const event = parseLine(line, diagnostics.warn);
+    if (!event) return; // malformed - warned in parseLine
+
+    // Guardrail: maxEvents
+    eventsEmitted++;
+    if (eventsEmitted > opts.maxEvents) {
+      hitGuardrail(
+        RUNNER_ERROR_CODES.MAX_EVENTS,
+        `Tool exceeded maxEvents limit (${opts.maxEvents} events)`
+      );
+      return;
+    }
+
+    if (event.type === 'error') errorReported = true;
+    sendEvent(event);
+  };
+
+  /** Handle a last line without a line break. Does nothing the second time. */
+  const flushStdout = (): void => {
+    if (stopped) return;
+    const line = lineBuffer + decoder.end();
+    lineBuffer = '';
+    handleLine(line);
+  };
 
   proc.stdout!.on('data', (chunk: Buffer) => {
-    if (guardrailHit) return;
+    if (stopped) return;
 
     // Guardrail: maxOutputBytes
     bytesRead += chunk.length;
     if (bytesRead > opts.maxOutputBytes) {
-      guardrailHit = true;
-      killProcessTree(proc, diagnostics.warn);
-      push({
-        kind: 'event',
-        event: makeErrorEvent(
-          toolId,
-          `Tool stdout exceeded maxOutputBytes limit (${opts.maxOutputBytes} bytes)`,
-          RUNNER_ERROR_CODES.MAX_OUTPUT_BYTES
-        ),
-      });
+      hitGuardrail(
+        RUNNER_ERROR_CODES.MAX_OUTPUT_BYTES,
+        `Tool stdout exceeded maxOutputBytes limit (${opts.maxOutputBytes} bytes)`
+      );
       return;
     }
 
-    lineBuffer += chunk.toString('utf-8');
+    lineBuffer += decoder.write(chunk);
     const lines = lineBuffer.split('\n');
     lineBuffer = lines.pop() ?? ''; // last element may be incomplete
 
-    for (const raw of lines) {
-      if (guardrailHit) break;
-      const line = raw.trim();
-      if (!line) continue;
-
-      const event = parseLine(line, diagnostics.warn);
-      if (!event) continue; // malformed - warned in parseLine
-
-      // Guardrail: maxEvents
-      eventsEmitted++;
-      if (eventsEmitted > opts.maxEvents) {
-        guardrailHit = true;
-        killProcessTree(proc, diagnostics.warn);
-        push({
-          kind: 'event',
-          event: makeErrorEvent(
-            toolId,
-            `Tool exceeded maxEvents limit (${opts.maxEvents} events)`,
-            RUNNER_ERROR_CODES.MAX_EVENTS
-          ),
-        });
-        break;
-      }
-
-      if (event.type === 'error') errorReported = true;
-      push({ kind: 'event', event });
+    for (const line of lines) {
+      if (stopped) break;
+      handleLine(line);
     }
   });
 
-  proc.stdout!.on('end', () => {
-    // Flush any remaining buffered incomplete line
-    const line = lineBuffer.trim();
-    if (line) {
-      const event = parseLine(line, diagnostics.warn);
-      if (event) {
-        if (event.type === 'error') errorReported = true;
-        push({ kind: 'event', event });
-      }
-    }
-  });
+  proc.stdout!.on('end', flushStdout);
 
   // -------------------------------------------------------------------------
   // Process lifecycle
   // -------------------------------------------------------------------------
   proc.on('error', (err) => {
-    clearTimeout(timeoutHandle);
+    if (proc.pid !== undefined) {
+      // The tool is running, so this is a kill that the OS refused. The run
+      // already has its outcome and ends at the deadline stopTool set.
+      diagnostics.warn(`could not stop the tool: ${err.message}`);
+      return;
+    }
+    finished = true; // it never started: nothing to stop or wait for
+    clearTimeout(timeoutTimer);
     push({
       kind: 'error',
       err: new RunnerError(
@@ -328,63 +468,56 @@ async function* spawnAndStream(
     });
   });
 
-  proc.on('close', (code, signal) => {
-    clearTimeout(timeoutHandle);
-
-    // Emit a synthetic crash event when the tool ended badly without saying so
-    // itself. Exit 1 needs it too: an uncaught exception ends a node or python
-    // tool with 1, which would otherwise look like a quiet success.
-    if (!guardrailHit) {
-      const crashed = code === null || code >= EXIT_CODES.CRASH_MIN;
-      const silentFailure = code !== EXIT_CODES.SUCCESS && !errorReported;
-      if (crashed || silentFailure) {
-        push({
-          kind: 'event',
-          event: makeErrorEvent(
-            toolId,
-            code === null
-              ? `Tool was killed by ${signal ?? 'a signal'}`
-              : crashed
-                ? `Tool crashed with exit code ${code}`
-                : `Tool exited with code ${code} without reporting an error. ` +
-                  `Its stderr should say why.`,
-            RUNNER_ERROR_CODES.CRASH
-          ),
-        });
-      }
-    }
-
-    push({ kind: 'done', exitCode: code });
+  proc.on('exit', (code, signal) => {
+    exit = { code, signal }; // from here on the timeout does nothing
+    if (!finished) endAfter(EXIT_GRACE_MS);
   });
+
+  proc.on('close', finish);
 
   // -------------------------------------------------------------------------
   // Generator drain loop
   // -------------------------------------------------------------------------
-  while (true) {
-    while (queue.length > 0) {
-      const item = queue.shift()!;
+  try {
+    while (true) {
+      while (queue.length > 0) {
+        const item = queue.shift()!;
 
-      switch (item.kind) {
-        case 'event':
-          yield item.event;
-          break;
-        case 'done':
-          return;
-        case 'error':
-          throw item.err;
+        switch (item.kind) {
+          case 'event':
+            yield item.event;
+            break;
+          case 'done':
+            return;
+          case 'error':
+            throw item.err;
+        }
       }
-    }
 
-    // Queue empty - suspend until child process pushes something
-    await new Promise<void>((r) => {
-      wakeUp = r;
-    });
+      // Queue empty - suspend until child process pushes something
+      await new Promise<void>((r) => {
+        wakeUp = r;
+      });
+    }
+  } finally {
+    // Reached with the run still going only when the consumer left: break,
+    // return, or a throw in its loop.
+    if (!finished && !stopped) stopTool();
   }
 }
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Run `fn` once the I/O that is already waiting has been handled. Timers come
+ * before I/O in the event loop, so after a blocked loop a timer fires although
+ * the tool's exit or its last output has long arrived.
+ */
+function afterPendingIo(fn: () => void): void {
+  setImmediate(fn);
+}
 
 function parseLine(
   line: string,
@@ -427,5 +560,14 @@ function makeErrorEvent(
     ts: new Date().toISOString(),
     toolId,
     payload: { message, code, recoverable: false },
+  };
+}
+
+function makeWarnEvent(toolId: string, message: string): ToolEvent {
+  return {
+    type: 'log',
+    ts: new Date().toISOString(),
+    toolId,
+    payload: { level: 'warn', message },
   };
 }
