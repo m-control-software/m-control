@@ -84,6 +84,23 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(`${id} protocol`, () => {
     expect(r.error?.recoverable).toBe(false);
   });
 
+  it.each([
+    ['a string in a list', ['fake-token-123'], 'an array'],
+    ['an object', { token: 'fake-token-123' }, 'an object'],
+    ['a number', 4242424242, 'a number'],
+  ])('names the type of a mctlPath that is %s, not the value', (...row) => {
+    const [, value, type] = row;
+    const r = run({ action: 'install' }, { 'chrome-bridge.mctlPath': value });
+    expectProtocol(r, id);
+    expect(r.error).toMatchObject({
+      code: 'CONFIG_INVALID',
+      recoverable: true,
+    });
+    expect(r.error!.message).toContain('tools.chrome-bridge.mctlPath');
+    expect(r.error!.message).toContain(`but it is ${type}`);
+    expect(r.stdout + r.stderr).not.toMatch(/fake-token-123|4242424242/);
+  });
+
   it.skipIf(windows)(
     'refuses to install off Windows (v1), writing nothing',
     () => {
@@ -197,14 +214,6 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(`${id} protocol`, () => {
           recoverable: true,
         });
         expect(regValue()).toBeUndefined();
-      });
-
-      it('rejects a mctlPath that is not a string', () => {
-        const r = run({ action: 'install' }, { 'chrome-bridge.mctlPath': 42 });
-        expect(r.error).toMatchObject({
-          code: 'CONFIG_INVALID',
-          recoverable: true,
-        });
       });
     }
   );

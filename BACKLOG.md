@@ -107,6 +107,9 @@ holds that item back.
   6. **B-028**, still before pnpm: install the profile for real (`mctl run stream-deck`, app
      closed; it makes a backup). The Snipping Tool key opens the tool, a second press brings
      it to the front, and a long press closes it. If one fails, restore the backup.
+     **B-035:** in Windows PowerShell, `Get-StartApps | Where-Object AppID -like
+     '*ScreenSketch*'` lists `Microsoft.ScreenSketch_8wekyb3d8bbwe!App`. Any Windows
+     computer will do for this one.
   7. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
      and later items changed on purpose may differ.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
@@ -306,7 +309,7 @@ leaves the user's in force.
 Merged on 2026-12-24 as 8ccb3ab (#17).
 
 ### B-035 · Clear what the verifications of B-032, B-034 and B-005 left
-`doing` · S · deps: B-034 · branch: b-035-clear-what-the-verifications-of-b-032-b-03
+`done` · S · deps: B-034
 - The runner hides a crash: when a guardrail fires after the outcome, the crash check is
   skipped, even if the tool had already exited by itself. `started`, `result`, 10,000 `log`
   lines and exit 3 gave exit code 2 before B-034 and give 0 now, without `TOOL_CRASH`.
@@ -339,6 +342,25 @@ Merged on 2026-12-24 as 8ccb3ab (#17).
   the versions that target Node 24.
 Done when: each point is done, with a test for both runner points, for `timeouts`, for
 both tool messages and for `install.sh`; no CI run warns about Node 20.
+The first example still returns 0, and that is accepted: that tool is still running when the
+limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged on
+2026-12-24 as 32e8226 (#20).
+
+### B-036 · Clear what the verification of B-035 left
+`todo` · S · deps: B-035
+- `agent-status` prints a config value of the wrong type, in a `log` event and in the result:
+  `claudeProjectsDir`, `codexSessionsDir` or `cursorIdeDir` set to `["<token>"]` shows the
+  token. Name the type, as `docs/ai/CODING-GUIDELINES.md` says.
+- The runner does the same for `runtimes`: `runtimes.node` set to `["<token>"]` ends in
+  "Failed to spawn …" with the token in it.
+- A timeout above 2^31-1 ms (about 24.8 days) becomes 1 ms, because Node's timers cannot hold
+  it, and the run is stopped at once. The docs call any positive finite number a budget.
+- CHANGELOG, "A guardrail no longer hides a crash": the exit code counts only when the runner
+  already knew of the exit, not whenever the tool had exited. Use the wording of
+  `execution-model.md`.
+- `orchestrate` skill, section 5, assumes that a pull request exists. Say who opens one when
+  there is none.
+Done when: each point is done, with a test for the first three.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
@@ -382,7 +404,7 @@ The installer under Windows PowerShell 5.1 is open until O-12. Merged on 2026-12
 0191ef0 (#18).
 
 ### B-006 · Move to ESLint 10 flat config and TypeScript 6.0
-`todo` · S · deps: B-004
+`doing` · S · deps: B-004 · branch: b-006-move-to-eslint-10-flat-config-and-typescri
 ESLint 8 is past end of life and ESLint 9 is already the maintenance line, so
 go straight to 10. TypeScript goes from 5.9 to 6.0 and is **pinned below
 6.1**: as of 2026-12, typescript-eslint and Angular 22 do not support 6.1 or

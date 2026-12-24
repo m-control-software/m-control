@@ -417,14 +417,15 @@ function mergeConfigs(
 
 /**
  * Merge run budgets per key. Nothing validates this section when it is loaded,
- * so either layer, and any value in it, can also be null or of a wrong type. A
- * project value that resolveTimeoutMs would skip must not hide the user's.
+ * so either layer, and any value in it, can also be null or of a wrong type,
+ * such as 0 or "". A project value that resolveTimeoutMs would skip must not
+ * hide the user's.
  */
 function mergeTimeouts(
   global: MControlConfig['timeouts'],
   project: MControlConfig['timeouts']
 ): MControlConfig['timeouts'] {
-  if (!global || !project) return project ?? global;
+  if (!global || !project) return project || global;
   return {
     default: isUsableTimeout(project.default)
       ? project.default

@@ -242,6 +242,10 @@ async function* spawnAndStream(
     null;
   /** A guardrail was hit or the consumer left: no more events from the tool. */
   let stopped = false;
+  /** The tool was stopped before it exited, so its exit code says nothing. */
+  let killed = false;
+  /** The runner has sent the outcome of the run itself, for a guardrail. */
+  let guardrailReported = false;
   /** The end of the run is in the queue. */
   let finished = false;
   let graceTimer: NodeJS.Timeout | undefined;
@@ -253,6 +257,7 @@ async function* spawnAndStream(
     // After the exit the PID may belong to another process, and whatever the
     // tool left running is allowed to outlive it (constraints.md, section 4).
     if (exit) return;
+    killed = true;
     killProcessTree(proc, diagnostics.warn);
     endAfter(KILL_GRACE_MS);
   };
@@ -261,9 +266,12 @@ async function* spawnAndStream(
     stopTool();
     if (outcomeSent) {
       diagnostics.warn(
-        `${message} The tool was stopped; its outcome was already reported.`
+        exit
+          ? `${message} The tool had already exited; the rest of its output was not read.`
+          : `${message} The tool was stopped; its outcome was already reported.`
       );
     } else {
+      guardrailReported = true;
       sendEvent(makeErrorEvent(toolId, message, code));
     }
   };
@@ -318,8 +326,9 @@ async function* spawnAndStream(
 
     // Emit a synthetic crash event when the tool ended badly without saying so
     // itself. Exit 1 needs it too: an uncaught exception ends a node or python
-    // tool with 1, which would otherwise look like a quiet success.
-    if (exit && !stopped) {
+    // tool with 1, which would otherwise look like a quiet success. A guardrail
+    // that was hit after the exit does not change how the tool ended.
+    if (exit && !killed && !guardrailReported) {
       const { code, signal } = exit;
       const crashed = code === null || code >= EXIT_CODES.CRASH_MIN;
       const silentFailure = code !== EXIT_CODES.SUCCESS && !errorReported;
@@ -331,8 +340,11 @@ async function* spawnAndStream(
               ? `Tool was killed by ${signal ?? 'a signal'}`
               : crashed
                 ? `Tool crashed with exit code ${code}`
-                : `Tool exited with code ${code} without reporting an error. ` +
-                  `Its stderr should say why.`,
+                : stopped
+                  ? `Tool exited with code ${code}, and the end of its output ` +
+                    `was not read. Its stderr may say why.`
+                  : `Tool exited with code ${code} without reporting an error. ` +
+                    `Its stderr should say why.`,
             RUNNER_ERROR_CODES.CRASH
           )
         );

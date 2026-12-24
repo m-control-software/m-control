@@ -83,16 +83,37 @@ Never accept a handoff on its word.
 Merging needs the owner's go, for each item or as a standing approval they
 gave in this session.
 
+From a cloud session, merge the pull request through the API. Never rebase the
+branch and never force-push it: that replaces the commits that were checked.
+
 ```bash
-git switch <branch> && git rebase origin/main && yarn verify
-git switch main && git merge --ff-only <branch> && git push origin main
-yarn backlog set B-024 done
+R=repos/<owner>/<repo>
+# 1. Bring the branch up to date with main. 422 "no new commits": it already is.
+gh api -X PUT $R/pulls/<n>/update-branch -f expected_head_sha=<checked commit>
+# 2. The commit to merge. The update runs in the background: look again until it changes.
+gh api $R/pulls/<n> --jq .head.sha
+# 3. Both CI jobs, on exactly that commit.
+gh api $R/commits/<sha>/check-runs --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'
+# 4. Draft to ready. This endpoint exists only in cloud sessions.
+gh api -X POST $R/pulls/<n>/ccr/ready_for_review
+# 5. Merge that commit and no other.
+gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash -f sha=<sha>
 ```
 
-If the session may not push to `main`, open a pull request and say it is ready.
-Add the commit to the item in `BACKLOG.md`, tick off anything it settles in the
-owner's list, delete the branch, and look at CI. A red `main` comes before any
-new work.
+- Go on from step 3 only when `yarn verify` and `yarn verify (Windows)` are both
+  `completed` and `success`. A merge from `main` is a new commit, so an earlier
+  green run does not count.
+- When step 1 reports a conflict, the branch goes back to a fixer, who merges
+  `main` into it.
+- When step 5 answers 409, the branch has moved. Look at what is new, then start
+  again from step 2.
+
+A local session may do the same with the buttons on GitHub, or merge or
+fast-forward the branch into `main` after `yarn verify`, as ADR-0012 allows.
+
+Then run `yarn backlog set B-024 done`. Add the commit to the item in
+`BACKLOG.md`, tick off anything it settles in the owner's list, delete the branch,
+and look at CI. A red `main` comes before any new work.
 
 A Claude Code cloud session can push branches only. Deleting a branch or pushing a
 tag ends in HTTP 403. Do not look for a way around it: give the owner the command,
