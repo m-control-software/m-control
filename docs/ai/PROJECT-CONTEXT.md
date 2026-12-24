@@ -35,17 +35,14 @@ today; a product for developer teams is the long-term direction
 
 ## Open decisions — read before structural work
 
-Two ADRs are **Proposed, not Accepted**. They change repo layout and the
-manifest schema, so resolve them before structural work:
+One ADR is **Proposed, not Accepted**. It changes the manifest schema, so
+resolve it before structural work:
 
-- `docs/adr/0009-repository-topology-and-personal-work-split.md` — m-control
-  as a personal + work control center; GitHub org, personal tools as a second
-  tools root, secrets handling.
 - `docs/adr/0010-tool-kinds-task-app-artifact.md` — optional manifest `kind` /
   `visibility` / `requires.bin`, plus `mctl apply` for config artifacts.
 
-Each has an **Open Questions** section listing exactly what is undecided.
-Changing either means the `change-contract` and `write-adr` skills.
+Its **Open Questions** section lists exactly what is undecided.
+Changing it means the `change-contract` and `write-adr` skills.
 
 ## Backlog
 

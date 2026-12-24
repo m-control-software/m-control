@@ -1,22 +1,19 @@
 # ADR-0009: Repository Topology — GitHub Org and Multiple Tool Roots
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-08-05
 **Deciders:** Michał + Claude
 **Tags:** architecture, distribution, repo-structure, security
 
-> **Proposed.** Four of the five open questions are answered, and the answers are in the Decision
-> section. Rule 5 is a recommendation that waits for the owner.
->
 > **Superseded in part by [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md):**
 > the agent dashboard and the notification center do not get their own repos. They become the hub
 > and the dashboard in this monorepo.
 >
-> **Revised 2026-12-24:** three buckets instead of two, and the answers to the open questions. The
-> Decision as first proposed is in this file at commit `704bc8f`.
-> Context, Consequences and Alternatives are the reasoning of 2026-08-05, left as written apart from
-> dated notes. Two things in them no longer hold: the two-way split into personal and work, and the
-> SaaS path, which [ROADMAP §1](../ROADMAP.md#1-goal) drops. Plans, prices and limits are as of August.
+> **Accepted 2026-12-24**, with three buckets instead of two and answers to all open questions. The
+> Decision as first proposed is in this file at commit `704bc8f`. Context, Consequences and
+> Alternatives are the reasoning of 2026-08-05, left as written apart from dated notes. Two things
+> in them no longer hold: the two-way split into personal and work, and the SaaS path, which
+> [ROADMAP §1](../ROADMAP.md#1-goal) drops. Plans, prices and limits are as of August.
 
 ## Context
 
@@ -102,9 +99,9 @@ deleting config lines.
    - No repo holds credentials, `m-control-personal` included.
    - Encrypting them with SOPS and age stays an option, for when they have to travel between
      machines. That would change this rule and `constraints.md` §3.
-5. **Recommended, not decided: the repos are independent clones, joined by hand.** On a new machine:
-   clone, run the installer, and add the other directories to the config. No submodules, and no
-   `mctl sync` for now. See open question 5.
+5. **The repos are independent clones, joined by hand.** On a new machine: clone, run the installer,
+   and add the other directories to the config. No submodules, and no `mctl sync` for now.
+   Reconsider with a second machine or a third repo.
 
 ## Consequences
 
@@ -118,7 +115,7 @@ deleting config lines.
 
 ### Negative
 - ❌ Multiple repos to clone and keep in sync on a new machine — makes a
-  `mctl sync`/bootstrap step necessary rather than optional *(rule 5 recommends to wait with it)*
+  `mctl sync`/bootstrap step necessary rather than optional *(2026-12-24: not yet, see rule 5)*
 - ❌ Cross-repo CI needs a PAT or GitHub App token; Actions' default
   `GITHUB_TOKEN` is scoped to a single repo
 - ❌ Changes spanning engine + personal tool need two commits in two repos
@@ -202,13 +199,12 @@ The numbers are those of the proposal.
 2. ~~**Org name.**~~ **Answered 2026-08-08:** `m-control-software`.
 3. ~~**Is `m-control` public or private at the start?**~~ **Answered: public, under MIT.** Rule 3.
 4. ~~**Transfer timing.**~~ **Done:** the repo is in the organization.
-5. **How are sibling roots assembled?** The options are git submodules inside `m-control`,
-   independent clones with a `mctl sync` command that reads `paths.toolsRoots`, and independent
-   clones joined by hand. Submodules couple the repos back together, and a public repo would then
-   carry one that nobody else can fetch. A sync command saves a few
-   `git pull`s, but has to handle local changes, directories that are not repos, and client repos
-   that it must not touch. With two repos and one machine, that is not worth it yet.
-   **Recommendation:** by hand (rule 5). Reconsider with a second machine or a third repo.
+5. ~~**How are sibling roots assembled?**~~ **Answered 2026-12-24: by hand, rule 5.** The options
+   were git submodules inside `m-control`, independent clones with a `mctl sync` command that reads
+   `paths.toolsRoots`, and independent clones joined by hand. Submodules couple the repos back
+   together, and a public repo would then carry one that nobody else can fetch. A sync command saves
+   a few `git pull`s, but has to handle local changes, directories that are not repos, and client
+   repos that it must not touch. With two repos and one machine, that is not worth it yet.
 
 ## Implementation Notes
 

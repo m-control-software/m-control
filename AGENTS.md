@@ -244,8 +244,9 @@ user asks.
   place status is kept; read it with `yarn backlog`). Phases, target architecture and open decisions:
   `docs/ROADMAP.md`.
 - Architectural decisions get an ADR in `docs/adr/`: `yarn new:adr` (the
-  `write-adr` skill). ADR-0009 and ADR-0010 are **Proposed**: read their Open
-  Questions before structural work (repo layout, manifest `kind`/`visibility`).
+  `write-adr` skill). ADR-0010 is **Proposed**: read its Open Questions
+  before structural work (manifest `kind`/`visibility`). ADR-0009 says what
+  belongs in this repo, in the personal one, or with the client.
   ADR-0015 is the architecture of the hub, the dashboard and the CLI.
 - Where to update what, when you change it:
   - a contract (manifest, protocol, config, CLI surface) → this file,

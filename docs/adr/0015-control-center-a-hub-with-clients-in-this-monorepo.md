@@ -11,7 +11,7 @@ m-control is growing from a CLI that runs tools into a personal control center
 ([ROADMAP §1](../ROADMAP.md#1-goal)). The core need is to see which AI agent session is
 waiting, on up to three screens, and to be told when nobody is looking at one.
 
-[ADR-0009](0009-repository-topology-and-personal-work-split.md) (Proposed) planned an agent
+[ADR-0009](0009-repository-topology-and-personal-work-split.md) (then Proposed) planned an agent
 dashboard and a notification center as Electron apps, each in its own private repo.
 [ADR-0010](0010-tool-kinds-task-app-artifact.md) (Proposed) planned a manifest `kind: "app"` and an
 `AppLauncher` to start them. Since then:
@@ -142,7 +142,7 @@ the better choice for one window on one screen.
 
 - **Supersedes in part:** [ADR-0009](0009-repository-topology-and-personal-work-split.md): own repos
   for the agent dashboard and the notification center. The split into generic, personal and client
-  material stays; B-010 settles the rest.
+  material stays, and ADR-0009 is now Accepted with it.
 - **Supersedes in part:** [ADR-0010](0010-tool-kinds-task-app-artifact.md): `kind: "app"` and
   `AppLauncher` as the way to run them. B-011 settles whether anything else needs the kind.
 - **Depends on:** [ADR-0007](0007-config-driven-tool-discovery.md) (tools roots, open config)
