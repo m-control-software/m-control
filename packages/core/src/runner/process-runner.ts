@@ -294,7 +294,10 @@ async function* spawnAndStream(
           }
           finish();
           // Open pipes and the handle of a live process would keep the caller's
-          // process from ending.
+          // process from ending. One case is out of reach: on Windows, closing
+          // a pipe waits in libuv until its data is read (FlushFileBuffers), so
+          // a tool that never read its request and also survived the kill holds
+          // the caller's process, though not the run.
           proc.stdin!.destroy();
           proc.stdout!.destroy();
           proc.stderr!.destroy();

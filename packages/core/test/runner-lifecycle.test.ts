@@ -383,7 +383,9 @@ describe('a run that is over does not keep the caller alive', () => {
   }, 30_000);
 
   it('after a tool that could not be stopped', () => {
-    const tool = `${EMIT} ${writePid('tool')} emit('started', {}); setTimeout(() => {}, 20000);`;
+    // Reads its request, as the protocol demands: on Windows an unread one holds
+    // the caller whatever the runner does (see endAfter in process-runner.ts).
+    const tool = `${EMIT} ${writePid('tool')} fs.readFileSync(0); emit('started', {}); setTimeout(() => {}, 20000);`;
     const refuseKill = `
       process.env.PATH = '';
       require('child_process').ChildProcess.prototype.kill = () => false;`;
