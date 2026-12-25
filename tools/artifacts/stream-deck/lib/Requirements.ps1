@@ -88,23 +88,25 @@ function Get-DeckPluginNeed {
 function Get-DeckPluginFolder {
     <#
         The folder names in the Plugins folder next to $ProfilesRoot, as
-        @{ Dir; Names }. Names is $null when they could not be read. A linked
-        plugin (streamdeck link) is a link in there, and counts.
+        @{ Dir; Names; Problem }. Names is $null when they could not be read, and
+        Problem says why. A linked plugin (streamdeck link) is a link in there,
+        and counts.
     #>
     [CmdletBinding()] param([Parameter(Mandatory)][string]$ProfilesRoot)
 
     $parent = Split-Path -Parent (Resolve-Path -LiteralPath $ProfilesRoot).ProviderPath
-    if (-not $parent) { return @{ Dir = "Plugins (next to $ProfilesRoot)"; Names = $null } }
+    if (-not $parent) { return @{ Dir = $null; Names = $null; Problem = "$ProfilesRoot has no parent folder" } }
 
     $dir = Join-Path $parent 'Plugins'
-    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return @{ Dir = $dir; Names = $null } }
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+        return @{ Dir = $dir; Names = $null; Problem = "there is no folder $dir" }
+    }
     try {
         $names = @(Get-ChildItem -LiteralPath $dir -Directory -Force -ErrorAction Stop | ForEach-Object { $_.Name })
     } catch {
-        # No right to read it. The caller reports that nothing could be checked.
-        $names = $null
+        return @{ Dir = $dir; Names = $null; Problem = "$dir could not be read ($($_.Exception.Message))" }
     }
-    return @{ Dir = $dir; Names = $names }
+    return @{ Dir = $dir; Names = $names; Problem = $null }
 }
 
 function Resolve-DeckRequirements {
@@ -129,7 +131,7 @@ function Resolve-DeckRequirements {
         $folder = Get-DeckPluginFolder -ProfilesRoot $ProfilesRoot
         if ($null -eq $folder.Names) {
             $missingPlugins = $null
-            $warnings.Add("The plugins that the specs need could not be checked: there is no readable folder $($folder.Dir). " +
+            $warnings.Add("The plugins that the specs need could not be checked: $($folder.Problem). " +
                 'Look in the Stream Deck app whether these are installed: ' + (@($found.Needs.Keys) -join ', ') + '.')
         } else {
             foreach ($need in $found.Needs.Values) {

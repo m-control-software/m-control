@@ -62,7 +62,7 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))('stream-deck requirements', () => {
   });
 
   /** Merges the specs the way main.ps1 does, then checks what they need. */
-  function check(specs: Json[], profiles = profilesRoot): Report {
+  function check(specs: Json[], profiles = profilesRoot, setup = ''): Report {
     const files = specs.map((spec, i) => {
       const file = path.join(root, `${i}.deck.json`);
       fs.writeFileSync(file, JSON.stringify({ specVersion: 1, ...spec }));
@@ -74,6 +74,7 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))('stream-deck requirements', () => {
       foreach ($f in @('Spec.ps1','AppResolver.ps1','Requirements.ps1')) {
         . (Join-Path '${q(TOOL_DIR)}' (Join-Path 'lib' $f))
       }
+      ${setup}
       $loaded = @(@(${files.join(',')}) | ForEach-Object { Import-DeckSpec -Path $_ })
       $model = Merge-DeckSpec -Loaded $loaded -ProfileNameOverride 'Test'
       $r = Resolve-DeckRequirements -Model $model -ProfilesRoot '${q(profiles)}'
@@ -262,6 +263,18 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))('stream-deck requirements', () => {
       missingBin: [],
       warnings: [],
     });
+  }, 60_000);
+
+  it('gives the reason when the Plugins folder cannot be read', () => {
+    install('com.example.one.sdPlugin');
+    const r = check(
+      [base({ requires: { plugins: ['com.example.one'] } })],
+      profilesRoot,
+      `function Get-ChildItem { throw 'Access is denied.' }`
+    );
+
+    expect(r.missingPlugins).toBeNull();
+    expect(r.warnings).toEqual([expect.stringContaining('Access is denied.')]);
   }, 60_000);
 
   it('finds the folder when profilesRoot ends in a separator', () => {
