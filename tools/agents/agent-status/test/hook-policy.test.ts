@@ -68,6 +68,7 @@ describe('findHookBlock', () => {
 describe('agent-status under a hook policy', { timeout: 30_000 }, () => {
   beforeEach(() => {
     write('.claude/remote-settings.json', POLICY);
+    write('.m-control/app/launch.js', '');
   });
 
   it('installs hooks, but warns that they may never run', () => {
@@ -97,5 +98,43 @@ describe('agent-status under a hook policy', { timeout: 30_000 }, () => {
     expectProtocol(r, 'agent-status');
     expect(r.stdout).toContain('may block user hooks');
     expect(r.stdout).not.toContain('setup=claude-hooks');
+  });
+});
+
+describe('the hook command', { timeout: 30_000 }, () => {
+  const settings = () =>
+    JSON.parse(
+      fs.readFileSync(path.join(sandbox, '.claude/settings.json'), 'utf-8')
+    );
+  const commands = () =>
+    Object.values(settings().hooks as Record<string, unknown[]>)
+      .flat()
+      .flatMap((group) => (group as { hooks: { command: string }[] }).hooks)
+      .map((hook) => hook.command);
+
+  it('goes through the launcher of the installed m-control', () => {
+    // An older setup pointed into a checkout.
+    const old = 'node "C:\\\\repo\\\\hooks\\\\claude-session-hook.js"';
+    write(
+      '.claude/settings.json',
+      `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":${JSON.stringify(old)}}]}]}}`
+    );
+    const launcher = write('.m-control/app/launch.js', '');
+
+    const r = run({ setup: 'claude-hooks' });
+
+    expectProtocol(r, 'agent-status');
+    const command = `node "${launcher}" tools/agents/agent-status/hooks/claude-session-hook.js`;
+    expect(new Set(commands())).toEqual(new Set([command]));
+    expect(commands()).toHaveLength(5);
+    expect(r.result).toMatchObject({ command });
+  });
+
+  it('is not written when m-control is not installed', () => {
+    const r = run({ setup: 'claude-hooks' });
+    expectProtocol(r, 'agent-status');
+    expect(r.error).toMatchObject({ code: 'NOT_INSTALLED', recoverable: true });
+    expect(r.error?.message).toContain('scripts/install.ps1');
+    expect(fs.existsSync(path.join(sandbox, '.claude'))).toBe(false);
   });
 });

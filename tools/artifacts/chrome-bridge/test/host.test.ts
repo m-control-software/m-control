@@ -169,7 +169,7 @@ describe('host with a fake mctl', () => {
     const child = spawn(
       process.execPath,
       [
-        path.join(TOOL_DIR, 'host', 'host.js'),
+        path.join(TOOL_DIR, 'host', 'start.js'),
         '--mctl',
         opts.mctl ?? path.join(__dirname, 'fixtures', 'fake-mctl.js'),
         '--log',
@@ -326,7 +326,7 @@ describe('host with a fake mctl', () => {
     const child = spawn(
       process.execPath,
       [
-        path.join(TOOL_DIR, 'host', 'host.js'),
+        path.join(TOOL_DIR, 'host', 'start.js'),
         '--mctl',
         path.join(__dirname, 'fixtures', 'fake-mctl.js'),
         '--log',
@@ -353,6 +353,14 @@ describe('host with a fake mctl', () => {
 });
 
 describe('install plan', () => {
+  const LAUNCH = path.join(
+    path.sep,
+    'home',
+    'me',
+    '.m-control',
+    'app',
+    'launch.js'
+  );
   const want = () =>
     install.desired({
       toolDir: TOOL_DIR,
@@ -364,6 +372,7 @@ describe('install plan', () => {
         'chrome-bridge'
       ),
       nodePath: path.join(path.sep, 'node', 'node.exe'),
+      launchPath: LAUNCH,
       mctlPath: path.join(path.sep, 'home', 'me', '.m-control', 'mctl.js'),
     });
 
@@ -377,18 +386,20 @@ describe('install plan', () => {
     });
     expect(path.isAbsolute(hostManifest.path)).toBe(true);
     expect(w.files[1].content).toContain(
-      `"${path.join(TOOL_DIR, 'host', 'host.js')}" --mctl`
+      `"${LAUNCH}" tools/artifacts/chrome-bridge/host/start.js --mctl`
     );
+    // An update of m-control must not break it.
+    expect(w.files[1].content).not.toContain(TOOL_DIR);
     expect(w.files[1].content).toMatch(/\r\n/);
     expect(w.registry.value).toBe(w.files[0].path);
   });
 
   it('plans create, then nothing, then removal', () => {
     const w = want();
-    const none = { files: {}, registry: undefined };
+    const none = { files: {}, extension: new Map(), registry: undefined };
     expect(
       install.plan('install', w, none).map((c: { action: string }) => c.action)
-    ).toEqual(['create', 'create', 'create']);
+    ).toEqual(['create', 'create', 'create', 'create']);
     const installed = {
       files: Object.fromEntries(
         w.files.map((f: { path: string; content: string }) => [
@@ -396,26 +407,41 @@ describe('install plan', () => {
           f.content,
         ])
       ),
+      extension: w.extension.files,
       registry: w.registry.value,
     };
     expect(
       install
         .plan('install', w, installed)
         .map((c: { action: string }) => c.action)
-    ).toEqual(['unchanged', 'unchanged', 'unchanged']);
+    ).toEqual(['unchanged', 'unchanged', 'unchanged', 'unchanged']);
     expect(
       install
         .plan('uninstall', w, installed)
         .map((c: { action: string }) => c.action)
-    ).toEqual(['remove', 'remove', 'absent', 'remove']);
+    ).toEqual(['remove', 'remove', 'remove', 'absent', 'remove']);
     const stale = { ...installed, registry: 'C:\\old\\manifest.json' };
     expect(install.plan('install', w, stale).at(-1).action).toBe('update');
+  });
+
+  it.each<[string, (files: Map<string, Buffer>) => unknown]>([
+    ['changed', (files) => files.set('background.js', Buffer.from('old'))],
+    ['missing', (files) => files.delete('background.js')],
+    ['too many', (files) => files.set('gone.js', Buffer.from(''))],
+  ])('updates the extension when a file of it is %s', (_what, change) => {
+    const w = want();
+    const extension = new Map<string, Buffer>(w.extension.files);
+    expect(extension.size).toBeGreaterThan(3);
+    change(extension);
+    const changes = install.plan('install', w, { files: {}, extension });
+    expect(changes[2]).toMatchObject({ kind: 'folder', action: 'update' });
   });
 
   it('refuses a path the .cmd launcher cannot quote', () => {
     expect(() =>
       install.desired({
         ...{ toolDir: TOOL_DIR, stateDir: '/x', nodePath: '/n' },
+        launchPath: '/l',
         mctlPath: '/100%/mctl.js',
       })
     ).toThrow(expect.objectContaining({ code: 'PATH_UNSUPPORTED' }));

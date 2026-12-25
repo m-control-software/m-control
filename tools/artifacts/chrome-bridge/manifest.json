@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "id": "chrome-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "Chrome Bridge",
   "description": "Installs a Chrome extension's native messaging host so browser actions (YouTube tab to mp3) run through mctl",
   "runtime": "node",

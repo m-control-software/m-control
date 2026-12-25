@@ -16,8 +16,7 @@ Design and security model: [ADR-0014](../../../docs/adr/0014-chrome-bridge-nativ
 
 ## Install (once per machine, Windows)
 
-1. `mctl` installed at `~/.m-control/mctl.js` (`scripts/install.ps1`), or set
-   `tools.chrome-bridge.mctlPath`. `yt-download` set up: `mctl run yt-download action=setup`.
+1. m-control installed (`scripts/install.ps1`). `yt-download` set up: `mctl run yt-download action=setup`.
 2. Register the host:
 
    ```bash
@@ -27,22 +26,28 @@ Design and security model: [ADR-0014](../../../docs/adr/0014-chrome-bridge-nativ
 
    It writes `~/.m-control/chrome-bridge/com.m_control.chrome_bridge.json` (the
    host manifest; only this extension's id is in `allowed_origins`) and
-   `chrome-bridge-host.cmd` (absolute paths of the Node that ran mctl, `host/host.js`
-   and `mctl.js`), then sets
+   `chrome-bridge-host.cmd` (absolute paths of the Node that ran mctl, of m-control's
+   `app/launch.js`, which starts `host/start.js` of the installed version, and of
+   `mctl.js`), copies the extension to `~/.m-control/chrome-bridge/extension`, then sets
    `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.m_control.chrome_bridge`.
-   Re-run it after moving the repo or Node; it is idempotent.
+   It is idempotent. Re-run it after moving Node. An update of m-control needs nothing:
+   see "Updates" below.
 
 3. Load the extension, the one manual step: open `chrome://extensions`, turn on
    **Developer mode**, click **Load unpacked**, and pick
-   `tools/artifacts/chrome-bridge/extension` (the result's `extensionDir`). Its id must be
+   `~/.m-control/chrome-bridge/extension` (the result's `extensionDir`; the file dialog
+   takes `%USERPROFILE%\.m-control\chrome-bridge\extension`). Its id must be
    **`dgngghofokeolbfnhajhdloajhbggalo`** (pinned by the manifest's `key`, the same on
    every machine).
 4. Open `chrome://extensions/shortcuts` and check that "Save this YouTube / YouTube
    Music track as mp3" is **Ctrl+Shift+Y**. Chrome skips a suggested shortcut that
    another extension already uses; set it there if it's empty.
 
-To remove it: `mctl run chrome-bridge action=uninstall` (files, log and registry
-key; `check=true` first if you like), then remove the extension in Chrome.
+**From before 0.2.0**, the host and the extension are in the checkout. Do steps 2 and 3
+once: loading the new folder replaces the old extension, because the id is the same.
+
+To remove it: `mctl run chrome-bridge action=uninstall` (files, extension folder, log and
+registry key; `check=true` first if you like), then remove the extension in Chrome.
 
 ## Use
 
@@ -70,7 +75,9 @@ extension before anything starts, and again by the host.
 | `action` | `install`, `uninstall`    | Required.                                                                                                 |
 | `check`  | `true`, `false` (default) | Report the planned changes (`changes[]`: `create`/`update`/`unchanged`/`remove`/`absent`); write nothing. |
 
-Result: `{ action, check, changed, hostName, extensionId, extensionDir, mctlPath, nodePath, changes, nextSteps }`.
+Result: `{ action, check, changed, hostName, extensionId, extensionDir, extensionChanged, mctlPath, nodePath, changes, nextSteps }`.
+`extensionChanged` is `true` when files of an extension that was there were replaced: click its
+Reload button in `chrome://extensions`.
 
 ## Config
 
@@ -78,7 +85,7 @@ Optional, under `tools.chrome-bridge` in `~/.m-control/config.json`.
 
 | Key        | Default                | Description                                                                                                                                                                            |
 | ---------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mctlPath` | `~/.m-control/mctl.js` | The mctl bundle the host runs. `~` is expanded; relative paths resolve against the home directory. Written into the launcher at install time, so re-run the install after changing it. |
+| `mctlPath` | `~/.m-control/mctl.js` | The mctl that the host runs. `~` is expanded; relative paths resolve against the home directory. Written into the launcher at install time, so re-run the install after changing it. |
 
 ## Security
 
@@ -106,11 +113,18 @@ running and the file still arrives, only its progress has nobody to go to. All
 three were verified on the device (ADR-0014). The toast of such a job says so after
 5 minutes without news and disappears; click any toast to dismiss it.
 
-**Keep mctl current.** The host runs the mctl at `mctlPath`, not the repo's. An
-old build ignores yt-download's 1-hour `timeoutMs` and stops every download after
-30 s (`RUNNER_TIMEOUT`). `action=install` warns when that mctl differs from the
-checkout's build (`mctlCurrent: false`); copy `apps/mctl/dist/bundle/index.js` over
-it, which is what `scripts/install.ps1` does. The host logs each run to
+## Updates
+
+An install of m-control, and `mctl rollback`, refresh the extension folder when it is
+there, and say when it changed. Then click Reload in `chrome://extensions`; until you do,
+Chrome keeps running the old one. The host needs nothing: Chrome starts it through the
+launcher, so it is always the one of the current version (ADR-0016).
+
+From a checkout, `action=install` copies the extension of that checkout, and warns:
+Chrome still runs the installed host. Reload it to try a change, and run the installed
+`mctl run chrome-bridge action=install` to put the installed one back.
+
+The host logs each run to
 `~/.m-control/chrome-bridge/host.log` (256 KB, one rotation).
 
 ## Errors
@@ -122,6 +136,7 @@ The tool (`mctl run chrome-bridge …`):
 | `INPUT_INVALID`                    | yes         | Missing or unknown `action`, a bad `check`, or an unknown key.                |
 | `CONFIG_INVALID`                   | yes         | `mctlPath` is not a string.                                                   |
 | `MCTL_NOT_FOUND`                   | yes         | No mctl at `mctlPath`.                                                        |
+| `NOT_INSTALLED`                    | yes         | m-control is not installed: no `~/.m-control/app/launch.js`.                  |
 | `UNSUPPORTED_PLATFORM`             | yes         | Not Windows (v1).                                                             |
 | `PATH_UNSUPPORTED`                 | yes         | A path contains `"`, `%` or a newline, which the `.cmd` launcher can't quote. |
 | `WRITE_FAILED` / `REGISTRY_FAILED` | yes         | The host files or the registry key could not be written.                      |

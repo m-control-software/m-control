@@ -288,6 +288,9 @@ describe('text that is not valid JSON', { timeout: 30_000 }, () => {
     const settings = path.join(sandbox, '.claude', 'settings.json');
     fs.mkdirSync(path.dirname(settings));
     fs.writeFileSync(settings, `{"env":{\n"KEY":${FAKE_TOKEN}}}`);
+    const app = path.join(sandbox, '.m-control', 'app');
+    fs.mkdirSync(app, { recursive: true });
+    fs.writeFileSync(path.join(app, 'launch.js'), '');
     const r = runTool(TOOL_DIR, {
       input: { setup: 'claude-hooks' },
       env: env('ok'),

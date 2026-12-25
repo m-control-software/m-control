@@ -2,10 +2,12 @@
 
 /**
  * What `action=install` puts on the machine, and how it compares with what is
- * there (ADR-0014 Decision 4). Everything lives outside the repo:
+ * there (ADR-0014 Decision 4). Everything lives outside the repo, and nothing in
+ * it names a version of m-control, so an update leaves it valid (ADR-0016):
  *
  *   ~/.m-control/chrome-bridge/com.m_control.chrome_bridge.json   host manifest
  *   ~/.m-control/chrome-bridge/chrome-bridge-host.cmd             launcher (absolute paths)
+ *   ~/.m-control/chrome-bridge/extension/                         the folder Chrome loads
  *   HKCU\Software\Google\Chrome\NativeMessagingHosts\com.m_control.chrome_bridge = <manifest>
  *
  * plan() is pure (paths and current state in, changes out), so it is tested on
@@ -22,6 +24,8 @@ const { ToolFailure } = require('./protocol');
 const HOST_NAME = 'com.m_control.chrome_bridge';
 const REG_KEY = `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${HOST_NAME}`;
 const LAUNCHER = 'chrome-bridge-host.cmd';
+/** From the root of an installed version, for its launcher (app/launch.js). */
+const HOST_SCRIPT = 'tools/artifacts/chrome-bridge/host/start.js';
 
 /** Chrome's extension id: the first 128 bits of sha256(public key DER), hex digits mapped to a-p. */
 function extensionId(keyBase64) {
@@ -46,8 +50,20 @@ function cmdSafe(p, what) {
   return p;
 }
 
+/** Every file below a folder: relative path -> content. Empty when it is not there. */
+function readFolder(dir) {
+  if (!fs.existsSync(dir)) return new Map();
+  return new Map(
+    fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .map((file) => [path.relative(dir, file), fs.readFileSync(file)])
+  );
+}
+
 /** The files and registry value an install should leave, from absolute paths. */
-function desired({ toolDir, stateDir, nodePath, mctlPath }) {
+function desired({ toolDir, stateDir, nodePath, launchPath, mctlPath }) {
   const ext = JSON.parse(
     fs.readFileSync(path.join(toolDir, 'extension', 'manifest.json'), 'utf-8')
   );
@@ -55,7 +71,6 @@ function desired({ toolDir, stateDir, nodePath, mctlPath }) {
   const manifestFile = path.join(stateDir, `${HOST_NAME}.json`);
   const launcher = path.join(stateDir, LAUNCHER);
   const logFile = path.join(stateDir, 'host.log');
-  const hostScript = path.join(toolDir, 'host', 'host.js');
   const hostManifest = {
     name: HOST_NAME,
     description:
@@ -67,13 +82,16 @@ function desired({ toolDir, stateDir, nodePath, mctlPath }) {
   const cmd = [
     '@echo off',
     'rem Written by: mctl run chrome-bridge action=install. Chrome starts this; re-run the install instead of editing.',
-    `"${cmdSafe(nodePath, 'Node')}" "${cmdSafe(hostScript, 'Host')}" --mctl "${cmdSafe(mctlPath, 'mctl')}" ` +
+    `"${cmdSafe(nodePath, 'Node')}" "${cmdSafe(launchPath, 'Launcher')}" ${HOST_SCRIPT} --mctl "${cmdSafe(mctlPath, 'mctl')}" ` +
       `--log "${cmdSafe(logFile, 'Log')}" %*`,
     '',
   ].join('\r\n');
   return {
     extensionId: id,
-    extensionDir: path.join(toolDir, 'extension'),
+    extension: {
+      path: path.join(stateDir, 'extension'),
+      files: readFolder(path.join(toolDir, 'extension')),
+    },
     logFile,
     files: [
       {
@@ -89,9 +107,18 @@ function desired({ toolDir, stateDir, nodePath, mctlPath }) {
   };
 }
 
+/** True when both hold the same files with the same content. */
+function sameFiles(a, b) {
+  return (
+    a.size === b.size &&
+    [...a].every(([name, content]) => b.get(name)?.equals(content))
+  );
+}
+
 /**
  * Current state -> list of changes. `current` = {files: {path: content|undefined},
- * registry: value|undefined}. Each change: {target, kind, action}.
+ * extension: Map of its files, registry: value|undefined}. Each change:
+ * {target, kind, action}.
  */
 function plan(action, want, current) {
   const changes = [];
@@ -116,6 +143,20 @@ function plan(action, want, current) {
       });
     }
   }
+  const extension = current.extension;
+  let folderAction;
+  if (action === 'uninstall')
+    folderAction = extension.size ? 'remove' : 'absent';
+  else if (extension.size === 0) folderAction = 'create';
+  else
+    folderAction = sameFiles(want.extension.files, extension)
+      ? 'unchanged'
+      : 'update';
+  changes.push({
+    kind: 'folder',
+    target: want.extension.path,
+    action: folderAction,
+  });
   if (action === 'uninstall') {
     const log = current.files[want.logFile];
     changes.push({
@@ -206,7 +247,23 @@ function currentState(want) {
   const files = {};
   for (const p of [...want.files.map((f) => f.path), want.logFile])
     files[p] = readFile(p);
-  return { files, registry: readRegistry(want.registry.key) };
+  return {
+    files,
+    extension: readFolder(want.extension.path),
+    registry: readRegistry(want.registry.key),
+  };
+}
+
+/** Makes the folder hold exactly these files. Files that are right stay as they are. */
+function writeFolder(dir, files) {
+  const have = readFolder(dir);
+  for (const [name, content] of files) {
+    if (have.get(name)?.equals(content)) continue;
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), content);
+  }
+  for (const name of have.keys())
+    if (!files.has(name)) fs.rmSync(path.join(dir, name));
 }
 
 /** Carry out the planned changes. */
@@ -221,6 +278,11 @@ function applyChanges(action, want, changes) {
         fs.rmSync(f.path);
       }
     }
+    const folder = changes.find((x) => x.kind === 'folder').action;
+    if (folder === 'create' || folder === 'update')
+      writeFolder(want.extension.path, want.extension.files);
+    if (folder === 'remove')
+      fs.rmSync(want.extension.path, { recursive: true });
     if (action === 'uninstall') {
       if (changes.find((x) => x.target === want.logFile).action === 'remove')
         fs.rmSync(want.logFile);

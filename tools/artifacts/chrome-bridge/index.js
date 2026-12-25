@@ -126,32 +126,11 @@ function mctlPath(config) {
   return path.resolve(homeDir(), expanded);
 }
 
-/**
- * Whether the mctl the host will run is byte-identical to this checkout's
- * build; undefined when there is no build to compare with. On the reference
- * machine a two-month-old mctl.js cut every download at 30 s.
- */
-function sameAsRepoBuild(mctl) {
-  const build = path.resolve(
-    __dirname,
-    '..',
-    '..',
-    '..',
-    'apps',
-    'mctl',
-    'dist',
-    'bundle',
-    'index.js'
-  );
-  if (!fs.existsSync(build) || path.resolve(build) === path.resolve(mctl))
-    return undefined;
-  return fs.readFileSync(build).equals(fs.readFileSync(mctl));
-}
-
 function nextSteps(want) {
   return [
     'In Chrome: chrome://extensions, turn on Developer mode, then "Load unpacked" and pick ' +
-      want.extensionDir,
+      want.extension.path +
+      '. An m-control extension that was loaded from another folder is replaced.',
     `Check that the extension id is ${want.extensionId}.`,
     'Check chrome://extensions/shortcuts: "Save this YouTube / YouTube Music track as mp3" should be Ctrl+Shift+Y ' +
       '(Chrome skips a suggested shortcut that is already taken).',
@@ -179,20 +158,30 @@ async function main() {
       'MCTL_NOT_FOUND'
     );
   }
-  const mctlCurrent = action === 'install' ? sameAsRepoBuild(mctl) : undefined;
-  if (mctlCurrent === false) {
-    log(
-      'warn',
-      `${mctl} differs from this checkout's build (apps/mctl/dist/bundle/index.js). An old mctl ignores ` +
-        "tools' timeoutMs and stops yt-download after 30 s (RUNNER_TIMEOUT); copy the current bundle there " +
-        '(what scripts/install.ps1 does) if downloads fail that way.'
-    );
+  const app = path.join(homeDir(), '.m-control', 'app');
+  const launchPath = path.join(app, 'launch.js');
+  if (action === 'install') {
+    if (!fs.existsSync(launchPath)) {
+      throw new ToolFailure(
+        `Chrome starts the host of the installed m-control, and ${launchPath} does not exist. ` +
+          'Run scripts/install.ps1 first.',
+        'NOT_INSTALLED'
+      );
+    }
+    if (path.relative(app, __dirname).startsWith('..')) {
+      log(
+        'warn',
+        `This takes the extension from ${__dirname}, but Chrome will run the host of the installed ` +
+          "m-control. The installed 'mctl run chrome-bridge action=install' puts its own extension back."
+      );
+    }
   }
 
   const want = install.desired({
     toolDir: __dirname,
     stateDir: path.join(homeDir(), '.m-control', 'chrome-bridge'),
     nodePath: process.execPath,
+    launchPath,
     mctlPath: mctl,
   });
   const changes = install.plan(action, want, install.currentState(want));
@@ -221,15 +210,16 @@ async function main() {
       `already ${action === 'install' ? 'installed' : 'removed'}; nothing to do`
     );
 
+  const extension = changes.find((c) => c.kind === 'folder');
   result({
     action,
     check,
     changed: !check && pending.length > 0,
     hostName: install.HOST_NAME,
     extensionId: want.extensionId,
-    extensionDir: want.extensionDir,
+    extensionDir: want.extension.path,
+    extensionChanged: !check && extension.action === 'update',
     mctlPath: mctl,
-    ...(mctlCurrent !== undefined ? { mctlCurrent } : {}),
     nodePath: process.execPath,
     changes,
     ...(action === 'install' ? { nextSteps: nextSteps(want) } : {}),

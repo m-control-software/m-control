@@ -3,7 +3,7 @@
  * chrome-bridge native messaging host (ADR-0014). Chrome starts it through the
  * launcher `mctl run chrome-bridge action=install` writes:
  *
- *     node host.js --mctl <mctl.js> [--log <file>] chrome-extension://<id>/ [--parent-window=<n>]
+ *     node <launch.js> <start.js> --mctl <mctl.js> [--log <file>] chrome-extension://<id>/ [--parent-window=<n>]
  *
  * One connection = one action. The first message is {action, url}; the host
  * accepts only actions in the allowlist (../extension/actions.js), with the URL
@@ -213,8 +213,4 @@ function run(job, mctl, send, log, finish) {
   return child;
 }
 
-if (require.main === module) {
-  main();
-}
-
-module.exports = { EXTENSION_ID, ORIGIN, parseArgs };
+module.exports = { EXTENSION_ID, ORIGIN, main, parseArgs };
