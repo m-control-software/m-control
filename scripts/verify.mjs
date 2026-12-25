@@ -48,6 +48,7 @@ const steps = [
   },
   { name: 'typecheck', run: ['pnpm', 'typecheck'] },
   { name: 'lint', run: ['pnpm', 'lint'] },
+  { name: 'boundaries', run: ['pnpm', 'boundaries'] },
   {
     name: 'lint-python',
     run: [python, '-m', 'ruff', 'check', '.'],
