@@ -643,7 +643,7 @@ In the same round, dated notes that B-011 left:
   items go through one now.
 And from B-017: the table "Dependency rules" in ROADMAP §3 should say two things that `pnpm
 boundaries` already enforces. Tests may also use Node built-ins, and the hub's `app` may not import
-its `adapters`.
+its `adapters`. In the table of ROADMAP §6, add B-506 to the row on pull requests.
 Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 `docs.test` passes.
 
@@ -1248,9 +1248,17 @@ Done when: the Phase 4 exit criterion in ROADMAP §4 holds.
 `todo` · M · deps: B-409
 Mine; review requested from me (personal and team, with noise rules for
 shared repositories); unanswered asks addressed to me. Reuses agent-status's
-GitHub code. An Azure DevOps provider follows the same contract.
+GitHub code. The Azure DevOps provider is B-506, so nothing in the contract may be true for GitHub
+only.
 Done when: both lists match what GitHub shows, and each item states why it is
 there.
+
+### B-506 · Azure DevOps provider for `pull-requests@1`
+`todo` · M · deps: B-501
+The same lists as B-501, from Azure DevOps. Its organization, projects and token stay in the local
+config, never in this repo. The fixtures are invented.
+Done when: the provider passes the same conformance kit as the GitHub one, and both lists match what
+Azure DevOps shows on the work machine.
 
 ### B-502 · `work-items@1` with Azure DevOps and Jira providers
 `todo` · M · deps: B-409
@@ -1259,10 +1267,11 @@ configuration stays local.
 Done when: the lists are correct on the work machine.
 
 ### B-503 · One-tap agent actions on PRs and work items
-`todo` · M · deps: B-501, B-308
+`todo` · M · deps: B-501, B-506, B-308
 Review a PR, address review comments, test a branch: each starts a managed
 session with the matching skill and context.
-Done when: each action starts a working session in at most two taps.
+Done when: each action starts a working session in at most two taps, for a pull request from GitHub
+and for one from Azure DevOps.
 
 ### B-504 · Review requests and asks in "Needs me"
 `todo` · S · deps: B-501, B-209
@@ -1270,7 +1279,7 @@ Done when: they appear with the right severity and clear when answered at the
 source.
 
 ### B-505 · Close Phase 5 and tag v1.0.0
-`todo` · S · deps: B-501 to B-504
+`todo` · S · deps: B-501 to B-504, B-506
 Done when: the Phase 5 exit criterion in ROADMAP §4 holds.
 
 ---
@@ -1460,3 +1469,12 @@ Playable by touch on the strip and in a window, and offline. A game never hides 
 owner: when an agent waits or fails, it pauses at once, the attention item shows on top, and the
 game goes on where it stopped. A game loads only when it is opened, and it sends nothing. It can
 be switched off. Not before the dashboard shows real sessions.
+
+### I-18 · Launcher for Obsidian notes
+`idea` · S
+Open a chosen note, or today's, with one tap on the dashboard or a Stream Deck key. It opens
+Obsidian and does not show or edit notes itself. From the old VISION.
+
+### I-19 · Generated commit messages
+`dropped` · S
+From the old VISION. Dropped on 2026-12-25: the coding agents already write them.
