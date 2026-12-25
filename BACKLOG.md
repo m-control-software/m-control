@@ -414,13 +414,17 @@ Merged on 2026-12-25 as dd5f517 (#26). The point about `minimumReleaseAgeExclude
 Done when: each point about code or a script is done with a test, and the texts are corrected.
 
 ### B-038 · Let `stream-deck` check what its specs require
-`todo` · S · deps: none
+`doing` · S · deps: none
 A spec can say `requires: { bin, plugins }`, and `spec-format.md` calls that "what the machine
 needs". `lib/Spec.ps1` merges it, but nothing reads it: a missing plugin gives a dead key without
 a warning, on a new machine above all. Warn in `check=true` and on install, by pack and by name; do
 not refuse. If one of the two lists cannot be checked reliably, drop it from the format.
-Done when: a missing plugin is a warning, with a test on both systems; the real check on the work
-machine is a line in O-12.
+Two repairs in the same files, found by B-037:
+- `packDirs` of the wrong type is turned into text and printed in "No … specs found". Name the key
+  and the type instead: the value can be a token in the wrong place.
+- A malformed `ToolRequest` may be quoted, config included, in the error (`lib/Protocol.ps1`).
+Done when: a missing plugin is a warning; each point has a test, on both systems where the code
+allows it; the real check on the work machine is a line in O-12.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
