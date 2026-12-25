@@ -680,7 +680,7 @@ Done when: `verify` runs unit and integration as separate, timed steps, and
 the existing tests are classified.
 
 ### B-017 · Enforce module boundaries with dependency-cruiser
-`todo` · S · deps: B-007, B-008
+`doing` · S · deps: B-007, B-008
 Encode the ROADMAP §3 dependency table for what exists today (`core`, `mctl`,
 `tools`, test-support), ready for the new packages.
 Done when: a `boundaries` step in `verify` takes a few seconds, and a
@@ -1422,3 +1422,11 @@ Carried over from the old PROJECT-CONTEXT "what's next".
 `idea` · S
 Hide titles and content on every dashboard while the screen is shared or
 someone is nearby. Uses the same sensitivity levels as B-704.
+
+### I-17 · Hidden mini-games for the wait
+`idea` · S
+A few small games of our own, hidden in the dashboard, to pass the time while an agent works.
+Playable by touch on the strip and in a window, and offline. A game never hides what needs the
+owner: when an agent waits or fails, it pauses at once, the attention item shows on top, and the
+game goes on where it stopped. A game loads only when it is opened, and it sends nothing. It can
+be switched off. Not before the dashboard shows real sessions.
