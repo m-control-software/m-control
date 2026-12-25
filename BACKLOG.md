@@ -554,7 +554,7 @@ Done when: ADR-0009 is Accepted, or Accepted-with-supersessions.
 The owner accepted it on 2026-12-24. Merged on 2026-12-25 as 04f95b5 (#25).
 
 ### B-011 · Resolve ADR-0010's open questions
-`todo` · S · deps: B-008
+`doing` · S · deps: B-008
 Decide what survives now that the hub is a first-class app (`kind: app`
 likely dropped; `visibility`, `requires.bin` and `mctl apply` kept or
 deferred). Its "Implementation Notes" and question 5 still say that ADR-0009 depends on
