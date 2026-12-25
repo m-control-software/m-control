@@ -1,6 +1,6 @@
 ---
 name: change-contract
-description: Change one of m-control's contracts — the tool manifest (ToolManifest, manifest.json fields), Tool Protocol v1 (ToolRequest, ToolEvent, exit codes), the config file (MControlConfig, ~/.m-control/config.json), discovery rules, or the mctl CLI surface (commands, flags, output). Use when a task adds, removes, renames or re-interprets a field, event, exit code, config key, command or flag in packages/core or apps/mctl (e.g. "add a `kind` field to the manifest", "let tools emit progress events", "add `mctl validate`", "support env vars in config"). Not for adding a tool that merely uses the contracts (use add-tool).
+description: Change one of m-control's contracts — the tool manifest (ToolManifest, manifest.json fields), Tool Protocol v1 (ToolRequest, ToolEvent, exit codes), the config file (MControlConfig, ~/.m-control/config.json), discovery rules, or the mctl CLI surface (commands, flags, output). Use when a task adds, removes, renames or re-interprets a field, event, exit code, config key, command or flag in packages/core or apps/mctl (e.g. "add a `provides` field to the manifest", "let tools emit progress events", "add `mctl validate`", "support env vars in config"). Not for adding a tool that merely uses the contracts (use add-tool).
 ---
 
 # Change a contract
@@ -23,8 +23,10 @@ Answer these and present them to the user **before editing anything**:
 - **Who is affected?** Every tool in `tools/`, both templates, tools in
   other roots (ADR-0007: client repos in place), existing user configs.
 - **Does it need an ADR?** Yes if it is hard to reverse, changes the protocol,
-  or trades something off. Check first whether a Proposed ADR (e.g. 0010)
-  already covers it — read its Open Questions. Use the `write-adr` skill.
+  or trades something off. Check first whether an ADR already covers it: a
+  Proposed one in its Open Questions, or an Accepted one that rejected or
+  deferred the same thing (0010 did, for `kind`, `visibility` and
+  `requires`). Use the `write-adr` skill.
 - **Tool-specific?** Core never gains a tool-specific type or key (open config
   schema). If only one tool needs it, it belongs in that tool.
 

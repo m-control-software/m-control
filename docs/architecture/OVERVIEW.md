@@ -61,13 +61,12 @@ mctl run <id> k=v … [--json]
 `mctl doctor` runs steps 1–3 without executing anything, then checks that each
 runtime in use is on PATH and that every `requiredConfig` key is set.
 
-## Tool kinds in practice
+## Shapes of tools
 
-ADR-0010 (Proposed) adds an optional manifest `kind`: `task` (run and report —
-everything today), `app` (long-running, launched detached), and `artifact`
-(files linked into place by a future `mctl apply`, never executed). It also
-names a pattern that is *not* a kind: the **generated artifact**, a task that
-turns declarative specs into a device or app config. Today:
+There is one kind of tool: a task that runs, reports and exits
+([ADR-0010](../adr/0010-tool-kinds-task-app-artifact.md)). Long-running parts of the
+control center are not tools (ADR-0015). One pattern has a name, the **generated
+artifact**: a task that turns declarative specs into a device or app config. Today:
 
 | Tool | Runtime | Shape |
 |------|---------|-------|
@@ -75,6 +74,8 @@ turns declarative specs into a device or app config. Today:
 | `agent-status` | node | task — reads local agent logs and APIs, reports |
 | `stream-deck` | powershell | generated artifact — specs → Stream Deck profile, installed live |
 | `logi-options` | python | generated artifact — specs → Options+ settings, applied to a running agent (ADR-0011) |
+| `chrome-bridge` | node | task — installs a native messaging host for a Chrome extension (ADR-0014) |
+| `yt-download` | node | task — downloads with binaries it installs itself |
 
 Generated-artifact tools share a pattern: declarative specs in personal pack
 directories outside the repo, a `check=true` dry run, backup before write, and
@@ -96,4 +97,4 @@ trusted devices is Phase 7 in [ROADMAP §4](../ROADMAP.md#4-phases).
 launchers, and register the checkout's `tools/` as a tools root (ADR-0004,
 ADR-0007).
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-25

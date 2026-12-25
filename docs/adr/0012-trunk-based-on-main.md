@@ -100,6 +100,10 @@ promotion step.
 aren't available on a private repo in a free organization (ADR-0009). Revisit
 when a second contributor joins.
 
+*(2026-12-25: the repo is public now, so the second reason is gone, here and under "Neutral" above:
+branch protection no longer needs a paid plan. The first one stands: PRs for every change bring no
+review benefit while solo. This note does not decide whether to switch protection on.)*
+
 ## Implementation Notes
 
 - `.github/workflows/ci.yml` triggers on `main` only.
