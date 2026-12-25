@@ -568,7 +568,7 @@ that hides `EPIPE` in the B-026 tests is gone.
 Merged on 2026-12-24 as 4ca31fd (#16).
 
 ### B-025 · Separate the installed copy from the development checkout
-`todo` · M · deps: B-007; decides D-12
+`doing` · M · deps: B-007; decides D-12
 Today the installed `mctl.js` runs tools straight from the checkout, and the
 Claude hooks and the chrome-bridge host point into it. Switching a branch, or
 an agent editing a file, therefore changes the live tools. A resident hub
