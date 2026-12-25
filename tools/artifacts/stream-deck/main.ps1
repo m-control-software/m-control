@@ -22,7 +22,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-foreach ($lib in 'Protocol', 'Uuid5', 'Spec', 'Actions', 'AppResolver', 'IconEngine', 'Render', 'Generate', 'BuildHash') {
+foreach ($lib in 'Protocol', 'Config', 'Uuid5', 'Spec', 'Actions', 'AppResolver', 'Requirements', 'IconEngine', 'Render', 'Generate', 'BuildHash') {
     . (Join-Path $here "lib\$lib.ps1")
 }
 
@@ -73,10 +73,9 @@ function Get-MissingRequiredConfig {
         at run time, so without this an unconfigured run would carry on with
         defaults (on Windows: install the shared pack under the spec's name).
     #>
-    [CmdletBinding()] param($Config)
-    $manifest = Get-Content -LiteralPath (Join-Path $here 'manifest.json') -Raw | ConvertFrom-Json
+    [CmdletBinding()] param($Config, $Manifest)
     $missing = @()
-    foreach ($key in @($manifest.requiredConfig)) {
+    foreach ($key in @($Manifest.requiredConfig)) {
         $v = Get-SpecProperty $Config $key
         if ($null -eq $v -or ($v -is [string] -and $v -eq '')) { $missing += $key }
     }
@@ -104,8 +103,15 @@ try {
     Write-ToolStarted -Meta @{ mode = $(if ($checkOnly) { 'check' } else { 'generate' }) }
     $started = $true
 
-    # ---- 0. Required config ---------------------------------------------
-    $missingConfig = @(Get-MissingRequiredConfig -Config $config)
+    # ---- 0. Config ------------------------------------------------------
+    $manifest = Get-Content -LiteralPath (Join-Path $here 'manifest.json') -Raw | ConvertFrom-Json
+    $failureCode = 'CONFIG_INVALID'
+    foreach ($key in @($manifest.requiredConfig) + @($manifest.optionalConfig)) {
+        Assert-DeckConfigType -Config $config -Key $key -AllowList:($key -eq 'stream-deck.packDirs')
+    }
+    $failureCode = 'STREAM_DECK_FAILED'
+
+    $missingConfig = @(Get-MissingRequiredConfig -Config $config -Manifest $manifest)
     if ($missingConfig.Count -gt 0) {
         $failureCode = 'CONFIG_MISSING'
         $keys = ($missingConfig | ForEach-Object { "tools.$_" }) -join ', '
@@ -140,6 +146,9 @@ try {
     foreach ($warning in $apps.Warnings) { Write-ToolLog -Level 'warn' -Message $warning }
 
     $profilesRoot = Get-StreamDeckProfilesRoot -Override (Get-ConfigValue $config 'profilesRoot')
+    $requirements = Resolve-DeckRequirements -Model $model -ProfilesRoot $profilesRoot
+    foreach ($warning in $requirements.Warnings) { Write-ToolLog -Level 'warn' -Message $warning }
+
     $scan         = Get-ProfileBundles -ProfilesRoot $profilesRoot
     $bundles      = $scan.Bundles
     if ($scan.Duplicates.Count -gt 0) {
@@ -206,6 +215,8 @@ try {
                 pageCount = $built.Stats.Pages; keyCount = $built.Stats.Keys
                 buildHash = $hashes.Build; pageHashes = $hashes.Pages
                 missingApps = $apps.Missing
+                missingPlugins = $requirements.MissingPlugins
+                missingBin = $requirements.MissingBin
                 missingProfiles = $missingProfiles
                 launchers = @($runContext.Launchers.Keys)
                 installed = $false
@@ -230,6 +241,8 @@ try {
                 pageCount = $built.Stats.Pages; keyCount = $built.Stats.Keys
                 buildHash = $hashes.Build; pageHashes = $hashes.Pages
                 missingApps = $apps.Missing
+                missingPlugins = $requirements.MissingPlugins
+                missingBin = $requirements.MissingBin
                 missingProfiles = $missingProfiles
                 launchers = @($runContext.Launchers.Keys)
                 removedLaunchers = $staleLaunchers

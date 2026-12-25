@@ -2,7 +2,8 @@
 
 The canonical reference for Stream Deck specs. The code that enforces it:
 `lib/Spec.ps1` (loading, merging), `lib/Actions.ps1` (action types),
-`lib/Render.ps1` + `lib/IconEngine.ps1` (icons), `lib/AppResolver.ps1` (apps).
+`lib/Render.ps1` + `lib/IconEngine.ps1` (icons), `lib/AppResolver.ps1` (apps),
+`lib/Requirements.ps1` (`requires`).
 When this page and the code disagree, the code wins — fix this page.
 
 The worked example is the shared pack, `specs/shared.deck.json`.
@@ -25,7 +26,7 @@ in this tool's directory and in every `tools.stream-deck.packDirs` entry.
 | `palette` | no | `{ name: "#RRGGBB" }`. Accumulates across packs; declare the accents your keys use in your pack |
 | `apps` | no | `{ id: AppDefinition }` referenced by `app` actions |
 | `plugins` | no | `{ id: PluginTemplate }` referenced by `plugin` actions |
-| `requires` | no | `{ bin: [...], plugins: [pluginUUID...] }` — what the machine needs |
+| `requires` | no | `{ bin: [command...], plugins: [pluginUUID...] }` — what the machine needs. A missing one is a warning, see [Requirements](#requirements-requires) |
 | `pages` | no | `{ pageId: Page }` |
 
 Merge order is deterministic: the pack with `profile` first, then the rest
@@ -123,8 +124,22 @@ that app with the `aumid` of this one.
 A template copied from a working profile: `uuid`, `name`, `settings`,
 `stateCount`, `linkedTitle`, and the plugin's `manifest` (`Name`, `UUID`,
 `Version`). The pack that uses a plugin declares it, so client-specific
-plugins never need an entry in the shared pack. List the plugin's UUID in
-`requires.plugins`.
+plugins never need an entry in the shared pack.
+
+Copy `manifest.UUID` exactly: it is how the tool finds out whether the plugin is
+installed. Without it the tool warns that the plugin of that key cannot be checked.
+
+## Requirements (`requires`)
+
+| Field | Checked | In the result |
+|-------|---------|---------------|
+| `plugins` | Each UUID has a folder `<UUID>.sdPlugin` in the `Plugins` folder of the Stream Deck app | `missingPlugins` |
+| `bin` | Each name is found as an application in `PATH` | `missingBin` |
+
+Both only warn; the build is the same with and without them. The plugins of the
+plugin keys are checked even when a pack does not list them. List a plugin here
+anyway when the pack needs it but no key shows it. The README, "Missing plugins
+and commands", has the details and the limits.
 
 ## Where specs live
 

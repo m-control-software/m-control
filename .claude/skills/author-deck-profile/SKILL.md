@@ -36,7 +36,7 @@ before any spec is written.
    same pack's `palette`.
 5. **Validate and preview:** `mctl run stream-deck check=true`. It writes
    nothing. Show the user the result: pages, key count, and any
-   `missingApps` / `missingProfiles`. An `app` key whose app does not resolve
+   `missingApps` / `missingPlugins` / `missingBin` / `missingProfiles`. An `app` key whose app does not resolve
    fails the build — fix the `candidates` first.
 6. **Ask before installing.** Installing requires the Stream Deck app to be
    closed (the tool refuses otherwise) and replaces the generated profile

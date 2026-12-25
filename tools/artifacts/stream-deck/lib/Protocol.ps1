@@ -64,6 +64,9 @@ function Read-ToolRequest {
     <#
         Reads the single JSON ToolRequest from stdin to EOF before any work
         begins, per Tool Protocol v1.
+
+        The request holds the config, and the parser quotes the text around an
+        error. That can be a token, so its message is not passed on.
     #>
     [CmdletBinding()] param()
     $raw = [Console]::In.ReadToEnd()
@@ -71,5 +74,5 @@ function Read-ToolRequest {
         throw 'Empty stdin - expected a JSON ToolRequest.'
     }
     try { return $raw | ConvertFrom-Json }
-    catch { throw "Failed to parse ToolRequest from stdin: $($_.Exception.Message)" }
+    catch { throw 'The ToolRequest on stdin is not valid JSON.' }
 }

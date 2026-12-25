@@ -20,8 +20,9 @@ would install for real. `check` accepts `true/false`, `1/0`, `yes/no`, `on/off`.
 
 The result reports the profile GUID, packs and pages, key count, the `script`
 key launchers, and anything that couldn't be resolved on this machine
-(`missingApps`, `missingProfiles`); after an install also the target path, the
-backup location and any stale launchers removed (`removedLaunchers`).
+(`missingApps`, `missingPlugins`, `missingBin`, `missingProfiles`); after an
+install also the target path, the backup location and any stale launchers removed
+(`removedLaunchers`).
 
 ### Did the output change?
 
@@ -56,6 +57,10 @@ because the id of every key is derived from it.
 | `deviceModel` | no | Which device to bind to when several are known. The device of the profile itself always comes first; without a match the tool takes the first by profile name |
 | `backupDir` | no | Where the previous profile is copied before replacement. Default `%TEMP%` |
 | `launchersDir` | no | Where the `.vbs` launchers for `script` keys are written on install (tool-owned; stale ones are deleted). Default `%LOCALAPPDATA%\m-control\stream-deck\launchers` |
+
+Every key takes a string, and `packDirs` also an array of strings. Any other type
+stops the run with `CONFIG_INVALID`. The error names the key and the type, never
+the value, which can be a token in the wrong place.
 
 The manifest declares `timeoutMs: 120000`: a full generate-plus-install of a
 93-key profile measured ~21 s, too close to the 30 s default.
@@ -115,6 +120,29 @@ failed, not that the app is missing. The tool still tries the app's
 the app. One cause is `runtimes.powershell` set to PowerShell 7, where the
 cmdlet may not work; the default, Windows PowerShell 5.1, has it.
 
+### Missing plugins and commands
+
+A key whose plugin is not installed does nothing when pressed. So `check=true` and
+an install warn about each missing plugin, with the packs and keys that need it.
+Nothing is refused and no key is left out: install the plugin in the Stream Deck
+app, and the key works. The result lists them in `missingPlugins`, each with
+`uuid`, `name`, `packs` and `keys`.
+
+- **Checked:** the plugins in `requires.plugins`, and those of the plugin keys
+  that are really built, so a pack that forgets `requires` is covered too.
+- **Where:** the `Plugins` folder next to `profilesRoot`, by default
+  `%APPDATA%\Elgato\StreamDeck\Plugins`. A plugin is there when the folder
+  `<UUID>.sdPlugin` exists. Whether it is switched on or works is not checked.
+- **Not looked up:** `com.elgato.streamdeck.*`, the app's own actions. The sources
+  for this and the folder name are in `lib/Requirements.ps1`. Elgato publishes no
+  list of what else comes with the app, so for another plugin of its own the
+  warning may be wrong. The key works then.
+- **"could not be checked"** means that there is no readable `Plugins` folder.
+  `missingPlugins` is `null` then, not an empty list.
+
+Commands in `requires.bin` are looked up in `PATH`, the one that `mctl` runs
+with. A missing one is a warning and is listed in `missingBin`.
+
 ## Safety
 
 - Refuses to install while the Stream Deck app runs: the app rewrites
@@ -131,7 +159,7 @@ cmdlet may not work; the default, Windows PowerShell 5.1, has it.
 - Runtime `powershell`: Windows PowerShell 5.1 on Windows. Code must stay
   5.1-compatible (no ternaries, no `??`).
 - The Stream Deck app, installed and started at least once. Plugins that
-  keys use (listed under `requires.plugins`) must be installed.
+  keys use must be installed; the tool warns about a missing one.
 - `System.Drawing` for icon rendering.
 
 ## Tests
@@ -140,7 +168,8 @@ The tests use temporary folders, never the live profiles. Which ones run
 depends on the machine:
 
 - Wherever PowerShell is installed (`pwsh` off Windows):
-  `test/build-hash.test.ts`, and the alias and package lookup tests in
+  `test/build-hash.test.ts`, `test/config-errors.test.ts`,
+  `test/requirements.test.ts`, and the alias and package lookup tests in
   `test/app-resolver.test.ts`.
 - On Windows only, so also in the Windows CI job: everything else, such as the
   whole tool, the install and the `script` launchers. Off Windows, a change to
