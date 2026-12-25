@@ -50,7 +50,7 @@ there, with a message that names the key and the type found.
 - **THEN** the config is refused, and no directory is searched because of that string
 
 #### Scenario: A section set to null
-- **WHEN** `runtimes` is `null`
+- **WHEN** `runtimes` is `null` in the user config and there is no project config
 - **THEN** the config is accepted and the default commands are used
 
 ### Requirement: Refusing a config does not show its values

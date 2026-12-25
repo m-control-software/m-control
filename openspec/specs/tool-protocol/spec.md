@@ -161,18 +161,21 @@ outcome, a warning on standard error SHALL take the place of that `error`.
 ### Requirement: Stopping covers what the tool started
 To stop a tool, `mctl` SHALL end the tool and every process below it: on Windows by force, on Linux and macOS
 by asking each one to end (SIGTERM), so one that ignores this lives on. The run SHALL end within about two
-seconds of the stop in any case. `mctl` SHALL warn on standard error when the tool itself did not exit, when
-the processes below it could not be stopped, or when one of them still holds the output of a tool that is
-gone. Another process that lives on may go unnoticed.
+seconds of the stop in any case. The run SHALL NOT wait for the processes below the tool to finish: one that
+needs time to end, or ignores the request, can outlive the run, and may go unnoticed.
 
 #### Scenario: Processes that end when asked
-- **WHEN** a tool with a child process exceeds its time budget, and neither ignores the request to end
+- **WHEN** a tool with a child process exceeds its time budget, and both end at once when asked
 - **THEN** both are gone when the run is over
 
 #### Scenario: A tool that ignores the request
 - **WHEN** a tool on Linux ignores SIGTERM and exceeds a time budget of 1 second
 - **THEN** the run ends after about 3 seconds, and the tool lives on
 - **AND** a warning says that the tool may still be running
+
+### Requirement: A stop that leaves something behind is reported
+After a stop, `mctl` SHALL warn on standard error when the tool itself did not exit, when the processes below
+it could not be stopped, or when one of them still holds the output of a tool that is gone.
 
 #### Scenario: Only a silent child lives on
 - **WHEN** a tool on Linux ends when asked, and its child ignores SIGTERM and does not hold the output
