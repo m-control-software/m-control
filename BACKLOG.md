@@ -87,7 +87,7 @@ holds that item back.
   stays on v0.3.0. The orchestrator adds a line for every such item before marking it
   `done`, and gives the owner one script for the whole visit. In this order:
   1. **Before pnpm.** Copy `config.json` first (it holds tokens; delete the copy at the
-     end). Check out the last commit before B-007 (`<fill in when B-007 merges>`), run
+     end). Check out the last commit before B-007 (`704bc8f`), run
      `scripts/install.ps1`, then
      [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in BASELINE
      mode. **B-005:** start the installer in Windows PowerShell 5.1 (`powershell`, not
@@ -113,8 +113,17 @@ holds that item back.
      **B-035:** in Windows PowerShell, `Get-StartApps | Where-Object AppID -like
      '*ScreenSketch*'` lists `Microsoft.ScreenSketch_8wekyb3d8bbwe!App`. Any Windows
      computer will do for this one.
-  7. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
-     and later items changed on purpose may differ.
+  7. **B-007, newest `main`:** check it out. In Windows PowerShell 5.1, in the checkout: `npx
+     get-pnpm`, a new terminal, `pnpm pm clean`, `.\scripts\install.ps1`. It says "OK pnpm
+     detected: 12.30.1", "Tools root already registered" and "Installation Complete!". Then:
+     - in a new terminal, in another folder: `mctl list` shows the same tools as before, and
+       `mm run hello-world` says "Hello";
+     - `mctl run chrome-bridge action=install check=true --json` shows no change but the known
+       `C:`/`c:` spelling, and one YouTube tab still becomes an mp3 from Chrome;
+     - Claude Code edits a badly formatted `.ts` file in the checkout: it ends up formatted, and
+       the session starts without a hook error.
+  8. **Compare:** the same prompt in COMPARE mode. Only what pnpm and later items changed on
+     purpose may differ.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
 ---
@@ -349,8 +358,8 @@ The first example still returns 0, and that is accepted: that tool is still runn
 limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged on
 2026-12-24 as 32e8226 (#20).
 
-### B-036 · Clear what the verifications of B-035 and B-006 left
-`todo` · S · deps: B-006, B-035
+### B-036 · Clear what the verifications of B-035, B-006 and B-007 left
+`todo` · M · deps: B-006, B-007, B-035
 - `agent-status` prints a config value of the wrong type, in a `log` event and in the result:
   `claudeProjectsDir`, `codexSessionsDir` or `cursorIdeDir` set to `["<token>"]` shows the
   token. Name the type, as `docs/ai/CODING-GUIDELINES.md` says.
@@ -367,7 +376,16 @@ limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged
   2026-12-24). They reported nothing then. If one does now, repair the code.
 - Lint `packages/core/test` and `apps/mctl/test` too, as `docs/architecture/constraints.md`
   says. That gave four unused variables. Remove the exception from `test/eslint-config.test.ts`.
-Done when: each point is done, with a test for the first three.
+- `pnpm format` fails on Windows: cmd.exe keeps the single quotes around `src/**/*.ts` in both
+  workspace `package.json` files.
+- `ts-node` is declared in `packages/core`, but nothing uses it. Remove it.
+- From 2026-12-30 on: remove `minimumReleaseAgeExclude` and its entries from
+  `pnpm-workspace.yaml`. Before that date, leave this point open and say so.
+- `AGENTS.md`, "Commands": say that `pnpm install` is needed after a pull that changes the
+  dependencies. No script does it by itself.
+- The `logi-options` README, its `docs/portability.md` and ADR-0011 show a personal Windows path.
+  Use a neutral example.
+Done when: each point is done, with a test for the first three and for `pnpm format`.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
@@ -422,7 +440,7 @@ Merged on 2026-12-24 as 2098af5 (#21). The compiled output did not change, so th
 nothing to check on the work machine.
 
 ### B-007 · Switch from Yarn 1 to pnpm
-`doing` · M · deps: B-004, B-005, B-027, B-028, D-03 · branch: b-007-switch-from-yarn-1-to-pnpm
+`done` · M · deps: B-004, B-005, B-027, B-028, D-03
 Get strict dependencies (no phantom imports), workspace filters, blocked
 install scripts and a minimum release age for new versions, before the hub
 and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
@@ -436,6 +454,8 @@ Done when: `pnpm verify` is green on both CI jobs; a fresh install with
 `install.ps1` works on Windows; the installed `mctl`/`mm` launchers, the
 chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
 the work machine, in O-12); no `yarn` references remain outside history.
+Merged on 2026-12-25 as 4371978 (#23). GitHub's dependency graph reads the new lockfile (194
+packages), so Dependabot alerts still cover the repo.
 
 ### B-026 · Inject diagnostics into the runner instead of writing to stderr
 `done` · S · deps: B-001
