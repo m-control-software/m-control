@@ -389,7 +389,7 @@ Done when: each point is done, with a test for the first three and for `pnpm for
 Merged on 2026-12-25 as dd5f517 (#26). The point about `minimumReleaseAgeExclude` moved to B-021.
 
 ### B-037 · Keep tokens out of what `agent-status` prints, and clear what B-036 left
-`doing` · M · deps: B-036
+`done` · M · deps: B-036
 - A `cursorApiKey` or `githubToken` with a line break inside ends up in the output, in a `log`
   event and in the result: `fetch` quotes the header it refuses ("Headers.append: "Bearer …" is
   an invalid header value"). Never pass that message on. Check the key before the request, and
@@ -412,6 +412,7 @@ Merged on 2026-12-25 as dd5f517 (#26). The point about `minimumReleaseAgeExclude
 - `AGENTS.md`, "Commands": "No script installs anything by itself" is wrong, because `pnpm verify`
   starts with an install. Say that no other script does.
 Done when: each point about code or a script is done with a test, and the texts are corrected.
+Merged on 2026-12-25 as 8a073f5 (#28).
 
 ### B-038 · Let `stream-deck` check what its specs require
 `doing` · S · deps: none
@@ -425,6 +426,32 @@ Two repairs in the same files, found by B-037:
 - A malformed `ToolRequest` may be quoted, config included, in the error (`lib/Protocol.ps1`).
 Done when: a missing plugin is a warning; each point has a test, on both systems where the code
 allows it; the real check on the work machine is a line in O-12.
+
+### B-039 · Tell the truth about failures: `agent-status`, `doctor` and broken requests
+`todo` · M · deps: B-037, B-038
+Left by B-037. In `agent-status`:
+- An answer of the wrong shape (HTTP 200 with a string, a number or `{"agents":"x"}`) counts as
+  "nothing waiting". It is a failed source. An object as `name` or `title` ends the whole run with
+  exit 2, and the other sources are lost.
+- `setup=claude-hooks` says "is not valid JSON" when `settings.json` cannot be read at all. Read and
+  parse are two steps with two messages.
+- A request that a proxy refuses, and TLS errors with a digit in their code, show only "the request
+  failed". Say what is known, still without any text of `fetch`.
+- The README says that the tokens are never in the output. An API that returns the token in a
+  successful answer would still get it printed: redact it, or narrow the sentence.
+- `maxAgeHours` empty or negative is a window of nothing, without a word. Refuse it.
+Elsewhere:
+- A malformed `ToolRequest` is quoted, config included, by `hello-world`, `yt-download`,
+  `chrome-bridge` and the node template.
+- After a config error, `mctl doctor` goes on without the config, and then reports required keys as
+  missing that are set, and loses `paths.toolsRoots`. `mctl list` leaves the config out too. Say that
+  these checks were skipped instead.
+- A null character in a `runtimes` entry ends `mctl doctor` in a stack trace that shows the value.
+- `logi-options`: `packDirs` of the wrong type is printed as text, as in `stream-deck` (B-038).
+- `yt-download` and `chrome-bridge` name only the user's config in "Fix it in".
+- `AGENTS.md`, "Commands": "No other script does it first" means the pnpm scripts. Both installers and
+  the session hook install as well.
+Done when: each point about code has a test, and the texts are corrected.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
