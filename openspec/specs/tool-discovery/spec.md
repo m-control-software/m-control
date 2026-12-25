@@ -22,18 +22,30 @@ valid.
 - **WHEN** a tool has a subfolder with a `manifest.json` of a browser extension
 - **THEN** only the tool is found, and nothing is reported about the other file
 
-### Requirement: One source decides the tools roots
-The tools roots SHALL come from the first of these sources that names any: the environment variable
-`M_CONTROL_TOOLS_ROOT`, `paths.toolsRoots` in the config, and the tools of the checkout when `mctl` runs from
-one. The sources SHALL NOT be combined.
+### Requirement: The tools that belong to mctl come first
+The tools roots SHALL be the tools that belong to the running `mctl`, followed by `paths.toolsRoots` of the
+config in their order. An `mctl` of a checkout has the tools of that checkout; an installed one has those that
+were installed with it (see `installation`).
+
+#### Scenario: A personal root next to the own tools
+- **WHEN** the config names a root with the tool `mine`
+- **THEN** `mine` is found, and so are the tools that belong to `mctl`
+
+#### Scenario: A checkout next to an installed copy
+- **WHEN** `mctl` runs from a checkout on a machine that also has an installed one
+- **THEN** it uses the tools of the checkout
+
+#### Scenario: No root in the config
+- **WHEN** there is no config, or `paths.toolsRoots` is an empty array
+- **THEN** the tools that belong to `mctl` are found
+
+### Requirement: The variable replaces all other roots
+When the environment variable `M_CONTROL_TOOLS_ROOT` names a root, `mctl` SHALL look only there: neither the
+tools that belong to `mctl` nor `paths.toolsRoots` SHALL be used. A blank variable counts as not set.
 
 #### Scenario: The variable and the config
 - **WHEN** both name a root
 - **THEN** only the tools below the root in the variable are found
-
-#### Scenario: Neither names a root
-- **WHEN** the variable is empty, `paths.toolsRoots` is an empty array, and `mctl` runs from a checkout
-- **THEN** the tools of the checkout are found
 
 ### Requirement: The variable can name several roots
 `M_CONTROL_TOOLS_ROOT` SHALL hold one or more paths, joined by the path separator of the system: `;` on
@@ -75,9 +87,14 @@ other tools.
 
 ### Requirement: The first root wins a duplicate id
 When tools in different roots have the same id, `mctl` SHALL use the one from the root that comes first and
-report the other.
+report the other. So a tool of the user cannot replace one that belongs to `mctl`.
 
 #### Scenario: The same id in two roots
 - **WHEN** two roots each have a tool with the id `dup`
 - **THEN** `dup` is the tool of the first root
 - **AND** a warning on standard error names the manifest in the second
+
+#### Scenario: The id of a tool that belongs to mctl
+- **WHEN** a root in the config has a tool with the id `hello-world`
+- **THEN** `hello-world` is the tool that belongs to `mctl`
+- **AND** a warning on standard error names the manifest in the config's root
