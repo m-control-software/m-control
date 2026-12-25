@@ -590,6 +590,18 @@ finds the hub relative to its own file (ADR-0015), so install the two side by si
 Done when: checking out another branch changes nothing in the installed
 tools; `install` and `rollback` work on Windows; the B-003 `compare` is clean.
 
+### B-040 · Get rid of the vulnerable `tar` that OpenSpec brings
+`todo` · S · deps: B-013
+Since B-013, `pnpm audit` reports 22 vulnerabilities (21 high), all in `tar` 7.5.24, which comes with
+`@fission-ai/openspec` → `skills`. Before that there were none. It is a development package, and OpenSpec
+installs its skills from a folder that it writes itself, so nothing here unpacks a foreign archive. But the
+alerts would hide a real one. OpenSpec 2.4.2 still has the old `tar`, so force 8.0.2 or newer for `skills`
+alone, with the reason and when it can go. `test/package-manager.test.ts` allows no `overrides` today.
+In the same round, the `implement-item` skill asks for the result of `pnpm audit` in the HANDOFF when an
+item adds or updates packages.
+Done when: `pnpm audit` finds nothing, `pnpm openspec init` and `update` still work, and the test allows this
+one override and no other.
+
 #### Direction and docs
 
 ### B-008 · ADR-0015: control center architecture
