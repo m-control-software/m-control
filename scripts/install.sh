@@ -21,17 +21,16 @@ echo ""
 
 command -v node >/dev/null 2>&1 || { echo "FAIL Node.js not found. Install Node.js $(cat "$REPO_ROOT/.nvmrc") or newer first."; exit 1; }
 node "$SCRIPT_DIR/check-node.mjs"
-command -v yarn >/dev/null 2>&1 || { echo "FAIL yarn not found. Install via: npm install -g yarn"; exit 1; }
-echo "OK yarn detected: $(yarn --version)"
+node "$SCRIPT_DIR/check-pnpm.mjs"
 
 echo ""
 echo "Installing dependencies..."
-(cd "$REPO_ROOT" && yarn install)
+(cd "$REPO_ROOT" && pnpm install --frozen-lockfile)
 echo "OK Dependencies installed"
 
 echo ""
 echo "Building project..."
-(cd "$REPO_ROOT" && yarn build)
+(cd "$REPO_ROOT" && pnpm build)
 echo "OK Build successful"
 
 MCTL_BUNDLE="$REPO_ROOT/apps/mctl/dist/bundle/index.js"

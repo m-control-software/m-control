@@ -23,7 +23,8 @@ The key architectural bet: tools are **separate processes** (any language), orch
 ## Prerequisites
 
 - Node.js 24+ (`.nvmrc`)
-- Yarn 1.22+
+- pnpm 10+, which switches to the pinned version by itself (none yet? run
+  `npx get-pnpm` in the checkout)
 - Git
 - Python 3.10+ (for Python tools)
 
@@ -35,10 +36,10 @@ The key architectural bet: tools are **separate processes** (any language), orch
 # Clone and install
 git clone <repo-url>
 cd m-control
-yarn install
+pnpm install
 
 # Build all packages
-yarn build
+pnpm build
 
 # Run (the build output is a single bundled file)
 node apps/mctl/dist/bundle/index.js init      # creates ~/.m-control/config.json
@@ -107,7 +108,7 @@ m-control/
 │   └── ai/                    # AI assistant context (PROJECT-CONTEXT.md etc.)
 │
 ├── templates/
-│   ├── node-tool/             # What `yarn new:tool` copies for Node.js tools
+│   ├── node-tool/             # What `pnpm new:tool` copies for Node.js tools
 │   └── python-tool/           # …and for Python tools
 │
 ├── test/                      # Repo-wide tests: tool conformance, docs, scripts
@@ -117,7 +118,7 @@ m-control/
 │
 ├── tsconfig.base.json         # Shared TS config (extended by each package)
 ├── tsconfig.json              # Type-checks tests and test-support
-└── package.json               # Yarn workspaces root
+└── package.json               # Workspace root; packages are listed in pnpm-workspace.yaml
 ```
 
 **Key rule:** `packages/core` is a library — no `bin`, no `process.argv`, no
@@ -281,7 +282,7 @@ Two implementations:
 ## Adding a New Tool
 
 ```bash
-yarn new:tool --id=my-tool --category=misc --runtime=node --description="What it does"
+pnpm new:tool --id=my-tool --category=misc --runtime=node --description="What it does"
 ```
 
 That copies the template, fills in the id, and adds a protocol test and a
@@ -311,7 +312,7 @@ mctl --help
 
 ## Build & Dev Commands
 
-`AGENTS.md` → "Commands". The one to remember is `yarn verify`: it runs
+`AGENTS.md` → "Commands". The one to remember is `pnpm verify`: it runs
 exactly what CI runs, and resumes with `--from=<step>` after a failure. Build
 order matters: `core` is built before `mctl`, which imports from `core/dist`.
 
@@ -325,13 +326,13 @@ order matters: `core` is built before `mctl`, which imports from `core/dist`.
 | `packages/core/src/types.ts` | Source of truth for all contracts |
 | `docs/architecture/execution-model.md` | Tool Protocol v1 spec in prose |
 | `docs/adr/0003-ndjson-protocol.md` | Why NDJSON over alternatives |
-| `docs/adr/0002-monorepo-workspaces.md` | Why yarn workspaces, why not Nx |
+| `docs/adr/0002-monorepo-workspaces.md` | Why pnpm workspaces, why not Nx |
 | `docs/architecture/constraints.md` | Hard rules — read before making architectural decisions |
 | `docs/ai/PROJECT-CONTEXT.md` | Where the project stands; open decisions |
 | `tools/misc/hello-world/index.js` | Reference implementation of Tool Protocol v1 |
-| `templates/node-tool/`, `templates/python-tool/` | What `yarn new:tool` copies |
+| `templates/node-tool/`, `templates/python-tool/` | What `pnpm new:tool` copies |
 | `test-support/tool-harness.ts` | How tool tests spawn and check a tool |
-| `REVIEW.md` | What a reviewer checks beyond `yarn verify` |
+| `REVIEW.md` | What a reviewer checks beyond `pnpm verify` |
 
 ---
 

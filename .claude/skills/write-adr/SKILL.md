@@ -1,6 +1,6 @@
 ---
 name: write-adr
-description: Record an architectural decision as an ADR in docs/adr/, or update an existing ADR's status (supersede, deprecate, accept a Proposed one). Use when the user asks to write, draft or record an ADR or a design decision, when a change is hard to reverse or changes a contract (the change-contract skill sends you here), or when a Proposed ADR (e.g. 0009, 0010) is being decided. Not for naming conventions, bug fixes or refactors.
+description: Record an architectural decision as an ADR in docs/adr/, or update an existing ADR's status (supersede, deprecate, accept a Proposed one). Use when the user asks to write, draft or record an ADR or a design decision, when a change is hard to reverse or changes a contract (the change-contract skill sends you here), or when a Proposed ADR (e.g. 0010) is being decided. Not for naming conventions, bug fixes or refactors.
 ---
 
 # Write an ADR
@@ -29,8 +29,8 @@ Don't invent alternatives or rationale to fill the template.
 ## 3. Create the file
 
 ```bash
-yarn new:adr --title="<decision, as a short statement>" --status=<Proposed|Accepted> --tags=<a,b> --dry-run
-yarn new:adr --title="<decision, as a short statement>" --status=<Proposed|Accepted> --tags=<a,b>
+pnpm new:adr --title="<decision, as a short statement>" --status=<Proposed|Accepted> --tags=<a,b> --dry-run
+pnpm new:adr --title="<decision, as a short statement>" --status=<Proposed|Accepted> --tags=<a,b>
 ```
 
 It takes the next free number, fills the header and drops the template's
@@ -52,4 +52,4 @@ The new ADR names what it supersedes under "Related Decisions".
 - A contract or rule changed → `AGENTS.md` and the architecture docs (see the
   change-contract skill).
 - The decision changed something users see → `CHANGELOG.md` `[Unreleased]`.
-- `test/adr.test.ts` checks numbering and headers; run `yarn test`.
+- `test/adr.test.ts` checks numbering and headers; run `pnpm test`.

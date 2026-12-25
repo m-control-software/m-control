@@ -1,5 +1,5 @@
 # Lints every Python file in the repo (tools/, templates/, research scripts).
-# `yarn verify` runs `ruff check`; CI installs the version pinned in
+# `pnpm verify` runs `ruff check`; CI installs the version pinned in
 # scripts/setup-linters.mjs.
 target-version = "py310"   # AGENTS.md: Python 3.10+, standard library only
 line-length = 120

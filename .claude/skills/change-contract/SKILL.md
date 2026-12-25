@@ -23,7 +23,7 @@ Answer these and present them to the user **before editing anything**:
 - **Who is affected?** Every tool in `tools/`, both templates, tools in
   other roots (ADR-0007: client repos in place), existing user configs.
 - **Does it need an ADR?** Yes if it is hard to reverse, changes the protocol,
-  or trades something off. Check first whether a Proposed ADR (0009, 0010)
+  or trades something off. Check first whether a Proposed ADR (e.g. 0010)
   already covers it — read its Open Questions. Use the `write-adr` skill.
 - **Tool-specific?** Core never gains a tool-specific type or key (open config
   schema). If only one tool needs it, it belongs in that tool.
@@ -58,6 +58,6 @@ Other docs link to these; don't restate the rule elsewhere.
 
 ## 4. Verify and report
 
-`yarn verify`, and report its summary line. For a CLI change, also run the
+`pnpm verify`, and report its summary line. For a CLI change, also run the
 changed command from the built bundle and show the output. State whether the
 change was additive or breaking and, if breaking, the migration.

@@ -11,7 +11,7 @@ orchestrator.
 
 ## 1. Understand it before touching anything
 
-- `yarn backlog show <id>`, then the docs and code it names.
+- `pnpm backlog show <id>`, then the docs and code it names.
 - Look at the code as it is today. The item may be older than the code.
 - **Stop and ask** when the item contradicts the code or a decision, when "Done
   when" cannot be checked, or when the work is clearly bigger than its size. A
@@ -32,7 +32,7 @@ orchestrator.
 
 ## 3. Prove it
 
-- `yarn verify` must pass. Quote its last line.
+- `pnpm verify` must pass. Quote its last line.
 - Go through "Done when" point by point and note the evidence for each.
 - Say plainly what you could not check here, such as Windows, a device or a
   real agent. An honest gap is useful; a hidden one is not.
@@ -50,7 +50,7 @@ Branch: <name> @ <commit>
 Changed: <what is different now, in one to three lines>
 Done when:
 - <criterion> → <evidence: test name, command and output, file:line>
-Verify: <last line of yarn verify>
+Verify: <last line of pnpm verify>
 Not verified: <what, why, and how the owner can check it — or "nothing">
 Found on the way: <problems outside this item — or "nothing">
 ```

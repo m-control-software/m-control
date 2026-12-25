@@ -4,7 +4,7 @@
 > Protocol v1 work end to end.
 
 It is also the smallest reference implementation of the protocol in Node.js.
-New tools start from `templates/node-tool` (via `yarn new:tool`), not from here.
+New tools start from `templates/node-tool` (via `pnpm new:tool`), not from here.
 
 ## Usage
 

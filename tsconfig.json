@@ -1,6 +1,6 @@
 {
   // Type-checks everything the workspace tsconfigs do not cover: tests (core,
-  // tools, repo-wide), test-support, and config files. `yarn typecheck` runs
+  // tools, repo-wide), test-support, and config files. `pnpm typecheck` runs
   // it after the workspaces. Workspaces build with their own tsconfig.json.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {

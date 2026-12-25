@@ -32,16 +32,15 @@ be.
 | Phases and target architecture | [ROADMAP.md](../ROADMAP.md) |
 | How the code that exists is put together | [architecture/OVERVIEW.md](../architecture/OVERVIEW.md) |
 | Why the control center is a hub with clients | [ADR-0015](../adr/0015-control-center-a-hub-with-clients-in-this-monorepo.md) |
+| What belongs in this repo, in the personal one, or with the client, and how secrets are handled | [ADR-0009](../adr/0009-repository-topology-and-personal-work-split.md) |
 | How the dashboard should look and behave | [design/](../design/README.md) |
 
 ## Open decisions: read before structural work
 
 - [ROADMAP §5](../ROADMAP.md#5-decision-register) lists the open decisions and the
   items they block.
-- [ADR-0009](../adr/0009-repository-topology-and-personal-work-split.md): what
-  belongs in this repo, in the personal one, or with the client; secrets.
 - [ADR-0010](../adr/0010-tool-kinds-task-app-artifact.md): optional manifest fields
   and `mctl apply`.
 
-Each ADR states its own status and what is still open. Changing one goes through
+The ADR states its own status and what is still open. Changing it goes through
 the `write-adr` skill, and a manifest change also through `change-contract`.

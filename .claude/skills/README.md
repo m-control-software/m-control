@@ -18,7 +18,7 @@ Copilot's or Cursor's own skill directories as well; a second copy drifts.
 ## Writing a skill
 
 A skill encodes **judgment and approval gates**. Mechanical steps belong in a
-script the skill calls (`yarn new:tool`, `yarn new:adr`, `yarn release`), and
+script the skill calls (`pnpm new:tool`, `pnpm new:adr`, `pnpm release`), and
 checkable rules belong in a test — a checklist in prose is followed most of
 the time, a script every time (`LESSONS-LEARNED.md`, 2026-09-25).
 
@@ -30,7 +30,7 @@ the time, a script every time (`LESSONS-LEARNED.md`, 2026-09-25).
   skill; restated rules go stale.
 - **Stop points.** Say explicitly where to stop and ask: before a design is
   implemented, before live state changes, before anything is pushed.
-- **End with verification** — `yarn verify` or the tool's `check=true` — and
+- **End with verification** — `pnpm verify` or the tool's `check=true` — and
   report the actual result.
 - **Paths** are repo-rooted (`tools/artifacts/stream-deck/docs/…`); a path
   relative to a tool is written `<tool>/test/…`. `test/docs.test.ts` checks

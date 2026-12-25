@@ -13,7 +13,7 @@ worktree or a clean checkout.
 
 ## 1. Know what was asked
 
-`yarn backlog show <id>`. Write down what you would expect to see for each "Done
+`pnpm backlog show <id>`. Write down what you would expect to see for each "Done
 when" point *before* you read the diff.
 
 ## 2. Look at what was done
@@ -24,7 +24,7 @@ when" point *before* you read the diff.
 
 ## 3. Test the claims
 
-- Run `yarn verify` on the branch yourself (`yarn install` first in a fresh
+- Run `pnpm verify` on the branch yourself (`pnpm install` first in a fresh
   worktree).
 - For each "Done when" point, produce your own evidence.
 - **Do the tests test it?** Undo the core of the change in your worktree and run

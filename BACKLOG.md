@@ -15,7 +15,7 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
   Done when: observable acceptance criteria.
   ```
 
-- **Script:** `yarn backlog` shows progress and what can start; `yarn backlog
+- **Script:** `pnpm backlog` shows progress and what can start; `pnpm backlog
   set <id> <status>` changes a status. Only the orchestrator changes statuses
   (`orchestrate` skill), so parallel sessions never conflict on this file.
 - **Status:** `todo`, `doing`, `blocked` (say on what), `done`, `dropped`
@@ -40,7 +40,7 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Things only the owner can do. The orchestrator asks about the open ones at the
 start of every session and ticks them off here. An action that an item lists in
-its `deps` comes back by itself: `yarn backlog` shows it as soon as nothing else
+its `deps` comes back by itself: `pnpm backlog` shows it as soon as nothing else
 holds that item back.
 
 - [x] **O-1** · Work machine: agent-sources probe. Done 2026-12-22; results in
@@ -87,7 +87,7 @@ holds that item back.
   stays on v0.3.0. The orchestrator adds a line for every such item before marking it
   `done`, and gives the owner one script for the whole visit. In this order:
   1. **Before pnpm.** Copy `config.json` first (it holds tokens; delete the copy at the
-     end). Check out the last commit before B-007 (`<fill in when B-007 merges>`), run
+     end). Check out the last commit before B-007 (`704bc8f`), run
      `scripts/install.ps1`, then
      [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in BASELINE
      mode. **B-005:** start the installer in Windows PowerShell 5.1 (`powershell`, not
@@ -113,8 +113,17 @@ holds that item back.
      **B-035:** in Windows PowerShell, `Get-StartApps | Where-Object AppID -like
      '*ScreenSketch*'` lists `Microsoft.ScreenSketch_8wekyb3d8bbwe!App`. Any Windows
      computer will do for this one.
-  7. **Newest `main`:** install it, then the same prompt in COMPARE mode. Only what pnpm
-     and later items changed on purpose may differ.
+  7. **B-007, newest `main`:** check it out. In Windows PowerShell 5.1, in the checkout: `npx
+     get-pnpm`, a new terminal, `pnpm pm clean`, `.\scripts\install.ps1`. It says "OK pnpm
+     detected: 12.30.1", "Tools root already registered" and "Installation Complete!". Then:
+     - in a new terminal, in another folder: `mctl list` shows the same tools as before, and
+       `mm run hello-world` says "Hello";
+     - `mctl run chrome-bridge action=install check=true --json` shows no change but the known
+       `C:`/`c:` spelling, and one YouTube tab still becomes an mp3 from Chrome;
+     - Claude Code edits a badly formatted `.ts` file in the checkout: it ends up formatted, and
+       the session starts without a hook error.
+  8. **Compare:** the same prompt in COMPARE mode. Only what pnpm and later items changed on
+     purpose may differ.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
 ---
@@ -349,8 +358,8 @@ The first example still returns 0, and that is accepted: that tool is still runn
 limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged on
 2026-12-24 as 32e8226 (#20).
 
-### B-036 · Clear what the verifications of B-035 and B-006 left
-`todo` · S · deps: B-006, B-035
+### B-036 · Clear what the verifications of B-035, B-006 and B-007 left
+`doing` · M · deps: B-006, B-007, B-035
 - `agent-status` prints a config value of the wrong type, in a `log` event and in the result:
   `claudeProjectsDir`, `codexSessionsDir` or `cursorIdeDir` set to `["<token>"]` shows the
   token. Name the type, as `docs/ai/CODING-GUIDELINES.md` says.
@@ -367,7 +376,16 @@ limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged
   2026-12-24). They reported nothing then. If one does now, repair the code.
 - Lint `packages/core/test` and `apps/mctl/test` too, as `docs/architecture/constraints.md`
   says. That gave four unused variables. Remove the exception from `test/eslint-config.test.ts`.
-Done when: each point is done, with a test for the first three.
+- `pnpm format` fails on Windows: cmd.exe keeps the single quotes around `src/**/*.ts` in both
+  workspace `package.json` files.
+- `ts-node` is declared in `packages/core`, but nothing uses it. Remove it.
+- From 2026-12-30 on: remove `minimumReleaseAgeExclude` and its entries from
+  `pnpm-workspace.yaml`. Before that date, leave this point open and say so.
+- `AGENTS.md`, "Commands": say that `pnpm install` is needed after a pull that changes the
+  dependencies. No script does it by itself.
+- The `logi-options` README, its `docs/portability.md` and ADR-0011 show a personal Windows path.
+  Use a neutral example.
+Done when: each point is done, with a test for the first three and for `pnpm format`.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
@@ -422,7 +440,7 @@ Merged on 2026-12-24 as 2098af5 (#21). The compiled output did not change, so th
 nothing to check on the work machine.
 
 ### B-007 · Switch from Yarn 1 to pnpm
-`doing` · M · deps: B-004, B-005, B-027, B-028, D-03 · branch: b-007-switch-from-yarn-1-to-pnpm
+`done` · M · deps: B-004, B-005, B-027, B-028, D-03
 Get strict dependencies (no phantom imports), workspace filters, blocked
 install scripts and a minimum release age for new versions, before the hub
 and dashboard add many packages. This touches `verify.mjs`, `smoke.mjs`,
@@ -436,6 +454,8 @@ Done when: `pnpm verify` is green on both CI jobs; a fresh install with
 `install.ps1` works on Windows; the installed `mctl`/`mm` launchers, the
 chrome-bridge host and the Claude hooks still work (B-003 `compare` clean on
 the work machine, in O-12); no `yarn` references remain outside history.
+Merged on 2026-12-25 as 4371978 (#23). GitHub's dependency graph reads the new lockfile (194
+packages), so Dependabot alerts still cover the repo.
 
 ### B-026 · Inject diagnostics into the runner instead of writing to stderr
 `done` · S · deps: B-001
@@ -505,18 +525,21 @@ Done when: VISION and PROJECT-CONTEXT agree with ROADMAP, and PROJECT-CONTEXT
 points to this file instead of GitHub Projects.
 
 ### B-010 · Resolve ADR-0009's open questions
-`doing` · S · deps: B-008 · branch: b-010-resolve-adr-0009-s-open-questions
+`done` · S · deps: B-008
 Accept the three-bucket split (public generic, private personal, client
 local). Answer the secrets question: plaintext config stays for now, the hub
 never copies or syncs it, and SOPS/age stays an option. Record the org and
 visibility answers already made.
 Done when: ADR-0009 is Accepted, or Accepted-with-supersessions.
+The owner accepted it on 2026-12-24. Merged on 2026-12-25 as 04f95b5 (#25).
 
 ### B-011 · Resolve ADR-0010's open questions
 `todo` · S · deps: B-008
 Decide what survives now that the hub is a first-class app (`kind: app`
 likely dropped; `visibility`, `requires.bin` and `mctl apply` kept or
-deferred).
+deferred). Its "Implementation Notes" and question 5 still say that ADR-0009 depends on
+steps 1 to 3: check that against the accepted ADR-0009. In the same round, add a dated note to
+ADR-0012: it rejects branch protection because the repo is private, and it is public now.
 Done when: ADR-0010 is Accepted, partly Superseded, or Rejected, with reasons.
 
 ### B-012 · Slim AGENTS.md and add nested agent guides
@@ -526,7 +549,8 @@ into `packages/core/AGENTS.md`, `apps/mctl/AGENTS.md` and, later, one per new
 package. Update `docs/architecture/OVERVIEW.md` with the target state, linking
 to ROADMAP rather than restating it. `AGENTS.md` ("Code rules") and `constraints.md` ask for
 the error classes of `core` everywhere, but `packages/contracts`, the dashboard and the hub's
-`domain` may not import `core` (ADR-0015): add the exception.
+`domain` may not import `core` (ADR-0015): add the exception. "Code rules" has no line on
+credentials: add one that points to ADR-0009, rule 4.
 Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 `docs.test` passes.
 
@@ -955,6 +979,10 @@ fixtures and against the real agent.
 
 ### B-303 · Claude managed driver
 `todo` · M · deps: B-302, D-08
+ADR-0009, rule 4, says how the hub handles a credential from an agent's files, not that it may
+use one: whether an agent's own login token may be used is D-08. Settle with it whether the hub
+may hand an API key to an agent process through its environment. Hooks and the agent's shell
+inherit that.
 Done when: D-08 is settled and recorded, and a Claude session can be
 started, chatted with, interrupted and approved from the dashboard.
 
@@ -1031,7 +1059,9 @@ Done when: the Phase 3 exit criterion in ROADMAP §4 holds.
 Additive manifest field `provides: [{ capability, version, ops }]`; the
 `{ op, args }` request shape over Tool Protocol v1; result validation against
 the capability schema; caching; refresh by polling or file watch; providers
-emitting attention items; freshness and failure shown on every widget.
+emitting attention items; freshness and failure shown on every widget. ADR-0009, rule 4, does not
+name a token that a service returns when the hub signs in: if a provider brings one, add it to
+what the rule covers.
 Done when: the ADR is Accepted and the specs are archived.
 
 ### B-402 · Provider kit: schemas, conformance and scaffolder
@@ -1174,7 +1204,8 @@ machine, or the item is dropped with the measurements.
 Where the agent reports it: Claude plan windows (an experimental SDK call),
 Codex rate-limit percentages, Copilot credits. Shown per profile, with "not
 available" where it is not. A call that needs an agent SDK belongs to `apps/hub`, also when it only
-reads: `packages/agents` may not import one.
+reads: `packages/agents` may not import one. ADR-0009, rule 4, is no permission to read usage
+with an agent's own login token: that is D-08.
 Done when: the numbers match each agent's own usage view.
 
 ### B-605 · End-of-day digest of agent work

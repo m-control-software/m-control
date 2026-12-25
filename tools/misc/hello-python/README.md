@@ -4,7 +4,7 @@
 > Tool Protocol v1 works end to end.
 
 It is also the smallest reference implementation of the protocol in Python.
-New tools start from `templates/python-tool` (via `yarn new:tool`), not from
+New tools start from `templates/python-tool` (via `pnpm new:tool`), not from
 here.
 
 ## Usage

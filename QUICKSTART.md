@@ -22,7 +22,8 @@ m-control/
 ## Prerequisites
 
 - Node.js 24+ (`.nvmrc`)
-- Yarn 1.22+
+- pnpm 10+, which switches to the pinned version by itself (none yet? run
+  `npx get-pnpm` in the checkout)
 - Git
 - Python 3.10+ (for Python tools such as `hello-python`)
 
@@ -31,7 +32,7 @@ m-control/
 Always run from the monorepo root:
 
 ```bash
-yarn install
+pnpm install
 ```
 
 ## 2. Build
@@ -39,12 +40,12 @@ yarn install
 Build order matters — `core` must be built before `mctl`:
 
 ```bash
-yarn build
+pnpm build
 ```
 
 This runs:
-1. `yarn workspace @m-control/core build` — compiles TypeScript → `packages/core/dist/`
-2. `yarn workspace @m-control/mctl build` — compiles TypeScript, then bundles via ncc → `apps/mctl/dist/bundle/index.js`
+1. `pnpm --filter @m-control/core build` — compiles TypeScript → `packages/core/dist/`
+2. `pnpm --filter @m-control/mctl build` — compiles TypeScript, then bundles via ncc → `apps/mctl/dist/bundle/index.js`
 
 The final executable is `apps/mctl/dist/bundle/index.js` — a single self-contained Node.js file.
 
@@ -105,7 +106,7 @@ mctl run hello-world
 ## Development workflow
 
 ```bash
-yarn verify                              # everything CI checks (resume: --from=<step>)
+pnpm verify                              # everything CI checks (resume: --from=<step>)
 node apps/mctl/dist/bundle/index.js list # run without installing
 ```
 
@@ -114,12 +115,12 @@ The full command list is in `AGENTS.md` → "Commands".
 ## Adding a new tool
 
 ```bash
-yarn new:tool --id=my-tool --category=misc --runtime=node --description="What it does"
+pnpm new:tool --id=my-tool --category=misc --runtime=node --description="What it does"
 node apps/mctl/dist/bundle/index.js run my-tool
 ```
 
 No registration needed: discovery finds it. Then follow `AGENTS.md` →
-"Adding a tool" (config keys, tests, README); `yarn verify` checks the result.
+"Adding a tool" (config keys, tests, README); `pnpm verify` checks the result.
 
 ## Project docs
 
@@ -132,4 +133,4 @@ No registration needed: discovery finds it. Then follow `AGENTS.md` →
 | `docs/ai/CODING-GUIDELINES.md` | Patterns and naming conventions |
 | `docs/adr/` | Architecture Decision Records |
 | `CONTRIBUTING.md` | Branching strategy, CI, commit conventions, releases |
-| `REVIEW.md` | What reviewers check beyond `yarn verify` |
+| `REVIEW.md` | What reviewers check beyond `pnpm verify` |

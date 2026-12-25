@@ -3,7 +3,7 @@ import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Runs the Actions Ring tests (test_ring.py, stdlib unittest) under `yarn test`
+ * Runs the Actions Ring tests (test_ring.py, stdlib unittest) under `pnpm test`
  * on every platform: lib/ring.py has no Windows imports, and the tests work on a
  * fixture LogiPluginService tree in a temp directory. They pin the encoder,
  * compiler and patcher to what the Options+ UI wrote (fixtures/ring-ui-written.json).

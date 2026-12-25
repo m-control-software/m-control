@@ -1,4 +1,4 @@
-// Installs the non-npm linters `yarn verify` uses, at the versions pinned in
+// Installs the non-npm linters `pnpm verify` uses, at the versions pinned in
 // linters.json, so every machine and CI lint with the same rules.
 //
 //   node scripts/setup-linters.mjs

@@ -107,7 +107,7 @@ try {
 
 ## Tools (`tools/`)
 
-- Start with `yarn new:tool`; the reference implementations are
+- Start with `pnpm new:tool`; the reference implementations are
   `tools/misc/hello-world/index.js` and `tools/misc/hello-python/main.py`.
 - Keep the protocol plumbing (`emit`, `started`, `log`, `result`, `error`) in
   one small block at the top, or in a `lib/protocol.*` module once the tool
@@ -139,6 +139,6 @@ try {
 
 ## Before you commit
 
-`yarn verify`. Then the judgment calls in `REVIEW.md`.
+`pnpm verify`. Then the judgment calls in `REVIEW.md`.
 
 **Last updated:** 2026-12-24

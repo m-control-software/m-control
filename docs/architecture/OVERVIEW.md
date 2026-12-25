@@ -90,7 +90,7 @@ trusted devices is Phase 7 in [ROADMAP §4](../ROADMAP.md#4-phases).
 
 ## Distribution
 
-`yarn build` produces a single self-contained file,
+`pnpm build` produces a single self-contained file,
 `apps/mctl/dist/bundle/index.js` (ncc). `scripts/install.ps1` /
 `scripts/install.sh` copy it to `~/.m-control/mctl.js`, create `mctl` and `mm`
 launchers, and register the checkout's `tools/` as a tools root (ADR-0004,

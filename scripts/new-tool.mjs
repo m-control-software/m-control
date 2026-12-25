@@ -1,6 +1,6 @@
-// `yarn new:tool` — scaffold a tool from templates/<runtime>-tool.
+// `pnpm new:tool` — scaffold a tool from templates/<runtime>-tool.
 //
-//   yarn new:tool --id=jira-sprint --category=work --runtime=node \
+//   pnpm new:tool --id=jira-sprint --category=work --runtime=node \
 //     --description="Summarises the active Jira sprint" [--name="Jira Sprint"] [--dry-run]
 //
 // Does the mechanical part of "Adding a tool" (AGENTS.md) the same way every
@@ -40,7 +40,7 @@ function parseArgs(argv) {
     const m = /^--(id|category|runtime|name|description|root)=(.*)$/s.exec(arg);
     if (!m) {
       fail(
-        `unknown argument '${arg}'. Usage: yarn new:tool --id=<kebab-id> ` +
+        `unknown argument '${arg}'. Usage: pnpm new:tool --id=<kebab-id> ` +
           `--category=<kebab-category> --runtime=<node|python> ` +
           `--description="<one line>" [--name="<display name>"] [--dry-run]`
       );
@@ -186,4 +186,4 @@ Next (the add-tool skill walks through these):
   3. test/protocol.test.ts: VALID_CONFIG plus a test per input rule and error code
   4. test/smoke-config.json if the tool has requiredConfig
   5. README.md: usage, every config key, external dependencies
-  6. yarn verify`);
+  6. pnpm verify`);

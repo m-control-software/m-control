@@ -92,7 +92,7 @@ describe('the real BACKLOG.md', () => {
   });
 });
 
-describe('yarn backlog next', () => {
+describe('pnpm backlog next', () => {
   it('lists only items whose dependencies and decisions are settled', () => {
     expect(backlog('next').stdout.trim()).toBe('B-002 (M) Ready thing');
   });
@@ -127,7 +127,7 @@ describe('an action by the owner', () => {
   });
 });
 
-describe('yarn backlog set', () => {
+describe('pnpm backlog set', () => {
   it('changes one line and leaves the rest of the file alone', () => {
     expect(backlog('set', 'B-002', 'doing', '--branch=b-002-x').status).toBe(0);
     expect(read()).toBe(
@@ -154,7 +154,7 @@ describe('yarn backlog set', () => {
   });
 });
 
-describe('yarn backlog prompt', () => {
+describe('pnpm backlog prompt', () => {
   it.each(['implementer', 'verifier', 'fixer'])(
     'fills the %s template with the item and a branch',
     (role) => {
@@ -173,7 +173,7 @@ describe('yarn backlog prompt', () => {
   });
 });
 
-describe('yarn backlog check', () => {
+describe('pnpm backlog check', () => {
   it.each([
     ['an unknown status', '`todo` · M', '`wip` · M', 'unknown status'],
     ['a missing size', '`todo` · M · ', '`todo` · ', 'size must be'],

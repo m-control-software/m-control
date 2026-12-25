@@ -12,7 +12,8 @@ Michał's personal CLI orchestrator — discovers and runs standalone tool proce
 ## Requirements
 
 - Node.js 24 or higher (`.nvmrc`)
-- Yarn 1.22+
+- pnpm 10+, which switches to the pinned version by itself (none yet? run
+  `npx get-pnpm` in the checkout)
 
 ## Project structure
 
@@ -79,8 +80,8 @@ when running from a checkout.
 Always run from the monorepo root:
 
 ```bash
-yarn install
-yarn build
+pnpm install
+pnpm build
 ```
 
 Build order is enforced: `@m-control/core` is built first, then `@m-control/mctl`. The final output is `apps/mctl/dist/bundle/index.js`.
@@ -94,8 +95,8 @@ node apps/mctl/dist/bundle/index.js --help
 ## Development
 
 ```bash
-yarn verify        # everything CI checks, in CI order
-yarn build         # full build (core then mctl)
+pnpm verify        # everything CI checks, in CI order
+pnpm build         # full build (core then mctl)
 ```
 
 All commands: `AGENTS.md` → "Commands".
@@ -111,7 +112,7 @@ CI on every push and PR, release tags `vX.Y.Z` mark known-good versions. See
 ## Adding a tool
 
 ```bash
-yarn new:tool --id=<id> --category=<category> --runtime=<node|python> --description="…"
+pnpm new:tool --id=<id> --category=<category> --runtime=<node|python> --description="…"
 ```
 
 Then implement the entry file following Tool Protocol v1 (JSON stdin, NDJSON
@@ -131,7 +132,7 @@ See `docs/architecture/execution-model.md` for the protocol spec.
 - `AGENTS.md` — working rules and contracts (AI agents start here)
 - `ONBOARDING.md` — deeper tour of the codebase
 - `CONTRIBUTING.md` — branching, CI, commit conventions, releases
-- `REVIEW.md` — what reviewers check beyond `yarn verify`
+- `REVIEW.md` — what reviewers check beyond `pnpm verify`
 - `docs/ai/PROJECT-CONTEXT.md` — project state and open decisions
 - `docs/architecture/` — architecture docs and constraints
 - `docs/adr/` — architecture decision records

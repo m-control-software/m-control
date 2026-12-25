@@ -11,7 +11,7 @@ m-control is growing from a CLI that runs tools into a personal control center
 ([ROADMAP §1](../ROADMAP.md#1-goal)). The core need is to see which AI agent session is
 waiting, on up to three screens, and to be told when nobody is looking at one.
 
-[ADR-0009](0009-repository-topology-and-personal-work-split.md) (Proposed) planned an agent
+[ADR-0009](0009-repository-topology-and-personal-work-split.md) (then Proposed) planned an agent
 dashboard and a notification center as Electron apps, each in its own private repo.
 [ADR-0010](0010-tool-kinds-task-app-artifact.md) (Proposed) planned a manifest `kind: "app"` and an
 `AppLauncher` to start them. Since then:
@@ -78,7 +78,10 @@ enforces them. The rules that are easy to get wrong:
 hooks are each a client with a credential and scopes. A hook gets a scope of its own, `ingest`: it
 can report events and wait for the answer to its own request, nothing else. Credentials protect
 the hub against websites and other devices, not against a process of the same user: an agent with a
-shell can read what the user can read.
+shell can read what the user can read. The credentials in the config,
+and those that the hub reads from an agent's files, are another matter: the hub uses them, but never
+copies or syncs them, and never sends them to a client, another device or another hub
+([ADR-0009](0009-repository-topology-and-personal-work-split.md), rule 4).
 
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
@@ -114,7 +117,7 @@ gets its credential and which scopes the CLI gets (B-104), installation (D-12, B
 
 ## Alternatives Considered
 
-### Option A: Separate repos for the apps (ADR-0009 as it stands)
+### Option A: Separate repos for the apps (ADR-0009 as first proposed)
 
 **Pros:** each app has its own release rhythm and CI budget; the tools repo stays small.
 
@@ -140,7 +143,7 @@ the better choice for one window on one screen.
 
 - **Supersedes in part:** [ADR-0009](0009-repository-topology-and-personal-work-split.md): own repos
   for the agent dashboard and the notification center. The split into generic, personal and client
-  material stays; B-010 settles the rest.
+  material stays, and ADR-0009 is now Accepted with it.
 - **Supersedes in part:** [ADR-0010](0010-tool-kinds-task-app-artifact.md): `kind: "app"` and
   `AppLauncher` as the way to run them. B-011 settles whether anything else needs the kind.
 - **Depends on:** [ADR-0007](0007-config-driven-tool-discovery.md) (tools roots, open config)

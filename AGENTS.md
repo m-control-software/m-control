@@ -6,8 +6,8 @@ Copilot, …) and the shortest accurate description of the repo for humans.
 point here. When a rule changes, change it **here**, not in the pointers.
 
 How the repo stays deterministic, in order of preference: a **script** does
-the mechanical work (`yarn new:tool`, `new:adr`, `release`), a **check** in
-`yarn verify` catches what a script can't prevent, and only what neither can
+the mechanical work (`pnpm new:tool`, `new:adr`, `release`), a **check** in
+`pnpm verify` catches what a script can't prevent, and only what neither can
 cover is a rule written here. When you are about to add a rule, first ask
 whether it can be a check.
 
@@ -22,7 +22,7 @@ day (ADR-0015). It is a personal tool, not a product (`docs/VISION.md`).
 | `packages/core` | `@m-control/core` — runtime library: types, discovery, config, runner, event sinks. No CLI concerns. Public API = `src/index.ts`. |
 | `apps/mctl` | `@m-control/mctl` — the CLI (`init`, `list`, `run`, `doctor`). Bundled by ncc into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not in workspaces. |
-| `templates/node-tool`, `templates/python-tool` | What `yarn new:tool` copies. Changing one changes every future tool. |
+| `templates/node-tool`, `templates/python-tool` | What `pnpm new:tool` copies. Changing one changes every future tool. |
 | `test-support/` | Shared Vitest helpers for tool tests (`runTool`, `expectProtocol`), imported as `@m-control/test-support` — a Vitest/tsconfig alias, not a package. |
 | `test/` | Repo-wide tests: every tool's conformance, the scaffolder, docs. |
 | `scripts/` | `verify.mjs` (= CI), `smoke.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`, installers. |
@@ -40,38 +40,49 @@ allowlisted browser actions (YouTube tab → mp3) through mctl.
 
 ## Commands
 
-Always from the repo root (never `yarn install` inside a package):
+Always from the repo root (never `pnpm install` inside a package):
 
 ```bash
-yarn install
-yarn verify                 # everything CI checks, in CI order — the definition of green
-yarn verify --from=test     # resume after fixing a failed step (--only=<step> runs one)
-yarn build                  # core first, then mctl (mctl compiles against core/dist)
-yarn typecheck              # workspaces + all tests; needs core built first
-yarn lint                   # ESLint + Prettier on all TS/JS
-yarn format                 # fix formatting
-yarn test                   # Vitest: packages/*/test, tools/**/test, test/
-yarn smoke                  # the built bundle end to end, in a throwaway HOME
-yarn new:tool --id=… --category=… --runtime=node|python --description="…"
-yarn new:adr --title="…"
-yarn backlog                # progress and what can start; also next, show, prompt, set, check
-yarn release --version=X.Y.Z   # on main only; see the release skill
-yarn setup:linters          # ruff + PSScriptAnalyzer at the versions in linters.json
+pnpm install
+pnpm verify                 # everything CI checks, in CI order — the definition of green
+pnpm verify --from=test     # resume after fixing a failed step (--only=<step> runs one)
+pnpm build                  # core first, then mctl (mctl compiles against core/dist)
+pnpm typecheck              # workspaces + all tests; needs core built first
+pnpm lint                   # ESLint + Prettier on all TS/JS
+pnpm format                 # fix formatting
+pnpm test                   # Vitest: packages/*/test, tools/**/test, test/
+pnpm smoke                  # the built bundle end to end, in a throwaway HOME
+pnpm new:tool --id=… --category=… --runtime=node|python --description="…"
+pnpm new:adr --title="…"
+pnpm backlog                # progress and what can start; also next, show, prompt, set, check
+pnpm release --version=X.Y.Z   # on main only; see the release skill
+pnpm setup:linters          # ruff + PSScriptAnalyzer at the versions in linters.json
 node apps/mctl/dist/bundle/index.js <init|list|run|doctor>
 ```
 
+pnpm is pinned in `package.json` (`packageManager`) and nowhere else; pnpm 10 and
+newer switch to that version by themselves. Its settings, with their reasons, are
+in `pnpm-workspace.yaml`:
+
+- `node_modules` is strict: a package can import only what its own `package.json`
+  or the root's declares. Declare what is missing where it is used; never hoist.
+- A new version must be public for 7 days, and install scripts of dependencies do
+  not run. An exception names the exact version, or the package, and the reason.
+- Scripts take their arguments as they are (`pnpm verify --from=test`). Don't put
+  `--` before them: pnpm passes it on, and the script refuses it.
+
 When `node --version` is older than `.nvmrc`, put a matching Node first in PATH
-in every command (cloud images have one in `/opt/node<major>/bin`): Yarn refuses
+in every command (cloud images have one in `/opt/node<major>/bin`): pnpm refuses
 to install on an older one.
 
-CI runs `scripts/verify.mjs` and nothing else, so `yarn verify` passing locally
+CI runs `scripts/verify.mjs` and nothing else, so `pnpm verify` passing locally
 is the bar before pushing. Its steps: install `--frozen-lockfile`, build core,
 typecheck (workspaces, plus every test file via the root `tsconfig.json`),
 lint (ESLint + Prettier on all TS/JS including tools and scripts), lint-python
 (ruff, `ruff.toml`), lint-powershell (PSScriptAnalyzer checks every `.ps1`
 against Windows PowerShell 5.1), test, build, then `scripts/smoke.mjs`. The
 Python and PowerShell linters are pinned in `linters.json` and installed by
-`yarn setup:linters`; locally a missing one is skipped with a warning, in CI
+`pnpm setup:linters`; locally a missing one is skipped with a warning, in CI
 it fails. The smoke test runs the bundle in a throwaway HOME (it never touches
 your real config): `--help`,
 `init`, `list`, `doctor` must fail on the fresh config, then pass once every
@@ -153,7 +164,7 @@ The `add-tool` skill runs this procedure with its design gate; other agents
 read `.claude/skills/add-tool/SKILL.md`.
 
 1. Scaffold — never copy by hand:
-   `yarn new:tool --id=<kebab-id> --category=<kebab> --runtime=<node|python> --description="…"`.
+   `pnpm new:tool --id=<kebab-id> --category=<kebab> --runtime=<node|python> --description="…"`.
    It fills the id everywhere, adds a protocol test and a CHANGELOG entry.
    `--dry-run` shows the plan. PowerShell has no template: copy the closest
    existing tool.
@@ -184,7 +195,7 @@ read `.claude/skills/add-tool/SKILL.md`.
 7. Personal or client data (packs, names, paths) never goes into this repo. It
    lives in directories the user points the tool at via config (e.g.
    `tools.logi-options.packDirs`).
-8. `yarn verify`.
+8. `pnpm verify`.
 
 ## Procedures (skills)
 
@@ -198,19 +209,19 @@ is missing from this list.
 
 | Skill | Use it to | Script it drives |
 |-------|-----------|------------------|
-| `add-tool` | Design, scaffold, implement, test and document a new tool. | `yarn new:tool` |
+| `add-tool` | Design, scaffold, implement, test and document a new tool. | `pnpm new:tool` |
 | `change-contract` | Change the manifest, protocol, config, discovery or CLI surface. | — |
-| `write-adr` | Record a decision, or change an ADR's status. | `yarn new:adr` |
-| `release` | Cut and tag a version (the known-good state, ADR-0012). | `yarn release` |
+| `write-adr` | Record a decision, or change an ADR's status. | `pnpm new:adr` |
+| `release` | Cut and tag a version (the known-good state, ADR-0012). | `pnpm release` |
 | `author-deck-profile` | Write or change Stream Deck specs (`*.deck.json`) and apply them. | `mctl run stream-deck` |
 | `author-logi-profile` | Write or change MX Master 4 profiles (`*.logi.json`) and apply them. | `mctl run logi-options` |
-| `orchestrate` | Hold the plan: choose the next item, write prompts for other sessions, check and merge their work. | `yarn backlog` |
-| `implement-item` | Implement one backlog item, or fix findings on it, and hand it over. | `yarn backlog show` |
-| `verify-item` | Judge independently whether a branch delivers its item. | `yarn backlog show` |
+| `orchestrate` | Hold the plan: choose the next item, write prompts for other sessions, check and merge their work. | `pnpm backlog` |
+| `implement-item` | Implement one backlog item, or fix findings on it, and hand it over. | `pnpm backlog show` |
+| `verify-item` | Judge independently whether a branch delivers its item. | `pnpm backlog show` |
 
 **Roles.** Work on the backlog runs in separate sessions: one orchestrator, and
 one implementer, fixer or verifier per item. The role is the skill a session is
-told to use; the prompts come from `yarn backlog prompt <id> --role=…`. This
+told to use; the prompts come from `pnpm backlog prompt <id> --role=…`. This
 works the same locally and in the cloud, because all state is in `BACKLOG.md`
 and git. `.claude/agents/verifier.md` lets Claude Code run the verifier as a
 subagent with a fresh context. A session without a role simply does what the
@@ -241,11 +252,12 @@ user asks.
 ## Decisions and docs
 
 - What to work on next, and the status of every item: `BACKLOG.md` (the only
-  place status is kept; read it with `yarn backlog`). Phases, target architecture and open decisions:
+  place status is kept; read it with `pnpm backlog`). Phases, target architecture and open decisions:
   `docs/ROADMAP.md`.
-- Architectural decisions get an ADR in `docs/adr/`: `yarn new:adr` (the
-  `write-adr` skill). ADR-0009 and ADR-0010 are **Proposed**: read their Open
-  Questions before structural work (repo layout, manifest `kind`/`visibility`).
+- Architectural decisions get an ADR in `docs/adr/`: `pnpm new:adr` (the
+  `write-adr` skill). ADR-0010 is **Proposed**: read its Open Questions
+  before structural work (manifest `kind`/`visibility`). ADR-0009 says what
+  belongs in this repo, in the personal one, or with the client.
   ADR-0015 is the architecture of the hub, the dashboard and the CLI.
 - Where to update what, when you change it:
   - a contract (manifest, protocol, config, CLI surface) → this file,
@@ -257,6 +269,6 @@ user asks.
 - Other docs link to these instead of restating them. Restated rules go stale
   (see `LESSONS-LEARNED.md`).
 - Branches (ADR-0012): `main` is the only long-lived branch. Work on a
-  short-lived branch, run `yarn verify`, then merge or fast-forward
+  short-lived branch, run `pnpm verify`, then merge or fast-forward
   into `main`. Never target `develop` (retired). Known-good states are release
   tags `vX.Y.Z`, not a branch.
