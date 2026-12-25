@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { stripVTControlCharacters } from 'util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
@@ -80,7 +81,8 @@ describe('pnpm format', () => {
         [pathKey]: `${bin}${path.delimiter}${process.env[pathKey]}`,
       },
     });
-    const output = r.stdout + r.stderr;
+    // Prettier uses colours on CI.
+    const output = stripVTControlCharacters(r.stdout + r.stderr);
     expect(r.status, output).toBe(0);
 
     for (const file of ugly) {
