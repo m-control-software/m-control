@@ -127,7 +127,8 @@ function Merge-DeckSpec {
         Apps        = [ordered]@{}
         Plugins     = [ordered]@{}
         Palette     = [ordered]@{}
-        Requires    = [ordered]@{ bin = @(); plugins = @() }
+        # name -> the packs that require it
+        Requires    = @{ bin = [ordered]@{}; plugins = [ordered]@{} }
         Packs       = [ordered]@{}
         Columns     = 5
         Rows        = 3
@@ -173,9 +174,12 @@ function Merge-DeckSpec {
         }
 
         $req = Get-SpecProperty $spec 'requires'
-        if ($req) {
-            $model.Requires.bin     = @($model.Requires.bin)     + @(Get-SpecProperty $req 'bin'     @())
-            $model.Requires.plugins = @($model.Requires.plugins) + @(Get-SpecProperty $req 'plugins' @())
+        foreach ($kind in 'bin', 'plugins') {
+            $needed = $model.Requires[$kind]
+            foreach ($name in @(Get-SpecProperty $req $kind @())) {
+                if ([string]::IsNullOrWhiteSpace($name)) { continue }
+                $needed["$name"] = @(@(Get-SpecProperty $needed "$name" @()) + $pack | Select-Object -Unique)
+            }
         }
 
         $packAccent = Get-SpecProperty $spec 'accent'
@@ -256,9 +260,6 @@ function Merge-DeckSpec {
             }
         }
     }
-
-    $model.Requires.bin     = @($model.Requires.bin     | Where-Object { $_ } | Sort-Object -Unique)
-    $model.Requires.plugins = @($model.Requires.plugins | Where-Object { $_ } | Sort-Object -Unique)
 
     return $model
 }

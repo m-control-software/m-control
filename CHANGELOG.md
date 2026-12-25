@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stay the same. Compare them on one machine only. The machine baseline prompt
   records them.
 
+- **`stream-deck` says which plugins and commands are missing** (0.4.0), with
+  `check=true` and on install. A key whose plugin was not installed was dead
+  without a word. It warns with the plugin and the packs and keys that need it,
+  also when a pack does not list it in `requires.plugins`. Names in `requires.bin`
+  are looked up in `PATH`. The result has two new fields, `missingPlugins` and
+  `missingBin`. Nothing is refused, and the hashes of the build do not change.
+
 ### Changed
 
 - **m-control now needs Node.js 24 LTS or newer** (was 20; 22 was recommended).
@@ -153,6 +160,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which can be a token in the wrong place. When `claudeProjectsDir`,
   `codexSessionsDir` or `cursorIdeDir` is not a string, its own source now fails
   with the name of the key and the type; the others still report.
+- **`stream-deck` no longer prints a config value of the wrong type, or parts of a
+  malformed request** (0.4.0). Either can be a token. A config key that is not a
+  string (for `packDirs`: a string or an array of strings) now stops the run with
+  `CONFIG_INVALID`, the name of the key and the type. A number or a one-entry array
+  that was taken as text before is refused too.
 - **A `runtimes` entry that is not a string is a clear error.** `mctl run` printed
   the value, which can be a token. It now names the key, the type and the repair,
   and starts nothing. Only the entry for the tool's own runtime counts. `mctl
