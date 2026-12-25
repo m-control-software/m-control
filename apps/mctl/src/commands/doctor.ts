@@ -93,11 +93,18 @@ export function runDoctor(): void {
   for (const runtime of runtimes) {
     // 'probe.dll' makes the dotnet runtime resolve to the `dotnet` host
     // command (a bare exe entry would be spawned directly and can't be probed).
-    const { command } = resolveSpawnCommand(
-      runtime,
-      'probe.dll',
-      config?.runtimes
-    );
+    let command: string;
+    try {
+      ({ command } = resolveSpawnCommand(
+        runtime,
+        'probe.dll',
+        config?.runtimes
+      ));
+    } catch (err) {
+      // A runtimes entry that is no command.
+      fail(err instanceof Error ? err.message : String(err));
+      continue;
+    }
     if (runtimeAvailable(runtime, command)) {
       ok(`${runtime} -> ${command}`);
     } else {

@@ -76,7 +76,7 @@ interface RunContext {
       "azdo.token": "pat-xxxx",
       "azdo.organization": "myorg"
     },
-    "workspaceRoot": "/home/michal/projects/myrepo"
+    "workspaceRoot": "/home/user/projects/myrepo"
   },
   "input": {
     "prId": 42
@@ -217,6 +217,9 @@ is used. The same holds when the project config is merged over the user's: such 
 value in the project, or a whole `timeouts` that is not an object, does not hide
 the user's limits.
 
+The runner takes a budget above 2^31-1 ms (about 24.8 days) for 2^31-1, the most
+a Node.js timer can hold.
+
 ---
 
 ## Runner Interface
@@ -243,9 +246,11 @@ What a consumer of `run()` can rely on:
   are, and a guardrail that then cuts it off shows only as a warning.
 - **A run can end without an outcome**: a tool that exits `0` and says nothing.
   The stream then just ends.
-- **The iteration throws** (`RunnerError`) only when the tool could not be
-  started. A tool that exits without reading its input is not an error of the
-  run: that is one warning, and the tool's own events and exit code count.
+- **The iteration throws** only when the tool could not be started: a
+  `RunnerError`, or a `ConfigError` when the `runtimes` entry for the tool's
+  runtime is not a string. A tool that exits without reading its input is not an
+  error of the run: that is one warning, and the tool's own events and exit code
+  count.
 - **Nothing from the tool follows an `error` event of a guardrail.**
 - **Leaving the stream stops the tool** and its children, like a guardrail does,
   unless the tool has already exited. So read to the end if the tool should
@@ -310,5 +315,5 @@ not `--check`.
 
 ---
 
-**Last updated:** 2026-12-24 — one outcome per tool, when a run ends, what a consumer can rely on  
+**Last updated:** 2026-12-25 — a wrong `runtimes` entry, a timeout above 2^31-1 ms  
 **Supersedes:** Previous temp-file-based execution model (`docs/archive/plugin-contract.md`)

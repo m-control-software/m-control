@@ -106,3 +106,77 @@ describe('a config with a string for toolsRoots', () => {
     expect(process.exit).toHaveBeenCalledWith(1);
   });
 });
+
+/** One node tool and a config. `manifest` replaces keys of its manifest. */
+function setUp(config: object, manifest: object = {}): void {
+  const dir = path.join(sandbox, 'tools', 'test', 'probe');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'manifest.json'),
+    JSON.stringify({
+      manifestVersion: 1,
+      id: 'probe',
+      version: '0.1.0',
+      name: 'Probe',
+      description: 'Reports a result',
+      runtime: 'node',
+      entry: 'index.js',
+      ...manifest,
+    })
+  );
+  fs.writeFileSync(
+    path.join(dir, 'index.js'),
+    `setTimeout(() => console.log(JSON.stringify({ type: 'result',
+         ts: new Date().toISOString(), toolId: 'probe', payload: {} })), 100);`
+  );
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify({ configVersion: 1, tools: {}, ...config })
+  );
+}
+
+describe('a value of the wrong type in runtimes', () => {
+  it('is named and never quoted by mctl run', async () => {
+    setUp({ runtimes: { node: [FAKE_TOKEN] } });
+    expect(await runRun(['probe'])).toBe(1);
+    expect(output).toContain('runtimes.node');
+    expect(output).toContain('an array');
+    expect(output).not.toMatch(/fake|token-1|567890/);
+  });
+
+  it('is reported by mctl doctor, which finishes its other checks', () => {
+    setUp({ runtimes: { node: [FAKE_TOKEN] } });
+    runDoctor();
+    expect(output).toMatch(/\[FAIL\] runtimes\.node .* an array/);
+    expect(output).toContain('Tool config');
+    expect(output).not.toMatch(/fake|token-1|567890/);
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
+
+  it('does not stop a tool of another runtime', async () => {
+    setUp({ runtimes: { python: [FAKE_TOKEN] } });
+    expect(await runRun(['probe', '--json'])).toBe(0);
+    expect(output).toContain('"type":"result"');
+    expect(output).not.toMatch(/fake|token-1|567890/);
+  });
+});
+
+// Every place a budget can come from; all of them end in the runner.
+describe('a budget above 2^31-1 ms', () => {
+  it.each<[string, object, object]>([
+    ['timeouts.tools', { timeouts: { tools: { probe: 2 ** 31 } } }, {}],
+    ['timeouts.default', { timeouts: { default: 2 ** 31 } }, {}],
+    [
+      'the manifest, next to a default that is no number',
+      { timeouts: { default: [FAKE_TOKEN] } },
+      { timeoutMs: 2 ** 31 },
+    ],
+  ])(
+    'does not stop the tool at once when it is in %s',
+    async (_source, config, manifest) => {
+      setUp(config, manifest);
+      expect(await runRun(['probe', '--json'])).toBe(0);
+      expect(output).not.toMatch(/RUNNER_TIMEOUT|fake|token-1|567890/);
+    }
+  );
+});

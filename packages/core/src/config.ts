@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { MControlConfig, ToolManifest, CONFIG_VERSION } from './types';
+import { describeType } from './describe-type';
 import { ConfigError } from './errors';
 import { uniqueRoots } from './tools-roots';
 
@@ -311,14 +312,6 @@ function loadLayer(
 function jsonErrorPosition(err: unknown): string {
   const message = err instanceof Error ? err.message : '';
   return / \(line \d+ column \d+\)$/.exec(message)?.[0] ?? '';
-}
-
-/** Names a value's type for a message that must not show the value. */
-function describeType(value: unknown): string {
-  if (value === undefined) return 'not set';
-  if (value === null) return 'null';
-  if (Array.isArray(value)) return 'an array';
-  return typeof value === 'object' ? 'an object' : `a ${typeof value}`;
 }
 
 function validateConfig(

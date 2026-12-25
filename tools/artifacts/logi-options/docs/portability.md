@@ -26,7 +26,7 @@ physical machine: run `check=true` first there.
 ## Sync model
 
 ```
-C:\MikeM\m-control-personal\logi-options\*.logi.json   ← source of truth (a pack; any sync or VCS you like)
+C:/path/to/my-packs/logi-options/*.logi.json   ← source of truth (a pack; any sync or VCS you like)
             │  mctl run logi-options               one agent restart for all packs; no-op when in sync
             ▼
 each machine's own settings.db

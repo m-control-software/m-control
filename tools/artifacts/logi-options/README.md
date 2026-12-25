@@ -21,7 +21,7 @@ mctl run logi-options check=true            # validate packs, report drift, show
 mctl run logi-options                       # apply all packs (one agent restart, ~15 s; no-op when in sync)
 mctl run logi-options mode=presets          # authoring vocabulary: buttons, presets, gesture presets, keys, built-in apps
 mctl run logi-options mode=list             # profiles and Ring apps on this machine, and which pack defines each
-mctl run logi-options mode=export app=all out=C:/MikeM/m-control-personal/logi-options/personal.logi.json pack=personal
+mctl run logi-options mode=export app=all out=C:/path/to/my-packs/logi-options/personal.logi.json pack=personal
 mctl run logi-options mode=export app=rider64.exe      # print one profile as a spec (no file written)
 mctl run logi-options mode=export app=global ring=false  # buttons only, without the Ring
 mctl run logi-options mode=remove app=rider64.exe
@@ -68,7 +68,7 @@ only `packDirs` is needed in practice.
 | `ringDataDir` | `%LOCALAPPDATA%\Logi\LogiPluginService` when `dataDir` is the live store; otherwise none | The Actions Ring's store. A copied `dataDir` never pairs with the live Ring: set this to a copy too (tests do), or Ring specs are refused |
 
 ```json
-"tools": { "logi-options": { "packDirs": ["C:/MikeM/m-control-personal"] } }
+"tools": { "logi-options": { "packDirs": ["C:/path/to/my-packs"] } }
 ```
 
 ## Safety

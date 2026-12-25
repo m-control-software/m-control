@@ -41,8 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `package.json`. They never install pnpm.
 
 - **`yarn lint` runs on ESLint 10** with `eslint.config.mjs`; ESLint 8 is past end
-  of life. It reports the same as before: where a default of ESLint 10 differs,
-  the config keeps the old one.
+  of life. The seven rules it newly recommends are on. Where the default options of
+  an older rule differ, the config keeps the old ones.
 
 - **TypeScript is 6.0**, pinned below 6.1 until typescript-eslint and Angular
   support a newer one. The compiled output does not change. `tsc` now resolves
@@ -87,11 +87,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that left a child holding its output open made the run last as long as the
   child, and added a `RUNNER_TIMEOUT` to its `result`. A run now also ends in
   time when a guardrail could not stop everything.
-- **A guardrail no longer hides a crash.** When a tool had already exited by
-  itself, and what was left of its output then went over `maxEvents` or
-  `maxOutputBytes`, its exit code was ignored. It now counts: `TOOL_CRASH`
-  follows the tool's own outcome and `mctl run` returns `2`, where it returned `0`
-  or `1`. A tool that the guardrail had to stop is still not a crash.
+- **A guardrail no longer hides a crash.** When what was left of a tool's output
+  went over `maxEvents` or `maxOutputBytes` after the tool had exited by itself,
+  its exit code was ignored. If the runner already knew of the exit, the exit code
+  now counts: `TOOL_CRASH` follows the tool's own outcome and `mctl run` returns
+  `2`, where it returned `0` or `1`. A tool that the guardrail had to stop is still
+  not a crash.
 - **Non-ASCII text in tool events is no longer damaged** when a character is
   split between two reads of stdout.
 - **An `onDiagnostic` callback cannot end the process** by rejecting with a
@@ -148,6 +149,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`stream-deck` warns when it cannot look up a Store package** (0.3.1). The key
   lost its bundle id without a word. A failure that hits several apps, such as
   a PowerShell without `Get-AppxPackage`, is one warning.
+- **`agent-status` no longer prints a config value of the wrong type** (0.5.1),
+  which can be a token in the wrong place. When `claudeProjectsDir`,
+  `codexSessionsDir` or `cursorIdeDir` is not a string, its own source now fails
+  with the name of the key and the type; the others still report.
+- **A `runtimes` entry that is not a string is a clear error.** `mctl run` printed
+  the value, which can be a token. It now names the key, the type and the repair,
+  and starts nothing. Only the entry for the tool's own runtime counts. `mctl
+  doctor` reports it and finishes its other checks. `null` counts as not set.
+- **A timeout above 2^31-1 ms (about 24.8 days) no longer stops the tool at once.**
+  A Node.js timer cannot hold it and made it 1 ms. The runner now uses 2^31-1.
+- **`pnpm format` works on Windows.** cmd.exe does not understand the single quotes
+  in two scripts. It now formats the tests of the workspaces too, and `pnpm lint`
+  checks them.
 
 ### Planned
 - AZDO PR review tool (Claude-powered)

@@ -144,7 +144,7 @@ scaffolder copies the same auditable templates, so nothing is lost.
 
 Kept for the record; each is now prevented by code or a check.
 
-- **Hard-coded config path** (`C:\Users\Michal\.m-control\config.json`):
+- **Hard-coded config path** (`C:\Users\<name>\.m-control\config.json`):
   broke other users and platforms. Config paths come from
   `USERPROFILE`/`os.homedir()` (`packages/core/src/config.ts`).
 - **Config template as a separate file read at run time:** broke after
