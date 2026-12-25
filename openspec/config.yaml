@@ -1,0 +1,21 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  AGENTS.md in the repository root has the commands, contracts, code rules and
+  decisions. Read it first. Where this text and AGENTS.md differ, AGENTS.md wins.
+
+  Easy to get wrong:
+  - Windows is the primary system and Linux is supported. Designs, scenarios and
+    tasks cover both: paths, how a process is started and stopped, and Windows
+    PowerShell 5.1.
+  - The repository is public. No names of clients, employers or machines, no
+    personal paths and no secrets, in any artifact.
+  - Write every artifact in English.
+  - Where an instruction says `openspec`, run `pnpm openspec` from the root.
+
+rules:
+  specs:
+    - >-
+      Describe only what a tool author, a user of mctl or a script can observe: no
+      function names, no file layout of the source, no exact wording of messages.

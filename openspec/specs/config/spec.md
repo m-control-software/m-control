@@ -1,0 +1,139 @@
+# Config v1
+
+## Purpose
+The settings of one user on one machine and, optionally, of one project: where they are, how the two are put
+together, and which part of them a tool sees. The config can hold credentials, so this also says what must
+never be shown.
+
+## Requirements
+
+### Requirement: The user config
+The user config SHALL be the file `.m-control/config.json` in the user's home directory, which on Windows is
+`USERPROFILE`.
+
+#### Scenario: A setting for every project
+- **WHEN** a value is set in the user config
+- **THEN** it applies in whatever directory `mctl` is started
+
+### Requirement: The project config
+`mctl` SHALL put the file `.m-control/config.json` of the directory it is started in, when there is one, on
+top of the user config. Without a user config it SHALL NOT read the project config.
+
+#### Scenario: Both files exist
+- **WHEN** both set the same key of a tool
+- **THEN** the tool gets the value of the project
+
+#### Scenario: Only the project config exists
+- **WHEN** the user runs a tool and has no user config
+- **THEN** `mctl` says that there is no config and starts nothing
+
+### Requirement: Each file is checked by itself
+Each of the two files SHALL be a JSON object with `configVersion` set to the number 1. A byte order mark at
+its start is allowed. `mctl` SHALL refuse any other file before it puts the two together, with a message that
+names the file.
+
+#### Scenario: Another version in the project config
+- **WHEN** the user config is valid and the project config has `configVersion` 2
+- **THEN** `mctl run` starts nothing, and the message names the project config
+
+#### Scenario: Saved with a byte order mark
+- **WHEN** an editor has saved a valid config as UTF-8 with a byte order mark
+- **THEN** the config is accepted
+
+### Requirement: Sections of the wrong type are refused
+`paths` and `runtimes` SHALL be objects, and `paths.toolsRoots` SHALL be an array of strings. Each may be
+left out or be `null`, which counts as not set. `mctl` SHALL refuse a file with anything else there, with a
+message that names the key and the type found.
+
+#### Scenario: One root without the array
+- **WHEN** `paths.toolsRoots` is a string
+- **THEN** the config is refused, and no directory is searched because of that string
+
+#### Scenario: A section set to null
+- **WHEN** `runtimes` is `null`
+- **THEN** the config is accepted and the default commands are used
+
+### Requirement: Errors never show values from the config
+A message about a config that `mctl` cannot use SHALL NOT contain any part of the file's content, except a
+number found as `configVersion`. It may give the position of a syntax error and the type of a value.
+
+#### Scenario: A token in the wrong place
+- **WHEN** the config is not valid JSON because a token stands there without quotes
+- **THEN** the message names the file, and no part of the token appears
+
+### Requirement: Tool sections are merged key by key
+In `tools`, each section that both files have SHALL be merged one level deep: a key of the project replaces
+the same key of the user, with everything below it. The other keys of the user stay.
+
+#### Scenario: One key replaced
+- **WHEN** the user sets `tools.echo` to `{"a":1,"b":2}` and the project sets it to `{"b":3}`
+- **THEN** the tool gets 1 for `echo.a` and 3 for `echo.b`
+
+#### Scenario: A nested object is replaced whole
+- **WHEN** the user sets `tools.echo.n` to `{"x":1,"y":2}` and the project sets it to `{"x":9}`
+- **THEN** the tool gets `{"x":9}` for `echo.n`
+
+### Requirement: Paths are replaced, runtimes are merged
+A `paths` in the project config SHALL replace the whole `paths` of the user. `runtimes` SHALL be merged per
+runtime, the project winning.
+
+#### Scenario: Roots of a project
+- **WHEN** both files set `paths.toolsRoots`
+- **THEN** only the roots of the project count
+
+#### Scenario: One runtime in the project
+- **WHEN** the user sets commands for `python` and `node`, and the project sets one for `python`
+- **THEN** the command of the project is used for `python` and that of the user for `node`
+
+### Requirement: A project cannot hide a time limit with an unusable one
+`timeouts.default` and each entry of `timeouts.tools` SHALL be merged on their own, the project winning. A
+value of the project that is not a finite number above 0 SHALL count as not set, so the value of the user
+stays. The same SHALL hold for a `timeouts` that is not an object.
+
+#### Scenario: Zero in the project
+- **WHEN** the user allows a tool 200000 ms and the project sets 0 for it
+- **THEN** the tool has 200000 ms
+
+### Requirement: The time budget of a run
+The time budget of a run SHALL be the first usable value of: `timeouts.tools` for the tool's id, `timeoutMs`
+in its manifest, `timeouts.default`, and 30000 ms. A value is usable when it is a finite number above 0. A
+budget longer than about 24.8 days SHALL count as that long.
+
+#### Scenario: The manifest and a default
+- **WHEN** the manifest says 200000 and `timeouts.default` is 5000
+- **THEN** the budget is 200000 ms
+
+#### Scenario: A decision for this tool
+- **WHEN** the manifest says 200000 and `timeouts.tools` has 1000 for the tool
+- **THEN** the budget is 1000 ms
+
+#### Scenario: Nothing usable
+- **WHEN** no source has a usable value
+- **THEN** the budget is 30000 ms
+
+### Requirement: A tool sees only the keys it declares
+`mctl` SHALL give a tool only the config keys that its manifest declares, as a flat map with the declared
+path as the key and the value found under `tools` at that path. A declared key without a value SHALL be left
+out. A missing required key SHALL NOT keep the tool from starting. `mctl` SHALL accept any section and key
+under `tools`.
+
+#### Scenario: Declared and not declared
+- **WHEN** a manifest declares `echo.a`, and the config has `tools.echo` with `a` and `secret`
+- **THEN** the tool gets a map with the key `echo.a` only
+
+#### Scenario: A required key has no value
+- **WHEN** a manifest requires a key that the config does not have
+- **THEN** the tool is started without that key
+
+### Requirement: Commands of runtimes can be replaced
+An entry in `runtimes` SHALL replace the command that starts tools of that runtime. `null` counts as not set.
+When the entry is blank or not a string, `mctl` SHALL NOT start a tool of that runtime and SHALL name the
+entry. Tools of other runtimes SHALL NOT be affected.
+
+#### Scenario: Another Python
+- **WHEN** `runtimes.python` is `py`
+- **THEN** Python tools are started with `py`
+
+#### Scenario: A wrong entry for another runtime
+- **WHEN** `runtimes.python` is an array and the user runs a node tool
+- **THEN** the tool runs as usual
