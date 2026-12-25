@@ -1,8 +1,8 @@
-// `yarn release --version=X.Y.Z` — cut a release the same way every time
+// `pnpm release --version=X.Y.Z` — cut a release the same way every time
 // (ADR-0012: known-good = a tag on main).
 //
-//   yarn release --version=0.3.0 --dry-run   show what would change
-//   yarn release --version=0.3.0             do it (does not push)
+//   pnpm release --version=0.3.0 --dry-run   show what would change
+//   pnpm release --version=0.3.0             do it (does not push)
 //
 // Steps, stopping at the first failure:
 //   1. checks: on `main`, clean tree, version is semver and above the last
@@ -10,7 +10,7 @@
 //   2. CHANGELOG.md: [Unreleased] -> [X.Y.Z] - today, fresh [Unreleased];
 //      a `### Planned` subsection stays in [Unreleased] (it is not a change)
 //   3. version in package.json, packages/*/package.json, apps/*/package.json
-//   4. yarn verify
+//   4. pnpm verify
 //   5. commit "chore: release vX.Y.Z" and annotated tag vX.Y.Z
 // Pushing is left to the person: `git push origin main vX.Y.Z`.
 //
@@ -38,7 +38,7 @@ function parseArgs(argv) {
       opts[key] = value;
     } else {
       fail(
-        `unknown argument '${arg}'. Usage: yarn release --version=X.Y.Z [--dry-run]`
+        `unknown argument '${arg}'. Usage: pnpm release --version=X.Y.Z [--dry-run]`
       );
     }
   }
@@ -167,7 +167,7 @@ if (opts.dryRun) {
   );
   for (const f of packageFiles)
     console.log(`  ${f.path.slice(root.length)}: ${f.from} -> ${version}`);
-  console.log(`  yarn verify${opts.skipVerify ? ' (skipped)' : ''}`);
+  console.log(`  pnpm verify${opts.skipVerify ? ' (skipped)' : ''}`);
   console.log(`  commit "chore: release ${tag}", tag ${tag}`);
   process.exit(0);
 }
@@ -183,7 +183,7 @@ if (!opts.skipVerify) {
   });
   if (r.status !== 0) {
     fail(
-      'yarn verify failed; the release files are changed but nothing is committed. ' +
+      'pnpm verify failed; the release files are changed but nothing is committed. ' +
         'Fix the failure and re-run, or discard with: git checkout -- .'
     );
   }

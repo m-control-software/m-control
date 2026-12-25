@@ -15,7 +15,7 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
   Done when: observable acceptance criteria.
   ```
 
-- **Script:** `yarn backlog` shows progress and what can start; `yarn backlog
+- **Script:** `pnpm backlog` shows progress and what can start; `pnpm backlog
   set <id> <status>` changes a status. Only the orchestrator changes statuses
   (`orchestrate` skill), so parallel sessions never conflict on this file.
 - **Status:** `todo`, `doing`, `blocked` (say on what), `done`, `dropped`
@@ -40,7 +40,7 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Things only the owner can do. The orchestrator asks about the open ones at the
 start of every session and ticks them off here. An action that an item lists in
-its `deps` comes back by itself: `yarn backlog` shows it as soon as nothing else
+its `deps` comes back by itself: `pnpm backlog` shows it as soon as nothing else
 holds that item back.
 
 - [x] **O-1** · Work machine: agent-sources probe. Done 2026-12-22; results in

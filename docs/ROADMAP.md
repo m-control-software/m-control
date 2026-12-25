@@ -144,7 +144,7 @@ Where agent code goes:
   imports nothing from the monorepo, so `agent-status` keeps its own copy until B-213
   retires it.
 
-### Dependency rules (enforced by dependency-cruiser in `yarn verify`, B-017)
+### Dependency rules (enforced by dependency-cruiser in `pnpm verify`, B-017)
 
 For product code. Tests may also import `test-support` and development packages.
 
@@ -261,7 +261,7 @@ Per-item detail, dependencies and done-criteria are in
 ## 5. Decision register
 
 Open decisions block the items listed. Each one becomes an ADR when it is
-decided, and its row then starts with **Decided**, which `yarn backlog` reads.
+decided, and its row then starts with **Decided**, which `pnpm backlog` reads.
 "Rec." is the current recommendation.
 
 | ID | Decision | Rec. | Blocks |
@@ -331,7 +331,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
   the process light.
 - Flow for a behaviour change: pick the next `todo` item →
   `/openspec-propose b-NNN-<slug>` → review the proposal (a human gate for M and
-  L items) → `/openspec-apply-change` test-first → `yarn verify` →
+  L items) → `/openspec-apply-change` test-first → `pnpm verify` →
   `/openspec-archive-change`
   (merges the delta specs into `openspec/specs/`) → mark the item `done`.
 - B-013 seeds baseline specs for what already exists: Tool Protocol v1,
@@ -373,7 +373,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 - **Demo mode and golden fixtures** (B-106). Agents can build and test the UI
   and the drivers without real agents, accounts or network, so the results
   are deterministic.
-- **`yarn ui:shot`** (B-107) writes screenshots at the three viewports in
+- **`pnpm ui:shot`** (B-107) writes screenshots at the three viewports in
   both themes, so an agent can *see* what it built before saying it is done.
 - **Conformance kits** for capabilities. "Done" for a provider is a passing
   kit, not an agent's opinion.

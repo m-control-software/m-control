@@ -29,8 +29,8 @@ Don't invent alternatives or rationale to fill the template.
 ## 3. Create the file
 
 ```bash
-yarn new:adr --title="<decision, as a short statement>" --status=<Proposed|Accepted> --tags=<a,b> --dry-run
-yarn new:adr --title="<decision, as a short statement>" --status=<Proposed|Accepted> --tags=<a,b>
+pnpm new:adr --title="<decision, as a short statement>" --status=<Proposed|Accepted> --tags=<a,b> --dry-run
+pnpm new:adr --title="<decision, as a short statement>" --status=<Proposed|Accepted> --tags=<a,b>
 ```
 
 It takes the next free number, fills the header and drops the template's
@@ -52,4 +52,4 @@ The new ADR names what it supersedes under "Related Decisions".
 - A contract or rule changed → `AGENTS.md` and the architecture docs (see the
   change-contract skill).
 - The decision changed something users see → `CHANGELOG.md` `[Unreleased]`.
-- `test/adr.test.ts` checks numbering and headers; run `yarn test`.
+- `test/adr.test.ts` checks numbering and headers; run `pnpm test`.

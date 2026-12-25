@@ -18,7 +18,7 @@ Speak the owner's language. Write prompts, commits and docs in English.
 
 ```bash
 git fetch origin && git switch main && git pull --ff-only
-yarn backlog
+pnpm backlog
 git branch -r --no-merged origin/main
 ```
 
@@ -46,9 +46,9 @@ what they have to do.
 ## 3. Hand out
 
 ```bash
-yarn backlog show B-024
-yarn backlog prompt B-024 --role=implementer
-yarn backlog set B-024 doing --branch=<branch from the prompt>
+pnpm backlog show B-024
+pnpm backlog prompt B-024 --role=implementer
+pnpm backlog set B-024 doing --branch=<branch from the prompt>
 ```
 
 The script fills in the item. You fill in "From the orchestrator", which is
@@ -72,7 +72,7 @@ Never accept a handoff on its word.
      supports agents, or give the owner a prompt from `--role=verifier`.
      Prefer a different model from the one that wrote the code.
 3. Decide: accept, fix, or stop.
-   - **Fix:** `yarn backlog prompt <id> --role=fixer --branch=<branch>`, with
+   - **Fix:** `pnpm backlog prompt <id> --role=fixer --branch=<branch>`, with
      the findings numbered. Send only what must change before the merge; the
      rest becomes a new item or nothing.
    - **Stop** after two rounds of fixes. The item is probably wrong, not the
@@ -100,7 +100,7 @@ gh api -X POST $R/pulls/<n>/ccr/ready_for_review
 gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash -f sha=<sha>
 ```
 
-- Go on from step 3 only when `yarn verify` and `yarn verify (Windows)` are both
+- Go on from step 3 only when `pnpm verify` and `pnpm verify (Windows)` are both
   `completed` and `success`. A merge from `main` is a new commit, so an earlier
   green run does not count.
 - When step 1 reports a conflict, the branch goes back to a fixer, who merges
@@ -109,9 +109,9 @@ gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash -f sha=<sha>
   again from step 2.
 
 A local session may do the same with the buttons on GitHub, or merge or
-fast-forward the branch into `main` after `yarn verify`, as ADR-0012 allows.
+fast-forward the branch into `main` after `pnpm verify`, as ADR-0012 allows.
 
-Then run `yarn backlog set B-024 done`. Add the commit to the item in
+Then run `pnpm backlog set B-024 done`. Add the commit to the item in
 `BACKLOG.md`, tick off anything it settles in the owner's list, delete the branch,
 and look at CI. A red `main` comes before any new work.
 
@@ -120,7 +120,7 @@ tag ends in HTTP 403. Do not look for a way around it: give the owner the comman
 and finish the rest.
 
 `BACKLOG.md` status changes are the one thing you may commit to `main`
-without asking: `chore(backlog): …`, after `yarn backlog check`.
+without asking: `chore(backlog): …`, after `pnpm backlog check`.
 
 ## 6. Keep it light
 

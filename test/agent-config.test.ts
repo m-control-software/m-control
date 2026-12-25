@@ -97,11 +97,19 @@ describe('Copilot setup steps', () => {
 
   it.each([
     'node-version-file: .nvmrc',
+    /- name: Setup pnpm\n +uses: pnpm\/setup@[0-9a-f]{40} # v[\d.]+\n(?: {8}.+\n)+\n/,
     'python-version-file: .python-version',
     'node scripts/setup-linters.mjs',
-  ])('pins the toolchain the same way CI does: %s', (line) => {
+  ])('pins the toolchain the same way CI does: %s', (step) => {
+    const line = typeof step === 'string' ? step : step.exec(ci)?.[0];
+    expect(line).toBeDefined();
     expect(ci).toContain(line);
     expect(workflow).toContain(line);
+  });
+
+  // The action then takes the version from package.json.
+  it('names no pnpm version', () => {
+    expect(ci + workflow).not.toMatch(/^ +version:/m);
   });
 });
 
@@ -160,25 +168,27 @@ describe('TypeScript version', () => {
     expect(range).toMatch(/^~6\.0\.\d+$/);
   });
 
-  // A TypeScript that some other package brings along does not count: the root
-  // still gets its own.
-  it('is asked for by the root package.json only', () => {
-    const workspaces: string[] = JSON.parse(read('package.json')).workspaces;
-    const files = workspaces.flatMap((pattern) => {
-      const found = fs.globSync(`${pattern}/package.json`, { cwd: REPO_ROOT });
-      expect(found, `workspaces matching ${pattern}`).not.toEqual([]);
-      return found.map((f) => f.replaceAll('\\', '/'));
-    });
-
-    // Every field, not only the *dependencies: "resolutions" would override
-    // the range above, and may name it as "<package>/typescript".
-    const asking = ['package.json', ...files].flatMap((file) =>
-      Object.entries<unknown>(JSON.parse(read(file)))
-        .filter(([, value]) =>
-          Object.keys(Object(value)).some((k) => /(^|\/)typescript$/.test(k))
-        )
-        .map(([field]) => `${file}: ${field}`)
-    );
-    expect(asking).toEqual(['package.json: devDependencies']);
+  // Read from the lockfile, which `pnpm install --frozen-lockfile` holds equal
+  // to every package.json and pnpm-workspace.yaml. So it also shows what comes
+  // in under another name ("npm:typescript@7.1.2"), and what "overrides" does to
+  // the range above. A TypeScript that some other package brings along does not
+  // count: the root still gets its own.
+  it('is the only one in the workspace, and the root has it', () => {
+    const importers = read('pnpm-lock.yaml')
+      .split(/^importers:$/m)
+      .at(-1)!
+      .split(/^packages:$/m)[0];
+    const found: string[] = [];
+    let project = '';
+    let name = '';
+    for (const line of importers.split('\n')) {
+      project = /^ {2}(\S+):$/.exec(line)?.[1] ?? project;
+      name = /^ {6}(\S+):$/.exec(line)?.[1] ?? name;
+      const version = /^ {8}version: (.+)$/.exec(line)?.[1];
+      if (name === 'typescript' || version?.startsWith('typescript@')) {
+        if (version) found.push(`${project} ${name} ${version}`);
+      }
+    }
+    expect(found).toEqual([expect.stringMatching(/^\. typescript 6\.0\.\d+$/)]);
   });
 });

@@ -30,6 +30,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and stop, before they change anything, with the version they need and the one
   they found. They never install or switch Node.
 
+- **The repo is on pnpm 12 instead of Yarn 1** (D-03). Every `yarn <script>` is now
+  `pnpm <script>`, with the same names and arguments. The packages stay at the
+  versions they had. New: a package can import only what is declared, dependencies
+  run no install scripts, and a version must be public for 7 days before it is
+  installed. **What to do:** run `npx get-pnpm` in the checkout if you have no
+  pnpm 10 or newer, open a new terminal, run `pnpm pm clean` once to remove what
+  Yarn installed, then the installer. Both installers now stop, before they change
+  anything, when `pnpm` is missing or does not switch to the version pinned in
+  `package.json`. They never install pnpm.
+
 - **`yarn lint` runs on ESLint 10** with `eslint.config.mjs`; ESLint 8 is past end
   of life. It reports the same as before: where a default of ESLint 10 differs,
   the config keeps the old one.
