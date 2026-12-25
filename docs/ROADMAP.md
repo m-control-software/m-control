@@ -42,7 +42,7 @@ this, it has paid for itself. Everything else is built on top.
 It is a personal tool, not a product. It must survive a change of employer:
 generic code lives here, personal material in `m-control-personal`, and
 client-owned material stays in the client's own directories (ADR-0009, three
-buckets). `docs/VISION.md` still describes a SaaS path; B-009 rewrites it.
+buckets). [VISION.md](VISION.md) says why it exists and what it will never be.
 
 ---
 
