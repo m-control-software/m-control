@@ -683,7 +683,7 @@ describe('while another install runs', { timeout: 60_000 }, () => {
     fs.writeFileSync(
       flag('during-build.js'),
       `const fs = require('fs');
-       fs.writeFileSync(${JSON.stringify(flag('waits'))}, '');
+       fs.writeFileSync(${JSON.stringify(flag('waits'))}, String(process.pid));
        const timer = setInterval(() => {
          if (fs.existsSync(${JSON.stringify(flag('go'))})) clearInterval(timer);
        }, 20);`
@@ -694,9 +694,23 @@ describe('while another install runs', { timeout: 60_000 }, () => {
       { env, stdio: 'ignore' }
     );
     closed = new Promise((resolve) => running1.on('close', resolve));
-    while (!fs.existsSync(flag('waits')))
+    while (!fs.existsSync(flag('waits')) || read(flag('waits')) === '')
       await new Promise((resolve) => setTimeout(resolve, 20));
     fs.rmSync(flag('during-build.js'));
+  }
+
+  /** Lets the build go on, and returns when its process has ended. */
+  async function endBuild(): Promise<void> {
+    const pid = Number(read(flag('waits')));
+    fs.writeFileSync(flag('go'), '');
+    for (;;) {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
   }
 
   it('a second one and a rollback stop, and change nothing', async () => {
@@ -720,7 +734,7 @@ describe('while another install runs', { timeout: 60_000 }, () => {
     expect(snapshot()).toEqual(before);
     expect(running()).toBe('two');
 
-    fs.writeFileSync(flag('go'), '');
+    await endBuild();
     expect(await closed).toBe(0);
     expect(pointer().current).toBe(three);
     expect(versions()).not.toContain(one);
@@ -735,7 +749,8 @@ describe('while another install runs', { timeout: 60_000 }, () => {
     await closed;
     installOk();
     expect(running()).toBe('one');
-    fs.writeFileSync(flag('go'), ''); // ends the build that was left behind
+    // The build was left behind. Windows does not delete the folder it runs in.
+    await endBuild();
   });
 });
 
