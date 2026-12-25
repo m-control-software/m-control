@@ -13,7 +13,8 @@ agent status, Stream Deck profiles, and MX Master 4 profiles.
 
 The condensed, always-current rules are in `AGENTS.md`; this document explains
 the codebase in more depth.
-Direction: evolving toward a SaaS product for dev teams.
+Direction: a personal control center for one developer's working day
+(`docs/VISION.md`). It is a personal tool, not a product.
 
 The key architectural bet: tools are **separate processes** (any language), orchestrated by a **TypeScript CLI**. The two communicate over a well-defined protocol — stdin/stdout with NDJSON events.
 
@@ -353,7 +354,7 @@ MControlError
 
 - Structured `--input` JSON for `mctl run` (bare `key=value` pairs work; values arrive as strings)
 - TUI / interactive mode — removed in the monorepo refactor, may return later
-- Auth abstraction, telemetry, OS keychain for secrets — intentionally deferred
+- OS keychain for secrets — intentionally deferred
 - Per-tool overrides for `maxOutputBytes` / `maxEvents` (only the timeout is per tool)
 - Manifest `kind` / `visibility` and `mctl apply` — ADR-0010, still Proposed
 
@@ -363,7 +364,7 @@ MControlError
 
 ```
 docs/
-├── VISION.md                  Where this is going (CLI → SaaS)
+├── VISION.md                  Why it exists, and what it will never be
 ├── architecture/OVERVIEW.md   Component map and run flow
 ├── architecture/constraints.md  Hard rules
 ├── adr/                       Why things are the way they are

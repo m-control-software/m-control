@@ -82,10 +82,11 @@ verification after.
 
 ## Local and cloud
 
-Everything runs locally today. Config, including credentials, is a plaintext
-file in `~/.m-control/`. Cloud sync, licensing, and teams (`docs/VISION.md`)
-are future work; the protocol's process boundary and JSON contracts are what
-keep that door open.
+Everything runs on the owner's machine, and that is the plan, not a stage: there
+will be no cloud backend ([VISION.md](../VISION.md)). Tools may call cloud APIs, as
+`agent-status` does. Config, including credentials, is a plaintext file in
+`~/.m-control/`. The hub will run locally too (ADR-0015); reaching it from other
+trusted devices is Phase 7 in [ROADMAP §4](../ROADMAP.md#4-phases).
 
 ## Distribution
 
@@ -95,4 +96,4 @@ keep that door open.
 launchers, and register the checkout's `tools/` as a tools root (ADR-0004,
 ADR-0007).
 
-**Last updated:** 2026-09-24
+**Last updated:** 2026-12-24

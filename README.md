@@ -1,6 +1,6 @@
 # m-control
 
-Michał's personal CLI orchestrator — discovers and runs standalone tool processes from a single `mctl` command. Evolving toward a SaaS product for developer teams.
+Michał's personal CLI orchestrator — discovers and runs standalone tool processes from a single `mctl` command. Growing into a personal control center for one developer's working day ([vision](docs/VISION.md)).
 
 ## Features
 

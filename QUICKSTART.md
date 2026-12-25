@@ -127,7 +127,7 @@ No registration needed: discovery finds it. Then follow `AGENTS.md` →
 | File | Purpose |
 |------|---------|
 | `AGENTS.md` | Working rules for humans and AI agents — read this first |
-| `docs/ai/PROJECT-CONTEXT.md` | Project state, roadmap, open decisions |
+| `docs/ai/PROJECT-CONTEXT.md` | Where the project stands, and where to look |
 | `docs/architecture/constraints.md` | Hard rules (the constitution) |
 | `docs/architecture/execution-model.md` | Tool Protocol v1 spec |
 | `docs/ai/CODING-GUIDELINES.md` | Patterns and naming conventions |
