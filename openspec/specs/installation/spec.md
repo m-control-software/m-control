@@ -23,8 +23,8 @@ change what the installed `mctl` does: another branch, an edited file, or a chec
 ### Requirement: The installer refuses what it cannot name truthfully
 The installer SHALL install nothing and exit with 1 when something that goes into a version has changes that are
 not committed, new files included, and SHALL name those files. It SHALL do the same when the checkout moves to
-another commit or gets such a change while it works. Changes to other files, such as documentation outside of the
-tools, SHALL NOT stop it.
+another commit or gets such a change while it works. A changed test in `apps`, `packages` or `tools` counts too,
+although no test is installed. A change outside of what a version is built from, such as in `docs`, SHALL NOT stop it.
 
 #### Scenario: A tool with an edit
 - **WHEN** a file of a tool is changed but not committed, and the user runs the installer
@@ -37,8 +37,8 @@ tools, SHALL NOT stop it.
 ### Requirement: An install that does not finish changes nothing in use
 Until the new version is complete and has started once, the version in use SHALL stay the current one. This SHALL
 hold when the installer fails, when the disk is full, and when the installer is killed at any moment. Running the
-installer again SHALL finish the job. Tools that were started before an update SHALL be able to finish with the
-files of their version.
+installer again SHALL finish the job. A tool that runs during one update SHALL be able to finish with the files of
+its version. After a second update those files can be gone.
 
 #### Scenario: Killed during the copy
 - **WHEN** the installer is killed while it copies files
@@ -83,18 +83,22 @@ one that a rollback goes back to. When no other version is whole, there SHALL be
 - **THEN** `mctl` runs a whole copy of B, and `mctl rollback` goes back to A
 
 #### Scenario: The record is damaged
-- **WHEN** the record of the current version cannot be read, and the user runs the installer
+- **WHEN** the record of the current version is damaged, and the user runs the installer
 - **THEN** the installer succeeds, and `mctl rollback` says that there is nothing to go back to
 
 ### Requirement: The installer takes only checkouts out of the config
 The installer SHALL create a user config when there is none. From one that exists, it SHALL remove every entry of
 `paths.toolsRoots` that is the `tools` folder of an m-control checkout, name it, and change nothing else. When there
-is nothing to remove, it SHALL NOT write the file. A config that `mctl` cannot read SHALL stop it before it installs
-anything.
+is nothing to remove, it SHALL NOT write the file. A config that is not a JSON object in UTF-8, or whose `paths` or
+`paths.toolsRoots` has the wrong type, SHALL stop it before it installs anything. Other faults do not.
 
 #### Scenario: A config from an older installer
 - **WHEN** `paths.toolsRoots` names the tools of a checkout and a personal root, and a tool has a token
 - **THEN** only the personal root is left there, and the token is unchanged and not printed
+
+#### Scenario: Another version of the config
+- **WHEN** the config has `configVersion` 2, which `mctl run` refuses
+- **THEN** the installer installs the version, and exits with 0
 
 ### Requirement: Other paths into a checkout are only reported
 The installer SHALL warn about any other tools root, and any setting of a tool, that is a path in an m-control
