@@ -68,8 +68,9 @@ in `pnpm-workspace.yaml`:
   or the root's declares. Declare what is missing where it is used; never hoist.
 - A new version must be public for 7 days, and install scripts of dependencies do
   not run. An exception names the exact version, or the package, and the reason.
-- No script installs anything by itself: after a pull that changes the
-  dependencies (`pnpm-lock.yaml`), run `pnpm install`.
+- Only `pnpm verify` installs dependencies, with a frozen lockfile. No other
+  script does it first: after a pull that changes them (`pnpm-lock.yaml`), run
+  `pnpm install`.
 - Scripts take their arguments as they are (`pnpm verify --from=test`). Don't put
   `--` before them: pnpm passes it on, and the script refuses it.
 
@@ -142,6 +143,9 @@ tool's directory). Add a new check to `verify.mjs`, never only to the workflow.
   required keys. Tools must still fail with a recoverable `error` event when a
   key they need is empty.
 - `runtimes` overrides interpreter commands per machine (e.g. `{ "python": "py" }`).
+  An entry that is not a string, or is blank, is an error for every tool of that
+  runtime; a `runtimes` that is not an object is an error for every tool. `null`
+  counts as not set for both.
 - `timeouts` sets run budgets. Precedence, highest first: `timeouts.tools[<id>]`,
   `manifest.timeoutMs`, `timeouts.default`, built-in 30 000 ms. A value that is
   not a positive number counts as not set, also when the layers are merged.

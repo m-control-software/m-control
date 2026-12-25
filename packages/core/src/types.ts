@@ -358,8 +358,9 @@ export interface MControlConfig {
   };
   /**
    * Per-runtime command overrides, e.g. { "python": "py" } on Windows.
-   * Defaults are chosen per platform by the runner. Not checked on load: the
-   * runner throws a ConfigError when the entry it needs is not a string.
+   * Defaults are chosen per platform by the runner. Loading the config
+   * checks only that this is an object: the runner throws a ConfigError when
+   * the entry it needs is not a string, or is blank.
    */
   runtimes?: Partial<Record<ToolRuntime, string>>;
   /**

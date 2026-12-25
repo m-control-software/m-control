@@ -449,6 +449,45 @@ describe('loadConfig', () => {
     );
   });
 
+  // Merging spreads the section, and a string or an array then looks like an
+  // object with the keys 0, 1, 2 … So each layer must be checked before that.
+  describe('runtimes of the wrong type', () => {
+    it.each<[string, unknown]>([
+      ['a string', FAKE_TOKEN],
+      ['a string', ''],
+      ['an array', [FAKE_TOKEN]],
+      ['a number', 1234567890],
+      ['a number', 0],
+      ['a boolean', false],
+    ])('is refused in either layer and in both: %s', (type, runtimes) => {
+      const wrong = { ...valid, runtimes };
+      const right = { ...valid, runtimes: { python: 'py' } };
+      const says = `runtimes must be an object, but it is ${type}. Fix it in a text editor.`;
+
+      for (const [err, file] of [
+        [loadError(wrong), globalConfigPath()],
+        [loadError(wrong, valid), globalConfigPath()],
+        [loadError(wrong, right), globalConfigPath()],
+        [loadError(valid, wrong), projectConfigPath(cwd)],
+        [loadError(right, wrong), projectConfigPath(cwd)],
+        [loadError(wrong, wrong), globalConfigPath()],
+      ] as Array<[ConfigError, string]>) {
+        expect(err.message).toContain(says);
+        expect(err.message).toContain(file);
+        expect(everythingIn(err)).not.toMatch(/fake|567890/);
+      }
+    });
+
+    it('is not null, which counts as not set', () => {
+      const unset = { ...valid, runtimes: null };
+      const set = { ...valid, runtimes: { python: 'py' } };
+      expect(load(unset).runtimes ?? undefined).toBeUndefined();
+      expect(load(unset, unset).runtimes ?? undefined).toBeUndefined();
+      expect(load(set, unset).runtimes).toEqual({ python: 'py' });
+      expect(load(unset, set).runtimes).toEqual({ python: 'py' });
+    });
+  });
+
   it('accepts a byte order mark in both layers', () => {
     const loaded = load(
       BOM + JSON.stringify({ ...valid, tools: { a: { x: 1 } } }),

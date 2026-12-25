@@ -82,7 +82,8 @@ describe('agent-status folder keys', { timeout: 30_000 }, () => {
         failed: true,
         reason:
           `tools.agent-status.${key} must be a path string, but it is ` +
-          `${type}. Fix it in ~/.m-control/config.json.`,
+          `${type}. Fix it in ~/.m-control/config.json, or in ` +
+          '.m-control/config.json of the folder you run mctl from.',
       });
       expect(r.output).not.toMatch(/fake-token|4242424242/);
 

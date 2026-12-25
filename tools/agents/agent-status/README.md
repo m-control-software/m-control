@@ -143,15 +143,21 @@ database only up to 256 MB, and runs in a child process that is stopped after
 Providers that lack config or local data are **skipped** with a log line — never
 an error. A provider that breaks or runs out of time is reported as **failed**
 (`"failed": true` in `providers[]`, a warning in the output) and the others
-still return. So is one whose folder key below is set to something other than a
-string; the reason names the type, never the value. Read a failed provider as
-"unknown", not as "nothing waiting".
+still return. So is one with a config key below that is not a string, or with a
+token that holds a line break or another character that cannot be sent; nothing is
+sent then. Read a failed provider as "unknown", not as "nothing waiting".
+
+The two tokens are never in the output. A reason names the key and the type, not the
+value, and a failed request is described in the tool's own words, because `fetch`
+can quote the token in its message. Whitespace around a token is ignored.
+
 Claude Code **web** sessions have no public status API yet; local sessions are
 covered.
 
 ## Config
 
-All keys optional, under `tools.agent-status` in `~/.m-control/config.json`:
+All keys optional, under `tools.agent-status` in `~/.m-control/config.json`, or in
+`.m-control/config.json` of the folder you run `mctl` from, which wins per key:
 
 | Key                 | Description                                                                                                                               |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |

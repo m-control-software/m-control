@@ -61,10 +61,12 @@ describe('pnpm format', () => {
     fs.rmSync(copy, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  it('finds and formats the files of the workspaces, tests included', () => {
+  it('finds and formats the files of the workspaces and the hooks', () => {
     const ugly = ['packages/core', 'apps/mctl'].flatMap((pkg) =>
       ['src', 'test'].map((dir) => path.join(copy, pkg, dir, 'ugly.ts'))
     );
+    // Its folder starts with a dot, which many globs skip.
+    ugly.push(path.join(copy, '.claude', 'hooks', 'ugly.mjs'));
     for (const file of ugly) fs.writeFileSync(file, 'export const a = "b"');
 
     // On Windows the variable is called Path.
@@ -96,10 +98,14 @@ describe('pnpm format', () => {
       (f) => f.split('/').slice(2).join('/')
     );
     expect(found).toEqual(expect.arrayContaining(workspaceFiles));
+    const hooks = git('ls-files', '.claude/hooks/*.mjs');
+    expect(hooks).not.toHaveLength(0);
+    expect(found).toEqual(expect.arrayContaining(hooks));
     // The CI log of the Windows job is the only place to see this at work.
     console.log(
       `pnpm format on ${process.platform}: ${found.length} files, ` +
-        `${workspaceFiles.length + ugly.length} of them in the workspaces`
+        `${workspaceFiles.length + ugly.length - 1} of them in the workspaces, ` +
+        `${found.filter((f) => f.startsWith('.claude/hooks/')).length} hooks`
     );
   }, 60_000);
 });

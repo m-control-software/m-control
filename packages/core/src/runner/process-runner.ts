@@ -70,9 +70,10 @@ export interface SpawnCommand {
  *   dotnet      -> "dotnet <entry>" for .dll entries, direct spawn for executables
  *
  * Overrides (from config.runtimes) replace the interpreter command only —
- * argument shape stays the same. Nothing checks them when the config is loaded,
- * so an override that is not a string is a ConfigError here. Only the entry of
- * `runtime` is looked at: a wrong one for python does not stop a node tool.
+ * argument shape stays the same. Nothing checks the entries when the config is
+ * loaded, so one that is not a string, or is blank, is a ConfigError here. Only
+ * the entry of `runtime` is looked at: a wrong one for python does not stop a
+ * node tool.
  */
 export function resolveSpawnCommand(
   runtime: ToolRuntime,
@@ -117,12 +118,15 @@ function commandOverride(
 ): string | undefined {
   const value: unknown = overrides?.[runtime];
   if (value === undefined || value === null) return undefined;
-  if (typeof value !== 'string') {
+  if (typeof value !== 'string' || value.trim() === '') {
     // The type, not the value: it may be a token in the wrong place.
+    const found =
+      typeof value === 'string'
+        ? 'an empty or blank string'
+        : describeType(value);
     throw new ConfigError(
       `runtimes.${runtime} in the config must be a command, as a string, but ` +
-        `it is ${describeType(value)}. Fix it in a text editor, or remove it ` +
-        `to use the default.`
+        `it is ${found}. Fix it in a text editor, or remove it to use the default.`
     );
   }
   return value;
