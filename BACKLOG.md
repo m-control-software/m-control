@@ -359,7 +359,7 @@ limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged
 2026-12-24 as 32e8226 (#20).
 
 ### B-036 · Clear what the verifications of B-035, B-006 and B-007 left
-`doing` · M · deps: B-006, B-007, B-035
+`done` · M · deps: B-006, B-007, B-035
 - `agent-status` prints a config value of the wrong type, in a `log` event and in the result:
   `claudeProjectsDir`, `codexSessionsDir` or `cursorIdeDir` set to `["<token>"]` shows the
   token. Name the type, as `docs/ai/CODING-GUIDELINES.md` says.
@@ -386,9 +386,10 @@ limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged
 - The `logi-options` README, its `docs/portability.md` and ADR-0011 show a personal Windows path.
   Use a neutral example.
 Done when: each point is done, with a test for the first three and for `pnpm format`.
+Merged on 2026-12-25 as dd5f517 (#26). The point about `minimumReleaseAgeExclude` moved to B-021.
 
 ### B-037 · Keep tokens out of what `agent-status` prints, and clear what B-036 left
-`todo` · S · deps: B-036
+`todo` · M · deps: B-036
 - A `cursorApiKey` or `githubToken` with a line break inside ends up in the output, in a `log`
   event and in the result: `fetch` quotes the header it refuses ("Headers.append: "Bearer …" is
   an invalid header value"). Never pass that message on. Check the key before the request, and
@@ -402,9 +403,15 @@ Done when: each point is done, with a test for the first three and for `pnpm for
 - `implement-item` skill, section 4: tell the implementer to open the draft pull request, as
   `orchestrate` assumes.
 - `AGENTS.md`, "Config": a `runtimes` entry that is not a string is an error, not "not set".
-- From 2026-12-30 on: remove `minimumReleaseAgeExclude` and its entries from
-  `pnpm-workspace.yaml`.
-Done when: each point is done, with a test for the first four.
+- `mctl doctor` ends in a stack trace, and skips its other checks, when an entry of `runtimes` is
+  an empty string. An empty command is an error with a clear message, in `mctl run` too.
+- `runtimes` itself as a string, an array or a number is ignored without a word, and `doctor` says
+  "config valid". Report it in both, by type.
+- `agent-status` says "Fix it in ~/.m-control/config.json" also when the wrong value is in the
+  project's config. The tool cannot know which file it was: name both.
+- `AGENTS.md`, "Commands": "No script installs anything by itself" is wrong, because `pnpm verify`
+  starts with an install. Say that no other script does.
+Done when: each point about code or a script is done with a test, and the texts are corrected.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
@@ -649,6 +656,8 @@ gate review date is set.
 
 ### B-021 · Close Phase 0 and tag v0.4.0
 `todo` · S · deps: every other Phase 0 item, O-12
+First, from 2026-12-30 on, remove `minimumReleaseAgeExclude` and its entries from
+`pnpm-workspace.yaml`: by then every version in it is older than 7 days.
 Done when: `verify` is green on Ubuntu and Windows; the B-003 `compare` is
 clean on the work machine (device profiles, client packs, chrome-bridge, hooks);
 the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.4.0` is tagged.
