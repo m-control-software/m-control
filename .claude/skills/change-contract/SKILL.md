@@ -58,6 +58,6 @@ Other docs link to these; don't restate the rule elsewhere.
 
 ## 4. Verify and report
 
-`yarn verify`, and report its summary line. For a CLI change, also run the
+`pnpm verify`, and report its summary line. For a CLI change, also run the
 changed command from the built bundle and show the output. State whether the
 change was additive or breaking and, if breaking, the migration.

@@ -3,15 +3,11 @@
   "private": true,
   "version": "0.3.0",
   "description": "Michał's personal command center — monorepo",
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
   "scripts": {
-    "build": "yarn workspace @m-control/core build && yarn workspace @m-control/mctl build",
-    "lint": "yarn workspaces run lint && eslint test test-support tools templates scripts .claude/hooks vitest.config.ts eslint.config.mjs",
-    "format": "yarn workspaces run format && prettier --write \"{test,test-support,scripts}/**/*.{ts,mjs}\" \"{tools,templates}/**/*.{ts,js}\" vitest.config.ts eslint.config.mjs",
-    "typecheck": "yarn workspaces run typecheck && tsc -p tsconfig.json",
+    "build": "pnpm --filter @m-control/core run build && pnpm --filter @m-control/mctl run build",
+    "lint": "pnpm --recursive run lint && eslint test test-support tools templates scripts .claude/hooks vitest.config.ts eslint.config.mjs",
+    "format": "pnpm --recursive run format && prettier --write \"{test,test-support,scripts}/**/*.{ts,mjs}\" \"{tools,templates}/**/*.{ts,js}\" vitest.config.ts eslint.config.mjs",
+    "typecheck": "pnpm --recursive run typecheck && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "verify": "node scripts/verify.mjs",
@@ -21,16 +17,17 @@
     "release": "node scripts/release.mjs",
     "new:adr": "node scripts/new-adr.mjs",
     "backlog": "node scripts/backlog.mjs",
-    "dev": "yarn workspace @m-control/mctl dev",
+    "dev": "pnpm --filter @m-control/mctl run dev",
     "clean": "node scripts/clean.mjs"
   },
   "engines": {
-    "node": ">=24",
-    "yarn": ">=1.22.0 <2"
+    "node": ">=24"
   },
-  "packageManager": "yarn@1.22.22",
+  "packageManager": "pnpm@12.30.1",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@m-control/core": "workspace:*",
+    "@types/node": "^24.19.5",
     "ajv": "^8.17.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",

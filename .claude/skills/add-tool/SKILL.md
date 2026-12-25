@@ -1,6 +1,6 @@
 ---
 name: add-tool
-description: Add a new m-control tool (a standalone process under tools/<category>/<id>/ that `mctl run <id>` executes) — from design through scaffold, implementation, tests and `yarn verify`. Use when the user asks to add, create, build or scaffold a tool, command, integration or automation that mctl should run (e.g. "add a tool that lists my open Jira tickets", "make an mctl command for X", "wrap the az CLI as a tool"). Not for changing an existing tool's internals, and not for changing the manifest, protocol or config contracts themselves (use change-contract).
+description: Add a new m-control tool (a standalone process under tools/<category>/<id>/ that `mctl run <id>` executes) — from design through scaffold, implementation, tests and `pnpm verify`. Use when the user asks to add, create, build or scaffold a tool, command, integration or automation that mctl should run (e.g. "add a tool that lists my open Jira tickets", "make an mctl command for X", "wrap the az CLI as a tool"). Not for changing an existing tool's internals, and not for changing the manifest, protocol or config contracts themselves (use change-contract).
 ---
 
 # Add a tool
@@ -15,7 +15,7 @@ designing; don't restate them from memory. `docs/architecture/constraints.md`
 Settle these with the user and present them as one short proposal. **Do not
 scaffold until the user approves it.**
 
-- **id** (kebab-case, unique — `yarn new:tool` checks) and **category**
+- **id** (kebab-case, unique — `pnpm new:tool` checks) and **category**
   (existing folder under `tools/` if one fits).
 - **runtime**: `node` (default for glue and HTTP APIs), `python` (data work,
   stdlib-only), `powershell` (Windows automation; must run under Windows
@@ -41,8 +41,8 @@ scaffold until the user approves it.**
 ## 2. Scaffold
 
 ```bash
-yarn new:tool --id=<id> --category=<category> --runtime=<node|python> --description="<one line>" --dry-run
-yarn new:tool --id=<id> --category=<category> --runtime=<node|python> --description="<one line>"
+pnpm new:tool --id=<id> --category=<category> --runtime=<node|python> --description="<one line>" --dry-run
+pnpm new:tool --id=<id> --category=<category> --runtime=<node|python> --description="<one line>"
 ```
 
 Never copy a template by hand. PowerShell has no template: copy the closest
@@ -58,7 +58,7 @@ required-config check in `main.ps1`.
   recoverable)` for expected failures; messages say what the user should do.
 - Runtime rules (AGENTS.md): node = plain `.js`, no dependencies; python =
   stdlib, 3.10+; powershell = 5.1 syntax. Linters enforce these in
-  `yarn verify`.
+  `pnpm verify`.
 
 ## 4. Test
 
@@ -86,6 +86,6 @@ required-config check in `main.ps1`.
 
 ## 6. Verify and report
 
-Run `yarn verify` and report its actual summary line. Then run the tool once
+Run `pnpm verify` and report its actual summary line. Then run the tool once
 for real (`node apps/mctl/dist/bundle/index.js run <id> …`) if it is safe to
 do so — ask first if it changes live state — and show the user the result.

@@ -1,9 +1,9 @@
-// `yarn verify` — the one definition of "green". CI runs exactly this script,
+// `pnpm verify` — the one definition of "green". CI runs exactly this script,
 // so a local pass means the same checks CI runs have passed.
 //
-//   yarn verify                 every step, in CI order
-//   yarn verify --from=test     resume at a step after fixing a failure
-//   yarn verify --only=lint     a single step
+//   pnpm verify                 every step, in CI order
+//   pnpm verify --from=test     resume at a step after fixing a failure
+//   pnpm verify --only=lint     a single step
 //
 // A step that needs an external linter (ruff, pwsh + PSScriptAnalyzer, versions
 // pinned in linters.json) is REQUIRED when CI=true and skipped with a loud
@@ -13,15 +13,23 @@
 
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { runPnpm } from './run-pnpm.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const inCI = process.env.CI === 'true';
 const inGitHub = process.env.GITHUB_ACTIONS === 'true';
 const isWindows = process.platform === 'win32';
 
+/** Runs an argv. No shell in between, except for pnpm on Windows. */
+function run([command, ...args], options) {
+  return command === 'pnpm'
+    ? runPnpm(args, options)
+    : spawnSync(command, args, options);
+}
+
 /** True when `command args…` can be spawned and exits 0. */
-function probe([command, ...args]) {
-  const r = spawnSync(command, args, { stdio: 'ignore', shell: isWindows });
+function probe(argv) {
+  const r = run(argv, { stdio: 'ignore' });
   return !r.error && r.status === 0;
 }
 
@@ -33,13 +41,13 @@ const python = isWindows ? 'python' : 'python3';
  * the header comment for what happens when it is not).
  */
 const steps = [
-  { name: 'install', run: ['yarn', 'install', '--frozen-lockfile'] },
+  { name: 'install', run: ['pnpm', 'install', '--frozen-lockfile'] },
   {
     name: 'build-core',
-    run: ['yarn', 'workspace', '@m-control/core', 'build'],
+    run: ['pnpm', '--filter', '@m-control/core', 'build'],
   },
-  { name: 'typecheck', run: ['yarn', 'typecheck'] },
-  { name: 'lint', run: ['yarn', 'lint'] },
+  { name: 'typecheck', run: ['pnpm', 'typecheck'] },
+  { name: 'lint', run: ['pnpm', 'lint'] },
   {
     name: 'lint-python',
     run: [python, '-m', 'ruff', 'check', '.'],
@@ -64,8 +72,8 @@ const steps = [
       ],
     },
   },
-  { name: 'test', run: ['yarn', 'test'] },
-  { name: 'build', run: ['yarn', 'build'] },
+  { name: 'test', run: ['pnpm', 'test'] },
+  { name: 'build', run: ['pnpm', 'build'] },
   { name: 'smoke', run: ['node', 'scripts/smoke.mjs'] },
 ];
 
@@ -119,17 +127,14 @@ for (const step of selectSteps(opts)) {
   const label = `${step.name}: ${step.run.join(' ')}`;
   console.log(inGitHub ? `::group::${label}` : `\n== ${label}`);
   const t0 = Date.now();
-  const r = spawnSync(step.run[0], step.run.slice(1), {
-    cwd: repoRoot,
-    stdio: 'inherit',
-    shell: isWindows,
-  });
+  const r = run(step.run, { cwd: repoRoot, stdio: 'inherit' });
   if (inGitHub) console.log('::endgroup::');
 
   if (r.status !== 0) {
-    const msg = `step '${step.name}' failed (exit ${r.status ?? r.signal}).`;
+    const how = r.error?.message ?? `exit ${r.status ?? r.signal}`;
+    const msg = `step '${step.name}' failed (${how}).`;
     console.error(inGitHub ? `::error::verify: ${msg}` : `\nverify: ${msg}`);
-    console.error(`Fix it, then resume with: yarn verify --from=${step.name}`);
+    console.error(`Fix it, then resume with: pnpm verify --from=${step.name}`);
     process.exit(1);
   }
   console.log(

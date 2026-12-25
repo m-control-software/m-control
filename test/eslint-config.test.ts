@@ -28,7 +28,7 @@ function lintTargets(pkg: string): string[] {
   return targets;
 }
 
-/** Repo-relative paths, with forward slashes, that `yarn lint` looks at. */
+/** Repo-relative paths, with forward slashes, that `pnpm lint` looks at. */
 async function lintedFiles(): Promise<string[]> {
   const results = await Promise.all(
     ['.', 'packages/core', 'apps/mctl'].map((pkg) =>
@@ -55,9 +55,9 @@ function trackedFiles(): string[] {
     .filter((f) => f !== '' && fs.existsSync(path.join(REPO_ROOT, f)));
 }
 
-describe('yarn lint', () => {
+describe('pnpm lint', () => {
   it('runs the lint scripts of the workspaces', () => {
-    expect(lintScript('.')).toMatch(/(^|&& )yarn workspaces run lint( &&|$)/);
+    expect(lintScript('.')).toMatch(/(^|&& )pnpm --recursive run lint( &&|$)/);
   });
 
   it('reaches every tracked TS/JS file, hooks included', async () => {

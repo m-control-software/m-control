@@ -1,4 +1,4 @@
-// End-to-end smoke test of the built mctl bundle. CI and `yarn verify` both run
+// End-to-end smoke test of the built mctl bundle. CI and `pnpm verify` both run
 // this file, so what passes locally is what CI checks.
 //
 // Isolation: HOME/USERPROFILE point at a throwaway directory and mctl runs from
@@ -44,7 +44,7 @@ const SMOKE_RUN = [
 ];
 
 if (!existsSync(bundle)) {
-  console.error(`smoke: ${bundle} not found. Run 'yarn build' first.`);
+  console.error(`smoke: ${bundle} not found. Run 'pnpm build' first.`);
   process.exit(2);
 }
 

@@ -22,8 +22,8 @@ today; a product for developer teams is the long-term direction
   `stream-deck` and `logi-options` (device profiles generated from specs and
   applied to live state). The list with one-liners is in `AGENTS.md`.
 - Engineering is AI-first: every rule that can be checked is a test or a lint
-  (`yarn verify`, which CI runs verbatim), scaffolding is a script
-  (`yarn new:tool`, `yarn new:adr`, `yarn release`), and multi-step
+  (`pnpm verify`, which CI runs verbatim), scaffolding is a script
+  (`pnpm new:tool`, `pnpm new:adr`, `pnpm release`), and multi-step
   procedures are skills (`AGENTS.md` → "Procedures (skills)").
 
 ## What's next

@@ -4,7 +4,7 @@
 //   - Cursor: afterFileEdit (.cursor/hooks.json); stdin carries `file_path`.
 //
 // Formats the file an agent just wrote with the repo's Prettier config, so
-// `yarn lint` never fails on formatting and diffs stay free of style noise.
+// `pnpm lint` never fails on formatting and diffs stay free of style noise.
 // Only TS/JS the repo lints; never blocks the agent (always exits 0; problems
 // go to stderr).
 

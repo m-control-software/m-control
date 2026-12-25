@@ -30,12 +30,12 @@ only when they agree.
 ## 3. Cut it
 
 ```bash
-yarn release --version=X.Y.Z --dry-run
-yarn release --version=X.Y.Z
+pnpm release --version=X.Y.Z --dry-run
+pnpm release --version=X.Y.Z
 ```
 
 It moves `[Unreleased]` (a `### Planned` list stays unreleased), bumps
-`package.json` in the root and every workspace, runs `yarn verify`, commits
+`package.json` in the root and every workspace, runs `pnpm verify`, commits
 `chore: release vX.Y.Z` and creates an annotated tag. It does **not** push.
 Never pass `--skip-verify`: it exists for the script's own tests.
 

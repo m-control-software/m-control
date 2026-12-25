@@ -111,7 +111,7 @@ test/              test_model.py (compiler vs UI-written evidence) · test_ring.
 ## Tests
 
 ```bash
-yarn test                                                         # includes tools/**/test
+pnpm test                                                         # includes tools/**/test
 python -m unittest discover -s tools/artifacts/logi-options/test -p "test_*.py" -v
 ```
 

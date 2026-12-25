@@ -73,7 +73,7 @@ If starting with team >3 people or enterprise customers from day 1, might choose
 ## 2026-02-27: CLI Distribution — Monorepo Package Not Resolvable Outside Repo
 
 **Context:**
-`mctl` depends on `@m-control/core` as a Yarn workspace package. Yarn symlinks it inside the repo's `node_modules/`, but once `mctl.js` is copied to `~/.m-control/` the symlink is gone and Node.js throws `Cannot find module '@m-control/core'`.
+`mctl` depends on `@m-control/core` as a workspace package. It is a symlink inside the repo's `node_modules/`, but once `mctl.js` is copied to `~/.m-control/` the symlink is gone and Node.js throws `Cannot find module '@m-control/core'`.
 
 **What happened:**
 Tried a simple `Copy-Item dist/ → ~/.m-control/dist/` install approach. It failed at runtime because `@m-control/core` wasn't available on the target path. Introduced ncc bundling to inline all dependencies into a single file before copying.
@@ -113,7 +113,7 @@ An audit found the prose and the repo disagreeing: two of five tools broke the
 `requiredConfig`; nothing checked the "PowerShell 5.1" rule; test files were
 never type-checked; the smoke test would overwrite a developer's real config;
 `ANTI-PATTERNS.md` forbade a shebang that `apps/mctl/src/index.ts` has;
-`package-lock.json` sat next to `yarn.lock`. Each rule was written down, often
+`package-lock.json` sat next to the real lockfile. Each rule was written down, often
 several times; none was checked.
 
 **Lesson:**
@@ -122,12 +122,12 @@ followed most of the time; a test is followed every time, and it names the
 violation. And every restatement of a rule is a second copy that drifts.
 Hence the order of preference: make it impossible (a scaffolder, a template
 that reads its own manifest) → make it fail CI (conformance, parity, docs and
-lint checks in `yarn verify`) → write it once in `AGENTS.md` and link to it.
+lint checks in `pnpm verify`) → write it once in `AGENTS.md` and link to it.
 Skills are for judgment and approval gates, and hand the mechanics to
 scripts.
 
 **Impact:**
-`yarn verify` (= CI), `yarn new:tool` / `new:adr` / `release`, a shared test
+`pnpm verify` (= CI), `pnpm new:tool` / `new:adr` / `release`, a shared test
 harness, repo-wide conformance and docs tests, linting for every language in
 the repo, five skills. Removed: `.claude/rules/`, `ANTI-PATTERNS.md`,
 `DOCS-STRUCTURE.md`, the prompt library.

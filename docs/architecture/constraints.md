@@ -121,7 +121,7 @@ Established by stream-deck and logi-options (ADR-0010, ADR-0011):
 
 ## 8. Testing
 
-- Vitest, from the repo root (`yarn test`). Core is tested from TypeScript
+- Vitest, from the repo root (`pnpm test`). Core is tested from TypeScript
   sources; tools are tested by spawning them as processes.
 - Critical paths need tests: manifest validation, config loading and
   extraction, tools-root resolution, the runner's protocol handling and
@@ -136,7 +136,7 @@ Established by stream-deck and logi-options (ADR-0010, ADR-0011):
 ## Enforcement
 
 What is actually enforced, so nobody relies on a check that doesn't exist. All
-of it runs in `yarn verify`, which CI runs verbatim.
+of it runs in `pnpm verify`, which CI runs verbatim.
 
 | Where | What |
 |-------|------|

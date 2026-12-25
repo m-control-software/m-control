@@ -8,7 +8,7 @@
       "program": "${workspaceFolder}/apps/mctl/dist/index.js",
       "args": ["${input:mctlArgs}"],
       "cwd": "${workspaceFolder}",
-      "preLaunchTask": "yarn: build",
+      "preLaunchTask": "pnpm: build",
       "sourceMaps": true,
       "outFiles": ["${workspaceFolder}/{apps,packages}/*/dist/**/*.js"],
       "console": "integratedTerminal"
