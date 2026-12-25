@@ -657,7 +657,7 @@ Done when: its `CLAUDE.md` and README reflect the buckets for providers.
 #### Specs, tests and gates
 
 ### B-013 · Set up OpenSpec with baseline specs
-`todo` · M · deps: B-007
+`doing` · M · deps: B-007
 `openspec init --scope project`: the default installs its skills for *every*
 project on the machine, which would leak into client work. Turn telemetry
 off. Take the project context from `AGENTS.md`. Write baseline specs for
