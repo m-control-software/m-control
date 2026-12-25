@@ -253,4 +253,4 @@ MVP          Beta         Launch       Scale        Platform
 **This vision is a living document.** It will evolve as we learn from users, market, and execution.
 
 **Last updated:** 2026-09-24 (MVP scope status only; the vision itself is unchanged from 2025-02-18)  
-**Next review:** when ADR-0009 (personal + work control center) is decided
+**Next review:** B-009 (ADR-0009 is Accepted since 2026-12-24)
