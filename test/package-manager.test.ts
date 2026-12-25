@@ -109,12 +109,23 @@ describe('pnpm', () => {
   // `include` and `configDependencies`. A setting that is needed is added here.
   it('has no other setting, and no hook that could change one', () => {
     const known =
-      /^(packages:|engineStrict: true|verifyDepsBeforeRun: false|minimumReleaseAge: 10080|minimumReleaseAgeExclude:|allowBuilds:)$/;
+      /^(packages:|engineStrict: true|verifyDepsBeforeRun: false|minimumReleaseAge: 10080|minimumReleaseAgeExclude:|allowBuilds:|overrides:)$/;
     const topLevel = settings.split('\n').filter((line) => /^\S/.test(line));
     expect(topLevel.filter((line) => !known.test(line))).toEqual([]);
     expect(
       fs.readdirSync(REPO_ROOT).filter((name) => /pnpmfile/i.test(name))
     ).toEqual([]);
+  });
+
+  // An override replaces what a package asked for, so each one needs a reason in
+  // pnpm-workspace.yaml and a line here. pnpm reads them from no other file.
+  it('overrides only the tar of skills', () => {
+    const overrides = settings.split(/^overrides:\n/m)[1] ?? '';
+    const entries = overrides
+      .split(/^(?=\S)/m)[0]
+      .split('\n')
+      .filter((line) => line.trim() !== '');
+    expect(entries).toEqual(["  'skills>tar': '^8.0.2'"]);
   });
 
   // pnpm would bring the lockfile up to date before verify.mjs starts, and its
