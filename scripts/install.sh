@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# m-control installation script for Linux/macOS.
-# Mirrors scripts/install.ps1:
-#   1. Build the monorepo
-#   2. Copy the single-file ncc bundle to ~/.m-control/mctl.js
-#   3. Create `mctl` and `mm` wrappers in ~/.local/bin
-#   4. Initialize ~/.m-control/config.json with this repo's tools/ registered
+# m-control installation script for Linux/macOS: the first install and every
+# update. Mirrors scripts/install.ps1:
+#   1. Check Node, pnpm and the checkout, before anything is changed
+#   2. Install the dependencies and build
+#   3. Install the build as a version of its own (scripts/install.mjs)
 #
 # Usage: ./scripts/install.sh   (from anywhere; resolves the repo from itself)
 
@@ -12,7 +11,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-INSTALL_PATH="${M_CONTROL_INSTALL_PATH:-$HOME/.m-control}"
 BIN_DIR="${M_CONTROL_BIN_DIR:-$HOME/.local/bin}"
 
 echo "=== m-control Installer ==="
@@ -22,6 +20,7 @@ echo ""
 command -v node >/dev/null 2>&1 || { echo "FAIL Node.js not found. Install Node.js $(cat "$REPO_ROOT/.nvmrc") or newer first."; exit 1; }
 node "$SCRIPT_DIR/check-node.mjs"
 node "$SCRIPT_DIR/check-pnpm.mjs"
+node "$SCRIPT_DIR/install.mjs" --check
 
 echo ""
 echo "Installing dependencies..."
@@ -33,26 +32,9 @@ echo "Building project..."
 (cd "$REPO_ROOT" && pnpm build)
 echo "OK Build successful"
 
-MCTL_BUNDLE="$REPO_ROOT/apps/mctl/dist/bundle/index.js"
-[ -f "$MCTL_BUNDLE" ] || { echo "FAIL Bundle not found: $MCTL_BUNDLE"; exit 1; }
-
 echo ""
-echo "Installing to: $INSTALL_PATH"
-mkdir -p "$INSTALL_PATH"
-cp "$MCTL_BUNDLE" "$INSTALL_PATH/mctl.js"
-# Earlier installers copied an unused config template here; drop the leftover.
-rm -f "$INSTALL_PATH/config.template.json"
-echo "OK Files copied"
-
-mkdir -p "$BIN_DIR"
-for cmd in mctl mm; do
-  cat > "$BIN_DIR/$cmd" <<WRAPPER
-#!/usr/bin/env bash
-exec node "$INSTALL_PATH/mctl.js" "\$@"
-WRAPPER
-  chmod +x "$BIN_DIR/$cmd"
-done
-echo "OK Command wrappers created: $BIN_DIR/mctl, $BIN_DIR/mm"
+echo "Installing to: $HOME/.m-control"
+node "$SCRIPT_DIR/install.mjs"
 
 case ":$PATH:" in
   *":$BIN_DIR:"*) echo "OK $BIN_DIR already in PATH" ;;
@@ -63,27 +45,10 @@ case ":$PATH:" in
 esac
 
 echo ""
-echo "Initializing configuration..."
-CONFIG_PATH="$INSTALL_PATH/config.json"
-REPO_TOOLS_ROOT="$REPO_ROOT/tools"
-
-if [ ! -f "$CONFIG_PATH" ]; then
-  # Run init via the bundle INSIDE the repo — it detects the checkout and
-  # pre-fills paths.toolsRoots with the repo tools/ directory.
-  node "$MCTL_BUNDLE" init
-  echo "OK Config initialized at: $CONFIG_PATH"
-else
-  echo "OK Config already exists"
-  # Ensure the installed mctl can find this repo's tools: a globally
-  # installed bundle has no repo-relative fallback, it relies on
-  # paths.toolsRoots in the config.
-  node "$REPO_ROOT/scripts/register-tools-root.mjs" "$CONFIG_PATH" "$REPO_TOOLS_ROOT"
-fi
-
-echo ""
 echo "=== Installation Complete! ==="
 echo ""
 echo "Next steps:"
-echo "  1. Run 'mctl doctor' - it lists every tool's missing required config"
-echo "  2. Add those keys under \"tools\" in: $CONFIG_PATH (each tool's README lists its keys)"
+echo "  1. Run 'mctl doctor' - it shows the version, and every tool's missing required config"
+echo "  2. Add those keys under \"tools\" in: $HOME/.m-control/config.json (each tool's README lists its keys)"
+echo "If this version does not work for you: 'mctl rollback' goes back to the one before it."
 echo ""

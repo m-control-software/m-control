@@ -1,4 +1,4 @@
-# m-control Installation Script for Windows
+# m-control Installation Script for Windows: the first install and every update.
 # Can be run from anywhere:
 #   .\scripts\install.ps1          (from repo root)
 #   pwsh ".\install.ps1"           (from scripts\ dir)
@@ -7,7 +7,8 @@
 # rule exists for tools, whose stdout is reserved for NDJSON events.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '')]
 param(
-    [string]$InstallPath = "$env:USERPROFILE\.m-control"
+    # Leaves the user's PATH alone. For the test of this script.
+    [switch]$SkipPath
 )
 
 # $PSScriptRoot = directory of this script (scripts\)
@@ -29,6 +30,12 @@ if ($LASTEXITCODE -ne 0) { exit 1 }
 node (Join-Path $PSScriptRoot "check-pnpm.mjs")
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
+# Can this checkout be installed? Asked now, before the build takes its time.
+node (Join-Path $PSScriptRoot "install.mjs") --check
+if ($LASTEXITCODE -ne 0) { exit 1 }
+
+$InstallPath = "$env:USERPROFILE\.m-control"
+
 Push-Location $RepoRoot
 
 try {
@@ -44,35 +51,17 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "pnpm build failed" }
     Write-Host "OK Build successful" -ForegroundColor Green
 
-    $mctlBundle = Join-Path $RepoRoot "apps\mctl\dist\bundle\index.js"
-
-    if (-not (Test-Path $mctlBundle)) {
-        throw "Bundle not found: $mctlBundle"
-    }
-
     Write-Host ""
     Write-Host "Installing to: $InstallPath" -ForegroundColor Yellow
-    if (-not (Test-Path $InstallPath)) {
-        New-Item -ItemType Directory -Path $InstallPath -Force | Out-Null
-    }
-
-    # Copy the single-file bundle. Earlier installers also copied an unused
-    # config template here; drop the leftover.
-    Copy-Item -Path $mctlBundle -Destination "$InstallPath\mctl.js" -Force
-    Remove-Item -Path "$InstallPath\config.template.json" -Force -ErrorAction SilentlyContinue
-    Write-Host "OK Files copied" -ForegroundColor Green
-
-    # Wrappers point to mctl.js (ncc bundle — no node_modules required)
-    $mctlWrapper = "@echo off`r`nnode `"%USERPROFILE%\.m-control\mctl.js`" %*"
-    $mmWrapper   = "@echo off`r`nnode `"%USERPROFILE%\.m-control\mctl.js`" %*"
-    Set-Content -Path "$InstallPath\mctl.cmd" -Value $mctlWrapper -Force
-    Set-Content -Path "$InstallPath\mm.cmd"   -Value $mmWrapper   -Force
-    Write-Host "OK Command wrappers created (mctl.cmd, mm.cmd)" -ForegroundColor Green
+    node (Join-Path $PSScriptRoot "install.mjs")
+    if ($LASTEXITCODE -ne 0) { throw "The installation did not finish, see the message above" }
 
     Write-Host ""
     Write-Host "Adding to PATH..." -ForegroundColor Yellow
     $currentPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-    if ($currentPath -notlike "*$InstallPath*") {
+    if ($SkipPath) {
+        Write-Host "OK PATH left as it is (-SkipPath)" -ForegroundColor Green
+    } elseif ($currentPath -notlike "*$InstallPath*") {
         [Environment]::SetEnvironmentVariable("PATH", "$currentPath;$InstallPath", "User")
         Write-Host "OK Added to PATH" -ForegroundColor Green
         Write-Host "IMPORTANT: Restart your terminal for PATH changes to take effect!" -ForegroundColor Yellow
@@ -81,36 +70,13 @@ try {
     }
 
     Write-Host ""
-    Write-Host "Initializing configuration..." -ForegroundColor Yellow
-    $configPath = "$env:USERPROFILE\.m-control\config.json"
-    $repoToolsRoot = Join-Path $RepoRoot "tools"
-
-    if (-not (Test-Path $configPath)) {
-        # Run init via the bundle INSIDE the repo — it detects the checkout
-        # and pre-fills paths.toolsRoots with the repo tools\ directory.
-        node $mctlBundle init
-        if ($LASTEXITCODE -ne 0) { throw "mctl init failed" }
-        Write-Host "OK Config initialized at: $configPath" -ForegroundColor Green
-        Write-Host "Tool settings go under 'tools' in:" -ForegroundColor Cyan
-        Write-Host "  $configPath" -ForegroundColor White
-    } else {
-        Write-Host "OK Config already exists" -ForegroundColor Green
-
-        # Ensure the installed mctl can find this repo's tools: a globally
-        # installed bundle has no repo-relative fallback, it relies on
-        # paths.toolsRoots in the config.
-        $registerScript = Join-Path $RepoRoot "scripts\register-tools-root.mjs"
-        node $registerScript $configPath $repoToolsRoot
-        if ($LASTEXITCODE -ne 0) { throw "Tools root not registered, see the message above" }
-    }
-
-    Write-Host ""
     Write-Host "=== Installation Complete! ===" -ForegroundColor Green
     Write-Host ""
     Write-Host "Next steps:" -ForegroundColor Cyan
     Write-Host "  1. Restart your terminal"
-    Write-Host "  2. Run 'mctl doctor' - it lists every tool's missing required config"
-    Write-Host "  3. Add those keys under 'tools' in: $configPath (each tool's README lists its keys)"
+    Write-Host "  2. Run 'mctl doctor' - it shows the version, and every tool's missing required config"
+    Write-Host "  3. Add those keys under 'tools' in: $InstallPath\config.json (each tool's README lists its keys)"
+    Write-Host "If this version does not work for you: 'mctl rollback' goes back to the one before it."
     Write-Host ""
 
 } catch {

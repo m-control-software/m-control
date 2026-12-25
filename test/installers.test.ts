@@ -58,9 +58,9 @@ describe('check-node', () => {
 
 /**
  * The installer of this platform, run for real in a copy with a HOME of its own
- * and a stand-in for pnpm. It gets as far as the first failure and no further:
- * the stand-in builds nothing, so there is never a bundle to install, and the
- * user's PATH, which install.ps1 changes after that, stays as it is.
+ * and a stand-in for pnpm. install.ps1 gets -SkipPath, because the user's PATH is
+ * in the registry and not in that HOME. What scripts/install.mjs does is tested in
+ * install.test.ts.
  */
 describe('the installer', () => {
   const WINDOWS = process.platform === 'win32';
@@ -83,8 +83,27 @@ describe('the installer', () => {
     fs.writeFileSync(path.join(repo, '.nvmrc'), `${running}\n`);
     fs.writeFileSync(
       path.join(repo, 'package.json'),
-      JSON.stringify({ packageManager: `pnpm@${PINNED}` })
+      JSON.stringify({
+        name: 'm-control',
+        version: '1.2.3',
+        packageManager: `pnpm@${PINNED}`,
+      })
     );
+    fs.writeFileSync(path.join(repo, '.gitignore'), 'dist/\n');
+    const identity = [
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@localhost',
+    ];
+    for (const args of [
+      ['init', '-q'],
+      ['add', '-A'],
+      [...identity, 'commit', '-qm', 'one'],
+    ]) {
+      const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+      expect(r.status, r.stderr).toBe(0);
+    }
   });
 
   afterEach(() => {
@@ -143,9 +162,7 @@ describe('the installer', () => {
     );
   }
 
-  /** Runs it, and checks that it failed and left everything as it was. */
-  function expectStop(): string {
-    const before = snapshot(repo);
+  function runInstaller() {
     const searched = [bin, path.dirname(process.execPath), process.env.PATH];
     const PATH = searched.join(path.delimiter);
     // Windows PowerShell 5.1, which is what a double click or `powershell` runs.
@@ -155,9 +172,9 @@ describe('the installer', () => {
           '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File'.split(' '),
         ]
       : ['bash', []];
-    const script = WINDOWS ? 'install.ps1' : 'install.sh';
-    // M_CONTROL_INSTALL_PATH and M_CONTROL_BIN_DIR would move the installation
-    // out of this HOME, and the modules of PowerShell 7 break 5.1.
+    const script = WINDOWS ? ['install.ps1', '-SkipPath'] : ['install.sh'];
+    // M_CONTROL_BIN_DIR would put the commands outside of this HOME, and the
+    // modules of PowerShell 7 break 5.1.
     const inherited = Object.fromEntries(
       Object.entries(process.env).filter(
         ([key]) => !/^(PATH|PSModulePath|M_CONTROL_.*)$/i.test(key)
@@ -165,7 +182,7 @@ describe('the installer', () => {
     );
     const r = spawnSync(
       command,
-      [...args, path.join(repo, 'scripts', script)],
+      [...args, path.join(repo, 'scripts', script[0]), ...script.slice(1)],
       {
         cwd: repo,
         encoding: 'utf8',
@@ -180,9 +197,15 @@ describe('the installer', () => {
         },
       }
     );
-    const output = r.stdout + r.stderr;
-    expect(r.status, output).not.toBe(0);
-    expect(r.status, output).not.toBeNull();
+    return { status: r.status, output: r.stdout + r.stderr };
+  }
+
+  /** Runs it, and checks that it failed and left everything as it was. */
+  function expectStop(): string {
+    const before = snapshot(repo);
+    const { status, output } = runInstaller();
+    expect(status, output).not.toBe(0);
+    expect(status, output).not.toBeNull();
     expect(output).not.toContain('Complete');
     // PowerShell itself may leave an AppData.
     expect(fs.readdirSync(home).filter((name) => name !== 'AppData')).toEqual(
@@ -191,6 +214,62 @@ describe('the installer', () => {
     expect(snapshot(repo)).toEqual(before);
     return output;
   }
+
+  /** What `pnpm build` would leave: a stand-in for mctl. */
+  function build() {
+    const bundle = path.join(repo, 'apps', 'mctl', 'dist', 'bundle');
+    fs.mkdirSync(bundle, { recursive: true });
+    fs.writeFileSync(
+      path.join(bundle, 'index.js'),
+      `const fs = require('fs'), path = require('path');
+       const file = path.resolve(__dirname, '../../../../install.json');
+       if (process.argv[2] === '--version')
+         console.log('mctl ' + JSON.parse(fs.readFileSync(file)).version);
+       else fs.writeFileSync(path.resolve(file, '../../../config.json'), '{}');`
+    );
+  }
+
+  it('installs the build, and says how to go on', () => {
+    standIn(PINNED, 'nothing');
+    build();
+    const { status, output } = runInstaller();
+    expect(status, output).toBe(0);
+    expect(calls()).toEqual([
+      '--version',
+      'install --frozen-lockfile',
+      'build',
+    ]);
+    expect(output).toMatch(/OK Switched to 1\.2\.3-[0-9a-f]{7}/);
+    expect(output).toContain('Installation Complete!');
+    expect(output).toContain('mctl rollback');
+    const installed = path.join(home, '.m-control');
+    const { current } = JSON.parse(
+      fs.readFileSync(path.join(installed, 'app', 'current.json'), 'utf-8')
+    );
+    const command = WINDOWS
+      ? spawnSync('cmd.exe', ['/d', '/c', 'mctl', '--version'], {
+          cwd: installed,
+          encoding: 'utf8',
+          env: { ...process.env, USERPROFILE: home },
+        })
+      : spawnSync(path.join(home, '.local', 'bin', 'mctl'), ['--version'], {
+          encoding: 'utf8',
+        });
+    expect(command.stdout, command.stderr).toBe(`mctl ${current}\n`);
+  }, 60_000);
+
+  it('stops when there is no build to install', () => {
+    standIn(PINNED, 'nothing');
+    expect(expectStop()).toContain('There is no build');
+  }, 60_000);
+
+  it('changes nothing when the checkout has uncommitted changes', () => {
+    standIn(PINNED, 'install');
+    fs.mkdirSync(path.join(repo, 'tools'));
+    fs.writeFileSync(path.join(repo, 'tools', 'draft.js'), '');
+    expect(expectStop()).toContain('tools/draft.js');
+    expect(calls()).toEqual(['--version']);
+  }, 60_000);
 
   it('changes nothing when Node is too old', () => {
     standIn(PINNED, 'install');
