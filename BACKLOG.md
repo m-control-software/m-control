@@ -696,7 +696,7 @@ Done when: ADR-0010 is Accepted, partly Superseded, or Rejected, with reasons.
 The owner accepted it on 2026-12-25. Merged on 2026-12-25 as 7234546 (#27).
 
 ### B-012 · Slim AGENTS.md and add nested agent guides
-`todo` · M · deps: B-008
+`doing` · M · deps: B-008
 Keep the root guide to what every session needs. Move package-specific rules
 into `packages/core/AGENTS.md`, `apps/mctl/AGENTS.md` and, later, one per new
 package. Update `docs/architecture/OVERVIEW.md` with the target state, linking
