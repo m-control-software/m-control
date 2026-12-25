@@ -25,7 +25,7 @@ day (ADR-0015). It is a personal tool, not a product (`docs/VISION.md`).
 | `templates/node-tool`, `templates/python-tool` | What `pnpm new:tool` copies. Changing one changes every future tool. |
 | `test-support/` | Shared Vitest helpers for tool tests (`runTool`, `expectProtocol`), imported as `@m-control/test-support` — a Vitest/tsconfig alias, not a package. |
 | `test/` | Repo-wide tests: every tool's conformance, the scaffolder, docs. |
-| `scripts/` | `verify.mjs` (= CI), `smoke.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`, installers. |
+| `scripts/` | `verify.mjs` (= CI), `boundaries.mjs` + `boundary-rules.mjs`, `smoke.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`, installers. |
 | `docs/` | ADRs, architecture, project context. Index: `docs/README.md`. |
 | `.claude/` | Skills (procedures, see below), the verifier agent and hook scripts, shared with Cursor via `.cursor/hooks.json`. |
 
@@ -49,6 +49,7 @@ pnpm verify --from=test     # resume after fixing a failed step (--only=<step> r
 pnpm build                  # core first, then mctl (mctl compiles against core/dist)
 pnpm typecheck              # workspaces + all tests; needs core built first
 pnpm lint                   # ESLint + Prettier on all TS/JS
+pnpm boundaries             # who may import whom; the rules: scripts/boundary-rules.mjs
 pnpm format                 # fix formatting
 pnpm test                   # Vitest: packages/*/test, tools/**/test, test/
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
@@ -81,8 +82,10 @@ to install on an older one.
 CI runs `scripts/verify.mjs` and nothing else, so `pnpm verify` passing locally
 is the bar before pushing. Its steps: install `--frozen-lockfile`, build core,
 typecheck (workspaces, plus every test file via the root `tsconfig.json`),
-lint (ESLint + Prettier on all TS/JS including tools and scripts), lint-python
-(ruff, `ruff.toml`), lint-powershell (PSScriptAnalyzer checks every `.ps1`
+lint (ESLint + Prettier on all TS/JS including tools and scripts), boundaries
+(dependency-cruiser checks every import against the table in `docs/ROADMAP.md`
+§3; a new folder under `packages/` or `apps/` fails until it has a rule),
+lint-python (ruff, `ruff.toml`), lint-powershell (PSScriptAnalyzer checks every `.ps1`
 against Windows PowerShell 5.1), test, build, then `scripts/smoke.mjs`. The
 Python and PowerShell linters are pinned in `linters.json` and installed by
 `pnpm setup:linters`; locally a missing one is skipped with a warning, in CI
@@ -245,8 +248,8 @@ user asks.
 - `apps/mctl`: tool events are rendered only through an `EventSink`
   (`createEventSink`). Command output of mctl itself (`list`, `doctor`, `init`,
   usage errors) is plain console output — that is the CLI's UI.
-- Import core only as `@m-control/core`, never `packages/core/src/…`. A new
-  public export goes through `packages/core/src/index.ts`.
+- Who may import whom: `pnpm boundaries`. A new public export of core goes
+  through `packages/core/src/index.ts`.
 - No hardcoded paths: `path.join`/`path.resolve`, config, or env. Must work on
   Windows (primary) and Linux.
 - A breaking change to `ToolManifest` or `MControlConfig` needs a new

@@ -20,8 +20,15 @@ rule in an ADR. `AGENTS.md` carries the condensed version for day-to-day work.
   an `EventSink` (`createEventSink`). Its own command output (`list`, `doctor`,
   `init`, usage errors) is plain console output — that is the CLI's UI, not
   logging.
-- **Import core by package name.** `@m-control/core`, never
-  `packages/core/src/…`.
+- **Imports follow the table** "Dependency rules" in
+  [ROADMAP §3](../ROADMAP.md#3-target-architecture). `pnpm boundaries` enforces it,
+  type-only imports included, and the four rules below. Tests may also import
+  `test-support`, development packages and Node built-ins.
+  - A package is imported by its name: `@m-control/core`, never
+    `packages/core/src/…`.
+  - A package is declared in the `package.json` of the code that uses it.
+  - No import cycles, and no import that leads to no file.
+  - A new folder under `packages/` or `apps/` needs a rule.
 - **Tools are processes, not modules.** A tool depends only on Tool Protocol v1
   (`execution-model.md`) — never on core internals, never on another tool.
   Crashes stay in the tool's process.
@@ -142,6 +149,7 @@ of it runs in `pnpm verify`, which CI runs verbatim.
 |-------|------|
 | TypeScript | `strict` for `packages/`, `apps/`, and (root `tsconfig.json`) every test file and `test-support/` |
 | ESLint + Prettier | All TS/JS: workspaces, tests, scripts, hooks, tool and template JS. `no-explicit-any` warns; `no-console` is **off** (see §1) |
+| `pnpm boundaries` (dependency-cruiser) | All TS/JS: the import rules of §1; the rules are in `scripts/boundary-rules.mjs`. It cannot see a path put together at run time, `createRequire(…)('x')`, `importScripts()`, a script started as a process, or what Python and PowerShell tools import; review covers those |
 | ruff | All Python: py310 target, pyflakes, pycodestyle, bugbear, pyupgrade |
 | PSScriptAnalyzer | All `.ps1`: syntax, commands and types checked against Windows PowerShell 5.1; no `Write-Host` in tools |
 | Discovery + schema | Manifest shape, runtime, kebab-case id, config-key shape, `timeoutMs`, `tags`; `manifest.v1.schema.json` must agree (`test/manifest-schema.test.ts`) |
@@ -158,4 +166,4 @@ the code. A rule that the codebase can't or won't follow is worse than no
 rule: agents will either obey it and break things, or learn to ignore the
 whole document.
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-25
