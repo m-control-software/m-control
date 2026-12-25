@@ -123,7 +123,16 @@ holds that item back.
      - Claude Code edits a badly formatted `.ts` file in the checkout: it ends up formatted, and
        the session starts without a hook error.
   8. **Compare:** the same prompt in COMPARE mode. Only what pnpm and later items changed on
-     purpose may differ.
+     purpose may differ. Changed on purpose by B-038: `missingPlugins` and `missingBin` are new in
+     the stream-deck result, with one warning for each plugin or command that is really missing.
+     `buildHash` and `pageHashes` are the same as before.
+  9. **B-038:** `mctl run stream-deck check=true --json`. `missingPlugins` is `[]`, or names only
+     plugins that the Stream Deck app does not have either; `null` is a failure. `missingBin` is
+     `[]`, or names only commands that `where.exe <name>` does not find. Then add
+     `"com.example.not-installed"` to `requires.plugins` of one pack and run it again: one more
+     warning names it and that pack, and the hashes are the same. Undo the edit.
+     **B-037:** `mctl run agent-status` with the real tokens. The Cursor and GitHub sources report
+     as before. Any computer with the tokens will do for this one.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
 ---
@@ -415,7 +424,7 @@ Done when: each point about code or a script is done with a test, and the texts 
 Merged on 2026-12-25 as 8a073f5 (#28).
 
 ### B-038 · Let `stream-deck` check what its specs require
-`doing` · S · deps: none
+`done` · S · deps: none
 A spec can say `requires: { bin, plugins }`, and `spec-format.md` calls that "what the machine
 needs". `lib/Spec.ps1` merges it, but nothing reads it: a missing plugin gives a dead key without
 a warning, on a new machine above all. Warn in `check=true` and on install, by pack and by name; do
@@ -426,6 +435,7 @@ Two repairs in the same files, found by B-037:
 - A malformed `ToolRequest` may be quoted, config included, in the error (`lib/Protocol.ps1`).
 Done when: a missing plugin is a warning; each point has a test, on both systems where the code
 allows it; the real check on the work machine is a line in O-12.
+The real check is open until O-12. Merged on 2026-12-25 as dd75c4f (#29).
 
 ### B-039 · Tell the truth about failures: `agent-status`, `doctor` and broken requests
 `todo` · M · deps: B-037, B-038
@@ -448,7 +458,10 @@ Elsewhere:
   these checks were skipped instead.
 - A null character in a `runtimes` entry ends `mctl doctor` in a stack trace that shows the value.
 - `logi-options`: `packDirs` of the wrong type is printed as text, as in `stream-deck` (B-038).
-- `yt-download` and `chrome-bridge` name only the user's config in "Fix it in".
+- `yt-download`, `chrome-bridge` and `stream-deck` name only the user's config in "Fix it in".
+- `stream-deck`, left by B-038: no test covers a pack that adds a plugin key to another pack's page
+  and forgets `requires`. In `lib/Requirements.ps1`, a command called `keys` in `requires.bin` hides
+  the property `Keys` of the dictionary: use `GetEnumerator()`.
 - `AGENTS.md`, "Commands": "No other script does it first" means the pnpm scripts. Both installers and
   the session hook install as well.
 Done when: each point about code has a test, and the texts are corrected.
