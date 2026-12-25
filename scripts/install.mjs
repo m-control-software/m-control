@@ -18,8 +18,10 @@
 // The order is what makes it safe to interrupt. A version is copied in full and
 // tried before current.json names it, install.json is its last file, and no file
 // of an installed version is ever changed. Running it again finishes the job.
+// One install runs at a time, and no rollback meanwhile: see takeLock().
 
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   copyFileSync,
@@ -175,7 +177,28 @@ function versionFiles() {
 
 const isComplete = (dir) => existsSync(join(dir, 'install.json'));
 
-/** True when every file is there and holds what it should. */
+const sha256 = (file) =>
+  createHash('sha256').update(readFileSync(file)).digest('hex');
+
+/**
+ * True when every file is as it was installed. install.json has their hashes, so
+ * this also works for a version of another commit.
+ */
+function isWhole(dir) {
+  try {
+    const { files } = JSON.parse(
+      readFileSync(join(dir, 'install.json'), 'utf-8')
+    );
+    return Object.entries(files).every(
+      ([file, hash]) => sha256(join(dir, file)) === hash
+    );
+  } catch {
+    // A file is missing, or install.json is damaged itself.
+    return false;
+  }
+}
+
+/** True when every file is there and holds what this checkout has. */
 function isIntact(dir, files) {
   return [...files].every(([file, from]) => {
     const installed = join(dir, file);
@@ -206,24 +229,33 @@ function copyVersion(name, files) {
 
   const dir = join(app, version);
   rmSync(dir, { recursive: true, force: true }); // left by an interrupted install
-  for (const [file, from] of files) {
-    mkdirSync(dirname(join(dir, file)), { recursive: true });
-    copyFileSync(from, join(dir, file));
-  }
   try {
+    const hashes = {};
+    for (const [file, from] of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      copyFileSync(from, join(dir, file));
+      hashes[file.replaceAll('\\', '/')] = sha256(from);
+    }
     checkUnchanged(name);
+    const info = {
+      formatVersion: 1,
+      version,
+      installedAt: new Date().toISOString(),
+      files: hashes,
+    };
+    writeFileSync(join(dir, 'install.json'), JSON.stringify(info, null, 2), {
+      flush: true,
+    });
   } catch (err) {
+    // On a full disk, the next try needs the space.
     rmSync(dir, { recursive: true, force: true });
-    throw err;
+    if (err instanceof InstallError) throw err;
+    throw new InstallError(
+      `Cannot copy version ${version} (${err.message}).\n` +
+        'What was installed before stays as it was. Run the installer again.',
+      { cause: err }
+    );
   }
-  const info = {
-    formatVersion: 1,
-    version,
-    installedAt: new Date().toISOString(),
-  };
-  writeFileSync(join(dir, 'install.json'), JSON.stringify(info, null, 2), {
-    flush: true,
-  });
   ok(`Copied version ${version} to ${dir}`);
   return version;
 }
@@ -258,11 +290,23 @@ function currentPointer() {
   }
 }
 
-/** The version that a rollback should lead to: the last one that is whole. */
+/**
+ * The version that a rollback should lead to: the last one that is whole. When there
+ * is none, there is no previous version: a rollback that says so is better than one
+ * that switches to a version which does not work.
+ */
 function previousOf(version, { current, previous }) {
-  return [current, previous].find(
-    (v) => typeof v === 'string' && v !== version && isComplete(join(app, v))
-  );
+  for (const candidate of [current, previous]) {
+    if (typeof candidate !== 'string' || candidate === version) continue;
+    const dir = join(app, candidate);
+    if (isWhole(dir)) return candidate;
+    if (existsSync(dir)) {
+      console.log(
+        `WARN ${candidate} is damaged, so 'mctl rollback' will not go back to it`
+      );
+    }
+  }
+  return undefined;
 }
 
 /** Writes a file only when it differs: cmd.exe reads a .cmd while it runs it. */
@@ -299,8 +343,8 @@ function installLaunchers({ launch, mctl }) {
 }
 
 /**
- * Makes the version current. When mctl does not work with it, everything that
- * was there before comes back.
+ * Makes the version current, and returns the one that was. When mctl does not work
+ * with it, everything that was there before comes back.
  */
 function switchTo(version, launchers) {
   const before = currentPointer();
@@ -323,11 +367,13 @@ function switchTo(version, launchers) {
     }
     throw err;
   }
-  ok(
-    before.current === version
-      ? `Version ${version} was the current one already`
-      : `Switched to ${version}` + (previous ? ` (before: ${previous})` : '')
-  );
+  if (before.current === version) {
+    ok(`Version ${version} was the current one already`);
+  } else {
+    const from = before.current ? ` (before: ${before.current})` : '';
+    ok(`Switched to ${version}${from}`);
+  }
+  return before.current;
 }
 
 function updateConfig() {
@@ -350,21 +396,22 @@ function updateConfig() {
   for (const key of findCheckoutSettings(configPath)) {
     console.log(
       `WARN ${key} in the config holds a path in a checkout of m-control, so it changes with the branch.\n` +
-        `     Take out what the tool brings itself (its own specs), and keep your files outside of the checkout.`
+        `     Take out what m-control brings itself (its tools and their specs), and keep your files outside of the checkout.`
     );
   }
 }
 
 /**
- * Deletes every version but the current and the previous one. A folder is
+ * Deletes every version but the current one, the previous one and `last`: the one
+ * that was current until now, whose tools can still be running. A folder is
  * renamed first: that fails as a whole while it is in use, so no version is ever
  * half deleted under its own name.
  */
-function removeOldVersions() {
+function removeOldVersions(last) {
   const { current, previous } = launcher.readPointer(app);
   for (const entry of readdirSync(app, { withFileTypes: true })) {
     const { name } = entry;
-    if (name === current || name === previous) continue;
+    if ([current, previous, last].includes(name)) continue;
     const path = join(app, name);
     try {
       if (entry.isDirectory()) {
@@ -386,7 +433,8 @@ function removeOldVersions() {
   }
 }
 
-function install() {
+async function install() {
+  if (!(await launcher.takeLock(app))) throw new InstallError(launcher.LOCKED);
   check();
   const name = versionName();
   build();
@@ -396,7 +444,7 @@ function install() {
   mkdirSync(app, { recursive: true });
   const version = copyVersion(name, files);
   tryVersion(join(app, version, BUNDLE, 'index.js'), version);
-  switchTo(version, launchers);
+  const last = switchTo(version, launchers);
   try {
     updateConfig();
   } catch (err) {
@@ -408,7 +456,7 @@ function install() {
   // Earlier installers copied an unused config template here.
   rmSync(join(home, 'config.template.json'), { force: true });
   launcher.afterSwitch(app, version);
-  removeOldVersions();
+  removeOldVersions(last);
 }
 
 if (process.argv.length > 2) {
@@ -416,7 +464,7 @@ if (process.argv.length > 2) {
   process.exit(2);
 }
 try {
-  install();
+  await install();
 } catch (err) {
   // Anything else is a bug or a full disk, and its stack helps.
   console.error(

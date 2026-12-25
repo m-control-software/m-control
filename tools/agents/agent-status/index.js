@@ -1323,7 +1323,8 @@ async function setupClaudeHooks(action) {
   // Not this file's folder: Claude Code keeps the command, and an update of
   // m-control puts the hook somewhere else. The launcher finds it (ADR-0016).
   const launcher = path.join(os.homedir(), '.m-control', 'app', 'launch.js');
-  const command = `node "${launcher}" ${HOOK_SCRIPT}`;
+  // --hook: silent and fast when the hook cannot be started.
+  const command = `node "${launcher}" --hook ${HOOK_SCRIPT}`;
   if (action === 'install' && !(await safeStat(launcher))) {
     throw Object.assign(
       new Error(

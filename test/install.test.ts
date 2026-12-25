@@ -43,18 +43,6 @@ process.stdin.on('data', (chunk) => (input += chunk)).on('end', () =>
   }, Number(process.env.WAIT ?? 0)));
 `;
 
-/**
- * `pnpm build`: the bundle is what apps/mctl/src holds at this moment. A test can
- * leave a script that runs right after it, while the installer is still waiting.
- */
-const FAKE_BUILD = `
-const fs = require('fs'), path = require('path');
-const bundle = 'apps/mctl/dist/bundle';
-fs.cpSync('apps/mctl/src', bundle, { recursive: true });
-const during = path.join(__dirname, 'during-build.js');
-if (fs.existsSync(during)) require(during);
-`;
-
 let sandbox: string;
 let repo: string;
 let home: string;
@@ -92,26 +80,38 @@ function commit(text: string): string {
   write('tools/misc/demo/index.js', demo(text));
   git('add', '-A');
   git('commit', '-qm', text);
-  return `1.2.3-${git('rev-parse', '--short=7', 'HEAD')}`;
+  // Not `git rev-parse`: a process less for each commit.
+  const id = read(path.join(repo, '.git', 'refs', 'heads', 'main'));
+  return `1.2.3-${id.slice(0, 7)}`;
 }
 
-/** A pnpm that knows `install` and `build`, first in the PATH of `env`. */
+/**
+ * A pnpm that knows `install` and `build`, first in the PATH of `env`. The bundle
+ * is what apps/mctl/src holds at this moment. A test can leave a script that runs
+ * right after it, while the installer is still waiting. No Node of its own: this
+ * runs twice for each install.
+ */
 function standInForPnpm(): string {
   const dir = path.join(sandbox, 'pnpm');
   fs.mkdirSync(dir);
-  const build = path.join(dir, 'build.js');
-  fs.writeFileSync(build, FAKE_BUILD);
+  const during = path.join(dir, 'during-build.js');
   if (WINDOWS) {
     fs.writeFileSync(
       path.join(dir, 'pnpm.cmd'),
       `@echo off\r\n>>"${dir}\\calls" echo %*\r\n` +
-        `if "%~1"=="build" "${process.execPath}" "${build}"\r\n`
+        `if not "%~1"=="build" exit /b 0\r\n` +
+        `xcopy /e /i /y /q apps\\mctl\\src apps\\mctl\\dist\\bundle >nul\r\n` +
+        `if exist "${during}" "${process.execPath}" "${during}"\r\n`
     );
   } else {
     fs.writeFileSync(
       path.join(dir, 'pnpm'),
-      `#!/bin/sh\necho "$*" >> '${dir}/calls'\n` +
-        `if [ "$1" = build ]; then exec '${process.execPath}' '${build}'; fi\n`,
+      `#!/bin/sh
+echo "$*" >> '${dir}/calls'
+[ "$1" = build ] || exit 0
+mkdir -p apps/mctl/dist/bundle && cp -R apps/mctl/src/. apps/mctl/dist/bundle
+[ ! -f '${during}' ] || exec '${process.execPath}' '${during}'
+`,
       { mode: 0o755 }
     );
   }
@@ -197,7 +197,8 @@ beforeEach(() => {
   write('apps/mctl/src/37.index.js', '// a second chunk');
   write('tools/misc/demo/late.js', `module.exports = 'late';`);
   write('tools/misc/demo/test/demo.test.ts', '// not installed');
-  git('init', '-q');
+  // Without the sample hooks, which would be copied for every test.
+  git('init', '-q', '--template=', '-b', 'main');
 });
 
 afterEach(() => {
@@ -500,13 +501,71 @@ describe('an update', { timeout: 60_000 }, () => {
     expect(pointer()).toMatchObject({ current: two, previous: one });
   });
 
-  it('installs a damaged version again, under another name', () => {
+  it('installs a damaged version again, and never goes back to it', () => {
+    const one = commit('one');
+    installOk();
+    const two = commit('two');
+    installOk();
+    fs.writeFileSync(
+      inHome('app', two, 'apps', 'mctl', 'dist', 'bundle', 'index.js'),
+      'damaged'
+    );
+
+    expect(installOk()).toContain('damaged');
+
+    expect(pointer()).toMatchObject({ current: `${two}-2`, previous: one });
+    expect(running()).toBe('two');
+    // Tools that were started before can still need its files.
+    expect(versions()).toEqual([one, two, `${two}-2`].sort());
+    expect(mctl('rollback').status).toBe(0);
+    expect(running()).toBe('one');
+
+    commit('three');
+    installOk();
+    expect(versions()).not.toContain(two);
+  });
+
+  it('has no previous version when the only other one is damaged', () => {
     const one = commit('one');
     installOk();
     fs.rmSync(inHome('app', one, 'tools', 'misc', 'demo', 'late.js'));
-    expect(installOk()).toContain('damaged');
-    expect(pointer()).toMatchObject({ current: `${one}-2`, previous: one });
+    const two = commit('two');
+    expect(installOk()).toContain(`WARN ${one} is damaged`);
+    expect(pointer()).toEqual({ formatVersion: 1, current: two });
+    expect(mctl('rollback').stderr).toContain('is the only version');
+  });
+
+  it('leaves nothing of a copy that fails', () => {
+    const one = commit('one');
+    installOk();
+    const two = commit('two');
+    // What a full disk does, after a few files.
+    const full = path.join(sandbox, 'full-disk.js').replaceAll('\\', '/');
+    fs.writeFileSync(
+      full,
+      `const fs = require('fs');
+       if ((process.argv[1] ?? '').endsWith('install.mjs')) {
+         const copy = fs.copyFileSync;
+         let left = 3;
+         fs.copyFileSync = (...args) => {
+           if (left-- > 0) return copy(...args);
+           throw Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' });
+         };
+         require('module').syncBuiltinESMExports();
+       }`
+    );
+    const { NODE_OPTIONS } = env;
+    env.NODE_OPTIONS = `--require "${full}"`;
+
+    const r = install();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('ENOSPC');
+    expect(versions()).toEqual([one]);
     expect(running()).toBe('one');
+    env.NODE_OPTIONS = NODE_OPTIONS;
+    installOk();
+    expect(pointer()).toMatchObject({ current: two, previous: one });
   });
 
   it('never leaves a half version current, whenever it is killed', async () => {
@@ -614,6 +673,100 @@ describe('an install over a pointer', { timeout: 60_000 }, () => {
   });
 });
 
+describe('while another install runs', { timeout: 60_000 }, () => {
+  let running1: ReturnType<typeof spawn>;
+  let closed: Promise<unknown>;
+  const flag = (name: string) => path.join(sandbox, 'pnpm', name);
+
+  /** Starts an install, and returns when it is in the middle of its build. */
+  async function startInstall(): Promise<void> {
+    fs.writeFileSync(
+      flag('during-build.js'),
+      `const fs = require('fs');
+       fs.writeFileSync(${JSON.stringify(flag('waits'))}, '');
+       const timer = setInterval(() => {
+         if (fs.existsSync(${JSON.stringify(flag('go'))})) clearInterval(timer);
+       }, 20);`
+    );
+    running1 = spawn(
+      process.execPath,
+      [path.join(repo, 'scripts', 'install.mjs')],
+      { env, stdio: 'ignore' }
+    );
+    closed = new Promise((resolve) => running1.on('close', resolve));
+    while (!fs.existsSync(flag('waits')))
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    fs.rmSync(flag('during-build.js'));
+  }
+
+  it('a second one and a rollback stop, and change nothing', async () => {
+    const one = commit('one');
+    installOk();
+    commit('two');
+    installOk();
+    const three = commit('three');
+    await startInstall();
+    const before = snapshot();
+    const calls = pnpmCalls().length;
+
+    const second = install();
+    const rollback = mctl('rollback');
+
+    for (const r of [second, rollback]) {
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('Another install is running');
+    }
+    expect(pnpmCalls()).toHaveLength(calls);
+    expect(snapshot()).toEqual(before);
+    expect(running()).toBe('two');
+
+    fs.writeFileSync(flag('go'), '');
+    expect(await closed).toBe(0);
+    expect(pointer().current).toBe(three);
+    expect(versions()).not.toContain(one);
+    // The lock is gone with the process.
+    expect(mctl('rollback').status).toBe(0);
+  });
+
+  it('that is killed, the next one does not have to wait', async () => {
+    commit('one');
+    await startInstall();
+    running1.kill('SIGKILL');
+    await closed;
+    installOk();
+    expect(running()).toBe('one');
+    fs.writeFileSync(flag('go'), ''); // ends the build that was left behind
+  });
+});
+
+describe('the lock on a system that needs a file for it', () => {
+  // macOS, tried on Linux: Windows has no such socket files.
+  const take = (then: string) =>
+    spawn(process.execPath, [
+      '-e',
+      `require(${JSON.stringify(path.join(SCRIPTS, 'launcher', 'launch.js'))})
+         .takeLock(${JSON.stringify(sandbox)}, 'darwin')
+         .then((taken) => { console.log(taken); ${then} });`,
+    ]);
+  const answer = (child: ReturnType<typeof take>) =>
+    new Promise<string>((resolve) =>
+      child.stdout.once('data', (chunk) => resolve(String(chunk).trim()))
+    );
+
+  it.skipIf(WINDOWS)(
+    'is held by one, and not by one that was killed',
+    async () => {
+      const first = take('setInterval(() => {}, 1000);');
+      expect(await answer(first)).toBe('true');
+      expect(await answer(take(''))).toBe('false');
+      const closed = new Promise((resolve) => first.on('close', resolve));
+      first.kill('SIGKILL');
+      await closed;
+      expect(await answer(take(''))).toBe('true');
+    }
+  );
+});
+
 describe('mctl rollback', { timeout: 60_000 }, () => {
   it('goes back, and a second time forward again', () => {
     const one = commit('one');
@@ -707,6 +860,57 @@ describe('app/launch.js', { timeout: 60_000 }, () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toContain('Run the installer again');
     }
+  });
+});
+
+describe('app/launch.js --hook', { timeout: 60_000 }, () => {
+  const hook = (file = 'tools/misc/demo/index.js') =>
+    node(inHome('app', 'launch.js'), ['--hook', file, 'x'], 'in');
+  const silent = { status: 0, stdout: '', stderr: '' };
+
+  it('runs a file like without it', () => {
+    commit('one');
+    installOk();
+    const r = hook();
+    expect(r.status).toBe(5);
+    expect(JSON.parse(r.stdout)).toEqual(['one', 'late', 'in', ['x']]);
+  });
+
+  it('says nothing and exits with 0 when there is nothing to run', () => {
+    const one = commit('one');
+    installOk();
+    expect(hook('tools/gone.js')).toEqual(silent);
+    fs.writeFileSync(
+      inHome('app', one, 'tools', 'misc', 'demo', 'index.js'),
+      'this is no code'
+    );
+    expect(hook()).toEqual(silent);
+    fs.rmSync(inHome('app', one), { recursive: true });
+    expect(hook()).toEqual(silent);
+    const file = inHome('app', 'current.json');
+    fs.writeFileSync(file, '{');
+    expect(hook()).toEqual(silent);
+    fs.rmSync(file);
+    expect(hook()).toEqual(silent);
+  });
+
+  it('gives up fast on a pointer that it may not read', () => {
+    commit('one');
+    installOk();
+    // Every read fails, as with a file that Windows keeps busy.
+    const busy = path.join(sandbox, 'busy.js').replaceAll('\\', '/');
+    fs.writeFileSync(
+      busy,
+      `const fs = require('fs'), read = fs.readFileSync;
+       fs.readFileSync = (file, ...args) => {
+         if (!String(file).endsWith('current.json')) return read(file, ...args);
+         throw Object.assign(new Error('busy'), { code: 'EPERM' });
+       };`
+    );
+    env.NODE_OPTIONS = `--require "${busy}"`;
+    const started = Date.now();
+    expect(hook()).toEqual(silent);
+    expect(Date.now() - started).toBeLessThan(1500);
   });
 });
 

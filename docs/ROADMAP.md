@@ -418,6 +418,6 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 | Someone already built most of it | B-029 looks at the market and its code before the hub is written (D-16) |
 | Scope creep | Phases with exit criteria; anything new enters as an `idea` item |
 | Regressions in device profiles and client packs | Phase 0 baselines and compare runs on both machines; core contracts change additively only |
-| Hook paths point into the checkout (`agent-status` registers `tools/agents/agent-status/hooks/claude-session-hook.js` by absolute path) | Keep the path stable until B-202 replaces it with `mctl hub hooks install`, which migrates and re-registers the hooks |
+| Claude hooks that were set up before ADR-0016 still point into the checkout | Set them up once more after the first versioned install (O-12); from then on they start through the launcher. B-202 replaces them with `mctl hub hooks install`, which migrates and re-registers the hooks |
 | Groundwork takes so long that nothing useful appears | Only a marked subset of Phase 0 blocks Phase 1; design starts in parallel; Phase 3 and 4 can swap |
 | Windows-specific behaviour (toasts, autostart, kiosk window placement) | Spikes in Phase 1 and Phase 2 on the real machine; the Windows CI job |

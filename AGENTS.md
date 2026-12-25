@@ -220,7 +220,8 @@ read `.claude/skills/add-tool/SKILL.md`.
    `tools.logi-options.packDirs`).
 8. Something outside m-control that has to start a file of the tool (a hook, a
    native messaging host) gets `~/.m-control/app/launch.js <path from the root>`,
-   never the tool's own folder: that one changes with every version.
+   never the tool's own folder: that one changes with every version. A hook gets
+   `launch.js --hook <path>`: then a broken install is silent and exits with 0.
 9. `pnpm verify`.
 
 ## Procedures (skills)

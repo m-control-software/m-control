@@ -149,12 +149,18 @@ export function findCheckouts(configPath) {
 }
 
 /**
- * The settings of tools that hold a path in a checkout, such as a pack folder.
- * Those tools still depend on its branch. Only the keys: a value can be a token.
+ * The settings that hold a path in a checkout, such as the pack folder of a tool, or
+ * a tools root that is not simply its tools/. They still depend on its branch, and
+ * only the user knows what should happen to them. Only the keys: a value can be a
+ * token.
  */
 export function findCheckoutSettings(configPath) {
+  const config = readConfig(configPath);
   const keys = new Set();
-  for (const [key, text] of texts(readConfig(configPath).tools, 'tools')) {
+  const roots = config.paths?.toolsRoots ?? [];
+  if (roots.some((root) => isInCheckout(root) && !isCheckoutTools(root)))
+    keys.add('paths.toolsRoots');
+  for (const [key, text] of texts(config.tools, 'tools')) {
     // A list can be one text, and %VAR% is expanded, as stream-deck does.
     const paths = text
       .split(';')

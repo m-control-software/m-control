@@ -124,7 +124,7 @@ describe('the hook command', { timeout: 30_000 }, () => {
     const r = run({ setup: 'claude-hooks' });
 
     expectProtocol(r, 'agent-status');
-    const command = `node "${launcher}" tools/agents/agent-status/hooks/claude-session-hook.js`;
+    const command = `node "${launcher}" --hook tools/agents/agent-status/hooks/claude-session-hook.js`;
     expect(new Set(commands())).toEqual(new Set([command]));
     expect(commands()).toHaveLength(5);
     expect(r.result).toMatchObject({ command });

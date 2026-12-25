@@ -42,7 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `paths.toolsRoots`. Before, only one of the two was used. `M_CONTROL_TOOLS_ROOT`
     still replaces both. `mctl init` registers no tools root any more.
   - The installers refuse uncommitted changes in what they install, and take checkouts
-    of m-control out of `paths.toolsRoots`. Other entries stay.
+    of m-control out of `paths.toolsRoots`. Other entries stay. One install or rollback
+    runs at a time.
   - `chrome-bridge` (0.2.0) and the Claude hooks of `agent-status` (0.6.0) start through
     `~/.m-control/app/launch.js`, and Chrome loads the extension from
     `~/.m-control/chrome-bridge/extension`. The result of `chrome-bridge` has

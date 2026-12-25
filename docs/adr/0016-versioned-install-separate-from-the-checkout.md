@@ -40,7 +40,10 @@ one. Everything outside points at launchers whose path never changes.**
    that it installs has uncommitted changes, and lists them. It builds by itself, and refuses when the
    checkout is at another commit, or has changes, after the build or after the copy. The name then always
    says what runs.
-3. **Two versions stay:** the current one and the one before it.
+3. **Two versions stay:** the current one and the one before it. A damaged version is never recorded as
+   the previous one: when no whole one is left, there is none, and `mctl rollback` says so. The version that
+   was current until an install keeps its folder until the next install, also when it is damaged, because
+   its tools can still be running.
 4. **An installed version has the layout of a checkout.** `mctl` looks for what belongs to it relative to
    the folder above `apps/mctl`: `tools/` today, `apps/hub` later. One rule serves both.
 5. **Discovery: the tools next to the running `mctl` come first, then `paths.toolsRoots`.** Before, the
@@ -51,7 +54,9 @@ one. Everything outside points at launchers whose path never changes.**
    checkout: only the owner can tell where those files should live.
 7. **What other programs start goes through `app/launch.js`:** the Claude hooks and the native messaging
    host, also when they are set up from a checkout. `launch.js` loads the file in the same process, so a
-   hook starts nothing extra.
+   hook starts nothing extra. A hook is started with `--hook`: when it cannot be started, nothing is
+   printed, the exit code is 0 and nothing waits. An agent keeps the command line in its settings, so this
+   option is part of what later versions have to support.
 8. **Chrome loads the extension from one folder that no version owns.** `chrome-bridge` fills it, and
    `after-switch.js` of a version refreshes it after an install and after a rollback. The owner loads it by
    hand once.
@@ -135,7 +140,14 @@ disagree.
   pnpm, and call it. A checkout that moves away and back during the build is not noticed.
 - The installer replaces a damaged `current.json`. A version that is gone is not recorded as the previous one.
 - `scripts/launcher/` holds the launchers and `after-switch.js`.
-- A damaged version is not repaired in place, because it can be in use. It is installed again as `<name>-2`.
+- `install.json` holds the hash of every file, so the installer can tell whether a version is whole, also one
+  of another commit. A damaged version is not repaired in place, because it can be in use. It is installed
+  again as `<name>-2`.
+- One install or rollback runs at a time; a second one stops with a message. The lock is a named pipe on
+  Windows and an abstract socket on Linux. The system frees both when the process ends, also when it is
+  killed, so there is no old lock to recognize. macOS needs a socket file, which counts as free when nobody
+  answers on it.
+- A copy that fails, on a full disk for example, removes its folder.
 - An old version is renamed before it is deleted. That fails as a whole while Windows keeps the folder in
   use, and the next install tries again.
 - `test/install.test.ts` kills the installer at different moments, and updates while a tool runs.

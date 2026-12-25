@@ -203,6 +203,24 @@ it('names the settings of tools that lead into a checkout, never a value', () =>
   });
 });
 
+it('names toolsRoots when a root is in a checkout, but is not its tools', () => {
+  const misc = path.join(tools, 'misc');
+  fs.mkdirSync(misc);
+  const checkout = path.dirname(tools);
+  for (const root of [misc, checkout]) {
+    fs.writeFileSync(configPath, configWith({ toolsRoots: [root] }));
+    expectUntouched(() => {
+      expect(unregister()).toEqual([]);
+      expect(JSON.parse(run('findCheckoutSettings').stdout)).toEqual([
+        'paths.toolsRoots',
+      ]);
+    });
+  }
+  // The tools themselves are taken out, so there is nothing to warn about.
+  fs.writeFileSync(configPath, configWith({ toolsRoots: [tools, dir] }));
+  expect(JSON.parse(run('findCheckoutSettings').stdout)).toEqual([]);
+});
+
 describe('the file is not written when', () => {
   it.each<[string, () => unknown]>([
     ['there are no paths', () => undefined],

@@ -120,6 +120,14 @@ function checkClaudeHook() {
   assert.equal(out.toString(), '', 'a hook may not write to stdout');
   const registry = readJson(join(installed, 'state', 'claude-sessions.json'));
   assert.equal(registry.sessions.s1.state, 'working');
+
+  // A broken m-control may not get in the way of the agent.
+  const pointer = join(installed, 'app', 'current.json');
+  const content = readFileSync(pointer);
+  writeFileSync(pointer, '{');
+  const broken = spawnSync(command, { cwd, env, shell: true, input: '{}' });
+  assert.equal(`${broken.stdout}${broken.stderr}${broken.status}`, '0');
+  writeFileSync(pointer, content);
 }
 
 function checkChromeHost() {
