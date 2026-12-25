@@ -124,7 +124,7 @@ pnpm new:tool --id=<id> --category=<category> --runtime=<node|python> --descript
 Then implement the entry file following Tool Protocol v1 (JSON stdin, NDJSON
 stdout). No registration needed — discovery is automatic.
 
-Full checklist: `AGENTS.md` → "Adding a tool".
+Full checklist: `tools/AGENTS.md` → "Adding a tool".
 
 Any language works: `node`, `python`, `powershell`, and `dotnet` runtimes are
 supported out of the box; interpreters can be overridden per machine via

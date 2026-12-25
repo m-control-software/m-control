@@ -146,14 +146,15 @@ Where agent code goes:
 
 ### Dependency rules (enforced by dependency-cruiser in `pnpm verify`, B-017)
 
-For product code. Tests may also import `test-support` and development packages.
+For product code. Tests may also import `test-support`, development packages and Node
+built-ins.
 
 | Module | May import |
 |--------|------------|
 | `packages/contracts` | `zod` only, no Node built-ins: it also runs in the browser |
 | `packages/core` | node built-ins only (as today) |
 | `packages/agents` | `contracts`, `core`, Node built-ins (also `node:sqlite`); no agent SDKs, no native addons |
-| `apps/hub` | `core`, `contracts`, `agents`. Only its adapters and entry point may also use Node built-ins and third-party packages, agent SDKs among them; `domain` and `app` may not. `domain` imports nothing outside `domain` and `contracts` |
+| `apps/hub` | `core`, `contracts`, `agents`. Only its adapters and entry point may also use Node built-ins and third-party packages, agent SDKs among them; `domain` and `app` may not. `domain` imports nothing outside `domain` and `contracts`. Of the hub, `app` imports only `domain`, never an adapter: the adapters use the use cases, not the other way round |
 | `apps/dashboard` | `contracts` and its UI packages, never `hub`, `agents` or `core` |
 | `apps/mctl` | `core`, `contracts`, `agents`, Node built-ins; never `hub`, which it starts as a process |
 | `apps/<client>` | `contracts` and what its platform needs, never `hub`, `agents` or `core` |
@@ -308,7 +309,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Configurable tiles with clear contracts, wired by an agent from a description | B-401 to B-404 |
 | Today flow, opt-in, separate from todos | B-406 |
 | Personal tools behind a feature flag | B-407 |
-| My PRs and work items with actions; PRs needing my attention | B-501 to B-504 |
+| My PRs and work items with actions; PRs needing my attention | B-501 to B-504, B-506 |
 | Agents needing attention as their own section or filter | B-209 |
 | Tiles, not lists | B-212 |
 | Test pyramid, mutation testing (Stryker) | B-016, B-018 |
@@ -368,8 +369,8 @@ mutation testing there yields noise.
 The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 
 - **Context budget.** The root `AGENTS.md` stays short. Package-specific
-  rules move into nested `AGENTS.md` files, which agents load only where they
-  work.
+  rules are in nested `AGENTS.md` files, which agents load only where they
+  work. A new package brings its own.
 - **Demo mode and golden fixtures** (B-106). Agents can build and test the UI
   and the drivers without real agents, accounts or network, so the results
   are deterministic.

@@ -11,7 +11,7 @@ review on it. Flag these instead:
 - A change to `ToolManifest`, `MControlConfig`, Tool Protocol v1 or the CLI
   surface that is breaking but has no `manifestVersion`/`configVersion` bump
   and migration note (`AGENTS.md` → "Contracts").
-- A contract change without the matching update to `AGENTS.md`,
+- A contract change without the matching update to its spec in `openspec/specs/`,
   `docs/architecture/execution-model.md` and `CHANGELOG.md`.
 - A tool-specific type or key added to core (config is an open schema).
 - A tool reading a config key its manifest doesn't declare — it is always

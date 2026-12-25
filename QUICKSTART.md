@@ -123,7 +123,7 @@ pnpm new:tool --id=my-tool --category=misc --runtime=node --description="What it
 node apps/mctl/dist/bundle/index.js run my-tool
 ```
 
-No registration needed: discovery finds it. Then follow `AGENTS.md` →
+No registration needed: discovery finds it. Then follow `tools/AGENTS.md` →
 "Adding a tool" (config keys, tests, README); `pnpm verify` checks the result.
 
 ## Project docs

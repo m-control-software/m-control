@@ -104,6 +104,12 @@ when a second contributor joins.
 branch protection no longer needs a paid plan. The first one stands: PRs for every change bring no
 review benefit while solo. This note does not decide whether to switch protection on.)*
 
+*(2026-12-25, later: for items of `BACKLOG.md` the first reason is gone too. Each goes through a pull
+request now. It is written in one session and checked in others, and the pull request is where they
+meet: it holds the handoff, and CI runs on Ubuntu and Windows before the merge. Other
+small changes may still go to `main` directly, as "Decision" 1 says. This is a way of working; nothing
+enforces it.)*
+
 ## Implementation Notes
 
 - `.github/workflows/ci.yml` triggers on `main` only.

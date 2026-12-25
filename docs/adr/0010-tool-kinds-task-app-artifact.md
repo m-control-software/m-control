@@ -97,6 +97,10 @@ on another machine is a spec in git plus a generator, and the generator is an or
    ordinary `task`. Writing outside `~/.m-control/` is no reason for a kind of its own: both generators
    do it. The cost: that first tool brings its own dry run and backup. *Reopen when* a second such tool
    repeats the same code.
+   *(2026-12-25: `agent-status setup=claude-hooks` counts as that first tool. It changes the settings
+   file of Claude Code and brings its own backup, as expected here, but no dry run. B-202 replaces it
+   with `mctl hub hooks install`, which is not a tool, so it will not be the first of two and nothing
+   is reopened.)*
 5. **`kind` as a field: rejected.** With one kind it says nothing. A tool that can do more says what
    it can do, as with `provides` for providers (B-401). A new kind needs a new ADR.
 6. **`requires.bin`: deferred.** None of today's seven tools would list anything there. `yt-download`
@@ -104,6 +108,9 @@ on another machine is a spec in git plus a generator, and the generator is an or
    not found through `PATH`. The cost: a missing program shows up when the tool runs, as the tool's own
    error. *Reopen when* a tool needs a program on `PATH` that neither the system nor the tool itself
    brings. Start from correction 6, which shows a dependency that this field would miss.
+   *(2026-12-25: "not found through `PATH`" is too strong. Both tools look in `PATH` as well, among
+   other places. The conclusion stands: the packs name these apps, not the manifest, so
+   `requires.bin` could not list them.)*
 
 ### As first proposed
 
@@ -271,6 +278,13 @@ spawns and detaches internally, the artifact tool copies files.
 
 **Why rejected:** It preserves surface uniformity by making the manifest
 dishonest, and the cost lands on every genuine task tool.
+
+*(2026-12-25: the decision is now close to this option: a task may start an app detached, and a task
+puts files in place. The argument above no longer decides, for three reasons. The manifest is not
+dishonest when the task is the short job of starting or placing something, which ends and reports a
+result; it does not claim to be the app or the files. The cost does not land on every tool, because a
+longer budget is declared per tool (correction 1). And `check=true` answers what a run would change
+([`constraints.md` §4](../architecture/constraints.md#4-tools-that-change-live-state)).)*
 
 ### Option B: Separate manifest schema per kind
 **Description:** `manifest.json` for tasks, `app.json`, `artifact.json`,

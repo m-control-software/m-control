@@ -34,7 +34,8 @@ pnpm build
 
 ### Development workflow
 
-The commands, and what `pnpm verify` runs, are in `AGENTS.md` → "Commands".
+The commands are in `AGENTS.md` → "Commands"; what `pnpm verify` runs is under
+"CI pipeline" below.
 `pnpm verify` passing is the bar before anything reaches `main`.
 
 ## Branching strategy
@@ -42,7 +43,8 @@ The commands, and what `pnpm verify` runs, are in `AGENTS.md` → "Commands".
 Trunk-based on `main` (ADR-0012, superseding ADR-0005):
 
 1. `main` is the only long-lived branch. Work on a short-lived branch (coding
-   agents create `claude/<topic>`), or commit small changes directly.
+   agents create `claude/<topic>`), or commit small changes directly. An item of
+   `BACKLOG.md` goes through a pull request.
 2. Run `pnpm verify` before anything reaches `main`; CI runs the same script on
    every push and PR to `main`.
 3. A red `main` gets fixed before new work lands.
@@ -75,8 +77,26 @@ Reads PR diff from stdin, calls Claude, emits review as result event.
 
 GitHub Actions runs on every push and pull request targeting `main`. The
 workflow (`.github/workflows/ci.yml`) runs `scripts/verify.mjs` and nothing
-else, so `pnpm verify` locally is the same check. The step list lives in that
-script; `AGENTS.md` → "Commands" describes it.
+else, so `pnpm verify` locally is the same check. Its steps, in order:
+
+| Step | What it checks |
+|------|----------------|
+| `install` | Installs with `--frozen-lockfile`: the lockfile matches every `package.json` |
+| `build-core` | `core` compiles. Everything after it needs `packages/core/dist` |
+| `typecheck` | The workspaces, and every test file through the root `tsconfig.json` |
+| `lint` | ESLint and Prettier on all TS/JS, tools and scripts included |
+| `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |
+| `specs` | `openspec validate --all --strict`. No spec at all fails too |
+| `lint-python` | ruff (`ruff.toml`) |
+| `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |
+| `test` | Vitest: `packages/*/test`, `apps/*/test`, `tools/**/test`, `test/` |
+| `build` | The bundle of `mctl` |
+| `smoke` | The bundle end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python` |
+| `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back |
+
+The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
+setup:linters` installs them. Locally, a missing one is skipped with a warning; in
+CI it fails.
 
 ### Reading failures
 
@@ -95,7 +115,7 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there.
 ## Adding a new tool
 
 `pnpm new:tool --id=<id> --category=<category> --runtime=<node|python> --description="…"`,
-then follow `AGENTS.md` → "Adding a tool" (the `add-tool` skill runs it with a
+then follow `tools/AGENTS.md` → "Adding a tool" (the `add-tool` skill runs it with a
 design gate).
 
 ## Architecture decisions

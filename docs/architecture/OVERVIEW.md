@@ -1,6 +1,7 @@
 # Architecture Overview
 
-How m-control is put together today. For the rules, see
+How m-control is put together today, and [where it is going](#target-state). For the
+rules, see
 [`constraints.md`](constraints.md); for the wire protocol, see
 [`execution-model.md`](execution-model.md); for the reasons, see the
 [ADRs](../adr/).
@@ -57,7 +58,7 @@ mctl run <id> k=v … [--json]
   4. build RunContext       declared config keys only, workspaceRoot = cwd
   5. resolve budget         timeouts.tools[id] | manifest.timeoutMs | timeouts.default | 30 s
   6. run                    spawn → stdin ToolRequest → stdout NDJSON → EventSink
-  7. exit                   0 ok | 1 expected failure | ≥2 crash / guardrail
+  7. exit                   0 ok | 1 expected failure | 2 crash / guardrail
 ```
 
 `mctl doctor` runs steps 1–3 without executing anything, then checks that each
@@ -82,6 +83,18 @@ artifact**: a task that turns declarative specs into a device or app config. Tod
 Generated-artifact tools share a pattern: declarative specs in personal pack
 directories outside the repo, a `check=true` dry run, backup before write, and
 verification after.
+
+## Target state
+
+A resident hub joins the CLI, with a web dashboard. The hub does the work, and the
+dashboard and the CLI are its clients. Everything above stays as it is: the hub runs
+tools through `core`, over the same protocol, and the CLI needs no hub for what it
+does today.
+
+- Why: [ADR-0015](../adr/0015-control-center-a-hub-with-clients-in-this-monorepo.md)
+- The parts, which of them exist, and who may import whom:
+  [ROADMAP §3](../ROADMAP.md#3-target-architecture)
+- In which order they come: [ROADMAP §4](../ROADMAP.md#4-phases)
 
 ## Local and cloud
 

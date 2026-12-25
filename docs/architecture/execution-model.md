@@ -12,12 +12,15 @@ How the orchestrator discovers, invokes, and processes output from tools.
 mctl run <id>
      │
      ▼
-[Discovery] scan tools/**/manifest.json, stopping at each tool's directory
-     │  reads: manifestVersion, id, runtime, entry
+[Config] load ~/.m-control/config.json, with the project's on top
+     │  gives: the tools roots, runtimes, timeouts
      ▼
-[Config] load ~/.m-control/config.json
-     │  extracts: the keys this tool declares
-     │            (manifest.requiredConfig + manifest.optionalConfig)
+[Discovery] scan each tools root for manifest.json, stopping at each
+     │      tool's directory, and find <id>
+     │  reads: the whole manifest
+     ▼
+[Context] take the keys this tool declares out of the config
+     │    (manifest.requiredConfig + manifest.optionalConfig)
      ▼
 [Runner] spawn child process
      │  writes: ToolRequest JSON → stdin
@@ -27,7 +30,7 @@ mctl run <id>
 [EventSink] renders events → terminal (or passthrough with --json)
      │
      ▼
-exit code → 0 ok / 1 expected failure / ≥2 crash
+exit code of mctl → 0 ok / 1 expected failure / 2 crash or guardrail
 ```
 
 ---
@@ -259,8 +262,8 @@ What a consumer of `run()` can rely on:
   `next()` waits; see the comment on `Runner` in `packages/core/src/types.ts`.
 
 `getRunner(manifest, runtimes)` returns a `ProcessRunner` for every runtime;
-`resolveSpawnCommand` is the only runtime-specific part (see `AGENTS.md` →
-Runtimes).
+`resolveSpawnCommand` is the only runtime-specific part (see
+`openspec/specs/tool-manifest/spec.md` → "Requirement: The runtime decides how the tool is started").
 
 ### Diagnostics
 
@@ -316,5 +319,5 @@ not `--check`.
 
 ---
 
-**Last updated:** 2026-12-25 — a wrong or blank `runtimes` entry, a timeout above 2^31-1 ms  
+**Last updated:** 2026-12-25 — the diagram shows the config before discovery  
 **Supersedes:** Previous temp-file-based execution model (`docs/archive/plugin-contract.md`)
