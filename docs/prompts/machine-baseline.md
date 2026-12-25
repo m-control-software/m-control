@@ -61,7 +61,11 @@ them.
    moved.
 
 2. **Install.** Find `~/.m-control/` and record: `mctl.js` (size, SHA-256,
-   modified time), the `mctl`/`mm` launchers and what they point to. Find the
+   modified time), the `mctl`/`mm` launchers and what they point to. If there is
+   an `app` folder, also record `mctl --version`, `app/current.json`, the names
+   of the version folders, and the SHA-256 of `app/launch.js` and of
+   `apps/mctl/dist/bundle/index.js` in the current version. `mctl.js` is a small
+   launcher then; without an `app` folder it is the whole program. Find the
    checkouts of `m-control` and `m-control-personal` (ask me only if you
    can't find them) and record for each: path, `git rev-parse HEAD`, branch,
    and the number of uncommitted changes.
@@ -95,8 +99,8 @@ them.
    installed m-control is older than they are; say so.
 
 8. **chrome-bridge.** `mctl run chrome-bridge action=install check=true --json`.
-   Record whether the native messaging host is registered and which `mctl.js`
-   and Node it points to, the registry value under
+   Record whether the native messaging host is registered and which `mctl.js`,
+   host script or launcher, and Node it points to, `extensionDir`, the registry value under
    `HKCU\Software\Google\Chrome\NativeMessagingHosts\`, and whether that
    target exists.
 
@@ -104,7 +108,9 @@ them.
    config directory you can find (for example a second profile set through
    `CLAUDE_CONFIG_DIR`), list the hook entries whose command mentions
    `claude-session-hook.js`, `agent-status` or `m-control`: the event names,
-   the command path, and whether that path exists. Do the same for
+   the command path, and whether that path exists. For a command that runs
+   `app/launch.js`, also check that the file it names exists in the current
+   version. Do the same for
    `~/.cursor/hooks.json`, `~/.grok/hooks/*.json` and
    `~/.copilot/hooks/*.json`. Record whether
    `~/.m-control/state/claude-sessions.json` exists and its entry count.
@@ -117,7 +123,8 @@ them.
 11. **Report.** Write
     `baseline/<yyyy-MM-dd>-<hostname>-<mode>.md`, with the raw outputs in
     `baseline/<yyyy-MM-dd>-<hostname>-<mode>/`. The header holds the mode,
-    timestamp, the m-control commit and the `mctl.js` hash.
+    timestamp, the m-control commit (from `mctl --version` when there is an
+    `app` folder, else from the checkout) and the `mctl.js` hash.
 
 ## COMPARE mode only
 
@@ -145,8 +152,17 @@ difference) or **new failure**. Treat these as regressions:
 - `mctl run` exiting 0 although the run ended with an error event. (Baselines
   from before 2026-12-22 recorded 0 there; non-zero is now correct.)
 
-Expected differences, such as a new Node version, a new `mctl.js` hash or a
-new commit, are listed but not counted as regressions.
+Expected differences, such as a new Node version, a new `mctl.js` hash, a new
+version folder or a new commit, are listed but not counted as regressions.
+
+When the baseline has no `app` folder and today there is one, m-control moved to
+installed versions (ADR-0016). Then these are expected too: `mctl.js` is a small
+launcher; `doctor` starts with an "Installation" section; its tools root is in
+`app/<version>/tools`; the entry of the m-control checkout is gone from
+`paths.toolsRoots`, and only that one; a chrome-bridge target or a hook that
+pointed into the checkout now names `app/launch.js`. A target that still points
+into a checkout of `m-control` is worth a line in the report: it needs one more
+setup step.
 
 ## Finish
 

@@ -21,7 +21,6 @@ import {
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');
-const REPO_ROOT = path.resolve(TOOL_DIR, '..', '..', '..');
 const { id } = readManifest(TOOL_DIR);
 const windows = process.platform === 'win32';
 
@@ -58,6 +57,9 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(`${id} protocol`, () => {
   beforeEach(() => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'chrome-bridge-'));
     fs.writeFileSync(path.join(home, 'mctl.js'), '// fake mctl\n');
+    const app = path.join(home, '.m-control', 'app');
+    fs.mkdirSync(app, { recursive: true });
+    fs.writeFileSync(path.join(app, 'launch.js'), '// fake launcher\n');
     regKey = `HKCU\\Software\\m-control-test\\chrome-bridge-${path.basename(home)}`;
   });
   afterEach(() => {
@@ -109,7 +111,7 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(`${id} protocol`, () => {
         code: 'UNSUPPORTED_PLATFORM',
         recoverable: true,
       });
-      expect(fs.existsSync(path.join(home, '.m-control'))).toBe(false);
+      expect(fs.readdirSync(path.join(home, '.m-control'))).toEqual(['app']);
     }
   );
 
@@ -127,7 +129,7 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(`${id} protocol`, () => {
         expect(r.result!.changed).toBe(false);
         expect(
           (r.result!.changes as Array<{ action: string }>).map((c) => c.action)
-        ).toEqual(['create', 'create', 'create']);
+        ).toEqual(['create', 'create', 'create', 'create']);
         expect(fs.existsSync(stateDir())).toBe(false);
         expect(regValue()).toBeUndefined();
       });
@@ -148,6 +150,9 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(`${id} protocol`, () => {
         const cmd = fs.readFileSync(hostManifest.path, 'utf-8');
         expect(cmd).toContain(process.execPath);
         expect(cmd).toContain(path.join(home, 'mctl.js'));
+        expect(cmd).toContain(
+          path.join(home, '.m-control', 'app', 'launch.js')
+        );
 
         expect(run({ action: 'install' }).result!.changed).toBe(false);
 
@@ -162,46 +167,42 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))(`${id} protocol`, () => {
         expect(run({ action: 'uninstall' }).result!.changed).toBe(false);
       });
 
-      it('warns when the mctl it wires in differs from the repo build', () => {
-        // A checkout of its own: the tests run before mctl is built, so the
-        // real one may have no build to compare with.
-        const checkout = path.join(home, 'checkout');
-        const toolDir = path.join(checkout, path.relative(REPO_ROOT, TOOL_DIR));
-        fs.cpSync(TOOL_DIR, toolDir, { recursive: true });
-        const build = path.join(
-          checkout,
-          'apps',
-          'mctl',
-          'dist',
-          'bundle',
-          'index.js'
-        );
-        const check = () =>
-          run({ action: 'install', check: 'true' }, {}, toolDir);
-        const warned = (r: ReturnType<typeof check>) =>
-          r.events.some(
-            (e) =>
-              e.type === 'log' &&
-              e.payload.level === 'warn' &&
-              String(e.payload.message).includes('RUNNER_TIMEOUT')
+      it('updates the extension in place, and says so', () => {
+        const folder = path.join(stateDir(), 'extension');
+        const background = path.join(folder, 'background.js');
+        expect(run({ action: 'install' }).result).toMatchObject({
+          extensionDir: folder,
+          extensionChanged: false,
+        });
+        const wanted = fs.readFileSync(background, 'utf-8');
+        fs.writeFileSync(background, '// of an older version');
+        fs.writeFileSync(path.join(folder, 'gone.js'), '');
+
+        expect(run({ action: 'install' }).result!.extensionChanged).toBe(true);
+
+        expect(fs.readFileSync(background, 'utf-8')).toBe(wanted);
+        expect(fs.existsSync(path.join(folder, 'gone.js'))).toBe(false);
+      });
+
+      it('warns only outside of the installed m-control', () => {
+        const warned = (toolDir: string) =>
+          run({ action: 'install', check: 'true' }, {}, toolDir).events.some(
+            (e) => e.type === 'log' && e.payload.level === 'warn'
           );
+        const installed = path.join(home, '.m-control', 'app', '1', 'tool');
+        fs.cpSync(TOOL_DIR, installed, { recursive: true });
+        expect(warned(TOOL_DIR)).toBe(true);
+        expect(warned(installed)).toBe(false);
+      });
 
-        const withoutBuild = check();
-        expectProtocol(withoutBuild, id);
-        expect(withoutBuild.result).not.toHaveProperty('mctlCurrent');
-        expect(warned(withoutBuild)).toBe(false);
-
-        fs.mkdirSync(path.dirname(build), { recursive: true });
-        fs.writeFileSync(build, '// a newer mctl\n');
-        const outdated = check();
-        expectProtocol(outdated, id);
-        expect(outdated.result!.mctlCurrent).toBe(false);
-        expect(warned(outdated)).toBe(true);
-
-        fs.copyFileSync(build, path.join(home, 'mctl.js'));
-        const current = check();
-        expect(current.result!.mctlCurrent).toBe(true);
-        expect(warned(current)).toBe(false);
+      it('needs an installed m-control', () => {
+        fs.rmSync(path.join(home, '.m-control'), { recursive: true });
+        const r = run({ action: 'install' });
+        expect(r.error).toMatchObject({
+          code: 'NOT_INSTALLED',
+          recoverable: true,
+        });
+        expect(regValue()).toBeUndefined();
       });
 
       it('fails recoverably when mctl is not where the config says', () => {

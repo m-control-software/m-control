@@ -28,7 +28,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are looked up in `PATH`. The result has two new fields, `missingPlugins` and
   `missingBin`. Nothing is refused, and the hashes of the build do not change.
 
+- **`mctl rollback`, `mctl --version`, and an "Installation" section in `mctl doctor`.**
+  They go back to the version installed before, and show which copy of m-control
+  answers.
+
 ### Changed
+
+- **The installed `mctl` no longer uses the checkout** (ADR-0016). An install is a
+  copy of one commit, tools included, in `~/.m-control/app/<version>-<commit>/`.
+  Switching a branch, or an agent editing a file, changes nothing in it. The paths
+  `~/.m-control/mctl.js`, `mctl.cmd` and `mm.cmd` stay. The two newest versions are kept.
+  - The tools next to the running `mctl` always come first, then those of
+    `paths.toolsRoots`. Before, only one of the two was used. `M_CONTROL_TOOLS_ROOT`
+    still replaces both. `mctl init` registers no tools root any more.
+  - The installers refuse uncommitted changes in what they install, and take checkouts
+    of m-control out of `paths.toolsRoots`. Other entries stay. One install or rollback
+    runs at a time.
+  - `chrome-bridge` (0.2.0) and the Claude hooks of `agent-status` (0.6.0) start through
+    `~/.m-control/app/launch.js`, and Chrome loads the extension from
+    `~/.m-control/chrome-bridge/extension`. The result of `chrome-bridge` has
+    `extensionChanged`, and no `mctlCurrent`; that of `setup=claude-hooks` has `command`,
+    and no `hookScript`.
+  - `-InstallPath` and `M_CONTROL_INSTALL_PATH` are gone.
+
+  **Migration:** run the installer. From now on a `git pull` alone updates nothing: run it
+  again after each. If you use them, also once: `mctl run chrome-bridge action=install`,
+  then "Load unpacked" with the folder it names; and `mctl run agent-status
+  setup=claude-hooks`. The first install of this kind has nothing to roll back to; to go
+  back from it, check out the older commit and run its installer.
 
 - **m-control now needs Node.js 24 LTS or newer** (was 20; 22 was recommended).
   `.nvmrc`, `engines` and CI are on 24. **What to do:** install Node 24, check that

@@ -1,6 +1,6 @@
 # ADR-0007: Config-Driven Tools Roots and Open Config Schema
 
-**Status:** Accepted
+**Status:** Accepted, in part superseded by [ADR-0016](0016-versioned-install-separate-from-the-checkout.md) (2026-12-25): the priority order of the tools roots, the installers registering the checkout, and the rejection of Option A. The open config schema stays.
 **Date:** 2026-07-30
 **Deciders:** Michał + Claude
 **Tags:** config, discovery, distribution
@@ -62,5 +62,6 @@ once tools multiply — the exact coupling this refactor removes.
 
 ## Related Decisions
 
+- **Superseded in part by:** [ADR-0016](0016-versioned-install-separate-from-the-checkout.md)
 - **Fixes gap in:** ADR-0004 (CLI distribution — bundle install)
 - **Related to:** ADR-0006 (config `runtimes` overrides)

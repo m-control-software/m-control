@@ -220,29 +220,43 @@ describe('resolveToolsRoots', () => {
     delete process.env['M_CONTROL_TOOLS_ROOT'];
   });
 
-  it('prefers the env var over config and fallback', () => {
+  it('uses only the env var when it is set', () => {
     process.env['M_CONTROL_TOOLS_ROOT'] = ['/env/a', '/env/b'].join(
       path.delimiter
     );
-    expect(resolveToolsRoots(config, ['/fallback'])).toEqual([
+    expect(resolveToolsRoots(config, ['/own'])).toEqual([
       path.resolve('/env/a'),
       path.resolve('/env/b'),
     ]);
   });
 
-  it('uses config.paths.toolsRoots when no env var is set', () => {
-    expect(resolveToolsRoots(config, ['/fallback'])).toEqual([
+  it('puts the own roots before those of the config', () => {
+    expect(resolveToolsRoots(config, ['/own'])).toEqual([
+      path.resolve('/own'),
       path.resolve('/configured/tools'),
     ]);
   });
 
-  it('falls back when config has no roots', () => {
-    const bare: MControlConfig = { configVersion: 1, tools: {} };
-    expect(resolveToolsRoots(bare, ['/fallback'])).toEqual([
-      path.resolve('/fallback'),
+  it('counts an own root that the config lists too once, and first', () => {
+    const both: MControlConfig = {
+      configVersion: 1,
+      tools: {},
+      paths: { toolsRoots: ['/other', '/own/'] },
+    };
+    expect(resolveToolsRoots(both, ['/own'])).toEqual([
+      path.resolve('/own'),
+      path.resolve('/other'),
     ]);
-    expect(resolveToolsRoots(undefined, ['/fallback'])).toEqual([
-      path.resolve('/fallback'),
+  });
+
+  it('works with only one of the two', () => {
+    const bare: MControlConfig = { configVersion: 1, tools: {} };
+    expect(resolveToolsRoots(bare, ['/own'])).toEqual([path.resolve('/own')]);
+    expect(resolveToolsRoots(undefined, ['/own'])).toEqual([
+      path.resolve('/own'),
+    ]);
+    expect(resolveToolsRoots(config)).toEqual([
+      path.resolve('/configured/tools'),
     ]);
   });
 
@@ -274,15 +288,15 @@ describe('initConfig', () => {
     process.env.USERPROFILE = home;
   }
 
-  it('writes a tool-agnostic config: no tool sections, only the given roots', () => {
+  it('writes a config without tool sections or tools roots', () => {
     useTempHome();
-    initConfig({ toolsRoots: ['/repo/tools'] });
+    initConfig();
 
     const written = JSON.parse(fs.readFileSync(globalConfigPath(), 'utf-8'));
     expect(written).toEqual({
       configVersion: 1,
       tools: {},
-      paths: { toolsRoots: ['/repo/tools'] },
+      paths: { toolsRoots: [] },
     });
   });
 
@@ -294,7 +308,7 @@ describe('initConfig', () => {
       '{"configVersion":1,"tools":{"x":{}}}'
     );
 
-    initConfig({ toolsRoots: ['/other'] });
+    initConfig();
 
     expect(fs.readFileSync(globalConfigPath(), 'utf-8')).toBe(
       '{"configVersion":1,"tools":{"x":{}}}'

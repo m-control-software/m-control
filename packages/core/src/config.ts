@@ -59,11 +59,8 @@ export function configExists(): boolean {
 /**
  * Write the default config template to the global config path.
  * No-op if the file already exists (preserves user edits).
- *
- * @param options.toolsRoots  Pre-fill paths.toolsRoots (e.g. the repo's
- *                            tools/ dir when initialising from a checkout).
  */
-export function initConfig(options?: { toolsRoots?: string[] }): void {
+export function initConfig(): void {
   const dir = globalConfigDir();
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -71,13 +68,7 @@ export function initConfig(options?: { toolsRoots?: string[] }): void {
 
   const p = globalConfigPath();
   if (!fs.existsSync(p)) {
-    const template: MControlConfig = {
-      ...CONFIG_TEMPLATE,
-      paths: {
-        toolsRoots: options?.toolsRoots ?? [],
-      },
-    };
-    fs.writeFileSync(p, JSON.stringify(template, null, 2), 'utf-8');
+    fs.writeFileSync(p, JSON.stringify(CONFIG_TEMPLATE, null, 2), 'utf-8');
   }
 }
 
@@ -218,17 +209,19 @@ export function declaredConfigKeys(manifest: ToolManifest): string[] {
 /**
  * Resolve the list of directories to scan for tool manifests.
  *
- * Priority (first non-empty source wins):
- *   1. M_CONTROL_TOOLS_ROOT env var (multiple paths joined with path.delimiter)
- *   2. config.paths.toolsRoots
- *   3. fallbackRoots (e.g. repo-relative tools/ during development)
+ * M_CONTROL_TOOLS_ROOT (several paths joined with path.delimiter), when set,
+ * is the whole list. Otherwise it is ownRoots, then config.paths.toolsRoots.
+ * The order matters: the first root wins when two hold the same tool id.
  *
  * Roots that name the same directory in two spellings count once (see
  * uniqueRoots). Missing directories are fine — discovery treats them as empty.
+ *
+ * @param ownRoots  The tools that belong to the caller: those of its checkout,
+ *                  or of its installed version (ADR-0016).
  */
 export function resolveToolsRoots(
   config: MControlConfig | undefined,
-  fallbackRoots: string[] = []
+  ownRoots: string[] = []
 ): string[] {
   const fromEnv = (process.env['M_CONTROL_TOOLS_ROOT'] ?? '')
     .split(path.delimiter)
@@ -238,12 +231,7 @@ export function resolveToolsRoots(
     return uniqueRoots(fromEnv);
   }
 
-  const fromConfig = config?.paths?.toolsRoots ?? [];
-  if (fromConfig.length > 0) {
-    return uniqueRoots(fromConfig);
-  }
-
-  return uniqueRoots(fallbackRoots);
+  return uniqueRoots([...ownRoots, ...(config?.paths?.toolsRoots ?? [])]);
 }
 
 /**

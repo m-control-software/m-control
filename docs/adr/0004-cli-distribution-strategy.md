@@ -1,6 +1,6 @@
 # ADR-0004: CLI Distribution Strategy
 
-**Status:** Accepted
+**Status:** Accepted, in part superseded by [ADR-0016](0016-versioned-install-separate-from-the-checkout.md) (2026-12-25): the installer copies a whole version, not one file. Bundling with ncc stays.
 **Date:** 2026-02-27
 **Deciders:** Michał + Claude
 **Tags:** distribution, build, cli
@@ -91,6 +91,7 @@ tsc -p tsconfig.json && ncc build dist/index.js -o dist/bundle --minify
 ## Related Decisions
 
 - **Related to:** ADR-0001 (TypeScript Orchestrator — same Node.js runtime dependency reasoning)
+- **Superseded in part by:** [ADR-0016](0016-versioned-install-separate-from-the-checkout.md): what the installer copies, and where
 - **Superseded by:** future ADR when migrating to `npm publish`
 
 ## References

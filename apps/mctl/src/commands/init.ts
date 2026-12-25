@@ -1,12 +1,9 @@
 import { configExists, initConfig, globalConfigPath } from '@m-control/core';
-import { repoToolsRoot } from '../paths';
 
 /**
  * mctl init — create ~/.m-control/config.json if it doesn't exist.
  *
- * When running from a repo checkout, paths.toolsRoots is pre-filled with the
- * repo's tools/ directory so a globally installed mctl keeps discovering the
- * same tools.
+ * It registers no tools root: every mctl finds the tools next to it by itself.
  */
 export function runInit(): void {
   const configPath = globalConfigPath();
@@ -17,18 +14,12 @@ export function runInit(): void {
     return;
   }
 
-  const toolsRoot = repoToolsRoot();
-  initConfig({ toolsRoots: toolsRoot ? [toolsRoot] : [] });
+  initConfig();
 
   console.log(`Config created: ${configPath}`);
-  if (toolsRoot) {
-    console.log(`Tools root registered: ${toolsRoot}`);
-  } else {
-    console.log(
-      'No repo checkout detected — set paths.toolsRoots in the config ' +
-        'to the absolute path(s) of your tools directories.'
-    );
-  }
+  console.log(
+    'Tools of your own? Add their folder to paths.toolsRoots in the config.'
+  );
   console.log('');
   console.log('Next steps:');
   console.log("  1. Run 'mctl list' to verify tool discovery");

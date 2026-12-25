@@ -77,6 +77,7 @@ const steps = [
   { name: 'test', run: ['pnpm', 'test'] },
   { name: 'build', run: ['pnpm', 'build'] },
   { name: 'smoke', run: ['node', 'scripts/smoke.mjs'] },
+  { name: 'smoke-install', run: ['node', 'scripts/smoke-install.mjs'] },
 ];
 
 function parseArgs(argv) {

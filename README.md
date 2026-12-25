@@ -37,11 +37,15 @@ m-control/
 
 ## Installation
 
-The installers build the repo, copy the single-file bundle to
-`~/.m-control/mctl.js`, put `mctl` (and the `mm` alias) on PATH, and create
-`~/.m-control/config.json` with this checkout's `tools/` directory registered
-as a tools root — so the globally installed `mctl` keeps discovering the
-repo's tools. `git pull` + `./scripts/install.sh` (or `.ps1`) to update.
+The installers build the commit that is checked out and copy it, with its tools,
+to a folder of its own in `~/.m-control/app/`. They put `mctl` (and the `mm`
+alias) on PATH and create `~/.m-control/config.json`. After that the installed
+`mctl` does not need the checkout: switching a branch changes nothing in it.
+
+- **Update:** `git pull`, then the same installer again. It refuses to run with
+  uncommitted changes, because a version is named after its commit.
+- **Go back:** `mctl rollback` returns to the version installed before.
+- **Which one runs:** `mctl --version`, or `mctl doctor` for more.
 
 ### Windows
 
@@ -68,12 +72,14 @@ mctl run hello-world             # run a tool
 mctl run hello-world name=You    # key=value pairs become tool input
 mctl run hello-world --json      # raw NDJSON event passthrough
 mctl doctor                      # diagnose config, discovery, runtimes
+mctl rollback                    # back to the version installed before
+mctl --version                   # which version runs, and from where
 mctl --help                      # show help
 ```
 
-Tools are discovered from, in priority order: the `M_CONTROL_TOOLS_ROOT`
-env var, `paths.toolsRoots` in the config, or the repo's `tools/` directory
-when running from a checkout.
+Tools are discovered in the `tools/` next to the running `mctl`, then in
+`paths.toolsRoots` of the config, for tools of your own. The
+`M_CONTROL_TOOLS_ROOT` env var replaces both.
 
 ## Build
 

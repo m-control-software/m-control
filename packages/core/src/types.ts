@@ -349,10 +349,9 @@ export interface MControlConfig {
   /** Orchestrator path configuration. */
   paths?: {
     /**
-     * Absolute paths to directories scanned for tool manifests.
-     * Required for a globally installed mctl (which has no repo-relative
-     * fallback). Multiple roots supported — later roots are lower priority
-     * when tool ids collide.
+     * Absolute paths to further directories scanned for tool manifests, such
+     * as a personal repo. The tools of the running mctl need no entry: they
+     * always come first. Earlier roots win when tool ids collide.
      */
     toolsRoots?: string[];
   };

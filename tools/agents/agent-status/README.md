@@ -90,6 +90,12 @@ Lifecycle hooks fix that:
 mctl run agent-status setup=claude-hooks     # setup=remove-claude-hooks to undo
 ```
 
+It needs an installed m-control (`scripts/install.ps1` or `install.sh`), also when you
+run it from a checkout: the hooks start `~/.m-control/app/launch.js`, which runs the
+hook of the installed version. So an update of m-control needs no new setup, and a broken
+install does not disturb Claude Code: the hook then does nothing, without a message. Hooks from
+before 0.6.0 point into the checkout; run the setup once more to replace them.
+
 This installs Claude Code lifecycle hooks (in `~/.claude/settings.json`,
 after backing it up) that maintain a live-session registry at
 `~/.m-control/state/claude-sessions.json`:

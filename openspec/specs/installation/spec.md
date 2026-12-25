@@ -1,0 +1,134 @@
+# Installation
+
+## Purpose
+How a commit of m-control becomes the `mctl` of daily use, and how that copy stays apart from the checkout it
+was made from. The installer is `scripts/install.ps1` on Windows and `scripts/install.sh` elsewhere. It does the
+first install and every update.
+
+## Requirements
+
+### Requirement: An installed version is a copy of one commit
+The installer SHALL build the commit that is checked out and install the command line and all tools of that
+commit as one version, named after the release and the commit. What happens in the checkout afterwards SHALL NOT
+change what the installed `mctl` does: another branch, an edited file, or a checkout that is deleted.
+
+#### Scenario: Another branch
+- **WHEN** a version is installed and then another branch is checked out
+- **THEN** `mctl --version`, `mctl list` and `mctl run` answer as before
+
+#### Scenario: The checkout is gone
+- **WHEN** the checkout is deleted after the install
+- **THEN** the installed tools still run
+
+### Requirement: The installer refuses what it cannot name truthfully
+The installer SHALL install nothing and exit with 1 when something that goes into a version has changes that are
+not committed, new files included, and SHALL name those files. It SHALL do the same when the checkout moves to
+another commit or gets such a change while it works. A changed test in `apps`, `packages` or `tools` counts too,
+although no test is installed. A change outside of what a version is built from, such as in `docs`, SHALL NOT stop it.
+
+#### Scenario: A tool with an edit
+- **WHEN** a file of a tool is changed but not committed, and the user runs the installer
+- **THEN** the message names the file, and the installed version is the same as before
+
+#### Scenario: A branch is switched during the build
+- **WHEN** an agent checks out another commit while the installer builds
+- **THEN** the installer says so and exits with 1, and the installed version is the same as before
+
+### Requirement: An install that does not finish changes nothing in use
+Until the new version is complete and has started once, the version in use SHALL stay the current one. This SHALL
+hold when the installer fails, when the disk is full, and when the installer is killed at any moment. Running the
+installer again SHALL finish the job. A tool that runs during one update SHALL be able to finish with the files of
+its version. After a second update those files can be gone.
+
+#### Scenario: Killed during the copy
+- **WHEN** the installer is killed while it copies files
+- **THEN** `mctl` runs the version from before, and the next run of the installer succeeds
+
+#### Scenario: The new version does not start
+- **WHEN** the new `mctl` fails when the installer tries it
+- **THEN** the installer exits with 1, and `mctl` runs the version from before
+
+#### Scenario: A download during an update
+- **WHEN** a tool runs for an hour and the user installs an update meanwhile
+- **THEN** the tool ends as it would have without the update, and the next `mctl run` uses the new version
+
+### Requirement: One install at a time
+While an install or a rollback runs, a second install and a `mctl rollback` SHALL change nothing, say why and exit
+with 1. An installer that was killed SHALL NOT keep the next one from running.
+
+#### Scenario: Two checkouts
+- **WHEN** installers of two checkouts are started for the same user at the same time
+- **THEN** one of them installs its version and the other one exits with 1, and `mctl` works
+
+### Requirement: The previous version stays for a rollback
+The version that was current before an install SHALL stay on the disk, and `mctl rollback` SHALL make it the current
+one without the checkout, a build or the network. A second rollback SHALL go forward again. Older versions SHALL be
+removed. When there is no previous version, `mctl rollback` SHALL change nothing, say so and exit with 1.
+
+#### Scenario: Back and forward
+- **WHEN** version A and then version B is installed, and the user runs `mctl rollback` twice
+- **THEN** `mctl` runs A after the first one and B after the second
+
+#### Scenario: Right after the first install
+- **WHEN** the user runs `mctl rollback` and only one version was ever installed
+- **THEN** nothing is changed, and the exit code is 1
+
+### Requirement: The installer repairs a damaged install
+When files of the current version, or the record of which version is current, are damaged, the installer SHALL
+install a working version, and say what was damaged. A version with missing or changed files SHALL NOT become the
+one that a rollback goes back to. When no other version is whole, there SHALL be none to go back to.
+
+#### Scenario: A changed file in the current version
+- **WHEN** versions A and B are installed, a file of B is damaged, and the user installs the commit of B again
+- **THEN** `mctl` runs a whole copy of B, and `mctl rollback` goes back to A
+
+#### Scenario: The record is damaged
+- **WHEN** the record of the current version is damaged, and the user runs the installer
+- **THEN** the installer succeeds, and `mctl rollback` says that there is nothing to go back to
+
+### Requirement: The installer takes only checkouts out of the config
+The installer SHALL create a user config when there is none. From one that exists, it SHALL remove every entry of
+`paths.toolsRoots` that is the `tools` folder of an m-control checkout, name it, and change nothing else. When there
+is nothing to remove, it SHALL NOT write the file. A config that is not a JSON object in UTF-8, or whose `paths` or
+`paths.toolsRoots` has the wrong type, SHALL stop it before it installs anything. Other faults do not.
+
+#### Scenario: A config from an older installer
+- **WHEN** `paths.toolsRoots` names the tools of a checkout and a personal root, and a tool has a token
+- **THEN** only the personal root is left there, and the token is unchanged and not printed
+
+#### Scenario: Another version of the config
+- **WHEN** the config has `configVersion` 2, which `mctl run` refuses
+- **THEN** the installer installs the version, and exits with 0
+
+### Requirement: Other paths into a checkout are only reported
+The installer SHALL warn about any other tools root, and any setting of a tool, that is a path in an m-control
+checkout, and leave it as it is. It SHALL name the setting. No message SHALL contain a value from `tools`.
+
+#### Scenario: A pack folder in the checkout
+- **WHEN** a setting of a tool is a folder in the checkout
+- **THEN** the setting is unchanged, and the installer names its key
+
+### Requirement: What starts m-control survives an update
+`mctl`, `mm`, the Claude Code hooks that `agent-status` sets up and the native messaging host that `chrome-bridge`
+sets up SHALL run the current version after every update and rollback, without being set up again.
+
+#### Scenario: A hook after an update
+- **WHEN** the hooks were set up with one version and another one is installed
+- **THEN** the hook of the new version runs, and the settings of Claude Code are unchanged
+
+### Requirement: The Chrome extension follows the version
+Chrome loads the extension of `chrome-bridge` from a folder that is the same for every version. Once
+`chrome-bridge` is set up, that folder SHALL hold the extension of the current version after every update and
+rollback, and the user SHALL be told when it changed.
+
+#### Scenario: An update with a new extension
+- **WHEN** `chrome-bridge` is set up and an installed version brings another extension
+- **THEN** the folder holds the new files, and the installer says that Chrome has to load them again
+
+### Requirement: A damaged install does not disturb Claude Code
+A hook that cannot start, because m-control is damaged, SHALL print nothing and exit with 0.
+
+#### Scenario: The record is damaged and a hook runs
+- **WHEN** the record of the current version is damaged and Claude Code runs a hook
+- **THEN** the hook prints nothing and exits with 0
+- **AND** `mctl` prints a message that points to the installer, and exits with 1

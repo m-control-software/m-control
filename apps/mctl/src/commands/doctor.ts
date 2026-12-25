@@ -10,6 +10,11 @@ import {
   missingRequiredConfig,
   resolveSpawnCommand,
 } from '@m-control/core';
+import {
+  describeInstallation,
+  findRoot,
+  previousVersion,
+} from '../installation';
 import { getToolsRoots } from '../paths';
 
 /** Stand-in when the config is absent or unreadable: every key is missing. */
@@ -17,11 +22,12 @@ const emptyConfig: MControlConfig = { configVersion: 1, tools: {} };
 
 /**
  * mctl doctor — diagnose the local setup:
- *   1. Config file present and valid
- *   2. Tools roots resolved and existing
- *   3. Tool discovery results (including manifest warnings)
- *   4. Required runtimes available on this machine
- *   5. Config keys tools declare as required are actually set
+ *   1. Which copy of m-control this is
+ *   2. Config file present and valid
+ *   3. Tools roots resolved and existing
+ *   4. Tool discovery results (including manifest warnings)
+ *   5. Required runtimes available on this machine
+ *   6. Config keys tools declare as required are actually set
  *
  * Exits 1 if any check fails — usable in scripts/CI.
  */
@@ -35,7 +41,31 @@ export function runDoctor(): void {
   const warn = (msg: string): void => console.log(`  [warn] ${msg}`);
 
   // -------------------------------------------------------------------------
-  // 1. Config
+  // 1. Installation
+  // -------------------------------------------------------------------------
+  console.log('\nInstallation');
+  const root = findRoot();
+  if (root === null) {
+    warn('unknown version: this mctl was copied on its own');
+  } else {
+    try {
+      const { kind, version } = describeInstallation(root);
+      ok(`${version}, ${kind}: ${root}`);
+      if (kind === 'installed') {
+        const previous = previousVersion(root);
+        ok(
+          previous
+            ? `'mctl rollback' goes back to ${previous}`
+            : 'no previous version to roll back to'
+        );
+      }
+    } catch (err) {
+      fail(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. Config
   // -------------------------------------------------------------------------
   console.log('\nConfig');
   let config: MControlConfig | undefined;
@@ -51,7 +81,7 @@ export function runDoctor(): void {
   }
 
   // -------------------------------------------------------------------------
-  // 2. Tools roots
+  // 3. Tools roots
   // -------------------------------------------------------------------------
   console.log('\nTools roots');
   const roots = getToolsRoots(config);
@@ -69,7 +99,7 @@ export function runDoctor(): void {
   }
 
   // -------------------------------------------------------------------------
-  // 3. Discovery
+  // 4. Discovery
   // -------------------------------------------------------------------------
   console.log('\nTool discovery');
   const { tools, errors } = discoverTools(roots);
@@ -83,7 +113,7 @@ export function runDoctor(): void {
   }
 
   // -------------------------------------------------------------------------
-  // 4. Runtimes required by discovered tools
+  // 5. Runtimes required by discovered tools
   // -------------------------------------------------------------------------
   console.log('\nRuntimes');
   const runtimes = [...new Set(tools.map((t) => t.manifest.runtime))];
@@ -116,7 +146,7 @@ export function runDoctor(): void {
   }
 
   // -------------------------------------------------------------------------
-  // 5. Config required by discovered tools
+  // 6. Config required by discovered tools
   // -------------------------------------------------------------------------
   console.log('\nTool config');
   if (tools.length === 0) {

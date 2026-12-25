@@ -32,6 +32,7 @@ be.
 | Phases and target architecture | [ROADMAP.md](../ROADMAP.md) |
 | How the code that exists is put together | [architecture/OVERVIEW.md](../architecture/OVERVIEW.md) |
 | Why the control center is a hub with clients | [ADR-0015](../adr/0015-control-center-a-hub-with-clients-in-this-monorepo.md) |
+| How an install is separate from the checkout | [ADR-0016](../adr/0016-versioned-install-separate-from-the-checkout.md) |
 | What belongs in this repo, in the personal one, or with the client, and how secrets are handled | [ADR-0009](../adr/0009-repository-topology-and-personal-work-split.md) |
 | How the dashboard should look and behave | [design/](../design/README.md) |
 

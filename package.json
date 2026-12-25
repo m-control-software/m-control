@@ -9,7 +9,7 @@
     "boundaries": "node scripts/boundaries.mjs",
     "openspec": "node scripts/openspec.mjs",
     "specs": "node scripts/specs.mjs",
-    "format": "pnpm --recursive run format && prettier --write \"{test,test-support,scripts,.claude/hooks}/**/*.{ts,mjs}\" \"{tools,templates}/**/*.{ts,js}\" vitest.config.ts eslint.config.mjs",
+    "format": "pnpm --recursive run format && prettier --write \"{test,test-support,scripts,.claude/hooks}/**/*.{ts,js,mjs}\" \"{tools,templates}/**/*.{ts,js}\" vitest.config.ts eslint.config.mjs",
     "typecheck": "pnpm --recursive run typecheck && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",

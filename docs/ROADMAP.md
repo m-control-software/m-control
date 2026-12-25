@@ -277,7 +277,7 @@ decided, and its row then starts with **Decided**, which `pnpm backlog` reads.
 | D-09 | Hub storage | `node:sqlite` (no native build) behind repository interfaces | B-104 |
 | D-10 | Provider execution model | Tool Protocol v1, one op per run (stateless, polyglot, reuses the runner and conformance tests). Long-running JSON-RPC providers only if a real case needs them. | B-401 |
 | D-11 | Notification channels | PWA Notification API for normal toasts; a native persistent toast (Windows "reminder" type, looping sound) plus a Xeneon takeover for critical items. No approve button in a toast. Spike. | B-210 |
-| D-12 | Installation | A versioned folder install under `~/.m-control/app/` with a `current` pointer and rollback, separate from the checkout (agent SDKs ship binaries, so not a single-file bundle) | B-025, B-104 |
+| D-12 | Installation | **Decided 2026-12-25:** one folder per version under `~/.m-control/app/`, named after the release and the commit. `current.json` names the current one, launchers with a fixed path run it, and `mctl rollback` goes back. A development hub keeps its state in `~/.m-control/state-dev` and has its own port ([ADR-0016](adr/0016-versioned-install-separate-from-the-checkout.md)). | B-104 |
 | D-13 | SDD framework | **Decided 2026-12-21:** OpenSpec, core profile. Borrow two habits from obra/superpowers (test-first, and a spec-then-quality review for L items) rather than installing it whole. | B-013 |
 | D-14 | Remote transport | Outbound only, never an open inbound port. Either a private network (WireGuard or Tailscale, if IT allows it on the work laptop) or an end-to-end encrypted relay. Decided with a threat model. | B-702 |
 | D-15 | **Permission to use work data remotely.** Do the client and the employer allow work-session status, content or control on private devices? | Ask before Phase 7. Until there is a clear yes, work profiles are `local-only`. | B-701, B-702 |
@@ -418,6 +418,6 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 | Someone already built most of it | B-029 looks at the market and its code before the hub is written (D-16) |
 | Scope creep | Phases with exit criteria; anything new enters as an `idea` item |
 | Regressions in device profiles and client packs | Phase 0 baselines and compare runs on both machines; core contracts change additively only |
-| Hook paths point into the checkout (`agent-status` registers `tools/agents/agent-status/hooks/claude-session-hook.js` by absolute path) | Keep the path stable until B-202 replaces it with `mctl hub hooks install`, which migrates and re-registers the hooks |
+| Claude hooks that were set up before ADR-0016 still point into the checkout | Set them up once more after the first versioned install (O-12); from then on they start through the launcher. B-202 replaces them with `mctl hub hooks install`, which migrates and re-registers the hooks |
 | Groundwork takes so long that nothing useful appears | Only a marked subset of Phase 0 blocks Phase 1; design starts in parallel; Phase 3 and 4 can swap |
 | Windows-specific behaviour (toasts, autostart, kiosk window placement) | Spikes in Phase 1 and Phase 2 on the real machine; the Windows CI job |

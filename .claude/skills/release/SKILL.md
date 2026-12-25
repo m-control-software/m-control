@@ -61,4 +61,6 @@ git push origin vX.Y.Z
 ```
 
 To install on another machine: check out the tag, run
-`scripts/install.ps1` (Windows) or `scripts/install.sh`.
+`scripts/install.ps1` (Windows) or `scripts/install.sh`. The version it installs
+is named `X.Y.Z-<commit>`, which `mctl --version` shows; `mctl rollback` returns to
+the one before (ADR-0016).

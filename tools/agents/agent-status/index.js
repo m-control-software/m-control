@@ -1312,14 +1312,28 @@ const HOOK_EVENTS = [
   'SessionEnd',
 ];
 const HOOK_MARKER = 'claude-session-hook.js';
+/** From the root of an installed version, or of a checkout. */
+const HOOK_SCRIPT = `tools/agents/agent-status/hooks/${HOOK_MARKER}`;
 
 const describeHookBlock = ({ setting, source }) =>
   `a managed policy may block user hooks in Claude Code (${setting} in ${source})`;
 
 async function setupClaudeHooks(action) {
   const settingsPath = path.join(os.homedir(), '.claude', 'settings.json');
-  const hookScript = path.join(__dirname, 'hooks', 'claude-session-hook.js');
-  const command = `node "${hookScript}"`;
+  // Not this file's folder: Claude Code keeps the command, and an update of
+  // m-control puts the hook somewhere else. The launcher finds it (ADR-0016).
+  const launcher = path.join(os.homedir(), '.m-control', 'app', 'launch.js');
+  // --hook: silent and fast when the hook cannot be started.
+  const command = `node "${launcher}" --hook ${HOOK_SCRIPT}`;
+  if (action === 'install' && !(await safeStat(launcher))) {
+    throw Object.assign(
+      new Error(
+        `The hooks run the installed m-control, and ${launcher} does not exist. ` +
+          'Run scripts/install.ps1 (or install.sh) first'
+      ),
+      { code: 'NOT_INSTALLED' }
+    );
+  }
 
   let settings = {};
   const stat = await safeStat(settingsPath);
@@ -1350,7 +1364,7 @@ async function setupClaudeHooks(action) {
       ? settings.hooks[event]
       : [];
     // Drop any previous install of ours (identified by the script name), then
-    // re-add — this makes setup idempotent and repairs a moved repo path.
+    // re-add — this makes setup idempotent and repairs an old path.
     const kept = groups.filter(
       (g) =>
         !(
@@ -1403,7 +1417,7 @@ async function setupClaudeHooks(action) {
   return {
     action,
     settingsPath,
-    hookScript,
+    ...(action === 'install' && { command }),
     events: action === 'install' ? HOOK_EVENTS : [],
   };
 }

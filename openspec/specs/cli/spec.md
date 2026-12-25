@@ -8,27 +8,58 @@ exit. Scripts and macros depend on the exit codes and on the output of `--json`.
 
 ### Requirement: Help
 `mctl` without arguments, `mctl --help` and `mctl -h` SHALL print the usage with the commands `init`, `list`,
-`run` and `doctor`, and exit with 0.
+`run`, `doctor` and `rollback` and the option `--version`, and exit with 0.
 
 #### Scenario: No arguments
 - **WHEN** the user runs `mctl`
 - **THEN** the usage is printed and the exit code is 0
 
 ### Requirement: Unknown commands fail
-`mctl` SHALL answer any other first argument with a message on standard error and exit code 1.
+`mctl` SHALL answer a first argument that is no command and no option of its own with a message on standard
+error and exit code 1.
 
-#### Scenario: There is no version option
-- **WHEN** the user runs `mctl --version`
+#### Scenario: A command that does not exist
+- **WHEN** the user runs `mctl lst`
 - **THEN** a message on standard error says that the command is unknown, and the exit code is 1
 
+### Requirement: The version says which copy answers
+`mctl --version` and `mctl -v` SHALL print the version on the first line and the folder it runs from on the
+second, and exit with 0. They SHALL say whether that is an installed version or a checkout. The version of an
+installed one includes the commit it was made from; that of a checkout ends in `-dev`.
+
+#### Scenario: Installed
+- **WHEN** version 0.3.0 was installed from the commit `1a2b3c4` and the user runs `mctl --version`
+- **THEN** the first line is `mctl 0.3.0-1a2b3c4`, and the second names the folder of that version
+
+#### Scenario: In a checkout
+- **WHEN** the user runs the `mctl` that was built in a checkout
+- **THEN** the version ends in `-dev`, and the second line names the checkout
+
+### Requirement: rollback belongs to the installed mctl
+`mctl rollback` SHALL make the version that was installed before the current one again (see `installation`), and
+exit with 0. It SHALL work when the current version does not start. It takes no arguments: with one, and in an
+`mctl` that was not started through the installed command, it SHALL change nothing and exit with 1.
+
+#### Scenario: The new version does not start
+- **WHEN** a file of the current version is missing, so that `mctl list` fails, and the user runs `mctl rollback`
+- **THEN** the previous version is the current one, and `mctl list` works
+
+#### Scenario: An argument
+- **WHEN** the user runs `mctl rollback --help`
+- **THEN** nothing is changed, and the exit code is 1
+
+#### Scenario: From a checkout
+- **WHEN** the user runs `rollback` with the `mctl` of a checkout
+- **THEN** the message names the command to use instead, and the exit code is 1
+
 ### Requirement: init creates the user config once
-`mctl init` SHALL create the user config with the current `configVersion` and no tool sections. When `mctl`
-runs from a checkout, it SHALL enter the tools of that checkout in `paths.toolsRoots`. It SHALL NOT change a
+`mctl init` SHALL create the user config with the current `configVersion`, no tool sections and an empty
+`paths.toolsRoots`, also in a checkout: the tools that belong to `mctl` need no entry. It SHALL NOT change a
 file that exists. The exit code is 0 in both cases.
 
 #### Scenario: First use
 - **WHEN** there is no user config and the user runs `mctl init`
-- **THEN** a user config exists that `mctl` accepts
+- **THEN** a user config exists that `mctl` accepts, and `mctl list` shows the tools that belong to `mctl`
 
 #### Scenario: The config exists
 - **WHEN** the user runs `mctl init` again
@@ -44,7 +75,7 @@ on standard error.
 - **THEN** both are listed in the order of their ids
 
 #### Scenario: No tools
-- **WHEN** the root has no tool
+- **WHEN** no root has a tool
 - **THEN** `mctl` says so, names the roots it searched, and exits with 0
 
 ### Requirement: run starts one tool by its id
@@ -151,8 +182,17 @@ warnings, not failures.
 - **THEN** it is reported as a failure, and the exit code is 1
 
 #### Scenario: Only warnings
-- **WHEN** the config is valid and its only root does not exist
+- **WHEN** the config is valid and `M_CONTROL_TOOLS_ROOT` names only a root that does not exist
 - **THEN** warnings are shown, and the exit code is 0
+
+### Requirement: doctor shows the installation
+`mctl doctor` SHALL show what `mctl --version` shows and, for an installed version, the one that `mctl rollback`
+goes back to, or that there is none. When it cannot tell because the record of the current and the previous
+version is damaged, that is a failure.
+
+#### Scenario: After the first install
+- **WHEN** only one version was ever installed
+- **THEN** `mctl doctor` says that there is no version to go back to, and this is not a failure
 
 ### Requirement: doctor names missing config keys
 `mctl doctor` SHALL report, for each tool, every required key that is not set, is `null` or is an empty
