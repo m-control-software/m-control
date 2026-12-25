@@ -387,6 +387,25 @@ limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged
   Use a neutral example.
 Done when: each point is done, with a test for the first three and for `pnpm format`.
 
+### B-037 · Keep tokens out of what `agent-status` prints, and clear what B-036 left
+`todo` · S · deps: B-036
+- A `cursorApiKey` or `githubToken` with a line break inside ends up in the output, in a `log`
+  event and in the result: `fetch` quotes the header it refuses ("Headers.append: "Bearer …" is
+  an invalid header value"). Never pass that message on. Check the key before the request, and
+  look for the same in the other tools.
+- `cursorApiKey`, `githubToken` and `githubOwners` of the wrong type: name the key and the type, as
+  B-036 did for the folders. Today `githubOwners` goes into the search sent to GitHub, and an
+  HTTP error shows it.
+- The input `providerTimeoutSeconds` above about 2.1 million becomes 1 ms, the timer limit that
+  B-036 repaired in the runner.
+- `pnpm format` does not reach `.claude/hooks`, which `pnpm lint` checks.
+- `implement-item` skill, section 4: tell the implementer to open the draft pull request, as
+  `orchestrate` assumes.
+- `AGENTS.md`, "Config": a `runtimes` entry that is not a string is an error, not "not set".
+- From 2026-12-30 on: remove `minimumReleaseAgeExclude` and its entries from
+  `pnpm-workspace.yaml`.
+Done when: each point is done, with a test for the first four.
+
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
 Found while doing B-030, and confirmed in `packages/core/src/config.ts`. `loadLayer`
@@ -515,7 +534,7 @@ Done when: ADR-0015 is Accepted; ADR-0009 and ADR-0010 link to it.
 The owner accepted it on 2026-12-24. Merged on 2026-12-24 as 76d6718 (#22).
 
 ### B-009 · Rewrite VISION.md for a personal, portable control center
-`doing` · S · deps: B-008 · branch: b-009-rewrite-vision-md-for-a-personal-portable
+`done` · S · deps: B-008
 Replace the SaaS phases (pricing, MRR, marketplace) with the goal in ROADMAP
 §1. Move "what's next" out of `docs/ai/PROJECT-CONTEXT.md` into this
 backlog: the AZDO PR review becomes part of B-501/B-503; the K8s inspector
@@ -523,6 +542,7 @@ becomes I-15; the service abstractions, licensing, cloud backend and
 marketplace are dropped as not needed for a personal tool.
 Done when: VISION and PROJECT-CONTEXT agree with ROADMAP, and PROJECT-CONTEXT
 points to this file instead of GitHub Projects.
+Merged on 2026-12-25 as cba92ac (#24).
 
 ### B-010 · Resolve ADR-0009's open questions
 `done` · S · deps: B-008
