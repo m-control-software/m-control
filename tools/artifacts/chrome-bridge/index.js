@@ -168,7 +168,9 @@ async function main() {
         'NOT_INSTALLED'
       );
     }
-    if (path.relative(app, __dirname).startsWith('..')) {
+    const inApp = path.relative(app, __dirname);
+    // Absolute when the two are on different drives.
+    if (inApp.startsWith('..') || path.isAbsolute(inApp)) {
       log(
         'warn',
         `This takes the extension from ${__dirname}, but Chrome will run the host of the installed ` +
