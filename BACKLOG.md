@@ -389,7 +389,7 @@ Done when: each point is done, with a test for the first three and for `pnpm for
 Merged on 2026-12-25 as dd5f517 (#26). The point about `minimumReleaseAgeExclude` moved to B-021.
 
 ### B-037 · Keep tokens out of what `agent-status` prints, and clear what B-036 left
-`todo` · M · deps: B-036
+`doing` · M · deps: B-036
 - A `cursorApiKey` or `githubToken` with a line break inside ends up in the output, in a `log`
   event and in the result: `fetch` quotes the header it refuses ("Headers.append: "Bearer …" is
   an invalid header value"). Never pass that message on. Check the key before the request, and
