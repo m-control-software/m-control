@@ -25,7 +25,7 @@ day (ADR-0015). It is a personal tool, not a product (`docs/VISION.md`).
 | `templates/node-tool`, `templates/python-tool` | What `pnpm new:tool` copies. Changing one changes every future tool. |
 | `test-support/` | Shared Vitest helpers for tool tests (`runTool`, `expectProtocol`), imported as `@m-control/test-support` — a Vitest/tsconfig alias, not a package. |
 | `test/` | Repo-wide tests: every tool's conformance, the scaffolder, docs. |
-| `scripts/` | `verify.mjs` (= CI), `boundaries.mjs` + `boundary-rules.mjs`, `smoke.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`, installers. |
+| `scripts/` | `verify.mjs` (= CI), `boundaries.mjs` + `boundary-rules.mjs`, `smoke.mjs`, `smoke-install.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`; the installers `install.ps1` / `install.sh`, which build and call `install.mjs`, and `launcher/`, what it puts outside of a version. |
 | `docs/` | ADRs, architecture, project context. Index: `docs/README.md`. |
 | `.claude/` | Skills (procedures, see below), the verifier agent and hook scripts, shared with Cursor via `.cursor/hooks.json`. |
 
@@ -59,7 +59,14 @@ pnpm backlog                # progress and what can start; also next, show, prom
 pnpm release --version=X.Y.Z   # on main only; see the release skill
 pnpm setup:linters          # ruff + PSScriptAnalyzer at the versions in linters.json
 node apps/mctl/dist/bundle/index.js <init|list|run|doctor>
+scripts/install.ps1         # install this commit for daily use (install.sh on Linux, macOS)
+mctl rollback               # back to the version installed before; `mctl --version` shows which
 ```
+
+The installed `mctl` is a copy of one commit (ADR-0016), so nothing you do in a
+checkout changes the tools in use. To try a change, run the bundle of the
+checkout as above: it uses the tools of the checkout. Install only when the user
+asks. Never edit files in `~/.m-control/app`.
 
 pnpm is pinned in `package.json` (`packageManager`) and nowhere else; pnpm 10 and
 newer switch to that version by themselves. Its settings, with their reasons, are
@@ -86,7 +93,8 @@ lint (ESLint + Prettier on all TS/JS including tools and scripts), boundaries
 (dependency-cruiser checks every import against the table in `docs/ROADMAP.md`
 §3; a new folder under `packages/` or `apps/` fails until it has a rule),
 lint-python (ruff, `ruff.toml`), lint-powershell (PSScriptAnalyzer checks every `.ps1`
-against Windows PowerShell 5.1), test, build, then `scripts/smoke.mjs`. The
+against Windows PowerShell 5.1), test, build, `scripts/smoke.mjs`, then
+`scripts/smoke-install.mjs`. The
 Python and PowerShell linters are pinned in `linters.json` and installed by
 `pnpm setup:linters`; locally a missing one is skipped with a warning, in CI
 it fails. The smoke test runs the bundle in a throwaway HOME (it never touches
@@ -95,7 +103,9 @@ your real config): `--help`,
 tool's `<tool>/test/smoke-config.json` is merged in, then `run hello-world` and
 `run hello-python`. A tool with `requiredConfig` must ship
 `<tool>/test/smoke-config.json` supplying those keys (`${toolDir}` expands to the
-tool's directory). Add a new check to `verify.mjs`, never only to the workflow.
+tool's directory). `smoke-install.mjs` installs the build from a copy of the
+checkout, also into a throwaway HOME: the tools, the Claude hook and the Chrome
+host must work without that checkout, and a rollback must go back. Add a new check to `verify.mjs`, never only to the workflow.
 
 ## Contracts (source of truth: `packages/core/src/types.ts`)
 
@@ -154,11 +164,11 @@ tool's directory). Add a new check to `verify.mjs`, never only to the workflow.
   not a positive number counts as not set, also when the layers are merged.
   Other guardrails: 10 MB of stdout, 10 000 events.
 
-**Discovery** — the first non-empty source of tools roots wins (they are not
-merged): `M_CONTROL_TOOLS_ROOT` (several paths joined by the OS path
-delimiter), then `paths.toolsRoots` in config, then the repo's `tools/` (only
-when mctl runs from a checkout); the same directory in two spellings counts
-once. Discovery is automatic; there is no registration step. A directory
+**Discovery** — the tools roots are the `tools/` next to the running mctl (of its
+checkout, or of its installed version), then `paths.toolsRoots` in config. When
+two roots hold the same tool id, the first wins and the other is reported.
+`M_CONTROL_TOOLS_ROOT` (several paths joined by the OS path delimiter) replaces
+all of them. The same directory in two spellings counts once. Discovery is automatic; there is no registration step. A directory
 holding `manifest.json` is a tool, and discovery never descends into it: files
 below it (a browser extension's own `manifest.json`) belong to the tool.
 
@@ -185,8 +195,8 @@ read `.claude/skills/add-tool/SKILL.md`.
    everything so an unexpected exception still ends in an `error` event. Throw
    `ToolFailure(message, code, recoverable)` for expected failures.
 4. Runtime conventions:
-   - node: plain `.js`, no build step, no TypeScript, no dependencies unless
-     unavoidable.
+   - node: plain `.js`, no build step, no TypeScript, no dependencies: an
+     installed copy has no `node_modules`.
    - python: `main.py`, standard library only, Python 3.10+.
    - powershell: must parse and run under **Windows PowerShell 5.1** (no
      ternaries, no `??`, no PS7-only cmdlets); that is what `powershell` spawns
@@ -204,7 +214,10 @@ read `.claude/skills/add-tool/SKILL.md`.
 7. Personal or client data (packs, names, paths) never goes into this repo. It
    lives in directories the user points the tool at via config (e.g.
    `tools.logi-options.packDirs`).
-8. `pnpm verify`.
+8. Something outside m-control that has to start a file of the tool (a hook, a
+   native messaging host) gets `~/.m-control/app/launch.js <path from the root>`,
+   never the tool's own folder: that one changes with every version.
+9. `pnpm verify`.
 
 ## Procedures (skills)
 
@@ -268,6 +281,7 @@ user asks.
   one, or with the client.
   ADR-0010 says why the manifest has no `kind`, `visibility` or `requires`.
   ADR-0015 is the architecture of the hub, the dashboard and the CLI.
+  ADR-0016 is how an install is separate from the checkout.
 - Where to update what, when you change it:
   - a contract (manifest, protocol, config, CLI surface) → this file,
     `docs/architecture/execution-model.md`, and `CHANGELOG.md`;

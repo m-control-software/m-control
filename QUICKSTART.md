@@ -60,7 +60,7 @@ Expected output: help text listing available commands and flags.
 ## 4. First commands
 
 ```bash
-# Create ~/.m-control/config.json (registers this checkout's tools/ directory)
+# Create ~/.m-control/config.json
 node apps/mctl/dist/bundle/index.js init
 
 # List all discovered tools
@@ -89,16 +89,20 @@ under `tools` — those tools are Windows-only.
 ```
 
 This:
-- Builds the project
-- Copies `apps/mctl/dist/bundle/index.js` to `~/.m-control/mctl.js`
+- Builds the commit that is checked out (it refuses uncommitted changes in what it installs)
+- Copies the CLI and the tools to `~/.m-control/app/<version>-<commit>/`, and makes that version the current one
 - Adds `mctl` (and alias `mm`) to your PATH
-- Creates `~/.m-control/config.json`, or adds this checkout's `tools/` to `paths.toolsRoots` in an existing one
+- Creates `~/.m-control/config.json`, or takes checkouts of m-control out of `paths.toolsRoots` in an existing one
+
+The installed `mctl` does not use the checkout any more. To update it, `git pull` and
+run the installer again; `mctl rollback` goes back to the version before.
 
 **Windows: restart your terminal after installation.**
 
 After installing:
 
 ```bash
+mctl --version             # which version runs, and from where
 mctl list
 mctl run hello-world
 ```
@@ -107,7 +111,7 @@ mctl run hello-world
 
 ```bash
 pnpm verify                              # everything CI checks (resume: --from=<step>)
-node apps/mctl/dist/bundle/index.js list # run without installing
+node apps/mctl/dist/bundle/index.js list # run without installing: uses the tools of this checkout
 ```
 
 The full command list is in `AGENTS.md` → "Commands".

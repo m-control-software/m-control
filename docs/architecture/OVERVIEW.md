@@ -42,7 +42,8 @@ tools/<category>/<id>/  ── standalone processes in node | python |
 | `core/src/events.ts` | `EventSink` plus `ConsoleEventSink` (human) and `JsonEventSink` (`--json` passthrough) |
 | `core/src/errors.ts` | `MControlError` hierarchy |
 | `mctl/src/commands/` | `init`, `list`, `run`, `doctor` |
-| `mctl/src/paths.ts` | Repo-checkout detection and tools-root resolution for the CLI |
+| `mctl/src/installation.ts` | Which copy of m-control runs: a checkout or an installed version |
+| `mctl/src/paths.ts` | Tools-root resolution for the CLI |
 
 ## Run flow
 
@@ -50,7 +51,8 @@ tools/<category>/<id>/  ── standalone processes in node | python |
 mctl run <id> k=v … [--json]
   1. load config            ~/.m-control/config.json (+ <cwd>/.m-control/config.json)
                             missing → "run mctl init"
-  2. resolve tools roots    M_CONTROL_TOOLS_ROOT | paths.toolsRoots | repo tools/
+  2. resolve tools roots    tools/ next to this mctl + paths.toolsRoots
+                            (M_CONTROL_TOOLS_ROOT replaces both)
   3. discover + find <id>   invalid manifests → warnings, not failures
   4. build RunContext       declared config keys only, workspaceRoot = cwd
   5. resolve budget         timeouts.tools[id] | manifest.timeoutMs | timeouts.default | 30 s
@@ -92,9 +94,12 @@ trusted devices is Phase 7 in [ROADMAP §4](../ROADMAP.md#4-phases).
 ## Distribution
 
 `pnpm build` produces a single self-contained file,
-`apps/mctl/dist/bundle/index.js` (ncc). `scripts/install.ps1` /
-`scripts/install.sh` copy it to `~/.m-control/mctl.js`, create `mctl` and `mm`
-launchers, and register the checkout's `tools/` as a tools root (ADR-0004,
-ADR-0007).
+`apps/mctl/dist/bundle/index.js` (ncc, ADR-0004). `scripts/install.ps1` /
+`scripts/install.sh` copy it, together with `tools/`, to a folder of its own:
+`~/.m-control/app/<version>-<commit>/`. `app/current.json` names the current
+version and the one before it. `mctl`, `mm`, the Claude hooks and the native
+messaging host start through launchers whose path never changes, so an update or
+`mctl rollback` only replaces that file
+([ADR-0016](../adr/0016-versioned-install-separate-from-the-checkout.md)).
 
 **Last updated:** 2026-12-25

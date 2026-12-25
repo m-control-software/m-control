@@ -85,6 +85,10 @@ tools/artifacts/chrome-bridge/
    (`process.execPath`) and of `mctl.js`. It then sets the HKCU key.
    `check=true` reports what would change; `uninstall` removes all of it.
    Loading the unpacked extension stays a documented manual step.
+   *(Changed 2026-12-25 by [ADR-0016](0016-versioned-install-separate-from-the-checkout.md):
+   the `.cmd` starts the host through `~/.m-control/app/launch.js`, and the
+   extension is copied to `~/.m-control/chrome-bridge/extension`, where Chrome
+   loads it. An install of m-control refreshes that copy.)*
 5. **Discovery stops at a tool's directory** *(added 2026-09-28, during the
    build)*. Chrome requires `extension/manifest.json` by that name, and mctl's
    discovery walked the whole tools root, so it reported the extension's

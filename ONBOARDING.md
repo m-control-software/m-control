@@ -49,7 +49,7 @@ node apps/mctl/dist/bundle/index.js doctor
 ```
 
 `mctl run` requires the config and exits with a hint to run `mctl init` if it
-is missing. `mctl list` works without it (it falls back to the repo `tools/`).
+is missing. `mctl list` works without it: every `mctl` finds the `tools/` next to it.
 
 ### Install as a global command
 
@@ -62,6 +62,12 @@ is missing. `mctl list` works without it (it falls back to the repo `tools/`).
 ```
 
 Then `mctl list`, `mctl run hello-world`.
+
+This installs a copy of the commit that is checked out, with its tools
+([ADR-0016](docs/adr/0016-versioned-install-separate-from-the-checkout.md)).
+Your work in the checkout does not change it until you commit and run the
+installer again. `mctl --version` shows which copy answers, and `mctl rollback`
+goes back to the one before.
 
 ---
 
@@ -224,7 +230,7 @@ README lists (`mctl doctor` names the required ones that are missing):
     "stream-deck":  { "profileName": "Work", "packDirs": ["C:\\packs\\work"] },
     "agent-status": { "githubToken": "ghp_…" }
   },
-  "paths": { "toolsRoots": ["C:\\src\\m-control\\tools"] }
+  "paths": { "toolsRoots": ["C:\\src\\my-own-tools"] }
 }
 ```
 
@@ -234,7 +240,7 @@ Optional project-local config at `.m-control/config.json` in cwd is merged over 
 
 The orchestrator extracts only the keys listed in `manifest.requiredConfig` and `manifest.optionalConfig`, resolved against the `tools` section, and passes them as a flat map to the tool via `context.config`. Tools never receive the full config.
 
-Other top-level sections: `paths.toolsRoots` (where to discover tools),
+Other top-level sections: `paths.toolsRoots` (where your own tools are),
 `runtimes` (interpreter overrides such as `{ "python": "py" }`), and `timeouts`
 (`default`, and `tools` keyed by tool id).
 
@@ -305,6 +311,8 @@ mctl list                     # List all discovered tools
 mctl run <tool-id> [k=v ...]  # Run tool, pretty-print events
 mctl run <tool-id> --json     # Run tool, passthrough raw NDJSON
 mctl doctor                   # Diagnose config, tools roots, runtimes, required config
+mctl rollback                 # Back to the version installed before
+mctl --version                # Which version runs, and from where
 mctl --help
 ```
 

@@ -34,6 +34,10 @@ rule in an ADR. `AGENTS.md` carries the condensed version for day-to-day work.
   Crashes stay in the tool's process.
 - **Tools are not workspaces.** Nothing under `tools/` is an npm package or
   has a build step. Node tools are plain `.js`; Python tools are stdlib-only.
+- **Installed is not checked out** (ADR-0016). The installed `mctl` and its
+  tools are a copy of one commit. What other programs start goes through
+  `~/.m-control/app/launch.js`, never through a path in a checkout or in a
+  version folder.
 
 ## 2. Contracts
 
@@ -157,6 +161,8 @@ of it runs in `pnpm verify`, which CI runs verbatim.
 | `test/docs.test.ts` | Relative links resolve; paths quoted in agent docs exist; skills are valid and indexed |
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundle end to end, in a throwaway HOME |
+| `test/tool-dependencies.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
+| `test/install.test.ts`, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |
 | Review (`REVIEW.md`) | Everything else in this document |
 
 ## Changing this document
