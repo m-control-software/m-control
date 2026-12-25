@@ -200,6 +200,26 @@ describe('pnpm specs', () => {
 });
 
 describe('OpenSpec in this repo', () => {
+  // In a package without this script, pnpm starts the OpenSpec binary of the
+  // root instead, which writes to the user's home and sends telemetry.
+  it('has the wrapper as `pnpm openspec` in every package', () => {
+    const packages = ['packages', 'apps']
+      .flatMap((parent) =>
+        fs
+          .readdirSync(path.join(REPO_ROOT, parent))
+          .map((name) => `${parent}/${name}/package.json`)
+      )
+      .filter((file) => fs.existsSync(path.join(REPO_ROOT, file)));
+    expect(packages).toContain('packages/core/package.json');
+
+    const script = 'node ../../scripts/openspec.mjs';
+    const without = packages.filter((file) => {
+      const text = fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8');
+      return JSON.parse(text).scripts?.openspec !== script;
+    });
+    expect(without, `add to "scripts": "openspec": "${script}"`).toEqual([]);
+  });
+
   // `openspec update` puts the skills into .agents/ and links to them. Git on
   // Windows checks a link out as a small text file: a dead skill.
   it('has real files in .claude/skills, and no .agents/', () => {

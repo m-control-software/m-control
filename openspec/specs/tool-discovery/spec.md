@@ -8,7 +8,7 @@ There is no registration step, so adding or removing a folder is enough.
 
 ### Requirement: A folder with a manifest is a tool
 Every folder at or below a tools root that holds a `manifest.json` SHALL be a tool, at any depth. A new tool
-SHALL be found by the next command without being registered.
+SHALL be found by the next command without being registered. This spec does not cover links to folders.
 
 #### Scenario: Tools at different depths
 - **WHEN** a root has manifests in `a/tool-one` and in `b/c/tool-two`

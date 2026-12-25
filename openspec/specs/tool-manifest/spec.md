@@ -103,10 +103,10 @@ with dots into the `tools` section of the config, such as `azdo.token`.
 - **WHEN** a valid manifest also has `$schema` and `extra`
 - **THEN** it is accepted
 
-### Requirement: The JSON Schema agrees with mctl
-The JSON Schema of the manifest SHALL accept a manifest exactly when `mctl` accepts it, so that an editor
-shows the same faults.
+### Requirement: The JSON Schema has the same rules
+The JSON Schema of the manifest SHALL apply the rules of this spec to the fields that it names, so that an
+editor shows the same faults as `mctl`. Its only other rule SHALL be that `$schema` is a string.
 
 #### Scenario: The same answer
-- **WHEN** a manifest breaks one of the rules above
+- **WHEN** a manifest has an `id`, `runtime` or `timeoutMs` that this spec does not allow
 - **THEN** both the schema and `mctl` refuse it

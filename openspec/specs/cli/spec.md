@@ -102,9 +102,11 @@ events that `mctl` adds itself.
 - **AND** the `debug` message and the `error` with the code `TOOL_CRASH` are among them
 
 ### Requirement: The exit code of run
-`mctl run` SHALL exit with 0 when there was no `error` event, with 1 when the tool sent an `error` or `mctl`
-could not start it, and with 2 when `mctl` reported a crash or an exceeded limit. When several apply, the
-highest counts. The exit code of the tool itself SHALL NOT be passed on.
+For a tool whose events follow `tool-protocol`, `mctl run` SHALL exit with 0 when there was no `error` event,
+with 1 when the tool sent an `error` or `mctl` could not start it, and with 2 after an `error` with one of the
+codes reserved for `mctl`: a crash or an exceeded limit. When several apply, the highest counts. A limit
+exceeded after the outcome is only a warning and does not change the exit code. The exit code of the tool
+itself SHALL NOT be passed on.
 
 #### Scenario: Only a problem in the log
 - **WHEN** a tool logs a message of level `error` and then sends a `result`
@@ -126,15 +128,23 @@ highest counts. The exit code of the tool itself SHALL NOT be passed on.
 - **WHEN** a tool is stopped by its time budget before it sent an outcome
 - **THEN** the exit code is 2
 
+#### Scenario: Too slow after the result
+- **WHEN** a tool sends a `result` and is then stopped by its time budget
+- **THEN** the exit code is 0
+
 ### Requirement: doctor checks the setup
 `mctl doctor` SHALL check the config, the tools roots, every manifest, the command of each runtime that a
-tool uses, and the required config keys of every tool, without running a tool. It SHALL exit with 1 when a
-check fails and with 0 otherwise. A missing user config, a root that does not exist, and finding no tool are
+tool uses, and the required config keys of every tool, without running a tool. An id that two tools have is a
+failure too. It SHALL exit with 1 when a check fails and with 0 otherwise. A missing user config, a root that does not exist, and finding no tool are
 warnings, not failures.
 
 #### Scenario: A manifest that is not valid
 - **WHEN** a root has a valid tool and one with an invalid manifest
 - **THEN** the invalid one is reported as a failure, and the exit code is 1
+
+#### Scenario: Two tools with one id
+- **WHEN** two roots each have a tool with the id `dup`
+- **THEN** the manifest in the second root is reported as a failure, and the exit code is 1
 
 #### Scenario: An interpreter that is missing
 - **WHEN** a tool uses a runtime whose command does not exist

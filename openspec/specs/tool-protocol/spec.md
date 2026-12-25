@@ -12,13 +12,14 @@ everything that a tool must do.
 ### Requirement: The request arrives on standard input
 `mctl` SHALL start the tool as a process of its own, write one JSON object to its standard input and close
 it. The object holds `context` with `toolId`, `config` (a flat map) and `workspaceRoot` (the absolute path
-of the directory `mctl` was started in), and `input`. The tool SHALL get no command-line arguments.
+of the directory `mctl` was started in), and `input`. The tool SHALL get no command-line arguments and SHALL
+run in the directory `mctl` was started in.
 
 #### Scenario: A run with input
 - **WHEN** the user runs `mctl run echo name=Ann` in a project directory
 - **THEN** the tool reads `toolId` "echo", `workspaceRoot` with the path of that directory, and `input`
   `{"name":"Ann"}`
-- **AND** its argument list is empty
+- **AND** its argument list is empty and its working directory is that directory
 
 #### Scenario: A tool that does not read its request
 - **WHEN** a tool closes its standard input and then reports a `result`
@@ -55,14 +56,28 @@ go into `log` events.
 - **WHEN** a tool cannot do its work
 - **THEN** its first event is `started`, its last event is `error`, and it sends no `result`
 
-### Requirement: Log and error events have a fixed payload
-The payload of a `log` event SHALL have a `level` (`debug`, `info`, `warn` or `error`) and a `message`, and
-may have `data`. The payload of an `error` event SHALL have a `message` and `recoverable`, and may have a
-`code` for scripts. `recoverable` SHALL be true when the user can fix the cause and false when it is a bug.
+### Requirement: Payloads
+The payload of `started`, `log` and `error` SHALL be an object. That of `log` SHALL have a `level` (`debug`,
+`info`, `warn` or `error`) and a `message`, and may have `data`. That of `error` SHALL have a `message` and
+`recoverable`, true when the user can fix the cause and false when it is a bug, and may have a `code` for
+scripts. A `result` may have any payload, also `null`.
+
+#### Scenario: A result without a value
+- **WHEN** a tool sends a `result` with the payload `null` and exits with 0
+- **THEN** the run succeeds
 
 #### Scenario: A required setting is missing
 - **WHEN** a tool runs without a config key that its manifest requires
 - **THEN** it sends an `error` with `recoverable` true that names the key
+
+### Requirement: Error codes of mctl are reserved
+A tool SHALL NOT use the codes `TOOL_CRASH`, `RUNNER_TIMEOUT`, `RUNNER_MAX_OUTPUT_BYTES` and
+`RUNNER_MAX_EVENTS` in its own `error` events. `mctl` uses them for a crash and an exceeded limit, and takes
+them for that also when a tool sends them.
+
+#### Scenario: A tool uses a reserved code
+- **WHEN** a tool sends an `error` with the code `TOOL_CRASH` and exits with 1
+- **THEN** `mctl run` exits with 2, as after a crash
 
 ### Requirement: A tool ends with the exit code of its outcome
 A tool SHALL exit with 0 after a `result` and with 1 after an `error` for an expected failure. An exit code
@@ -77,9 +92,10 @@ of 2 or more SHALL mean a crash.
 - **THEN** it exits with 1
 
 ### Requirement: Events are passed on in order, and other output is skipped
-`mctl` SHALL pass on every line that is a JSON object with a text `type`, `ts` and `toolId` and any
-`payload`, in the order of arrival. It SHALL skip any other line with a warning on standard error, and the
-run SHALL go on. Empty lines are skipped without a warning.
+`mctl` SHALL pass on the events of a tool in the order of arrival. It SHALL skip a line that is not a JSON
+object with a text `type`, `ts` and `toolId` and a `payload`, with a warning on standard error, and the run
+SHALL go on. Empty lines are skipped without a warning. What happens to an event whose payload breaks the
+requirement "Payloads" is not specified.
 
 #### Scenario: Plain text on standard output
 - **WHEN** a tool prints the line `hello` and then a `result`
@@ -121,15 +137,13 @@ event of its own. It SHALL do so also when the tool has already sent its outcome
 
 ### Requirement: A run has limits
 `mctl` SHALL stop a tool that runs longer than its time budget, writes more than 10 MiB to standard output
-or sends more than 10,000 events, together with the processes that the tool started. It SHALL then report an
-`error` with the code `RUNNER_TIMEOUT`, `RUNNER_MAX_OUTPUT_BYTES` or `RUNNER_MAX_EVENTS` and `recoverable`
-false. When the tool has already sent its outcome, a warning on standard error SHALL take the place of that
-`error`.
+or sends more than 10,000 events. It SHALL then report an `error` with the code `RUNNER_TIMEOUT`,
+`RUNNER_MAX_OUTPUT_BYTES` or `RUNNER_MAX_EVENTS` and `recoverable` false. When the tool has already sent its
+outcome, a warning on standard error SHALL take the place of that `error`.
 
 #### Scenario: The tool takes too long
 - **WHEN** a tool is still running when its time budget is over
-- **THEN** the tool and the processes that it started are stopped
-- **AND** the run ends with an `error` with the code `RUNNER_TIMEOUT`
+- **THEN** the run ends with an `error` with the code `RUNNER_TIMEOUT`
 
 #### Scenario: Too much output
 - **WHEN** a tool writes 11 MiB to standard output
@@ -143,6 +157,26 @@ false. When the tool has already sent its outcome, a warning on standard error S
 - **WHEN** a tool sends a `result` and is still running when its time budget is over
 - **THEN** the tool is stopped with a warning on standard error
 - **AND** the `result` stays the only outcome
+
+### Requirement: Stopping covers what the tool started
+To stop a tool, `mctl` SHALL end the tool and every process below it: on Windows by force, on Linux and macOS
+by asking each one to end (SIGTERM), so one that ignores this lives on. The run SHALL end within about two
+seconds of the stop in any case. `mctl` SHALL warn on standard error when the tool itself did not exit, when
+the processes below it could not be stopped, or when one of them still holds the output of a tool that is
+gone. Another process that lives on may go unnoticed.
+
+#### Scenario: Processes that end when asked
+- **WHEN** a tool with a child process exceeds its time budget, and neither ignores the request to end
+- **THEN** both are gone when the run is over
+
+#### Scenario: A tool that ignores the request
+- **WHEN** a tool on Linux ignores SIGTERM and exceeds a time budget of 1 second
+- **THEN** the run ends after about 3 seconds, and the tool lives on
+- **AND** a warning says that the tool may still be running
+
+#### Scenario: Only a silent child lives on
+- **WHEN** a tool on Linux ends when asked, and its child ignores SIGTERM and does not hold the output
+- **THEN** the child lives on, and there is no warning
 
 ### Requirement: A run ends when the tool exits
 `mctl` SHALL end the run shortly after the tool itself has exited, once it has read what the tool wrote. A

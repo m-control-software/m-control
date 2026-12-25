@@ -42,8 +42,8 @@ names the file.
 
 ### Requirement: Sections of the wrong type are refused
 `paths` and `runtimes` SHALL be objects, and `paths.toolsRoots` SHALL be an array of strings. Each may be
-left out or be `null`, which counts as not set. `mctl` SHALL refuse a file with anything else there, with a
-message that names the key and the type found.
+left out or be `null`, which counts as not set in that file. `mctl` SHALL refuse a file with anything else
+there, with a message that names the key and the type found.
 
 #### Scenario: One root without the array
 - **WHEN** `paths.toolsRoots` is a string
@@ -53,13 +53,19 @@ message that names the key and the type found.
 - **WHEN** `runtimes` is `null`
 - **THEN** the config is accepted and the default commands are used
 
-### Requirement: Errors never show values from the config
-A message about a config that `mctl` cannot use SHALL NOT contain any part of the file's content, except a
-number found as `configVersion`. It may give the position of a syntax error and the type of a value.
+### Requirement: Refusing a config does not show its values
+A message that refuses a config file, or an entry in `runtimes` that is blank or not a string, SHALL NOT
+contain any value from it, except a number found as `configVersion`. It may give the position of a syntax
+error and the type of a value. This does not cover other messages: a command in `runtimes` that cannot be
+started is shown, and so are the tools roots.
 
 #### Scenario: A token in the wrong place
 - **WHEN** the config is not valid JSON because a token stands there without quotes
 - **THEN** the message names the file, and no part of the token appears
+
+#### Scenario: A command that does not exist
+- **WHEN** `runtimes.node` is `no-such-node` and the user runs a node tool
+- **THEN** the message shows `no-such-node`
 
 ### Requirement: Tool sections are merged key by key
 In `tools`, each section that both files have SHALL be merged one level deep: a key of the project replaces
@@ -74,8 +80,10 @@ the same key of the user, with everything below it. The other keys of the user s
 - **THEN** the tool gets `{"x":9}` for `echo.n`
 
 ### Requirement: Paths are replaced, runtimes are merged
-A `paths` in the project config SHALL replace the whole `paths` of the user. `runtimes` SHALL be merged per
-runtime, the project winning.
+A `paths` object in the project config SHALL replace the whole `paths` of the user, also when it names no
+roots. `runtimes` SHALL be merged per runtime, the project winning. A runtime that the project sets to `null`
+SHALL take the command of the user away, so the default is used. A whole `paths` or `runtimes` that is `null`
+in the project SHALL keep that of the user.
 
 #### Scenario: Roots of a project
 - **WHEN** both files set `paths.toolsRoots`
@@ -84,6 +92,14 @@ runtime, the project winning.
 #### Scenario: One runtime in the project
 - **WHEN** the user sets commands for `python` and `node`, and the project sets one for `python`
 - **THEN** the command of the project is used for `python` and that of the user for `node`
+
+#### Scenario: Back to the default in one project
+- **WHEN** the user sets `runtimes.python` to `/x` and the project sets it to `null`
+- **THEN** Python tools are started with the default command, not with `/x`
+
+#### Scenario: The whole section is null
+- **WHEN** the user sets `runtimes.python` to `/x` and the project sets `runtimes` to `null`
+- **THEN** Python tools are started with `/x`
 
 ### Requirement: A project cannot hide a time limit with an unusable one
 `timeouts.default` and each entry of `timeouts.tools` SHALL be merged on their own, the project winning. A
@@ -126,8 +142,8 @@ under `tools`.
 - **THEN** the tool is started without that key
 
 ### Requirement: Commands of runtimes can be replaced
-An entry in `runtimes` SHALL replace the command that starts tools of that runtime. `null` counts as not set.
-When the entry is blank or not a string, `mctl` SHALL NOT start a tool of that runtime and SHALL name the
+An entry in the merged `runtimes` SHALL replace the command that starts tools of that runtime. With `null`
+there, the default command is used. When the entry is blank or not a string, `mctl` SHALL NOT start a tool of that runtime and SHALL name the
 entry. Tools of other runtimes SHALL NOT be affected.
 
 #### Scenario: Another Python
