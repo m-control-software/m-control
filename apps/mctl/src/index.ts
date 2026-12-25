@@ -3,10 +3,13 @@
  * @m-control/mctl - CLI entry point
  */
 
+import * as path from 'path';
+import { globalConfigPath } from '@m-control/core';
 import { runList } from './commands/list';
 import { runRun } from './commands/run';
 import { runInit } from './commands/init';
 import { runDoctor } from './commands/doctor';
+import { runVersion } from './commands/version';
 
 // ---------------------------------------------------------------------------
 // Help
@@ -24,14 +27,17 @@ Usage:
   mctl run <tool-id> --json   Passthrough raw NDJSON output
   mctl doctor                 Diagnose config, tool discovery, and runtimes
 
+  mctl rollback               Go back to the version installed before this one
+
+  mctl --version              Show which version runs, and from where
   mctl --help                 Show this help
 
 Configuration:
   ~/.m-control/config.json          (global)
   <project>/.m-control/config.json  (optional overrides)
 
-Tools are discovered from (first match wins):
-  M_CONTROL_TOOLS_ROOT env var, config paths.toolsRoots, or the repo's tools/
+Tools are discovered in the tools/ next to this mctl, then in the config's
+paths.toolsRoots. The M_CONTROL_TOOLS_ROOT env var replaces both.
   `.trim()
   );
 }
@@ -51,6 +57,21 @@ async function main(): Promise<void> {
   const [command, ...rest] = args;
 
   switch (command) {
+    case '--version':
+    case '-v':
+      runVersion();
+      break;
+
+    // The installed launcher handles this itself, so that it works when the
+    // current version does not. What gets here was started without it.
+    case 'rollback':
+      console.error(
+        `'rollback' is for the installed mctl, and this one was started directly.\n` +
+          `Run: node ${path.join(path.dirname(globalConfigPath()), 'mctl.js')} rollback`
+      );
+      process.exit(1);
+      break;
+
     case 'init':
       runInit();
       break;
