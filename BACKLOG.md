@@ -462,6 +462,15 @@ Elsewhere:
 - `stream-deck`, left by B-038: no test covers a pack that adds a plugin key to another pack's page
   and forgets `requires`. In `lib/Requirements.ps1`, a command called `keys` in `requires.bin` hides
   the property `Keys` of the dictionary: use `GetEnumerator()`.
+- Left by B-013. Each one also changes the spec, or adds a line to it:
+  - `payload: null` in a `started`, `log` or `error` event ends `mctl run` with "Cannot read properties
+    of null", and the result is lost.
+  - `hello-world` loses a large result and still exits with 0, because it calls `process.exit()` before
+    the pipe is empty. `agent-status` ends in the same way.
+  - A manifest with a byte order mark is refused, although the config may have one. Windows PowerShell
+    5.1 writes one.
+  - A tools root that is a file ends every command in a stack trace, `mctl doctor` too.
+  - `mctl doctor` wants `dotnet` also for a tool that is an executable and does not need it.
 - `AGENTS.md`, "Commands": "No other script does it first" means the pnpm scripts. Both installers and
   the session hook install as well.
 Done when: each point about code has a test, and the texts are corrected.
@@ -644,6 +653,14 @@ In the same round, dated notes that B-011 left:
 And from B-017: the table "Dependency rules" in ROADMAP §3 should say two things that `pnpm
 boundaries` already enforces. Tests may also use Node built-ins, and the hub's `app` may not import
 its `adapters`. In the table of ROADMAP §6, add B-506 to the row on pull requests.
+And from B-013, where a text says something else than the code. The specs in `openspec/specs/` are right:
+- `AGENTS.md` and `ONBOARDING.md`: the project config does not win "per key" everywhere. `paths` is
+  replaced whole, `tools` merges one level deep, an unusable timeout does not win.
+- `execution-model.md`: the diagram shows discovery before the config. `OVERVIEW.md`: a crash gives
+  exit code 2, not "2 or more". `constraints.md` §5 quotes a message that does not exist, and its table
+  "Enforcement" lacks `pnpm specs`.
+- Comments in `types.ts` and in the manifest schema: `entry` is never a command name, all four runtimes
+  run, and `mctl` checks neither the folder name, nor semver, nor the `toolId` of an event.
 Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 `docs.test` passes.
 
@@ -657,7 +674,7 @@ Done when: its `CLAUDE.md` and README reflect the buckets for providers.
 #### Specs, tests and gates
 
 ### B-013 · Set up OpenSpec with baseline specs
-`doing` · M · deps: B-007
+`done` · M · deps: B-007
 `openspec init --scope project`: the default installs its skills for *every*
 project on the machine, which would leak into client work. Turn telemetry
 off. Take the project context from `AGENTS.md`. Write baseline specs for
@@ -666,6 +683,7 @@ surface. Every later change is then a delta against real behaviour.
 Done when: `openspec/specs/` holds those five capabilities; nothing was
 written outside the repo; `openspec validate --all --strict` passes and runs
 in `verify`.
+Merged on 2026-12-25 as c6fba71 (#32).
 
 ### B-014 · Agent roles and the backlog script
 `done` · S · deps: —
@@ -684,6 +702,8 @@ architecture docs link to specs instead of restating them. Update
 `add-tool`, `change-contract`, `write-adr` and the three role skills. Borrow two habits from
 obra/superpowers: test-first when applying a change, and a two-stage review
 (spec compliance, then quality) for M and L items.
+Allow `pnpm openspec` in `.claude/settings.json`: the generated skills allow only a bare `openspec`,
+so Claude Code asks each time.
 Done when: the skills reference the OpenSpec steps and one real change has
 gone through propose, apply and archive.
 
@@ -717,7 +737,8 @@ in ROADMAP §7.5, and the weekly workflow publishes the report as an artifact.
 The Windows job is path-filtered on PRs and runs in full nightly. Add a
 recurring gate review: a gate that caught nothing in a quarter and costs more
 than a minute is removed or moved to nightly. `AGENTS.md` states that a new
-gate must give its cost and the failure it prevents.
+gate must give its cost and the failure it prevents. Look at `test/install.test.ts` first (B-025): it
+takes about 113 s on Windows, more than half of that job.
 Done when: the workflows exist, timings show in the CI logs, and the first
 gate review date is set.
 

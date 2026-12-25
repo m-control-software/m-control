@@ -25,8 +25,9 @@ day (ADR-0015). It is a personal tool, not a product (`docs/VISION.md`).
 | `templates/node-tool`, `templates/python-tool` | What `pnpm new:tool` copies. Changing one changes every future tool. |
 | `test-support/` | Shared Vitest helpers for tool tests (`runTool`, `expectProtocol`), imported as `@m-control/test-support` — a Vitest/tsconfig alias, not a package. |
 | `test/` | Repo-wide tests: every tool's conformance, the scaffolder, docs. |
-| `scripts/` | `verify.mjs` (= CI), `boundaries.mjs` + `boundary-rules.mjs`, `smoke.mjs`, `smoke-install.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`; the installers `install.ps1` / `install.sh`, which call `install.mjs` to build and install, and `launcher/`, what it puts outside of a version. |
+| `scripts/` | `verify.mjs` (= CI), `boundaries.mjs` + `boundary-rules.mjs`, `openspec.mjs`, `specs.mjs`, `smoke.mjs`, `smoke-install.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`; the installers `install.ps1` / `install.sh`, which call `install.mjs` to build and install, and `launcher/`, what it puts outside of a version. |
 | `docs/` | ADRs, architecture, project context. Index: `docs/README.md`. |
+| `openspec/` | `specs/`: what the system does today, per capability. `changes/`: proposals. |
 | `.claude/` | Skills (procedures, see below), the verifier agent and hook scripts, shared with Cursor via `.cursor/hooks.json`. |
 
 Tools today: `hello-world` (node) and `hello-python` (python) as protocol
@@ -50,6 +51,8 @@ pnpm build                  # core first, then mctl (mctl compiles against core/
 pnpm typecheck              # workspaces + all tests; needs core built first
 pnpm lint                   # ESLint + Prettier on all TS/JS
 pnpm boundaries             # who may import whom; the rules: scripts/boundary-rules.mjs
+pnpm openspec <command>     # OpenSpec without telemetry or writes to your home; where a skill says `openspec`, run this
+pnpm specs                  # every spec and open change in openspec/ is valid
 pnpm format                 # fix formatting
 pnpm test                   # Vitest: packages/*/test, tools/**/test, test/
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
@@ -92,6 +95,7 @@ typecheck (workspaces, plus every test file via the root `tsconfig.json`),
 lint (ESLint + Prettier on all TS/JS including tools and scripts), boundaries
 (dependency-cruiser checks every import against the table in `docs/ROADMAP.md`
 §3; a new folder under `packages/` or `apps/` fails until it has a rule),
+specs (`openspec validate --all --strict`; no spec at all fails too),
 lint-python (ruff, `ruff.toml`), lint-powershell (PSScriptAnalyzer checks every `.ps1`
 against Windows PowerShell 5.1), test, build, `scripts/smoke.mjs`, then
 `scripts/smoke-install.mjs`. The
@@ -240,6 +244,15 @@ is missing from this list.
 | `orchestrate` | Hold the plan: choose the next item, write prompts for other sessions, check and merge their work. | `pnpm backlog` |
 | `implement-item` | Implement one backlog item, or fix findings on it, and hand it over. | `pnpm backlog show` |
 | `verify-item` | Judge independently whether a branch delivers its item. | `pnpm backlog show` |
+| `openspec` | Start here for OpenSpec when no skill below fits. | `pnpm openspec` |
+| `openspec-explore` | Think a change through before proposing it. | `pnpm openspec` |
+| `openspec-propose` | Write a change: proposal, design, delta specs, tasks. | `pnpm openspec` |
+| `openspec-update-change` | Revise the plan of a change. | `pnpm openspec` |
+| `openspec-apply-change` | Implement the tasks of a change. | `pnpm openspec` |
+| `openspec-sync-specs` | Merge a change's delta specs and keep it open. | `pnpm openspec` |
+| `openspec-archive-change` | Finish a change and archive it. | `pnpm openspec` |
+
+The `openspec*` skills are generated; how to update them is in `.claude/skills/README.md`.
 
 **Roles.** Work on the backlog runs in separate sessions: one orchestrator, and
 one implementer, fixer or verifier per item. The role is the skill a session is

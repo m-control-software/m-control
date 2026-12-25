@@ -9,7 +9,8 @@
     "dev": "tsc -p tsconfig.json --watch",
     "lint": "eslint src test",
     "format": "prettier --write \"{src,test}/**/*.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "openspec": "node ../../scripts/openspec.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5"
