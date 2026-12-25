@@ -525,18 +525,21 @@ Done when: VISION and PROJECT-CONTEXT agree with ROADMAP, and PROJECT-CONTEXT
 points to this file instead of GitHub Projects.
 
 ### B-010 · Resolve ADR-0009's open questions
-`doing` · S · deps: B-008 · branch: b-010-resolve-adr-0009-s-open-questions
+`done` · S · deps: B-008
 Accept the three-bucket split (public generic, private personal, client
 local). Answer the secrets question: plaintext config stays for now, the hub
 never copies or syncs it, and SOPS/age stays an option. Record the org and
 visibility answers already made.
 Done when: ADR-0009 is Accepted, or Accepted-with-supersessions.
+The owner accepted it on 2026-12-24. Merged on 2026-12-25 as 04f95b5 (#25).
 
 ### B-011 · Resolve ADR-0010's open questions
 `todo` · S · deps: B-008
 Decide what survives now that the hub is a first-class app (`kind: app`
 likely dropped; `visibility`, `requires.bin` and `mctl apply` kept or
-deferred).
+deferred). Its "Implementation Notes" and question 5 still say that ADR-0009 depends on
+steps 1 to 3: check that against the accepted ADR-0009. In the same round, add a dated note to
+ADR-0012: it rejects branch protection because the repo is private, and it is public now.
 Done when: ADR-0010 is Accepted, partly Superseded, or Rejected, with reasons.
 
 ### B-012 · Slim AGENTS.md and add nested agent guides
@@ -546,7 +549,8 @@ into `packages/core/AGENTS.md`, `apps/mctl/AGENTS.md` and, later, one per new
 package. Update `docs/architecture/OVERVIEW.md` with the target state, linking
 to ROADMAP rather than restating it. `AGENTS.md` ("Code rules") and `constraints.md` ask for
 the error classes of `core` everywhere, but `packages/contracts`, the dashboard and the hub's
-`domain` may not import `core` (ADR-0015): add the exception.
+`domain` may not import `core` (ADR-0015): add the exception. "Code rules" has no line on
+credentials: add one that points to ADR-0009, rule 4.
 Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 `docs.test` passes.
 
@@ -975,6 +979,10 @@ fixtures and against the real agent.
 
 ### B-303 · Claude managed driver
 `todo` · M · deps: B-302, D-08
+ADR-0009, rule 4, says how the hub handles a credential from an agent's files, not that it may
+use one: whether an agent's own login token may be used is D-08. Settle with it whether the hub
+may hand an API key to an agent process through its environment. Hooks and the agent's shell
+inherit that.
 Done when: D-08 is settled and recorded, and a Claude session can be
 started, chatted with, interrupted and approved from the dashboard.
 
@@ -1051,7 +1059,9 @@ Done when: the Phase 3 exit criterion in ROADMAP §4 holds.
 Additive manifest field `provides: [{ capability, version, ops }]`; the
 `{ op, args }` request shape over Tool Protocol v1; result validation against
 the capability schema; caching; refresh by polling or file watch; providers
-emitting attention items; freshness and failure shown on every widget.
+emitting attention items; freshness and failure shown on every widget. ADR-0009, rule 4, does not
+name a token that a service returns when the hub signs in: if a provider brings one, add it to
+what the rule covers.
 Done when: the ADR is Accepted and the specs are archived.
 
 ### B-402 · Provider kit: schemas, conformance and scaffolder
@@ -1194,7 +1204,8 @@ machine, or the item is dropped with the measurements.
 Where the agent reports it: Claude plan windows (an experimental SDK call),
 Codex rate-limit percentages, Copilot credits. Shown per profile, with "not
 available" where it is not. A call that needs an agent SDK belongs to `apps/hub`, also when it only
-reads: `packages/agents` may not import one.
+reads: `packages/agents` may not import one. ADR-0009, rule 4, is no permission to read usage
+with an agent's own login token: that is D-08.
 Done when: the numbers match each agent's own usage view.
 
 ### B-605 · End-of-day digest of agent work

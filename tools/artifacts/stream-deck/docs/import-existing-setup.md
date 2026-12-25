@@ -26,8 +26,8 @@ Some buttons reference scripts that live OUTSIDE that directory.
   artifacts — spec + generator, not a fourth kind". This is the target
   architecture. Note that it is Status: Proposed, so if the import shows
   the design is wrong somewhere, say so instead of forcing my setup into it.
-- docs/adr/0009-repository-topology-and-personal-work-split.md — the
-  work/personal repo split and what `visibility` means.
+- docs/adr/0009-repository-topology-and-personal-work-split.md — the three
+  buckets (generic, personal, client) and where each one lives.
 - docs/architecture/execution-model.md — the Tool Protocol, if any of my
   scripts should become m-control tools (then use the add-tool procedure).
 - AGENTS.md — repo conventions.
@@ -60,21 +60,21 @@ For each button and each script, decide three things and justify each:
      repos, environments, endpoints, internal process
    - `personal` — mine, nothing to do with work
 
-   This matters because ADR-0009 designates the `m-control` repo as the
-   shareable one, possibly public one day. Client-specific material must
-   not land there.
+   This matters because the `m-control` repo is public. By ADR-0009,
+   personal material must not land there, and client-specific material must
+   not land in any repo of mine.
 
    Treat "this should not move into any repo I own" as a FIRST-CLASS
-   OUTCOME, not a failure of the migration. Whether client work product
-   can live in my personal repositories is a contractual question, not an
-   architectural one — it may be the client's property, confidential, or
-   both. Do not resolve it. Flag it, tell me what specifically looks
-   client-owned or client-revealing, and let me decide.
+   OUTCOME, not a failure of the migration. For client material it is the
+   only one. What can be unclear is whether something is client material:
+   it may be the client's property, confidential, or both. Do not resolve
+   that. Flag it, tell me what specifically looks client-owned or
+   client-revealing, and let me decide. Until I do, treat it as the
+   client's.
 
-   If you find the ADR's three-way `visibility` split has no correct home
-   for client-specific tooling, SAY SO. Note that ADR-0007's multi-root
-   discovery means a tools root does NOT have to be a repo I own — see the
-   in-place option in Disposition below.
+   Client-specific tooling stays in the client's own directory. ADR-0007's
+   multi-root discovery means a tools root does NOT have to be a repo I
+   own — see the in-place option in Disposition below.
 
 2. **Portability.** What would break on a fresh machine?
    - Hardcoded absolute paths
@@ -87,14 +87,15 @@ For each button and each script, decide three things and justify each:
      tools root in `~/.m-control/config.json`. Nothing is copied, nothing
      changes owner, the client's scripts stay in the client's repo where
      their colleagues can use them, and offboarding is deleting one config
-     line. Consider this FIRST for anything client-specific — it is often
-     the right answer, not a fallback.
+     line. Anything client-specific that is kept stays in place like this,
+     or external as below.
    - Becomes an m-control `task` tool in one of my repos (give it a
      kebab-case id) — good for anything generic that is really "run a thing
      and report a result", since it makes the button `mctl run <id>`
      instead of an absolute path that only exists on this machine. Only
      propose this for material that is clearly mine to move.
-   - Stays external, referenced through config rather than a hardcoded path
+   - Stays external: not a tools root, but referenced through config rather
+     than a hardcoded path
    - Dropped (dead, superseded, or not worth carrying)
 
    For each one, say explicitly whose property you think it is and why.
@@ -126,9 +127,9 @@ in AGENTS.md.
   config (`tools['stream-deck'].<key>`), per the open config schema.
 - Do not vacuum the whole source directory into m-control. Classify first;
   some of it should not come along, and some of it should not move at all.
-- Never propose moving client-owned material into my personal repositories
-  as a default. "Leave it where it is and register the directory as a tools
-  root" is a legitimate and often better answer.
+- Never propose moving client-owned material into a repo of mine. Leave it
+  where it is, and register the directory as a tools root or reference it
+  through config.
 - Do not invent Stream Deck schema details. Read the real files. If
   something is ambiguous, say so rather than guessing.
 - Ask me before anything destructive to the existing setup. It currently
@@ -147,8 +148,8 @@ Stream Deck setup" prompt tends to produce a plausible importer that
 quietly drops the external references and copies client-specific scripts
 into a repo intended to be shareable.
 
-**Why it may push back on the ADRs.** ADR-0009 and ADR-0010 are both
-`Proposed` and were written before anyone looked at a real profile. A
+**Why it may push back on the ADRs.** ADR-0009 and ADR-0010 were first
+written before anyone looked at a real profile. A
 migration that discovers the design is wrong is a useful result — record it
 in the ADR's open questions rather than bending the data to fit.
 
