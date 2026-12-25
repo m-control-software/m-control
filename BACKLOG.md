@@ -359,7 +359,7 @@ limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged
 2026-12-24 as 32e8226 (#20).
 
 ### B-036 · Clear what the verifications of B-035, B-006 and B-007 left
-`todo` · M · deps: B-006, B-007, B-035
+`doing` · M · deps: B-006, B-007, B-035
 - `agent-status` prints a config value of the wrong type, in a `log` event and in the result:
   `claudeProjectsDir`, `codexSessionsDir` or `cursorIdeDir` set to `["<token>"]` shows the
   token. Name the type, as `docs/ai/CODING-GUIDELINES.md` says.
