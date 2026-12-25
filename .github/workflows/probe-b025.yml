@@ -9,10 +9,14 @@ permissions:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: node probe/probe.mjs
+      - run: node probe/probe.mjs --only=${{ matrix.part }}

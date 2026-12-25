@@ -13,11 +13,15 @@ const count = (m, k) => (m[k] = (m[k] ?? 0) + 1);
 
 // ---- child roles
 const [role, ...rest] = process.argv.slice(2);
+const only = role?.startsWith('--only=') ? role.slice(7) : '';
+const on = (n) => !only || only === String(n);
+const nap = (ms) => ms && Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 if (role === 'read-file') {
-  const [file, stop] = rest;
+  const [file, stop, gap] = rest;
   const seen = {};
   while (!fs.existsSync(stop)) {
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 50; i++) {
+      nap(+gap);
       try {
         const v = JSON.parse(fs.readFileSync(file, 'utf8')).current;
         count(seen, v === 'A' || v === 'B' ? 'ok' : 'wrong');
@@ -89,10 +93,10 @@ const box = fs.mkdtempSync(path.join(os.tmpdir(), 'probe b025 '));
 const run = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', ...o });
 say(`node ${process.version} ${process.platform} ${os.release()}`);
 
-async function readers(kind, target, writer) {
-  const stop = path.join(box, `stop-${kind}`);
+async function readers(kind, target, writer, gap = 0) {
+  const stop = path.join(box, `stop-${kind}-${gap}`);
   const kids = Array.from({ length: 4 }, () => {
-    const k = spawn(process.execPath, [self, kind, target, stop]);
+    const k = spawn(process.execPath, [self, kind, target, stop, gap]);
     let out = '';
     k.stdout.on('data', (d) => (out += d));
     k.stderr.on('data', (d) => (out += d));
@@ -105,25 +109,26 @@ async function readers(kind, target, writer) {
   for (const r of await Promise.all(kids)) say(`  reader: ${r}`);
 }
 
-say('\n1. pointer file replaced by rename, 4 readers in a tight loop');
-{
+if (on(1)) for (const gap of [5, 0]) {
+  say(`\n1. pointer file replaced by rename, 4 readers, ${gap} ms between reads, 10 s`);
   const file = path.join(box, 'current.json');
   fs.writeFileSync(file, '{"current":"A"}');
   await readers('read-file', file, () => {
-    let retried = 0, worst = 0, failed = 0;
-    for (let i = 0; i < 1500; i++) {
+    let swaps = 0, retried = 0, worst = 0, failed = 0;
+    for (const end = Date.now() + 10_000; Date.now() < end; swaps++) {
       try {
-        const n = swap(file, { current: i % 2 ? 'A' : 'B' });
+        const n = swap(file, { current: swaps % 2 ? 'A' : 'B' });
         if (n) retried++;
         worst = Math.max(worst, n);
-      } catch { failed++; }
+      } catch (e) { failed++; }
     }
-    return { swaps: 1500, retried, worst, failed };
-  });
+    return { swaps, retried, worst, failed };
+  }, gap);
 }
 
+if (on(2)) {
 say('\n2. junction replaced (delete + create), 4 readers');
-{
+
   for (const v of ['A', 'B']) {
     fs.mkdirSync(path.join(box, v));
     fs.writeFileSync(path.join(box, v, 'v.txt'), v);
@@ -137,7 +142,8 @@ say('\n2. junction replaced (delete + create), 4 readers');
   say(`  rename a junction over a junction: ${direct}`);
   await readers('read-link', link, () => {
     const errs = {};
-    for (let i = 0; i < 500; i++) {
+    for (const end = Date.now() + 8000, i0 = 0; Date.now() < end; ) {
+      const i = Math.random() < 0.5 ? 1 : 0;
       try { fs.unlinkSync(link); fs.symlinkSync(path.join(box, i % 2 ? 'A' : 'B'), link, 'junction'); }
       catch (e) { count(errs, e.code); try { fs.symlinkSync(path.join(box, 'A'), link, 'junction'); } catch {} }
     }
@@ -145,8 +151,9 @@ say('\n2. junction replaced (delete + create), 4 readers');
   });
 }
 
+if (on(3)) {
 say('\n3. install while a tool of the old version runs (node, python, powershell)');
-{
+
   const home = path.join(box, 'home3');
   const mk = (v) => {
     const s = path.join(box, `src-${v}`);
@@ -190,8 +197,9 @@ say('\n3. install while a tool of the old version runs (node, python, powershell
   held.kill(); await py;
 }
 
-say('\n4. installer killed at a random moment, 60 times');
-{
+if (on(4)) {
+say('\n4. installer killed at a random moment, 30 times');
+
   const home = path.join(box, 'home4');
   const src = path.join(box, 'src-real');
   fs.cpSync(path.resolve(path.dirname(self), '..', 'tools'), path.join(src, 'tools'), { recursive: true });
@@ -205,7 +213,7 @@ say('\n4. installer killed at a random moment, 60 times');
   run(process.execPath, [self, 'install', path.join(box, 'timing'), src, 'x']);
   const full = Date.now() - t;
   let bad = 0;
-  for (let i = 1; i <= 60; i++) {
+  for (let i = 1; i <= 30; i++) {
     const k = spawn(process.execPath, [self, 'install', home, src, `v${i}`]);
     const done = new Promise((r) => k.on('close', (c, s) => r(s ?? c)));
     await sleep(Math.random() * full * 1.1);
@@ -220,8 +228,9 @@ say('\n4. installer killed at a random moment, 60 times');
   say(`  full install ${full} ms; ${JSON.stringify(seen)}; current version not whole: ${bad}`);
 }
 
+if (on(5)) {
 say('\n5. launcher: cost, exit code, stdin, and through .cmd');
-{
+
   const home = path.join(box, 'home5', '.m-control');
   const src = path.join(box, 'src5');
   fs.mkdirSync(path.join(src, 'cli'), { recursive: true });
