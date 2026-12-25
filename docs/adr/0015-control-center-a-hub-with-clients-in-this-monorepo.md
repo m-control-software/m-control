@@ -13,7 +13,7 @@ waiting, on up to three screens, and to be told when nobody is looking at one.
 
 [ADR-0009](0009-repository-topology-and-personal-work-split.md) (then Proposed) planned an agent
 dashboard and a notification center as Electron apps, each in its own private repo.
-[ADR-0010](0010-tool-kinds-task-app-artifact.md) (Proposed) planned a manifest `kind: "app"` and an
+[ADR-0010](0010-tool-kinds-task-app-artifact.md) (then Proposed) planned a manifest `kind: "app"` and an
 `AppLauncher` to start them. Since then:
 
 - The market research decided to build, not fork (D-16), with the first version on one
@@ -145,7 +145,8 @@ the better choice for one window on one screen.
   for the agent dashboard and the notification center. The split into generic, personal and client
   material stays, and ADR-0009 is now Accepted with it.
 - **Supersedes in part:** [ADR-0010](0010-tool-kinds-task-app-artifact.md): `kind: "app"` and
-  `AppLauncher` as the way to run them. B-011 settles whether anything else needs the kind.
+  `AppLauncher` as the way to run them. ADR-0010 is now Accepted without them: nothing else needs the
+  kind.
 - **Depends on:** [ADR-0007](0007-config-driven-tool-discovery.md) (tools roots, open config)
 - **Related to:** [ADR-0002](0002-monorepo-workspaces.md),
   [ADR-0004](0004-cli-distribution-strategy.md), [ADR-0012](0012-trunk-based-on-main.md)

@@ -87,6 +87,7 @@ deleting config lines.
    as the teleprompter. Its build output is never committed to a tools repo, because that would add
    hundreds of MB to every clone. The proposal said the same of the agent dashboard and the
    notification center; ADR-0015 replaced that. How mctl starts such an app is open in ADR-0010.
+   *(2026-12-25: answered there. mctl does not start it; a shortcut or a Stream Deck key does.)*
 3. **`m-control` stays free of personal and client material, in every commit.** It is public under
    MIT, in the [`m-control-software`](https://github.com/m-control-software) organization, so its
    whole history is published.

@@ -356,7 +356,7 @@ MControlError
 - TUI / interactive mode — removed in the monorepo refactor, may return later
 - OS keychain for secrets — intentionally deferred
 - Per-tool overrides for `maxOutputBytes` / `maxEvents` (only the timeout is per tool)
-- Manifest `kind` / `visibility` and `mctl apply` — ADR-0010, still Proposed
+- A check for external programs in `mctl doctor`: deferred until a tool needs one (ADR-0010)
 
 ---
 

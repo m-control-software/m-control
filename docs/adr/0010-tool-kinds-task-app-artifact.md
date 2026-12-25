@@ -1,17 +1,29 @@
 # ADR-0010: Tool Kinds — task, app, artifact
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-08-05
 **Deciders:** Michał + Claude
 **Tags:** architecture, plugin, execution-model, manifest
 
-> **Proposed — not decided.** Open questions are listed at the bottom.
-> Resolve them, then flip status to Accepted.
+> **Accepted 2026-12-25, for one part of the proposal.** The title names three kinds; only `task`
+> exists, and it needs no field. None of the proposed manifest fields and commands is built.
 >
-> **Superseded in part by [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md)
-> (Accepted):** the agent dashboard and the notification center become the hub and the dashboard.
-> They are not tools, so they need neither `kind: "app"` nor `AppLauncher`. Whether anything else
-> needs them, and all other parts, stay open here (B-011).
+> | Part | Outcome |
+> |------|---------|
+> | Generated artifacts: spec + generator, an ordinary `task` | **Accepted**, built twice |
+> | `kind: "app"` and `AppLauncher` | **Rejected** |
+> | `visibility` and `mctl list --profile` | **Rejected** |
+> | `kind: "artifact"` and `mctl apply` | **Rejected** in this form |
+> | `kind` as a field | **Rejected** |
+> | `requires.bin` in `mctl doctor` | **Deferred** until a tool needs it |
+>
+> The reasons, and what would reopen each part, are in "Decision". Context, "As first proposed",
+> Consequences, Alternatives, "Corrections" and Implementation Notes are the earlier reasoning, left
+> as written apart from dated notes. The fields and commands that they propose do not exist.
+>
+> **Superseded in part by [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md):**
+> the agent dashboard and the notification center become the hub and the dashboard, which are not
+> tools.
 >
 > **Revised 2026-08-08** — the "generated artifact" pattern below replaced
 > the original plan to version Stream Deck profiles as `artifact`. This
@@ -63,7 +75,39 @@ list by personal vs work on a given machine.
 
 ## Decision
 
-**Proposed — pending the open questions below.**
+**A tool is a `task`: one process per run, over Tool Protocol v1. A config that has to be reproduced
+on another machine is a spec in git plus a generator, and the generator is an ordinary `task`.**
+
+1. **Generated artifacts: accepted.** `stream-deck` and `logi-options` (ADR-0011) are built this way.
+   The rules for such tools are in
+   [`constraints.md` §4](../architecture/constraints.md#4-tools-that-change-live-state). The cost
+   stays: sync is one-way, so a change made in the app is lost unless it reaches the spec.
+2. **`kind: "app"` and `AppLauncher`: rejected.** ADR-0015 took two of the three examples. The third,
+   the teleprompter, is in no backlog item. mctl does not start such an app: a shortcut or a Stream
+   Deck key does. This answers what ADR-0009, rule 2, left open. *Reopen when* an app outside the
+   control center has to be started through mctl and an ordinary `task` that starts it detached is
+   not enough. `logi-options` already restarts the Options+ agent that way.
+3. **`visibility` and `mctl list --profile`: rejected.** ADR-0009 separates material by repo and
+   directory, and a machine lists only the tools roots it has. The cost: `mctl list` shows all of them
+   together. *Reopen when* that list is too long to use, and start from `tags`, which every manifest
+   can already have. How the dashboard recognizes personal tools is for B-407 to settle.
+4. **`kind: "artifact"` and `mctl apply`: rejected in this form.** No such artifact exists. Its
+   examples were agent hooks, which `mctl hub hooks install` will install (ADR-0015), and skills and
+   IDE configs, which no backlog item puts in place. The first set of files that needs it gets an
+   ordinary `task`. Writing outside `~/.m-control/` is no reason for a kind of its own: both generators
+   do it. The cost: that first tool brings its own dry run and backup. *Reopen when* a second such tool
+   repeats the same code.
+5. **`kind` as a field: rejected.** With one kind it says nothing. A tool that can do more says what
+   it can do, as with `provides` for providers (B-401). A new kind needs a new ADR.
+6. **`requires.bin`: deferred.** None of today's seven tools would list anything there. `yt-download`
+   installs and checks its own binaries, and the apps that `stream-deck` and `logi-options` need are
+   not found through `PATH`. The cost: a missing program shows up when the tool runs, as the tool's own
+   error. *Reopen when* a tool needs a program on `PATH` that neither the system nor the tool itself
+   brings. Start from correction 6, which shows a dependency that this field would miss.
+
+### As first proposed
+
+*(2026-08-05. Not built, see above.)*
 
 Add three **optional** manifest fields. All are additive and ignored by
 older readers, so this is **not a breaking change and does not bump
@@ -102,6 +146,8 @@ Behaviour per kind:
   ```
 
 ### Generated artifacts — spec + generator, not a fourth kind
+
+*(Accepted. Where it differs from what was built, "Corrections from the Stream Deck build" is right.)*
 
 Some device configs should not be versioned at all. A captured Stream Deck
 profile encodes *this machine* — absolute paths, device model, plugin
@@ -167,6 +213,8 @@ IDE configs.
 
 ### Visibility
 
+*(2026-12-25: `visibility` is rejected and `requires.bin` deferred, see "Decision".)*
+
 `visibility` supports `mctl list --profile work|personal` and a default
 profile in config. It is a **UX filter only** — the actual personal/work
 separation is the repo boundary in ADR-0009.
@@ -176,6 +224,9 @@ separation is the repo boundary in ADR-0009.
 mid-run failures ("yt-dlp not found") into one clear preflight message.
 
 ## Consequences
+
+*(Of the proposal as a whole. For what was accepted, only the last positive point applies; the costs are
+in "Decision".)*
 
 ### Positive
 - ✅ Three narrow, separately testable capabilities instead of one
@@ -372,7 +423,7 @@ which client-owned packs live outside this repo (ADR-0009).
 
 ## Open Questions
 
-Resolve before flipping to Accepted:
+All answered. The numbers are those of the proposal.
 
 1. **Windows symlinks.** `strategy: "symlink"` requires Developer Mode or
    an elevated shell on Windows, the primary platform here
@@ -381,11 +432,15 @@ Resolve before flipping to Accepted:
    needs live bidirectional sync. Revisit when the first artifact genuinely
    wants edit-in-place — IDE configs are the likely candidate. Default to
    `copy` until then.
+   **No longer matters, 2026-12-25:** there is no `strategy` field without `mctl apply`. A tool that
+   puts files in place copies them, unless it has a reason to do otherwise.
 2. **`mctl apply` safety.** It writes outside `~/.m-control/` for the first
    time. Needs at minimum a `--dry-run`, and probably a backup of anything
    it overwrites. Is that v1 scope or a follow-up? Less pressing now that
    the riskiest case (a live directory the Stream Deck app rewrites on
    quit) is out of `apply` entirely.
+   **Answered 2026-12-25:** both, from the first version, for any tool that writes to a live target.
+   [`constraints.md` §4](../architecture/constraints.md#4-tools-that-change-live-state) requires them.
 3. **The Chrome extension is a genuine misfit** — not a task, app, or
    artifact, but a thing installed into a browser profile. Model it as an
    `artifact` pointing at an unpacked-extension dir, or accept it as a
@@ -397,10 +452,15 @@ Resolve before flipping to Accepted:
 4. **`app` lifecycle.** Does `kind: "app"` need `mctl stop` / `mctl status`,
    or is launch-and-forget sufficient? Launch-and-forget is the smaller
    v1 and can be revisited once two apps exist.
+   **No longer matters, 2026-12-25:** there is no `kind: "app"`. The hub has its own lifecycle
+   (ADR-0015).
 5. **Sequencing.** `kind` + `visibility` + `requires.bin` are cheap and
    unlock ADR-0009 immediately. `AppLauncher` is only needed when the
    teleprompter lands; `mctl apply` when 2–3 real artifacts exist. Ship
    the manifest fields first and defer the runtimes?
+   **No longer matters, 2026-12-25:** nothing here is left to ship. The premise was also wrong: the
+   accepted ADR-0009 needs none of the three fields. It separates by repo and tools root, which
+   ADR-0007 already supports.
 6. **Cross-root generators.** The Stream Deck generator is shared (work
    root) but its personal spec lives in the personal root — the first
    dependency that crosses a tools root. Resolve via a config section
@@ -412,6 +472,9 @@ Resolve before flipping to Accepted:
    See "Corrections from the Stream Deck build".
 
 ## Implementation Notes
+
+> **2026-12-25:** not a plan any more. Steps 1, 2, 4 and 5 are rejected and step 3 is deferred. The
+> last sentence is wrong: ADR-0009 depends on none of them (question 5).
 
 Suggested order, smallest useful increment first:
 
@@ -430,9 +493,12 @@ depends on.
 
 ## Related Decisions
 
-- **Related to:** ADR-0009 (repository topology — consumes `visibility`)
+- **Related to:** [ADR-0009](0009-repository-topology-and-personal-work-split.md) (repository
+  topology; it separates by repo and directory and does not use `visibility`)
+- **Refined by:** [ADR-0011](0011-logi-options-spec-and-live-applier.md) (a generator that also applies)
+- **Question 3 answered by:** [ADR-0014](0014-chrome-bridge-native-messaging.md)
 - **Extends:** ADR-0003 (NDJSON protocol — `task` kind is unchanged protocol v1)
-- **Related to:** ADR-0006 (multi-runtime process runner — `app` sits beside it)
+- **Related to:** ADR-0006 (multi-runtime process runner, still the only one)
 - **Depends on:** ADR-0007 (config-driven discovery)
 - **Superseded in part by:** [ADR-0015](0015-control-center-a-hub-with-clients-in-this-monorepo.md)
 

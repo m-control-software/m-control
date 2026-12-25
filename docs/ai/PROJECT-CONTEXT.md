@@ -37,10 +37,8 @@ be.
 
 ## Open decisions: read before structural work
 
-- [ROADMAP §5](../ROADMAP.md#5-decision-register) lists the open decisions and the
-  items they block.
-- [ADR-0010](../adr/0010-tool-kinds-task-app-artifact.md): optional manifest fields
-  and `mctl apply`.
-
-The ADR states its own status and what is still open. Changing it goes through
-the `write-adr` skill, and a manifest change also through `change-contract`.
+[ROADMAP §5](../ROADMAP.md#5-decision-register) lists the open decisions and the
+items they block. A decision becomes an ADR through the `write-adr` skill, and a
+manifest change also goes through `change-contract`.
+[ADR-0010](../adr/0010-tool-kinds-task-app-artifact.md) says which manifest fields
+were already considered and rejected, or deferred.
