@@ -52,8 +52,8 @@ This is the goal, not today's state.
 - **A cloud service.** It runs on your own machine, and nothing is exposed to the
   internet. Your phone or tablet may connect to it one day, but it stays on your machine.
 - **A replacement for the tools you work with.** Editors, CI, monitoring and issue
-  trackers keep their jobs. Of what happens there, m-control shows only the pull requests
-  and work items that wait on you, and helps you act on them.
+  trackers keep their jobs. m-control shows your agent sessions, your pull requests, and the
+  reviews and work items that wait on you, and helps you act on them.
 - **A hidden hand in your sessions.** It writes only to sessions it owns. It answers in
   another one only through a channel that the agent offers for it.
 - **A copy of client data.** It keeps metadata. Transcripts stay in the agent's own
