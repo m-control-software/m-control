@@ -12,8 +12,9 @@ import {
   EXIT_CODES,
   RUNNER_ERROR_CODES,
 } from '../types';
-import { RunnerError } from '../errors';
+import { ConfigError, RunnerError } from '../errors';
 import { DEFAULT_TIMEOUT_MS } from '../config';
+import { describeType } from '../describe-type';
 import { createDiagnosticsOutput } from './diagnostics';
 import { killProcessTree } from './kill-tree';
 
@@ -41,6 +42,12 @@ const EXIT_GRACE_MS = 500;
 /** How long a tool that was stopped may take to exit. */
 const KILL_GRACE_MS = 2_000;
 
+/**
+ * The longest delay a Node.js timer can hold, about 24.8 days. A longer one
+ * becomes 1 ms, which would stop the tool at once.
+ */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 /** Per-runtime command overrides, e.g. { python: 'py' }. */
 export type RuntimeCommandOverrides = Partial<Record<ToolRuntime, string>>;
 
@@ -63,14 +70,16 @@ export interface SpawnCommand {
  *   dotnet      -> "dotnet <entry>" for .dll entries, direct spawn for executables
  *
  * Overrides (from config.runtimes) replace the interpreter command only —
- * argument shape stays the same.
+ * argument shape stays the same. Nothing checks them when the config is loaded,
+ * so an override that is not a string is a ConfigError here. Only the entry of
+ * `runtime` is looked at: a wrong one for python does not stop a node tool.
  */
 export function resolveSpawnCommand(
   runtime: ToolRuntime,
   entryPath: string,
   overrides?: RuntimeCommandOverrides
 ): SpawnCommand {
-  const override = overrides?.[runtime];
+  const override = commandOverride(runtime, overrides);
   const isWindows = process.platform === 'win32';
 
   switch (runtime) {
@@ -101,6 +110,24 @@ export function resolveSpawnCommand(
   }
 }
 
+/** The user's command for `runtime`. null counts as not set. */
+function commandOverride(
+  runtime: ToolRuntime,
+  overrides?: RuntimeCommandOverrides
+): string | undefined {
+  const value: unknown = overrides?.[runtime];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') {
+    // The type, not the value: it may be a token in the wrong place.
+    throw new ConfigError(
+      `runtimes.${runtime} in the config must be a command, as a string, but ` +
+        `it is ${describeType(value)}. Fix it in a text editor, or remove it ` +
+        `to use the default.`
+    );
+  }
+  return value;
+}
+
 // ---------------------------------------------------------------------------
 // ProcessRunner
 // ---------------------------------------------------------------------------
@@ -119,7 +146,7 @@ export function resolveSpawnCommand(
  *
  * Guardrails (each stops the tool and every process it started, see
  * kill-tree.ts):
- *   - timeoutMs:      after N ms
+ *   - timeoutMs:      after N ms, at most MAX_TIMER_MS
  *   - maxOutputBytes: if stdout exceeds N bytes
  *   - maxEvents:      after N events yielded
  *
@@ -142,6 +169,7 @@ export class ProcessRunner implements Runner {
     options?: RunnerOptions
   ): AsyncIterable<ToolEvent> {
     const opts: ResolvedOptions = { ...DEFAULTS, ...options };
+    opts.timeoutMs = Math.min(opts.timeoutMs, MAX_TIMER_MS);
     const request: ToolRequest = { context, input };
     const requestJson = JSON.stringify(request);
 

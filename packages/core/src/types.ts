@@ -221,7 +221,8 @@ export interface RunnerOptions {
   /**
    * Maximum execution time in milliseconds, counted until the tool process
    * itself exits. The run ends at most a few seconds later, even when a process
-   * the tool started keeps its output open.
+   * the tool started keeps its output open. More than 2^31-1 (about 24.8 days)
+   * counts as 2^31-1, the most a timer can hold.
    * @default 30_000
    */
   timeoutMs?: number;
@@ -357,7 +358,8 @@ export interface MControlConfig {
   };
   /**
    * Per-runtime command overrides, e.g. { "python": "py" } on Windows.
-   * Defaults are chosen per platform by the runner.
+   * Defaults are chosen per platform by the runner. Not checked on load: the
+   * runner throws a ConfigError when the entry it needs is not a string.
    */
   runtimes?: Partial<Record<ToolRuntime, string>>;
   /**
