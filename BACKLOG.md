@@ -641,6 +641,9 @@ In the same round, dated notes that B-011 left:
   places. The conclusion stands, because the packs name these apps, not the manifest.
 - ADR-0012 still says that a pull request for every change is not worth it while solo. Backlog
   items go through one now.
+And from B-017: the table "Dependency rules" in ROADMAP §3 should say two things that `pnpm
+boundaries` already enforces. Tests may also use Node built-ins, and the hub's `app` may not import
+its `adapters`.
 Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 `docs.test` passes.
 
@@ -693,11 +696,12 @@ Done when: `verify` runs unit and integration as separate, timed steps, and
 the existing tests are classified.
 
 ### B-017 · Enforce module boundaries with dependency-cruiser
-`doing` · S · deps: B-007, B-008
+`done` · S · deps: B-007, B-008
 Encode the ROADMAP §3 dependency table for what exists today (`core`, `mctl`,
 `tools`, test-support), ready for the new packages.
 Done when: a `boundaries` step in `verify` takes a few seconds, and a
 deliberate violation fails it with a message saying which rule broke and why.
+Merged on 2026-12-25 as baba433 (#30).
 
 ### B-018 · Add StrykerJS mutation testing for packages/core
 `todo` · M · deps: B-016
@@ -778,6 +782,14 @@ belong to one screen (theme, brightness, font, motion). Decide how the dashboard
 the hooks each get a credential, and with which scopes (ADR-0015). Do not give the CLI `approve`:
 an agent with a shell could then approve its own request with `mctl`. That only makes it harder,
 because a process of the same user can read what the user can read.
+These are the first real packages for `pnpm boundaries` (B-017):
+- The rules for the hub match only `apps/hub/[src/]domain/` and `app/`. Keep that layout, or change
+  the rules: in `src/sessions/domain/` nothing is reported.
+- Turn on `detectImportsInAmbientModules` and `detectProcessBuiltinModuleCalls` in
+  `scripts/boundaries.mjs`, with a test: without them, an import inside `declare module` and
+  `process.getBuiltinModule()` pass unseen.
+- A script in `packages/contracts` may not use Node built-ins. The JSON Schema generator goes into
+  the root `scripts/`.
 Done when: the hub starts and stops cleanly on Windows and Linux; requests
 without a valid device credential, without the needed scope or from a foreign
 origin are rejected (with tests); a route without a declared scope fails at start
@@ -790,6 +802,9 @@ mobile reserved), navigation, theme switch (system, light, dark), a
 kitchen-sink route showing every component in every state, and a PWA
 manifest. The logo and the version label, with `-dev` for a development build. The logo files
 come from the owner's brand kit, which is not in the repo: ask for them before starting.
+`pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
+development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
+folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
 Done when: the shell renders correctly at all three viewports and both
 themes, and reconnects to the hub on its own.
 
@@ -879,6 +894,8 @@ Only the CLI installs hooks, and the dashboard may show the command (ADR-0015). 
 scope `ingest`. An event is bound to its own request: it never changes the text of a request that
 is already open, and never closes the request of another hook. Otherwise the owner approves one
 text and another command runs.
+A hook script imports nothing from the monorepo (ROADMAP §3), but `pnpm boundaries` checks that only
+in `.claude/hooks`. Add a rule for the folder where these scripts live.
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
