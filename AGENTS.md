@@ -68,6 +68,8 @@ in `pnpm-workspace.yaml`:
   or the root's declares. Declare what is missing where it is used; never hoist.
 - A new version must be public for 7 days, and install scripts of dependencies do
   not run. An exception names the exact version, or the package, and the reason.
+- No script installs anything by itself: after a pull that changes the
+  dependencies (`pnpm-lock.yaml`), run `pnpm install`.
 - Scripts take their arguments as they are (`pnpm verify --from=test`). Don't put
   `--` before them: pnpm passes it on, and the script refuses it.
 

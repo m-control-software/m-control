@@ -83,11 +83,16 @@ Never accept a handoff on its word.
 Merging needs the owner's go, for each item or as a standing approval they
 gave in this session.
 
+The implementer opens the draft pull request. If there is none, open it yourself
+(step 0). Opening one is not an approval to merge.
+
 From a cloud session, merge the pull request through the API. Never rebase the
 branch and never force-push it: that replaces the commits that were checked.
 
 ```bash
 R=repos/<owner>/<repo>
+# 0. Only when the branch has no pull request. body.md holds the HANDOFF block.
+gh api -X POST $R/pulls -f base=main -f head=<branch> -f title="<title>" -F body=@body.md -F draft=true
 # 1. Bring the branch up to date with main. 422 "no new commits": it already is.
 gh api -X PUT $R/pulls/<n>/update-branch -f expected_head_sha=<checked commit>
 # 2. The commit to merge. The update runs in the background: look again until it changes.

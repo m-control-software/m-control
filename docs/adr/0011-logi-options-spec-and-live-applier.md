@@ -47,7 +47,7 @@ that compiles declarative packs and applies them to the live store.
    `device`, and `profiles[]`, mirroring stream-deck's `*.deck.json`.
    - **Discovery:** the tool's own `specs/` folder (empty by design) plus
      `tools.logi-options.packDirs`, where a pack dir may be a root holding
-     several packs. Personal packs live in `C:\MikeM\m-control-personal`.
+     several packs. Personal packs live in e.g. `C:/path/to/my-packs`.
    - **Merge:** per button; the same button set by two packs is a hard error.
 2. **The user-facing format names buttons and actions only:** `shortcut`,
    `preset` (catalog alias), `card`, `nothing`, `raw`, and `gestures`. Card bodies
