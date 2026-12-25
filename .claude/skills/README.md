@@ -42,6 +42,24 @@ the time, a script every time (`LESSONS-LEARNED.md`, 2026-09-25).
 After adding a skill, add its row to the table in `AGENTS.md`
 (`test/docs.test.ts` fails otherwise).
 
+## The OpenSpec skills
+
+OpenSpec generates `openspec` and `openspec-*`. Don't edit them: the next update
+overwrites it. To update them:
+
+1. Set the exact new version of `@fission-ai/openspec` in the root `package.json`,
+   and run `pnpm install`.
+2. Run `pnpm openspec update`. It writes the skills to `.agents/skills`. On Linux and
+   macOS it also replaces ours with links, which a Windows checkout turns into dead
+   text files. Put real files back:
+
+   ```bash
+   find .claude/skills -type l -delete && mv .agents/skills/openspec* .claude/skills/
+   ```
+
+3. Delete `.agents/`, read the diff, and run `pnpm verify`.
+   `test/openspec.test.ts` fails on a link and on a tracked `.agents/`.
+
 ## Where each assistant reads from
 
 | Assistant | Rules | Skills | Hooks / environment |

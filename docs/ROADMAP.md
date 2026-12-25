@@ -11,7 +11,7 @@ Where things live, so each fact has one home:
 | Question | Home |
 |----------|------|
 | Why we decided something | [adr/](adr/) |
-| What the system does (behaviour) | `openspec/specs/` once B-013 lands |
+| What the system does (behaviour) | [../openspec/specs/](../openspec/specs/) |
 | What is being worked on, in what order, with what status | [../BACKLOG.md](../BACKLOG.md), the only place status is kept |
 | Phases, target architecture, open decisions | this file |
 | How to work in the repo | [../AGENTS.md](../AGENTS.md) |
@@ -131,7 +131,7 @@ This section keeps the detail.
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
 | `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601) or a native kiosk window, if B-108 needs one. Talks to the hub only through its API. | when needed |
 | `tools/**` | Tool processes. Providers are tools that declare `provides`. | yes |
-| `openspec/` | Canonical specs and change proposals. | B-013 |
+| `openspec/` | Canonical specs and change proposals. | yes |
 
 Where agent code goes:
 
