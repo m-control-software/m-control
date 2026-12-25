@@ -143,7 +143,9 @@ database only up to 256 MB, and runs in a child process that is stopped after
 Providers that lack config or local data are **skipped** with a log line — never
 an error. A provider that breaks or runs out of time is reported as **failed**
 (`"failed": true` in `providers[]`, a warning in the output) and the others
-still return. Read a failed provider as "unknown", not as "nothing waiting".
+still return. So is one whose folder key below is set to something other than a
+string; the reason names the type, never the value. Read a failed provider as
+"unknown", not as "nothing waiting".
 Claude Code **web** sessions have no public status API yet; local sessions are
 covered.
 

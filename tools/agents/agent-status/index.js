@@ -733,7 +733,7 @@ const CURSOR_CMD_RE =
 
 function cursorUserDir(config) {
   const override = config['agent-status.cursorIdeDir'];
-  if (override) return String(override);
+  if (override) return override;
   if (process.platform === 'win32') {
     const appData =
       process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
@@ -1096,8 +1096,39 @@ const failure = (provider, reason) => ({
   agents: [],
 });
 
+/** The config key that replaces the folder a local provider reads. */
+const FOLDER_KEYS = {
+  'claude-code': 'agent-status.claudeProjectsDir',
+  codex: 'agent-status.codexSessionsDir',
+  'cursor-ide': 'agent-status.cursorIdeDir',
+};
+
+/** Names a value's type for a message that must not show the value. */
+function describeType(value) {
+  if (Array.isArray(value)) return 'an array';
+  return typeof value === 'object' ? 'an object' : `a ${typeof value}`;
+}
+
+/**
+ * What is wrong with the provider's folder key, or null. The message names the
+ * type and not the value, which can be a token in the wrong place.
+ */
+function folderKeyProblem(provider, config) {
+  const key = FOLDER_KEYS[provider];
+  const value = key && config[key];
+  if (value === undefined || value === null || typeof value === 'string')
+    return null;
+  return (
+    `tools.${key} must be a path string, but it is ${describeType(value)}. ` +
+    `Fix it in ~/.m-control/config.json.`
+  );
+}
+
 /** Never rejects and never outlives opts.providerTimeoutMs. */
 async function runProvider(provider, config, opts, sys) {
+  const problem = folderKeyProblem(provider, config);
+  if (problem) return failure(provider, problem);
+
   const scan = CHILD_PROCESS_PROVIDERS.includes(provider)
     ? scanInChild(provider, config, opts, sys)
     : withTimeout(
