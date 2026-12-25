@@ -413,6 +413,15 @@ Merged on 2026-12-25 as dd5f517 (#26). The point about `minimumReleaseAgeExclude
   starts with an install. Say that no other script does.
 Done when: each point about code or a script is done with a test, and the texts are corrected.
 
+### B-038 · Let `stream-deck` check what its specs require
+`todo` · S · deps: none
+A spec can say `requires: { bin, plugins }`, and `spec-format.md` calls that "what the machine
+needs". `lib/Spec.ps1` merges it, but nothing reads it: a missing plugin gives a dead key without
+a warning, on a new machine above all. Warn in `check=true` and on install, by pack and by name; do
+not refuse. If one of the two lists cannot be checked reliably, drop it from the format.
+Done when: a missing plugin is a warning, with a test on both systems; the real check on the work
+machine is a line in O-12.
+
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
 Found while doing B-030, and confirmed in `packages/core/src/config.ts`. `loadLayer`
@@ -561,13 +570,14 @@ Done when: ADR-0009 is Accepted, or Accepted-with-supersessions.
 The owner accepted it on 2026-12-24. Merged on 2026-12-25 as 04f95b5 (#25).
 
 ### B-011 · Resolve ADR-0010's open questions
-`doing` · S · deps: B-008
+`done` · S · deps: B-008
 Decide what survives now that the hub is a first-class app (`kind: app`
 likely dropped; `visibility`, `requires.bin` and `mctl apply` kept or
 deferred). Its "Implementation Notes" and question 5 still say that ADR-0009 depends on
 steps 1 to 3: check that against the accepted ADR-0009. In the same round, add a dated note to
 ADR-0012: it rejects branch protection because the repo is private, and it is public now.
 Done when: ADR-0010 is Accepted, partly Superseded, or Rejected, with reasons.
+The owner accepted it on 2026-12-25. Merged on 2026-12-25 as 7234546 (#27).
 
 ### B-012 · Slim AGENTS.md and add nested agent guides
 `todo` · M · deps: B-008
@@ -578,6 +588,15 @@ to ROADMAP rather than restating it. `AGENTS.md` ("Code rules") and `constraints
 the error classes of `core` everywhere, but `packages/contracts`, the dashboard and the hub's
 `domain` may not import `core` (ADR-0015): add the exception. "Code rules" has no line on
 credentials: add one that points to ADR-0009, rule 4.
+In the same round, dated notes that B-011 left:
+- ADR-0010, "Alternatives", Option A: the decision is now close to it (a task starts an app, a task
+  places files), but the text still calls that dishonest. Say why the argument no longer decides.
+- ADR-0010, "Decision" 4: say whether `agent-status setup=claude-hooks`, which already changes
+  another program's settings file, counts as the first tool of its kind.
+- ADR-0010, "Decision" 6: `stream-deck` and `logi-options` do look in `PATH` as well, among other
+  places. The conclusion stands, because the packs name these apps, not the manifest.
+- ADR-0012 still says that a pull request for every change is not worth it while solo. Backlog
+  items go through one now.
 Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 `docs.test` passes.
 

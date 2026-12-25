@@ -1,6 +1,6 @@
 ---
 name: write-adr
-description: Record an architectural decision as an ADR in docs/adr/, or update an existing ADR's status (supersede, deprecate, accept a Proposed one). Use when the user asks to write, draft or record an ADR or a design decision, when a change is hard to reverse or changes a contract (the change-contract skill sends you here), or when a Proposed ADR (e.g. 0010) is being decided. Not for naming conventions, bug fixes or refactors.
+description: Record an architectural decision as an ADR in docs/adr/, or update an existing ADR's status (supersede, deprecate, accept a Proposed one). Use when the user asks to write, draft or record an ADR or a design decision, when a change is hard to reverse or changes a contract (the change-contract skill sends you here), or when a Proposed ADR is being decided. Not for naming conventions, bug fixes or refactors.
 ---
 
 # Write an ADR

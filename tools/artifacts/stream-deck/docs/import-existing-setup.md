@@ -24,8 +24,8 @@ Some buttons reference scripts that live OUTSIDE that directory.
 
 - docs/adr/0010-tool-kinds-task-app-artifact.md — especially "Generated
   artifacts — spec + generator, not a fourth kind". This is the target
-  architecture. Note that it is Status: Proposed, so if the import shows
-  the design is wrong somewhere, say so instead of forcing my setup into it.
+  architecture. If the import shows that the design is wrong somewhere, say
+  so instead of forcing my setup into it.
 - docs/adr/0009-repository-topology-and-personal-work-split.md — the three
   buckets (generic, personal, client) and where each one lives.
 - docs/architecture/execution-model.md — the Tool Protocol, if any of my

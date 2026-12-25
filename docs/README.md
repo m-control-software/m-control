@@ -23,7 +23,7 @@ Where to find what, and how the documentation is kept honest.
 
 **Making an architectural change?**
 1. [architecture/constraints.md](architecture/constraints.md): non-negotiable rules
-2. [adr/](adr/): past decisions; ADR-0015 is the control center architecture; ADR-0010 is still Proposed
+2. [adr/](adr/): past decisions; ADR-0015 is the control center architecture
 3. The `change-contract` and `write-adr` skills (`AGENTS.md` → "Procedures")
 
 ## Layout
@@ -37,7 +37,7 @@ docs/
 ├── research/               Merged market and code research, dated
 ├── design/                 Approved dashboard design: brief, mockup, images
 ├── architecture/
-│   ├── OVERVIEW.md         Component map, run flow, tool kinds
+│   ├── OVERVIEW.md         Component map, run flow, shapes of tools
 │   ├── constraints.md      ⚠️ The hard rules + what enforces them
 │   └── execution-model.md  Tool Protocol v1
 ├── ai/
