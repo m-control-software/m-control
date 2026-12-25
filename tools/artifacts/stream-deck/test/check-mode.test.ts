@@ -91,6 +91,7 @@ function snapshot(dir: string): Record<string, string> {
 }
 
 windowsOnly('stream-deck check mode', () => {
+  let appDir: string;
   let profilesRoot: string;
   let packDir: string;
   let stateDir: string;
@@ -98,7 +99,9 @@ windowsOnly('stream-deck check mode', () => {
   let config: Record<string, string>;
 
   beforeEach(() => {
-    profilesRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-profiles-'));
+    // A folder of its own, because the tool looks for Plugins next to it.
+    appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-app-'));
+    profilesRoot = path.join(appDir, 'ProfilesV3');
     packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-packs-'));
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-state-'));
     launchersDir = path.join(stateDir, 'launchers');
@@ -134,7 +137,7 @@ windowsOnly('stream-deck check mode', () => {
   });
 
   afterEach(() => {
-    fs.rmSync(profilesRoot, { recursive: true, force: true });
+    fs.rmSync(appDir, { recursive: true, force: true });
     fs.rmSync(packDir, { recursive: true, force: true });
     fs.rmSync(stateDir, { recursive: true, force: true });
   });
@@ -294,6 +297,83 @@ windowsOnly('stream-deck check mode', () => {
       // This is what the alias fixes.
       expect(after.result!.buildHash).not.toBe(before.result!.buildHash);
     }, 120_000);
+  });
+
+  /** The shared pack needs these two, in requires.plugins and with its keys. */
+  describe('plugins', () => {
+    const MUTEDECK = 'com.mutedeck.plugin';
+    const AUDIO_MUTE = 'com.fredemmott.micmutetoggle';
+
+    const install = (uuid: string) =>
+      fs.mkdirSync(path.join(appDir, 'Plugins', `${uuid}.sdPlugin`), {
+        recursive: true,
+      });
+
+    function run(check = 'true'): ToolRun {
+      const r = runTool(config, { check });
+      expectProtocol(r, 'stream-deck');
+      expect(r.status, r.stdout).toBe(0);
+      return r;
+    }
+
+    const pluginWarnings = (r: ToolRun) =>
+      r.events
+        .filter((e) => e.type === 'log' && e.payload.level === 'warn')
+        .map((e) => String(e.payload.message))
+        .filter((message) => /plugin/i.test(message));
+
+    it('warns about a missing one, and builds the same profile', () => {
+      install(MUTEDECK);
+      const missing = run();
+
+      expect(missing.result!.missingPlugins).toEqual([
+        {
+          uuid: AUDIO_MUTE,
+          name: 'Audio Mute',
+          packs: ['shared'],
+          keys: [expect.stringMatching(/^[a-z-]+ \[\d,\d\]$/)],
+        },
+      ]);
+      expect(missing.result!.missingBin).toEqual([]);
+      expect(pluginWarnings(missing)).toEqual([
+        expect.stringContaining(`${AUDIO_MUTE}.sdPlugin`),
+      ]);
+
+      install(AUDIO_MUTE);
+      const complete = run();
+      expect(complete.result!.missingPlugins).toEqual([]);
+      expect(pluginWarnings(complete)).toEqual([]);
+
+      // Nothing is left out of the build because of a missing plugin.
+      for (const field of ['keyCount', 'buildHash', 'pageHashes']) {
+        expect(missing.result![field]).toEqual(complete.result![field]);
+      }
+    }, 120_000);
+
+    it('warns on a real install too, and installs', () => {
+      if (streamDeckRunning()) {
+        console.warn('The Stream Deck app runs; install not checked.');
+        return;
+      }
+      install(MUTEDECK);
+      const r = run('false');
+
+      expect(r.result).toMatchObject({
+        installed: true,
+        missingPlugins: [{ uuid: AUDIO_MUTE }],
+        missingBin: [],
+      });
+      expect(pluginWarnings(r)).toHaveLength(1);
+    }, 60_000);
+
+    it('says once that they could not be checked without the folder', () => {
+      const r = run();
+
+      expect(r.result!.missingPlugins).toBeNull();
+      expect(pluginWarnings(r)).toEqual([
+        expect.stringContaining('could not be checked'),
+      ]);
+    }, 60_000);
   });
 
   /**
