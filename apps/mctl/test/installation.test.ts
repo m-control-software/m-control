@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runDoctor } from '../src/commands/doctor';
 import { runInit } from '../src/commands/init';
 import { runVersion } from '../src/commands/version';
-import { describeInstallation, findRoot } from '../src/installation';
+import {
+  describeInstallation,
+  findRoot,
+  previousVersion,
+} from '../src/installation';
 import { getToolsRoots } from '../src/paths';
 
 /**
@@ -65,21 +69,18 @@ describe('findRoot', () => {
 });
 
 describe('describeInstallation', () => {
-  it('names an installed version and the one before it', () => {
+  it.each([
+    ['whole', '{ "current": "x" }'],
+    ['damaged', '{'],
+    ['empty', ''],
+  ])('names an installed version, also when current.json is %s', (...row) => {
     const root = installed();
-    write('app/current.json', { current: VERSION, previous: '1.2.2-0000000' });
+    fs.writeFileSync(path.join(sandbox, 'app', 'current.json'), row[1]);
     expect(describeInstallation(root)).toEqual({
       kind: 'installed',
       root,
       version: VERSION,
-      previous: '1.2.2-0000000',
     });
-  });
-
-  it('knows no previous version after the first install', () => {
-    const root = installed();
-    write('app/current.json', { current: VERSION });
-    expect(describeInstallation(root).previous).toBeUndefined();
   });
 
   it('marks a checkout as a development version', () => {
@@ -92,11 +93,20 @@ describe('describeInstallation', () => {
   });
 });
 
-it('names a damaged file, and what to do', () => {
-  const root = installed();
-  const pointer = path.join(sandbox, 'app', 'current.json');
-  fs.writeFileSync(pointer, '{');
-  expect(() => describeInstallation(root)).toThrow(/current\.json.*installer/);
+describe('previousVersion', () => {
+  it('is the one that a rollback goes back to', () => {
+    const root = installed();
+    write('app/current.json', { current: VERSION, previous: '1.2.2-0000000' });
+    expect(previousVersion(root)).toBe('1.2.2-0000000');
+    write('app/current.json', { current: VERSION });
+    expect(previousVersion(root)).toBeUndefined();
+  });
+
+  it('names a damaged file, and what to do', () => {
+    const root = installed();
+    fs.writeFileSync(path.join(sandbox, 'app', 'current.json'), '{');
+    expect(() => previousVersion(root)).toThrow(/current\.json.*installer/);
+  });
 });
 
 describe('what mctl shows', () => {

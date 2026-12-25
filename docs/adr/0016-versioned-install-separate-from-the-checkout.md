@@ -37,7 +37,9 @@ one. Everything outside points at launchers whose path never changes.**
    in full, gets `install.json` as its last file, and has to start before it becomes current. Files of an
    installed version are never changed, so a running tool finishes with the files it started with.
 2. **A version is named after the release and the commit.** The installer refuses to run while something
-   that it installs has uncommitted changes, and lists them. The name then always says what runs.
+   that it installs has uncommitted changes, and lists them. It builds by itself, and refuses when the
+   checkout is at another commit, or has changes, after the build or after the copy. The name then always
+   says what runs.
 3. **Two versions stay:** the current one and the one before it.
 4. **An installed version has the layout of a checkout.** `mctl` looks for what belongs to it relative to
    the folder above `apps/mctl`: `tools/` today, `apps/hub` later. One rule serves both.
@@ -129,7 +131,9 @@ disagree.
 
 ## Implementation Notes
 
-- `scripts/install.mjs` does the work. `install.ps1` and `install.sh` check Node and pnpm, build, and call it.
+- `scripts/install.mjs` does the work, the build included. `install.ps1` and `install.sh` check Node and
+  pnpm, and call it. A checkout that moves away and back during the build is not noticed.
+- The installer replaces a damaged `current.json`. A version that is gone is not recorded as the previous one.
 - `scripts/launcher/` holds the launchers and `after-switch.js`.
 - A damaged version is not repaired in place, because it can be in use. It is installed again as `<name>-2`.
 - An old version is renamed before it is deleted. That fails as a whole while Windows keeps the folder in

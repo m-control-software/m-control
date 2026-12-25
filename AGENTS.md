@@ -25,7 +25,7 @@ day (ADR-0015). It is a personal tool, not a product (`docs/VISION.md`).
 | `templates/node-tool`, `templates/python-tool` | What `pnpm new:tool` copies. Changing one changes every future tool. |
 | `test-support/` | Shared Vitest helpers for tool tests (`runTool`, `expectProtocol`), imported as `@m-control/test-support` — a Vitest/tsconfig alias, not a package. |
 | `test/` | Repo-wide tests: every tool's conformance, the scaffolder, docs. |
-| `scripts/` | `verify.mjs` (= CI), `boundaries.mjs` + `boundary-rules.mjs`, `smoke.mjs`, `smoke-install.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`; the installers `install.ps1` / `install.sh`, which build and call `install.mjs`, and `launcher/`, what it puts outside of a version. |
+| `scripts/` | `verify.mjs` (= CI), `boundaries.mjs` + `boundary-rules.mjs`, `smoke.mjs`, `smoke-install.mjs`, `backlog.mjs`, `new-tool.mjs`, `new-adr.mjs`, `release.mjs`, `setup-linters.mjs`, `lint-powershell.ps1`; the installers `install.ps1` / `install.sh`, which call `install.mjs` to build and install, and `launcher/`, what it puts outside of a version. |
 | `docs/` | ADRs, architecture, project context. Index: `docs/README.md`. |
 | `.claude/` | Skills (procedures, see below), the verifier agent and hook scripts, shared with Cursor via `.cursor/hooks.json`. |
 

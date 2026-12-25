@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 /**
  * scripts/install.mjs and the launchers it installs (ADR-0016), run for real:
  * from a small git repo with a stand-in for the mctl bundle, into a HOME of its
- * own. Nothing here touches the PATH; scripts/smoke-install.mjs does the same with
+ * own. pnpm is a stand-in too: its build copies apps/mctl/src to the bundle folder.
+ * Nothing here touches the PATH; scripts/smoke-install.mjs does the same with
  * the real bundle and the real tools, after the build.
  */
 
@@ -40,6 +41,18 @@ process.stdin.on('data', (chunk) => (input += chunk)).on('end', () =>
     console.log(JSON.stringify([${JSON.stringify(text)}, late, input, process.argv.slice(2)]));
     process.exitCode = 5;
   }, Number(process.env.WAIT ?? 0)));
+`;
+
+/**
+ * `pnpm build`: the bundle is what apps/mctl/src holds at this moment. A test can
+ * leave a script that runs right after it, while the installer is still waiting.
+ */
+const FAKE_BUILD = `
+const fs = require('fs'), path = require('path');
+const bundle = 'apps/mctl/dist/bundle';
+fs.cpSync('apps/mctl/src', bundle, { recursive: true });
+const during = path.join(__dirname, 'during-build.js');
+if (fs.existsSync(during)) require(during);
 `;
 
 let sandbox: string;
@@ -81,6 +94,43 @@ function commit(text: string): string {
   git('commit', '-qm', text);
   return `1.2.3-${git('rev-parse', '--short=7', 'HEAD')}`;
 }
+
+/** A pnpm that knows `install` and `build`, first in the PATH of `env`. */
+function standInForPnpm(): string {
+  const dir = path.join(sandbox, 'pnpm');
+  fs.mkdirSync(dir);
+  const build = path.join(dir, 'build.js');
+  fs.writeFileSync(build, FAKE_BUILD);
+  if (WINDOWS) {
+    fs.writeFileSync(
+      path.join(dir, 'pnpm.cmd'),
+      `@echo off\r\n>>"${dir}\\calls" echo %*\r\n` +
+        `if "%~1"=="build" "${process.execPath}" "${build}"\r\n`
+    );
+  } else {
+    fs.writeFileSync(
+      path.join(dir, 'pnpm'),
+      `#!/bin/sh\necho "$*" >> '${dir}/calls'\n` +
+        `if [ "$1" = build ]; then exec '${process.execPath}' '${build}'; fi\n`,
+      { mode: 0o755 }
+    );
+  }
+  return dir;
+}
+
+/** Runs a command in the checkout after the build, before the installer goes on. */
+function duringBuild(...command: string[]): void {
+  const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@localhost'];
+  fs.writeFileSync(
+    path.join(sandbox, 'pnpm', 'during-build.js'),
+    `require('child_process').execFileSync('git', ${JSON.stringify([...identity, ...command])});`
+  );
+}
+
+const pnpmCalls = () => {
+  const file = path.join(sandbox, 'pnpm', 'calls');
+  return fs.existsSync(file) ? read(file).trim().split(/\s*\n/) : [];
+};
 
 function node(script: string, args: string[] = [], input = '') {
   const r = spawnSync(process.execPath, [script, ...args], {
@@ -129,8 +179,13 @@ beforeEach(() => {
   home = path.join(sandbox, 'home');
   bin = path.join(sandbox, 'bin');
   fs.mkdirSync(home);
+  const PATH = [standInForPnpm(), process.env.PATH].join(path.delimiter);
   env = {
-    ...process.env,
+    // On Windows the name can be `Path`, and only one of the two would count.
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !/^path$/i.test(key))
+    ),
+    PATH,
     HOME: home,
     USERPROFILE: home,
     M_CONTROL_BIN_DIR: bin,
@@ -138,8 +193,8 @@ beforeEach(() => {
   fs.cpSync(SCRIPTS, path.join(repo, 'scripts'), { recursive: true });
   write('.gitignore', 'dist/\n');
   write('package.json', '{ "name": "m-control", "version": "1.2.3" }');
-  write('apps/mctl/dist/bundle/index.js', FAKE_MCTL);
-  write('apps/mctl/dist/bundle/37.index.js', '// a second chunk');
+  write('apps/mctl/src/index.js', FAKE_MCTL);
+  write('apps/mctl/src/37.index.js', '// a second chunk');
   write('tools/misc/demo/late.js', `module.exports = 'late';`);
   write('tools/misc/demo/test/demo.test.ts', '// not installed');
   git('init', '-q');
@@ -249,18 +304,17 @@ describe('an install', { timeout: 60_000 }, () => {
   ])('refuses %s that is not committed, by name', (_what, file) => {
     commit('one');
     write(file, '// changed');
-    for (const r of [install('--check'), install()]) {
-      expect(r.status).toBe(1);
-      expect(r.stderr).toContain(file);
-      expect(r.stderr).toContain('commit or stash');
-    }
+    const r = install();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(file);
+    expect(r.stderr).toContain('commit or stash');
+    expect(pnpmCalls()).toEqual([]);
     expect(fs.readdirSync(home)).toEqual([]);
   });
 
   it('does not mind changes to what it does not install', () => {
     commit('one');
     write('docs/notes.md', 'draft');
-    expect(install('--check').status).toBe(0);
     installOk();
   });
 
@@ -274,6 +328,69 @@ describe('an install', { timeout: 60_000 }, () => {
     expect(r.stderr).toContain(inHome('config.json'));
     expect(r.stderr).not.toContain('fake-token');
     expect(snapshot()).toEqual(before);
+  });
+
+  it('builds what it installs, so an old build is never used', () => {
+    commit('one');
+    write('apps/mctl/dist/bundle/index.js', 'process.exit(8);');
+    installOk();
+    expect(pnpmCalls()).toEqual(['install --frozen-lockfile', 'build']);
+    expect(running()).toBe('one');
+  });
+
+  it.each<[string, string[]]>([
+    ['another commit', ['commit', '--allow-empty', '-qm', 'by an agent']],
+    ['another branch', ['checkout', '-q', 'other']],
+    ['a changed file', ['rm', '-q', 'tools/misc/demo/late.js']],
+  ])('refuses a checkout that moved to %s during the build', (_what, args) => {
+    commit('other');
+    git('branch', 'other');
+    const one = commit('one');
+    installOk();
+    const two = commit('two');
+    const before = snapshot();
+    duringBuild(...args);
+
+    const r = install();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`The checkout changed while ${two} was built`);
+    expect(r.stderr).toContain('Run the installer again');
+    expect(snapshot()).toEqual(before);
+    expect(pointer().current).toBe(one);
+    expect(versions()).toEqual([one]);
+  });
+
+  // Without a shell, Windows finds no stand-in for git.exe.
+  it.skipIf(WINDOWS)('refuses one that moves during the copy', () => {
+    const one = commit('one');
+    installOk();
+    commit('two');
+    const before = snapshot();
+    const real = spawnSync('sh', ['-c', 'command -v git'], {
+      encoding: 'utf8',
+    }).stdout.trim();
+    // The commit is read at the start, after the build and after the copy.
+    fs.writeFileSync(
+      path.join(sandbox, 'pnpm', 'git'),
+      `#!/bin/sh
+if [ "$1" = rev-parse ]; then
+  echo x >> '${sandbox}/asked'
+  if [ "$(wc -l < '${sandbox}/asked')" -eq 3 ]; then
+    '${real}' -c user.name=T -c user.email=t@localhost commit -q --allow-empty -m x
+  fi
+fi
+exec '${real}' "$@"
+`,
+      { mode: 0o755 }
+    );
+
+    const r = install();
+
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('The checkout changed while');
+    expect(snapshot()).toEqual(before);
+    expect(versions()).toEqual([one]);
   });
 
   it('refuses an unknown argument', () => {
@@ -447,6 +564,53 @@ describe('an update', { timeout: 60_000 }, () => {
     } finally {
       holder.kill();
     }
+  });
+});
+
+describe('an install over a pointer', { timeout: 60_000 }, () => {
+  it.each([
+    ['is not JSON', '{'],
+    ['is empty', ''],
+    ['is null', 'null'],
+    ['names no version', '{ "current": 5 }'],
+  ])('that %s replaces it, and says so', (_what, content) => {
+    commit('one');
+    installOk();
+    for (const next of ['one', 'two']) {
+      const version = next === 'one' ? pointer().current : commit(next);
+      fs.writeFileSync(inHome('app', 'current.json'), content);
+
+      const output = installOk();
+
+      const warnings = output.match(/^WARN .*$/gm);
+      expect(warnings).toEqual([
+        expect.stringContaining(inHome('app', 'current.json')),
+      ]);
+      expect(pointer()).toEqual({ formatVersion: 1, current: version });
+      expect(running()).toBe(next);
+      expect(mctl('rollback').stderr).toContain('is the only version');
+    }
+  });
+
+  it('to a version that is gone does not keep it as the previous one', () => {
+    const one = commit('one');
+    installOk();
+    const two = commit('two');
+    installOk();
+    fs.rmSync(inHome('app', two), { recursive: true });
+    const three = commit('three');
+    expect(installOk()).not.toContain(two);
+    // The one before it is still whole.
+    expect(pointer()).toMatchObject({ current: three, previous: one });
+
+    fs.rmSync(inHome('app', one), { recursive: true });
+    installOk();
+    expect(pointer()).toEqual({ formatVersion: 1, current: three });
+
+    fs.rmSync(inHome('app', three), { recursive: true });
+    const four = commit('four');
+    installOk();
+    expect(pointer()).toEqual({ formatVersion: 1, current: four });
   });
 });
 

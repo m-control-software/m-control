@@ -260,7 +260,7 @@ describe('the installer', () => {
 
   it('stops when there is no build to install', () => {
     standIn(PINNED, 'nothing');
-    expect(expectStop()).toContain('There is no build');
+    expect(expectStop()).toContain('pnpm build left nothing');
   }, 60_000);
 
   it('changes nothing when the checkout has uncommitted changes', () => {

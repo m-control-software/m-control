@@ -13,8 +13,6 @@ export interface Installation {
   root: string;
   /** `0.3.0-1a2b3c4` when installed, `0.3.0-dev` in a checkout. */
   version: string;
-  /** The version that `mctl rollback` goes back to. */
-  previous?: string;
 }
 
 /**
@@ -51,15 +49,17 @@ function readField(file: string, field: string): string | undefined {
 export function describeInstallation(root: string): Installation {
   const installed = readField(path.join(root, 'install.json'), 'version');
   if (installed !== undefined) {
-    const pointer = path.join(path.dirname(root), 'current.json');
-    const previous = readField(pointer, 'previous');
-    return {
-      kind: 'installed',
-      root,
-      version: installed,
-      ...(previous !== undefined && { previous }),
-    };
+    return { kind: 'installed', root, version: installed };
   }
   const version = readField(path.join(root, 'package.json'), 'version');
   return { kind: 'checkout', root, version: `${version ?? 'unknown'}-dev` };
+}
+
+/**
+ * The version that `mctl rollback` goes back to, for an installed version.
+ * Throws when current.json is damaged. `describeInstallation` does not read that
+ * file: the installer asks a new version for its name in order to repair it.
+ */
+export function previousVersion(root: string): string | undefined {
+  return readField(path.join(path.dirname(root), 'current.json'), 'previous');
 }

@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # m-control installation script for Linux/macOS: the first install and every
 # update. Mirrors scripts/install.ps1:
-#   1. Check Node, pnpm and the checkout, before anything is changed
-#   2. Install the dependencies and build
-#   3. Install the build as a version of its own (scripts/install.mjs)
+#   1. Check Node and pnpm, before anything is changed
+#   2. Build the commit and install it as a version of its own (scripts/install.mjs)
 #
 # Usage: ./scripts/install.sh   (from anywhere; resolves the repo from itself)
 
@@ -20,17 +19,6 @@ echo ""
 command -v node >/dev/null 2>&1 || { echo "FAIL Node.js not found. Install Node.js $(cat "$REPO_ROOT/.nvmrc") or newer first."; exit 1; }
 node "$SCRIPT_DIR/check-node.mjs"
 node "$SCRIPT_DIR/check-pnpm.mjs"
-node "$SCRIPT_DIR/install.mjs" --check
-
-echo ""
-echo "Installing dependencies..."
-(cd "$REPO_ROOT" && pnpm install --frozen-lockfile)
-echo "OK Dependencies installed"
-
-echo ""
-echo "Building project..."
-(cd "$REPO_ROOT" && pnpm build)
-echo "OK Build successful"
 
 echo ""
 echo "Installing to: $HOME/.m-control"

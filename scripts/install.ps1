@@ -30,29 +30,14 @@ if ($LASTEXITCODE -ne 0) { exit 1 }
 node (Join-Path $PSScriptRoot "check-pnpm.mjs")
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
-# Can this checkout be installed? Asked now, before the build takes its time.
-node (Join-Path $PSScriptRoot "install.mjs") --check
-if ($LASTEXITCODE -ne 0) { exit 1 }
-
 $InstallPath = "$env:USERPROFILE\.m-control"
 
 Push-Location $RepoRoot
 
 try {
     Write-Host ""
-    Write-Host "Installing dependencies..." -ForegroundColor Yellow
-    pnpm install --frozen-lockfile
-    if ($LASTEXITCODE -ne 0) { throw "pnpm install failed" }
-    Write-Host "OK Dependencies installed" -ForegroundColor Green
-
-    Write-Host ""
-    Write-Host "Building project..." -ForegroundColor Yellow
-    pnpm build
-    if ($LASTEXITCODE -ne 0) { throw "pnpm build failed" }
-    Write-Host "OK Build successful" -ForegroundColor Green
-
-    Write-Host ""
     Write-Host "Installing to: $InstallPath" -ForegroundColor Yellow
+    # Builds this commit, and installs it as a version of its own.
     node (Join-Path $PSScriptRoot "install.mjs")
     if ($LASTEXITCODE -ne 0) { throw "The installation did not finish, see the message above" }
 

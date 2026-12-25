@@ -10,7 +10,11 @@ import {
   missingRequiredConfig,
   resolveSpawnCommand,
 } from '@m-control/core';
-import { describeInstallation, findRoot } from '../installation';
+import {
+  describeInstallation,
+  findRoot,
+  previousVersion,
+} from '../installation';
 import { getToolsRoots } from '../paths';
 
 /** Stand-in when the config is absent or unreadable: every key is missing. */
@@ -45,9 +49,10 @@ export function runDoctor(): void {
     warn('unknown version: this mctl was copied on its own');
   } else {
     try {
-      const { kind, version, previous } = describeInstallation(root);
+      const { kind, version } = describeInstallation(root);
       ok(`${version}, ${kind}: ${root}`);
       if (kind === 'installed') {
+        const previous = previousVersion(root);
         ok(
           previous
             ? `'mctl rollback' goes back to ${previous}`

@@ -1,10 +1,13 @@
 // Installs this checkout as a version of its own, next to the one before it
 // (ADR-0016). install.ps1 and install.sh call it, so that an install works the
 // same in Windows PowerShell 5.1, PowerShell 7 and bash. Start one of those: they
-// also check Node and pnpm, and build.
+// also check Node and pnpm first.
 //
-//   node scripts/install.mjs --check   can this checkout be installed?
-//   node scripts/install.mjs           install the build, and switch to it
+//   node scripts/install.mjs    build this commit, install it, and switch to it
+//
+// It builds by itself, and looks at the commit before the build, after it and after
+// the copy. So a version is never put together from two commits, also when an agent
+// switches the branch meanwhile, and an old build is never installed.
 //
 // ~/.m-control/
 //   mctl.js, mctl.cmd, mm.cmd    launchers; the path never changes
@@ -32,6 +35,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import launcher from './launcher/launch.js';
+import { runPnpm } from './run-pnpm.mjs';
 import {
   findCheckouts,
   findCheckoutSettings,
@@ -111,12 +115,42 @@ function check() {
   }
 }
 
+/** Fails when the checkout is not what `name` was made for any more. */
+function checkUnchanged(name) {
+  let now;
+  try {
+    check();
+    now = versionName();
+  } catch (err) {
+    now = err.message;
+  }
+  if (now !== name) {
+    throw new InstallError(
+      `The checkout changed while ${name} was built and copied. Now it is:\n${now}\n` +
+        'What was installed before stays as it was. Run the installer again.'
+    );
+  }
+}
+
+function build() {
+  for (const args of [['install', '--frozen-lockfile'], ['build']]) {
+    console.log(`\npnpm ${args.join(' ')}`);
+    const r = runPnpm(args, { cwd: repoRoot, stdio: 'inherit' });
+    if (r.status !== 0) {
+      throw new InstallError(
+        `pnpm ${args[0]} failed (${r.error?.message ?? `exit ${r.status ?? r.signal}`}). Nothing was changed.`
+      );
+    }
+  }
+  console.log('');
+}
+
 /** Every file of the new version: its path there -> where it comes from. */
 function versionFiles() {
   const bundle = join(repoRoot, BUNDLE);
   if (!existsSync(join(bundle, 'index.js'))) {
     throw new InstallError(
-      `There is no build in ${bundle}. Run the installer, not this script.`
+      `pnpm build left nothing in ${bundle}. Nothing was changed.`
     );
   }
   const files = new Map([
@@ -160,6 +194,7 @@ function copyVersion(name, files) {
   let version = name;
   for (let n = 2; isComplete(join(app, version)); n++) {
     if (isIntact(join(app, version), files)) {
+      checkUnchanged(name);
       ok(`Version ${version} is already installed`);
       return version;
     }
@@ -174,6 +209,12 @@ function copyVersion(name, files) {
   for (const [file, from] of files) {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     copyFileSync(from, join(dir, file));
+  }
+  try {
+    checkUnchanged(name);
+  } catch (err) {
+    rmSync(dir, { recursive: true, force: true });
+    throw err;
   }
   const info = {
     formatVersion: 1,
@@ -199,8 +240,29 @@ function tryVersion(script, version) {
   }
 }
 
+/**
+ * What current.json says, or nothing when there is none. A damaged one counts as
+ * none: this install replaces it. One that cannot be read at all is an error.
+ */
 function currentPointer() {
-  return existsSync(join(app, 'current.json')) ? launcher.readPointer(app) : {};
+  const file = join(app, 'current.json');
+  if (!existsSync(file)) return {};
+  try {
+    return launcher.readPointer(app);
+  } catch (err) {
+    if (err.code !== undefined) throw err;
+    console.log(
+      `WARN ${file} is damaged and gets replaced; there is no version to roll back to`
+    );
+    return {};
+  }
+}
+
+/** The version that a rollback should lead to: the last one that is whole. */
+function previousOf(version, { current, previous }) {
+  return [current, previous].find(
+    (v) => typeof v === 'string' && v !== version && isComplete(join(app, v))
+  );
 }
 
 /** Writes a file only when it differs: cmd.exe reads a .cmd while it runs it. */
@@ -210,12 +272,16 @@ function update(file, content, mode) {
   if (mode) chmodSync(file, mode);
 }
 
-function installLaunchers() {
-  const source = (name) =>
-    readFileSync(join(repoRoot, LAUNCHER, name), 'utf-8');
+/** Read before the last look at the commit, like the files of the version. */
+function readLaunchers() {
+  const read = (name) => readFileSync(join(repoRoot, LAUNCHER, name), 'utf-8');
+  return { launch: read('launch.js'), mctl: read('mctl.js') };
+}
+
+function installLaunchers({ launch, mctl }) {
   // mctl.js needs launch.js, so it comes second.
-  update(join(app, 'launch.js'), source('launch.js'));
-  update(join(home, 'mctl.js'), source('mctl.js'));
+  update(join(app, 'launch.js'), launch);
+  update(join(home, 'mctl.js'), mctl);
 
   if (isWindows) {
     const command =
@@ -236,21 +302,19 @@ function installLaunchers() {
  * Makes the version current. When mctl does not work with it, everything that
  * was there before comes back.
  */
-function switchTo(version) {
+function switchTo(version, launchers) {
   const before = currentPointer();
+  const previous = previousOf(version, before);
   const saved = [
     join(home, 'mctl.js'),
     join(app, 'launch.js'),
     join(app, 'current.json'),
   ].map((file) => [file, existsSync(file) ? readFileSync(file) : undefined]);
   try {
-    if (before.current !== version) {
-      launcher.writePointer(app, {
-        current: version,
-        previous: before.current,
-      });
+    if (before.current !== version || before.previous !== previous) {
+      launcher.writePointer(app, { current: version, previous });
     }
-    installLaunchers();
+    installLaunchers(launchers);
     tryVersion(join(home, 'mctl.js'), version);
   } catch (err) {
     for (const [file, content] of saved) {
@@ -262,8 +326,7 @@ function switchTo(version) {
   ok(
     before.current === version
       ? `Version ${version} was the current one already`
-      : `Switched to ${version}` +
-          (before.current ? ` (before: ${before.current})` : '')
+      : `Switched to ${version}` + (previous ? ` (before: ${previous})` : '')
   );
 }
 
@@ -325,11 +388,15 @@ function removeOldVersions() {
 
 function install() {
   check();
+  const name = versionName();
+  build();
+  checkUnchanged(name);
   const files = versionFiles();
+  const launchers = readLaunchers();
   mkdirSync(app, { recursive: true });
-  const version = copyVersion(versionName(), files);
+  const version = copyVersion(name, files);
   tryVersion(join(app, version, BUNDLE, 'index.js'), version);
-  switchTo(version);
+  switchTo(version, launchers);
   try {
     updateConfig();
   } catch (err) {
@@ -344,14 +411,12 @@ function install() {
   removeOldVersions();
 }
 
-const [flag, ...rest] = process.argv.slice(2);
-if ((flag !== undefined && flag !== '--check') || rest.length > 0) {
-  console.error('Usage: node scripts/install.mjs [--check]');
+if (process.argv.length > 2) {
+  console.error('Usage: node scripts/install.mjs (it takes no arguments)');
   process.exit(2);
 }
 try {
-  if (flag === '--check') check();
-  else install();
+  install();
 } catch (err) {
   // Anything else is a bug or a full disk, and its stack helps.
   console.error(

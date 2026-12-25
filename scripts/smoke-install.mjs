@@ -3,6 +3,9 @@
 // test/install.test.ts covers the many ways in which an install can go wrong; this
 // one shows that what is installed works without the checkout (ADR-0016).
 //
+// The copy has no node_modules, and the build is there already. So the pnpm that
+// install.mjs calls to build is a stand-in that does nothing.
+//
 // Isolation: HOME/USERPROFILE, the commands (M_CONTROL_BIN_DIR) and the registry key
 // of chrome-bridge are throwaway, and the PATH is never changed.
 
@@ -20,7 +23,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const isWindows = process.platform === 'win32';
@@ -39,10 +42,17 @@ const cwd = join(sandbox, 'work');
 const installed = join(home, '.m-control');
 const mctlJs = join(installed, 'mctl.js');
 const regKey = `HKCU\\Software\\m-control-test\\smoke-install-${process.pid}`;
-for (const dir of [home, cwd]) mkdirSync(dir);
+const standIn = join(sandbox, 'pnpm');
+for (const dir of [home, cwd, standIn]) mkdirSync(dir);
+if (isWindows) writeFileSync(join(standIn, 'pnpm.cmd'), '@exit /b 0\r\n');
+else writeFileSync(join(standIn, 'pnpm'), '#!/bin/sh\n', { mode: 0o755 });
 
 const env = {
-  ...process.env,
+  // On Windows the name can be `Path`, and only one of the two would count.
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^path$/i.test(key))
+  ),
+  PATH: [standIn, process.env.PATH].join(delimiter),
   HOME: home,
   USERPROFILE: home,
   M_CONTROL_BIN_DIR: join(sandbox, 'bin'),
@@ -199,6 +209,12 @@ try {
   assert.ok(mctl('--version').startsWith(`mctl ${first}\n`));
   assert.deepEqual(toolIds(mctl('list')), ids);
   checkChromeHost();
+
+  // A damaged pointer: mctl sends the user to the installer, which repairs it.
+  writeFileSync(join(installed, 'app', 'current.json'), '{');
+  node([mctlJs, '--version'], { status: 1 });
+  node([join(checkout, 'scripts', 'install.mjs')]);
+  assert.ok(mctl('--version').startsWith(`mctl ${second}\n`));
 
   console.log('\nsmoke-install: all checks passed');
 } catch (err) {
