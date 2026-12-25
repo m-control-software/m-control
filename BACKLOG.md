@@ -87,7 +87,8 @@ holds that item back.
   stays on v0.3.0. The orchestrator adds a line for every such item before marking it
   `done`, and gives the owner one script for the whole visit. In this order:
   1. **Before pnpm.** Copy `config.json` first (it holds tokens; delete the copy at the
-     end). Check out the last commit before B-007 (`704bc8f`), run
+     end). In the checkout, `git status --short` shows nothing. Run `git fetch`, check out the
+     last commit before B-007 (`704bc8f`), run
      `scripts/install.ps1`, then
      [docs/prompts/machine-baseline.md](docs/prompts/machine-baseline.md) in BASELINE
      mode. **B-005:** start the installer in Windows PowerShell 5.1 (`powershell`, not
@@ -113,19 +114,64 @@ holds that item back.
      **B-035:** in Windows PowerShell, `Get-StartApps | Where-Object AppID -like
      '*ScreenSketch*'` lists `Microsoft.ScreenSketch_8wekyb3d8bbwe!App`. Any Windows
      computer will do for this one.
-  7. **B-007, newest `main`:** check it out. In Windows PowerShell 5.1, in the checkout: `npx
-     get-pnpm`, a new terminal, `pnpm pm clean`, `.\scripts\install.ps1`. It says "OK pnpm
-     detected: 12.30.1", "Tools root already registered" and "Installation Complete!". Then:
-     - in a new terminal, in another folder: `mctl list` shows the same tools as before, and
-       `mm run hello-world` says "Hello";
-     - `mctl run chrome-bridge action=install check=true --json` shows no change but the known
-       `C:`/`c:` spelling, and one YouTube tab still becomes an mp3 from Chrome;
-     - Claude Code edits a badly formatted `.ts` file in the checkout: it ends up formatted, and
-       the session starts without a hook error.
+  7. **B-007 and B-025, newest `main`.** From here on the installed `mctl` no longer uses the
+     checkout (ADR-0016). In Windows PowerShell 5.1.
+     - **Copies for the way back:** in `%USERPROFILE%\.m-control`, copy `mctl.js` to
+       `mctl.js.before-b025` and `config.json` to `config.json.before-b025` (it holds tokens;
+       delete both at the end).
+     - **Install:** in the checkout: `git status --short` shows nothing, `git switch main`,
+       `git pull --ff-only`, `npx get-pnpm`, a new terminal, `pnpm pm clean`,
+       `.\scripts\install.ps1`. It says "OK pnpm detected: 12.30.1", "OK Switched to
+       0.3.0-…", "OK Took the tools of a checkout out of paths.toolsRoots: …" with the
+       `tools` folder of the m-control checkout and no other folder, and "Installation
+       Complete!". A line "WARN tools.….packDirs in the config holds a path in a checkout", or
+       the same with `paths.toolsRoots`, is not a failure, but tell the orchestrator: that
+       setting still changes with the branch.
+     - **What runs:** in a new terminal, in another folder: `mctl --version` shows
+       `mctl 0.3.0-<commit>` and "installed: …\.m-control\app\0.3.0-<commit>"; `mctl list` shows
+       the same tools as before, the personal ones too, with no "[warn]" line;
+       `mm run hello-world` says "Hello".
+     - **The config:** `config.json` differs from the copy only in `paths.toolsRoots` (and in
+       white space).
+     - **Another branch changes nothing:** in the checkout, `git switch --detach 704bc8f`. In the
+       other terminal, `mctl --version` and `mctl list` answer the same as before, also with the
+       same tool versions. Then `git switch main`.
+     - **Chrome, once:** `mctl run chrome-bridge action=install`. In `chrome://extensions`,
+       "Load unpacked" with `%USERPROFILE%\.m-control\chrome-bridge\extension`. There is still
+       one m-control extension, its id is still `dgngghofokeolbfnhajhdloajhbggalo`, and its
+       source is the new folder. If there are two, remove the one from the checkout. Ctrl+Shift+Y
+       still saves one YouTube tab as an mp3. Then `mctl run chrome-bridge action=install
+       check=true --json` shows only `unchanged`.
+     - **Claude hooks, only if the baseline (step 1) found `claude-session-hook.js`** in
+       `~/.claude/settings.json`: `mctl run agent-status setup=claude-hooks`. The commands there
+       now name `.m-control\app\launch.js" --hook`, and a new Claude Code session starts without a hook
+       error. For a second profile (`CLAUDE_CONFIG_DIR`) change the command by hand: the tool only
+       knows `~/.claude`.
+     - **Rollback, first try:** `mctl rollback` says "nothing was changed: … is the only version
+       installed". That is right: there is no version before this one yet.
+     - **Rollback, for real:** in the checkout, `git switch -c try-rollback`,
+       `git commit --allow-empty -m "try"`, `.\scripts\install.ps1`. `mctl --version` shows the
+       new commit. `mctl rollback`: it shows the first one again. `mctl rollback` once more, and
+       again: forward and back. Then `git switch main`, `git branch -D try-rollback`. The version
+       that runs is the one of `main`.
+     - **B-007:** Claude Code edits a badly formatted `.ts` file in the checkout: it ends up
+       formatted, and the session starts without a hook error.
+     - **If it fails:** copy `mctl.js.before-b025` over `mctl.js` and `config.json.before-b025`
+       over `config.json`, and `git switch --detach 704bc8f` in the checkout. Everything runs from
+       the checkout again, with no build. The Chrome steps above need no undoing: the host then
+       runs the old `mctl.js`. The folder `app` can stay; the next install uses it.
   8. **Compare:** the same prompt in COMPARE mode. Only what pnpm and later items changed on
      purpose may differ. Changed on purpose by B-038: `missingPlugins` and `missingBin` are new in
      the stream-deck result, with one warning for each plugin or command that is really missing.
      `buildHash` and `pageHashes` are the same as before.
+     Changed on purpose by B-025: `mctl.js` is a small launcher, and there is an `app` folder;
+     `mctl.cmd` and `mm.cmd` are the same. `doctor` starts with an "Installation" section, and its
+     tools root is `…\.m-control\app\0.3.0-<commit>\tools`. The checkout is gone from
+     `paths.toolsRoots`, and nothing else. `chrome-bridge` is 0.2.0: its launcher names
+     `app\launch.js` and not the checkout, `extensionDir` is the new folder, `extensionChanged` is new,
+     `mctlCurrent` is gone, and `changes` has a fourth entry of kind `folder`. `agent-status` is 0.6.0.
+     The spec files in the `stream-deck` log lie in the `app` folder. The `logi-options` dry run is the
+     same as before.
   9. **B-038:** `mctl run stream-deck check=true --json`. `missingPlugins` is `[]`, or names only
      plugins that the Stream Deck app does not have either; `null` is a failure. `missingBin` is
      `[]`, or names only commands that `where.exe <name>` does not find. Then add
@@ -133,6 +179,8 @@ holds that item back.
      warning names it and that pack, and the hashes are the same. Undo the edit.
      **B-037:** `mctl run agent-status` with the real tokens. The Cursor and GitHub sources report
      as before. Any computer with the tokens will do for this one.
+  10. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
+     `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
 ---
@@ -471,6 +519,8 @@ Elsewhere:
     5.1 writes one.
   - A tools root that is a file ends every command in a stack trace, `mctl doctor` too.
   - `mctl doctor` wants `dotnet` also for a tool that is an executable and does not need it.
+- Left by B-025: when `install.ps1` adds the PATH entry on a first install, it saves the user's PATH
+  with every `%VARIABLE%` expanded. Found by reading the code; try it first.
 - `AGENTS.md`, "Commands": "No other script does it first" means the pnpm scripts. Both installers and
   the session hook install as well.
 Done when: each point about code has a test, and the texts are corrected.
@@ -577,7 +627,7 @@ that hides `EPIPE` in the B-026 tests is gone.
 Merged on 2026-12-24 as 4ca31fd (#16).
 
 ### B-025 · Separate the installed copy from the development checkout
-`doing` · M · deps: B-007; decides D-12
+`done` · M · deps: B-007; decides D-12
 Today the installed `mctl.js` runs tools straight from the checkout, and the
 Claude hooks and the chrome-bridge host point into it. Switching a branch, or
 an agent editing a file, therefore changes the live tools. A resident hub
@@ -589,9 +639,10 @@ bundle folder, not only `index.js`: a child script that ncc bundles becomes a se
 finds the hub relative to its own file (ADR-0015), so install the two side by side.
 Done when: checking out another branch changes nothing in the installed
 tools; `install` and `rollback` work on Windows; the B-003 `compare` is clean.
+The compare is open until O-12. Merged on 2026-12-25 as 7cda340 (#31), with ADR-0016.
 
 ### B-040 · Get rid of the vulnerable `tar` that OpenSpec brings
-`todo` · S · deps: B-013
+`doing` · S · deps: B-013
 Since B-013, `pnpm audit` reports 22 vulnerabilities (21 high), all in `tar` 7.5.24, which comes with
 `@fission-ai/openspec` → `skills`. Before that there were none. It is a development package, and OpenSpec
 installs its skills from a folder that it writes itself, so nothing here unpacks a foreign archive. But the
@@ -815,6 +866,9 @@ belong to one screen (theme, brightness, font, motion). Decide how the dashboard
 the hooks each get a credential, and with which scopes (ADR-0015). Do not give the CLI `approve`:
 an agent with a shell could then approve its own request with `mctl`. That only makes it harder,
 because a process of the same user can read what the user can read.
+The hub is part of an installed version (ADR-0016). It has to restart after an update and after a
+rollback: `scripts/launcher/after-switch.js` is the place. A hub from a checkout has its own state
+folder, `~/.m-control/state-dev`, and its own port, which this item chooses.
 These are the first real packages for `pnpm boundaries` (B-017):
 - The rules for the hub match only `apps/hub/[src/]domain/` and `app/`. Keep that layout, or change
   the rules: in `src/sessions/domain/` nothing is reported.
@@ -917,8 +971,9 @@ supports it, a tiny shim otherwise; Claude's `SessionStart` accepts only
 command hooks). A hook never looks up processes: starting PowerShell took
 3.5–5.4 s on the work machine. It sends what it knows, gives up fast when the
 hub is down, and never fails the agent. `install|remove|status` per agent and
-per profile, with a backup of every settings file it touches. It migrates the
-existing `agent-status` Claude hooks off their checkout path. Payloads must
+per profile, with a backup of every settings file it touches. It replaces the
+existing `agent-status` Claude hooks, those from before ADR-0016 too, and starts its own through
+`app/launch.js --hook`: an agent keeps the command line, so that option has to stay. Payloads must
 identify the harness, because Grok Build also reads Claude's and Cursor's
 hook files. Hooks are an addition, never a requirement: on the work machine a
 managed policy blocks Claude's (B-024), so `status` must say "blocked by policy".
