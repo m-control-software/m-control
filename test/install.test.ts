@@ -347,6 +347,26 @@ describe('an update', { timeout: 60_000 }, () => {
     expect(running()).toBe('one');
   });
 
+  it('puts the old launchers back when the new ones do not work', () => {
+    fs.mkdirSync(inHome());
+    fs.writeFileSync(inHome('mctl.js'), '// the old bundle');
+    const launcher = read(path.join(repo, 'scripts', 'launcher', 'mctl.js'));
+    write('scripts/launcher/mctl.js', 'process.exit(9);');
+    commit('broken');
+    expect(install().status).toBe(1);
+    expect(read(inHome('mctl.js'))).toBe('// the old bundle');
+    expect(fs.existsSync(inHome('app', 'current.json'))).toBe(false);
+
+    write('scripts/launcher/mctl.js', launcher);
+    const one = commit('one');
+    installOk();
+    write('scripts/launcher/mctl.js', 'process.exit(9);');
+    commit('two');
+    expect(install().status).toBe(1);
+    expect(running()).toBe('one');
+    expect(pointer()).toEqual({ formatVersion: 1, current: one });
+  });
+
   it('completes a version that an interrupted install left half', () => {
     const one = commit('one');
     installOk();

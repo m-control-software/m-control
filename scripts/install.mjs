@@ -232,17 +232,31 @@ function installLaunchers() {
   ok(`Commands: mctl and mm in ${bin}`);
 }
 
-/** Makes the version current, and takes that back when mctl fails with it. */
+/**
+ * Makes the version current. When mctl does not work with it, everything that
+ * was there before comes back.
+ */
 function switchTo(version) {
   const before = currentPointer();
-  if (before.current !== version) {
-    launcher.writePointer(app, { current: version, previous: before.current });
-  }
-  installLaunchers();
+  const saved = [
+    join(home, 'mctl.js'),
+    join(app, 'launch.js'),
+    join(app, 'current.json'),
+  ].map((file) => [file, existsSync(file) ? readFileSync(file) : undefined]);
   try {
+    if (before.current !== version) {
+      launcher.writePointer(app, {
+        current: version,
+        previous: before.current,
+      });
+    }
+    installLaunchers();
     tryVersion(join(home, 'mctl.js'), version);
   } catch (err) {
-    if (before.current) launcher.writePointer(app, before);
+    for (const [file, content] of saved) {
+      if (content === undefined) rmSync(file, { force: true });
+      else launcher.replaceFile(file, content);
+    }
     throw err;
   }
   ok(
