@@ -221,10 +221,11 @@ describe('runner diagnostics with a callback', () => {
     const tool = makeTool(
       `${EMIT} emit('started', {}); setTimeout(() => {}, 60000);`
     );
-    for await (const _event of start(tool, {
+    for await (const event of start(tool, {
       timeoutMs: 1_500,
       onDiagnostic: (d) => seen.push(d),
     })) {
+      expect(event.type).toBe('started');
       break;
     }
 

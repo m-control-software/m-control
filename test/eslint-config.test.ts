@@ -62,10 +62,7 @@ describe('pnpm lint', () => {
 
   it('reaches every tracked TS/JS file, hooks included', async () => {
     const linted = await lintedFiles();
-    const missed = trackedFiles().filter(
-      // The workspaces lint their src/ only.
-      (f) => !linted.includes(f) && !/^(packages|apps)\/[^/]+\/test\//.test(f)
-    );
+    const missed = trackedFiles().filter((f) => !linted.includes(f));
     expect(missed).toEqual([]);
     expect(linted).toContain('.claude/hooks/session-start.mjs');
   }, 60_000);

@@ -212,22 +212,30 @@ describe('a consumer that leaves the stream', () => {
     {
       name: 'break',
       consume: async (events) => {
-        for await (const _event of events) break;
+        for await (const event of events) {
+          expect(event.type).toBe('started');
+          break;
+        }
       },
     },
     {
       name: 'return',
       consume: async (events) => {
-        for await (const _event of events) return;
+        for await (const event of events) {
+          expect(event.type).toBe('started');
+          return;
+        }
       },
     },
     {
       name: 'a throw',
       consume: async (events) => {
         const loop = async (): Promise<void> => {
-          for await (const _event of events) throw new Error('consumer bug');
+          for await (const event of events) {
+            throw new Error(`consumer bug after ${event.type}`);
+          }
         };
-        await expect(loop()).rejects.toThrow('consumer bug');
+        await expect(loop()).rejects.toThrow('consumer bug after started');
       },
     },
   ];
@@ -257,7 +265,8 @@ describe('a consumer that leaves the stream', () => {
       emit('started', {});
       process.exit(0);
     `);
-    for await (const _event of start(tool, seen)) {
+    for await (const event of start(tool, seen)) {
+      expect(event.type).toBe('started');
       await waitFor(() => !isAlive(readPid('tool')));
       await sleep(100); // let the runner notice it too
       break;
