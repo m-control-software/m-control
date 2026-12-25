@@ -370,8 +370,9 @@ function switchTo(version, launchers) {
   if (before.current === version) {
     ok(`Version ${version} was the current one already`);
   } else {
-    const from = before.current ? ` (before: ${before.current})` : '';
-    ok(`Switched to ${version}${from}`);
+    // The one that a rollback goes back to, which is not always the last one.
+    const back = previous ? ` (before: ${previous})` : '';
+    ok(`Switched to ${version}${back}`);
   }
   return before.current;
 }
