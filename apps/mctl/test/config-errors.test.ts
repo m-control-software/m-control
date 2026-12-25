@@ -161,6 +161,70 @@ describe('a value of the wrong type in runtimes', () => {
   });
 });
 
+describe('an empty command in runtimes', () => {
+  it.each(['', '  '])('ends mctl run with a clear message: %j', async (v) => {
+    setUp({ runtimes: { node: v } });
+    expect(await runRun(['probe'])).toBe(1);
+    expect(output).toMatch(/runtimes\.node .* an empty or blank string/);
+  });
+
+  it.each(['', '  '])(
+    'is reported by mctl doctor, which finishes its other checks: %j',
+    (value) => {
+      setUp({ runtimes: { node: value } });
+      runDoctor();
+      expect(output).toMatch(
+        /\[FAIL\] runtimes\.node .* an empty or blank string/
+      );
+      expect(output).toContain('Tool config');
+      expect(process.exit).toHaveBeenCalledWith(1);
+    }
+  );
+});
+
+describe('runtimes itself of the wrong type', () => {
+  const WRONG: Array<[string, unknown]> = [
+    ['a string', FAKE_TOKEN],
+    ['an array', [FAKE_TOKEN]],
+    ['a number', 1234567890],
+    ['a boolean', true],
+  ];
+
+  // Whatever runtime the tool has: the section says nothing about any.
+  it.each(
+    ['node', 'python', 'powershell', 'dotnet'].flatMap((runtime) =>
+      WRONG.map(([type, value]) => ({ runtime, type, value }))
+    )
+  )('stops mctl run of a $runtime tool: $type', async (t) => {
+    setUp({ runtimes: t.value }, { runtime: t.runtime });
+    expect(await runRun(['probe', '--json'])).toBe(1);
+    expect(output).toContain(`runtimes must be an object, but it is ${t.type}`);
+    expect(output).toContain(configPath);
+    expect(output).not.toMatch(/"type"|fake|token-1|567890/);
+  });
+
+  it.each(WRONG)('is reported by mctl doctor, which goes on: %s', (type, v) => {
+    setUp({ runtimes: v });
+    runDoctor();
+    expect(output).toMatch(
+      new RegExp(`\\[FAIL\\] .*runtimes must be an object, but it is ${type}`)
+    );
+    expect(output).not.toContain('config valid');
+    expect(output).toContain('[ ok ] 1 tool(s) discovered');
+    expect(output).toContain('[ ok ] node -> ');
+    expect(output).toContain('Tool config');
+    expect(output).not.toMatch(/fake|token-1|567890/);
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
+
+  it('counts as not set when it is null', async () => {
+    setUp({ runtimes: null });
+    expect(await runRun(['probe', '--json'])).toBe(0);
+    runDoctor();
+    expect(output).toContain('config valid');
+  });
+});
+
 // Every place a budget can come from; all of them end in the runner.
 describe('a budget above 2^31-1 ms', () => {
   it.each<[string, object, object]>([

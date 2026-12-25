@@ -173,7 +173,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A Node.js timer cannot hold it and made it 1 ms. The runner now uses 2^31-1.
 - **`pnpm format` works on Windows.** cmd.exe does not understand the single quotes
   in two scripts. It now formats the tests of the workspaces too, and `pnpm lint`
-  checks them.
+  checks them. It also formats `.claude/hooks`, which only `pnpm lint` reached.
+- **`agent-status` no longer prints a token** (0.5.2). A `cursorApiKey` or
+  `githubToken` with a line break inside ended up in a `log` event and in the
+  `result`, because `fetch` quotes the header it refuses. The token is now checked
+  before the request, and its own source fails with the name of the key; the others
+  still report. **What to do** if you saw "is an invalid header value" in the output
+  before: replace that token. Further:
+  - A failed request is described in the tool's own words, never in those of
+    `fetch`. They also say more: `the request failed (ENOTFOUND)` instead of
+    `fetch failed`. A refused search names the entry of `githubOwners` by position.
+  - Text that is not valid JSON is no longer quoted, for the request and for
+    `~/.claude/settings.json` with `setup=claude-hooks`.
+  - `cursorApiKey`, `githubToken` and `githubOwners` of the wrong type fail their
+    source with the key and the type, and nothing is sent. `null` and `""` still
+    count as not set, and so does a token of only whitespace.
+  - "Fix it in …" names the user's config and the project's.
+- **`agent-status` no longer times out at once with a very large
+  `providerTimeoutSeconds`** (0.5.2). Above about 2.1 million it became 1 ms. A huge
+  `maxAgeHours` or `activeSeconds` no longer hides Cursor chats either.
+- **An empty command in `runtimes` is a clear error.** `mctl doctor` ended in a stack
+  trace on it and skipped its other checks. It now reports it as [FAIL], and `mctl
+  run` stops with the same message.
+- **A `runtimes` that is not an object is a clear error**, in the user's config and
+  in the project's. A string, a list, a number or a boolean was ignored without a
+  word, and `mctl doctor` said "config valid". Now `mctl run` stops for every tool
+  and `mctl doctor` reports it, by type. `mctl list` warns and leaves out that config,
+  as for any other error in it. `null` still counts as not set.
 
 ### Planned
 - AZDO PR review tool (Claude-powered)

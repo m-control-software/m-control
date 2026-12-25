@@ -248,9 +248,10 @@ What a consumer of `run()` can rely on:
   The stream then just ends.
 - **The iteration throws** only when the tool could not be started: a
   `RunnerError`, or a `ConfigError` when the `runtimes` entry for the tool's
-  runtime is not a string. A tool that exits without reading its input is not an
-  error of the run: that is one warning, and the tool's own events and exit code
-  count.
+  runtime is not a string or is blank. (A `runtimes` that is not an object never
+  gets this far: `loadConfig` refuses it.) A tool that exits without reading its
+  input is not an error of the run: that is one warning, and the tool's own events
+  and exit code count.
 - **Nothing from the tool follows an `error` event of a guardrail.**
 - **Leaving the stream stops the tool** and its children, like a guardrail does,
   unless the tool has already exited. So read to the end if the tool should
@@ -315,5 +316,5 @@ not `--check`.
 
 ---
 
-**Last updated:** 2026-12-25 — a wrong `runtimes` entry, a timeout above 2^31-1 ms  
+**Last updated:** 2026-12-25 — a wrong or blank `runtimes` entry, a timeout above 2^31-1 ms  
 **Supersedes:** Previous temp-file-based execution model (`docs/archive/plugin-contract.md`)

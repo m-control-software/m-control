@@ -66,6 +66,18 @@ describe.each(RUNTIMES)('runtimes.%s for %s', (runtime, entry) => {
     expect(inspect(err)).not.toMatch(/fake-token|4242424242/);
   });
 
+  it.each(['', ' ', '\t\n'])('is refused when it is %j', (value) => {
+    const err = thrownBy(() =>
+      resolveSpawnCommand(runtime, entry, overrides({ [runtime]: value }))
+    );
+    expect(err).toBeInstanceOf(ConfigError);
+    expect((err as Error).message).toBe(
+      `runtimes.${runtime} in the config must be a command, as a string, but ` +
+        `it is an empty or blank string. Fix it in a text editor, or remove it ` +
+        `to use the default.`
+    );
+  });
+
   it('counts as not set when it is null', () => {
     expect(
       resolveSpawnCommand(runtime, entry, overrides({ [runtime]: null }))

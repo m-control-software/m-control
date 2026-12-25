@@ -339,7 +339,8 @@ function validateConfig(
     );
   }
 
-  const problem = findPathsProblem(obj['paths']);
+  const problem =
+    findPathsProblem(obj['paths']) ?? findRuntimesProblem(obj['runtimes']);
   if (problem) {
     throw new ConfigError(
       `${layer} config at ${filePath}: ${problem}. Fix it in a text editor.`
@@ -371,6 +372,21 @@ function findPathsProblem(paths: unknown): string | undefined {
   return wrong === -1
     ? undefined
     : `${rule}, but entry ${wrong + 1} is ${describeType(roots[wrong])}`;
+}
+
+/**
+ * What is wrong with `runtimes` itself, without its value, or undefined. null
+ * counts as not set. The entries are checked by the runner, which needs only one
+ * of them.
+ *
+ * This must run on each layer: merging spreads the section, and "py" would
+ * become { "0": "p", "1": "y" }, which nothing can tell from a real one.
+ */
+function findRuntimesProblem(runtimes: unknown): string | undefined {
+  if (runtimes === undefined || runtimes === null) return undefined;
+  return typeof runtimes !== 'object' || Array.isArray(runtimes)
+    ? `runtimes must be an object, but it is ${describeType(runtimes)}`
+    : undefined;
 }
 
 /** Deep merge: project values override global, undefined project values fall back to global. */
