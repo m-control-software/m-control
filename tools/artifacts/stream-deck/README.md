@@ -70,7 +70,9 @@ The manifest declares `timeoutMs: 120000`: a full generate-plus-install of a
 A pack is a directory with one `*.deck.json` plus the icons and scripts it
 references. Specs are found in this tool's own `specs/` (the shared pack, see
 `specs/shared.deck.json`) and in every `packDirs` entry (the directory itself
-or its `specs/` subfolder). Top-level spec fields: `specVersion`, `pack`,
+or its `specs/` subfolder). The shared pack holds no `script` key and no `open` key with
+a `file`: the profile would store a path that the next update of m-control changes
+(ADR-0016). Such keys belong in a pack of your own. Top-level spec fields: `specVersion`, `pack`,
 `profile`, `accent`, `palette`, `apps`, `plugins`, `requires`, `pages`.
 
 Merge rules (`lib/Spec.ps1`):
