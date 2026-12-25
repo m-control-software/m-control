@@ -39,10 +39,13 @@ orchestrator.
 
 ## 4. Hand it over
 
-Commit with `Backlog: <id>` in the body, and push the branch. Never push to
-`main`, never merge, and never change a status in `BACKLOG.md`.
+Commit with `Backlog: <id>` in the body, and push the branch. Then open one
+draft pull request to `main` with the block below in its description. When you
+push again, update the block there. Never push to `main`, never merge, and never
+change a status in `BACKLOG.md`.
 
-End your last message with this block, so it can be pasted to the orchestrator:
+End your last message with the same block, so it can be pasted to the
+orchestrator:
 
 ```
 HANDOFF <id>

@@ -1,4 +1,4 @@
-import { execFileSync } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import * as fs from 'fs';
 import { createRequire } from 'module';
 import * as os from 'os';
@@ -165,6 +165,55 @@ describe('cursor-ide provider', { timeout: 30_000 }, () => {
         title: 'Cursor — Fix login',
       }),
     ]);
+  });
+
+  // Node.js turns a longer timer into 1 ms. An age that overflows to Infinity
+  // becomes null on its way to the child process, and then nothing is recent.
+  it.each([
+    ['providerTimeoutSeconds', '2147483.648'],
+    ['providerTimeoutSeconds', '3000000'],
+    ['providerTimeoutSeconds', '1e999'],
+    ['maxAgeHours', '1e305'],
+  ])('still reports with %s=%s', (key, value) => {
+    createClaudeSession();
+    createGlobalStore({
+      'composerData:chat-0001-aaaa': {
+        lastUpdatedAt: Date.now() - 3_600_000,
+      },
+    });
+    const r = run({
+      providers: 'claude-code,cursor-ide',
+      showIdle: 'true',
+      [key]: value,
+    });
+    expectProtocol(r, 'agent-status');
+    for (const id of ['claude-code', 'cursor-ide']) {
+      expect(providerNamed(r, id)).toEqual({ id, ok: true, count: 1 });
+    }
+    expect(r.stderr).toBe('');
+  });
+
+  it('takes a chat for active with activeSeconds=1e306', () => {
+    createGlobalStore({
+      'composerData:chat-0001-aaaa': {
+        lastUpdatedAt: Date.now() - 3_600_000,
+      },
+    });
+    // The tool looks for a process with this word in its command line.
+    const cursor = spawn(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 60_000)', 'cursor'],
+      { stdio: 'ignore' }
+    );
+    try {
+      const r = run({ providers: 'cursor-ide', activeSeconds: '1e306' });
+      expectProtocol(r, 'agent-status');
+      expect(r.result?.agents).toEqual([
+        expect.objectContaining({ status: 'working' }),
+      ]);
+    } finally {
+      cursor.kill();
+    }
   });
 
   it('is skipped, not failed, when Cursor is not installed', () => {

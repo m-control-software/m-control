@@ -85,6 +85,15 @@ const result = (payload) => emit('result', payload);
 const error = (message, code, recoverable = true) =>
   emit('error', { message, code, recoverable });
 
+/**
+ * Where JSON.parse stopped, as ` (line 3 column 5)`, or '' when Node does not
+ * say. Use it in place of the message, which quotes the text around the error:
+ * that can be a token.
+ */
+function jsonErrorPosition(err) {
+  return / \(line \d+ column \d+\)$/.exec(err.message)?.[0] ?? '';
+}
+
 function readRequest() {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -94,7 +103,9 @@ function readRequest() {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf-8')));
       } catch (err) {
         reject(
-          new Error(`Failed to parse ToolRequest from stdin: ${err.message}`)
+          new Error(
+            `Failed to parse ToolRequest from stdin: not valid JSON${jsonErrorPosition(err)}`
+          )
         );
       }
     });
@@ -639,9 +650,46 @@ async function scanCodex(config, opts, sys) {
   return { provider, ok: true, agents };
 }
 
+/** The configured token as it is sent. '' when it is not set. */
+const tokenFrom = (config, key) => (config[key] ?? '').trim();
+
+/**
+ * GETs JSON with a token. Every error it throws has a text of its own: fetch
+ * quotes a header that it refuses, and JSON.parse the text that it cannot read.
+ * `searched` says what a refused request was for.
+ */
+async function getJson(url, token, opts, { headers = {}, searched } = {}) {
+  let res;
+  try {
+    res = await fetch(url, {
+      headers: { ...headers, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(opts.httpTimeoutMs),
+    });
+    if (res.ok) return await res.json();
+  } catch (err) {
+    // No `cause`: it has the text that must not get out.
+    // eslint-disable-next-line preserve-caught-error
+    throw new Error(describeRequestError(err, token, opts));
+  }
+  throw new Error(
+    `${new URL(url).host} returned HTTP ${res.status}` +
+      (searched ? ` for ${searched}` : '')
+  );
+}
+
+function describeRequestError(err, token, opts) {
+  if (err.name === 'TimeoutError')
+    return `no answer within ${opts.httpTimeoutMs / 1000} s`;
+  if (err instanceof SyntaxError) return 'the answer is not valid JSON';
+  // A code of Node.js such as ENOTFOUND is all that is taken from the error.
+  const code = String(err.cause?.code ?? '');
+  const safe = /^[A-Z_]{4,40}$/.test(code) && !code.includes(token);
+  return `the request failed${safe ? ` (${code})` : ''}`;
+}
+
 async function fetchCursor(config, opts) {
   const provider = 'cursor';
-  const apiKey = config['agent-status.cursorApiKey'];
+  const apiKey = tokenFrom(config, 'agent-status.cursorApiKey');
   if (!apiKey) {
     return {
       provider,
@@ -652,14 +700,11 @@ async function fetchCursor(config, opts) {
   }
 
   try {
-    const res = await fetch('https://api.cursor.com/v0/agents?limit=50', {
-      headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(opts.httpTimeoutMs),
-    });
-    if (!res.ok) {
-      throw new Error(`api.cursor.com returned HTTP ${res.status}`);
-    }
-    const body = await res.json();
+    const body = await getJson(
+      'https://api.cursor.com/v0/agents?limit=50',
+      apiKey,
+      opts
+    );
     const list = Array.isArray(body.agents)
       ? body.agents
       : Array.isArray(body)
@@ -988,7 +1033,7 @@ async function scanCursorIde(config, opts, sys) {
 
 async function fetchCopilot(config, opts) {
   const provider = 'copilot';
-  const token = config['agent-status.githubToken'];
+  const token = tokenFrom(config, 'agent-status.githubToken');
   if (!token) {
     return {
       provider,
@@ -1001,37 +1046,39 @@ async function fetchCopilot(config, opts) {
   // Copilot coding agent works inside draft PRs it authors; a PR leaving
   // draft means the agent is done and waiting for review.
   const base = 'is:pr is:open author:app/copilot-swe-agent';
-  const owners = String(config['agent-status.githubOwners'] || '')
+  const owners = (config['agent-status.githubOwners'] ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   const scopes =
     owners.length > 0
-      ? owners.map((o) => `user:${o}`)
-      : ['involves:@me', 'review-requested:@me'];
+      ? owners.map((o, i) => ({
+          query: `user:${o}`,
+          // Not the owner itself: it may be a token in the wrong place.
+          name: `entry ${i + 1} of githubOwners`,
+        }))
+      : ['involves:@me', 'review-requested:@me'].map((query) => ({
+          query,
+          name: `scope "${query}"`,
+        }));
 
   try {
     const byId = new Map();
-    for (const scope of scopes) {
-      const q = encodeURIComponent(`${base} ${scope}`);
-      const res = await fetch(
+    for (const { query, name } of scopes) {
+      const q = encodeURIComponent(`${base} ${query}`);
+      const body = await getJson(
         `https://api.github.com/search/issues?q=${q}&per_page=50`,
+        token,
+        opts,
         {
+          searched: name,
           headers: {
-            Authorization: `Bearer ${token}`,
             Accept: 'application/vnd.github+json',
             'X-GitHub-Api-Version': '2022-11-28',
             'User-Agent': 'm-control-agent-status',
           },
-          signal: AbortSignal.timeout(opts.httpTimeoutMs),
         }
       );
-      if (!res.ok) {
-        throw new Error(
-          `api.github.com returned HTTP ${res.status} for scope "${scope}"`
-        );
-      }
-      const body = await res.json();
       for (const item of body.items ?? []) {
         byId.set(item.id, item);
       }
@@ -1096,12 +1143,26 @@ const failure = (provider, reason) => ({
   agents: [],
 });
 
-/** The config key that replaces the folder a local provider reads. */
-const FOLDER_KEYS = {
-  'claude-code': 'agent-status.claudeProjectsDir',
-  codex: 'agent-status.codexSessionsDir',
-  'cursor-ide': 'agent-status.cursorIdeDir',
+/** The config keys a provider reads, and what the value of each must be. */
+const PROVIDER_KEYS = {
+  'claude-code': { 'agent-status.claudeProjectsDir': 'a path string' },
+  codex: { 'agent-status.codexSessionsDir': 'a path string' },
+  'cursor-ide': { 'agent-status.cursorIdeDir': 'a path string' },
+  cursor: { 'agent-status.cursorApiKey': 'a string' },
+  copilot: {
+    'agent-status.githubToken': 'a string',
+    'agent-status.githubOwners': 'a string such as "org-a,org-b"',
+  },
 };
+const TOKEN_KEYS = ['agent-status.cursorApiKey', 'agent-status.githubToken'];
+
+/** What an HTTP header cannot hold. fetch would refuse it, and quote it. */
+const NOT_IN_A_HEADER = /[^\t\x20-\x7e\x80-\xff]/;
+
+/** The tool gets the merged config, so it cannot know which file has the value. */
+const FIX_IT =
+  'Fix it in ~/.m-control/config.json, or in .m-control/config.json of the ' +
+  'folder you run mctl from.';
 
 /** Names a value's type for a message that must not show the value. */
 function describeType(value) {
@@ -1110,23 +1171,27 @@ function describeType(value) {
 }
 
 /**
- * What is wrong with the provider's folder key, or null. The message names the
- * type and not the value, which can be a token in the wrong place.
+ * What is wrong with the provider's config, or null. The message never shows
+ * the value: it is a token, or can be one in the wrong place.
  */
-function folderKeyProblem(provider, config) {
-  const key = FOLDER_KEYS[provider];
-  const value = key && config[key];
-  if (value === undefined || value === null || typeof value === 'string')
-    return null;
-  return (
-    `tools.${key} must be a path string, but it is ${describeType(value)}. ` +
-    `Fix it in ~/.m-control/config.json.`
-  );
+function configProblem(provider, config) {
+  for (const [key, expected] of Object.entries(PROVIDER_KEYS[provider])) {
+    const value = config[key];
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'string')
+      return `tools.${key} must be ${expected}, but it is ${describeType(value)}. ${FIX_IT}`;
+    if (TOKEN_KEYS.includes(key) && NOT_IN_A_HEADER.test(value.trim()))
+      return (
+        `tools.${key} holds a line break or another character that is not ` +
+        `allowed in a token. Copy the token again. ${FIX_IT}`
+      );
+  }
+  return null;
 }
 
 /** Never rejects and never outlives opts.providerTimeoutMs. */
 async function runProvider(provider, config, opts, sys) {
-  const problem = folderKeyProblem(provider, config);
+  const problem = configProblem(provider, config);
   if (problem) return failure(provider, problem);
 
   const scan = CHILD_PROCESS_PROVIDERS.includes(provider)
@@ -1226,7 +1291,13 @@ function scanInChild(provider, config, opts, sys) {
 /** The other end of scanInChild. */
 async function childMain(provider) {
   const { config, opts, sys } = await readRequest();
-  emit('provider-result', await PROVIDERS[provider](config, opts, sys));
+  const problem = configProblem(provider, config);
+  emit(
+    'provider-result',
+    problem
+      ? failure(provider, problem)
+      : await PROVIDERS[provider](config, opts, sys)
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1258,7 +1329,7 @@ async function setupClaudeHooks(action) {
     } catch (err) {
       throw Object.assign(
         new Error(
-          `${settingsPath} exists but is not valid JSON (${err.message}) — ` +
+          `${settingsPath} exists but is not valid JSON${jsonErrorPosition(err)} — ` +
             'fix it manually, then re-run setup'
         ),
         { code: 'SETTINGS_UNREADABLE' }
@@ -1377,6 +1448,16 @@ function statusText(a) {
 // Main
 // ---------------------------------------------------------------------------
 
+/** The longest delay a Node.js timer can hold. A longer one becomes 1 ms. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * An amount of `unitMs` in milliseconds, at most `maxMs`. Never Infinity: that
+ * becomes null in the JSON for the child process.
+ */
+const toMs = (amount, unitMs, maxMs = Number.MAX_SAFE_INTEGER) =>
+  Math.min(amount * unitMs, maxMs);
+
 function parseOptions(input) {
   const maxAgeHours = Number(input.maxAgeHours ?? 24);
   const activeSeconds = Number(input.activeSeconds ?? 120);
@@ -1409,11 +1490,15 @@ function parseOptions(input) {
   return {
     setup: setup || null,
     providers: requested.length > 0 ? requested : ALL_PROVIDERS,
-    maxAgeMs: (Number.isFinite(maxAgeHours) ? maxAgeHours : 24) * 3_600_000,
-    activeMs: (Number.isFinite(activeSeconds) ? activeSeconds : 120) * 1_000,
+    maxAgeMs: toMs(Number.isFinite(maxAgeHours) ? maxAgeHours : 24, 3_600_000),
+    activeMs: toMs(Number.isFinite(activeSeconds) ? activeSeconds : 120, 1_000),
     httpTimeoutMs: 10_000,
     // Has to fit, with the process scan before it, into the runner's 30 s.
-    providerTimeoutMs: (providerTimeout > 0 ? providerTimeout : 12) * 1_000,
+    providerTimeoutMs: toMs(
+      providerTimeout > 0 ? providerTimeout : 12,
+      1_000,
+      MAX_TIMER_MS
+    ),
     showIdle: String(input.showIdle ?? '') === 'true',
     debug: String(input.debug ?? '') === 'true',
     maxPerProvider: 50,
