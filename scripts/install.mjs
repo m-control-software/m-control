@@ -33,8 +33,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import launcher from './launcher/launch.js';
 import { runPnpm } from './run-pnpm.mjs';
@@ -42,14 +41,13 @@ import {
   findCheckouts,
   findCheckoutSettings,
   unregisterCheckouts,
+  userHome,
 } from './unregister-checkouts.mjs';
 
 const isWindows = process.platform === 'win32';
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
-// The same home as mctl uses (packages/core/src/config.ts).
-const userHome = isWindows ? (process.env.USERPROFILE ?? homedir()) : homedir();
-const home = join(userHome, '.m-control');
+const home = join(userHome(), '.m-control');
 const app = join(home, 'app');
 const configPath = join(home, 'config.json');
 
@@ -175,8 +173,6 @@ function versionFiles() {
   return files;
 }
 
-const isComplete = (dir) => existsSync(join(dir, 'install.json'));
-
 const sha256 = (file) =>
   createHash('sha256').update(readFileSync(file)).digest('hex');
 
@@ -186,11 +182,14 @@ const sha256 = (file) =>
  */
 function isWhole(dir) {
   try {
-    const { files } = JSON.parse(
+    const { version, files } = JSON.parse(
       readFileSync(join(dir, 'install.json'), 'utf-8')
     );
-    return Object.entries(files).every(
-      ([file, hash]) => sha256(join(dir, file)) === hash
+    return (
+      version === basename(dir) &&
+      Object.entries(files).every(
+        ([file, hash]) => sha256(join(dir, file)) === hash
+      )
     );
   } catch {
     // A file is missing, or install.json is damaged itself.
@@ -210,13 +209,27 @@ function isIntact(dir, files) {
 }
 
 /**
+ * True for a folder that an interrupted install left: install.json is its last file,
+ * so it was never in use. A version that current.json names was, whatever is missing
+ * now, and when current.json is damaged it could be any of them.
+ */
+function isLeftover(version, { current, previous, damaged }) {
+  return (
+    !damaged &&
+    ![current, previous].includes(version) &&
+    !existsSync(join(app, version, 'install.json'))
+  );
+}
+
+/**
  * Copies the version, unless it is there already. A damaged one is left alone,
  * because it can be in use: the repaired copy gets a name of its own.
  */
-function copyVersion(name, files) {
+function copyVersion(name, files, before) {
   let version = name;
-  for (let n = 2; isComplete(join(app, version)); n++) {
-    if (isIntact(join(app, version), files)) {
+  for (let n = 2; existsSync(join(app, version)); n++) {
+    if (isLeftover(version, before)) break;
+    if (isWhole(join(app, version)) && isIntact(join(app, version), files)) {
       checkUnchanged(name);
       ok(`Version ${version} is already installed`);
       return version;
@@ -273,8 +286,8 @@ function tryVersion(script, version) {
 }
 
 /**
- * What current.json says, or nothing when there is none. A damaged one counts as
- * none: this install replaces it. One that cannot be read at all is an error.
+ * What current.json says, or nothing when there is none. A damaged one names no
+ * version, and this install replaces it. One that cannot be read at all is an error.
  */
 function currentPointer() {
   const file = join(app, 'current.json');
@@ -286,7 +299,7 @@ function currentPointer() {
     console.log(
       `WARN ${file} is damaged and gets replaced; there is no version to roll back to`
     );
-    return {};
+    return { damaged: true };
   }
 }
 
@@ -335,7 +348,8 @@ function installLaunchers({ launch, mctl }) {
     ok(`Commands: mctl and mm in ${home}`);
     return;
   }
-  const bin = process.env.M_CONTROL_BIN_DIR || join(userHome, '.local', 'bin');
+  const bin =
+    process.env.M_CONTROL_BIN_DIR || join(userHome(), '.local', 'bin');
   mkdirSync(bin, { recursive: true });
   const command = `#!/usr/bin/env bash\nexec node "${join(home, 'mctl.js')}" "$@"\n`;
   for (const name of ['mctl', 'mm']) update(join(bin, name), command, 0o755);
@@ -346,8 +360,7 @@ function installLaunchers({ launch, mctl }) {
  * Makes the version current, and returns the one that was. When mctl does not work
  * with it, everything that was there before comes back.
  */
-function switchTo(version, launchers) {
-  const before = currentPointer();
+function switchTo(version, launchers, before) {
   const previous = previousOf(version, before);
   const saved = [
     join(home, 'mctl.js'),
@@ -443,9 +456,10 @@ async function install() {
   const files = versionFiles();
   const launchers = readLaunchers();
   mkdirSync(app, { recursive: true });
-  const version = copyVersion(name, files);
+  const before = currentPointer();
+  const version = copyVersion(name, files, before);
   tryVersion(join(app, version, BUNDLE, 'index.js'), version);
-  const last = switchTo(version, launchers);
+  const last = switchTo(version, launchers, before);
   try {
     updateConfig();
   } catch (err) {

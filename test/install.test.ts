@@ -525,6 +525,28 @@ describe('an update', { timeout: 60_000 }, () => {
     expect(versions()).not.toContain(two);
   });
 
+  it.each([
+    ['is not JSON', '{'],
+    ['is empty JSON', '{}'],
+    ['is missing', undefined],
+  ])('installs a version again whose install.json %s', (_what, content) => {
+    const one = commit('one');
+    installOk();
+    const file = inHome('app', one, 'install.json');
+    if (content === undefined) fs.rmSync(file);
+    else fs.writeFileSync(file, content);
+    // A tool can be running from it, so no file of it may be written again.
+    const late = inHome('app', one, 'tools', 'misc', 'demo', 'late.js');
+    const old = new Date('2020-01-01T00:00:00Z');
+    fs.utimesSync(late, old, old);
+
+    expect(installOk()).toMatch(/^WARN .*damaged/m);
+
+    expect(pointer()).toEqual({ formatVersion: 1, current: `${one}-2` });
+    expect(running()).toBe('one');
+    expect(fs.statSync(late).mtimeMs).toBe(old.getTime());
+  });
+
   it('has no previous version when the only other one is damaged', () => {
     const one = commit('one');
     installOk();

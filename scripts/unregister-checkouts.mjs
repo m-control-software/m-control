@@ -19,6 +19,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, parse } from 'node:path';
 import launcher from './launcher/launch.js';
 
@@ -62,6 +63,13 @@ function isInCheckout(path) {
     if (isCheckout(dir)) return true;
     if (dir === dirname(dir)) return false;
   }
+}
+
+/** The same home as mctl uses (packages/core/src/config.ts). */
+export function userHome() {
+  return process.platform === 'win32'
+    ? (process.env.USERPROFILE ?? homedir())
+    : homedir();
 }
 
 /** The texts in a config value, each with the key that leads to it. */
@@ -161,12 +169,14 @@ export function findCheckoutSettings(configPath) {
   if (roots.some((root) => isInCheckout(root) && !isCheckoutTools(root)))
     keys.add('paths.toolsRoots');
   for (const [key, text] of texts(config.tools, 'tools')) {
-    // A list can be one text, and %VAR% is expanded, as stream-deck does.
-    const paths = text
-      .split(';')
-      .map((p) =>
-        p.trim().replace(/%([^%]+)%/g, (m, v) => process.env[v] ?? m)
-      );
+    // A list can be one text, and %VAR% is expanded, as stream-deck does. A leading
+    // ~ is the home, as for chrome-bridge and yt-download.
+    const paths = text.split(';').map((p) =>
+      p
+        .trim()
+        .replace(/^~(?=$|[\\/])/, () => userHome())
+        .replace(/%([^%]+)%/g, (m, v) => process.env[v] ?? m)
+    );
     if (paths.some(isInCheckout)) keys.add(key);
   }
   return [...keys];

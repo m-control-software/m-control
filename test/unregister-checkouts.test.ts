@@ -35,6 +35,7 @@ function run(
   return spawnSync(process.execPath, ['-e', code, configPath], {
     encoding: 'utf8',
     cwd: dir,
+    env: { ...process.env, HOME: dir, USERPROFILE: dir },
   });
 }
 
@@ -191,6 +192,10 @@ it('names the settings of tools that lead into a checkout, never a value', () =>
     deck: { packDirs: [mine, specs], backupDir: mine, token: FAKE_TOKEN },
     logi: { packDirs: `${mine}; ${specs}`, nested: { dir: tools } },
     other: { dir: path.join('checkout', 'tools'), port: 1, gone: null },
+    // `dir` is the home here.
+    bridge: { mctlPath: '~/checkout/apps/mctl', dir: '~/mine', home: '~' },
+    windows: { mctlPath: onWindows ? '~\\checkout\\tools' : '~/checkout' },
+    user: { dir: '~checkout/tools' },
   };
   fs.writeFileSync(configPath, JSON.stringify(config));
   expectUntouched(() => {
@@ -199,6 +204,8 @@ it('names the settings of tools that lead into a checkout, never a value', () =>
       'tools.deck.packDirs',
       'tools.logi.packDirs',
       'tools.logi.nested.dir',
+      'tools.bridge.mctlPath',
+      'tools.windows.mctlPath',
     ]);
   });
 });
