@@ -25,8 +25,7 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Order:** work phase by phase, top to bottom within a phase, unless `deps`
   say otherwise. A phase ends with its exit item.
 - **Specs:** an item that changes behaviour gets an OpenSpec change named
-  `b-NNN-<slug>`. Refactors, docs and dependency bumps
-  don't need one.
+  `b-NNN-<slug>`. When one is needed, and when not: the `implement-item` skill.
 - **Deps:** `B-xxx` waits for that item, `D-xx` for a decision in ROADMAP §5
   that must be marked **Decided** first, `O-n` for an action in "Waiting for the
   owner" that must be ticked first. Text after a `;` is a note, for example
@@ -179,6 +178,12 @@ holds that item back.
      warning names it and that pack, and the hashes are the same. Undo the edit.
      **B-037:** `mctl run agent-status` with the real tokens. The Cursor and GitHub sources report
      as before. Any computer with the tokens will do for this one.
+     **B-015:** in Windows PowerShell 5.1, copy `tools\misc\hello-world` of the checkout to
+     `$env:TEMP\bom\misc\hello-world`. There, `$m = Get-Content manifest.json -Raw`, then
+     `Set-Content manifest.json $m -Encoding UTF8`. In that window, set
+     `$env:M_CONTROL_TOOLS_ROOT = "$env:TEMP\bom"`: `mctl list` shows `hello-world` with no "[warn]"
+     line, and `mctl run hello-world` says "Hello". Any Windows computer with `mctl` from step 7 will
+     do for this one. Close the window and delete the folder.
   10. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
      `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
@@ -515,8 +520,6 @@ Elsewhere:
     of null", and the result is lost.
   - `hello-world` loses a large result and still exits with 0, because it calls `process.exit()` before
     the pipe is empty. `agent-status` ends in the same way.
-  - A manifest with a byte order mark is refused, although the config may have one. Windows PowerShell
-    5.1 writes one.
   - A tools root that is a file ends every command in a stack trace, `mctl doctor` too.
   - `mctl doctor` wants `dotnet` also for a tool that is an executable and does not need it.
 - Left by B-025: when `install.ps1` adds the PATH entry on a first install, it saves the user's PATH
@@ -761,7 +764,7 @@ Done when: the skills are listed in `AGENTS.md`, the format check is in
 `verify`, and the prompts are generated.
 
 ### B-015 · Wire OpenSpec into the existing skills and docs
-`doing` · S · deps: B-013
+`done` · S · deps: B-013
 Rule: a behaviour change requires an OpenSpec change; ADRs record why;
 architecture docs link to specs instead of restating them. Update
 `add-tool`, `change-contract`, `write-adr` and the three role skills. Borrow two habits from
@@ -773,6 +776,7 @@ Left by B-012: `change-contract` calls `types.ts` the source of truth and does n
 `add-tool` looks for the rules of each runtime in the root guide. They are in `tools/AGENTS.md` now.
 Done when: the skills reference the OpenSpec steps and one real change has
 gone through propose, apply and archive.
+Merged on 2026-12-26 as eab7c5b (#35).
 
 ### B-016 · Set the test pyramid conventions
 `done` · S · deps: B-007
