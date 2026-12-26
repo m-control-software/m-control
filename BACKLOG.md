@@ -132,6 +132,10 @@ holds that item back.
        `mm run hello-world` says "Hello".
      - **The config:** `config.json` differs from the copy only in `paths.toolsRoots` (and in
        white space).
+     - **The shared pack only once:** if `tools.stream-deck.packDirs` names the `specs` folder of
+       `stream-deck` in the checkout, remove that entry now. The tool always reads its own `specs`,
+       and since the install that is another copy. With the entry, `mctl run stream-deck` stops with
+       "Pack id 'shared' is declared twice". It comes from an old example (B-020).
      - **Another branch changes nothing:** in the checkout, `git switch --detach 704bc8f`. In the
        other terminal, `mctl --version` and `mctl list` answer the same as before, also with the
        same tool versions. Then `git switch main`.
@@ -184,7 +188,16 @@ holds that item back.
      `$env:M_CONTROL_TOOLS_ROOT = "$env:TEMP\bom"`: `mctl list` shows `hello-world` with no "[warn]"
      line, and `mctl run hello-world` says "Hello". Any Windows computer with `mctl` from step 7 will
      do for this one. Close the window and delete the folder.
-  10. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
+  10. **B-020, the employer's Stream Deck pack:** it is in `m-control-personal`, and ADR-0009 no longer allows
+     that. Decided 2026-12-26: it moves to a directory of the employer on this machine. First
+     `mctl run stream-deck check=true --json`. Copy the folder of the pack there, and in
+     `tools.stream-deck.packDirs` of `config.json` replace its path by the new one, at the same
+     position. Run it again: there is no new warning, and `buildHash` and every `pageHashes` entry are the same.
+     Then tell the orchestrator, who removes the folder and its mentions from `m-control-personal`. In
+     the same change, its README loses the `specs` folder of the checkout in the example of `packDirs`,
+     and its `CLAUDE.md` the sentence that the Logi Options+ agent must be closed first. If something
+     differs, put the old path back.
+  11. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
      `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
@@ -733,11 +746,12 @@ Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 Merged on 2026-12-26 as 33e773d (#34).
 
 ### B-020 · Align m-control-personal with the new direction
-`doing` · S · deps: B-008
+`done` · S · deps: B-008
 Document that dashboard providers and widget configurations follow the same
 three buckets as packs (a future `providers/` directory for personal ones,
 client ones in client directories). No code.
 Done when: its `CLAUDE.md` and README reflect the buckets for providers.
+Merged there on 2026-12-26 as e735c9d (#1).
 
 #### Specs, tests and gates
 
