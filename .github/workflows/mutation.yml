@@ -1,0 +1,59 @@
+name: Mutation
+
+# Changes core on purpose and checks that its unit tests notice (stryker.config.mjs).
+# Not a step of `pnpm verify`: a minute more in each run is not worth it.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - packages/core/**
+      - .github/workflows/mutation.yml
+      - scripts/mutation.mjs
+      - stryker.config.mjs
+      - vitest.config.ts
+      - vitest.mutation.config.ts
+      - test-support/unit-guard.ts
+      # Another version of Stryker or Vitest.
+      - pnpm-lock.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: pnpm mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # The setup is the same as in ci.yml; test/mutation.int.test.ts compares them.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          node-version-file: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Mutation tests
+        run: pnpm mutation
+
+      # Most of all when the score is too low. Not zipped, so that the browser
+      # shows it.
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: reports/mutation/mutation.html
+          archive: false
+          if-no-files-found: error

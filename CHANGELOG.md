@@ -80,6 +80,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starts a process or opens a port is now named `*.int.test.ts`, also in the tools that
   `pnpm new:tool` makes, and a unit test that does either fails.
 
+- **`pnpm mutation` checks the unit tests of core** with StrykerJS: it changes the code
+  in some 500 places, and fails when too few of the changes are noticed. It takes about
+  a minute, in a throwaway home folder, and runs for a pull request that changes core.
+  It is not part of `pnpm verify`.
+
 - **`yarn lint` runs on ESLint 10** with `eslint.config.mjs`; ESLint 8 is past end
   of life. The seven rules it newly recommends are on. Where the default options of
   an older rule differ, the config keeps the old ones.

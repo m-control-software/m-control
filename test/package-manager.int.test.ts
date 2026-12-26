@@ -72,6 +72,7 @@ describe('pnpm', () => {
     for (const file of [
       '.github/workflows/ci.yml',
       '.github/workflows/copilot-setup-steps.yml',
+      '.github/workflows/mutation.yml',
       '.claude/hooks/session-start.mjs',
       'scripts/check-pnpm.mjs',
       'scripts/install.ps1',
@@ -119,13 +120,17 @@ describe('pnpm', () => {
 
   // An override replaces what a package asked for, so each one needs a reason in
   // pnpm-workspace.yaml and a line here. pnpm reads them from no other file.
-  it('overrides only the tar of skills', () => {
+  it('overrides only what is known to be vulnerable', () => {
     const overrides = settings.split(/^overrides:\n/m)[1] ?? '';
     const entries = overrides
       .split(/^(?=\S)/m)[0]
       .split('\n')
       .filter((line) => line.trim() !== '');
-    expect(entries).toEqual(["  'skills>tar': '^8.0.2'"]);
+    expect(entries).toEqual([
+      "  'skills>tar': '^8.0.2'",
+      "  '@stryker-mutator/core>minimatch': '^11.0.8'",
+      "  'typed-rest-client>qs': '^6.16.1'",
+    ]);
   });
 
   // pnpm would bring the lockfile up to date before verify.mjs starts, and its

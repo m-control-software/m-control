@@ -54,6 +54,7 @@ pnpm boundaries             # who may import whom
 pnpm specs                  # every spec and open change in openspec/ is valid
 pnpm openspec <command>     # where a skill says `openspec`, run this
 pnpm test                   # Vitest: test:unit and test:integration run one half
+pnpm mutation               # mutation tests of core, one minute; never start Stryker directly
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
 pnpm new:tool --id=… --category=… --runtime=node|python --description="…"
 pnpm new:adr --title="…"
@@ -63,9 +64,10 @@ pnpm setup:linters          # ruff + PSScriptAnalyzer at the versions in linters
 node apps/mctl/dist/bundle/index.js <init|list|run|doctor>   # the mctl of this checkout
 ```
 
-`pnpm verify` must pass before you push. CI runs `scripts/verify.mjs` and nothing
-else, so add a new check there, never only to the workflow. What each step
-checks: `CONTRIBUTING.md` → "CI pipeline".
+`pnpm verify` must pass before you push. CI runs `scripts/verify.mjs`, so add
+a new check there, never only to a workflow. The one exception is `pnpm mutation`,
+for a pull request that changes core. What each step checks: `CONTRIBUTING.md` →
+"CI pipeline".
 
 **pnpm** is pinned in `package.json` and nowhere else; pnpm 10 and newer switch to
 that version by themselves. Its settings are in `pnpm-workspace.yaml`, with their
