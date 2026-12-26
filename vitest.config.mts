@@ -12,23 +12,16 @@ const testsNamed = (ending: string) => [
   `test/**/*${ending}`,
 ];
 
+const ROOT = import.meta.dirname;
 const INTEGRATION = '.int.test.ts';
-
-/** Also for vitest.mutation.config.ts. */
-export const UNIT_SETUP_FILES = [
-  path.resolve(__dirname, 'test-support/unit-guard.ts'),
-];
 
 export default defineConfig({
   resolve: {
     // Tests run against sources: no build needed first, and a test never sees
     // a stale dist/. Keep in sync with `paths` in tsconfig.json.
     alias: {
-      '@m-control/core': path.resolve(__dirname, 'packages/core/src/index.ts'),
-      '@m-control/test-support': path.resolve(
-        __dirname,
-        'test-support/index.ts'
-      ),
+      '@m-control/core': path.resolve(ROOT, 'packages/core/src/index.ts'),
+      '@m-control/test-support': path.resolve(ROOT, 'test-support/index.ts'),
     },
   },
   test: {
@@ -43,7 +36,8 @@ export default defineConfig({
           include: testsNamed('.test.ts'),
           // Replaces the defaults, so they are repeated.
           exclude: [...configDefaults.exclude, `**/*${INTEGRATION}`],
-          setupFiles: UNIT_SETUP_FILES,
+          // Also in vitest.mutation.config.mts.
+          setupFiles: [path.resolve(ROOT, 'test-support/unit-guard.ts')],
         },
       },
       {

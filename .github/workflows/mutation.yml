@@ -10,8 +10,8 @@ on:
       - .github/workflows/mutation.yml
       - scripts/mutation.mjs
       - stryker.config.mjs
-      - vitest.config.ts
-      - vitest.mutation.config.ts
+      - vitest.config.mts
+      - vitest.mutation.config.mts
       - test-support/unit-guard.ts
       # Another version of Stryker or Vitest.
       - pnpm-lock.yaml

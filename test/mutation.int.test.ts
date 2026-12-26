@@ -14,7 +14,7 @@ import { createVitest } from 'vitest/node';
  */
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const CONFIG = path.join(REPO_ROOT, 'vitest.mutation.config.ts');
+const CONFIG = path.join(REPO_ROOT, 'vitest.mutation.config.mts');
 const posix = (file: string) => file.replace(/\\/g, '/');
 const read = (rel: string) =>
   fs.readFileSync(path.join(REPO_ROOT, rel), 'utf-8');
@@ -180,7 +180,7 @@ describe('scripts/mutation.mjs', () => {
   });
 });
 
-describe('vitest.mutation.config.ts', () => {
+describe('vitest.mutation.config.mts', () => {
   const load = () =>
     createVitest('test', { root: REPO_ROOT, config: CONFIG, watch: false });
 
