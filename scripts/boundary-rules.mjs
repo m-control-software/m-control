@@ -2,7 +2,7 @@
 //
 // Each row of the table "Dependency rules" in docs/ROADMAP.md §3 is one rule
 // here, also for the packages that do not exist yet. Change the table first, then
-// the rule, and its line in test/boundaries.test.ts.
+// the rule, and its line in test/boundaries.int.test.ts.
 //
 // `from` and `to` are the conditions of a dependency-cruiser rule
 // (https://github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md):

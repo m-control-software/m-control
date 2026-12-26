@@ -9,7 +9,7 @@ there, not here. This file only adds what is specific to Claude Code.
 
 - Folders with a guide of their own have a `CLAUDE.md` with the one line
   `@AGENTS.md`. Without it, Claude Code would not load that guide.
-  `test/docs.test.ts` checks this.
+  `test/docs.int.test.ts` checks this.
 - `.claude/skills/<name>/SKILL.md` — project skills, loaded automatically.
   The list, and what each one drives, is in `AGENTS.md` → "Procedures
   (skills)"; conventions for writing one are in `.claude/skills/README.md`.

@@ -59,4 +59,4 @@ The new ADR names what it supersedes under "Related Decisions".
   implements it. For a contract, follow the `change-contract` skill.
 - A hard rule changed → `docs/architecture/constraints.md` and the guide that has it.
 - The decision changed something users see → `CHANGELOG.md` `[Unreleased]`.
-- `test/adr.test.ts` checks numbering and headers; run `pnpm test`.
+- `test/adr.int.test.ts` checks numbering and headers; run `pnpm test`.

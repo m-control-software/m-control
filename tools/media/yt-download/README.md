@@ -114,7 +114,7 @@ symptom is `EXTRACTION_FAILED`. To move to a new release:
 2. Copy the hashes for `yt-dlp.exe`, `yt-dlp_arm64.exe`, `yt-dlp_linux` and
    `yt-dlp_linux_aarch64` from that release's `SHA2-256SUMS`.
 3. Update `version`, every `url` and every `sha256` under `yt-dlp` in
-   `deps.json`. `test/setup.test.ts` fails if a URL does not contain the
+   `deps.json`. `test/setup.int.test.ts` fails if a URL does not contain the
    version.
 4. ffmpeg rarely needs a bump. When it does, use a **month-end**
    `autobuild-YYYY-MM-DD-HH-MM` release of `yt-dlp/FFmpeg-Builds`, because

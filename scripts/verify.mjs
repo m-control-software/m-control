@@ -1,9 +1,9 @@
 // `pnpm verify` — the one definition of "green". CI runs exactly this script,
 // so a local pass means the same checks CI runs have passed.
 //
-//   pnpm verify                 every step, in CI order
-//   pnpm verify --from=test     resume at a step after fixing a failure
-//   pnpm verify --only=lint     a single step
+//   pnpm verify                   every step, in CI order
+//   pnpm verify --from=test-unit  resume at a step after fixing a failure
+//   pnpm verify --only=lint       a single step
 //
 // A step that needs an external linter (ruff, pwsh + PSScriptAnalyzer, versions
 // pinned in linters.json) is REQUIRED when CI=true and skipped with a loud
@@ -74,7 +74,8 @@ const steps = [
       ],
     },
   },
-  { name: 'test', run: ['pnpm', 'test'] },
+  { name: 'test-unit', run: ['pnpm', 'test:unit'] },
+  { name: 'test-integration', run: ['pnpm', 'test:integration'] },
   { name: 'build', run: ['pnpm', 'build'] },
   { name: 'smoke', run: ['node', 'scripts/smoke.mjs'] },
   { name: 'smoke-install', run: ['node', 'scripts/smoke-install.mjs'] },

@@ -1,6 +1,6 @@
 // End-to-end test of an install: the real bundle and the real tools, from a copy
 // of this checkout into a throwaway HOME. `pnpm verify` runs it after the build.
-// test/install.test.ts covers the many ways in which an install can go wrong; this
+// test/install.int.test.ts covers the many ways in which an install can go wrong; this
 // one shows that what is installed works without the checkout (ADR-0016).
 //
 // The copy has no node_modules, and the build is there already. So the pnpm that

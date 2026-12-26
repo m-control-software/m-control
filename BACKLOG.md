@@ -25,7 +25,7 @@ in [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Order:** work phase by phase, top to bottom within a phase, unless `deps`
   say otherwise. A phase ends with its exit item.
 - **Specs:** an item that changes behaviour gets an OpenSpec change named
-  `b-NNN-<slug>` (once B-013 is done). Refactors, docs and dependency bumps
+  `b-NNN-<slug>`. Refactors, docs and dependency bumps
   don't need one.
 - **Deps:** `B-xxx` waits for that item, `D-xx` for a decision in ROADMAP §5
   that must be marked **Decided** first, `O-n` for an action in "Waiting for the
@@ -521,8 +521,7 @@ Elsewhere:
   - `mctl doctor` wants `dotnet` also for a tool that is an executable and does not need it.
 - Left by B-025: when `install.ps1` adds the PATH entry on a first install, it saves the user's PATH
   with every `%VARIABLE%` expanded. Found by reading the code; try it first.
-- Left by B-012: `scripts/smoke.mjs` names `tools/conformance.test.ts`, which is in `test/`. In
-  `types.ts`, `optionalConfig` speaks of a "future preflight", which `mctl doctor` already is.
+- Left by B-012: in `types.ts`, `optionalConfig` speaks of a "future preflight", which `mctl doctor` already is.
   `NotImplementedError` is never thrown: remove it, also from the documents that list it.
 Done when: each point about code has a test, and the texts are corrected.
 
@@ -776,12 +775,13 @@ Done when: the skills reference the OpenSpec steps and one real change has
 gone through propose, apply and archive.
 
 ### B-016 · Set the test pyramid conventions
-`doing` · S · deps: B-007
+`done` · S · deps: B-007
 Use Vitest projects (`unit`, `integration`), file naming (`*.test.ts`,
 `*.int.test.ts`), an `e2e/` location for Playwright (used from Phase 1), and
 golden-fixture folders. Document the convention in one place.
 Done when: `verify` runs unit and integration as separate, timed steps, and
 the existing tests are classified.
+Merged on 2026-12-26 as 618b8a6 (#36).
 
 ### B-017 · Enforce module boundaries with dependency-cruiser
 `done` · S · deps: B-007, B-008
@@ -796,6 +796,8 @@ Merged on 2026-12-25 as baba433 (#30).
 Use the Vitest runner in incremental mode. The break threshold is the first
 measured score minus 5 points, and it only ratchets up. On PRs, mutate only
 changed TypeScript packages; run a full pass weekly.
+Only four test files of core are unit tests (B-016). The runner is covered by integration tests alone, so
+decide first which of its code to mutate, and with which tests.
 Done when: `pnpm mutation` works locally, the PR job stays within the budget
 in ROADMAP §7.5, and the weekly workflow publishes the report as an artifact.
 
@@ -805,7 +807,7 @@ in ROADMAP §7.5, and the weekly workflow publishes the report as an artifact.
 The Windows job is path-filtered on PRs and runs in full nightly. Add a
 recurring gate review: a gate that caught nothing in a quarter and costs more
 than a minute is removed or moved to nightly. `AGENTS.md` states that a new
-gate must give its cost and the failure it prevents. Look at `test/install.test.ts` first (B-025): it
+gate must give its cost and the failure it prevents. Look at `test/install.int.test.ts` first (B-025): it
 takes about 113 s on Windows, more than half of that job.
 Done when: the workflows exist, timings show in the CI logs, and the first
 gate review date is set.
@@ -897,6 +899,8 @@ come from the owner's brand kit, which is not in the repo: ask for them before s
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
 development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
 folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
+Playwright tests go into `apps/<app>/e2e/` as `*.spec.ts` (B-016). A `*.spec.ts` anywhere else fails
+`test/test-projects.int.test.ts`.
 Done when: the shell renders correctly at all three viewports and both
 themes, and reconnects to the hub on its own.
 
