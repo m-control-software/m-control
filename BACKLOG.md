@@ -514,42 +514,28 @@ allows it; the real check on the work machine is a line in O-12.
 The real check is open until O-12. Merged on 2026-12-25 as dd75c4f (#29).
 
 ### B-039 · Tell the truth about failures: `agent-status`, `doctor` and broken requests
-`todo` · M · deps: B-037, B-038
-Left by B-037. In `agent-status`:
-- An answer of the wrong shape (HTTP 200 with a string, a number or `{"agents":"x"}`) counts as
-  "nothing waiting". It is a failed source. An object as `name` or `title` ends the whole run with
-  exit 2, and the other sources are lost.
-- `setup=claude-hooks` says "is not valid JSON" when `settings.json` cannot be read at all. Read and
-  parse are two steps with two messages.
-- A request that a proxy refuses, and TLS errors with a digit in their code, show only "the request
-  failed". Say what is known, still without any text of `fetch`.
-- The README says that the tokens are never in the output. An API that returns the token in a
-  successful answer would still get it printed: redact it, or narrow the sentence.
-- `maxAgeHours` empty or negative is a window of nothing, without a word. Refuse it.
-Elsewhere:
-- A malformed `ToolRequest` is quoted, config included, by `hello-world`, `yt-download`,
-  `chrome-bridge` and the node template.
-- After a config error, `mctl doctor` goes on without the config, and then reports required keys as
-  missing that are set, and loses `paths.toolsRoots`. `mctl list` leaves the config out too. Say that
-  these checks were skipped instead.
-- A null character in a `runtimes` entry ends `mctl doctor` in a stack trace that shows the value.
-- `logi-options`: `packDirs` of the wrong type is printed as text, as in `stream-deck` (B-038).
-- `yt-download`, `chrome-bridge` and `stream-deck` name only the user's config in "Fix it in".
-- `stream-deck`, left by B-038: no test covers a pack that adds a plugin key to another pack's page
-  and forgets `requires`. In `lib/Requirements.ps1`, a command called `keys` in `requires.bin` hides
-  the property `Keys` of the dictionary: use `GetEnumerator()`.
-- Left by B-013. Each one also changes the spec, or adds a line to it:
-  - `payload: null` in a `started`, `log` or `error` event ends `mctl run` with "Cannot read properties
-    of null", and the result is lost.
-  - `hello-world` loses a large result and still exits with 0, because it calls `process.exit()` before
-    the pipe is empty. `agent-status` ends in the same way.
-  - A tools root that is a file ends every command in a stack trace, `mctl doctor` too.
-  - `mctl doctor` wants `dotnet` also for a tool that is an executable and does not need it.
-- Left by B-025: when `install.ps1` adds the PATH entry on a first install, it saves the user's PATH
-  with every `%VARIABLE%` expanded. Found by reading the code; try it first.
-- Left by B-012: in `types.ts`, `optionalConfig` speaks of a "future preflight", which `mctl doctor` already is.
-  `NotImplementedError` is never thrown: remove it, also from the documents that list it.
-Done when: each point about code has a test, and the texts are corrected.
+`doing` · M · deps: B-037, B-038
+Cut down on 2026-12-26 with the owner: only what misleads, loses a result or damages something. The rest of
+the old list is dropped, not moved.
+1. `agent-status` says "nothing waiting" for an answer of the wrong shape (HTTP 200 with a string, a number
+   or `{"agents":"x"}`). It is a failed source. An object as `name` or `title` ends the whole run with
+   exit 2, and the other sources are lost. An empty or negative `maxAgeHours` is a window of nothing.
+2. After a config error, `mctl doctor` reports keys as missing that may be set, and does not look at the
+   `paths.toolsRoots` of the config. `mctl list` leaves the config out too. Say what was not checked.
+3. A tools root that is a file ends every command in a stack trace, `mctl doctor` too.
+4. `payload: null` in a `started`, `log` or `error` event ends `mctl run`, and the result is lost.
+5. `hello-world` and `agent-status` can lose a large result and still exit with 0, because they call
+   `process.exit()` before the pipe is empty. With 400 kB, 64 kB arrived.
+6. A malformed `ToolRequest` is quoted, config included, by `hello-world`, `yt-download`, `chrome-bridge`
+   and the node template.
+7. When `install.ps1` adds the PATH entry on a first install, it saves the user's PATH with every
+   `%VARIABLE%` expanded. Found by reading the code; try it first.
+8. Texts: the README of `agent-status` says that the tokens are never in the output, but an API could
+   return one. `setup=claude-hooks` says "not valid JSON" when `settings.json` cannot be read. In
+   `types.ts`, `optionalConfig` speaks of a "future preflight", which `mctl doctor` already is.
+   `NotImplementedError` is never thrown: remove it, also from the documents that list it.
+Done when: each point about code has a test that fails without its repair, the specs say what the code
+does, and the texts are corrected.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
