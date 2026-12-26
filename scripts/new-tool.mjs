@@ -183,7 +183,7 @@ console.log(`
 Next (the add-tool skill walks through these):
   1. manifest.json: requiredConfig / optionalConfig / timeoutMs / tags
   2. ${ENTRY[opts.runtime]}: implement; fail with ToolFailure for expected errors
-  3. test/protocol.test.ts: VALID_CONFIG plus a test per input rule and error code
+  3. test/protocol.int.test.ts: VALID_CONFIG plus a test per input rule and error code
   4. test/smoke-config.json if the tool has requiredConfig
   5. README.md: usage, every config key, external dependencies
   6. pnpm verify`);

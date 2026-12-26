@@ -1,4 +1,4 @@
-# pnpm settings: https://pnpm.io/settings. test/package-manager.test.ts keeps
+# pnpm settings: https://pnpm.io/settings. test/package-manager.int.test.ts keeps
 # the strict ones. The pnpm version is in package.json ("packageManager").
 packages:
   - 'apps/*'

@@ -346,10 +346,13 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 
 | Level | Share | Tool | Covers | PR budget |
 |-------|-------|------|--------|-----------|
-| Unit | most | Vitest | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
-| Integration | some | Vitest with real processes, filesystem, `node:sqlite`, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min |
+| Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
+| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min |
 | E2E | few | Playwright on the dashboard plus a hub in **demo mode** | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; full run nightly |
 | Mutation | domain only | StrykerJS with the Vitest runner, `--incremental` | `contracts`, `agents` parsers and state, `hub/domain`, `core` | Changed packages only on PR; full run weekly |
+
+What makes a test unit or integration, and where each kind and the golden fixtures
+go: `docs/ai/CODING-GUIDELINES.md` → "Tests".
 
 Mutation thresholds start at the first measured score minus 5 points and
 only ratchet up. Templates and pure layout are excluded from mutation;

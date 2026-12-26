@@ -301,7 +301,7 @@ pnpm new:tool --id=my-tool --category=misc --runtime=node --description="What it
 That copies the template, fills in the id, and adds a protocol test and a
 changelog entry. No registration step: discovery is automatic, so `mctl list`
 shows it right away. The full procedure — design, config, tests, README — is
-`tools/AGENTS.md` → "Adding a tool"; `test/conformance.test.ts` checks the result.
+`tools/AGENTS.md` → "Adding a tool"; `test/conformance.int.test.ts` checks the result.
 
 Node tools are plain `.js` without dependencies; python, powershell and dotnet
 tools use the same manifest and the same `ProcessRunner` — only the spawn

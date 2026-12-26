@@ -16,7 +16,7 @@
 //   6. a run that fails must say so in its exit code
 //
 // A tool with requiredConfig must ship test/smoke-config.json that supplies
-// every required key (tools/conformance.test.ts enforces it). The file holds a
+// every required key (test/conformance.int.test.ts enforces it). The file holds a
 // partial `tools` section; the string `${toolDir}` is replaced by the tool's
 // absolute directory, so values can point at the tool's own examples.
 

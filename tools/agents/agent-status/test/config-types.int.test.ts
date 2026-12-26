@@ -66,7 +66,7 @@ afterEach(() => {
   fs.rmSync(sandbox, { recursive: true, force: true });
 });
 
-// The time limit: see protocol.test.ts.
+// The time limit: see protocol.int.test.ts.
 describe('agent-status folder keys', { timeout: 30_000 }, () => {
   describe.each(SOURCES)('$key', ({ provider, key }) => {
     it.each<[string, unknown, string]>([

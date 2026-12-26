@@ -170,9 +170,9 @@ The tests use temporary folders, never the live profiles. Which ones run
 depends on the machine:
 
 - Wherever PowerShell is installed (`pwsh` off Windows):
-  `test/build-hash.test.ts`, `test/config-errors.test.ts`,
-  `test/requirements.test.ts`, and the alias and package lookup tests in
-  `test/app-resolver.test.ts`.
+  `test/build-hash.int.test.ts`, `test/config-errors.int.test.ts`,
+  `test/requirements.int.test.ts`, and the alias and package lookup tests in
+  `test/app-resolver.int.test.ts`.
 - On Windows only, so also in the Windows CI job: everything else, such as the
   whole tool, the install and the `script` launchers. Off Windows, a change to
   those is not tested before that job.

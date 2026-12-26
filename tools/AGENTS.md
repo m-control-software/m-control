@@ -17,7 +17,7 @@ no registration step: a folder with a `manifest.json` is a tool.
   has no `package.json` and no build step. An installed copy has no `node_modules`
   and no `test/` folder.
 - **`tools/<category>/<id>/`**, and the folder has the name of the id. `mctl` does
-  not care, but `test/conformance.test.ts` does. A file below the manifest belongs
+  not care, but `test/conformance.int.test.ts` does. A file below the manifest belongs
   to the tool, also when it is called `manifest.json`.
 - **Send `started` first**, and wrap everything, so that an unexpected exception
   still ends in an `error` event. `recoverable` is `true` when the user can fix the
@@ -45,8 +45,10 @@ no registration step: a folder with a `manifest.json` is a tool.
 
 ## Tests
 
-- In `tools/<category>/<id>/test/*.test.ts`. They start the tool with `runTool` from
-  `@m-control/test-support` and check the events with `expectProtocol`.
+- In `tools/<category>/<id>/test/`. A test that starts the tool is named
+  `*.int.test.ts`: it uses `runTool` from `@m-control/test-support` and checks the
+  events with `expectProtocol`. Any other is `*.test.ts`. The convention:
+  `docs/ai/CODING-GUIDELINES.md` → "Tests".
 - Tests that need Windows or an installed app skip themselves elsewhere. CI runs on
   Ubuntu and Windows with no apps installed, so keep a test that runs everywhere for
   what can be checked without them.

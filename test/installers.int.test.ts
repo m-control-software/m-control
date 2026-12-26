@@ -60,7 +60,7 @@ describe('check-node', () => {
  * The installer of this platform, run for real in a copy with a HOME of its own
  * and a stand-in for pnpm. install.ps1 gets -SkipPath, because the user's PATH is
  * in the registry and not in that HOME. What scripts/install.mjs does is tested in
- * install.test.ts.
+ * install.int.test.ts.
  */
 describe('the installer', () => {
   const WINDOWS = process.platform === 'win32';

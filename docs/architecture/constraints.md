@@ -136,7 +136,8 @@ Established by stream-deck and logi-options (ADR-0010, ADR-0011):
 ## 8. Testing
 
 - Vitest, from the repo root (`pnpm test`). Core is tested from TypeScript
-  sources; tools are tested by spawning them as processes.
+  sources; tools are tested by spawning them as processes. Unit or integration:
+  `docs/ai/CODING-GUIDELINES.md` → "Tests".
 - Critical paths need tests: manifest validation, config loading and
   extraction, tools-root resolution, the runner's protocol handling and
   guardrails, and every tool's protocol behaviour.
@@ -161,12 +162,13 @@ of it runs in `pnpm verify`, which CI runs verbatim.
 | ruff | All Python: py310 target, pyflakes, pycodestyle, bugbear, pyupgrade |
 | PSScriptAnalyzer | All `.ps1`: syntax, commands and types checked against Windows PowerShell 5.1; no `Write-Host` in tools |
 | Discovery + schema | Manifest shape, runtime, kebab-case id, config-key shape, `timeoutMs`, `tags`; `manifest.v1.schema.json` must agree (`test/manifest-schema.test.ts`) |
-| `test/conformance.test.ts` | Per tool: layout, README documents every config key, listed in `AGENTS.md`, smoke config; a malformed request and missing required config both end in a well-formed `error` |
-| `test/docs.test.ts` | Relative links resolve; paths quoted in agent docs exist; a section named in quotes right after the path of a Markdown file is a heading there (history is not checked, and without an arrow only a name that starts with a capital letter or a digit is); skills are valid and indexed; each nested `AGENTS.md` has a `CLAUDE.md` that imports it and is named in the root one |
+| `test/conformance.int.test.ts` | Per tool: layout, README documents every config key, listed in `AGENTS.md`, smoke config; a malformed request and missing required config both end in a well-formed `error` |
+| `test/docs.int.test.ts` | Relative links resolve; paths quoted in agent docs exist; a section named in quotes right after the path of a Markdown file is a heading there (history is not checked, and without an arrow only a name that starts with a capital letter or a digit is); skills are valid and indexed; each nested `AGENTS.md` has a `CLAUDE.md` that imports it and is named in the root one |
+| `test-support/unit-guard.ts`, `test/test-projects.int.test.ts` | A unit test starts no process and opens no port; every test file is in exactly one Vitest project |
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundle end to end, in a throwaway HOME |
-| `test/tool-dependencies.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
-| `test/install.test.ts`, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |
+| `test/tool-dependencies.int.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
+| `test/install.int.test.ts`, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |
 | Review (`REVIEW.md`) | Everything else in this document |
 
 ## Changing this document
