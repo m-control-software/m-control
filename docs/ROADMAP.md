@@ -394,9 +394,9 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 ### 7.5 Moderation: the CI budget
 
 - **The budget of a pull request is 10 minutes** for each job, and it is the
-  `timeout-minutes` of the job: one that takes longer fails. Both jobs, Ubuntu and
-  Windows, run in full on every pull request, whatever it changes, because Windows is
-  the main platform.
+  `timeout-minutes` of the job. One that takes longer is stopped and its check does not
+  pass; GitHub shows it as cancelled. Both jobs, Ubuntu and Windows, run in full on
+  every pull request, whatever it changes, because Windows is the main platform.
 - **There is no nightly run**: nobody would see it fail. This is decided again when the
   Playwright tests come.
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its
