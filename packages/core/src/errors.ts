@@ -33,13 +33,6 @@ export class ManifestError extends MControlError {
   }
 }
 
-/** Plugin discovery failed (scan error, not individual manifest error). */
-export class DiscoveryError extends MControlError {
-  constructor(message: string) {
-    super(message, 'DISCOVERY_ERROR');
-  }
-}
-
 /** Tool execution failed at the runner level (process spawn, timeout, etc.). */
 export class RunnerError extends MControlError {
   constructor(message: string, code: string = 'RUNNER_ERROR') {
@@ -54,15 +47,5 @@ export class RunnerGuardrailError extends RunnerError {
     public readonly guardrail: 'maxOutputBytes' | 'maxEvents' | 'timeout'
   ) {
     super(message, 'RUNNER_GUARDRAIL');
-  }
-}
-
-/** Runtime not yet implemented. */
-export class NotImplementedError extends MControlError {
-  constructor(runtime: string) {
-    super(
-      `Runner for runtime '${runtime}' is not yet implemented.`,
-      'NOT_IMPLEMENTED'
-    );
   }
 }

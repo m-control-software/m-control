@@ -298,6 +298,7 @@ describe('text that is not valid JSON', { timeout: 30_000 }, () => {
     expectProtocol(r, 'agent-status');
     expect(r.error).toMatchObject({ code: 'SETTINGS_UNREADABLE' });
     expect(r.error?.message).toContain(settings);
+    expect(r.error?.message).toContain('not valid JSON');
     expect(r.stdout + r.stderr).not.toMatch(TOKEN_PARTS);
   });
 });

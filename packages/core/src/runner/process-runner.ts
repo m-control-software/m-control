@@ -160,8 +160,9 @@ function commandOverride(
  * A consumer that leaves the stream stops the tool the same way a guardrail
  * does (see Runner in types.ts).
  *
- * Malformed NDJSON lines from stdout are skipped with a warning (which goes
- * where stderr goes) - they never crash the orchestrator.
+ * Malformed NDJSON lines from stdout, and events that no consumer could read
+ * (see isToolEvent), are skipped with a warning (which goes where stderr goes) -
+ * they never crash the orchestrator.
  */
 export class ProcessRunner implements Runner {
   constructor(private readonly overrides?: RuntimeCommandOverrides) {}
@@ -583,6 +584,9 @@ function parseLine(
   return parsed;
 }
 
+/** The events whose payload has fields that a consumer reads. */
+const TYPES_WITH_FIELDS = ['started', 'log', 'error'];
+
 function isToolEvent(val: unknown): val is ToolEvent {
   if (typeof val !== 'object' || val === null) return false;
   const o = val as Record<string, unknown>;
@@ -590,8 +594,13 @@ function isToolEvent(val: unknown): val is ToolEvent {
     typeof o['type'] === 'string' &&
     typeof o['ts'] === 'string' &&
     typeof o['toolId'] === 'string' &&
-    'payload' in o
+    'payload' in o &&
+    (!TYPES_WITH_FIELDS.includes(o['type']) || isPlainObject(o['payload']))
   );
+}
+
+function isPlainObject(val: unknown): boolean {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
 }
 
 function makeErrorEvent(

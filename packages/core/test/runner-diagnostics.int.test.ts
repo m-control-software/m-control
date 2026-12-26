@@ -69,6 +69,45 @@ const PLACES: Array<{
   },
 ];
 
+describe('an event whose payload is not an object', () => {
+  it.each(['started', 'log', 'error'])(
+    'is skipped with a warning, and the run goes on: %s',
+    async (type) => {
+      const seen: RunnerDiagnostic[] = [];
+      const events = await run(
+        makeTool(`${EMIT}
+          for (const payload of [null, 'text', 7, ['a']]) emit('${type}', payload);
+          emit('result', { done: true });`),
+        { onDiagnostic: (d) => seen.push(d) }
+      );
+      expect(events.map((e) => [e.type, e.payload])).toEqual([
+        ['result', { done: true }],
+      ]);
+      const shown = seen.map((d) => (d.kind === 'runner' ? d.message : d.kind));
+      expect(shown).toEqual(
+        ['null', '"text"', '7', '["a"]'].map((payload) =>
+          expect.stringContaining(`"payload":${payload}}`)
+        )
+      );
+    }
+  );
+
+  it('is passed on when it is a result', async () => {
+    const events = await run(makeTool(`${EMIT} emit('result', null);`));
+    expect(events.map((e) => [e.type, e.payload])).toEqual([['result', null]]);
+  });
+
+  it('does not count as the error of a tool that exits with 1', async () => {
+    captureStderr();
+    const events = await run(
+      makeTool(`${EMIT} emit('error', null); process.exitCode = 1;`)
+    );
+    expect(events.map((e) => e.payload)).toEqual([
+      expect.objectContaining({ code: 'TOOL_CRASH' }),
+    ]);
+  });
+});
+
 describe('runner diagnostics without a callback', () => {
   it.each(PLACES)(
     'writes $name to stderr',

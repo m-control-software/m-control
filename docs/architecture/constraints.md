@@ -103,9 +103,8 @@ Established by stream-deck and logi-options (ADR-0010, ADR-0011):
 ## 5. Errors and messages
 
 - **Use the error hierarchy** in `packages/` and `apps/`: `ConfigError`,
-  `ManifestError`, `DiscoveryError`, `RunnerError`, `RunnerGuardrailError`,
-  `NotImplementedError` — never a raw `Error`. The exception is code that may not
-  import `core`, such as `packages/contracts`, the dashboard and the hub's `domain`:
+  `ManifestError`, `RunnerError`, `RunnerGuardrailError` — never a raw `Error`. The
+  exception is code that may not import `core`, such as `packages/contracts`, the dashboard and the hub's `domain`:
   it cannot use these classes (ADR-0015, "Consequences").
   Inside a tool, any failure ends as an `error` event with a `code` and an
   honest `recoverable` flag.

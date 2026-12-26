@@ -5,7 +5,7 @@
  * stdin  <- JSON ToolRequest
  * stdout -> NDJSON ToolEvent stream
  * stderr -> raw diagnostic logs (if any)
- * exit      0 = success
+ * exit      0 = success, 1 = expected failure (after error event), >=2 = crash
  *
  * This is intentionally plain JS (no TypeScript, no build step).
  * Tools are standalone processes — they should have minimal dependencies.
@@ -47,8 +47,13 @@ async function readRequest() {
         const raw = Buffer.concat(chunks).toString('utf-8');
         resolve(JSON.parse(raw));
       } catch (err) {
+        // Not err.message: it quotes the text around the error, and the request
+        // holds the config, tokens included. The position is safe to show.
+        const at = / \(line \d+ column \d+\)$/.exec(err.message)?.[0] ?? '';
         reject(
-          new Error(`Failed to parse ToolRequest from stdin: ${err.message}`)
+          new Error(
+            `Failed to parse ToolRequest from stdin: not valid JSON${at}`
+          )
         );
       }
     });
@@ -60,6 +65,7 @@ async function readRequest() {
 // Main
 // ---------------------------------------------------------------------------
 
+/** Returns the exit code. */
 async function main() {
   started();
 
@@ -68,7 +74,7 @@ async function main() {
     request = await readRequest();
   } catch (err) {
     error(err.message, 'INVALID_REQUEST', false);
-    process.exit(1);
+    return 1;
   }
 
   const { context, input } = request;
@@ -90,10 +96,17 @@ async function main() {
     toolId: context.toolId,
   });
 
-  process.exit(0);
+  return 0;
 }
 
-main().catch((err) => {
-  error(`Unhandled error: ${err.message}`, 'UNHANDLED_ERROR', false);
-  process.exit(2);
-});
+// Never process.exit(): it drops the events that mctl has not read yet. With
+// process.exitCode, Node.js ends by itself once they are out.
+main().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (err) => {
+    error(`Unhandled error: ${err.message}`, 'UNHANDLED_ERROR', false);
+    process.exitCode = 2;
+  }
+);

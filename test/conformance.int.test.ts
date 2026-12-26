@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { ToolManifest, discoverTools } from '@m-control/core';
 import {
   expectProtocol,
+  BROKEN_REQUESTS,
   runTool,
   runtimeAvailable,
+  TOKEN_PARTS,
 } from '@m-control/test-support';
 
 /**
@@ -138,16 +140,21 @@ describe.each(tools.map((t) => [path.relative(REPO_ROOT, t.dir), t] as const))(
     );
 
     describe.skipIf(!runtimeAvailable(dir))('runtime probes', () => {
-      it('answers a malformed request with an error, started first', () => {
-        const run = runTool(dir, { stdin: 'not json' });
-        expectProtocol(run, manifest.id);
-        expect(run.error, run.stdout).toBeDefined();
-        if (run.error!.code !== UNSUPPORTED_PLATFORM) {
-          expect(run.error!.recoverable, 'a malformed request is a bug').toBe(
-            false
-          );
-        }
-      }, 60_000);
+      it.each(BROKEN_REQUESTS)(
+        'answers a request with a token at its %s with an error, started first, and never quotes it',
+        (_place, stdin) => {
+          const run = runTool(dir, { stdin });
+          expectProtocol(run, manifest.id);
+          expect(run.error, run.stdout).toBeDefined();
+          if (run.error!.code !== UNSUPPORTED_PLATFORM) {
+            expect(run.error!.recoverable, 'a malformed request is a bug').toBe(
+              false
+            );
+          }
+          expect(run.stdout + run.stderr).not.toMatch(TOKEN_PARTS);
+        },
+        60_000
+      );
 
       it.skipIf(required.length === 0)(
         'fails recoverably, naming the key, when required config is missing',

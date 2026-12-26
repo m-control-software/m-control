@@ -60,9 +60,12 @@ function readRequest() {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf-8')));
       } catch (err) {
         // mctl always sends valid JSON, so a parse failure is a bug upstream.
+        // Not err.message: it quotes the text around the error, and the request
+        // holds the config, tokens included. The position is safe to show.
+        const at = / \(line \d+ column \d+\)$/.exec(err.message)?.[0] ?? '';
         reject(
           new ToolFailure(
-            `Failed to parse ToolRequest from stdin: ${err.message}`,
+            `Failed to parse ToolRequest from stdin: not valid JSON${at}`,
             'INVALID_REQUEST',
             false
           )

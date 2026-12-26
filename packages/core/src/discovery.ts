@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { ToolManifest, MANIFEST_VERSION } from './types';
-import { DiscoveryError, ManifestError } from './errors';
+import { ManifestError } from './errors';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -17,7 +17,10 @@ export interface DiscoveredTool {
 
 export interface DiscoveryResult {
   tools: DiscoveredTool[];
-  /** Manifests that failed to load/validate — non-fatal, logged as warnings */
+  /**
+   * What was skipped, and why: manifests that failed to load/validate, duplicate
+   * ids, and roots that are no directory. Non-fatal, logged as warnings.
+   */
   errors: Array<{ file: string; error: string }>;
 }
 
@@ -36,9 +39,9 @@ export interface DiscoveryResult {
  * Multiple roots: earlier roots win on tool id collisions — the duplicate
  * is skipped and reported in result.errors.
  *
- * Non-fatal errors (bad manifests, duplicates) are collected in
- * result.errors. Fatal errors (a root exists but is not a directory)
- * throw DiscoveryError. Missing roots are treated as empty.
+ * Bad manifests, duplicates and roots that are not a directory are collected in
+ * result.errors: one of them never hides the other tools. Missing roots are
+ * treated as empty.
  */
 export function discoverTools(toolsRoot: string | string[]): DiscoveryResult {
   const roots = Array.isArray(toolsRoot) ? toolsRoot : [toolsRoot];
@@ -53,9 +56,14 @@ export function discoverTools(toolsRoot: string | string[]): DiscoveryResult {
       continue;
     }
 
-    const stat = fs.statSync(root);
-    if (!stat.isDirectory()) {
-      throw new DiscoveryError(`Tools root is not a directory: ${root}`);
+    if (!fs.statSync(root).isDirectory()) {
+      errors.push({
+        file: root,
+        error:
+          'this tools root is not a directory — correct it in paths.toolsRoots ' +
+          'of the config, or in M_CONTROL_TOOLS_ROOT',
+      });
+      continue;
     }
 
     for (const file of findManifests(root)) {

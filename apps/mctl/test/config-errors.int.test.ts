@@ -107,6 +107,125 @@ describe('a config with a string for toolsRoots', () => {
   });
 });
 
+/** What was left out because of the config must not look like a finding. */
+describe('after a config error', () => {
+  beforeEach(() => {
+    setUp({}, { requiredConfig: ['probe.token'] });
+    fs.writeFileSync(
+      configPath,
+      `{ "configVersion": 1, "tools": { "probe": { "token": "${FAKE_TOKEN}", } } }`
+    );
+  });
+
+  it('mctl doctor says what it did not check, and calls no key missing', () => {
+    runDoctor();
+    expect(output).toMatch(/\[FAIL\] Invalid JSON in global config/);
+    expect(output).toContain('[ ok ] 1 tool(s) discovered');
+    expect(output).toMatch(/\[warn\] .*tools roots from the config .*not incl/);
+    expect(output).toMatch(/\[warn\] required keys .*not checked/);
+    expect(output).not.toMatch(/missing|probe\.token/);
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
+
+  it('mctl list says that the roots from the config are not included', () => {
+    const stderr = vi.mocked(process.stderr.write);
+    runList();
+    expect(stderr.mock.calls.join('')).toMatch(
+      /tools roots from the config .*not included/
+    );
+    expect(output).toContain('Reports a result');
+  });
+});
+
+describe('a runtime that is not found', () => {
+  beforeEach(() => {
+    setUp({}, { runtime: 'python' });
+    // node is started by its full path, so it is found all the same.
+    vi.stubEnv('PATH', path.join(sandbox, 'nowhere'));
+  });
+
+  it('is a failure of mctl doctor', () => {
+    runDoctor();
+    expect(output).toMatch(/\[FAIL\] python -> "python3?" not found/);
+    expect(output).not.toContain('commands from the config');
+  });
+
+  it('is a warning when the config could not say which command to use', () => {
+    const dir = path.join(sandbox, 'tools', 'test');
+    const manifest = fs
+      .readFileSync(path.join(dir, 'probe', 'manifest.json'), 'utf-8')
+      .replace('"probe"', '"other"')
+      .replace('"python"', '"node"');
+    fs.mkdirSync(path.join(dir, 'other'));
+    fs.writeFileSync(path.join(dir, 'other', 'manifest.json'), manifest);
+    fs.writeFileSync(configPath, '{ "runtimes": { "python": "py", } }');
+
+    runDoctor();
+
+    expect(output).toMatch(
+      /\[warn\] python -> "python3?" not found.*commands from the config were not used/
+    );
+    expect(output).toContain('[ ok ] node -> ');
+    const failures = output.split('\n').filter((l) => l.startsWith('  [FAIL]'));
+    expect(failures).toEqual([expect.stringContaining('Invalid JSON')]);
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
+});
+
+it('without a config, mctl doctor still names a missing key', () => {
+  setUp({}, { requiredConfig: ['probe.token'] });
+  fs.rmSync(configPath);
+  runDoctor();
+  expect(output).toMatch(/\[FAIL\] probe is missing .*: probe\.token/);
+  expect(output).not.toMatch(/not checked|not included/);
+});
+
+describe('a tools root that is a file', () => {
+  let file: string;
+
+  beforeEach(() => {
+    file = path.join(sandbox, 'notes.txt');
+    fs.writeFileSync(file, '');
+    setUp({});
+    const roots = [file, path.join(sandbox, 'tools')];
+    vi.stubEnv('M_CONTROL_TOOLS_ROOT', roots.join(path.delimiter));
+  });
+
+  const warnings = () =>
+    vi.mocked(process.stderr.write).mock.calls.join('').split('\n');
+
+  it('does not keep mctl list from the other tools', () => {
+    runList();
+    expect(output).toContain('Reports a result');
+    expect(warnings()[0]).toContain(file);
+    expect(warnings()[0]).not.toContain('manifest');
+  });
+
+  it('leaves mctl list without a tool, and is named, when it is the only one', () => {
+    vi.stubEnv('M_CONTROL_TOOLS_ROOT', file);
+    runList();
+    expect(warnings()[0]).toContain(`[warn] Skipping ${file}`);
+    expect(output).toContain('No tools found.');
+    // Exit code 0.
+    expect(process.exit).not.toHaveBeenCalled();
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('does not keep mctl run from the other tools', async () => {
+    expect(await runRun(['probe', '--json'])).toBe(0);
+    expect(warnings()[0]).toContain(file);
+    expect(warnings()[0]).not.toContain('manifest');
+  });
+
+  it('is one failure of mctl doctor, which checks the other tools', () => {
+    runDoctor();
+    const failures = output.split('\n').filter((l) => l.startsWith('  [FAIL]'));
+    expect(failures).toEqual([expect.stringContaining(file)]);
+    expect(output).toContain('[ ok ] 1 tool(s) discovered');
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
+});
+
 /** One node tool and a config. `manifest` replaces keys of its manifest. */
 function setUp(config: object, manifest: object = {}): void {
   const dir = path.join(sandbox, 'tools', 'test', 'probe');

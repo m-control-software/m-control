@@ -7,8 +7,9 @@
 # rule exists for tools, whose stdout is reserved for NDJSON events.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '')]
 param(
-    # Leaves the user's PATH alone. For the test of this script.
-    [switch]$SkipPath
+    # The registry key with the user's PATH, below HKEY_CURRENT_USER. The test of
+    # this script names one of its own.
+    [string]$PathKey = 'Environment'
 )
 
 # $PSScriptRoot = directory of this script (scripts\)
@@ -43,11 +44,7 @@ try {
 
     Write-Host ""
     Write-Host "Adding to PATH..." -ForegroundColor Yellow
-    $currentPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-    if ($SkipPath) {
-        Write-Host "OK PATH left as it is (-SkipPath)" -ForegroundColor Green
-    } elseif ($currentPath -notlike "*$InstallPath*") {
-        [Environment]::SetEnvironmentVariable("PATH", "$currentPath;$InstallPath", "User")
+    if (& (Join-Path $PSScriptRoot "add-to-path.ps1") -Folder $InstallPath -Key $PathKey) {
         Write-Host "OK Added to PATH" -ForegroundColor Green
         Write-Host "IMPORTANT: Restart your terminal for PATH changes to take effect!" -ForegroundColor Yellow
     } else {

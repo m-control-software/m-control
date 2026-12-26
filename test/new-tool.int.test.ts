@@ -7,8 +7,10 @@ import { discoverTools } from '@m-control/core';
 import {
   expectProtocol,
   expectRecoverableError,
+  BROKEN_REQUESTS,
   runTool,
   runtimeAvailable,
+  TOKEN_PARTS,
 } from '@m-control/test-support';
 
 /**
@@ -115,10 +117,13 @@ describe.each(['node', 'python'])('new:tool --runtime=%s', (runtime) => {
     expectProtocol(ok, id);
     expect(ok.status).toBe(0);
 
-    const malformed = runTool(toolDir(), { stdin: 'not json' });
-    expectProtocol(malformed, id);
-    expect(malformed.error?.code).toBe('INVALID_REQUEST');
-    expect(malformed.error?.recoverable).toBe(false);
+    for (const [, stdin] of BROKEN_REQUESTS) {
+      const malformed = runTool(toolDir(), { stdin });
+      expectProtocol(malformed, id);
+      expect(malformed.error?.code).toBe('INVALID_REQUEST');
+      expect(malformed.error?.recoverable).toBe(false);
+      expect(malformed.stdout + malformed.stderr).not.toMatch(TOKEN_PARTS);
+    }
 
     // Declaring a key is all it takes for the template to enforce it.
     const manifestPath = path.join(toolDir(), 'manifest.json');
@@ -134,6 +139,33 @@ describe.each(['node', 'python'])('new:tool --runtime=%s', (runtime) => {
     const supplied = runTool(toolDir(), { config: { [`${id}.token`]: 't' } });
     expectProtocol(supplied, id);
     expect(supplied.status).toBe(0);
+  });
+
+  it.skipIf(
+    !runtimeAvailable(path.join(REPO_ROOT, 'templates', `${runtime}-tool`))
+  )('generates a tool that reads UTF-8, and quotes no other bytes', () => {
+    scaffold(
+      `--id=${id}`,
+      '--category=work',
+      `--runtime=${runtime}`,
+      '--description=Demo'
+    );
+    // What Python takes for a pipe on a Polish Windows. It has no byte 0x81,
+    // which is half of this letter in UTF-8.
+    const env = { ...process.env, PYTHONIOENCODING: 'cp1250' };
+    const input = { name: '\u0141' };
+    const run = runTool(toolDir(), { input, env });
+    expectProtocol(run, id);
+    expect(run.result?.input).toEqual(input);
+
+    const stdin = Buffer.concat([
+      Buffer.from('{"context":{"config":{"a":"fake-token-1234567890"}},"b":"'),
+      Buffer.from([0xff]),
+      Buffer.from('"}'),
+    ]);
+    const other = runTool(toolDir(), { stdin, env });
+    expectProtocol(other, id);
+    expect(other.stdout + other.stderr).not.toMatch(TOKEN_PARTS);
   });
 
   it.skipIf(

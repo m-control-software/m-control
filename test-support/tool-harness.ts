@@ -6,7 +6,8 @@
  * it. Import as `@m-control/test-support` — a Vitest/tsconfig alias to this
  * directory, not a workspace package.
  */
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
+import { once } from 'events';
 import * as fs from 'fs';
 import * as path from 'path';
 import { expect } from 'vitest';
@@ -48,7 +49,7 @@ export interface RunToolOptions {
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
   /** Override the raw stdin (e.g. to send malformed JSON). */
-  stdin?: string;
+  stdin?: string | Buffer;
 }
 
 /** Reads and parses <toolDir>/manifest.json, with or without a BOM, as mctl does. */
@@ -63,6 +64,50 @@ export function readManifest(toolDir: string): ToolManifest {
  * because mctl would drop it and the tool would be broken for users.
  */
 export function runTool(toolDir: string, opts: RunToolOptions = {}): ToolRun {
+  const { command, args, request, id } = prepare(toolDir, opts);
+  const r = spawnSync(command, args, {
+    input: request,
+    encoding: 'utf8',
+    env: opts.env ?? process.env,
+    timeout: opts.timeoutMs ?? 60_000,
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  if (r.error) {
+    throw r.error;
+  }
+  return toolRun(id, r);
+}
+
+/**
+ * The same, but nobody reads the tool's output for the first second, so that it
+ * fills the pipe. A tool that ends too early loses what did not fit.
+ */
+export async function runToolWithSlowReader(
+  toolDir: string,
+  opts: RunToolOptions = {}
+): Promise<ToolRun> {
+  const { command, args, request, id } = prepare(toolDir, opts);
+  const child = spawn(command, args, {
+    env: opts.env ?? process.env,
+    timeout: opts.timeoutMs ?? 60_000,
+  });
+  const closed = once(child, 'close');
+  const read = { stdout: [] as Buffer[], stderr: [] as Buffer[] };
+  child.stderr.on('data', (chunk: Buffer) => read.stderr.push(chunk));
+  // Listens from the start: when the tool ends, Node reads what is left.
+  child.stdout.on('data', (chunk: Buffer) => read.stdout.push(chunk)).pause();
+  child.stdin.end(request);
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  child.stdout.resume();
+  const [status] = (await closed) as [number | null];
+  return toolRun(id, {
+    status,
+    stdout: Buffer.concat(read.stdout).toString('utf-8'),
+    stderr: Buffer.concat(read.stderr).toString('utf-8'),
+  });
+}
+
+function prepare(toolDir: string, opts: RunToolOptions) {
   const manifest = readManifest(toolDir);
   const entry = path.join(toolDir, manifest.entry);
   const { command, args } = resolveSpawnCommand(
@@ -80,25 +125,20 @@ export function runTool(toolDir: string, opts: RunToolOptions = {}): ToolRun {
       },
       input: opts.input ?? {},
     });
+  return { command, args, request, id: manifest.id };
+}
 
-  const r = spawnSync(command, args, {
-    input: request,
-    encoding: 'utf8',
-    env: opts.env ?? process.env,
-    timeout: opts.timeoutMs ?? 60_000,
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  if (r.error) {
-    throw r.error;
-  }
-
+function toolRun(
+  id: string,
+  r: { status: number | null; stdout: string; stderr: string }
+): ToolRun {
   const lines = r.stdout.split(/\r?\n/).filter((l) => l.trim().length > 0);
   const events = lines.map((line, i) => {
     try {
       return JSON.parse(line) as HarnessEvent;
     } catch {
       throw new Error(
-        `stdout line ${i + 1} of ${manifest.id} is not JSON — tools may only ` +
+        `stdout line ${i + 1} of ${id} is not JSON — tools may only ` +
           `write NDJSON ToolEvents to stdout (use a log event or stderr): ${line}`
       );
     }
@@ -164,6 +204,18 @@ export function expectRecoverableError(run: ToolRun, toolId: string): void {
   expect(run.error, run.stdout).toBeDefined();
   expect(run.error!.recoverable, run.stdout).toBe(true);
 }
+
+const FAKE_TOKEN = 'fake-token-1234567890';
+
+/** Any part of the token in BROKEN_REQUESTS: a parser shortens what it quotes. */
+export const TOKEN_PARTS = /fake|token-1|567890/;
+
+/** Requests that are not valid JSON, by the place where they hold a token. */
+export const BROKEN_REQUESTS: Array<[place: string, stdin: string]> = [
+  ['start', `${FAKE_TOKEN} {"context":{"config":{}},"input":{}}`],
+  ['middle', `{"context":{"config":{"a.b":${FAKE_TOKEN}}},"input":{}}`],
+  ['end', `{"context":{"config":{"a.b":${FAKE_TOKEN}`],
+];
 
 /** True when `command` can be spawned on this machine. */
 export function commandAvailable(command: string, args: string[]): boolean {

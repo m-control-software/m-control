@@ -12,7 +12,7 @@ tab-cycling through every app.
 ```bash
 mctl run agent-status                          # all providers, last 24h
 mctl run agent-status providers=claude-code,cursor
-mctl run agent-status maxAgeHours=8            # narrower window
+mctl run agent-status maxAgeHours=8            # narrower window; a number above 0
 mctl run agent-status showIdle=true            # include closed and stale sessions
 mctl run agent-status debug=true               # provider-level diagnostics (what was scanned/found)
 mctl run agent-status providerTimeoutSeconds=20 # default 12, per provider
@@ -151,11 +151,14 @@ an error. A provider that breaks or runs out of time is reported as **failed**
 (`"failed": true` in `providers[]`, a warning in the output) and the others
 still return. So is one with a config key below that is not a string, or with a
 token that holds a line break or another character that cannot be sent; nothing is
-sent then. Read a failed provider as "unknown", not as "nothing waiting".
+sent then. So is one whose answer is not the list that the API promises. Read a failed
+provider as "unknown", not as "nothing waiting".
 
-The two tokens are never in the output. A reason names the key and the type, not the
-value, and a failed request is described in the tool's own words, because `fetch`
-can quote the token in its message. Whitespace around a token is ignored.
+The tool itself never writes the two tokens to the output. A reason names the key and
+the type, not the value, and a failed request is described in the tool's own words,
+because `fetch` can quote the token in its message. Names, titles, statuses and links
+are shown as Cursor and GitHub return them, so a token that one of them put there would
+be shown too. Whitespace around a token is ignored.
 
 Claude Code **web** sessions have no public status API yet; local sessions are
 covered.

@@ -22,4 +22,15 @@ describe.skipIf(!runtimeAvailable(TOOL_DIR))('hello-python', () => {
     expectProtocol(r, 'hello-python');
     expect(r.result?.message).toBe('Hello, World!');
   });
+
+  // Python on a Polish Windows takes a pipe for this code page. It has no byte
+  // 0x81, which is half of the last letter in UTF-8.
+  it('reads the request as UTF-8, whatever the code page is', () => {
+    const r = runTool(TOOL_DIR, {
+      input: { name: 'MICHA\u0141' },
+      env: { ...process.env, PYTHONIOENCODING: 'cp1250' },
+    });
+    expectProtocol(r, 'hello-python');
+    expect(r.result?.message).toBe('Hello, MICHA\u0141!');
+  });
 });

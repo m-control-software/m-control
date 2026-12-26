@@ -86,9 +86,7 @@ export async function runRun(args: string[]): Promise<number> {
   const { tools, errors: discoveryErrors } = discoverTools(toolsRoots);
 
   for (const { file, error } of discoveryErrors) {
-    process.stderr.write(
-      `[warn] skipping invalid manifest: ${file}\n       ${error}\n`
-    );
+    process.stderr.write(`[warn] skipping ${file}\n       ${error}\n`);
   }
 
   const tool = tools.find((t) => t.manifest.id === toolId);

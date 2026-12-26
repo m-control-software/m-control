@@ -130,6 +130,22 @@ describe('the hook command', { timeout: 30_000 }, () => {
     expect(r.result).toMatchObject({ command });
   });
 
+  it('is not written when the settings cannot be read, and that is the reason given', () => {
+    write('.m-control/app/launch.js', '');
+    // A folder exists and cannot be read as a file, on every system.
+    const file = path.join(sandbox, '.claude', 'settings.json');
+    fs.mkdirSync(file, { recursive: true });
+    const r = run({ setup: 'claude-hooks' });
+    expectProtocol(r, 'agent-status');
+    expect(r.error).toMatchObject({
+      code: 'SETTINGS_UNREADABLE',
+      recoverable: true,
+      message: expect.stringContaining(`${file} exists but cannot be read`),
+    });
+    expect(r.error?.message).not.toContain('JSON');
+    expect(fs.readdirSync(path.dirname(file))).toEqual(['settings.json']);
+  });
+
   it('is not written when m-control is not installed', () => {
     const r = run({ setup: 'claude-hooks' });
     expectProtocol(r, 'agent-status');
