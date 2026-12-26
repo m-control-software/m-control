@@ -141,10 +141,11 @@ approval gates, and call scripts for the rest.
 The `openspec*` skills are generated; `.claude/skills/README.md` says how to update
 them.
 
-**Roles.** Backlog work runs in separate sessions: one orchestrator, and one
-implementer, fixer or verifier per item. The role is the skill a session is told to
-use, and its prompt comes from `pnpm backlog prompt <id> --role=…`. All state is in
-`BACKLOG.md` and git, so this works the same locally and in the cloud.
+**Roles.** Backlog work runs in separate sessions, or in subagents of the
+orchestrator: one orchestrator, and one implementer, fixer or verifier per item. The
+role is the skill a session is told to use, and its prompt comes from
+`pnpm backlog prompt <id> --role=…`. All state is in `BACKLOG.md` and git, so this
+works the same locally and in the cloud.
 `.claude/agents/verifier.md` runs the verifier as a subagent of Claude Code. A
 session without a role simply does what the user asks.
 
