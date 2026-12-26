@@ -10,7 +10,7 @@ import {
 
 /**
  * Rules every tool in tools/ must meet, checked mechanically instead of being
- * left to a checklist (AGENTS.md -> "Adding a tool"). A new tool is covered the
+ * left to a checklist (tools/AGENTS.md -> "Every tool"). A new tool is covered the
  * moment its directory exists; there is nothing to register.
  *
  * The runtime probes are safe for tools that change live state: a malformed

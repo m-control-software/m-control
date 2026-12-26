@@ -85,7 +85,7 @@ CONTROL_TYPE = "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl
 BUILTIN_APPS = {"application_id_google_chrome": {"pluginApp": "@_chromeextension", "stem": "chrome",
                                                  "display": "Google Chrome", "alias": "google-chrome"}}
 
-# keyboardKey (docs/actions-ring.md "The keyboardKey grammar"):
+# keyboardKey (docs/actions-ring.md "The `keyboardKey` grammar (K1)"):
 #   <logical>___<hkl>___<display>___win-<VK>#¤%&+?<flags>#¤%&+?<hkl>#¤%&+?<scan>
 # Modifiers in the order the UI writes them: (spec name, logical, display, flag bit).
 # Observed: Ctrl<Alt, Ctrl<Shift, Win<Shift (K1); Win<Alt, Alt<Shift (K4). Ctrl vs Win never.

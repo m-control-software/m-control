@@ -3,7 +3,7 @@
 //   pnpm new:tool --id=jira-sprint --category=work --runtime=node \
 //     --description="Summarises the active Jira sprint" [--name="Jira Sprint"] [--dry-run]
 //
-// Does the mechanical part of "Adding a tool" (AGENTS.md) the same way every
+// Does the mechanical part of "Adding a tool" (tools/AGENTS.md) the same way every
 // time: copies the template to tools/<category>/<id>/, fills id, name and
 // description into manifest.json, README.md and the entry file, and adds a
 // CHANGELOG [Unreleased] entry. Design decisions (config keys, error codes,
@@ -97,7 +97,7 @@ function validate(opts, root) {
     fail(
       `no template for runtime '${opts.runtime}'. Templates exist for ` +
         `${RUNTIMES_WITH_TEMPLATE.join(', ')}. For powershell, copy the closest ` +
-        `existing tool (tools/artifacts/stream-deck) by hand and follow AGENTS.md.`
+        `existing tool (tools/artifacts/stream-deck) by hand and follow tools/AGENTS.md.`
     );
   }
   if (/[\r\n]/.test(opts.description)) fail('--description must be one line.');

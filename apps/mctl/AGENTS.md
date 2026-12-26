@@ -1,0 +1,31 @@
+# apps/mctl — Agent Guide
+
+For work in this folder, on top of the root `AGENTS.md`. What the commands promise
+to people and scripts, exit codes and `--json` included, is in
+`openspec/specs/cli/spec.md`. To change that, use the `change-contract` skill.
+
+## Rules
+
+- Tool events are shown only through an `EventSink` (`createEventSink`), never with
+  a `console.log` of your own. With `--json`, stdout carries events and nothing else.
+- The output of `mctl` itself (`list`, `doctor`, `init`, usage errors) is plain
+  console output. That is the UI of the CLI, not logging.
+- `mctl run` reads `--flags` itself and never passes them on. Pairs `key=value`
+  become the tool's `input`, as strings.
+- It may import `core`, `contracts`, `agents` and Node built-ins, nothing else: no
+  npm package (`docs/ROADMAP.md` §3, "Dependency rules"). Import `core` as
+  `@m-control/core`, never by a path into it.
+- The CLI never imports the hub, once there is one: it starts it as a process
+  (ADR-0015).
+- No command may depend on a checkout: the same bundle runs from an installed
+  version (ADR-0016). `apps/mctl/src/installation.ts` tells the two apart.
+- `mctl rollback` lives in `scripts/launcher/`, so that it works when the current
+  version does not start.
+
+## Building and testing
+
+- `pnpm build` compiles `core` first, then bundles this package into one file,
+  `apps/mctl/dist/bundle/index.js`.
+- Try a change with the bundle of the checkout:
+  `node apps/mctl/dist/bundle/index.js <command>`.
+- `pnpm smoke` runs that bundle end to end in a throwaway HOME.

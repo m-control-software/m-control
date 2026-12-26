@@ -14,9 +14,9 @@
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "Unique kebab-case id, used in `mctl run <id>`. Matches the tool's directory name."
+      "description": "Unique kebab-case id, used in `mctl run <id>`. mctl does not compare it with the name of the tool's folder."
     },
-    "version": { "type": "string", "description": "Semver version of the tool." },
+    "version": { "type": "string", "description": "Version of the tool. Semver by convention: only the type is checked." },
     "name": { "type": "string", "description": "Display name." },
     "description": { "type": "string", "description": "One line, shown by `mctl list`." },
     "runtime": {
@@ -25,7 +25,7 @@
     },
     "entry": {
       "type": "string",
-      "description": "Entry point, relative to this manifest (e.g. index.js, main.py, main.ps1)."
+      "description": "Path of the file to start, relative to this manifest (e.g. index.js, main.py, main.ps1). Never the name of a command."
     },
     "requiredConfig": {
       "type": "array",

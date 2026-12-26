@@ -37,7 +37,7 @@ AGENT_EXE = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "LogiOpt
 AGENT_PROCESS = "logioptionsplus_agent.exe"
 GLOBAL_PROFILE_ID = "420fd454-0c36-499d-bde4-146823b16147"  # constant shipped in device packages
 
-# Roles as observed (docs/internals.md "Process model").
+# Roles as observed (docs/internals.md "Process model and reload behaviour").
 PROCESS_ROLES = {
     "logioptionsplus_agent.exe": "backend: sole writer of settings.db, diverts device controls, executes actions",
     "logioptionsplus.exe": "Electron UI; client of the agent, never touches settings.db",

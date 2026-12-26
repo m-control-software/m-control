@@ -234,7 +234,14 @@ README lists (`mctl doctor` names the required ones that are missing):
 }
 ```
 
-Optional project-local config at `.m-control/config.json` in cwd is merged over global (project values win per-key).
+An optional project config, `.m-control/config.json` in the current directory, is put on top of the global one. How depends on the section:
+
+- `tools`: merged one level deep. A key of the project replaces the same key of a tool's section, with everything below it.
+- `paths`: the project's section replaces the whole global one.
+- `runtimes`: merged per runtime.
+- `timeouts`: merged per value, but one that no run can use, such as `0`, does not replace a usable one.
+
+The exact rules are in `openspec/specs/config/spec.md`.
 
 `configVersion` mismatch → hard fail with actionable message. No silent corruption.
 
@@ -294,7 +301,7 @@ pnpm new:tool --id=my-tool --category=misc --runtime=node --description="What it
 That copies the template, fills in the id, and adds a protocol test and a
 changelog entry. No registration step: discovery is automatic, so `mctl list`
 shows it right away. The full procedure — design, config, tests, README — is
-`AGENTS.md` → "Adding a tool"; `test/conformance.test.ts` checks the result.
+`tools/AGENTS.md` → "Adding a tool"; `test/conformance.test.ts` checks the result.
 
 Node tools are plain `.js` without dependencies; python, powershell and dotnet
 tools use the same manifest and the same `ProcessRunner` — only the spawn
@@ -330,8 +337,9 @@ order matters: `core` is built before `mctl`, which imports from `core/dist`.
 
 | File | Why you'd open it |
 |------|------------------|
-| `AGENTS.md` | Condensed rules and contracts |
-| `packages/core/src/types.ts` | Source of truth for all contracts |
+| `AGENTS.md` | The working rules. `packages/core`, `apps/mctl` and `tools` have one of their own |
+| `openspec/specs/` | What the contracts say, checked against the code |
+| `packages/core/src/types.ts` | The types of all contracts |
 | `docs/architecture/execution-model.md` | Tool Protocol v1 spec in prose |
 | `docs/adr/0003-ndjson-protocol.md` | Why NDJSON over alternatives |
 | `docs/adr/0002-monorepo-workspaces.md` | Why pnpm workspaces, why not Nx |

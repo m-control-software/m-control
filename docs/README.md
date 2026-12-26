@@ -5,7 +5,7 @@ Where to find what, and how the documentation is kept honest.
 ## Start here
 
 **Working on the code (human or AI agent)?**
-1. [AGENTS.md](../AGENTS.md): layout, commands, contracts, procedures (skills), code rules
+1. [AGENTS.md](../AGENTS.md): layout, commands, contracts, procedures (skills), code rules. `packages/core`, `apps/mctl` and `tools` have a guide of their own
 2. [ai/PROJECT-CONTEXT.md](ai/PROJECT-CONTEXT.md): where the project stands, and where to look
 3. [architecture/constraints.md](architecture/constraints.md): the hard rules, and which of them are enforced where
 
@@ -24,7 +24,7 @@ Where to find what, and how the documentation is kept honest.
 **Making an architectural change?**
 1. [architecture/constraints.md](architecture/constraints.md): non-negotiable rules
 2. [adr/](adr/): past decisions; ADR-0015 is the control center architecture
-3. The `change-contract` and `write-adr` skills (`AGENTS.md` → "Procedures")
+3. The `change-contract` and `write-adr` skills (`AGENTS.md` → "Procedures (skills)")
 
 ## Layout
 
@@ -56,7 +56,7 @@ reviewer checks), `LESSONS-LEARNED.md` (why things changed), `CHANGELOG.md`,
 
 | I want to… | Go to |
 |------------|-------|
-| Add a tool | `add-tool` skill; [AGENTS.md](../AGENTS.md) → "Adding a tool" |
+| Add a tool | `add-tool` skill; [tools/AGENTS.md](../tools/AGENTS.md) → "Adding a tool" |
 | Change the manifest, protocol, config or CLI | `change-contract` skill |
 | Understand the tool protocol | [architecture/execution-model.md](architecture/execution-model.md) |
 | Know why we chose X over Y | [adr/](adr/) |
@@ -73,7 +73,7 @@ reviewer checks), `LESSONS-LEARNED.md` (why things changed), `CHANGELOG.md`,
    rules are what went stale here before (`LESSONS-LEARNED.md`, 2026-09-25).
 2. **If it can be checked, check it** instead of writing it down: a test in
    `test/`, a lint rule, or a script. `test/docs.test.ts` already fails on
-   broken links, quoted paths that don't exist, and unindexed skills.
+   broken links, quoted paths and sections that don't exist, and unindexed skills.
 3. **Docs match the code.** A doc that describes something the code doesn't do
    goes to `archive/`, or gets fixed in the same change.
 4. **Why over what.** The code shows what; docs explain why.

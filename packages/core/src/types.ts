@@ -22,9 +22,12 @@ export type ToolRuntime = 'node' | 'python' | 'dotnet' | 'powershell';
 export interface ToolManifest {
   /** Schema version. Increment when breaking changes are made to this interface. */
   manifestVersion: 1;
-  /** Unique tool identifier. kebab-case. Used in `mctl run <id>`. */
+  /**
+   * Unique tool identifier. kebab-case. Used in `mctl run <id>`. mctl does not
+   * compare it with the name of the tool's folder.
+   */
   id: string;
-  /** Semver tool version. */
+  /** Tool version. Semver by convention: mctl checks only that it is a string. */
   version: string;
   /** Human-readable display name. */
   name: string;
@@ -33,7 +36,8 @@ export interface ToolManifest {
   /** Runtime that executes the tool entry point. */
   runtime: ToolRuntime;
   /**
-   * Relative path (from manifest dir) to the entry point, or command name.
+   * Path of the file to start, relative to the manifest's folder. Never the name
+   * of a command: "MyTool.exe" is a file next to the manifest, not one in PATH.
    * Examples: "index.js", "main.py", "MyTool.exe"
    */
   entry: string;
@@ -80,7 +84,10 @@ export interface BaseEvent {
   type: ToolEventType;
   /** ISO-8601 timestamp set by the tool at emission time. */
   ts: string;
-  /** Tool ID - must match manifest.id. Allows multiplexing in the future. */
+  /**
+   * The tool's own manifest.id. A tool must send it, but the runner checks only
+   * that it is a string. Allows multiplexing in the future.
+   */
   toolId: string;
   payload: unknown;
 }
@@ -285,9 +292,8 @@ export interface ResolvedTool {
  * a `next()` is pending waits for that `next()`, so a silent tool runs on until
  * its next event or its timeout. There is no way to abort such a run yet.
  *
- * Implementations:
- *   - NodeRunner (Chunk E) - spawns a child process, pipes stdin/stdout
- *   - Others (python, dotnet...) - throw NotImplementedError until needed
+ * ProcessRunner is the implementation for all four runtimes. The runtime only
+ * decides which command starts the tool.
  */
 export interface Runner {
   run(
