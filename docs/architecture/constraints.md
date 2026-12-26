@@ -162,7 +162,7 @@ of it runs in `pnpm verify`, which CI runs verbatim.
 | PSScriptAnalyzer | All `.ps1`: syntax, commands and types checked against Windows PowerShell 5.1; no `Write-Host` in tools |
 | Discovery + schema | Manifest shape, runtime, kebab-case id, config-key shape, `timeoutMs`, `tags`; `manifest.v1.schema.json` must agree (`test/manifest-schema.test.ts`) |
 | `test/conformance.test.ts` | Per tool: layout, README documents every config key, listed in `AGENTS.md`, smoke config; a malformed request and missing required config both end in a well-formed `error` |
-| `test/docs.test.ts` | Relative links resolve; paths quoted in agent docs exist, and so do sections that a file names; skills are valid and indexed; each nested `AGENTS.md` has a `CLAUDE.md` that imports it and is named in the root one |
+| `test/docs.test.ts` | Relative links resolve; paths quoted in agent docs exist; a section named in quotes right after the path of a Markdown file is a heading there (history is not checked, and without an arrow only a name that starts with a capital letter or a digit is); skills are valid and indexed; each nested `AGENTS.md` has a `CLAUDE.md` that imports it and is named in the root one |
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundle end to end, in a throwaway HOME |
 | `test/tool-dependencies.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |

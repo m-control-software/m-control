@@ -133,28 +133,33 @@ describe('nested agent guides', () => {
 });
 
 /**
- * Docs, skills and scripts send a reader to a section by its name, such as
- * `AGENTS.md` -> "Commands". A heading that is renamed leaves them behind.
+ * Docs, skills and code send a reader to a section by its name, such as
+ * `AGENTS.md` -> "Commands". A heading that is renamed leaves them behind. Only a
+ * name in quotes right after the path of the file is seen, in the forms below.
  */
-describe('sections named in other files', () => {
+describe('sections named in quotes after the path of a Markdown file', () => {
   // Records of what was true when they were written.
   const HISTORY = /^(CHANGELOG|BACKLOG)\.md$|^docs\/(adr|archive)\//;
   const files = repoFiles.filter(
     (f) => /\.(md|mdc|ya?ml|[cm]?js|ts|ps1|sh|py)$/.test(f) && !HISTORY.test(f)
   );
 
-  /** `x.md` -> "A" and `x.md` ("A", "B"), as [path, section]. */
+  /**
+   * `x.md` -> "A", `x.md` ("A", "B"), `x.md`, "A" and x.md "A", as
+   * [path, section]. Without an arrow it can also be ordinary text in quotes. So
+   * there a name counts only when it starts with a capital letter or a digit, as
+   * our headings do.
+   */
   function references(text: string): Array<[string, string]> {
     // A reference can go on in the next line, also of a comment or a quote.
     const flat = text.replace(/\s*\n[ \t]*(\/\/|\*|#|>)?[ \t]*/g, ' ');
     const found = flat.matchAll(
-      /([\w./-]+\.md)[`)]*(?: ?(?:→|->) ?| \()("[^"]+"(?:(?:,| and|, and) "[^"]+")*)/g
+      /([\w./-]+\.md)[`)]*( ?(?:→|->) ?| \(|, | )("[^"]+"(?:(?:,| and|, and) "[^"]+")*)/g
     );
-    return [...found].flatMap(([, doc, names]) =>
-      [...names.matchAll(/"([^"]+)"/g)].map(([, name]): [string, string] => [
-        doc,
-        name,
-      ])
+    return [...found].flatMap(([, doc, link, names]) =>
+      [...names.matchAll(/"([^"]+)"/g)]
+        .map(([, name]): [string, string] => [doc, name])
+        .filter(([, name]) => /→|->/.test(link) || /^[`'*]*[A-Z\d]/.test(name))
     );
   }
 
@@ -162,10 +167,19 @@ describe('sections named in other files', () => {
     return [...doc.matchAll(/^#+ (.+?)\s*$/gm)].map(([, title]) => title);
   }
 
-  it('are found in every form we write them', () => {
+  /** The file next to `from`, else in the nearest folder above it. */
+  function find(doc: string, from: string): string | undefined {
+    for (let dir = path.posix.dirname(from); ; dir = path.posix.dirname(dir)) {
+      const target = path.join(REPO_ROOT, dir, doc);
+      if (fs.existsSync(target)) return target;
+      if (dir === '.') return undefined;
+    }
+  }
+
+  it('are found in each of these forms', () => {
     expect(
       references(
-        '(`AGENTS.md` →\n  "A b"), [x](../AGENTS.md) → "C"\n// AGENTS.md ->\n// "D"\n`docs/x.md` ("E", "F")'
+        '(`AGENTS.md` →\n  "A b"), [x](../AGENTS.md) → "C"\n// AGENTS.md ->\n// "D"\n`docs/x.md` ("E", "F") `y.md`, "G" # z.md\n# "1. H"'
       )
     ).toEqual([
       ['AGENTS.md', 'A b'],
@@ -173,10 +187,30 @@ describe('sections named in other files', () => {
       ['AGENTS.md', 'D'],
       ['docs/x.md', 'E'],
       ['docs/x.md', 'F'],
+      ['y.md', 'G'],
+      ['z.md', '1. H'],
     ]);
   });
 
-  it('exist', () => {
+  it('are not ordinary text in quotes', () => {
+    expect(
+      references(
+        '`README.md` ("the short version"), `x.md`, "not this", x.md "nor this"'
+      )
+    ).toEqual([]);
+  });
+
+  it('are looked up next to the file first, and in the root last', () => {
+    const tool = 'tools/agents/agent-status';
+    const rel = (doc: string, from: string) =>
+      path.relative(REPO_ROOT, find(doc, from) ?? '').replace(/\\/g, '/');
+    expect(rel('README.md', `${tool}/index.js`)).toBe(`${tool}/README.md`);
+    expect(rel('README.md', `${tool}/lib/x.js`)).toBe(`${tool}/README.md`);
+    expect(rel('QUICKSTART.md', `${tool}/index.js`)).toBe('QUICKSTART.md');
+    expect(find('no-such-file.md', `${tool}/index.js`)).toBeUndefined();
+  });
+
+  it('are headings of that file', () => {
     const broken: string[] = [];
     let checked = 0;
     for (const file of files) {
@@ -184,9 +218,7 @@ describe('sections named in other files', () => {
       if (file === 'test/docs.test.ts') continue;
       for (const [doc, name] of references(read(file))) {
         checked++;
-        const target = [doc, path.posix.join(path.posix.dirname(file), doc)]
-          .map((p) => path.join(REPO_ROOT, p))
-          .find((p) => fs.existsSync(p));
+        const target = find(doc, file);
         const known = target
           ? headings(fs.readFileSync(target, 'utf-8')).includes(name)
           : false;

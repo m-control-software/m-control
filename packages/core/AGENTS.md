@@ -10,7 +10,9 @@ in `docs/architecture/OVERVIEW.md` → "Components".
 - It writes to the terminal in two places only: the `EventSink` implementations,
   and the runner, which passes on a tool's stderr and its own warnings
   (`docs/architecture/constraints.md` §1).
-- It imports Node built-ins and nothing else. Everything else may build on it.
+- It imports Node built-ins and nothing else. Of the product code, only
+  `agents`, `mctl`, and the hub outside of its `domain` may import it
+  (`docs/ROADMAP.md` §3, "Dependency rules").
 - `packages/core/src/index.ts` is the public API, and a new export goes through it.
   Others import `@m-control/core`, never a path into this package.
 - No type or key for a single tool. The `tools` section of the config is open.

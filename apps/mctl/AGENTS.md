@@ -12,7 +12,9 @@ to people and scripts, exit codes and `--json` included, is in
   console output. That is the UI of the CLI, not logging.
 - `mctl run` reads `--flags` itself and never passes them on. Pairs `key=value`
   become the tool's `input`, as strings.
-- Import `core` as `@m-control/core`, never by a path into it.
+- It may import `core`, `contracts`, `agents` and Node built-ins, nothing else: no
+  npm package (`docs/ROADMAP.md` §3, "Dependency rules"). Import `core` as
+  `@m-control/core`, never by a path into it.
 - The CLI never imports the hub, once there is one: it starts it as a process
   (ADR-0015).
 - No command may depend on a checkout: the same bundle runs from an installed
@@ -23,7 +25,7 @@ to people and scripts, exit codes and `--json` included, is in
 ## Building and testing
 
 - `pnpm build` compiles `core` first, then bundles this package into one file,
-  `apps/mctl/dist/bundle/index.js`. A dependency must survive that: no native addon.
+  `apps/mctl/dist/bundle/index.js`.
 - Try a change with the bundle of the checkout:
   `node apps/mctl/dist/bundle/index.js <command>`.
 - `pnpm smoke` runs that bundle end to end in a throwaway HOME.

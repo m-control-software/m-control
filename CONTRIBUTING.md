@@ -82,7 +82,7 @@ else, so `pnpm verify` locally is the same check. Its steps, in order:
 | Step | What it checks |
 |------|----------------|
 | `install` | Installs with `--frozen-lockfile`: the lockfile matches every `package.json` |
-| `build-core` | `core` compiles. Everything after it needs `packages/core/dist` |
+| `build-core` | `core` compiles. `typecheck` and the build of `mctl` need its `packages/core/dist`, and `smoke` and `smoke-install` run that build. The other steps do not need it |
 | `typecheck` | The workspaces, and every test file through the root `tsconfig.json` |
 | `lint` | ESLint and Prettier on all TS/JS, tools and scripts included |
 | `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |

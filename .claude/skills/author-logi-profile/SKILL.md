@@ -46,9 +46,9 @@ grammar. Don't restate it from memory; the details matter.
    - Only listed buttons change. A new profile starts from Logitech defaults,
      not from the Global profile.
 4. **Get real shortcuts from the application's actual key bindings**, never
-   from memory (spec-format.md, "Choosing the shortcuts"). If you can't
-   determine them, record the assumption in the profile's `description` and
-   tell the user.
+   from memory (`tools/artifacts/logi-options/docs/spec-format.md`, "Choosing the
+   shortcuts (read this before writing a profile)"). If you can't determine
+   them, record the assumption in the profile's `description` and tell the user.
 5. **Vocabulary:** `mctl run logi-options mode=presets` lists buttons, preset
    names, gesture presets, keys, and built-in apps. Prefer `builtin` over
    `executable` when the app is on that list.

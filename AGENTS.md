@@ -75,8 +75,7 @@ reasons.
   Declare what is missing where it is used; never hoist.
 - A new version must be public for 7 days, and dependencies run no install
   scripts. An exception names the exact version, or the package, and the reason.
-- `pnpm verify` is the only script that installs dependencies first. After a pull that changes
-  `pnpm-lock.yaml`, run `pnpm install`.
+- After a pull that changes `pnpm-lock.yaml`, run `pnpm install`.
 - Don't put `--` before the arguments of a script: pnpm passes it on, and the
   script refuses it.
 
