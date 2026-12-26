@@ -100,6 +100,38 @@ describe('discoverTools', () => {
     expect(result.errors).toHaveLength(4);
   });
 
+  // Windows PowerShell 5.1 writes one with `Set-Content -Encoding UTF8`.
+  it('reads a manifest with a byte order mark like one without', () => {
+    const manifest = validManifest('marked');
+    writeManifest(path.join(root, 'plain'), manifest);
+    writeManifest(
+      path.join(root, 'marked'),
+      '\uFEFF' + JSON.stringify(manifest)
+    );
+
+    const plain = discoverTools(path.join(root, 'plain'));
+    const marked = discoverTools(path.join(root, 'marked'));
+    expect(marked.errors).toEqual([]);
+    expect(marked.tools.map((t) => t.manifest)).toEqual(
+      plain.tools.map((t) => t.manifest)
+    );
+  });
+
+  it('names the real fault of a manifest with a byte order mark', () => {
+    const manifest = validManifest('marked');
+    delete manifest.description;
+    writeManifest(
+      path.join(root, 'marked'),
+      '\uFEFF' + JSON.stringify(manifest)
+    );
+
+    const result = discoverTools(root);
+    expect(result.tools).toEqual([]);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].error).toContain('description');
+    expect(result.errors[0].error).not.toContain('JSON');
+  });
+
   it('rejects config key lists that are not arrays of strings', () => {
     // A bare string would be iterated character by character by
     // extractToolConfig rather than failing, so the shape is checked.

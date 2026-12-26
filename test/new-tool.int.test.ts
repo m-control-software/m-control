@@ -135,6 +135,26 @@ describe.each(['node', 'python'])('new:tool --runtime=%s', (runtime) => {
     expectProtocol(supplied, id);
     expect(supplied.status).toBe(0);
   });
+
+  it.skipIf(
+    !runtimeAvailable(path.join(REPO_ROOT, 'templates', `${runtime}-tool`))
+  )('generates a tool that runs with a byte order mark in its manifest', () => {
+    expect(
+      scaffold(
+        `--id=${id}`,
+        '--category=work',
+        `--runtime=${runtime}`,
+        '--description=Demo'
+      ).status
+    ).toBe(0);
+    const manifestPath = path.join(toolDir(), 'manifest.json');
+    const manifest = fs.readFileSync(manifestPath, 'utf-8');
+    fs.writeFileSync(manifestPath, '\uFEFF' + manifest);
+
+    const run = runTool(toolDir());
+    expectProtocol(run, id);
+    expect(run.status).toBe(0);
+  });
 });
 
 describe('new:tool refuses', () => {

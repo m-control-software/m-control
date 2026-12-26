@@ -11,13 +11,16 @@
       "Bash(pnpm test:*)",
       "Bash(pnpm verify:*)",
       "Bash(pnpm smoke:*)",
+      "Bash(pnpm specs:*)",
+      "Bash(pnpm openspec:*)",
+      "Bash(pnpm boundaries:*)",
       "Bash(pnpm new:tool:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git commit:*)"
     ],
-    "ask": ["Bash(git push:*)"]
+    "ask": ["Bash(git push:*)", "Bash(pnpm openspec feedback:*)"]
   },
   "hooks": {
     "SessionStart": [

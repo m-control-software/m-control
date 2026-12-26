@@ -130,7 +130,8 @@ Any language works: `node`, `python`, `powershell`, and `dotnet` runtimes are
 supported out of the box; interpreters can be overridden per machine via
 `runtimes` in the config (e.g. `{ "python": "py" }`).
 
-See `docs/architecture/execution-model.md` for the protocol spec.
+See `openspec/specs/tool-protocol/spec.md` for the protocol, and
+`docs/architecture/execution-model.md` for how a run works inside.
 
 ## Documentation
 

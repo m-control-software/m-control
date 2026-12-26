@@ -57,10 +57,19 @@ made, what a parallel session is touching, traps you know about, and what this
 environment cannot verify. Read the relevant code before you write it. If you
 have nothing to add, say that instead of padding.
 
+When the item changes behaviour, say so and name the OpenSpec change
+(`b-NNN-<slug>`). The steps are in `implement-item`.
+
 Give the owner the finished prompt in one copyable block, and one line on where
 to run it. Start sessions yourself only when they ask you to.
 
 ## 4. Check what comes back
+
+**A proposal comes first for an M or L item that changes behaviour,** and for an S
+item that adds a tool, breaks a contract or has a contract choice that your prompt
+left open. The session stops with a draft pull request. Read the proposal and its
+delta specs, give the owner the gist and your advice, and get their yes. Then the
+same session goes on.
 
 Never accept a handoff on its word.
 

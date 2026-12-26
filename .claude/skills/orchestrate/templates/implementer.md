@@ -18,5 +18,6 @@ are touching, known traps, what cannot be verified in this environment.]
 
 ## Finish
 
-End with the HANDOFF block from the skill. Do not merge, and do not edit item
+End with the HANDOFF block from the skill, or with the proposal when the skill
+tells you to stop there. Do not merge, and do not edit item
 statuses in `BACKLOG.md`.

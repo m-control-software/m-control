@@ -39,7 +39,7 @@ docs/
 ├── architecture/
 │   ├── OVERVIEW.md         Component map, run flow, shapes of tools
 │   ├── constraints.md      ⚠️ The hard rules + what enforces them
-│   └── execution-model.md  Tool Protocol v1
+│   └── execution-model.md  How a run works inside, and why
 ├── ai/
 │   ├── PROJECT-CONTEXT.md  State of the project for a new session
 │   └── CODING-GUIDELINES.md  Style and patterns beyond the hard rules
@@ -58,7 +58,8 @@ reviewer checks), `LESSONS-LEARNED.md` (why things changed), `CHANGELOG.md`,
 |------------|-------|
 | Add a tool | `add-tool` skill; [tools/AGENTS.md](../tools/AGENTS.md) → "Adding a tool" |
 | Change the manifest, protocol, config or CLI | `change-contract` skill |
-| Understand the tool protocol | [architecture/execution-model.md](architecture/execution-model.md) |
+| Know what a tool and `mctl` can rely on | [../openspec/specs/](../openspec/specs/) |
+| Understand how a run works | [architecture/execution-model.md](architecture/execution-model.md) |
 | Know why we chose X over Y | [adr/](adr/) |
 | See how the dashboard should look and behave | [design/](design/) |
 | Record a decision | `write-adr` skill (`pnpm new:adr`) |

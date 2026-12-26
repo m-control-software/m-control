@@ -102,7 +102,8 @@ export function loadManifest(manifestPath: string): DiscoveredTool {
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    // Windows PowerShell 5.1 and some editors start the file with a BOM.
+    parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch (err) {
     throw new ManifestError(
       `Invalid JSON in manifest ${manifestPath}: ${err instanceof Error ? err.message : String(err)}`

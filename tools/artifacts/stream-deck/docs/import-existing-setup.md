@@ -28,7 +28,7 @@ Some buttons reference scripts that live OUTSIDE that directory.
   so instead of forcing my setup into it.
 - docs/adr/0009-repository-topology-and-personal-work-split.md — the three
   buckets (generic, personal, client) and where each one lives.
-- docs/architecture/execution-model.md — the Tool Protocol, if any of my
+- openspec/specs/tool-protocol/spec.md — the Tool Protocol, if any of my
   scripts should become m-control tools (then use the add-tool procedure).
 - AGENTS.md — repo conventions.
 - tools/artifacts/stream-deck/docs/spec-format.md — the spec format.

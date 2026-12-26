@@ -1,8 +1,18 @@
 # Execution Model — Tool Protocol v1
 
-How the orchestrator discovers, invokes, and processes output from tools.
+How a run works inside, and why. **What** a tool, a script or a user can rely on is
+in the specs, and only there:
 
-> **Decision reference:** [ADR-0003](../adr/0003-ndjson-protocol.md) — why NDJSON over stdin/stdout
+| Question | Spec |
+|----------|------|
+| What a tool reads, writes and exits with; the limits of a run | [tool-protocol](../../openspec/specs/tool-protocol/spec.md) |
+| What `manifest.json` says | [tool-manifest](../../openspec/specs/tool-manifest/spec.md) |
+| Where tools are found | [tool-discovery](../../openspec/specs/tool-discovery/spec.md) |
+| What a tool sees of the config; the time budget | [config](../../openspec/specs/config/spec.md) |
+| Arguments, output and exit code of `mctl run` | [cli](../../openspec/specs/cli/spec.md) |
+
+The types are in `packages/core/src/types.ts`. Why NDJSON over stdin and stdout:
+[ADR-0003](../adr/0003-ndjson-protocol.md).
 
 ---
 
@@ -37,40 +47,11 @@ exit code of mctl → 0 ok / 1 expected failure / 2 crash or guardrail
 
 ## Tool Protocol v1
 
-### Channels
-
-| Channel | Direction | Format | Purpose |
-|---------|-----------|--------|---------|
-| `stdin` | orchestrator → tool | Single JSON object | `ToolRequest` (context + input) |
-| `stdout` | tool → orchestrator | NDJSON (one event per line) | `ToolEvent` stream |
-| `stderr` | tool → orchestrator | Raw text | Diagnostic logs, stack traces |
-| Exit code | tool → OS | Integer | `0` success / `1` expected failure / `≥2` crash |
-
-**Critical rule:** `stdout` is exclusively NDJSON `ToolEvent` lines.  
-All human-readable messages must be `log` events or go to `stderr`.  
-A tool emitting raw text to stdout breaks the orchestrator's parser.
-
----
+The rules are in [tool-protocol](../../openspec/specs/tool-protocol/spec.md). This is
+what the messages look like, and why some rules are as they are.
 
 ### stdin — ToolRequest
 
-Written once by the orchestrator before the tool starts executing.  
-Tools must read stdin to EOF, then parse as JSON.
-
-```typescript
-interface ToolRequest {
-  context: RunContext;
-  input: ToolInput;   // arbitrary, tool-defined
-}
-
-interface RunContext {
-  toolId: string;
-  config: Record<string, unknown>; // flat key-value, e.g. { "azdo.token": "..." }
-  workspaceRoot: string;           // absolute path mctl was invoked from (cwd)
-}
-```
-
-**Example:**
 ```json
 {
   "context": {
@@ -82,100 +63,55 @@ interface RunContext {
     "workspaceRoot": "/home/user/projects/myrepo"
   },
   "input": {
-    "prId": 42
+    "prId": "42"
   }
 }
 ```
 
----
-
 ### stdout — ToolEvent NDJSON stream
 
-Every line is a complete JSON object. No partial lines. No blank lines.
-
-```typescript
-interface BaseEvent {
-  type: 'started' | 'log' | 'result' | 'error';
-  ts: string;       // ISO-8601, set by the TOOL at emission time
-  toolId: string;   // must match manifest.id
-  payload: unknown;
-}
-```
-
-#### Event types
-
-A tool sends exactly one **outcome**, a `result` or an `error`, as its last
-event. Interim values go into `log` events. The runner does not enforce this:
-more outcomes are passed on as they are, but a guardrail after the first one only
-warns, so a tool that is then cut off looks finished.
-
-**`started`** — emitted immediately after tool init, before any work:
 ```json
 {"type":"started","ts":"2025-02-25T10:00:00.000Z","toolId":"hello-world","payload":{}}
-```
-
-**`log`** — structured human output:
-```json
 {"type":"log","ts":"...","toolId":"hello-world","payload":{"level":"info","message":"Fetching PR #42"}}
-```
-Levels: `debug | info | warn | error`
-
-**`result`** — the outcome of a successful run:
-```json
 {"type":"result","ts":"...","toolId":"hello-world","payload":{"review":"LGTM"}}
 ```
 
-**`error`** — the outcome of a failed run:
+A failed run ends with an `error` in place of the `result`:
+
 ```json
 {"type":"error","ts":"...","toolId":"hello-world","payload":{"message":"PAT expired","code":"AUTH_FAILED","recoverable":true}}
 ```
-`recoverable: true` = user can fix  
-`recoverable: false` = bug, should be reported
 
----
+The tool sets `ts`, at the time it sends the event.
+
+Why exactly one outcome, when the runner does not enforce it: a guardrail after the
+first outcome only warns, so a tool that sends a `result` early and is then cut off
+looks finished.
 
 ### Exit codes
 
-| Code | Meaning | Expected events |
-|------|---------|-----------------|
-| `0` | Success | `started`, optional `log`s, `result` |
-| `1` | Expected failure | `started`, optional `log`s, `error` |
-| `≥2` | Crash | Anything or nothing — treat as unrecoverable |
+Why a non-zero exit without an `error` event counts as a crash: that is what an
+uncaught exception looks like in node and python, exit `1` and nothing on stdout.
 
-The runner adds a `TOOL_CRASH` error event, also after a `result` or `error`
-of the tool (except exit `1` after an `error`), when a tool ends with `≥2`, is
-killed by a signal, or exits non-zero without an `error` event of its own. The
-last case is what an uncaught exception looks like in node and python: exit
-`1` and nothing on stdout.
-
-**What `mctl run` returns to the shell** is derived from the events, so scripts
-and macros can rely on it (`exitCodeForEvent` in `packages/core/src/events.ts`):
-
-| Code | When |
-|------|------|
-| `0` | No `error` event. A tool that only logged a problem still succeeded. |
-| `1` | The tool emitted an `error` event, or mctl could not start the run (unknown tool, invalid config, missing interpreter). |
-| `2` | The runner emitted the error: `TOOL_CRASH`, or a guardrail (`RUNNER_*`). |
+`mctl run` derives its own exit code from the events, not from that of the tool, so
+scripts and macros can rely on it (`exitCodeForEvent` in
+`packages/core/src/events.ts`). The codes are in
+[cli](../../openspec/specs/cli/spec.md) → "Requirement: The exit code of run".
 
 ---
 
 ## Runner Guardrails
 
-| Guardrail | Default | Behaviour when hit |
-|-----------|---------|-------------------|
-| `timeoutMs` | 30,000ms | tool tree stopped → `RUNNER_TIMEOUT` error event |
-| `maxOutputBytes` | 10 MB | tool tree stopped → `RUNNER_MAX_OUTPUT_BYTES` error event |
-| `maxEvents` | 10,000 | tool tree stopped → `RUNNER_MAX_EVENTS` error event |
+The limits, their error codes and what a stop covers are in
+[tool-protocol](../../openspec/specs/tool-protocol/spec.md) → "Requirement: A run has limits",
+"Requirement: Stopping covers what the tool started" and
+"Requirement: A stop that leaves something behind is reported".
 
-"Tool tree stopped" means the tool **and every process it started**
-(`packages/core/src/runner/kill-tree.ts`): on Windows `taskkill /T /F`
-(TerminateProcess for each, so no cleanup runs); elsewhere SIGTERM to the tool
-and to each descendant found in a `ps` snapshot taken just before. A process
-that must outlive the run must therefore not be a descendant of the tool
-(`constraints.md` §4).
-
-When the tool has already reported its outcome, a guardrail still stops it, but
-adds no `error` event; the reason is a warning in the diagnostics.
+How a tool and what it started are stopped (`packages/core/src/runner/kill-tree.ts`):
+on Windows with `taskkill /T /F`, which is TerminateProcess for each, so no cleanup
+runs; elsewhere with SIGTERM to the tool and to each descendant found in a `ps`
+snapshot taken just before. A process that must outlive the run must therefore not be
+a descendant of the tool (`constraints.md` §4).
 
 `maxOutputBytes` and `maxEvents` can also be hit after the tool has exited, by
 what is left in the output. If the runner already knew of the exit, the exit code
@@ -185,43 +121,27 @@ is not a crash, whatever its code.
 
 ### When a run ends
 
-The tool's own exit decides the outcome, and `RUNNER_TIMEOUT` cannot come after
-it. The runner then reads what is left in the output. If a process the tool
-started still holds that output open, the run ends after half a second anyway,
-with a warning; the process is not killed. It loses its output, though, so give
-a process that must live on its own stdout and stderr (or none).
+When the tool exits, not when its output closes:
+[tool-protocol](../../openspec/specs/tool-protocol/spec.md) →
+"Requirement: A run ends when the tool exits".
 
-After a guardrail stops a tool, the run ends within about two seconds, even if
-the tool or a child of it survived. A warning says so when the tool itself did
-not exit, when its children could not be stopped, or when a child still holds the
-output open. Not every survivor is noticed: on Linux and macOS, a child that
-ignores SIGTERM and does not hold the output lives on without a warning.
+If a process the tool started still holds the output open, the run ends half a second
+after the exit, with a warning. The process loses that output, so give a process that
+must live on its own stdout and stderr (or none).
 
 ### Resolving `timeoutMs`
 
-The 30s default suits a tool that calls an API. It does not suit one that
-renders 93 icons or drives a desktop app, so the budget is per tool.
-`mctl run` resolves it highest-precedence first:
+The order of the sources and what counts as usable are in
+[config](../../openspec/specs/config/spec.md) → "Requirement: The time budget of a run" and
+"Requirement: A project cannot hide a time limit with an unusable one".
 
-| Source | Meaning |
-|--------|---------|
-| `config.timeouts.tools["<id>"]` | the user's decision for this tool, on this machine |
-| `manifest.timeoutMs` | what the tool author measured it to cost |
-| `config.timeouts.default` | the user's blanket preference |
-| built-in `30_000` | |
-
-A manifest budget wins over `timeouts.default`: the default covers tools that
-never said what they need, it is not a cap on the ones that did.
-
-A zero budget would kill every run instantly, so only a positive finite number
-is a budget. A manifest with any other `timeoutMs` is rejected at discovery. In
-the config, any other value counts as not set, and the next source in the table
-is used. The same holds when the project config is merged over the user's: such a
-value in the project, or a whole `timeouts` that is not an object, does not hide
-the user's limits.
-
-The runner takes a budget above 2^31-1 ms (about 24.8 days) for 2^31-1, the most
-a Node.js timer can hold.
+- The 30s default suits a tool that calls an API. It does not suit one that renders
+  93 icons or drives a desktop app, so the budget is per tool.
+- A manifest budget wins over `timeouts.default`: the default covers tools that
+  never said what they need, it is not a cap on the ones that did.
+- Only a positive finite number is a budget, because a zero budget would kill every
+  run instantly.
+- The cap of 2^31-1 ms (about 24.8 days) is the most a Node.js timer can hold.
 
 ---
 
@@ -294,20 +214,9 @@ mctl run hello-world --json
 mctl run hello-world name=Michal
 ```
 
-`--flags` are consumed by mctl (`--json` is the only one today) and never reach
-the tool. A tool takes options from `input`, never from argv: `check=true`,
-not `--check`.
-
----
-
-## Tool Implementation Checklist
-
-- [ ] Read all of stdin, parse as `ToolRequest` JSON
-- [ ] Emit `started` event before doing any work
-- [ ] All human output → `log` events or stderr (never raw stdout)
-- [ ] Emit exactly one outcome, as the last event: `result` on success, `error` on expected failure
-- [ ] Set `ts` (ISO string) and `toolId` in every event
-- [ ] Exit 0 / 1 / ≥2 appropriately
+Why a tool gets no `--flags`: they belong to `mctl`. A tool takes `check=true`, not
+`--check`. The rules are in [cli](../../openspec/specs/cli/spec.md) →
+"Requirement: Pairs become the input" and "Requirement: Other arguments of run are ignored".
 
 ---
 
@@ -319,5 +228,5 @@ not `--check`.
 
 ---
 
-**Last updated:** 2026-12-25 — the diagram shows the config before discovery  
+**Last updated:** 2026-12-26 — rules that a spec has are links now  
 **Supersedes:** Previous temp-file-based execution model (`docs/archive/plugin-contract.md`)
