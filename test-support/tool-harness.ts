@@ -51,11 +51,10 @@ export interface RunToolOptions {
   stdin?: string;
 }
 
-/** Reads and parses <toolDir>/manifest.json. */
+/** Reads and parses <toolDir>/manifest.json, with or without a BOM, as mctl does. */
 export function readManifest(toolDir: string): ToolManifest {
-  return JSON.parse(
-    fs.readFileSync(path.join(toolDir, 'manifest.json'), 'utf-8')
-  ) as ToolManifest;
+  const raw = fs.readFileSync(path.join(toolDir, 'manifest.json'), 'utf-8');
+  return JSON.parse(raw.replace(/^\uFEFF/, '')) as ToolManifest;
 }
 
 /**
