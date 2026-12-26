@@ -733,7 +733,7 @@ Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 Merged on 2026-12-26 as 33e773d (#34).
 
 ### B-020 · Align m-control-personal with the new direction
-`todo` · S · deps: B-008
+`doing` · S · deps: B-008
 Document that dashboard providers and widget configurations follow the same
 three buckets as packs (a future `providers/` directory for personal ones,
 client ones in client directories). No code.
@@ -796,14 +796,16 @@ deliberate violation fails it with a message saying which rule broke and why.
 Merged on 2026-12-25 as baba433 (#30).
 
 ### B-018 · Add StrykerJS mutation testing for packages/core
-`todo` · M · deps: B-016
-Use the Vitest runner in incremental mode. The break threshold is the first
-measured score minus 5 points, and it only ratchets up. On PRs, mutate only
-changed TypeScript packages; run a full pass weekly.
-Only four test files of core are unit tests (B-016). The runner is covered by integration tests alone, so
-decide first which of its code to mutate, and with which tests.
-Done when: `pnpm mutation` works locally, the PR job stays within the budget
-in ROADMAP §7.5, and the weekly workflow publishes the report as an artifact.
+`doing` · S · deps: B-016
+Mutate `config.ts`, `discovery.ts` and `tools-roots.ts` of core with their unit tests, in a throwaway home
+folder. The break threshold is the first measured score minus 5 points, and it only ratchets up. A pull
+request that changes core runs all of it.
+Made smaller on 2026-12-26 with the owner, after a trial: all three files take one minute and score about
+79%. So there is no incremental mode and no weekly workflow until a run takes more than three minutes. The
+runner stays out, because its tests start real processes. In the trial a mutant wrote to the real
+`~/.m-control/config.json`, which holds tokens: hence the throwaway home folder.
+Done when: `pnpm mutation` works locally and never touches the real home folder, a pull request that changes
+core runs it within the budget in ROADMAP §7.5, and it publishes the report as an artifact.
 
 ### B-019 · Set the CI budget and nightly/weekly workflows
 `todo` · S · deps: B-002, B-018
