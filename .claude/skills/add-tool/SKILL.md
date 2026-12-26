@@ -5,15 +5,19 @@ description: Add a new m-control tool (a standalone process under tools/<categor
 
 # Add a tool
 
-The contracts are in `AGENTS.md` ("Contracts", "Adding a tool") and
-`docs/architecture/execution-model.md` (Tool Protocol v1). Read both before
-designing; don't restate them from memory. `docs/architecture/constraints.md`
-§4 applies if the tool changes live state.
+The rules for tools are in `tools/AGENTS.md`, and the contracts in the specs that it
+names. Read them before designing; don't restate them from memory.
+`docs/architecture/constraints.md` §4 applies if the tool changes live state.
 
 ## 1. Design — then stop for approval
 
 Settle these with the user and present them as one short proposal. **Do not
 scaffold until the user approves it.**
+
+A new tool is new behaviour, so write the proposal as an OpenSpec change with the
+tool's id as a new capability (`.claude/skills/implement-item/SKILL.md` →
+"2. Specify it, when behaviour changes"). The spec has what a user or a script can observe: input, result, error
+codes, live state. How to install and configure the tool stays in its README.
 
 - **id** (kebab-case, unique — `pnpm new:tool` checks) and **category**
   (existing folder under `tools/` if one fits).
@@ -56,14 +60,14 @@ required-config check in `main.ps1`.
   and fail with `CONFIG_MISSING` on their own — don't duplicate that check.
 - Entry file: replace the TODO. Throw `ToolFailure(message, code,
   recoverable)` for expected failures; messages say what the user should do.
-- Runtime rules (AGENTS.md): node = plain `.js`, no dependencies; python =
-  stdlib, 3.10+; powershell = 5.1 syntax. Linters enforce these in
-  `pnpm verify`.
+- The rules of each runtime are in `tools/AGENTS.md` → "Runtimes". `pnpm verify`
+  enforces most of them.
 
 ## 4. Test
 
 - `<tool>/test/protocol.test.ts` (scaffolded): fill `VALID_CONFIG`, then one test per
-  input rule and per error code, asserting `code` and `recoverable`. Use
+  scenario of the spec, input rule and error code, asserting `code` and
+  `recoverable`. Write each before the code it tests. Use
   `runTool` / `expectProtocol` from `@m-control/test-support`.
 - Point every path the tool reads or writes at a temp dir in tests (see
   `tools/agents/agent-status/test/protocol.test.ts`). Nothing may touch real
@@ -86,6 +90,7 @@ required-config check in `main.ps1`.
 
 ## 6. Verify and report
 
-Run `pnpm verify` and report its actual summary line. Then run the tool once
-for real (`node apps/mctl/dist/bundle/index.js run <id> …`) if it is safe to
-do so — ask first if it changes live state — and show the user the result.
+Archive the OpenSpec change, run `pnpm verify` and report its actual summary line.
+Then run the tool once for real (`node apps/mctl/dist/bundle/index.js run <id> …`)
+if it is safe to do so — ask first if it changes live state — and show the user the
+result.

@@ -16,10 +16,32 @@ orchestrator.
 - **Stop and ask** when the item contradicts the code or a decision, when "Done
   when" cannot be checked, or when the work is clearly bigger than its size. A
   question costs minutes; a wrong guess costs the whole session.
+- Then branch from the current `main`, with the name from the prompt.
 
-## 2. Build it
+## 2. Specify it, when behaviour changes
 
-- Branch from the current `main`, with the name from the prompt.
+Behaviour is what a user, a tool or a script can observe. It changes only with an
+OpenSpec change. A refactor, docs, tests and dependency bumps need none.
+
+1. **Propose** with `openspec-propose`. The name is `b-NNN-<slug>`, or `<slug>`
+   without a backlog item. Write `design.md` only when there is a choice to explain:
+   several modules, a new dependency, a migration, security. OpenSpec goes on
+   showing it as missing; `pnpm specs` says whether the change is valid.
+2. **M or L: stop.** Push the proposal, open the draft pull request, and end with
+   its link and your open questions, without a HANDOFF. Go on in this session after
+   the owner's yes. An S item does not stop here.
+3. **Apply** with `openspec-apply-change`, test first: a test for each scenario, seen
+   failing, then the code. `tasks.md` holds only what can be finished on the branch.
+   A check that needs Windows or a device goes into the HANDOFF.
+4. **Archive** with `openspec-archive-change`, on the branch, after the tests pass and
+   before the HANDOFF. One merge then brings the code, the spec and the archived
+   change.
+
+The generated skills stop after a proposal and ask before they archive without
+`design.md`. The steps above are the answer; do not ask again.
+
+## 3. Build it
+
 - If another skill covers the work (`add-tool`, `change-contract`,
   `write-adr`, …), follow it. Its approval gates still apply: the prompt
   approves the item, not every design choice in it.
@@ -30,7 +52,7 @@ orchestrator.
 - This repo is public. No client, employer or machine names, no personal
   paths, no secrets: in code, fixtures, commits or docs.
 
-## 3. Prove it
+## 4. Prove it
 
 - `pnpm verify` must pass. Quote its last line.
 - If the item adds or updates packages, quote the result of `pnpm audit` in the
@@ -39,12 +61,12 @@ orchestrator.
 - Say plainly what you could not check here, such as Windows, a device or a
   real agent. An honest gap is useful; a hidden one is not.
 
-## 4. Hand it over
+## 5. Hand it over
 
 Commit with `Backlog: <id>` in the body, and push the branch. Then open one
-draft pull request to `main` with the block below in its description. When you
-push again, update the block there. Never push to `main`, never merge, and never
-change a status in `BACKLOG.md`.
+draft pull request to `main`, or use the one of the proposal, with the block below
+in its description. When you push again, update the block there. Never push to
+`main`, never merge, and never change a status in `BACKLOG.md`.
 
 End your last message with the same block, so it can be pasted to the
 orchestrator:
@@ -66,5 +88,7 @@ Same rules, narrower job.
 
 - Reproduce each finding first, with a test where one can catch it.
 - Fix only the numbered findings. Do not refactor around them.
+- A fix that changes behaviour corrects the spec in `openspec/specs/` and the delta
+  in the archived change together. It gets no new change.
 - If a finding is wrong, do not "fix" it. Say why, with evidence.
 - Hand over the same block, and answer every finding by number.

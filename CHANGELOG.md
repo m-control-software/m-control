@@ -116,6 +116,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A `manifest.json` with a byte order mark is read like one without it.** `mctl`
+  skipped such a tool and called the file invalid JSON; Windows PowerShell 5.1 writes
+  the mark with `Set-Content -Encoding UTF8`. Tools made from the Python template
+  accept it too. A Python tool made earlier that reads its own manifest needs
+  `encoding="utf-8-sig"` for that.
 - **A tool can no longer end or hold up the process that runs it.** One that
   exits without reading a large input ended `mctl` with an uncaught `EPIPE`; one
   that left a child holding its output open made the run last as long as the

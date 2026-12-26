@@ -17,7 +17,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-MANIFEST = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))
+MANIFEST = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8-sig"))
 TOOL_ID = MANIFEST["id"]
 
 

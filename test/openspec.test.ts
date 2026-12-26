@@ -238,4 +238,36 @@ describe('OpenSpec in this repo', () => {
     expect(tracked.status, tracked.stderr).toBe(0);
     expect(tracked.stdout).toBe('');
   });
+
+  /** Every task that is not done. As in OpenSpec, only an `x` means done. */
+  function openTasks(text: string): string[] {
+    return text
+      .split(/\r?\n/)
+      .filter((line) =>
+        /^\s*([-*+]|\d+[.)])\s*\[(\s*[^\]\sxX]?\s*\](?![([])|\s+\])/.test(line)
+      );
+  }
+
+  it('sees an open task in every form that OpenSpec knows', () => {
+    const open = ['- [ ] a', '  * [ ] b', '1. [ ] c', '- [] d', '- [~] e'];
+    const other = ['- [x] f', '- [ X ] g', '- [h](h.md)', '- i [ ]', '[ ] j'];
+    expect(openTasks([...open, ...other].join('\r\n'))).toEqual(open);
+  });
+
+  // `openspec archive --yes` archives a change with open tasks and exits with 0.
+  it('has no open task in an archived change', () => {
+    const archive = path.join(REPO_ROOT, 'openspec/changes/archive');
+    const open = fs
+      .readdirSync(archive, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .flatMap(({ name }) =>
+        openTasks(
+          fs.readFileSync(path.join(archive, name, 'tasks.md'), 'utf-8')
+        ).map((task) => `${name}: ${task.trim()}`)
+      );
+    expect(
+      open,
+      'do it, or move what cannot be done here to the HANDOFF'
+    ).toEqual([]);
+  });
 });
