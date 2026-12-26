@@ -348,7 +348,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 |-------|-------|------|--------|-----------|
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
 | Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min |
-| E2E | few | Playwright on the dashboard plus a hub in **demo mode** | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; full run nightly |
+| E2E | few | Playwright on the dashboard plus a hub in **demo mode** | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; a full nightly run is decided with them (§7.5) |
 | Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`) | `core` without the runner; later `contracts`, `agents` parsers and state, `hub/domain` | < 3 min, when a PR changes one of them |
 
 What makes a test unit or integration, and where each kind and the golden fixtures
@@ -393,17 +393,20 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 
 ### 7.5 Moderation: the CI budget
 
-- **PR pipeline target:** at most 10 minutes wall time on Ubuntu. The Windows
-  job runs on PRs only when `packages/core`, `apps/mctl`, `tools/**` or
-  `scripts/**` change; otherwise it runs nightly.
+- **The budget of a pull request is 10 minutes** for each job, and it is the
+  `timeout-minutes` of the job: one that takes longer fails. Both jobs, Ubuntu and
+  Windows, run in full on every pull request, whatever it changes, because Windows is
+  the main platform.
+- **There is no nightly run**: nobody would see it fail. This is decided again when the
+  Playwright tests come.
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its
   own, and always in full. An incremental mode and a weekly full run come when it
-  takes more than 3 minutes. E2E is a smoke set on PRs; the full run is nightly.
-- `verify` prints per-step timings. Adding a gate means stating, in its
-  commit or ADR, its cost in seconds and the failure it prevents.
-- A gate review is a recurring backlog item (B-019). A gate that has caught
-  nothing in a quarter and costs more than a minute gets removed or moved to
-  nightly.
+  takes more than 3 minutes.
+- `verify` prints per-step timings. The commit message of a new gate gives its cost
+  in seconds and the failure it prevents.
+- **A gate review every three months** (O-13 in `BACKLOG.md`, which has the date of the
+  next one). A gate that has caught nothing since the last review and costs more than a
+  minute is removed, or runs only when the files that it checks change.
 - **No orchestrator** (Nx or Turborepo) until the budget is actually breached
   (D-04).
 
