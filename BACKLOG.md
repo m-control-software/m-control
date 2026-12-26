@@ -188,6 +188,13 @@ holds that item back.
      `$env:M_CONTROL_TOOLS_ROOT = "$env:TEMP\bom"`: `mctl list` shows `hello-world` with no "[warn]"
      line, and `mctl run hello-world` says "Hello". Any Windows computer with `mctl` from step 7 will
      do for this one. Close the window and delete the folder.
+     **B-018:** any Windows computer with a checkout of `main` will do, after `pnpm install`. In
+     PowerShell, in the root of the checkout:
+     `$h = "$env:TEMP\mctl-stand-in"; New-Item -ItemType Directory "$h\.m-control"`, then
+     `Set-Content "$h\.m-control\config.json" marker; $old = $env:USERPROFILE`, then
+     `try { $env:USERPROFILE = $h; node scripts/mutation.mjs } finally { $env:USERPROFILE = $old }`.
+     The score is about 77%, `$h` holds nothing but the config with "marker", and `$env:TEMP` has no
+     folder `mctl-mutation-*`. Delete `$h`. Never start Stryker in another way.
   10. **B-020, the employer's Stream Deck pack:** it is in `m-control-personal`, and ADR-0009 no longer allows
      that. Decided 2026-12-26: it moves to a directory of the employer on this machine. First
      `mctl run stream-deck check=true --json`. Copy the folder of the pack there, and in
@@ -200,6 +207,9 @@ holds that item back.
   11. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
      `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
+- [ ] **O-13** · **Not before 2027-04-01.** The first gate review (ROADMAP §7.5). Ask the orchestrator for it:
+  it lists every step of CI with its time and what it caught since 2026-12-26, and you decide what goes.
+  Set the date of the next one here, three months later.
 
 ---
 
@@ -810,27 +820,30 @@ deliberate violation fails it with a message saying which rule broke and why.
 Merged on 2026-12-25 as baba433 (#30).
 
 ### B-018 · Add StrykerJS mutation testing for packages/core
-`doing` · S · deps: B-016
+`done` · S · deps: B-016
 Mutate `config.ts`, `discovery.ts` and `tools-roots.ts` of core with their unit tests, in a throwaway home
 folder. The break threshold is the first measured score minus 5 points, and it only ratchets up. A pull
 request that changes core runs all of it.
 Made smaller on 2026-12-26 with the owner, after a trial: all three files take one minute and score about
 79%. So there is no incremental mode and no weekly workflow until a run takes more than three minutes. The
-runner stays out, because its tests start real processes. In the trial a mutant wrote to the real
-`~/.m-control/config.json`, which holds tokens: hence the throwaway home folder.
+runner stays out, because its tests start real processes. In the trial an ordinary test
+wrote to the real `~/.m-control/config.json`, which holds tokens: Stryker ran it in a worker thread, where
+`os.homedir()` ignores the `HOME` that a test sets. Hence the throwaway home folder.
 Done when: `pnpm mutation` works locally and never touches the real home folder, a pull request that changes
 core runs it within the budget in ROADMAP §7.5, and it publishes the report as an artifact.
+The run on Windows is open until O-12. Merged on 2026-12-26 as a884277 (#37), with a score of 77.11%.
 
-### B-019 · Set the CI budget and nightly/weekly workflows
-`todo` · S · deps: B-002, B-018
-`verify` prints per-step timings. PR target: at most 10 minutes on Ubuntu.
-The Windows job is path-filtered on PRs and runs in full nightly. Add a
-recurring gate review: a gate that caught nothing in a quarter and costs more
-than a minute is removed or moved to nightly. `AGENTS.md` states that a new
-gate must give its cost and the failure it prevents. Look at `test/install.int.test.ts` first (B-025): it
-takes about 113 s on Windows, more than half of that job.
-Done when: the workflows exist, timings show in the CI logs, and the first
-gate review date is set.
+### B-019 · Set the CI budget
+`doing` · S · deps: B-002, B-018
+A pull request takes at most 10 minutes on Ubuntu and on Windows, and a job that takes longer fails.
+Shorten the tests on Windows: `test/install.int.test.ts` alone takes 156 of the 192 seconds of
+`test-integration`, so split it into files that run side by side. `AGENTS.md` says that a new gate gives
+its cost and the failure it prevents. Clean up the warnings that Vitest prints at each start.
+Made smaller on 2026-12-26 with the owner: a pull request takes 2 minutes on Ubuntu and 5 on Windows. So
+the Windows job always runs, because Windows is the main platform, and there is no nightly workflow, whose
+failures nobody would see. Decide about one again when the Playwright tests come.
+Done when: a job over the budget fails, `test-integration` on Windows is clearly shorter with the same
+tests, ROADMAP §7.5 says what CI does, and the date of the first gate review is set (O-13).
 
 ### B-021 · Close Phase 0 and tag v0.4.0
 `todo` · S · deps: every other Phase 0 item, O-12
