@@ -61,7 +61,37 @@ When the item changes behaviour, say so and name the OpenSpec change
 (`b-NNN-<slug>`). The steps are in `implement-item`.
 
 Give the owner the finished prompt in one copyable block, and one line on where
-to run it. Start sessions yourself only when they ask you to.
+to run it. Start sessions yourself only when they ask you to, or in a batch.
+
+### A batch, with subagents
+
+The owner can approve several items at once. Then you run the implementer and the
+verifier yourself, as subagents, and nobody carries blocks between sessions.
+**Quality comes before speed: a batch saves copying, never a check or a question.**
+
+1. **Before it starts,** read the items and the code they touch. Ask everything you
+   can foresee in one go, each with options and your advice. Name the items, their
+   order, the models, what you will merge without asking, and what the owner has to
+   look at. Start after their yes. Take 3 to 5 items, fewer when they are risky.
+2. **For each item,** start the implementer in a worktree of its own with the prompt
+   from above. Then check it as in section 4, and start a verifier. It gets the item,
+   the branch and the facts you checked, never how the implementer got there. Fixes go
+   back to the same implementer.
+3. **Put each VERDICT into the pull request,** word for word.
+4. **Stop and ask** when you are not sure, and always when
+   - a decision is missing that is hard to reverse, or a contract would break;
+   - security, credentials or the owner's data are at stake and the prompt does not
+     settle it;
+   - the item or its spec turns out to be wrong, or the work grows beyond it;
+   - it is about how something looks or feels;
+   - the implementer and the verifier disagree, and no test can settle it.
+
+   Never guess to keep going. Meanwhile, go on only with items that do not depend on
+   the answer.
+5. **At the end, one report:** what is merged, what waits, what to check on a device,
+   and which decisions come next.
+
+Start a batch in a new session: a long chat costs more and remembers less.
 
 ## 4. Check what comes back
 
@@ -79,7 +109,10 @@ Never accept a handoff on its word.
    - **M, or anything touching a contract, security, stored data or devices:**
      someone fresh does it. Use the `verifier` agent where the assistant
      supports agents, or give the owner a prompt from `--role=verifier`.
-     Prefer a different model from the one that wrote the code.
+     The verifier's model is at least as strong as the author's: the strongest one
+     for contracts, security, stored data and architecture. When both are equally
+     strong, prefer a different one. A weaker model may write what a stronger one
+     has planned and will check.
 3. Decide: accept, fix, or stop.
    - **Fix:** `pnpm backlog prompt <id> --role=fixer --branch=<branch>`, with
      the findings numbered. Send only what must change before the merge; the
