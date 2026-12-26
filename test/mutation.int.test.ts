@@ -3,6 +3,7 @@ import { once } from 'events';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createVitest } from 'vitest/node';
 
@@ -109,6 +110,27 @@ describe('scripts/mutation.mjs', () => {
     expectNothingLeft();
   });
 
+  // Such as a file that is still open on Windows. Simulated, so that it runs on
+  // every system.
+  it('names the folder that it cannot remove, and keeps the exit code', () => {
+    fakeStryker('process.exitCode = 3;');
+    const preload = path.join(dir, 'locked.cjs');
+    fs.writeFileSync(
+      preload,
+      `require('fs').rmSync = () => { throw new Error('EBUSY: locked'); };
+       require('module').syncBuiltinESMExports();`
+    );
+    const r = spawnSync(process.execPath, ['--require', preload, script], {
+      env,
+      encoding: 'utf8',
+    });
+    const [left] = fs.readdirSync(temp);
+    expect(r.status, r.stderr).toBe(3);
+    expect(r.stderr.trim()).toBe(
+      `mutation: cannot remove ${path.join(temp, left)} (EBUSY: locked). Delete it yourself.`
+    );
+  });
+
   it('refuses an argument', () => {
     const r = spawnSync(process.execPath, [script, '--force'], {
       env,
@@ -199,17 +221,75 @@ describe('vitest.mutation.config.ts', () => {
   }, 60_000);
 });
 
-describe('what a killed run leaves behind', () => {
-  // `pnpm lint`, the boundaries, ruff and the docs tests skip what git ignores.
-  it.each(['.stryker-tmp/sandbox-x/README.md', 'reports/mutation/x.html'])(
-    'is ignored by git: %s',
-    (file) => {
-      const r = spawnSync('git', ['check-ignore', '-q', file], {
-        cwd: REPO_ROOT,
-      });
-      expect(r.status).toBe(0);
+describe('stryker.config.mjs', () => {
+  // Stryker does not read .gitignore, and a later `!` pattern brings a file back.
+  // So its own reader decides here, with our whole list. It is not part of
+  // Stryker's API: after an update, this may have to find it again.
+  it('copies no file that can hold a token', async () => {
+    const load = (...file: string[]) =>
+      import(pathToFileURL(path.join(REPO_ROOT, ...file)).href);
+    const { default: config } = await load('stryker.config.mjs');
+    const { ProjectReader } = await load(
+      'node_modules/@stryker-mutator/core/dist/src/fs/project-reader.js'
+    );
+    const needed = [
+      'packages/core/src/config.ts',
+      'templates/node/manifest.json',
+      'test-support/unit-guard.ts',
+      'tools/misc/hello-world/manifest.json',
+    ];
+    const secret = [
+      '.',
+      'packages',
+      'packages/core',
+      'templates/node',
+      'test-support',
+      'tools',
+      'tools/misc/hello-world',
+    ].flatMap((folder) =>
+      ['.m-control/config.json', '.env', '.env.local'].map((name) =>
+        path.join(folder, name)
+      )
+    );
+    for (const file of [...needed, ...secret]) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), 'marker');
     }
-  );
+
+    const reader = new ProjectReader(fs.promises, console, {
+      // Stryker's defaults, all of them ignored as well.
+      tempDirName: '.stryker-tmp',
+      incrementalFile: 'reports/stryker-incremental.json',
+      htmlReporter: { fileName: 'reports/mutation/mutation.html' },
+      jsonReporter: { fileName: 'reports/mutation/mutation.json' },
+      ...config,
+    });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    const copied: string[] = await reader
+      .resolveInputFileNames()
+      .finally(() => cwd.mockRestore());
+    expect(copied.map((f) => posix(path.relative(dir, f))).sort()).toEqual(
+      needed
+    );
+  });
+});
+
+describe('.gitignore', () => {
+  it.each([
+    // What a killed run leaves behind: `pnpm lint`, the boundaries, ruff and the
+    // docs tests skip what git ignores.
+    '.stryker-tmp/sandbox-x/README.md',
+    'reports/mutation/x.html',
+    // What can hold a token.
+    'packages/core/.m-control/config.json',
+    '.env',
+    'tools/misc/hello-world/.env.local',
+  ])('has %s', (file) => {
+    const r = spawnSync('git', ['check-ignore', '-q', file], {
+      cwd: REPO_ROOT,
+    });
+    expect(r.status).toBe(0);
+  });
 });
 
 describe('.github/workflows/mutation.yml', () => {

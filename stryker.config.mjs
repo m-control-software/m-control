@@ -22,9 +22,11 @@ export default {
   coverageAnalysis: 'perTest',
   concurrency: 2,
 
-  // Stryker copies the repo for each run. Only what the tests need, so never a
-  // project config with tokens. The tests read the manifests of tools/ and
-  // templates/.
+  // Stryker copies the repo for each run, and does not read .gitignore. The first
+  // patterns leave only what the tests need, such as the manifests of tools/ and
+  // templates/. They bring back everything in those folders, so the last two keep
+  // out what can hold a token. Keep them last: a later `!` that matches such a
+  // file, like `!/packages/**`, brings it back.
   ignorePatterns: [
     '/*',
     '!/packages',
@@ -35,6 +37,8 @@ export default {
     '!/tsconfig*.json',
     '!/vitest*.config.ts',
     'dist',
+    '.m-control',
+    '.env*',
   ],
   // Also when the score is too low. After Ctrl+C the copy stays in
   // .stryker-tmp/; git ignores it, and you can delete it.

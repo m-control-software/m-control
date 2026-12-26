@@ -17,7 +17,7 @@ pnpm-debug.log*
 # m-control config (may hold secrets). Global config lives in ~/.m-control/,
 # outside the repo; this catches a project config created at the repo root.
 .m-control/
-.env
+.env*
 
 # Package managers other than the pinned pnpm (see packageManager)
 package-lock.json

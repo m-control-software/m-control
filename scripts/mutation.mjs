@@ -29,8 +29,15 @@ const stryker = join(
 
 const home = mkdtempSync(join(tmpdir(), 'mctl-mutation-'));
 process.on('exit', () => {
-  // The workers of Stryker can still be closing their files on Windows.
-  rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+  try {
+    // The workers of Stryker can still be closing their files on Windows.
+    rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+  } catch (err) {
+    // An error thrown here would hide the exit code of Stryker.
+    console.error(
+      `mutation: cannot remove ${home} (${err.message}). Delete it yourself.`
+    );
+  }
 });
 
 const child = spawn(process.execPath, [stryker, 'run'], {
