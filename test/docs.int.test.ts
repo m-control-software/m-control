@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
  */
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist']);
 
 /** Top-level directories whose paths, when quoted in agent docs, must exist. */
 const ROOTED = [
@@ -30,23 +29,15 @@ const ROOTED = [
 /** Personal, git-ignored files the docs mention but the repo never contains. */
 const PERSONAL = new Set(['.claude/settings.local.json']);
 
-function markdownFiles(dir = REPO_ROOT): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(entry.name)) continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...markdownFiles(full));
-    else if (entry.name.endsWith('.md')) out.push(full);
-  }
-  return out;
-}
-
 /** Fenced blocks and inline code hold examples, not links. */
 function withoutCode(text: string): string {
   return text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
 }
 
-/** Tracked and new files, from git: a worktree inside the repo is not ours. */
+/**
+ * Tracked and new files, from git: a worktree inside the repo is not ours, and
+ * neither is a copy of it that Stryker left behind.
+ */
 const repoFiles = spawnSync(
   'git',
   ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
@@ -62,16 +53,20 @@ const read = (rel: string) =>
   fs.readFileSync(path.join(REPO_ROOT, rel), 'utf-8');
 
 describe('markdown links', () => {
-  it.each(markdownFiles().map((f) => [path.relative(REPO_ROOT, f), f]))(
+  it.each(repoFiles.filter((f) => f.endsWith('.md')))(
     '%s: relative links resolve',
-    (_rel, file) => {
-      const text = withoutCode(fs.readFileSync(file, 'utf-8'));
+    (file) => {
+      const text = withoutCode(read(file));
       const broken: string[] = [];
       for (const [, target] of text.matchAll(
         /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
       )) {
         if (/^[a-z]+:/i.test(target) || target.startsWith('#')) continue;
-        const resolved = path.resolve(path.dirname(file), target.split('#')[0]);
+        const resolved = path.resolve(
+          REPO_ROOT,
+          path.dirname(file),
+          target.split('#')[0]
+        );
         if (!fs.existsSync(resolved)) broken.push(target);
       }
       expect(broken).toEqual([]);

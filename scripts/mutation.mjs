@@ -1,0 +1,60 @@
+// `pnpm mutation`: runs StrykerJS (stryker.config.mjs) in a throwaway home folder,
+// and passes its exit code on. It is the only supported way to start Stryker.
+//
+// core keeps its config, which holds tokens, in the home folder. A test that writes
+// a config, or a mutant that puts it in the wrong place, must never reach the real
+// one. The folder is new for each run, so that no run sees what another one left.
+//
+// Only Stryker gets this home: pnpm needs the real one for its own files.
+// vitest.mutation.config.ts refuses to run without M_CONTROL_MUTATION_HOME.
+
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { constants, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+if (process.argv.length > 2) {
+  console.error(
+    `mutation: unknown argument '${process.argv[2]}'. It takes none: change stryker.config.mjs.`
+  );
+  process.exit(2);
+}
+
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+const stryker = join(
+  repoRoot,
+  'node_modules/@stryker-mutator/core/bin/stryker.js'
+);
+
+const home = mkdtempSync(join(tmpdir(), 'mctl-mutation-'));
+process.on('exit', () => {
+  // The workers of Stryker can still be closing their files on Windows.
+  rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+});
+
+const child = spawn(process.execPath, [stryker, 'run'], {
+  cwd: repoRoot,
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    // config.ts reads USERPROFILE on Windows, and os.homedir() elsewhere.
+    HOME: home,
+    USERPROFILE: home,
+    M_CONTROL_MUTATION_HOME: home,
+  },
+});
+
+// A signal must not end this script before Stryker, or the folder stays behind.
+// The terminal sends Ctrl+C to Stryker too, and a second one would make it skip
+// its own cleanup. SIGTERM comes to this script alone.
+for (const signal of ['SIGINT', 'SIGHUP']) process.on(signal, () => {});
+process.on('SIGTERM', () => child.kill('SIGTERM'));
+
+child.on('error', (err) => {
+  console.error(`mutation: cannot start Stryker: ${err.message}`);
+  process.exit(1);
+});
+child.on('close', (code, signal) => {
+  process.exit(code ?? 128 + constants.signals[signal]);
+});

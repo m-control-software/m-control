@@ -48,3 +48,8 @@ minimumReleaseAgeExclude:
 # when OpenSpec brings that one or a newer one; 2.4.2 still has 1.10.1.
 overrides:
   'skills>tar': '^8.0.2'
+
+  # Stryker 10.2.0, the newest, brings both in versions with known vulnerabilities
+  # (moderate). A line can go when `pnpm audit` is clean without it.
+  '@stryker-mutator/core>minimatch': '^11.0.8'
+  'typed-rest-client>qs': '^6.16.1'

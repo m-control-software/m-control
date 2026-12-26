@@ -151,7 +151,7 @@ Established by stream-deck and logi-options (ADR-0010, ADR-0011):
 ## Enforcement
 
 What is actually enforced, so nobody relies on a check that doesn't exist. All
-of it runs in `pnpm verify`, which CI runs verbatim.
+of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 
 | Where | What |
 |-------|------|
@@ -165,6 +165,7 @@ of it runs in `pnpm verify`, which CI runs verbatim.
 | `test/conformance.int.test.ts` | Per tool: layout, README documents every config key, listed in `AGENTS.md`, smoke config; a malformed request and missing required config both end in a well-formed `error` |
 | `test/docs.int.test.ts` | Relative links resolve; paths quoted in agent docs exist; a section named in quotes right after the path of a Markdown file is a heading there (history is not checked, and without an arrow only a name that starts with a capital letter or a digit is); skills are valid and indexed; each nested `AGENTS.md` has a `CLAUDE.md` that imports it and is named in the root one |
 | `test-support/unit-guard.ts`, `test/test-projects.int.test.ts` | A unit test starts no process and opens no port; every test file is in exactly one Vitest project |
+| `pnpm mutation` (StrykerJS), `.github/workflows/mutation.yml` | The unit tests notice enough of the changes made to `config.ts`, `discovery.ts` and `tools-roots.ts` of core; the threshold is in `stryker.config.mjs`. Runs for a pull request that changes core. `test/mutation.int.test.ts` checks that it cannot reach the real home folder |
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundle end to end, in a throwaway HOME |
 | `test/tool-dependencies.int.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
@@ -178,4 +179,4 @@ the code. A rule that the codebase can't or won't follow is worse than no
 rule: agents will either obey it and break things, or learn to ignore the
 whole document.
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26

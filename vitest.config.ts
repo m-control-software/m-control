@@ -14,6 +14,11 @@ const testsNamed = (ending: string) => [
 
 const INTEGRATION = '.int.test.ts';
 
+/** Also for vitest.mutation.config.ts. */
+export const UNIT_SETUP_FILES = [
+  path.resolve(__dirname, 'test-support/unit-guard.ts'),
+];
+
 export default defineConfig({
   resolve: {
     // Tests run against sources: no build needed first, and a test never sees
@@ -38,7 +43,7 @@ export default defineConfig({
           include: testsNamed('.test.ts'),
           // Replaces the defaults, so they are repeated.
           exclude: [...configDefaults.exclude, `**/*${INTEGRATION}`],
-          setupFiles: [path.resolve(__dirname, 'test-support/unit-guard.ts')],
+          setupFiles: UNIT_SETUP_FILES,
         },
       },
       {

@@ -76,7 +76,7 @@ Reads PR diff from stdin, calls Claude, emits review as result event.
 ## CI pipeline
 
 GitHub Actions runs on every push and pull request targeting `main`. The
-workflow (`.github/workflows/ci.yml`) runs `scripts/verify.mjs` and nothing
+workflow `.github/workflows/ci.yml` runs `scripts/verify.mjs` and nothing
 else, so `pnpm verify` locally is the same check. Its steps, in order:
 
 | Step | What it checks |
@@ -99,6 +99,13 @@ The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
 setup:linters` installs them. Locally, a missing one is skipped with a warning; in
 CI it fails.
 
+A second workflow, `.github/workflows/mutation.yml`, runs `pnpm mutation` for a pull
+request that changes `packages/core` or the mutation setup. StrykerJS changes the code
+of core in some 500 places, one at a time, and the unit tests must notice: a score
+below `break` in `stryker.config.mjs` fails. The report is an artifact of the run, and
+locally it is `reports/mutation/mutation.html`. Never start Stryker directly: the tests
+write a config into the home folder, and only the script moves that away from yours.
+
 ### Reading failures
 
 The failing step prints `pnpm verify --from=<step>`; fix and resume there.
@@ -110,6 +117,8 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there.
 **Test fails:** `pnpm vitest run <path>` runs one file. Tool tests spawn the tool, so its stderr is in the output.
 
 **Build fails:** usually a missing import or build order; `packages/core/dist/` must exist before `mctl` builds.
+
+**Mutation fails:** a survivor in the report is a change that no test noticed. Write that test, or leave it when the change makes no difference. When the score rises for good, raise `break`; never lower it.
 
 **Smoke fails:** `pnpm smoke` reproduces it in the same throwaway HOME. `doctor` exits 1 on any `[FAIL]` line; a tool with `requiredConfig` and no `test/smoke-config.json` fails the second `doctor` run.
 
