@@ -144,7 +144,9 @@ describe('an update', { timeout: 60_000 }, () => {
       const child = spawn(
         process.execPath,
         [path.join(repo, 'scripts', 'install.mjs')],
-        { env, stdio: 'ignore' }
+        // Its `git status` can outlive it. This one never locks the index, which
+        // the next commit needs.
+        { env: { ...env, GIT_OPTIONAL_LOCKS: '0' }, stdio: 'ignore' }
       );
       const closed = new Promise((resolve) => child.on('close', resolve));
       await new Promise((resolve) => setTimeout(resolve, (full * i) / 10));
