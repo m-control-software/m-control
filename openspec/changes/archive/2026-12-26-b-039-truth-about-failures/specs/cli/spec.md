@@ -36,7 +36,7 @@ otherwise. A missing user config, a root that does not exist, and finding no too
 - **THEN** the manifest in the second root is reported as a failure, and the exit code is 1
 
 #### Scenario: An interpreter that is missing
-- **WHEN** a tool uses a runtime whose command does not exist
+- **WHEN** a tool uses a runtime whose command does not exist, and there is no fault in the config
 - **THEN** it is reported as a failure, and the exit code is 1
 
 #### Scenario: Only warnings
@@ -52,10 +52,16 @@ otherwise. A missing user config, a root that does not exist, and finding no too
 ### Requirement: doctor says what a broken config kept it from checking
 When the config is not valid, `mctl doctor` SHALL report that as a failure and go on with the other checks. It
 SHALL say that the tools roots from the config are not included and that the required config keys were not
-checked. It SHALL NOT report a key as missing.
+checked. It SHALL NOT report a key as missing. A runtime whose default command does not exist SHALL be a warning
+then, not a failure, which says that the commands from the config were not used.
 
 #### Scenario: A comma too many
 - **WHEN** the config is not valid JSON, and a tool requires a key that is set in it
 - **THEN** the config is reported as a failure, and the exit code is 1
 - **AND** `mctl doctor` says that the required keys were not checked, and names no key as missing
 - **AND** it says that the tools roots from the config are not included
+
+#### Scenario: The config names the command of a runtime
+- **WHEN** the config is not valid JSON, a tool uses Python, and the default command for Python does not exist
+- **THEN** a warning says so, and that the commands from the config were not used
+- **AND** the config is the only failure

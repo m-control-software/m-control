@@ -32,8 +32,10 @@ def main() -> int:
     emit("started", {"meta": {"python": platform.python_version()}})
 
     try:
-        request = json.loads(sys.stdin.read())
-    except (json.JSONDecodeError, OSError) as err:
+        # Bytes, because they are UTF-8 and Python on Windows takes stdin for
+        # something else.
+        request = json.loads(sys.stdin.buffer.read())
+    except (ValueError, OSError) as err:
         emit(
             "error",
             {

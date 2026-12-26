@@ -137,6 +137,41 @@ describe('after a config error', () => {
   });
 });
 
+describe('a runtime that is not found', () => {
+  beforeEach(() => {
+    setUp({}, { runtime: 'python' });
+    // node is started by its full path, so it is found all the same.
+    vi.stubEnv('PATH', path.join(sandbox, 'nowhere'));
+  });
+
+  it('is a failure of mctl doctor', () => {
+    runDoctor();
+    expect(output).toMatch(/\[FAIL\] python -> "python3?" not found/);
+    expect(output).not.toContain('commands from the config');
+  });
+
+  it('is a warning when the config could not say which command to use', () => {
+    const dir = path.join(sandbox, 'tools', 'test');
+    const manifest = fs
+      .readFileSync(path.join(dir, 'probe', 'manifest.json'), 'utf-8')
+      .replace('"probe"', '"other"')
+      .replace('"python"', '"node"');
+    fs.mkdirSync(path.join(dir, 'other'));
+    fs.writeFileSync(path.join(dir, 'other', 'manifest.json'), manifest);
+    fs.writeFileSync(configPath, '{ "runtimes": { "python": "py", } }');
+
+    runDoctor();
+
+    expect(output).toMatch(
+      /\[warn\] python -> "python3?" not found.*commands from the config were not used/
+    );
+    expect(output).toContain('[ ok ] node -> ');
+    const failures = output.split('\n').filter((l) => l.startsWith('  [FAIL]'));
+    expect(failures).toEqual([expect.stringContaining('Invalid JSON')]);
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
+});
+
 it('without a config, mctl doctor still names a missing key', () => {
   setUp({}, { requiredConfig: ['probe.token'] });
   fs.rmSync(configPath);
@@ -164,6 +199,16 @@ describe('a tools root that is a file', () => {
     expect(output).toContain('Reports a result');
     expect(warnings()[0]).toContain(file);
     expect(warnings()[0]).not.toContain('manifest');
+  });
+
+  it('leaves mctl list without a tool, and is named, when it is the only one', () => {
+    vi.stubEnv('M_CONTROL_TOOLS_ROOT', file);
+    runList();
+    expect(warnings()[0]).toContain(`[warn] Skipping ${file}`);
+    expect(output).toContain('No tools found.');
+    // Exit code 0.
+    expect(process.exit).not.toHaveBeenCalled();
+    expect(process.exitCode).toBeUndefined();
   });
 
   it('does not keep mctl run from the other tools', async () => {

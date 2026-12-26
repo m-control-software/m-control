@@ -253,7 +253,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     JSON".
 - **After a config error, `mctl doctor` no longer reports keys as missing** that may be
   set. It says that the required keys were not checked, and that the tools roots from the
-  config are not included. `mctl list` says the same about the roots.
+  config are not included. `mctl list` says the same about the roots. A runtime that
+  `mctl doctor` does not find is then a warning, because the config may name another
+  command for it.
 - **A tools root that is a file no longer ends every command in a stack trace.** It is
   skipped with a warning that names it, and `mctl doctor` reports it as a failure.
 - **An event with a broken payload no longer ends the run.** A `started`, `log` or `error`
@@ -269,6 +271,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on Windows also happened to a valid request with a letter such as "Ł"; it now reads
   UTF-8. **What to do** in a tool made from a template earlier: copy `readRequest`
   (`read_request` in Python) from the template.
+- **`hello-python` works on Windows for a request with any letter.** One with "Ł", for
+  example, ended in `UNHANDLED_ERROR`, because Python takes a pipe for the code page of
+  Windows. It now reads UTF-8.
 - **`install.ps1` no longer rewrites the user's PATH.** On a first install it replaced
   every `%VARIABLE%` in it by its value, and saved it as a type that Windows does not
   expand. It now only adds its entry. A PATH that an earlier install changed stays as it

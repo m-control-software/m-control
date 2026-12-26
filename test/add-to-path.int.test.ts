@@ -1,11 +1,12 @@
 import { spawnSync } from 'child_process';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PathKey } from './user-path';
+import { PathKey, userHasVariable } from './user-path';
 
 /**
  * scripts/add-to-path.ps1, in both PowerShells that can run install.ps1. Everything
- * happens in a registry key of the test, never in the user's own PATH.
+ * happens in a registry key of the test, never in the user's own PATH. Only the
+ * announcement of a change goes to the real environment.
  */
 
 const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'add-to-path.ps1');
@@ -119,5 +120,10 @@ describe.skipIf(process.platform !== 'win32').each([
         `$null = ${add()}; "$($first -gt 0) $($listener.Heard -eq $first)"`
     );
     expect(heard).toBe('True True');
+  });
+
+  it('leaves no variable behind in the real environment', () => {
+    expect(powershell(add())).toBe('True');
+    expect(userHasVariable('M_CONTROL_PATH_CHANGED')).toBe(false);
   });
 });

@@ -224,8 +224,8 @@ contain any part of the request. The message may give the position of the fault.
 - **THEN** the tool sends an `error` with `recoverable` false, and no part of the token appears
 
 #### Scenario: Bytes that are not text
-- **WHEN** the request has bytes that are not valid UTF-8
-- **THEN** no part of the request appears in what the tool writes
+- **WHEN** the request has bytes that are not valid UTF-8, and the tool refuses it because of them
+- **THEN** the tool sends an `error` with `recoverable` false, and no part of the request appears
 
 ### Requirement: A tool ends only when its output has been taken
 A tool SHALL NOT end before everything that it wrote to standard output has been taken, however slowly that is

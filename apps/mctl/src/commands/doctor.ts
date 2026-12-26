@@ -30,7 +30,8 @@ const emptyConfig: MControlConfig = { configVersion: 1, tools: {} };
  *   6. Config keys tools declare as required are actually set
  *
  * A config that is not valid fails 2. Then its roots in 3 and all of 6 are
- * reported as not checked, never as a finding, and 5 tries the default commands.
+ * reported as not checked, never as a finding, and 5 tries the default commands: one
+ * that is not found is a warning, because the config may name another.
  *
  * Exits 1 if any check fails — usable in scripts/CI.
  */
@@ -152,6 +153,11 @@ export function runDoctor(): void {
     }
     if (runtimeAvailable(runtime, command)) {
       ok(`${runtime} -> ${command}`);
+    } else if (configInvalid) {
+      warn(
+        `${runtime} -> "${command}" not found on PATH, but the commands from the ` +
+          'config were not used: fix the config, then run this again'
+      );
     } else {
       fail(
         `${runtime} -> "${command}" not found on PATH. ` +
