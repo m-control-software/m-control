@@ -40,6 +40,7 @@ try {
 }
 
 # The registry tells nobody. This does, so that a new terminal has the entry: it
-# removes a variable that does not exist, and .NET then announces a change.
-[Environment]::SetEnvironmentVariable('M_CONTROL_PATH_CHANGED', $null, 'User')
+# removes a variable that does not exist, and .NET then announces a change. Not $null:
+# PowerShell passes that as an empty text, and newer versions of .NET would store it.
+[Environment]::SetEnvironmentVariable('M_CONTROL_PATH_CHANGED', [NullString]::Value, 'User')
 return $true
