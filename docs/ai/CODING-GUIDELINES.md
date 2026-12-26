@@ -62,10 +62,9 @@ try {
 }
 ```
 
-- Pick the class by cause (`ConfigError`, `ManifestError`, `DiscoveryError`,
-  `RunnerError`, `RunnerGuardrailError`, `NotImplementedError`). Never a raw
-  `Error`; never an empty `catch`. Code that may not import `core` is the
-  exception (`AGENTS.md` → "Code rules").
+- Pick the class by cause (`ConfigError`, `ManifestError`, `RunnerError`,
+  `RunnerGuardrailError`). Never a raw `Error`; never an empty `catch`. Code that may
+  not import `core` is the exception (`AGENTS.md` → "Code rules").
 - When a config value has the wrong type, name the key and the type it has, not
   the value: it may be a token in the wrong place. Never pass on the message of a
   `JSON.parse` error either, which quotes the text around it.

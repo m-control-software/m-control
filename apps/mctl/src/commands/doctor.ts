@@ -17,7 +17,7 @@ import {
 } from '../installation';
 import { getToolsRoots } from '../paths';
 
-/** Stand-in when the config is absent or unreadable: every key is missing. */
+/** Stand-in when there is no config: every key is missing. */
 const emptyConfig: MControlConfig = { configVersion: 1, tools: {} };
 
 /**
@@ -28,6 +28,9 @@ const emptyConfig: MControlConfig = { configVersion: 1, tools: {} };
  *   4. Tool discovery results (including manifest warnings)
  *   5. Required runtimes available on this machine
  *   6. Config keys tools declare as required are actually set
+ *
+ * A config that is not valid fails 2. Then its roots in 3 and all of 6 are
+ * reported as not checked, never as a finding, and 5 tries the default commands.
  *
  * Exits 1 if any check fails — usable in scripts/CI.
  */
@@ -69,6 +72,7 @@ export function runDoctor(): void {
   // -------------------------------------------------------------------------
   console.log('\nConfig');
   let config: MControlConfig | undefined;
+  let configInvalid = false;
   if (!configExists()) {
     warn(`no config at ${globalConfigPath()} — run 'mctl init'`);
   } else {
@@ -76,6 +80,7 @@ export function runDoctor(): void {
       config = loadConfig();
       ok(`config valid: ${globalConfigPath()}`);
     } catch (err) {
+      configInvalid = true;
       fail(err instanceof Error ? err.message : String(err));
     }
   }
@@ -90,19 +95,29 @@ export function runDoctor(): void {
       'no tools roots resolved — set paths.toolsRoots in config or M_CONTROL_TOOLS_ROOT'
     );
   }
+  const directories: string[] = [];
   for (const root of roots) {
-    if (fs.existsSync(root)) {
-      ok(root);
-    } else {
+    if (!fs.existsSync(root)) {
       warn(`${root} (does not exist — skipped by discovery)`);
+    } else if (!fs.statSync(root).isDirectory()) {
+      fail(
+        `${root} is not a directory — correct it in paths.toolsRoots of the ` +
+          'config, or in M_CONTROL_TOOLS_ROOT'
+      );
+    } else {
+      ok(root);
+      directories.push(root);
     }
+  }
+  if (configInvalid) {
+    warn('the tools roots from the config are not included, see Config above');
   }
 
   // -------------------------------------------------------------------------
   // 4. Discovery
   // -------------------------------------------------------------------------
   console.log('\nTool discovery');
-  const { tools, errors } = discoverTools(roots);
+  const { tools, errors } = discoverTools(directories);
   if (tools.length === 0) {
     warn('no tools discovered');
   } else {
@@ -149,7 +164,9 @@ export function runDoctor(): void {
   // 6. Config required by discovered tools
   // -------------------------------------------------------------------------
   console.log('\nTool config');
-  if (tools.length === 0) {
+  if (configInvalid) {
+    warn('required keys were not checked: fix the config, then run this again');
+  } else if (tools.length === 0) {
     warn('no tools to check (none discovered)');
   } else {
     let anyRequired = false;

@@ -8,9 +8,7 @@ import { getToolsRoots, tryLoadConfig } from '../paths';
 function renderList(result: DiscoveryResult, roots: string[]): void {
   if (result.errors.length > 0) {
     for (const { file, error } of result.errors) {
-      process.stderr.write(
-        `[warn] Skipping invalid manifest: ${file}\n       ${error}\n`
-      );
+      process.stderr.write(`[warn] Skipping ${file}\n       ${error}\n`);
     }
   }
 
@@ -82,7 +80,8 @@ export function runList(): void {
     config = tryLoadConfig();
   } catch (err) {
     process.stderr.write(
-      `[warn] ignoring invalid config: ${err instanceof Error ? err.message : String(err)}\n`
+      `[warn] ignoring invalid config: ${err instanceof Error ? err.message : String(err)}\n` +
+        '       The tools roots from the config are not included.\n'
     );
   }
 

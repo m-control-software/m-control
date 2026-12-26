@@ -66,11 +66,15 @@ class ToolFailure(Exception):
 
 
 def read_request() -> dict:
-    raw = sys.stdin.read()  # read to EOF before doing any work
+    # Read to EOF before doing any work. Bytes, because they are UTF-8 and Python on
+    # Windows takes stdin for something else.
+    raw = sys.stdin.buffer.read()
     try:
         return json.loads(raw)
-    except json.JSONDecodeError as err:
-        # mctl always sends valid JSON, so a parse failure is a bug upstream.
+    except ValueError as err:
+        # mctl always sends valid JSON, so a parse failure is a bug upstream. The
+        # request holds the config: show str(err), but never repr(err), which has
+        # all of it when the bytes are not UTF-8.
         raise ToolFailure(
             f"Failed to parse ToolRequest from stdin: {err}", "INVALID_REQUEST", recoverable=False
         ) from err

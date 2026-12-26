@@ -4,6 +4,8 @@
  *
  * FAKE_FETCH_LOG  file that gets one JSON line per request that would be sent
  * FAKE_FETCH      how the request ends, see `endings`
+ * FAKE_ANSWERS    for the ending `answers`: a JSON file with the text of the answer
+ *                 for each host, sent with HTTP 200
  */
 
 'use strict';
@@ -15,6 +17,8 @@ const json = (body, status = 200) =>
 
 const endings = {
   ok: () => json({ agents: [], items: [] }),
+  answers: (_authorization, { host }) =>
+    new Response(JSON.parse(fs.readFileSync(process.env.FAKE_ANSWERS))[host]),
   'http-401': () => json({ message: 'Bad credentials' }, 401),
   'not-json': (authorization) => new Response(authorization),
   unreachable: () => {
@@ -44,5 +48,5 @@ globalThis.fetch = async (url, init) => {
     process.env.FAKE_FETCH_LOG,
     JSON.stringify({ url: request.url, authorization }) + '\n'
   );
-  return endings[process.env.FAKE_FETCH](authorization);
+  return endings[process.env.FAKE_FETCH](authorization, new URL(request.url));
 };

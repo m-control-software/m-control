@@ -67,15 +67,29 @@ const STATUS_ICONS = {
 // Protocol helpers
 // ---------------------------------------------------------------------------
 
+/** Settles when the last event is out, and with it every one before. */
+let written = Promise.resolve();
+
 function emit(type, payload) {
-  process.stdout.write(
-    JSON.stringify({
-      type,
-      ts: new Date().toISOString(),
-      toolId: TOOL_ID,
-      payload,
-    }) + '\n'
-  );
+  const line = JSON.stringify({
+    type,
+    ts: new Date().toISOString(),
+    toolId: TOOL_ID,
+    payload,
+  });
+  written = new Promise((resolve) => {
+    process.stdout.write(line + '\n', resolve);
+  });
+}
+
+/**
+ * Ends the process once the events are out. process.exit() alone drops what the
+ * reader has not taken yet, and process.exitCode alone would wait for connections
+ * and timers that are still open.
+ */
+async function exitWhenWritten(code) {
+  await written;
+  process.exit(code);
 }
 
 const started = (meta = {}) => emit('started', { meta });
@@ -677,6 +691,26 @@ async function getJson(url, token, opts, { headers = {}, searched } = {}) {
   );
 }
 
+const isObject = (value) =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The list from an answer. Anything else in its place is an error, because an
+ * empty list would say that nothing is waiting.
+ */
+function entriesOf(list) {
+  if (Array.isArray(list) && list.every(isObject)) return list;
+  throw new Error('the answer does not have the form that the API promises');
+}
+
+/**
+ * The first of the values that is a text with something in it. Use it for every
+ * field of an entry: an object can throw when it is put into a text, and that
+ * would cost the user all sources.
+ */
+const firstText = (...values) =>
+  values.find((value) => typeof value === 'string' && value !== '');
+
 function describeRequestError(err, token, opts) {
   if (err.name === 'TimeoutError')
     return `no answer within ${opts.httpTimeoutMs / 1000} s`;
@@ -705,15 +739,12 @@ async function fetchCursor(config, opts) {
       apiKey,
       opts
     );
-    const list = Array.isArray(body.agents)
-      ? body.agents
-      : Array.isArray(body)
-        ? body
-        : [];
+    const list = entriesOf(Array.isArray(body) ? body : body?.agents);
 
     const agents = [];
     for (const a of list) {
-      const raw = String(a.status || '').toUpperCase();
+      const cursorStatus = firstText(a.status) ?? 'not given';
+      const raw = cursorStatus.toUpperCase();
       let status = 'unknown';
       if (['RUNNING', 'CREATING', 'PENDING', 'QUEUED'].includes(raw))
         status = 'working';
@@ -722,7 +753,7 @@ async function fetchCursor(config, opts) {
       else if (['ERROR', 'FAILED', 'EXPIRED', 'CANCELLED'].includes(raw))
         status = 'failed';
 
-      const lastActivity = a.updatedAt || a.createdAt || null;
+      const lastActivity = firstText(a.updatedAt, a.createdAt) ?? null;
       // Non-running agents older than the window are history, not "pending".
       if (
         status !== 'working' &&
@@ -733,16 +764,14 @@ async function fetchCursor(config, opts) {
       }
       agents.push({
         provider,
-        id: String(a.id ?? ''),
+        id: firstText(a.id) ?? '',
         title:
-          a.name ||
-          a.summary ||
-          (a.source && a.source.repository) ||
+          firstText(a.name, a.summary, a.source?.repository) ??
           'background agent',
         status,
-        detail: `Cursor status: ${a.status}`,
+        detail: `Cursor status: ${cursorStatus}`,
         lastActivity,
-        url: (a.target && a.target.url) || a.url || undefined,
+        url: firstText(a.target?.url, a.url),
       });
     }
     const hints = [];
@@ -1079,27 +1108,27 @@ async function fetchCopilot(config, opts) {
           },
         }
       );
-      for (const item of body.items ?? []) {
-        byId.set(item.id, item);
+      for (const item of entriesOf(body?.items)) {
+        byId.set(item.id ?? item, item);
       }
     }
 
     const agents = [...byId.values()].map((pr) => {
-      const repo = String(pr.repository_url || '').replace(
+      const repo = (firstText(pr.repository_url) ?? '').replace(
         'https://api.github.com/repos/',
         ''
       );
       const working = pr.draft === true;
       return {
         provider,
-        id: `${repo}#${pr.number}`,
-        title: pr.title,
+        id: `${repo}#${typeof pr.number === 'number' ? pr.number : '?'}`,
+        title: firstText(pr.title) ?? 'pull request',
         status: working ? 'working' : 'awaiting-input',
         detail: working
           ? 'Copilot is still working (PR in draft)'
           : 'PR ready for your review',
-        lastActivity: pr.updated_at || null,
-        url: pr.html_url,
+        lastActivity: firstText(pr.updated_at) ?? null,
+        url: firstText(pr.html_url),
       };
     });
     return { provider, ok: true, agents };
@@ -1338,8 +1367,20 @@ async function setupClaudeHooks(action) {
   let settings = {};
   const stat = await safeStat(settingsPath);
   if (stat) {
+    let text;
     try {
-      settings = JSON.parse(await fs.readFile(settingsPath, 'utf-8'));
+      text = await fs.readFile(settingsPath, 'utf-8');
+    } catch (err) {
+      throw Object.assign(
+        new Error(
+          `${settingsPath} exists but cannot be read (${err.code}) — ` +
+            'make it a file that you can read, then re-run setup'
+        ),
+        { code: 'SETTINGS_UNREADABLE' }
+      );
+    }
+    try {
+      settings = JSON.parse(text);
     } catch (err) {
       throw Object.assign(
         new Error(
@@ -1472,8 +1513,19 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 const toMs = (amount, unitMs, maxMs = Number.MAX_SAFE_INTEGER) =>
   Math.min(amount * unitMs, maxMs);
 
+/** 24 without a value. A window of 0 hours would look like "nothing waiting". */
+function parseMaxAgeHours(value) {
+  if (value === undefined) return 24;
+  const hours = typeof value === 'string' ? Number(value) : value;
+  if (Number.isFinite(hours) && hours > 0) return hours;
+  throw Object.assign(
+    new Error('maxAgeHours must be a number above 0, such as maxAgeHours=8'),
+    { code: 'BAD_INPUT' }
+  );
+}
+
 function parseOptions(input) {
-  const maxAgeHours = Number(input.maxAgeHours ?? 24);
+  const maxAgeHours = parseMaxAgeHours(input.maxAgeHours);
   const activeSeconds = Number(input.activeSeconds ?? 120);
   const providerTimeout = Number(input.providerTimeoutSeconds);
   const requested = String(input.providers ?? '')
@@ -1504,7 +1556,7 @@ function parseOptions(input) {
   return {
     setup: setup || null,
     providers: requested.length > 0 ? requested : ALL_PROVIDERS,
-    maxAgeMs: toMs(Number.isFinite(maxAgeHours) ? maxAgeHours : 24, 3_600_000),
+    maxAgeMs: toMs(maxAgeHours, 3_600_000),
     activeMs: toMs(Number.isFinite(activeSeconds) ? activeSeconds : 120, 1_000),
     httpTimeoutMs: 10_000,
     // Has to fit, with the process scan before it, into the runner's 30 s.
@@ -1519,6 +1571,7 @@ function parseOptions(input) {
   };
 }
 
+/** Returns the exit code. */
 async function main() {
   started();
 
@@ -1527,7 +1580,7 @@ async function main() {
     request = await readRequest();
   } catch (err) {
     error(err.message, 'INVALID_REQUEST', false);
-    process.exit(1);
+    return 1;
   }
 
   const { context, input } = request;
@@ -1538,7 +1591,7 @@ async function main() {
     opts = parseOptions(input ?? {});
   } catch (err) {
     error(err.message, err.code ?? 'BAD_INPUT', true);
-    process.exit(1);
+    return 1;
   }
 
   if (opts.setup) {
@@ -1547,10 +1600,10 @@ async function main() {
         opts.setup === 'claude-hooks' ? 'install' : 'remove'
       );
       result(payload);
-      process.exit(0);
+      return 0;
     } catch (err) {
       error(err.message, err.code ?? 'SETUP_FAILED', true);
-      process.exit(1);
+      return 1;
     }
   }
 
@@ -1639,7 +1692,7 @@ async function main() {
   }
 
   result({ generatedAt: new Date().toISOString(), summary, providers, agents });
-  process.exit(0);
+  return 0;
 }
 
 if (process.argv[2] === CHILD_FLAG) {
@@ -1648,8 +1701,8 @@ if (process.argv[2] === CHILD_FLAG) {
     process.exitCode = 1;
   });
 } else {
-  main().catch((err) => {
+  main().then(exitWhenWritten, (err) => {
     error(`Unhandled error: ${err.message}`, 'UNHANDLED_ERROR', false);
-    process.exit(2);
+    return exitWhenWritten(2);
   });
 }

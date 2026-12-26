@@ -243,6 +243,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   word, and `mctl doctor` said "config valid". Now `mctl run` stops for every tool
   and `mctl doctor` reports it, by type. `mctl list` warns and leaves out that config,
   as for any other error in it. `null` still counts as not set.
+- **`agent-status` no longer takes a broken answer for "nothing waiting"** (0.6.1).
+  - When Cursor or GitHub answers with something other than the promised list, that
+    source is failed. An odd name or title costs only itself: the entry gets a general
+    title. Before, one could end the run, and the other sources were lost.
+  - `maxAgeHours` has to be a number above 0. An empty, negative or unreadable value is
+    now a `BAD_INPUT` error; it was a window of nothing, or silently 24.
+  - `setup=claude-hooks` says when `settings.json` cannot be read. It said "not valid
+    JSON".
+- **After a config error, `mctl doctor` no longer reports keys as missing** that may be
+  set. It says that the required keys were not checked, and that the tools roots from the
+  config are not included. `mctl list` says the same about the roots.
+- **A tools root that is a file no longer ends every command in a stack trace.** It is
+  skipped with a warning that names it, and `mctl doctor` reports it as a failure.
+- **An event with a broken payload no longer ends the run.** A `started`, `log` or `error`
+  event whose payload is not an object, such as `null`, is skipped with a warning, and the
+  result that follows arrives.
+- **`hello-world` and `agent-status` no longer lose the end of a large output** when it is
+  read slowly. They exited with 0 all the same. **What to do** in a Node.js tool of your
+  own: do not call `process.exit()` after a `result` or an `error`; set
+  `process.exitCode`, as the template does.
+- **A request that is not valid JSON is no longer quoted** by `hello-world`,
+  `yt-download`, `chrome-bridge` and tools made from the templates. It holds the config,
+  tokens included. The Python template printed all of it when it could not decode it, which
+  on Windows also happened to a valid request with a letter such as "Ł"; it now reads
+  UTF-8. **What to do** in a tool made from a template earlier: copy `readRequest`
+  (`read_request` in Python) from the template.
+- **`install.ps1` no longer rewrites the user's PATH.** On a first install it replaced
+  every `%VARIABLE%` in it by its value, and saved it as a type that Windows does not
+  expand. It now only adds its entry. A PATH that an earlier install changed stays as it
+  is. The switch `-SkipPath`, which was for its test, is gone.
+
+### Removed
+
+- **`NotImplementedError` and `DiscoveryError` in `@m-control/core`.** Nothing throws them.
 
 ### Planned
 - AZDO PR review tool (Claude-powered)

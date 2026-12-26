@@ -82,4 +82,34 @@ describe('agent-status', { timeout: 30_000 }, () => {
     expect(r.error?.code).toBe('BAD_INPUT');
     expect(String(r.error?.message)).toContain('nope');
   });
+
+  // A window of nothing would look like "nothing waiting".
+  it.each(['', ' ', '0', '-1', 'day', 'Infinity', '8h'])(
+    'refuses the window maxAgeHours=%j',
+    (maxAgeHours) => {
+      const r = run({ maxAgeHours });
+      expectRecoverableError(r, 'agent-status');
+      expect(r.error?.code).toBe('BAD_INPUT');
+      expect(String(r.error?.message)).toContain('maxAgeHours');
+    }
+  );
+
+  it('looks back as many hours as maxAgeHours says, and 24 without it', () => {
+    const project = path.join(sandbox, 'claude', 'proj');
+    fs.mkdirSync(project, { recursive: true });
+    for (const hours of [0.2, 23, 25]) {
+      const file = path.join(project, `${hours}.jsonl`);
+      fs.writeFileSync(file, '{"type":"user"}\n');
+      const time = Date.now() / 1000 - hours * 3600;
+      fs.utimesSync(file, time, time);
+    }
+    const seen = (input: Record<string, string>) => {
+      const r = run({ providers: 'claude-code', showIdle: 'true', ...input });
+      expectProtocol(r, 'agent-status');
+      return (r.result?.agents as Array<{ id: string }>).map((a) => a.id);
+    };
+    expect(seen({})).toEqual(['0.2', '23']);
+    expect(seen({ maxAgeHours: '0.5' })).toEqual(['0.2']);
+    expect(seen({ maxAgeHours: '48' })).toEqual(['0.2', '23', '25']);
+  });
 });

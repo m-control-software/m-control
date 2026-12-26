@@ -358,10 +358,8 @@ order matters: `core` is built before `mctl`, which imports from `core/dist`.
 MControlError
 ├── ConfigError          config missing, wrong version, unreadable
 ├── ManifestError        manifest invalid, wrong version, bad schema
-├── DiscoveryError       tools root unreadable (not individual manifests)
-├── RunnerError          process spawn failure, process error event
-│   └── RunnerGuardrailError   timeout / maxOutputBytes / maxEvents hit
-└── NotImplementedError  runtime not yet supported
+└── RunnerError          process spawn failure, process error event
+    └── RunnerGuardrailError   timeout / maxOutputBytes / maxEvents hit
 ```
 
 ---

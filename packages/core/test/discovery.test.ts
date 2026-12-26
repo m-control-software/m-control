@@ -41,6 +41,18 @@ describe('discoverTools', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it('skips a root that is a file, names it, and goes on with the others', () => {
+    const file = path.join(root, 'notes.txt');
+    fs.writeFileSync(file, '');
+    writeManifest(path.join(root, 'tools', 'ok'), validManifest('ok-tool'));
+
+    const result = discoverTools([file, path.join(root, 'tools')]);
+    expect(result.tools.map((t) => t.manifest.id)).toEqual(['ok-tool']);
+    expect(result.errors).toEqual([
+      { file, error: expect.stringContaining('not a directory') },
+    ]);
+  });
+
   it('discovers valid manifests recursively and sorts by id', () => {
     writeManifest(path.join(root, 'cat-a', 'tool-b'), validManifest('tool-b'));
     writeManifest(path.join(root, 'cat-b', 'tool-a'), validManifest('tool-a'));

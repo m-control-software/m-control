@@ -53,8 +53,8 @@ export interface ToolManifest {
   /**
    * Config keys the tool reads when present but works without (dot-notation).
    *
-   * Same delivery as `requiredConfig`; kept separate so a future preflight can
-   * fail on a missing required key without also demanding the optional ones.
+   * Same delivery as `requiredConfig`; kept separate because `mctl doctor`
+   * reports a missing required key as a failure, and never an optional one.
    */
   optionalConfig?: string[];
   /**

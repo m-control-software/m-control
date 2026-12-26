@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PathKey } from './user-path';
 
 /**
  * scripts/check-node.mjs and check-pnpm.mjs, which both installers run before
@@ -58,8 +59,8 @@ describe('check-node', () => {
 
 /**
  * The installer of this platform, run for real in a copy with a HOME of its own
- * and a stand-in for pnpm. install.ps1 gets -SkipPath, because the user's PATH is
- * in the registry and not in that HOME. What scripts/install.mjs does is tested in
+ * and a stand-in for pnpm. install.ps1 gets a registry key of its own, because the
+ * user's PATH is not in that HOME (see add-to-path.int.test.ts). What scripts/install.mjs does is tested in
  * install*.int.test.ts.
  */
 describe('the installer', () => {
@@ -71,8 +72,10 @@ describe('the installer', () => {
   let home: string;
   let bin: string;
   let log: string;
+  let pathKey: PathKey;
 
   beforeEach(() => {
+    pathKey = new PathKey();
     sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'installer '));
     repo = path.join(sandbox, 'repo');
     home = path.join(sandbox, 'home');
@@ -107,6 +110,7 @@ describe('the installer', () => {
   });
 
   afterEach(() => {
+    if (WINDOWS) pathKey.remove();
     fs.rmSync(sandbox, { recursive: true, force: true });
   });
 
@@ -172,7 +176,9 @@ describe('the installer', () => {
           '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File'.split(' '),
         ]
       : ['bash', []];
-    const script = WINDOWS ? ['install.ps1', '-SkipPath'] : ['install.sh'];
+    const script = WINDOWS
+      ? ['install.ps1', '-PathKey', pathKey.name]
+      : ['install.sh'];
     // M_CONTROL_BIN_DIR would put the commands outside of this HOME, and the
     // modules of PowerShell 7 break 5.1.
     const inherited = Object.fromEntries(
@@ -232,6 +238,7 @@ describe('the installer', () => {
   it('installs the build, and says how to go on', () => {
     standIn(PINNED, 'nothing');
     build();
+    if (WINDOWS) pathKey.set('REG_EXPAND_SZ', '%SystemRoot%\\tools');
     const { status, output } = runInstaller();
     expect(status, output).toBe(0);
     expect(calls()).toEqual([
@@ -243,6 +250,12 @@ describe('the installer', () => {
     expect(output).toContain('Installation Complete!');
     expect(output).toContain('mctl rollback');
     const installed = path.join(home, '.m-control');
+    if (WINDOWS) {
+      expect(pathKey.get()).toEqual({
+        type: 'REG_EXPAND_SZ',
+        value: `%SystemRoot%\\tools;${installed}`,
+      });
+    }
     const { current } = JSON.parse(
       fs.readFileSync(path.join(installed, 'app', 'current.json'), 'utf-8')
     );
