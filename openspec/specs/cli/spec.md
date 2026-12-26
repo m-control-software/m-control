@@ -68,7 +68,8 @@ file that exists. The exit code is 0 in both cases.
 ### Requirement: list shows the tools
 `mctl list` SHALL print the id, version, runtime and description of every tool, sorted by id, and exit with
 0, also when it finds no tool. It SHALL work without a user config. Tools that are skipped SHALL be reported
-on standard error.
+on standard error. With a config that is not valid, it SHALL go on without it and say on standard error what is
+wrong with it and that the tools roots from the config are not included.
 
 #### Scenario: Without a config
 - **WHEN** there is no user config and `M_CONTROL_TOOLS_ROOT` names a root with two tools
@@ -77,6 +78,11 @@ on standard error.
 #### Scenario: No tools
 - **WHEN** no root has a tool
 - **THEN** `mctl` says so, names the roots it searched, and exits with 0
+
+#### Scenario: The config is not valid
+- **WHEN** the config is not valid JSON and the user runs `mctl list`
+- **THEN** the tools that belong to `mctl` are listed, and the exit code is 0
+- **AND** standard error names the config and says that its tools roots are not included
 
 ### Requirement: run starts one tool by its id
 `mctl run` SHALL take the id of the tool as its first argument. Without an id, with an id that no tool has,
@@ -166,8 +172,8 @@ itself SHALL NOT be passed on.
 ### Requirement: doctor checks the setup
 `mctl doctor` SHALL check the config, the tools roots, every manifest, the command of each runtime that a
 tool uses, and the required config keys of every tool, without running a tool. An id that two tools have is a
-failure too. It SHALL exit with 1 when a check fails and with 0 otherwise. A missing user config, a root that does not exist, and finding no tool are
-warnings, not failures.
+failure too, and so is a root that is not a directory. It SHALL exit with 1 when a check fails and with 0
+otherwise. A missing user config, a root that does not exist, and finding no tool are warnings, not failures.
 
 #### Scenario: A manifest that is not valid
 - **WHEN** a root has a valid tool and one with an invalid manifest
@@ -185,6 +191,10 @@ warnings, not failures.
 - **WHEN** the config is valid and `M_CONTROL_TOOLS_ROOT` names only a root that does not exist
 - **THEN** warnings are shown, and the exit code is 0
 
+#### Scenario: A root that is a file
+- **WHEN** one root is the path of a file and another one has a tool
+- **THEN** the first is reported as a failure and the tool is checked, and the exit code is 1
+
 ### Requirement: doctor shows the installation
 `mctl doctor` SHALL show what `mctl --version` shows and, for an installed version, the one that `mctl rollback`
 goes back to, or that there is none. When it cannot tell because the record of the current and the previous
@@ -201,3 +211,14 @@ string. It SHALL NOT report optional keys.
 #### Scenario: A half-finished config
 - **WHEN** a tool requires `azdo.token` and the config has an empty string there
 - **THEN** the key is reported as missing for that tool, and the exit code is 1
+
+### Requirement: doctor says what a broken config kept it from checking
+When the config is not valid, `mctl doctor` SHALL report that as a failure and go on with the other checks. It
+SHALL say that the tools roots from the config are not included and that the required config keys were not
+checked. It SHALL NOT report a key as missing.
+
+#### Scenario: A comma too many
+- **WHEN** the config is not valid JSON, and a tool requires a key that is set in it
+- **THEN** the config is reported as a failure, and the exit code is 1
+- **AND** `mctl doctor` says that the required keys were not checked, and names no key as missing
+- **AND** it says that the tools roots from the config are not included
