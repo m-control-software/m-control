@@ -84,7 +84,8 @@ holds that item back.
   2026-12-23: items merge on green CI and an accepted verification, and what only this
   machine can show collects here. Until then, no `git pull` and no install there: it
   stays on v0.3.0. The orchestrator adds a line for every such item before marking it
-  `done`, and gives the owner one script for the whole visit. In this order:
+  `done`. The laptop is within the owner's reach, so it goes in parts: the orchestrator gives the
+  commands for one part, the owner pastes the result back, then comes the next. In this order:
   1. **Before pnpm.** Copy `config.json` first (it holds tokens; delete the copy at the
      end). In the checkout, `git status --short` shows nothing. Run `git fetch`, check out the
      last commit before B-007 (`704bc8f`), run
@@ -172,7 +173,8 @@ holds that item back.
      tools root is `…\.m-control\app\0.3.0-<commit>\tools`. The checkout is gone from
      `paths.toolsRoots`, and nothing else. `chrome-bridge` is 0.2.0: its launcher names
      `app\launch.js` and not the checkout, `extensionDir` is the new folder, `extensionChanged` is new,
-     `mctlCurrent` is gone, and `changes` has a fourth entry of kind `folder`. `agent-status` is 0.6.0.
+     `mctlCurrent` is gone, and `changes` has a fourth entry of kind `folder`. `agent-status` is 0.6.1
+     (B-039).
      The spec files in the `stream-deck` log lie in the `app` folder. The `logi-options` dry run is the
      same as before.
   9. **B-038:** `mctl run stream-deck check=true --json`. `missingPlugins` is `[]`, or names only
@@ -180,8 +182,11 @@ holds that item back.
      `[]`, or names only commands that `where.exe <name>` does not find. Then add
      `"com.example.not-installed"` to `requires.plugins` of one pack and run it again: one more
      warning names it and that pack, and the hashes are the same. Undo the edit.
-     **B-037:** `mctl run agent-status` with the real tokens. The Cursor and GitHub sources report
-     as before. Any computer with the tokens will do for this one.
+     **B-037, B-039:** `mctl run agent-status` with the real tokens. The Cursor and GitHub sources
+     report as before, and neither says "does not have the form that the API promises". Any computer with the tokens will do for this one.
+     **B-039:** `mctl run hello-python name=MICHAŁ` greets with every letter. The installer of step 7 said
+     "OK Already in PATH", and `(Get-Item HKCU:\Environment).GetValueKind('Path')` gives the same before
+     and after it. "String" is no failure: an earlier install or another program changed it.
      **B-015:** in Windows PowerShell 5.1, copy `tools\misc\hello-world` of the checkout to
      `$env:TEMP\bom\misc\hello-world`. There, `$m = Get-Content manifest.json -Raw`, then
      `Set-Content manifest.json $m -Encoding UTF8`. In that window, set
@@ -514,7 +519,7 @@ allows it; the real check on the work machine is a line in O-12.
 The real check is open until O-12. Merged on 2026-12-25 as dd75c4f (#29).
 
 ### B-039 · Tell the truth about failures: `agent-status`, `doctor` and broken requests
-`doing` · M · deps: B-037, B-038
+`done` · M · deps: B-037, B-038
 Cut down on 2026-12-26 with the owner: only what misleads, loses a result or damages something. The rest of
 the old list is dropped, not moved.
 1. `agent-status` says "nothing waiting" for an answer of the wrong shape (HTTP 200 with a string, a number
@@ -536,6 +541,7 @@ the old list is dropped, not moved.
    `NotImplementedError` is never thrown: remove it, also from the documents that list it.
 Done when: each point about code has a test that fails without its repair, the specs say what the code
 does, and the texts are corrected.
+Merged on 2026-12-26 as 259df8b (#39). `DiscoveryError` went too, because nothing throws it any more.
 
 ### B-033 · Repair the faults in the config loader
 `done` · S · deps: B-030
