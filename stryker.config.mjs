@@ -44,5 +44,5 @@ export default {
   reporters: ['clear-text', 'html'],
   // `break` is the lowest of the first three scores, rounded down, minus 5. Raise
   // it when the score rises, and never lower it (docs/ROADMAP.md §7.2).
-  thresholds: { high: 90, low: 75, break: 72 },
+  thresholds: { high: 90, low: 75, break: 99 },
 };
