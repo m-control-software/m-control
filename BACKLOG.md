@@ -521,8 +521,9 @@ Elsewhere:
   - `mctl doctor` wants `dotnet` also for a tool that is an executable and does not need it.
 - Left by B-025: when `install.ps1` adds the PATH entry on a first install, it saves the user's PATH
   with every `%VARIABLE%` expanded. Found by reading the code; try it first.
-- `AGENTS.md`, "Commands": "No other script does it first" means the pnpm scripts. Both installers and
-  the session hook install as well.
+- Left by B-012: `scripts/smoke.mjs` names `tools/conformance.test.ts`, which is in `test/`. In
+  `types.ts`, `optionalConfig` speaks of a "future preflight", which `mctl doctor` already is.
+  `NotImplementedError` is never thrown: remove it, also from the documents that list it.
 Done when: each point about code has a test, and the texts are corrected.
 
 ### B-033 · Repair the faults in the config loader
@@ -697,7 +698,7 @@ Done when: ADR-0010 is Accepted, partly Superseded, or Rejected, with reasons.
 The owner accepted it on 2026-12-25. Merged on 2026-12-25 as 7234546 (#27).
 
 ### B-012 · Slim AGENTS.md and add nested agent guides
-`doing` · M · deps: B-008
+`done` · M · deps: B-008
 Keep the root guide to what every session needs. Move package-specific rules
 into `packages/core/AGENTS.md`, `apps/mctl/AGENTS.md` and, later, one per new
 package. Update `docs/architecture/OVERVIEW.md` with the target state, linking
@@ -727,6 +728,7 @@ And from B-013, where a text says something else than the code. The specs in `op
   run, and `mctl` checks neither the folder name, nor semver, nor the `toolId` of an event.
 Done when: the root `AGENTS.md` is clearly shorter, nothing is lost, and
 `docs.test` passes.
+Merged on 2026-12-26 as 33e773d (#34).
 
 ### B-020 · Align m-control-personal with the new direction
 `todo` · S · deps: B-008
@@ -768,6 +770,8 @@ obra/superpowers: test-first when applying a change, and a two-stage review
 (spec compliance, then quality) for M and L items.
 Allow `pnpm openspec` in `.claude/settings.json`: the generated skills allow only a bare `openspec`,
 so Claude Code asks each time.
+Left by B-012: `change-contract` calls `types.ts` the source of truth and does not name the specs, and
+`add-tool` looks for the rules of each runtime in the root guide. They are in `tools/AGENTS.md` now.
 Done when: the skills reference the OpenSpec steps and one real change has
 gone through propose, apply and archive.
 
