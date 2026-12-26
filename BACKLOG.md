@@ -834,7 +834,7 @@ core runs it within the budget in ROADMAP §7.5, and it publishes the report as 
 The run on Windows is open until O-12. Merged on 2026-12-26 as a884277 (#37), with a score of 77.11%.
 
 ### B-019 · Set the CI budget
-`doing` · S · deps: B-002, B-018
+`done` · S · deps: B-002, B-018
 A pull request takes at most 10 minutes on Ubuntu and on Windows, and a job that takes longer fails.
 Shorten the tests on Windows: `test/install.int.test.ts` alone takes 156 of the 192 seconds of
 `test-integration`, so split it into files that run side by side. `AGENTS.md` says that a new gate gives
@@ -844,6 +844,8 @@ the Windows job always runs, because Windows is the main platform, and there is 
 failures nobody would see. Decide about one again when the Playwright tests come.
 Done when: a job over the budget fails, `test-integration` on Windows is clearly shorter with the same
 tests, ROADMAP §7.5 says what CI does, and the date of the first gate review is set (O-13).
+Merged on 2026-12-26 as 38b0a29 (#38). `test-integration` on Windows takes 146 s on average instead of 186. The CPU of
+the runner limits it now, so more files or workers will not help.
 
 ### B-021 · Close Phase 0 and tag v0.4.0
 `todo` · S · deps: every other Phase 0 item, O-12
@@ -1608,3 +1610,11 @@ Obsidian and does not show or edit notes itself. From the old VISION.
 ### I-19 · Generated commit messages
 `dropped` · S
 From the old VISION. Dropped on 2026-12-25: the coding agents already write them.
+
+### I-20 · A small app for the watch (Wear OS)
+`idea` · M
+What needs me, on the wrist: the number of waiting agents on the watch face or in a tile, and a short
+vibration when something critical comes. The owner has a Galaxy Watch Ultra. Try B-701 first: Android
+shows the notifications of the phone on the watch too, so that may be enough without an app. An app of its
+own is a paired device like any other (B-703, B-704): status only at first, and approving from the wrist
+needs the same fresh confirmation. Not before Phase 7.
