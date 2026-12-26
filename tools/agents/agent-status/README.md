@@ -151,7 +151,8 @@ an error. A provider that breaks or runs out of time is reported as **failed**
 (`"failed": true` in `providers[]`, a warning in the output) and the others
 still return. So is one with a config key below that is not a string, or with a
 token that holds a line break or another character that cannot be sent; nothing is
-sent then. So is one whose answer is not the list that the API promises. Read a failed provider as "unknown", not as "nothing waiting".
+sent then. So is one whose answer is not the list that the API promises. Read a failed
+provider as "unknown", not as "nothing waiting".
 
 The tool itself never writes the two tokens to the output. A reason names the key and
 the type, not the value, and a failed request is described in the tool's own words,

@@ -37,7 +37,8 @@ no registration step: a folder with a `manifest.json` is a tool.
 
 ## Runtimes
 
-- **node**: plain `.js`. No TypeScript, no dependencies.
+- **node**: plain `.js`. No TypeScript, no dependencies. End with `process.exitCode`:
+  `process.exit()` drops the events that `mctl` has not read yet.
 - **python**: `main.py`, standard library only, Python 3.10 or newer.
 - **powershell**: must parse and run under **Windows PowerShell 5.1**, which is what
   `powershell` starts on Windows. No ternaries, no `??`, no cmdlets of PowerShell 7.

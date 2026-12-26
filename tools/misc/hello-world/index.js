@@ -49,12 +49,10 @@ async function readRequest() {
       } catch (err) {
         // Not err.message: it quotes the text around the error, and the request
         // holds the config, tokens included. The position is safe to show.
-        const [position] = / \(line \d+ column \d+\)$/.exec(err.message) ?? [
-          '',
-        ];
+        const at = / \(line \d+ column \d+\)$/.exec(err.message)?.[0] ?? '';
         reject(
           new Error(
-            `Failed to parse ToolRequest from stdin: not valid JSON${position}`
+            `Failed to parse ToolRequest from stdin: not valid JSON${at}`
           )
         );
       }
