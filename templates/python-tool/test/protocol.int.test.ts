@@ -9,7 +9,7 @@ import {
 
 /**
  * Protocol tests for this tool. The repo-wide conformance suite
- * (test/conformance.test.ts) already covers the missing-required-config path
+ * (test/conformance.int.test.ts) already covers the missing-required-config path
  * for every tool; this file covers behaviour specific to this tool.
  *
  * Add a test per input rule and per error code the tool can emit, asserting

@@ -215,7 +215,7 @@ describe('sections named in quotes after the path of a Markdown file', () => {
     let checked = 0;
     for (const file of files) {
       // This file holds the examples above.
-      if (file === 'test/docs.test.ts') continue;
+      if (file === 'test/docs.int.test.ts') continue;
       for (const [doc, name] of references(read(file))) {
         checked++;
         const target = find(doc, file);

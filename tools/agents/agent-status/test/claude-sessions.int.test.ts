@@ -262,7 +262,7 @@ describe('a session file that Claude Code is writing', () => {
   });
 });
 
-// See protocol.test.ts for the timeout: Windows runs start PowerShell.
+// See protocol.int.test.ts for the timeout: Windows runs start PowerShell.
 describe('claude-code with session files', { timeout: 30_000 }, () => {
   it('reports a working session, even when its log is old or missing', () => {
     writeSession(LIVE_PID, {

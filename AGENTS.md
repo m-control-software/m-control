@@ -19,7 +19,7 @@ processes, growing into a control center for one developer's working day
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
-| `test-support/` | Vitest helpers for tool tests, imported as `@m-control/test-support`: an alias, not a package. |
+| `test-support/` | Vitest helpers for tool tests, imported as `@m-control/test-support`: an alias, not a package. Also the guard of the unit tests. |
 | `test/` | Repo-wide tests: conformance of every tool, scripts, docs. |
 | `scripts/` | What the commands below run, the installers, and `launcher/`, which an install puts outside of a version. |
 | `openspec/` | `specs/`: what the system does today. `changes/`: proposals. |
@@ -46,14 +46,14 @@ Always from the repo root (never `pnpm install` inside a package):
 ```bash
 pnpm install
 pnpm verify                 # everything CI checks, in CI order: the definition of green
-pnpm verify --from=test     # resume after fixing a failed step (--only=<step> runs one)
+pnpm verify --from=lint     # resume after fixing a failed step (--only=<step> runs one)
 pnpm build                  # core first, then mctl, which compiles against core/dist
 pnpm typecheck              # workspaces and all tests; needs core built first
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom
 pnpm specs                  # every spec and open change in openspec/ is valid
 pnpm openspec <command>     # where a skill says `openspec`, run this
-pnpm test                   # Vitest
+pnpm test                   # Vitest: test:unit and test:integration run one half
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
 pnpm new:tool --id=… --category=… --runtime=node|python --description="…"
 pnpm new:adr --title="…"
@@ -147,6 +147,7 @@ session without a role simply does what the user asks.
 
 ## Code rules
 
+- How to name a test and where to put it: `docs/ai/CODING-GUIDELINES.md` → "Tests".
 - In `packages/` and `apps/`, throw the error classes of `@m-control/core`, never a
   raw `Error`. Exception: code that may not import `core`: the
   contracts and the `domain` of the hub, and the dashboard (ADR-0015).

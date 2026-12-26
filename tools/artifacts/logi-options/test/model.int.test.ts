@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Runs the compiler tests (test_model.py, stdlib unittest) under `pnpm test`.
- * The Actions Ring tests run on every platform from ring.test.ts.
+ * The Actions Ring tests run on every platform from ring.int.test.ts.
  *
  * They pin the generated Logitech cards to what the Options+ UI actually wrote
  * in the controlled experiments. Catalog-dependent cases skip themselves when

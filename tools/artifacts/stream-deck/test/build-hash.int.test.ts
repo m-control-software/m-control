@@ -11,7 +11,7 @@ import { runtimeAvailable } from '@m-control/test-support';
  * Runs wherever PowerShell exists, not only on Windows: PowerShell 7 randomises
  * string hashing per process, so a plain hashtable really does come out in a
  * different order from run to run there. The hashes of real, rendered builds
- * are covered in check-mode.test.ts.
+ * are covered in check-mode.int.test.ts.
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');

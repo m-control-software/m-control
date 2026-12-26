@@ -62,11 +62,11 @@ required-config check in `main.ps1`.
 
 ## 4. Test
 
-- `<tool>/test/protocol.test.ts` (scaffolded): fill `VALID_CONFIG`, then one test per
+- `<tool>/test/protocol.int.test.ts` (scaffolded): fill `VALID_CONFIG`, then one test per
   input rule and per error code, asserting `code` and `recoverable`. Use
   `runTool` / `expectProtocol` from `@m-control/test-support`.
 - Point every path the tool reads or writes at a temp dir in tests (see
-  `tools/agents/agent-status/test/protocol.test.ts`). Nothing may touch real
+  `tools/agents/agent-status/test/protocol.int.test.ts`). Nothing may touch real
   user state or the network.
 - Tests needing Windows or an installed app use `describe.skipIf`; keep a
   platform-independent test for everything else (CI runs on Ubuntu and Windows,
@@ -74,7 +74,7 @@ required-config check in `main.ps1`.
 - `requiredConfig` non-empty → add `<tool>/test/smoke-config.json` supplying each key
   (`${toolDir}` expands to the tool directory).
 - Missing-config and malformed-request behaviour is already covered for every
-  tool by `test/conformance.test.ts`.
+  tool by `test/conformance.int.test.ts`.
 
 ## 5. Document
 

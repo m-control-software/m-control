@@ -89,7 +89,8 @@ else, so `pnpm verify` locally is the same check. Its steps, in order:
 | `specs` | `openspec validate --all --strict`. No spec at all fails too |
 | `lint-python` | ruff (`ruff.toml`) |
 | `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |
-| `test` | Vitest: `packages/*/test`, `apps/*/test`, `tools/**/test`, `test/` |
+| `test-unit` | Vitest, the `*.test.ts` files: no processes and no ports |
+| `test-integration` | Vitest, the `*.int.test.ts` files: tools, scripts and `git` as real processes. Which test goes where: [CODING-GUIDELINES](docs/ai/CODING-GUIDELINES.md#tests) |
 | `build` | The bundle of `mctl` |
 | `smoke` | The bundle end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python` |
 | `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back |

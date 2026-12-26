@@ -33,14 +33,14 @@ the time, a script every time (`LESSONS-LEARNED.md`, 2026-09-25).
 - **End with verification** — `pnpm verify` or the tool's `check=true` — and
   report the actual result.
 - **Paths** are repo-rooted (`tools/artifacts/stream-deck/docs/…`); a path
-  relative to a tool is written `<tool>/test/…`. `test/docs.test.ts` checks
+  relative to a tool is written `<tool>/test/…`. `test/docs.int.test.ts` checks
   that every quoted repo path exists.
 - **No machine-specific paths or personal data**: refer to the config key that
   holds the path (e.g. `tools.logi-options.packDirs`).
 - Machine-specific or personal skills go in `~/.claude/skills/`, not here.
 
 After adding a skill, add its row to the table in `AGENTS.md`
-(`test/docs.test.ts` fails otherwise).
+(`test/docs.int.test.ts` fails otherwise).
 
 ## The OpenSpec skills
 
@@ -58,7 +58,7 @@ overwrites it. To update them:
    ```
 
 3. Delete `.agents/`, read the diff, and run `pnpm verify`.
-   `test/openspec.test.ts` fails on a link and on a tracked `.agents/`.
+   `test/openspec.int.test.ts` fails on a link and on a tracked `.agents/`.
 
 ## Where each assistant reads from
 
