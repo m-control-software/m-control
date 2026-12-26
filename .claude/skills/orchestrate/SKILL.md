@@ -65,9 +65,11 @@ to run it. Start sessions yourself only when they ask you to.
 
 ## 4. Check what comes back
 
-**A proposal comes first for an M or L item that changes behaviour.** The session
-stops with a draft pull request. Read the proposal and its delta specs, give the owner
-the gist and your advice, and get their yes. Then the same session goes on.
+**A proposal comes first for an M or L item that changes behaviour,** and for an S
+item that adds a tool, breaks a contract or has a contract choice that your prompt
+left open. The session stops with a draft pull request. Read the proposal and its
+delta specs, give the owner the gist and your advice, and get their yes. Then the
+same session goes on.
 
 Never accept a handoff on its word.
 

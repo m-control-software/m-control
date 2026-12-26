@@ -14,6 +14,8 @@ rules are in `AGENTS.md` ("Contracts", "Decisions and docs") and
 `packages/core/src/types.ts` holds the types, and the code follows both. So the
 change starts as an OpenSpec change. Its steps are in
 `.claude/skills/implement-item/SKILL.md` → "2. Specify it, when behaviour changes".
+Code that differs from the spec is a bug, not a contract change: that section says
+what such a fix needs.
 
 ## 1. Classify — then stop for approval
 

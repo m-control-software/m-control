@@ -332,9 +332,9 @@ How the owner's requirements of 2026-12-21 map to backlog items.
   the process light.
 - Flow for a behaviour change: pick the next `todo` item →
   `/openspec-propose b-NNN-<slug>` → review the proposal (a human gate for M and
-  L items) → `/openspec-apply-change` test-first → `pnpm verify` →
-  `/openspec-archive-change`
-  (merges the delta specs into `openspec/specs/`) → mark the item `done`.
+  L items) → `/openspec-apply-change` test-first → `/openspec-archive-change`
+  (merges the delta specs into `openspec/specs/`) → `pnpm verify` → merge → mark
+  the item `done`.
 - B-013 seeds baseline specs for what already exists: Tool Protocol v1,
   manifest, config, discovery, CLI surface. From then on, every change is a
   delta against real behaviour.

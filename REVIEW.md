@@ -12,7 +12,8 @@ review on it. Flag these instead:
   surface that is breaking but has no `manifestVersion`/`configVersion` bump
   and migration note (`AGENTS.md` → "Contracts").
 - A behaviour change without an archived OpenSpec change, a matching spec in
-  `openspec/specs/` and a `CHANGELOG.md` entry.
+  `openspec/specs/` and a `CHANGELOG.md` entry. A fix back to what a spec already says
+  needs only the entry.
 - A tool-specific type or key added to core (config is an open schema).
 - A tool reading a config key its manifest doesn't declare — it is always
   `undefined` at run time.

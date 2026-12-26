@@ -175,7 +175,8 @@ session without a role simply does what the user asks.
 - What to update when you change something:
   - behaviour → its spec in `openspec/specs/`, through an OpenSpec change that is
     archived on the same branch (`implement-item` has the steps), and `CHANGELOG.md`.
-    Refactors, docs, tests and dependency bumps need no such change;
+    Refactors, docs, tests, dependency bumps and fixes back to what the spec says
+    need no OpenSpec change;
   - a contract → the same, and "Contracts" above if a rule there changes;
   - a hard rule → `docs/architecture/constraints.md`, the guide that has it, and a
     check in `test/` or a lint rule if it can be checked;

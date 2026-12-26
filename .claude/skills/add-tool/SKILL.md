@@ -16,8 +16,9 @@ scaffold until the user approves it.**
 
 A new tool is new behaviour, so write the proposal as an OpenSpec change with the
 tool's id as a new capability (`.claude/skills/implement-item/SKILL.md` →
-"2. Specify it, when behaviour changes"). The spec has what a user or a script can observe: input, result, error
-codes, live state. How to install and configure the tool stays in its README.
+"2. Specify it, when behaviour changes"). The spec has what a user or a script can
+observe: input, result, error codes, live state. How to install and configure the
+tool stays in its README.
 
 - **id** (kebab-case, unique — `pnpm new:tool` checks) and **category**
   (existing folder under `tools/` if one fits).

@@ -27,6 +27,8 @@ when" point *before* you read the diff.
 - Is anything missing? Is anything there that the item did not ask for?
 - Behaviour changed? Then the branch has an archived OpenSpec change. Its delta, the
   spec in `openspec/specs/` and the code say the same, and each scenario has a test.
+  A fix back to the spec has none: the HANDOFF names a requirement that `main` already
+  has, and a test fails without the fix.
 - `REVIEW.md` lists what a reviewer must judge here.
 
 ## 3. Test the claims
