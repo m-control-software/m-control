@@ -184,7 +184,14 @@ holds that item back.
      `$env:M_CONTROL_TOOLS_ROOT = "$env:TEMP\bom"`: `mctl list` shows `hello-world` with no "[warn]"
      line, and `mctl run hello-world` says "Hello". Any Windows computer with `mctl` from step 7 will
      do for this one. Close the window and delete the folder.
-  10. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
+  10. **B-020, the employer's Stream Deck pack:** it is in `m-control-personal`, and ADR-0009 no longer allows
+     that. Decided 2026-12-26: it moves to a directory of the employer on this machine. First
+     `mctl run stream-deck check=true --json`. Copy the folder of the pack there, and in
+     `tools.stream-deck.packDirs` of `config.json` replace its path by the new one, at the same
+     position. Run it again: there is no new warning, and `buildHash` and every `pageHashes` entry are the same.
+     Then tell the orchestrator, who removes the folder and its mentions from `m-control-personal`. If
+     something differs, put the old path back.
+  11. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
      `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 
