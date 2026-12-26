@@ -762,7 +762,7 @@ Done when: the skills are listed in `AGENTS.md`, the format check is in
 `verify`, and the prompts are generated.
 
 ### B-015 · Wire OpenSpec into the existing skills and docs
-`todo` · S · deps: B-013
+`doing` · S · deps: B-013
 Rule: a behaviour change requires an OpenSpec change; ADRs record why;
 architecture docs link to specs instead of restating them. Update
 `add-tool`, `change-contract`, `write-adr` and the three role skills. Borrow two habits from
@@ -776,7 +776,7 @@ Done when: the skills reference the OpenSpec steps and one real change has
 gone through propose, apply and archive.
 
 ### B-016 · Set the test pyramid conventions
-`todo` · S · deps: B-007
+`doing` · S · deps: B-007
 Use Vitest projects (`unit`, `integration`), file naming (`*.test.ts`,
 `*.int.test.ts`), an `e2e/` location for Playwright (used from Phase 1), and
 golden-fixture folders. Document the convention in one place.
