@@ -31,7 +31,7 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`, `apps/mctl` and
   - No import cycles, and no import that leads to no file.
   - A new folder under `packages/` or `apps/` needs a rule.
 - **Tools are processes, not modules.** A tool depends only on Tool Protocol v1
-  (`execution-model.md`) — never on core internals, never on another tool.
+  (`openspec/specs/tool-protocol/spec.md`) — never on core internals, never on another tool.
   Crashes stay in the tool's process.
 - **Tools are not workspaces.** Nothing under `tools/` is an npm package or
   has a build step. Node tools are plain `.js`; Python tools are stdlib-only.
@@ -157,7 +157,7 @@ of it runs in `pnpm verify`, which CI runs verbatim.
 | TypeScript | `strict` for `packages/`, `apps/`, and (root `tsconfig.json`) every test file and `test-support/` |
 | ESLint + Prettier | All TS/JS: workspaces, tests, scripts, hooks, tool and template JS. `no-explicit-any` warns; `no-console` is **off** (see §1) |
 | `pnpm boundaries` (dependency-cruiser) | All TS/JS: the import rules of §1; the rules are in `scripts/boundary-rules.mjs`. It cannot see a path put together at run time, `createRequire(…)('x')`, `importScripts()`, a script started as a process, or what Python and PowerShell tools import; review covers those |
-| `pnpm specs` (OpenSpec) | Every spec and open change in `openspec/` is well-formed (`openspec validate --all --strict`), and there is at least one. It does not compare a spec with the code: tests and review do |
+| `pnpm specs` (OpenSpec) | Every spec and open change in `openspec/` is well-formed (`openspec validate --all --strict`), and there is at least one. A test fails on an archived change with an open task. Neither compares a spec with the code: tests and review do |
 | ruff | All Python: py310 target, pyflakes, pycodestyle, bugbear, pyupgrade |
 | PSScriptAnalyzer | All `.ps1`: syntax, commands and types checked against Windows PowerShell 5.1; no `Write-Host` in tools |
 | Discovery + schema | Manifest shape, runtime, kebab-case id, config-key shape, `timeoutMs`, `tags`; `manifest.v1.schema.json` must agree (`test/manifest-schema.test.ts`) |

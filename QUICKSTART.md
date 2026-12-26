@@ -133,7 +133,8 @@ No registration needed: discovery finds it. Then follow `tools/AGENTS.md` →
 | `AGENTS.md` | Working rules for humans and AI agents — read this first |
 | `docs/ai/PROJECT-CONTEXT.md` | Where the project stands, and where to look |
 | `docs/architecture/constraints.md` | Hard rules (the constitution) |
-| `docs/architecture/execution-model.md` | Tool Protocol v1 spec |
+| `openspec/specs/` | What the contracts say: protocol, manifest, config, CLI |
+| `docs/architecture/execution-model.md` | How a run works inside, and why |
 | `docs/ai/CODING-GUIDELINES.md` | Patterns and naming conventions |
 | `docs/adr/` | Architecture Decision Records |
 | `CONTRIBUTING.md` | Branching strategy, CI, commit conventions, releases |

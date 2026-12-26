@@ -340,7 +340,7 @@ order matters: `core` is built before `mctl`, which imports from `core/dist`.
 | `AGENTS.md` | The working rules. `packages/core`, `apps/mctl` and `tools` have one of their own |
 | `openspec/specs/` | What the contracts say, checked against the code |
 | `packages/core/src/types.ts` | The types of all contracts |
-| `docs/architecture/execution-model.md` | Tool Protocol v1 spec in prose |
+| `docs/architecture/execution-model.md` | How a run works inside, with examples of the messages |
 | `docs/adr/0003-ndjson-protocol.md` | Why NDJSON over alternatives |
 | `docs/adr/0002-monorepo-workspaces.md` | Why pnpm workspaces, why not Nx |
 | `docs/architecture/constraints.md` | Hard rules — read before making architectural decisions |
