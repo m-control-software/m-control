@@ -52,4 +52,4 @@ The new ADR names what it supersedes under "Related Decisions".
 - A contract or rule changed → `AGENTS.md` and the architecture docs (see the
   change-contract skill).
 - The decision changed something users see → `CHANGELOG.md` `[Unreleased]`.
-- `test/adr.test.ts` checks numbering and headers; run `pnpm test`.
+- `test/adr.int.test.ts` checks numbering and headers; run `pnpm test`.

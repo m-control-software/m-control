@@ -74,6 +74,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   anything, when `pnpm` is missing or does not switch to the version pinned in
   `package.json`. They never install pnpm.
 
+- **`pnpm verify` runs the tests as two steps**, `test-unit` and `test-integration`,
+  in place of `test`. `--from=test` and `--only=test` are gone. `pnpm test` still runs
+  everything; `pnpm test:unit` and `pnpm test:integration` run one half. A test that
+  starts a process or opens a port is now named `*.int.test.ts`, also in the tools that
+  `pnpm new:tool` makes, and a unit test that does either fails.
+
 - **`yarn lint` runs on ESLint 10** with `eslint.config.mjs`; ESLint 8 is past end
   of life. The seven rules it newly recommends are on. Where the default options of
   an older rule differ, the config keeps the old ones.

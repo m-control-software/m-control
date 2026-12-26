@@ -72,7 +72,7 @@ reviewer checks), `LESSONS-LEARNED.md` (why things changed), `CHANGELOG.md`,
 1. **One source of truth per topic.** Link to it; don't restate it. Restated
    rules are what went stale here before (`LESSONS-LEARNED.md`, 2026-09-25).
 2. **If it can be checked, check it** instead of writing it down: a test in
-   `test/`, a lint rule, or a script. `test/docs.test.ts` already fails on
+   `test/`, a lint rule, or a script. `test/docs.int.test.ts` already fails on
    broken links, quoted paths and sections that don't exist, and unindexed skills.
 3. **Docs match the code.** A doc that describes something the code doesn't do
    goes to `archive/`, or gets fixed in the same change.

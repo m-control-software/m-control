@@ -125,16 +125,40 @@ try {
 
 ## Tests
 
+This section is the one place for the test convention; other docs link here.
+
+### Which test goes where
+
+| Kind | File name | What it may do | Run it with |
+|------|-----------|----------------|-------------|
+| Unit | `*.test.ts` | Everything but the next row. Temporary files are fine. | `pnpm test:unit` |
+| Integration | `*.int.test.ts` | Start a process (`git` too) or open a port. | `pnpm test:integration` |
+| E2E, from Phase 1 | `*.spec.ts` | Drive a browser with Playwright. | not set up yet |
+
+- `unit` and `integration` are projects in `vitest.config.ts`. `pnpm test` runs
+  both, and `pnpm verify` runs each as a step of its own.
+- Unit and integration tests are in `packages/<pkg>/test/`, `apps/<app>/test/` or
+  `tools/<category>/<id>/test/`, and repo-wide checks in `test/`. E2E tests go into
+  `apps/<app>/e2e/`.
+- In a unit test, starting a process or opening a port throws an error
+  (`test-support/unit-guard.ts`). Rename the file then; do not work around it.
+  The guard sees only what runs: a test that skips itself on your system can
+  still fail on the other one.
+- `test/test-projects.int.test.ts` fails for a test file that no project runs.
+- **Golden fixtures**, which are recorded input with its expected output, go into
+  `test/fixtures/golden/` of the package or tool. Remove personal data and secrets
+  from a recording first. Fixtures from before this rule stay where they are.
+
+### How to write one
+
 - Vitest. `describe`/`it`, Arrange–Act–Assert, one behaviour per test.
-- Location: `packages/<pkg>/test/*.test.ts`, `apps/<app>/test/*.test.ts`,
-  `tools/<category>/<id>/test/*.test.ts`, repo-wide checks in `test/`.
 - Tests import `@m-control/core` and `@m-control/test-support`; both resolve
   to sources, so no build is needed first.
 - Tool tests spawn the tool with `runTool` and assert with `expectProtocol`.
   Use temp directories and fixtures; never touch real user state or the
   network. Skip, don't fail, when the platform or an installed app is missing.
 - A rule worth writing down is usually worth a test: prefer adding a case to
-  `test/conformance.test.ts` or `test/docs.test.ts` over adding prose.
+  `test/conformance.int.test.ts` or `test/docs.int.test.ts` over adding prose.
 
 ---
 

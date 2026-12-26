@@ -88,7 +88,7 @@ describe.each(['node', 'python'])('new:tool --runtime=%s', (runtime) => {
       }
     }
     expect(
-      fs.existsSync(path.join(toolDir(), 'test', 'protocol.test.ts'))
+      fs.existsSync(path.join(toolDir(), 'test', 'protocol.int.test.ts'))
     ).toBe(true);
 
     const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf-8');

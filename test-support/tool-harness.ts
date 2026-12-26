@@ -1,5 +1,5 @@
 /**
- * Shared helpers for tool tests (tools/<category>/<id>/test/*.test.ts).
+ * Shared helpers for tool tests (tools/<category>/<id>/test/*.int.test.ts).
  *
  * Tools are spawned as real processes, with the same interpreter mctl would
  * use (resolveSpawnCommand), so a test exercises the tool the way a user runs

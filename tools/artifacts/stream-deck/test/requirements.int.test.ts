@@ -10,7 +10,7 @@ import { runtimeAvailable } from '@m-control/test-support';
  *
  * A plugin that is not installed leaves a dead key, and nothing else says so.
  * The functions only read a folder and PATH, so all of this runs on any machine
- * with PowerShell. That the whole tool reports it is in check-mode.test.ts.
+ * with PowerShell. That the whole tool reports it is in check-mode.int.test.ts.
  */
 
 const TOOL_DIR = path.resolve(__dirname, '..');

@@ -105,7 +105,7 @@ lib/               store (SQLite, agent control) · catalog (Logitech catalogs) 
 docs/              spec-format (authoring) · internals (how Options+ stores it, evidence) · portability · maintenance · actions-ring (feasibility study)
 examples/          reference specs - never auto-applied
 research/          developer scripts for re-deriving the model (run directly, not via mctl)
-test/              test_model.py (compiler vs UI-written evidence) · test_ring.py (Ring, any OS) · protocol.test.ts (vitest) · fixtures/
+test/              test_model.py (compiler vs UI-written evidence) · test_ring.py (Ring, any OS) · protocol.int.test.ts (vitest) · fixtures/
 ```
 
 ## Tests
@@ -116,4 +116,4 @@ python -m unittest discover -s tools/artifacts/logi-options/test -p "test_*.py" 
 ```
 
 Tests use fixture stores only. Catalog-dependent tests skip when Options+ is not installed;
-the Ring tests (`test_ring.py`, via `ring.test.ts`) run on every OS.
+the Ring tests (`test_ring.py`, via `ring.int.test.ts`) run on every OS.
