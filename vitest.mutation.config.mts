@@ -1,10 +1,11 @@
 import * as os from 'os';
+import * as path from 'path';
 import { defineConfig } from 'vitest/config';
-import base, { UNIT_SETUP_FILES } from './vitest.config';
+import base from './vitest.config.mts';
 
 /**
  * The tests that StrykerJS runs against each mutant. The projects of
- * vitest.config.ts do not work here: Stryker would start the integration tests too.
+ * vitest.config.mts do not work here: Stryker would start the integration tests too.
  */
 
 // Tests and mutants of config.ts write a config file into the home folder. The real
@@ -24,6 +25,9 @@ export default defineConfig({
     include: ['config', 'discovery', 'tools-roots', 'repo-manifests'].map(
       (name) => `packages/core/test/${name}.test.ts`
     ),
-    setupFiles: UNIT_SETUP_FILES,
+    // The same guard as in the unit project.
+    setupFiles: [
+      path.resolve(import.meta.dirname, 'test-support/unit-guard.ts'),
+    ],
   },
 });

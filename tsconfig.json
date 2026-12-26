@@ -8,7 +8,9 @@
     "declaration": false,
     "declarationMap": false,
     "sourceMap": false,
-    // Keep in sync with resolve.alias in vitest.config.ts.
+    // Vite wants the extension in an import between two config files.
+    "allowImportingTsExtensions": true,
+    // Keep in sync with resolve.alias in vitest.config.mts.
     "paths": {
       "@m-control/core": ["./packages/core/src/index.ts"],
       "@m-control/test-support": ["./test-support/index.ts"]
@@ -21,7 +23,7 @@
     "templates/**/test/**/*.ts",
     "test/**/*.ts",
     "test-support/**/*.ts",
-    "vitest*.config.ts"
+    "vitest*.config.mts"
   ],
   "exclude": ["**/node_modules", "**/dist"]
 }

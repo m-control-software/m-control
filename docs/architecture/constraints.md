@@ -169,7 +169,7 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundle end to end, in a throwaway HOME |
 | `test/tool-dependencies.int.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
-| `test/install.int.test.ts`, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |
+| `test/install.int.test.ts` and the `install-*.int.test.ts` next to it, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |
 | Review (`REVIEW.md`) | Everything else in this document |
 
 ## Changing this document

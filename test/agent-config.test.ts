@@ -129,7 +129,12 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
     expect(jobs['ci-windows']).toContain('runs-on: windows-latest');
   });
 
-  // Two jobs instead of a matrix, so only the Windows one can be path-filtered.
+  // The CI budget (docs/ROADMAP.md §7.5). GitHub's own limit is six hours.
+  it.each(['ci', 'ci-windows'])('stops %s after 10 minutes', (job) => {
+    expect(jobs[job]).toMatch(/^ {4}timeout-minutes: 10$/m);
+  });
+
+  // Two jobs instead of a matrix, so that one can be filtered if it ever has to be.
   // The price is two copies of the steps; this keeps them the same.
   it('runs the same steps on both', () => {
     expect(steps(jobs.ci)).toContain('run: node scripts/verify.mjs');

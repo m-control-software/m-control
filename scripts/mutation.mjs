@@ -6,7 +6,7 @@
 // one. The folder is new for each run, so that no run sees what another one left.
 //
 // Only Stryker gets this home: pnpm needs the real one for its own files.
-// vitest.mutation.config.ts refuses to run without M_CONTROL_MUTATION_HOME.
+// vitest.mutation.config.mts refuses to run without M_CONTROL_MUTATION_HOME.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';

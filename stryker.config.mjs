@@ -13,7 +13,7 @@ export default {
   // By name: with pnpm, Stryker does not find it by itself.
   plugins: ['@stryker-mutator/vitest-runner'],
   vitest: {
-    configFile: 'vitest.mutation.config.ts',
+    configFile: 'vitest.mutation.config.mts',
     // Stryker's default is threads. In a thread, os.homedir() ignores the HOME
     // that a test sets: the test of initConfig then writes to the home folder of
     // the process, and fails in every later run, whatever the mutant is.
@@ -35,7 +35,7 @@ export default {
     '!/tools',
     '!/package.json',
     '!/tsconfig*.json',
-    '!/vitest*.config.ts',
+    '!/vitest*.config.mts',
     'dist',
     '.m-control',
     '.env*',

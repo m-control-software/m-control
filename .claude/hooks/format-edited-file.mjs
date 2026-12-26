@@ -12,7 +12,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, sep } from 'node:path';
 
-const FORMATTED = new Set(['.ts', '.js', '.mjs']);
+const FORMATTED = new Set(['.ts', '.mts', '.js', '.mjs']);
 
 function readStdin() {
   try {

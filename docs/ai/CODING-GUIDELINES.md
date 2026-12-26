@@ -135,7 +135,7 @@ This section is the one place for the test convention; other docs link here.
 | Integration | `*.int.test.ts` | Start a process (`git` too) or open a port. | `pnpm test:integration` |
 | E2E, from Phase 1 | `*.spec.ts` | Drive a browser with Playwright. | not set up yet |
 
-- `unit` and `integration` are projects in `vitest.config.ts`. `pnpm test` runs
+- `unit` and `integration` are projects in `vitest.config.mts`. `pnpm test` runs
   both, and `pnpm verify` runs each as a step of its own.
 - Unit and integration tests are in `packages/<pkg>/test/`, `apps/<app>/test/` or
   `tools/<category>/<id>/test/`, and repo-wide checks in `test/`. E2E tests go into

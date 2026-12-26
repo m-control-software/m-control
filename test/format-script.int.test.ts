@@ -43,6 +43,7 @@ describe('pnpm format', () => {
     const files = git(
       'ls-files',
       '*.ts',
+      '*.mts',
       '*.js',
       '*.mjs',
       'package.json',

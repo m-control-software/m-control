@@ -66,7 +66,8 @@ node apps/mctl/dist/bundle/index.js <init|list|run|doctor>   # the mctl of this 
 
 `pnpm verify` must pass before you push. CI runs `scripts/verify.mjs`, so add
 a new check there, never only to a workflow. The one exception is `pnpm mutation`,
-for a pull request that changes core. What each step checks: `CONTRIBUTING.md` →
+for a pull request that changes core. The commit message of a new check gives its cost
+in seconds and the failure it prevents. What each step checks: `CONTRIBUTING.md` →
 "CI pipeline".
 
 **pnpm** is pinned in `package.json` and nowhere else; pnpm 10 and newer switch to

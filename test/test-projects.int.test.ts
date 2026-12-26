@@ -6,13 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Vitest, createVitest } from 'vitest/node';
 
 /**
- * The two projects in vitest.config.ts. A test file that no project includes never
+ * The two projects in vitest.config.mts. A test file that no project includes never
  * runs, and nothing says so. A file in both runs twice. The convention itself is in
  * docs/ai/CODING-GUIDELINES.md -> "Tests".
  */
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const CONFIG = path.join(REPO_ROOT, 'vitest.config.ts');
+const CONFIG = path.join(REPO_ROOT, 'vitest.config.mts');
 
 const posix = (file: string) => file.replace(/\\/g, '/');
 

@@ -39,7 +39,7 @@ export default defineConfig([
   },
 
   {
-    files: ['**/*.ts'],
+    files: ['**/*.{ts,mts}'],
     extends: [tseslint.configs.recommended],
     rules: {
       'no-unused-vars': 'off',

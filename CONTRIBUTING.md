@@ -77,7 +77,11 @@ Reads PR diff from stdin, calls Claude, emits review as result event.
 
 GitHub Actions runs on every push and pull request targeting `main`. The
 workflow `.github/workflows/ci.yml` runs `scripts/verify.mjs` and nothing
-else, so `pnpm verify` locally is the same check. Its steps, in order:
+else, so `pnpm verify` locally is the same check. One job runs all steps on Ubuntu,
+another one on Windows. A job that takes longer than 10 minutes is stopped, and GitHub
+shows it as cancelled: that is the CI budget
+([ROADMAP §7.5](docs/ROADMAP.md#75-moderation-the-ci-budget)).
+The steps, in order:
 
 | Step | What it checks |
 |------|----------------|

@@ -263,9 +263,9 @@ describe('project skills', () => {
 });
 
 describe('module aliases', () => {
-  it('vitest.config.ts and tsconfig.json map the same aliases', () => {
+  it('vitest.config.mts and tsconfig.json map the same aliases', () => {
     const vitest = fs.readFileSync(
-      path.join(REPO_ROOT, 'vitest.config.ts'),
+      path.join(REPO_ROOT, 'vitest.config.mts'),
       'utf-8'
     );
     const tsconfig = fs.readFileSync(

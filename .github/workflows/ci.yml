@@ -10,6 +10,8 @@ jobs:
   ci:
     name: pnpm verify
     runs-on: ubuntu-latest
+    # The CI budget (docs/ROADMAP.md §7.5). Make the job faster before you raise it.
+    timeout-minutes: 10
 
     steps:
       - name: Checkout
@@ -41,16 +43,22 @@ jobs:
 
       # Every check lives in scripts/verify.mjs so CI and `pnpm verify` cannot
       # drift apart. Add a check there, not here.
+      # On Windows, the drive of runner.temp is faster than the one of the default
+      # temp folder: the integration tests take a tenth less time there.
       - name: Verify
         run: node scripts/verify.mjs
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
 
   # The Windows-only tool tests (stream-deck, chrome-bridge, logi-options) skip
-  # on Ubuntu; this job is where they run. A job of its own rather than a matrix
-  # entry, so it can be filtered separately. Its steps must equal the ones above:
-  # test/agent-config.test.ts compares them.
+  # on Ubuntu; this job is where they run. It always runs, like the one above. A job of
+  # its own rather than a matrix entry, so that it can be filtered if it ever has to be.
+  # Its steps must equal the ones above: test/agent-config.test.ts compares them.
   ci-windows:
     name: pnpm verify (Windows)
     runs-on: windows-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout
@@ -78,3 +86,6 @@ jobs:
 
       - name: Verify
         run: node scripts/verify.mjs
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
