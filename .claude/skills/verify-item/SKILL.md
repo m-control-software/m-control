@@ -11,6 +11,11 @@ implementer's handoff is a list of claims to test, not evidence.
 **Change nothing** on the branch: no fixes, no commits. Work in a separate
 worktree or a clean checkout.
 
+**M and L items get two stages, in this order:** first the spec, does the branch do
+what the item and its OpenSpec change say, no less and no more; then the quality, is
+it done well. Do both, also when the first one finds something, and give one VERDICT
+with the findings of the first stage on top. An S item gets one pass.
+
 ## 1. Know what was asked
 
 `pnpm backlog show <id>`. Write down what you would expect to see for each "Done
@@ -20,6 +25,8 @@ when" point *before* you read the diff.
 
 - `git diff origin/main...origin/<branch>`, all of it.
 - Is anything missing? Is anything there that the item did not ask for?
+- Behaviour changed? Then the branch has an archived OpenSpec change. Its delta, the
+  spec in `openspec/specs/` and the code say the same, and each scenario has a test.
 - `REVIEW.md` lists what a reviewer must judge here.
 
 ## 3. Test the claims

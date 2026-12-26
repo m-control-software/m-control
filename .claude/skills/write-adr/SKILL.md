@@ -11,6 +11,12 @@ Yes when the decision is hard to reverse, changes the manifest / protocol /
 config / CLI surface, or trades something off that someone will later ask
 "why?" about. No for naming, minor refactors, config tweaks, bug fixes.
 
+An ADR says **why**. **What** the system does goes into `openspec/specs/`, through an
+OpenSpec change (`.claude/skills/implement-item/SKILL.md` →
+"2. Specify it, when behaviour changes"); the ADR links to the spec and does not
+repeat it. A choice that matters only inside one change goes into the `design.md` of
+that change.
+
 First read the ADRs it relates to (`docs/adr/`), especially Proposed ones:
 the decision may belong in an existing ADR's Open Questions or as its
 acceptance, not in a new file.
@@ -49,7 +55,8 @@ The new ADR names what it supersedes under "Related Decisions".
 
 ## 5. Follow-through, same change
 
-- A contract or rule changed → `AGENTS.md` and the architecture docs (see the
-  change-contract skill).
+- The decision changes behaviour → an OpenSpec change, now or in the item that
+  implements it. For a contract, follow the `change-contract` skill.
+- A hard rule changed → `docs/architecture/constraints.md` and the guide that has it.
 - The decision changed something users see → `CHANGELOG.md` `[Unreleased]`.
 - `test/adr.test.ts` checks numbering and headers; run `pnpm test`.

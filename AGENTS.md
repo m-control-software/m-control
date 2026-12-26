@@ -124,7 +124,7 @@ approval gates, and call scripts for the rest.
 | Skill | Use it to | Script it drives |
 |-------|-----------|------------------|
 | `add-tool` | Design, build, test and document a new tool. | `pnpm new:tool` |
-| `change-contract` | Change the manifest, protocol, config, discovery or CLI. | — |
+| `change-contract` | Change the manifest, protocol, config, discovery or CLI. | `pnpm openspec` |
 | `write-adr` | Record a decision, or change an ADR's status. | `pnpm new:adr` |
 | `release` | Cut and tag a version. | `pnpm release` |
 | `author-deck-profile` | Write or change Stream Deck specs and apply them. | `mctl run stream-deck` |
@@ -172,9 +172,10 @@ session without a role simply does what the user asks.
   with the client), ADR-0010 (why the manifest has no `kind`, `visibility` or
   `requires`), ADR-0015 (hub, dashboard and CLI), ADR-0016 (installation).
 - What to update when you change something:
-  - a contract → its spec in `openspec/specs/`,
-    `docs/architecture/execution-model.md`, `CHANGELOG.md`, and "Contracts" above if
-    a rule there changes;
+  - behaviour → its spec in `openspec/specs/`, through an OpenSpec change that is
+    archived on the same branch (`implement-item` has the steps), and `CHANGELOG.md`.
+    Refactors, docs, tests and dependency bumps need no such change;
+  - a contract → the same, and "Contracts" above if a rule there changes;
   - a hard rule → `docs/architecture/constraints.md`, the guide that has it, and a
     check in `test/` or a lint rule if it can be checked;
   - something only a reviewer can judge → `REVIEW.md`;

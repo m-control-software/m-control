@@ -10,9 +10,16 @@ including tools in other roots this repo never sees — depends on it. The
 rules are in `AGENTS.md` ("Contracts", "Decisions and docs") and
 `docs/architecture/constraints.md` §2.
 
+**Order of truth:** the spec in `openspec/specs/` says what the system does,
+`packages/core/src/types.ts` holds the types, and the code follows both. So the
+change starts as an OpenSpec change. Its steps are in
+`.claude/skills/implement-item/SKILL.md` → "2. Specify it, when behaviour changes".
+
 ## 1. Classify — then stop for approval
 
-Answer these and present them to the user **before editing anything**:
+Answer these in the proposal, and present them to the user **before you edit
+anything else**. What the prompt of a backlog item already decides is approved. A
+breaking change always stops here.
 
 - **What changes, exactly?** Field/event/key/command, old → new behaviour.
 - **Additive or breaking?** Additive = an optional field, a new event type
@@ -32,31 +39,33 @@ Answer these and present them to the user **before editing anything**:
 
 ## 2. Change, in this order
 
-1. `packages/core/src/types.ts` — the source of truth. Doc comments say what
-   the field means and its default.
-2. Validation — `validateManifest` in `packages/core/src/discovery.ts`, or
+1. A failing test for each scenario of the delta spec, next to the change
+   (`packages/core/test/`), including the error path.
+2. `packages/core/src/types.ts`. Doc comments say what the field means and its
+   default.
+3. Validation — `validateManifest` in `packages/core/src/discovery.ts`, or
    `packages/core/src/config.ts`. Errors are `ManifestError` / `ConfigError`
    with the file path and the fix in the message.
-3. Manifest changes: `packages/core/schemas/manifest.v1.schema.json` and the
+4. Manifest changes: `packages/core/schemas/manifest.v1.schema.json` and the
    parity cases in `test/manifest-schema.test.ts` (add a valid and an invalid
    case for the new rule — the test fails if schema and core disagree).
-4. Behaviour — runner, discovery, config merge, or `apps/mctl/src/commands/*`.
+5. Behaviour — runner, discovery, config merge, or `apps/mctl/src/commands/*`.
    Export anything new through `packages/core/src/index.ts`.
-5. Tests next to the change (`packages/core/test/`), including the error path.
 6. Templates (`templates/*`) and `test-support/` if tools must now do
    something differently; then every tool in `tools/`.
 7. `mctl doctor`, if the change adds something a user can misconfigure.
 
 ## 3. Documentation — all of it, in the same change
 
-- `AGENTS.md` → "Contracts" (and "Adding a tool" if tool authors are affected)
-- `docs/architecture/execution-model.md` for anything in the protocol or run flow
+- the spec: archiving the OpenSpec change updates it. Don't restate it elsewhere.
+- `AGENTS.md` → "Contracts" if a rule there changes, and `tools/AGENTS.md` if tool
+  authors are affected
+- `docs/architecture/execution-model.md` if a reason, a diagram or an example there
+  changes
 - `docs/architecture/constraints.md` if a hard rule changes
 - `CHANGELOG.md` `[Unreleased]`: under Added/Changed, and for a breaking
   change a **Migration** note saying exactly what users do
 - `QUICKSTART.md` if first-run steps change
-
-Other docs link to these; don't restate the rule elsewhere.
 
 ## 4. Verify and report
 
