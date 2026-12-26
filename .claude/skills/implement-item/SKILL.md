@@ -33,6 +33,8 @@ orchestrator.
 ## 3. Prove it
 
 - `pnpm verify` must pass. Quote its last line.
+- If the item adds or updates packages, quote the result of `pnpm audit` in the
+  HANDOFF.
 - Go through "Done when" point by point and note the evidence for each.
 - Say plainly what you could not check here, such as Windows, a device or a
   real agent. An honest gap is useful; a hidden one is not.

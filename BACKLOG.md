@@ -642,7 +642,7 @@ tools; `install` and `rollback` work on Windows; the B-003 `compare` is clean.
 The compare is open until O-12. Merged on 2026-12-25 as 7cda340 (#31), with ADR-0016.
 
 ### B-040 · Get rid of the vulnerable `tar` that OpenSpec brings
-`doing` · S · deps: B-013
+`done` · S · deps: B-013
 Since B-013, `pnpm audit` reports 22 vulnerabilities (21 high), all in `tar` 7.5.24, which comes with
 `@fission-ai/openspec` → `skills`. Before that there were none. It is a development package, and OpenSpec
 installs its skills from a folder that it writes itself, so nothing here unpacks a foreign archive. But the
@@ -652,6 +652,7 @@ In the same round, the `implement-item` skill asks for the result of `pnpm audit
 item adds or updates packages.
 Done when: `pnpm audit` finds nothing, `pnpm openspec init` and `update` still work, and the test allows this
 one override and no other.
+Merged on 2026-12-25 as da21e11 (#33).
 
 #### Direction and docs
 

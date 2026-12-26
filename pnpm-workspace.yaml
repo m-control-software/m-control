@@ -42,3 +42,9 @@ minimumReleaseAgeExclude:
   - 'hookified@3.3.1'
   - 'minimatch@11.0.22'
   - 'qified@0.13.4'
+
+# `tar` 7 has known vulnerabilities, fixed only in 8. OpenSpec brings it through
+# `skills`, whose 1.11.0 is the first that asks for `tar` 8 by itself. This can go
+# when OpenSpec brings that one or a newer one; 2.4.2 still has 1.10.1.
+overrides:
+  'skills>tar': '^8.0.2'
