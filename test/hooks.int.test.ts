@@ -54,6 +54,17 @@ describe('format-edited-file', () => {
     expect(fs.readFileSync(file, 'utf-8')).toBe('var b = [1, 2];\n');
   });
 
+  it('reads a payload that starts with a BOM', () => {
+    const file = path.join(dir, 'c.ts');
+    fs.writeFileSync(file, 'const  a={b:1}\n');
+    const r = hook(
+      'format-edited-file.mjs',
+      `\uFEFF${JSON.stringify({ file_path: file })}`
+    );
+    expect(r.status, r.stderr).toBe(0);
+    expect(fs.readFileSync(file, 'utf-8')).toBe('const a = { b: 1 };\n');
+  });
+
   it.each([
     ['a non-code file', 'notes.md', '#  keep   as is\n'],
     [
@@ -70,11 +81,20 @@ describe('format-edited-file', () => {
       JSON.stringify({ tool_input: { file_path: file } })
     );
     expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
     expect(fs.readFileSync(file, 'utf-8')).toBe(content);
   });
 
   it('exits 0 on input it does not understand, or a file it cannot parse', () => {
-    expect(hook('format-edited-file.mjs', 'not json').status).toBe(0);
+    // V8 quotes its input in a parse error: the marker must not come back.
+    for (const payload of ['MARKER not json', 'null', '7', '"MARKER"']) {
+      const unread = hook('format-edited-file.mjs', payload);
+      expect(unread.status, unread.stderr).toBe(0);
+      expect(unread.stderr, payload).toBe(
+        'format hook: could not read the payload, so no file was formatted\n'
+      );
+      expect(unread.stdout).toBe('');
+    }
     const file = path.join(dir, 'broken.ts');
     fs.writeFileSync(file, 'const = ;\n');
     const r = hook(

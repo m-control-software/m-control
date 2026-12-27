@@ -16,10 +16,16 @@ const FORMATTED = new Set(['.ts', '.mts', '.js', '.mjs']);
 
 function readStdin() {
   try {
-    return JSON.parse(readFileSync(0, 'utf-8'));
+    // Cursor on Windows can put a BOM in front, and JSON.parse refuses one.
+    const payload = JSON.parse(readFileSync(0, 'utf-8').replace(/^\uFEFF/, ''));
+    if (typeof payload === 'object' && payload !== null) return payload;
   } catch {
-    return {};
+    // Not the message of the error: it quotes the payload.
   }
+  process.stderr.write(
+    'format hook: could not read the payload, so no file was formatted\n'
+  );
+  return {};
 }
 
 const payload = readStdin();
