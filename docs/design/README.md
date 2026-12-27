@@ -175,6 +175,18 @@ All three do everything. Mouse-over, keyboard focus and pressed each have
 | N | Jump to the longest wait. Works on the board only. |
 | ? | List the keys |
 
+### Moving a tile
+
+Added on 2026-12-27 at the owner's request (B-103). The mockup does not have it.
+
+- **A long press lifts a tile** (350 ms in the spike), before the finger moves. The spot it would
+  go to is highlighted, and letting go drops it. A drop outside the board puts it back.
+- **A tap still opens the session.** A tap never moves a tile, and a drag never opens one.
+- **Mouse:** press and move. **Keyboard:** Space lifts and drops, arrows choose the spot, Esc puts
+  it back.
+- What happens to the other tiles, *swap* or *insert*, is open:
+  [ADR-0017](../adr/0017-angular-for-the-dashboard-with-a-drag-of-our-own.md#open-questions).
+
 ## Settings
 
 Laid out as in an IDE: [sections on the left, one page on the right](images/strip-settings-alerts.png).
@@ -248,7 +260,7 @@ should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
 | B-105 | A settings page with sections, the logo and the version label. |
 | B-209 | A failure raises an alert. The limits come from settings. What "Got it" and "Remind me" silence, and for how long, is defined above. |
 | B-210 | Sound and quiet hours have a place in the settings. |
-| B-212 | "Attention first" is the lane's job. Tiles keep their spot. |
+| B-212 | "Attention first" is the lane's job. Tiles keep their spot until you [move them](#moving-a-tile). |
 
 ## Rejected directions
 
