@@ -56,7 +56,10 @@ holds that item back.
 - [x] **O-4** · Market research in separate agents. Done 2026-12-22: four reports,
   merged in B-029.
 - [x] **O-5** · Decide D-02 and D-03. Done 2026-12-22: Node 24 LTS and pnpm.
-- [ ] **O-6** · Look at the approved mockup on the real Xeneon, before B-102 starts. Any
+- [ ] **O-6** · Connect the Xeneon and look at the approved design on it, before B-108 starts. Moved
+  on 2026-12-27 from B-102: the owner connects the screen when there is something to run on it, and
+  sizes, brightness and motion are tokens, so what is wrong gets corrected in one place. If the
+  dashboard already runs by then, judge that instead of the mockup. For the mockup, any
   Windows computer will do: open `docs/design/mockup.html` in a browser, F for full screen,
   H to hide the bar. Check that a finger hits the smallest buttons, that the smallest text is
   readable from the chair, that a full strip in the evening is not too bright, that the slow
@@ -216,8 +219,9 @@ holds that item back.
   number, and the key works. The employer's pack has moved with the same hashes, and `m-control-personal` no
   longer has it. The copies of the config are deleted. One check failed: the format hook of B-007 did nothing and
   said nothing, because PowerShell put a BOM in the pipe. B-041 repaired it, and it passes there now.
-  Two checks wait for a chance and hold up nothing: the GitHub source of `agent-status` with a real
-  `githubToken`, and the format hook in a real session, on a computer where Claude Code runs the hooks of a project.
+  The GitHub source of `agent-status` stays without a token, so it is not checked with a real one: the owner decided
+  that on 2026-12-27. One check waits for a chance and holds up nothing: the format hook in a real session, on a
+  computer where Claude Code runs the hooks of a project.
 - [ ] **O-13** · **Not before 2027-04-01.** The first gate review (ROADMAP §7.5). Ask the orchestrator for it:
   it lists every step of CI with its time and what it caught since 2026-12-26, and you decide what goes.
   Set the date of the next one here, three months later.
@@ -877,11 +881,11 @@ the Xeneon itself, so connect it before the review. Starts in parallel with
 Phase 0.
 Done when: the owner approves one direction; it is recorded with images
 under `docs/design/`.
-The owner approved "Place" on 2026-12-24, without having seen it on the Xeneon: that is O-6.
+The owner approved "Place" on 2026-12-24, without having seen it on the Xeneon: that is O-6, before B-108.
 Merged on 2026-12-24 as 90c60de (#19).
 
 ### B-102 · Design tokens, themes and status semantics
-`todo` · M · deps: B-101, O-6
+`todo` · M · deps: B-101
 Colour, type, spacing, radius, elevation, motion and density tokens as CSS
 variables; light and dark themes; status shown by colour **plus** icon
 **plus** motion (colour-blind safe); reduced-motion support. The source is
@@ -891,7 +895,8 @@ variables; light and dark themes; status shown by colour **plus** icon
 ship need their licence text next to them (`docs/design/OFL.txt`).
 Done when: the tokens are the only source of these values (a lint or check
 forbids raw colours in components), and an automatic check passes for every theme and font:
-contrast, and no word cut off. The mockup fails the second in most fonts.
+contrast, and no word cut off. The mockup fails the second in most fonts. The sizes for the strip
+are not tried on the Xeneon until O-6, so changing one must take a single edit.
 
 ### B-103 · Spike and decide the frontend stack (ADR)
 `todo` · M · deps: B-029, B-101; decides D-05
@@ -963,7 +968,7 @@ Done when: the PR smoke set stays within budget; `ui:shot` works locally and
 in CI.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`todo` · S · deps: B-105
+`todo` · S · deps: B-105, O-6
 A full-screen window on the Xeneon, which Windows treats as an ordinary touch
 monitor, so iCUE is not required. Settle one question first: does tapping a
 browser kiosk take focus from the window you are typing in? If it does, use a
