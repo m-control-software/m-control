@@ -20,16 +20,14 @@ const AGENTS = '^packages/agents/';
 const NPM = '(^|/)node_modules/';
 
 const TEST_SUPPORT = '^test-support/';
-// SPIKE B-103: e2e/ and the config files of build and lint are development code.
-const DEV = '(?:(?:test|e2e)/|[^/]+\\.config\\.m?[jt]s$)';
-const TESTS = `^((packages|apps|templates)/[^/]+|tools/[^/]+/[^/]+)/${DEV}`;
+const TESTS = '^((packages|apps|templates)/[^/]+|tools/[^/]+/[^/]+)/test/';
 
 /**
  * Apps other than the three below: a client of the hub with a build of its own,
  * such as a Stream Deck plugin. Name its folder here, and the rule `client`
  * applies to it.
  */
-const CLIENTS = ['dashboard-react'];
+const CLIENTS = [];
 
 /** The folders that have a rule. Any other one fails the check. */
 export const KNOWN_FOLDERS = [
@@ -64,11 +62,8 @@ function mayImport(name, folder, { paths = [], builtins = false }, why) {
         to: outside(paths, builtins),
       },
       {
-        from: { path: `${folder}${DEV}` },
-        to: outside(
-          [...paths, TEST_SUPPORT, NPM, '^eslint\\.config\\.mjs$'],
-          true
-        ),
+        from: { path: `${folder}test/` },
+        to: outside([...paths, TEST_SUPPORT, NPM], true),
       },
     ],
   };
@@ -258,7 +253,7 @@ function undeclaredPackage(workspaces, root) {
       });
     }
     if (tests.length > 0) {
-      rules.push({ from: { path: `${folder}${DEV}` }, to: byName(tests) });
+      rules.push({ from: { path: `${folder}test/` }, to: byName(tests) });
     }
   }
   const missing = otherWorkspaces(undefined, rootNames);

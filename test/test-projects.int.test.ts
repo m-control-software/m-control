@@ -58,8 +58,6 @@ describe('Vitest projects', () => {
       .filter((file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file))
       // They run in the tool that is made from the template.
       .filter((file) => !file.startsWith('templates/'))
-      // SPIKE B-103: `ng test` runs these.
-      .filter((file) => !file.startsWith('apps/dashboard/test/'))
       // Playwright runs these.
       .filter((file) => !/^apps\/[^/]+\/e2e\/.*\.spec\.ts$/.test(file))
       .filter((file) => fs.existsSync(path.join(REPO_ROOT, file)));
