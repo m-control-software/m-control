@@ -28,7 +28,7 @@ The rules are there in `spike/CRITERIA.md`, and the full table is in the descrip
 | Majors in three years | 5. From v22 on, one a year | 1 |
 | Their build and test tools | Come with it, and are updated with it | Ours to update: Vite had 3 majors, its React plugin 2, Testing Library 2 |
 | Code of the slice on the previous major | Builds unchanged (21) | Builds unchanged (18) |
-| Runtime packages below 1.0 | None | 7 of 11, all of the drag library, with one npm maintainer |
+| Runtime packages below 1.0 | None | 6 of 11, all of the drag library, with one npm maintainer. `scheduler`, a part of React, is at 0.28 |
 | Installed to build and test | 262 packages | 74 |
 | Asks of the repo | TypeScript 6.0.x, and a test run of its own (`ng test`) | Nothing |
 | Own code for the drag | 223 lines | About 165 lines, and the library |
@@ -47,10 +47,11 @@ code. The CDK drag-drop is not used.**
 2. **The lead is small.** React has fewer majors and far fewer packages, and asks nothing of the
    repo. Who weighs that more than one source with dates should take React, and nothing in the
    spike speaks against it.
-3. **Why not the CDK drag-drop**, which D-05 counted in favour of Angular. On its own, it failed 17
-   of the 53 tests there were then. It lifts a tile only when the finger moves, drops it when a second finger leaves
-   the screen or the system cancels the touch, and has no keyboard. What was left for it to do was
-   to move the tile.
+3. **Why not the CDK drag-drop**, which D-05 counted in favour of Angular. On its own, it failed
+   17 of the 53 tests there were then. Ten of them have one cause that is quick to fix: the click
+   after a mouse drag opens the session. The others need more: it lifts a tile only when the finger
+   moves, follows a second finger, drops the tile when the system cancels the touch, goes on when
+   the session has ended, and has no keyboard.
 4. **The drag works on pointer events** and knows only spots, not sessions. `spot-drag.ts` in
    `a1c8035` is the start for B-212 and B-403, and `drag.spec.ts` its test.
 
@@ -81,8 +82,8 @@ code. The CDK drag-drop is not used.**
 ### Option A: React 19 with Vite and `@dnd-kit/react`
 
 **Pros:** one major in three years; 74 packages; tests run in the Vitest of the repo; no limit on
-TypeScript. The library had only two gaps: the keyboard moved past the edge of the board, and the drag went on
-after its session had ended.
+TypeScript. The library had only two gaps: the keyboard moved past the edge of the board, and the
+drag went on after its session had ended.
 
 **Cons:** the library is at 0.5, and [0.4](https://github.com/clauderic/dnd-kit/blob/main/packages/react/CHANGELOG.md)
 broke its API in April 2026. Its stable predecessor, `@dnd-kit/core`, has had no release since
