@@ -2,8 +2,8 @@
 
 The hard rules of m-control. Each one is followed by the current code; if the
 code and this document disagree, one of them is a bug — fix it or amend the
-rule in an ADR. `AGENTS.md`, and the one in `packages/core`, `apps/mctl` and
-`tools`, carry the condensed version for day-to-day work.
+rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
+`packages/tokens`, `apps/mctl` and `tools`, carry the condensed version for day-to-day work.
 
 ---
 

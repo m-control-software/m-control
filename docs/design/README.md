@@ -10,7 +10,12 @@ The approved direction for the m-control dashboard (B-101), and the reasons for 
   needs no network. Tiles and settings work by touch, mouse and keyboard.
 - **Images:** [images/](images/), every screen, dark above light.
 - **Not product code.** The mockup is plain HTML, CSS and JavaScript with invented
-  data. B-102 turns its CSS variables into tokens, B-103 chooses the stack.
+  data. B-103 chooses the stack.
+- **The living values are in `packages/tokens`** since B-102: colours, sizes, fonts,
+  motion, and the words and icon of each status. The mockup stays the picture that was
+  approved, so where the two differ, the package is right. [What B-102
+  changed](#what-b-102-changed) lists it. To see today's look, run
+  `pnpm look --page=<file.html>`.
 
 ## What the design must do
 
@@ -50,13 +55,17 @@ Solid means known. Hatched means not known. Colour always comes with an icon and
 | `working` | Working | Plain tile, coloured icon that turns |
 | `starting` | Starting | Plain tile, dashed icon |
 | `idle` | Idle | Plain tile, muted text |
-| `stale` | No reading | Hatched, dashed edge, "Was working when last read" |
+| `stale` | No reading | Hatched, dashed edge, "Last seen working" |
 | `unknown` | Status unknown | Hatched, dashed edge, "It cannot say if it waits" |
 | `ended` | Ended | Outline only |
 
 - **Inferred** statuses say so: "Probably working", "Inferred from the log".
 - **Age of the reading** is on every large tile: "read 2 s ago". Compact tiles
   (more than 8 sessions) drop it, and "No reading" still shows how long ago it was.
+- **An hour or more** is "1 h 05", from ten hours on "12 h", and from two days on "3 d". The
+  age of a reading has one unit: "read 2 h ago".
+- **A tile says "Claude"** for Claude Code, as it says "Copilot" for GitHub Copilot. The
+  settings have the full names.
 - **Two open requests** in one session: "2 requests are open".
 - The strongest colour means "needs you" and nothing else, in every theme. In Signal that
   colour is the brand orange, so the logo there has one colour.
@@ -64,8 +73,9 @@ Solid means known. Hatched means not known. Colour always comes with an icon and
 ## The wait bar and the three modes
 
 Every wait has a bar, on its tile and in the lane. It runs from 0 to the takeover
-limit, with a mark at the alert limit. All bars share one scale, so you can compare
-waits without reading.
+limit, with a mark at the alert limit: a gap with a line on each side, so it shows on the
+filled part and on the empty one. All bars share one scale, so you can compare waits
+without reading.
 
 | Mode | Starts when | What changes | How it ends |
 |------|-------------|--------------|-------------|
@@ -162,10 +172,25 @@ mouse and Enter alike:
   above them.** Approve works only after the end of the request has been on the screen, and
   a line above the buttons says so. Deny does not need the end.
 
+## Names that do not fit
+
+**What m-control says itself is never cut off**, in any font. `pnpm look` checks it. Names
+from your work may be: the project, the title, the branch, a file. Project and branch lose
+their middle, because both ends say something.
+
+- **With a mouse or the keyboard, a tooltip shows the whole name**, on mouse-over and on
+  focus, and only when the name is really cut. The code measures that at this moment,
+  because the font, the size and the window change it. A name that a script has shortened
+  in the middle has to say so itself: `scrollWidth` does not see it.
+- **On touch there is no tooltip.** The details and the chat of a session show the project,
+  the title and the branch in full, on more lines if they need them. In the mockup both cut
+  the project and the title, and the branch is missing.
+
 ## Touch, mouse and keyboard
 
 All three do everything. Mouse-over, keyboard focus and pressed each have
-[their own look](images/strip-touch-mouse-keyboard.png).
+[their own look](images/strip-touch-mouse-keyboard.png). The focus ring has a light line on
+both sides on light themes, and a dark one on dark themes, so it shows on every colour.
 
 | Key | Does |
 |-----|------|
@@ -198,13 +223,15 @@ Sofia Sans, Inter Tight, Atkinson Hyperlegible, Iosevka and the system font
 ([five of them](images/fonts.png)).
 
 A theme is only a list of colours, and a font is a name plus a width factor. Neither
-can change the layout. Every theme and font has to pass an automatic check (contrast,
-nothing cut off), or one of them will break without anyone noticing.
+can change the layout. Every theme and font has to pass an automatic check, or one of
+them will break without anyone noticing: contrast in `packages/tokens/src/contrast.ts`, and
+nothing cut off in `pnpm look`.
 
 ## Sizes
 
 The Xeneon Edge is about 355 × 100 mm, so 1 mm is 1 % of the strip's height. Everything
-on the strip is sized that way, so Windows scaling changes nothing you see.
+on the strip is sized that way, so Windows scaling changes nothing you see. The table is what
+was approved. A change goes into `packages/tokens/src/sizes.ts` and nowhere else.
 
 | | Minimum | At 100 % | At 125 % | At 150 % |
 |---|---------|----------|----------|----------|
@@ -229,23 +256,39 @@ should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
 - **On a real Xeneon:** the 10 mm and 3.5 mm minimums, the brightness of a full strip in
   the evening, and whether the slow pulse helps or annoys. The mockup assumes about
   70 cm between eyes and strip.
-- **The real Segoe UI font.** The checks ran on Linux.
-- **Some fonts cut off words**, although none may. "Needs permission · Terminal" in the lane
-  is cut in Sofia Sans, Atkinson and Iosevka. On the narrower tiles of
-  [12 sessions](images/strip-every-status.png), "Was working when last read" is cut in every
-  font except Barlow. There are more. The mockup is left as it is. This is work for B-102,
-  whose automatic check has to catch them.
 - **The settings page and the red alert** were added after the approval, at the owner's
   request.
 - **Where settings are stored.** The design needs two places: one shared by all screens,
   one per screen. B-104 or B-105 decides.
 
+## What B-102 changed
+
+The mockup and the images here still show the old values.
+
+| What | Was | Is | Why |
+|------|-----|----|-----|
+| Muted text on light themes | Panel `#3a4a52`, Pine `#3a504c`, Plum `#4e3d5d`, Harbour `#33466a` | `#314048`, `#374d49`, `#493858`, `#2f4165` | 3.89 to 4.32 on a free place, now at least 4.5 |
+| Red in Harbour, dark | `#cf2740` | `#ce2640` | A button on it had 4.46 under the mouse |
+| Empty part of a wait bar in the lane, in Signal, light | `#6a665e` | `#4f4b44` | 1.98 against the filled part, now 3.0 |
+| Focus ring | A gap in the colour of the grout inside | A light or dark line on both sides | 1.4 to 2.8 on the grout of light themes and High contrast, now at least 6 |
+| Mark on the wait bar | One gap | A gap between two lines | 1.5 to 2.5 on the empty part, now at least 3 |
+| Width factor | Sofia Sans 0.98, Atkinson 0.89, Iosevka 0.92 | 0.965, 0.88, 0.88 | "Needs permission · Terminal" was cut off |
+| "Nothing needs you" and the other large headings of the lane | The same size in every font | They follow the width factor | Cut off in four fonts |
+| Text | "Claude Code · Terminal", "Was working when last read", "Had finished when last read", "128 min" | "Claude · Terminal", "Last seen working", "Last seen done", "2 h 08" | Did not fit next to the time, or not in the lane |
+
+Letters are equally tall in all fonts through `size-adjust` in the font files' CSS. The
+mockup used `font-size-adjust`, which Chrome 159 applies twice at some sizes, so a word
+could fit at one scale and be cut at the next.
+
+The strip has no layout for 9 to 12 large tiles. The picture of
+[every status](images/strip-every-status.png) has 12, only to show them together, and the
+texts are not made to fit there.
+
 ## What this changes for other items
 
 | Item | Consequence |
 |------|-------------|
-| B-102 | Touch targets in mm on the strip, because 44 CSS px is too small there at every scale. Six themes, six fonts, and a check over all of them, which has to find the words that are cut off today. |
-| B-105 | A settings page with sections, the logo and the version label. |
+| B-105 | A settings page with sections, the logo and the version label. Tooltips for names that are cut. |
 | B-209 | A failure raises an alert. The limits come from settings. What "Got it" and "Remind me" silence, and for how long, is defined above. |
 | B-210 | Sound and quiet hours have a place in the settings. |
 | B-212 | "Attention first" is the lane's job. Tiles keep their spot. |

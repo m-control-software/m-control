@@ -939,7 +939,8 @@ and in a test; the API schema is generated from contracts.
 ### B-105 · Dashboard shell with layout modes
 `todo` · M · deps: B-102, B-103, B-104
 Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
-mobile reserved), navigation, theme switch (system, light, dark), a
+mobile reserved), navigation, theme switch (system, light, dark), tooltips for names that are
+cut (`docs/design/README.md`, "Names that do not fit"), a
 kitchen-sink route showing every component in every state, and a PWA
 manifest. The logo and the version label, with `-dev` for a development build. The logo files
 come from the owner's brand kit, which is not in the repo: ask for them before starting.
@@ -1154,7 +1155,8 @@ disturb ends with one summary; an open wait is repeated once, not in a stream.
 `todo` · M · deps: B-203
 A timeline of messages and tool calls, files touched, branch and diff stat.
 Links to open the terminal window, the IDE, the Remote Control URL or the
-cloud page. Transcripts are read on demand, never stored by the hub.
+cloud page. Transcripts are read on demand, never stored by the hub. The project, the title
+and the branch are there in full, because tiles cut them and touch has no tooltip.
 Done when: opening any observed session shows what it is doing in at most two
 taps.
 
@@ -1262,7 +1264,8 @@ attachments (file picker, drag and drop, pasted screenshots, links);
 stop/interrupt; inline approvals; model and mode picker; resume. Composer
 history and drafts. Build the request sheet by `docs/design/README.md`, "When Approve and Deny
 work": a double tap must never answer a request that nobody has read. The design shows two open
-requests; add a layout for three and more.
+requests; add a layout for three and more. The chat shows the project, the title and the branch
+in full, as the details do (B-211).
 Done when: the B-303 scenario works fully by touch on the Xeneon and by
 keyboard on the desktop; each of those rules has a test, by touch, mouse and keyboard.
 

@@ -126,6 +126,7 @@ This section keeps the detail.
 | `packages/core` | Tool runtime: discovery, config, runner, events. Unchanged contracts. | yes |
 | `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | B-104 |
 | `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | B-109 with the Claude observer; B-201 adds the session model |
+| `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | B-104 |
 | `apps/dashboard` | The web UI. | B-105 |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
@@ -154,10 +155,11 @@ built-ins.
 | `packages/contracts` | `zod` only, no Node built-ins: it also runs in the browser |
 | `packages/core` | node built-ins only (as today) |
 | `packages/agents` | `contracts`, `core`, Node built-ins (also `node:sqlite`); no agent SDKs, no native addons |
+| `packages/tokens` | nothing, no Node built-ins either: it also runs in the browser |
 | `apps/hub` | `core`, `contracts`, `agents`. Only its adapters and entry point may also use Node built-ins and third-party packages, agent SDKs among them; `domain` and `app` may not. `domain` imports nothing outside `domain` and `contracts`. Of the hub, `app` imports only `domain`, never an adapter: the adapters use the use cases, not the other way round |
-| `apps/dashboard` | `contracts` and its UI packages, never `hub`, `agents` or `core` |
+| `apps/dashboard` | `contracts`, `tokens` and its UI packages, never `hub`, `agents` or `core` |
 | `apps/mctl` | `core`, `contracts`, `agents`, Node built-ins; never `hub`, which it starts as a process |
-| `apps/<client>` | `contracts` and what its platform needs, never `hub`, `agents` or `core` |
+| `apps/<client>` | `contracts`, `tokens` and what its platform needs, never `hub`, `agents` or `core` |
 | `tools/**`, agent hook scripts | nothing from the monorepo (process boundary, as today) |
 
 ### Key models (sketch; the specs own the final shape)

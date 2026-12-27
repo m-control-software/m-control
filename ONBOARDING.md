@@ -337,7 +337,7 @@ order matters: `core` is built before `mctl`, which imports from `core/dist`.
 
 | File | Why you'd open it |
 |------|------------------|
-| `AGENTS.md` | The working rules. `packages/core`, `apps/mctl` and `tools` have one of their own |
+| `AGENTS.md` | The working rules. `packages/core`, `packages/tokens`, `apps/mctl` and `tools` have one of their own |
 | `openspec/specs/` | What the contracts say, checked against the code |
 | `packages/core/src/types.ts` | The types of all contracts |
 | `docs/architecture/execution-model.md` | How a run works inside, with examples of the messages |

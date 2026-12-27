@@ -21,7 +21,7 @@ export const LABELS = {
   motion: 'Motion',
   motions: { full: 'Full', reduced: 'Reduced' },
   size: 'Size',
-  sizes: { fit: 'Whole screen', large: 'Large, scroll sideways' },
+  sizes: { fit: 'Whole screen', large: 'Large' },
   layouts: {
     strip: 'Strip',
     desktop: 'Desktop 16:9',
@@ -34,10 +34,11 @@ export const LABELS = {
 const CSS = `
 body { background: var(--c-grout); color: var(--c-ink); }
 .controls {
-  position: sticky; top: 0; z-index: 10; background: var(--c-panel);
+  background: var(--c-panel);
   padding: var(--sp-3); display: flex; flex-wrap: wrap; gap: var(--sp-3);
   border-bottom: var(--line-hair) solid var(--c-edge);
 }
+@media (min-width: 900px) { .controls { position: sticky; top: 0; z-index: 10; } }
 .controls label { display: grid; gap: var(--sp-1); flex: 1 1 130px; }
 .controls select {
   font: inherit; color: var(--c-ink); background: var(--c-field);
