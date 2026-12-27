@@ -211,6 +211,11 @@ holds that item back.
      differs, put the old path back.
   11. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
      `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
+  **Results, 2026-12-27:** steps 1 to 5 pass, and so do `Get-StartApps` in step 6 and the parts of step 7
+  about the install, what runs, another branch, Chrome and rollback. Still open: the real install and the
+  Snipping Tool key in step 6 (they need the Stream Deck at hand; the new version gives the same `buildHash`,
+  so it can do them), the config compare in step 7, and steps 8 to 11. **B-007** needs a computer where
+  Claude Code runs the hooks of a project. On this one, run the format hook by hand on a badly formatted file.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 - [ ] **O-13** · **Not before 2027-04-01.** The first gate review (ROADMAP §7.5). Ask the orchestrator for it:
   it lists every step of CI with its time and what it caught since 2026-12-26, and you decide what goes.
