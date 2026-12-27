@@ -1,0 +1,138 @@
+/* What the approved design does not have yet: how a drag looks. The same for both stacks. */
+.board {
+  position: relative;
+}
+.stage,
+.stage * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ui .tile[data-open] {
+  touch-action: none;
+}
+.tile.join {
+  --w: calc(100% - var(--u) * 0.75);
+}
+/* `translate` and not `transform`: the pressed look of a tile uses that one. */
+.tile {
+  translate: calc(var(--dx, 0) * (var(--w, 100%) + var(--sp-1)))
+    calc(var(--dy, 0) * (100% + var(--sp-1)));
+}
+.is-dragging .tile:not(.lifted) {
+  transition: translate 0.18s ease-out;
+}
+.lifted.lifted {
+  scale: 0.94;
+  z-index: 9 !important;
+  transform-origin: center;
+  box-shadow:
+    0 0 0 calc(var(--u) * 0.8) var(--c-focus),
+    0 calc(var(--u) * 2) calc(var(--u) * 5) #000a !important;
+  opacity: 0.94;
+  animation: none;
+  cursor: grabbing !important;
+}
+.lifted::before,
+.is-dragging .tile::before {
+  opacity: 0 !important;
+}
+/* The copy that a library leaves in the old spot. */
+.tile[aria-hidden='true'] {
+  visibility: hidden;
+}
+/* One per spot, over the tiles. It shows where the tile came from and where it would go. */
+.cell {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cell.from {
+  background: var(--c-spot);
+}
+.cell.to {
+  z-index: 3;
+  outline: calc(var(--u) * 1.2) dashed var(--c-focus);
+  outline-offset: calc(var(--u) * -1.2);
+  background: color-mix(in srgb, var(--c-focus) 22%, transparent);
+}
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.opened {
+  position: absolute;
+  right: var(--sp-2);
+  bottom: var(--sp-2);
+  z-index: 8;
+  background: var(--c-plate);
+  color: var(--c-on-plate);
+  font-size: var(--fs-text);
+  padding: var(--sp-1) var(--sp-3);
+  pointer-events: none;
+}
+.opened:empty {
+  display: none;
+}
+
+/* ── the page for a phone: only the board ── */
+.phone .stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.phone .strip {
+  --u: min(1cqh, calc(100cqw / 250));
+  padding: var(--sp-1) max(var(--sp-1), env(safe-area-inset-right)) var(--sp-1)
+    max(var(--sp-1), env(safe-area-inset-left));
+  height: auto;
+  min-height: 0;
+}
+.phone .bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px max(8px, env(safe-area-inset-right)) 6px
+    max(8px, env(safe-area-inset-left));
+  background: var(--c-grout);
+  font: 500 15px/1 var(--font);
+}
+.phone .bar button {
+  font: inherit;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--c-tile);
+  color: var(--c-ink);
+  touch-action: manipulation;
+}
+.phone .bar button[aria-pressed='true'] {
+  background: var(--c-plate);
+  color: var(--c-on-plate);
+}
+.phone .bar .again {
+  margin-left: auto;
+}
+.phone .say {
+  font: 500 14px/1.3 var(--font);
+  color: var(--c-mute);
+  background: var(--c-grout);
+  padding: 4px max(10px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  min-height: 28px;
+}
+.phone .opened {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .phone .strip {
+    --u: min(0.55cqh, calc(100cqw/122));
+  }
+  .phone .g8 {
+    grid-template: repeat(4, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  }
+}

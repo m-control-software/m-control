@@ -1,0 +1,17 @@
+{
+  "name": "@m-control/contracts",
+  "version": "0.3.0",
+  "private": true,
+  "description": "SPIKE B-103: what both dashboards share. A stand-in for the package of B-104.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./css/*": "./css/*"
+  },
+  "scripts": {
+    "lint": "eslint src test",
+    "format": "prettier --write \"{src,test}/**/*.ts\"",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "license": "MIT"
+}
