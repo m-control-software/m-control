@@ -20,59 +20,68 @@ import {
 } from '@m-control/contracts';
 import { Board } from './board';
 import { Lane } from './lane';
+import { WidgetHost } from './widget-host';
 
 export const HUB = new InjectionToken<DemoHub>('hub');
 export const OPTIONS = new InjectionToken<DemoOptions>('options');
 
 @Component({
   selector: 'mc-app',
-  imports: [Board, Lane],
+  imports: [Board, Lane, WidgetHost],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.phone]': 'options.phone',
     '[attr.data-motion]': "options.still ? 'off' : 'on'",
   },
   template: `
-    <div class="stage" [attr.data-m]="options.theme">
-      @if (options.phone) {
-        <div class="bar">
-          @for (m of modes; track m.mode) {
-            <button
-              [attr.aria-pressed]="mode() === m.mode"
-              (click)="mode.set(m.mode)"
-            >
-              {{ m.label }}
-            </button>
-          }
-          <button class="again" (click)="again()">Od nowa</button>
-        </div>
-      }
-      <div class="ui strip">
-        @if (!options.alone) {
-          <aside mcLane [sessions]="sessions()" (opened)="open($event)"></aside>
+    @if (options.widget; as w) {
+      <mc-widget-host [kind]="w.kind" [settings]="w.settings"></mc-widget-host>
+    } @else {
+      <div class="stage" [attr.data-m]="options.theme">
+        @if (options.phone) {
+          <div class="bar">
+            @for (m of modes; track m.mode) {
+              <button
+                [attr.aria-pressed]="mode() === m.mode"
+                (click)="mode.set(m.mode)"
+              >
+                {{ m.label }}
+              </button>
+            }
+            <button class="again" (click)="again()">Od nowa</button>
+          </div>
         }
-        <div
-          mcBoard
-          class="board"
-          [spots]="spots()"
-          [sessions]="byId()"
-          [columns]="columns"
-          [mode]="mode()"
-          (dropped)="move($event.from, $event.to)"
-          (opened)="open($event)"
-        ></div>
-        <div class="opened">{{ opened() }}</div>
-      </div>
-      @if (options.phone) {
-        <div class="say">
-          {{
-            opened()
-              ? 'Otwarto: ' + opened()
-              : 'Przytrzymaj kafelek, żeby go przenieść. Dotknij, żeby otworzyć.'
-          }}
+        <div class="ui strip">
+          @if (!options.alone) {
+            <aside
+              mcLane
+              [sessions]="sessions()"
+              (opened)="open($event)"
+            ></aside>
+          }
+          <div
+            mcBoard
+            class="board"
+            [spots]="spots()"
+            [sessions]="byId()"
+            [columns]="columns"
+            [mode]="mode()"
+            (dropped)="move($event.from, $event.to)"
+            (opened)="open($event)"
+          ></div>
+          <div class="opened">{{ opened() }}</div>
         </div>
-      }
-    </div>
+        @if (options.phone) {
+          <div class="say">
+            {{
+              opened()
+                ? 'Otwarto: ' + opened()
+                : 'Przytrzymaj kafelek, żeby go przenieść. Dotknij, żeby otworzyć.'
+            }}
+          </div>
+        }
+      </div>
+    }
   `,
 })
 export class App {

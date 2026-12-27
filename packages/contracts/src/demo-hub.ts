@@ -79,12 +79,18 @@ export interface DemoOptions {
   phone: boolean;
   /** The board without the lane, as in the mockup's picture of every status. */
   alone: boolean;
+  /** Shows one widget and nothing else. */
+  widget: { kind: string; settings: Record<string, unknown> } | null;
 }
 
 export function demoOptions(search: string, phone: boolean): DemoOptions {
   const q = new URLSearchParams(search);
   const size = Number(q.get('size'));
+  const kind = q.get('widget');
   return {
+    widget: kind
+      ? { kind, settings: JSON.parse(q.get('settings') ?? '{}') }
+      : null,
     size: size === 12 || size === 20 ? size : 8,
     theme: q.get('theme') === 'light' ? 'light' : 'dark',
     mode: q.get('mode') === 'insert' ? 'insert' : 'swap',

@@ -1,6 +1,4 @@
-import '@m-control/contracts/css/barlow.css';
-import '@m-control/contracts/css/strip.css';
-import '@m-control/contracts/css/drag.css';
+import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { DemoHub, demoOptions, exposeHub } from '@m-control/contracts';
 import { App } from './app';

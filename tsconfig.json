@@ -13,6 +13,7 @@
     // Keep in sync with resolve.alias in vitest.config.mts.
     "paths": {
       "@m-control/core": ["./packages/core/src/index.ts"],
+      "@m-control/contracts": ["./packages/contracts/src/index.ts"],
       "@m-control/test-support": ["./test-support/index.ts"]
     }
   },
@@ -25,5 +26,6 @@
     "test-support/**/*.ts",
     "vitest*.config.mts"
   ],
-  "exclude": ["**/node_modules", "**/dist"]
+  // SPIKE B-103: the two dashboards check their own tests: DOM types, JSX.
+  "exclude": ["apps/dashboard*", "packages/contracts", "**/node_modules", "**/dist"]
 }

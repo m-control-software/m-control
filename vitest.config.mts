@@ -21,6 +21,10 @@ export default defineConfig({
     // a stale dist/. Keep in sync with `paths` in tsconfig.json.
     alias: {
       '@m-control/core': path.resolve(ROOT, 'packages/core/src/index.ts'),
+      '@m-control/contracts': path.resolve(
+        ROOT,
+        'packages/contracts/src/index.ts'
+      ),
       '@m-control/test-support': path.resolve(ROOT, 'test-support/index.ts'),
     },
   },
@@ -35,9 +39,15 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          include: testsNamed('.test.ts'),
+          // SPIKE B-103: .tsx for the React tests.
+          include: [...testsNamed('.test.ts'), 'apps/*/test/**/*.test.tsx'],
           // Replaces the defaults, so they are repeated.
-          exclude: [...configDefaults.exclude, `**/*${INTEGRATION}`],
+          exclude: [
+            ...configDefaults.exclude,
+            `**/*${INTEGRATION}`,
+            // SPIKE B-103: `ng test` runs these. They need Angular's compiler.
+            'apps/dashboard/test/**',
+          ],
           // Also in vitest.mutation.config.mts.
           setupFiles: [path.resolve(ROOT, 'test-support/unit-guard.ts')],
         },

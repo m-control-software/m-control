@@ -38,9 +38,16 @@ for (const { percent, width, height } of SCALES) {
         );
         await page.waitForTimeout(200);
         const got = PNG.sync.read(await page.screenshot());
-        const differ = pixelmatch(wanted.data, got.data, null, width, height, {
-          threshold: 0.1,
-        });
+        const differ = pixelmatch(
+          wanted.data,
+          got.data,
+          undefined,
+          width,
+          height,
+          {
+            threshold: 0.1,
+          }
+        );
         test.info().annotations.push({
           type: 'pixels',
           description: String(differ),

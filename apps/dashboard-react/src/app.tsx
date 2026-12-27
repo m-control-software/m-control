@@ -11,6 +11,7 @@ import {
 } from '@m-control/contracts';
 import { Board } from './board';
 import { Lane } from './lane';
+import { WidgetHost } from './widget-host';
 
 const MODES: { mode: DropMode; label: string }[] = [
   { mode: 'swap', label: 'Zamiana miejsc' },
@@ -36,6 +37,8 @@ export function App({ hub, options }: { hub: DemoHub; options: DemoOptions }) {
   );
   const open = useCallback((s: Session) => setOpened(s.title), []);
   const { phone, alone, theme, still, size } = options;
+
+  if (options.widget) return <WidgetHost {...options.widget} />;
 
   return (
     <div

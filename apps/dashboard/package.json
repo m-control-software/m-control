@@ -26,6 +26,7 @@
     "@angular/cli": "22.3.2",
     "@angular/compiler": "22.3.4",
     "@angular/compiler-cli": "22.3.4",
+    "angular-eslint": "^22.3.0",
     "@playwright/test": "1.63.0",
     "@types/pngjs": "^6.0.5",
     "jsdom": "^31.2.0",
