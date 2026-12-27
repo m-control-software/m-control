@@ -9,7 +9,8 @@
 **m-control** is a CLI orchestrator for developer automation. You run `mctl run <tool-id>` and the orchestrator discovers, spawns, and streams output from a tool process.
 
 Current state: personal toolset for Michał's workflow, with real tools for AI
-agent status, Stream Deck profiles, and MX Master 4 profiles.
+agent status, Stream Deck profiles, MX Master 4 profiles, YouTube downloads and
+browser actions.
 
 The condensed, always-current rules are in `AGENTS.md`; this document explains
 the codebase in more depth.
@@ -79,12 +80,14 @@ m-control/
 │   └── mctl/                  # CLI binary (@m-control/mctl)
 │       └── src/
 │           ├── index.ts       # Router — parses argv, delegates to commands
-│           ├── paths.ts       # Repo-checkout detection, tools-root resolution
+│           ├── installation.ts # Which copy runs: a checkout or an installed version
+│           ├── paths.ts       # Tools-root resolution
 │           └── commands/
 │               ├── init.ts    # mctl init
 │               ├── list.ts    # mctl list
 │               ├── run.ts     # mctl run <id>
-│               └── doctor.ts  # mctl doctor
+│               ├── doctor.ts  # mctl doctor
+│               └── version.ts # mctl --version
 │
 ├── packages/
 │   └── core/                  # Runtime engine (@m-control/core)
@@ -104,9 +107,11 @@ m-control/
 │   │   ├── hello-world/       # Node reference implementation of Protocol v1
 │   │   └── hello-python/      # Python reference implementation
 │   ├── agents/agent-status/   # AI coding-agent session dashboard (node)
+│   ├── media/yt-download/     # YouTube video and mp3 downloads (node)
 │   └── artifacts/
 │       ├── stream-deck/       # Stream Deck profiles from specs (powershell)
-│       └── logi-options/      # MX Master 4 profiles from specs (python)
+│       ├── logi-options/      # MX Master 4 profiles from specs (python)
+│       └── chrome-bridge/     # Browser actions through mctl (node)
 │
 ├── docs/
 │   ├── adr/                   # Architecture Decision Records
@@ -213,7 +218,7 @@ type ToolEvent =
   | { type: 'error';   ts: string; toolId: string; payload: { message: string; code?: string; recoverable: boolean } }
 ```
 
-Every tool SHOULD emit: `started` → (optional `log` events) → `result` or `error`.
+Every tool sends `started`, then any `log` events, then exactly one `result` or `error`.
 
 ---
 

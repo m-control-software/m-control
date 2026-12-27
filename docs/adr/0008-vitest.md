@@ -23,6 +23,9 @@ Scope by layer:
 - `apps/mctl` — covered by the CI smoke test (`list` + `run hello-world`); command unit tests optional
 - `tools/` — no framework requirement; each tool is a black box exercised via `mctl run`
 
+*(2026-12-27: `mctl` and the tools have Vitest tests too now. The rules are in
+[CODING-GUIDELINES](../ai/CODING-GUIDELINES.md), "Tests".)*
+
 ## Consequences
 
 ### Positive
