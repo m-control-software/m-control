@@ -1,0 +1,23 @@
+{
+  "name": "@m-control/tokens",
+  "version": "0.3.0",
+  "description": "m-control design tokens: colours, type, sizes, motion, fonts and what each session status looks like",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tokens.css": "./dist/tokens.css"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ../../scripts/tokens-css.mjs",
+    "lint": "eslint src test",
+    "format": "prettier --write \"{src,test}/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "openspec": "node ../../scripts/openspec.mjs"
+  },
+  "license": "MIT"
+}

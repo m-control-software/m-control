@@ -49,6 +49,7 @@ const steps = [
   { name: 'typecheck', run: ['pnpm', 'typecheck'] },
   { name: 'lint', run: ['pnpm', 'lint'] },
   { name: 'boundaries', run: ['pnpm', 'boundaries'] },
+  { name: 'raw-values', run: ['pnpm', 'raw-values'] },
   { name: 'specs', run: ['pnpm', 'specs'] },
   {
     name: 'lint-python',

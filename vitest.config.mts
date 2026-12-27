@@ -21,6 +21,7 @@ export default defineConfig({
     // a stale dist/. Keep in sync with `paths` in tsconfig.json.
     alias: {
       '@m-control/core': path.resolve(ROOT, 'packages/core/src/index.ts'),
+      '@m-control/tokens': path.resolve(ROOT, 'packages/tokens/src/index.ts'),
       '@m-control/test-support': path.resolve(ROOT, 'test-support/index.ts'),
     },
   },
