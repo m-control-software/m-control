@@ -899,7 +899,7 @@ contrast, and no word cut off. The mockup fails the second in most fonts. The si
 are not tried on the Xeneon until O-6, so changing one must take a single edit.
 
 ### B-103 · Spike and decide the frontend stack (ADR)
-`todo` · M · deps: B-029, B-101; decides D-05
+`doing` · M · deps: B-029, B-101; decides D-05 · branch: b-103-spike-and-decide-the-frontend-stack-adr
 Build the agent tile, the strip layout and touch drag-to-reorder in the
 recommended stack (Angular with signals, zoneless, CDK drag-drop and headless
 primitives); compare with React + shadcn/ui on the same slice if in doubt.
@@ -907,7 +907,7 @@ Done when: the ADR is Accepted, and the spike code is kept or deleted
 deliberately.
 
 ### B-104 · Hub skeleton and the contracts package
-`todo` · L, split before starting · deps: B-007, B-008, B-013, B-024, B-025, B-026, B-029, B-034, B-035, D-16, O-12; decides D-06, D-09
+`todo` · L, split before starting · deps: B-007, B-008, B-013, B-021, B-024, B-025, B-026, B-029, B-034, B-035, D-16, O-12; decides D-06, D-09
 `packages/contracts` (zod, generated TS types and JSON Schema) and
 `apps/hub`: `mctl hub start|stop|status`; loopback bind, token, `Origin` and
 `Host` checks; health endpoint; WebSocket event stream; structured logs;
