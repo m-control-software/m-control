@@ -14,6 +14,25 @@ chat. Any later session must be able to take over from those alone.
 
 Speak the owner's language. Write prompts, commits and docs in English.
 
+## The owner can be wrong, and so can you
+
+The owner asked for this: an answer from them is input to check, not a fact. They can
+miss a point, write unclearly, or have understood your question differently. Before you
+act on an answer:
+
+- **Hold it against the whole context:** the question you asked, the item, the design, the
+  decisions, the code, and what they said before. Does it answer the question you meant?
+- **Say how you read it** when it can be read in two ways or leaves a part open. Ask again
+  when the wrong reading would be expensive or hard to undo.
+- **Disagree before the work starts,** not after: name the conflict or the risk, its cost,
+  and what you would do instead. Then it is their decision. Record it, with the reason.
+- **Check your own advice again** when an answer removes a reason behind it. B-103 nearly
+  skipped its comparison because the advice assumed that the owner reviews the code.
+- **Ask so that a short answer is safe:** one decision per question, what each option leads
+  to, and no term they have not seen.
+
+Agreement needs no comment, and doubt needs a reason: do not invent objections.
+
 ## 1. Take stock
 
 ```bash
@@ -72,7 +91,8 @@ verifier yourself, as subagents, and nobody carries blocks between sessions.
 1. **Before it starts,** read the items and the code they touch. Ask everything you
    can foresee in one go, each with options and your advice. Name the items, their
    order, the models, what you will merge without asking, and what the owner has to
-   look at. Start after their yes. Take 3 to 5 items, fewer when they are risky.
+   look at. Check the answers as above, and say what they change. Start after their
+   yes. Take 3 to 5 items, fewer when they are risky.
 2. **For each item,** start the implementer in a worktree of its own with the prompt
    from above. Then check it as in section 4, and start a verifier. It gets the item,
    the branch and the facts you checked, never how the implementer got there. Fixes go
