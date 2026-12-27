@@ -127,6 +127,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The format hook reads a payload that starts with a BOM**, as Cursor on Windows can
+  send it. A payload it cannot read is now reported on stderr, without quoting it.
 - **A `manifest.json` with a byte order mark is read like one without it.** `mctl`
   skipped such a tool and called the file invalid JSON; Windows PowerShell 5.1 writes
   the mark with `Set-Content -Encoding UTF8`. Tools made from the Python template
