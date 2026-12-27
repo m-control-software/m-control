@@ -211,11 +211,13 @@ holds that item back.
      differs, put the old path back.
   11. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
      `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
-  **Results, 2026-12-27:** steps 1 to 5 pass, and so do `Get-StartApps` in step 6 and the parts of step 7
-  about the install, what runs, another branch, Chrome and rollback. Still open: the real install and the
-  Snipping Tool key in step 6 (they need the Stream Deck at hand; the new version gives the same `buildHash`,
-  so it can do them), the config compare in step 7, and steps 8 to 11. **B-007** needs a computer where
-  Claude Code runs the hooks of a project. On this one, run the format hook by hand on a badly formatted file.
+  **Results, 2026-12-27:** steps 1 to 5, 7 and 8 pass; the compare found no regression. In step 6 `Get-StartApps`
+  passes. In step 9 everything passes but one source of `agent-status`, see below. **B-007:** the format hook, run
+  by hand, did nothing and said nothing. A BOM in the pipe is the likely cause: B-041.
+  Still open: the real install and the Snipping Tool key in step 6 (they need the Stream Deck at hand; the new
+  version gives the same `buildHash`, so it can do them); the GitHub source in step 9, because this machine has no
+  `githubToken`; the format hook in a real session, on a computer where Claude Code runs the hooks of a
+  project, after B-041; steps 10 and 11.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 - [ ] **O-13** · **Not before 2027-04-01.** The first gate review (ROADMAP §7.5). Ask the orchestrator for it:
   it lists every step of CI with its time and what it caught since 2026-12-26, and you decide what goes.
@@ -844,6 +846,14 @@ tests, ROADMAP §7.5 says what CI does, and the date of the first gate review is
 Merged on 2026-12-26 as 38b0a29 (#38). `test-integration` on Windows takes 146 s on average instead of 186. The CPU of
 the runner limits it now, so more files or workers will not help.
 
+### B-041 · Let the format hook read a payload that starts with a BOM
+`todo` · S · deps: —
+Found in O-12. `format-edited-file.mjs` gives up without a word when its stdin is not plain JSON. Cursor on Windows
+puts a BOM in front of the JSON when it starts hooks with Windows PowerShell 5.1 (Cursor calls it a known bug:
+forum.cursor.com/t/166794). With a BOM the hook formats nothing; tried on Linux.
+Done when: a payload with a BOM formats the file; a payload that cannot be read still exits with 0, but says so on
+stderr, without quoting it; each has a test that fails without its repair.
+
 ### B-021 · Close Phase 0 and tag v0.4.0
 `todo` · S · deps: every other Phase 0 item, O-12
 First, from 2026-12-30 on, remove `minimumReleaseAgeExclude` and its entries from
@@ -1075,6 +1085,8 @@ one with a recorded fixture; until then show `unknown`, never "working". For Cur
 not trust that reader's zero. Take the newest ids from `composerHeaders` by
 `recency` (indexed; `lastUpdatedAt` is not) and read each `composerData:<id>` by
 exact key, then check `hasBlockingPendingActions` while a command waits for approval.
+Do not take every process with the bare word `cursor` in its command line for a running Cursor, as
+`agent-status` does: in O-12 a shell that only named it counted.
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
 
