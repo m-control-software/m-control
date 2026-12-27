@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import {
-  COLUMNS,
+  Columns,
   type DemoHub,
   type DemoOptions,
   type DropMode,
@@ -20,6 +20,8 @@ const MODES: { mode: DropMode; label: string }[] = [
 
 export function App({ hub, options }: { hub: DemoHub; options: DemoOptions }) {
   const sessions = useSyncExternalStore(hub.subscribe, hub.list);
+  const [shape] = useState(() => new Columns(options));
+  const columns = useSyncExternalStore(shape.subscribe, shape.now);
   const [arranged, setArranged] = useState<Spots>(() =>
     sessions.map((s) => s.id)
   );
@@ -36,7 +38,7 @@ export function App({ hub, options }: { hub: DemoHub; options: DemoOptions }) {
     [sessions]
   );
   const open = useCallback((s: Session) => setOpened(s.title), []);
-  const { phone, alone, theme, still, size } = options;
+  const { phone, alone, theme, still } = options;
 
   if (options.widget) return <WidgetHost {...options.widget} />;
 
@@ -73,7 +75,7 @@ export function App({ hub, options }: { hub: DemoHub; options: DemoOptions }) {
           <Board
             spots={spots}
             sessions={byId}
-            columns={COLUMNS[size]}
+            columns={columns}
             mode={mode}
             onDrop={(from, to) => setArranged(place(spots, from, to, mode))}
             onOpen={open}

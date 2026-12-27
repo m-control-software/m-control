@@ -100,7 +100,22 @@ export function demoOptions(search: string, phone: boolean): DemoOptions {
   };
 }
 
-export const COLUMNS = { 8: 4, 12: 6, 20: 5 } as const;
+const COLUMNS = { 8: 4, 12: 6, 20: 5 } as const;
+
+/** The columns of the board. On a phone held upright there are two, as in drag.css. */
+export class Columns {
+  private readonly upright = matchMedia('(max-aspect-ratio: 1/1)');
+
+  constructor(private readonly options: DemoOptions) {}
+
+  readonly now = (): number =>
+    this.options.phone && this.upright.matches ? 2 : COLUMNS[this.options.size];
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.upright.addEventListener('change', listener);
+    return () => this.upright.removeEventListener('change', listener);
+  };
+}
 
 /** Lets the tests of both stacks play the hub. */
 export function exposeHub(hub: DemoHub): void {

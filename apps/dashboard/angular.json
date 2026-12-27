@@ -1,7 +1,10 @@
 {
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
-  "cli": { "analytics": false, "packageManager": "pnpm" },
+  "cli": {
+    "analytics": false,
+    "packageManager": "pnpm"
+  },
   "projects": {
     "dashboard": {
       "projectType": "application",
@@ -14,23 +17,42 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
-            "styles": ["src/styles.css"],
+            "styles": [
+              "src/styles.css"
+            ],
             "outputPath": "dist",
-            "define": { "PHONE": "false" }
+            "define": {
+              "PHONE": "false"
+            }
           },
           "configurations": {
             "production": {
               "optimization": {
                 "scripts": true,
-                "styles": { "minify": true, "inlineCritical": false },
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
                 "fonts": false
               }
             },
             "phone": {
               "outputPath": "dist-phone",
-              "define": { "PHONE": "true" }
+              "define": {
+                "PHONE": "true"
+              },
+              "fileReplacements": [
+                {
+                  "replace": "src/widgets.ts",
+                  "with": "src/widgets.phone.ts"
+                }
+              ],
+              "extractLicenses": true
             },
-            "development": { "optimization": false, "sourceMap": true }
+            "development": {
+              "optimization": false,
+              "sourceMap": true
+            }
           },
           "defaultConfiguration": "production"
         },
@@ -40,7 +62,9 @@
             "tsConfig": "tsconfig.json",
             "buildTarget": "dashboard:build:development",
             "runner": "vitest",
-            "include": ["../test/**/*.test.ts"],
+            "include": [
+              "../test/**/*.test.ts"
+            ],
             "watch": false
           }
         }

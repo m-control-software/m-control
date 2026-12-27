@@ -1,12 +1,8 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, type Type, input, resource } from '@angular/core';
+import { Component, input, resource } from '@angular/core';
+import { WIDGETS } from './widgets';
 
 /** What B-403 needs: a widget that only the data names, loaded when it is shown. */
-const WIDGETS: Record<string, () => Promise<Type<unknown>>> = {
-  note: () => import('./widgets/note').then((m) => m.Note),
-  tally: () => import('./widgets/tally').then((m) => m.Tally),
-};
-
 @Component({
   selector: 'mc-widget-host',
   imports: [NgComponentOutlet],

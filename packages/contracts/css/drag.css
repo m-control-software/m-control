@@ -23,6 +23,7 @@
   transition: translate 0.18s ease-out;
 }
 .lifted.lifted {
+  scale: 0.94;
   z-index: 9 !important;
   transform-origin: center;
   box-shadow:
@@ -83,7 +84,7 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .phone .strip {
-  --u: min(1.05cqh, calc(100cqw/236));
+  --u: min(1cqh, calc(100cqw / 250));
   padding: var(--sp-1) max(var(--sp-1), env(safe-area-inset-right)) var(--sp-1)
     max(var(--sp-1), env(safe-area-inset-left));
   height: auto;

@@ -46,6 +46,7 @@ const ARROWS: Record<string, Direction> = {
 
 /** After a drag, a click this soon belongs to it. */
 const CLICK_MS = 300;
+const DROP_MS = 250;
 
 /**
  * Drags tiles between the spots of a board, by touch, mouse and keyboard. A tile is
@@ -226,16 +227,33 @@ export class SpotDrag {
 
   private finish(): void {
     const d = this.current();
+    const from = this.press?.tile.getBoundingClientRect();
     this.release();
     this.current.set(null);
     if (!d) return;
     this.endedAt = performance.now();
-    if (d.by === 'pointer') return;
-    // The tile may have moved in the DOM, and that takes the focus away.
     afterNextRender(
-      () =>
-        this.host.querySelector<HTMLElement>(`[data-id="${d.id}"]`)?.focus(),
+      () => {
+        const tile = this.host.querySelector<HTMLElement>(
+          `[data-id="${d.id}"]`
+        );
+        // The tile may have moved in the DOM, and that takes the focus away.
+        if (d.by === 'keyboard') tile?.focus();
+        else if (tile && from) this.glide(tile, from);
+      },
       { injector: this.injector }
+    );
+  }
+
+  /** From where the finger let go to its spot. */
+  private glide(tile: HTMLElement, from: DOMRect): void {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = tile.getBoundingClientRect();
+    const x = from.x + from.width / 2 - to.x - to.width / 2;
+    const y = from.y + from.height / 2 - to.y - to.height / 2;
+    tile.animate(
+      { translate: [`${x}px ${y}px`, '0 0'], zIndex: [9, 9] },
+      { duration: DROP_MS, easing: 'ease' }
     );
   }
 

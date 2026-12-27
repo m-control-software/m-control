@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import {
-  COLUMNS,
+  Columns,
   type DemoHub,
   type DemoOptions,
   type DropMode,
@@ -64,7 +64,7 @@ export const OPTIONS = new InjectionToken<DemoOptions>('options');
             class="board"
             [spots]="spots()"
             [sessions]="byId()"
-            [columns]="columns"
+            [columns]="columns()"
             [mode]="mode()"
             (dropped)="move($event.from, $event.to)"
             (opened)="open($event)"
@@ -87,7 +87,8 @@ export const OPTIONS = new InjectionToken<DemoOptions>('options');
 export class App {
   protected readonly options = inject(OPTIONS);
   private readonly hub = inject(HUB);
-  protected readonly columns = COLUMNS[this.options.size];
+  private readonly shape = new Columns(this.options);
+  protected readonly columns = signal(this.shape.now());
   protected readonly modes: { mode: DropMode; label: string }[] = [
     { mode: 'swap', label: 'Zamiana miejsc' },
     { mode: 'insert', label: 'Rozsuwanie' },
@@ -108,7 +109,13 @@ export class App {
 
   constructor() {
     const stop = this.hub.subscribe(() => this.sessions.set(this.hub.list()));
-    inject(DestroyRef).onDestroy(stop);
+    const still = this.shape.subscribe(() =>
+      this.columns.set(this.shape.now())
+    );
+    inject(DestroyRef).onDestroy(() => {
+      stop();
+      still();
+    });
   }
 
   protected open(s: Session): void {
