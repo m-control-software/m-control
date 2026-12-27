@@ -9,11 +9,12 @@ The project is a TypeScript monorepo:
 ```
 m-control/
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
-├── packages/core/      # Runtime engine, no I/O (@m-control/core)
+├── packages/core/      # Runtime engine, library only (@m-control/core)
 ├── tools/              # Standalone tool processes (NOT npm packages)
 │   ├── misc/           # hello-world (node), hello-python (python)
 │   ├── agents/         # agent-status
-│   └── artifacts/      # stream-deck, logi-options
+│   ├── media/          # yt-download
+│   └── artifacts/      # stream-deck, logi-options, chrome-bridge
 ├── templates/          # Boilerplate for new tools
 ├── docs/               # Architecture docs, ADRs, AI context
 └── scripts/            # install.ps1 (Windows), install.sh (Linux/macOS)
