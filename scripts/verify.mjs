@@ -5,11 +5,11 @@
 //   pnpm verify --from=test-unit  resume at a step after fixing a failure
 //   pnpm verify --only=lint       a single step
 //
-// A step that needs an external linter (ruff, pwsh + PSScriptAnalyzer, versions
-// pinned in linters.json) is REQUIRED when CI=true and skipped with a loud
-// warning otherwise, so a contributor without those tools can still verify
-// everything else. The summary lists what was skipped: CI will run it.
-// `node scripts/setup-linters.mjs` installs them.
+// A step that needs something from outside of npm (ruff, pwsh + PSScriptAnalyzer, or
+// Google Chrome) is REQUIRED when CI=true and skipped with a loud warning otherwise,
+// so a contributor without it can still verify everything else. The summary lists
+// what was skipped: CI will run it. `node scripts/setup-linters.mjs` installs the
+// linters, at the versions pinned in linters.json.
 
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,8 @@ const python = isWindows ? 'python' : 'python3';
 /**
  * Steps in CI order. `run` is argv. `needs` describes an external tool the step
  * cannot run without: `probe` is argv that exits 0 when it is installed (see
- * the header comment for what happens when it is not).
+ * the header comment for what happens when it is not), and `hint` says how to get
+ * it when setup-linters.mjs does not install it.
  */
 const steps = [
   { name: 'install', run: ['pnpm', 'install', '--frozen-lockfile'] },
@@ -77,6 +78,15 @@ const steps = [
   },
   { name: 'test-unit', run: ['pnpm', 'test:unit'] },
   { name: 'test-integration', run: ['pnpm', 'test:integration'] },
+  {
+    name: 'look',
+    run: ['pnpm', 'look'],
+    needs: {
+      what: 'Google Chrome',
+      probe: ['node', 'scripts/look.mjs', '--probe'],
+      hint: 'Install it from https://www.google.com/chrome/',
+    },
+  },
   { name: 'build', run: ['pnpm', 'build'] },
   { name: 'smoke', run: ['node', 'scripts/smoke.mjs'] },
   { name: 'smoke-install', run: ['node', 'scripts/smoke-install.mjs'] },
@@ -115,7 +125,8 @@ const started = Date.now();
 
 for (const step of selectSteps(opts)) {
   if (step.needs && !probe(step.needs.probe)) {
-    const hint = 'Install it with: node scripts/setup-linters.mjs';
+    const hint =
+      step.needs.hint ?? 'Install it with: node scripts/setup-linters.mjs';
     if (inCI) {
       console.error(
         `verify: step '${step.name}' needs ${step.needs.what}, which is not installed. ${hint}`

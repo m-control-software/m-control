@@ -175,12 +175,17 @@ export function tokensCss(fontFolder = '../fonts'): string {
   const licences = Object.values(FONTS)
     .filter((f) => f.copyright)
     .map((f) => ` * ${f.name}: ${f.copyright}`);
-  const fontFaces = Object.values(FONTS).flatMap(({ family, files }) =>
+  // `size-adjust` and not the property `font-size-adjust`: Chrome 159 applies that one
+  // twice at some sizes, and then a word is cut that fits at every other size.
+  const fontFaces = Object.values(FONTS).flatMap(({ family, xHeight, files }) =>
     files.map(({ file, weight, range }) =>
       rule('@font-face', {
         'font-family': family,
         'font-weight': weight,
         'font-display': 'block',
+        ...(xHeight
+          ? { 'size-adjust': `${((X_HEIGHT / xHeight) * 100).toFixed(1)}%` }
+          : {}),
         src: `url('${fontFolder}/${file}') format('woff2')`,
         ...(range ? { 'unicode-range': range } : {}),
       })
@@ -205,7 +210,6 @@ export function tokensCss(fontFolder = '../fonts'): string {
     rule(':root', {
       'color-scheme': 'light dark',
       '--mono': MONO,
-      '--x-height': X_HEIGHT,
       ...each('fw', WEIGHTS, (v) => v),
       ...motion,
     }),
@@ -235,7 +239,6 @@ export function tokensCss(fontFolder = '../fonts'): string {
       'font-family': 'var(--font)',
       'font-weight': 'var(--fw-text)',
       'font-size': 'var(--fs-text)',
-      'font-size-adjust': 'var(--x-height)',
       'font-variant-ligatures': 'none',
       'line-height': 'var(--lh-label)',
     }),

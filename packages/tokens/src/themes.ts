@@ -405,8 +405,8 @@ export const THEMES: Record<ThemeId, Theme> = {
 export const DEFAULT_THEME: ThemeId = 'panel';
 
 /**
- * On a lit area the same roles have other colours. A component inside one uses
- * `ink`, `mute` and `plate` as everywhere else, and gets the right ones.
+ * On a lit area the same roles have other colours. A tile, a lane and what is inside
+ * use `tile`, `ink`, `mute` and `plate` as everywhere else, and get the right ones.
  */
 export type SurfaceId = 'need' | 'fail';
 /** Roles that exist only in the CSS: the two colours of a wait bar. */
@@ -422,6 +422,8 @@ export const SURFACES: Record<
   Partial<Record<ColourRole | WaitRole, ColourRole>>
 > = {
   need: {
+    tile: 'need',
+    panel: 'need',
     ink: 'on-need',
     mute: 'need-mute',
     count: 'on-need',
@@ -432,6 +434,8 @@ export const SURFACES: Record<
     'wait-empty': 'need-track',
   },
   fail: {
+    tile: 'fail',
+    panel: 'fail',
     ink: 'on-fail',
     mute: 'on-fail',
     count: 'on-fail',

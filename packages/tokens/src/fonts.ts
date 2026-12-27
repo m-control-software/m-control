@@ -33,6 +33,12 @@ export interface Font {
    * is made smaller by this, so that no word is cut off.
    */
   width: number;
+  /**
+   * The height of a small letter as a share of the font size, read from the file. The
+   * CSS makes it `X_HEIGHT` in every font, so 3.5 mm looks equally big in all of them.
+   * Not known for the font of the system.
+   */
+  xHeight?: number;
   copyright?: string;
   files: FontFile[];
 }
@@ -55,6 +61,7 @@ export const FONTS: Record<FontId, Font> = {
     name: 'Barlow',
     family: '"Barlow Semi Condensed"',
     width: 1,
+    xHeight: 0.509,
     copyright:
       'Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)',
     files: twoWeights('barlow-semi-condensed'),
@@ -62,7 +69,8 @@ export const FONTS: Record<FontId, Font> = {
   sofia: {
     name: 'Sofia Sans',
     family: '"Sofia Sans Semi Condensed"',
-    width: 0.98,
+    width: 0.965,
+    xHeight: 0.487,
     copyright:
       'Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)',
     files: split('sofia-sans-semi-condensed', '100 900'),
@@ -71,6 +79,7 @@ export const FONTS: Record<FontId, Font> = {
     name: 'Inter Tight',
     family: '"Inter Tight"',
     width: 0.96,
+    xHeight: 0.546,
     copyright:
       'Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)',
     files: twoWeights('inter-tight'),
@@ -78,7 +87,8 @@ export const FONTS: Record<FontId, Font> = {
   atkinson: {
     name: 'Atkinson',
     family: '"Atkinson Hyperlegible Next"',
-    width: 0.89,
+    width: 0.88,
+    xHeight: 0.496,
     copyright:
       'Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)',
     files: twoWeights('atkinson-hyperlegible-next'),
@@ -86,7 +96,8 @@ export const FONTS: Record<FontId, Font> = {
   iosevka: {
     name: 'Iosevka',
     family: '"Iosevka"',
-    width: 0.92,
+    width: 0.88,
+    xHeight: 0.52,
     copyright:
       'Copyright (c) 2015-2023, Renzhi Li (aka. Belleve Invis, belleve@typeof.net)',
     files: [
@@ -107,10 +118,7 @@ export const DEFAULT_FONT: FontId = 'barlow';
 /** Commands, code and diffs, in every font. */
 export const MONO = '"Cascadia Mono",Consolas,ui-monospace,monospace';
 
-/**
- * The height of a small letter as a share of the font size, the one of Barlow.
- * `font-size-adjust` gives every font the same, so 3.5 mm looks equally big in all.
- */
+/** About the one of Barlow. */
 export const X_HEIGHT = 0.506;
 
 export const WEIGHTS = { text: 500, strong: 700 } as const;

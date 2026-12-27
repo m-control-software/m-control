@@ -56,7 +56,7 @@ export const TEXT = {
   wait: { size: 7.2, fit: 1 },
   title: { size: 7.4, fit: 0 },
   'action-large': { size: 8, fit: 0 },
-  head: { size: 9, fit: 0 },
+  head: { size: 9, fit: 1 },
   empty: { size: 13, fit: 0 },
   takeover: { size: 17, fit: 0 },
   'alert-wait': { size: 24, fit: 2 },

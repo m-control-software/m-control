@@ -147,3 +147,22 @@ export function wordsOf(status: StatusId, { inferred = false } = {}): string {
     ? `Probably ${words[0].toLowerCase()}${words.slice(1)}`
     : words;
 }
+
+/**
+ * How long something has lasted, never wider than "59 min": "6 s", "59 min",
+ * "1 h 05", from ten hours on "12 h", and from two days on "3 d".
+ */
+export function durationText(minutes: number): string {
+  if (minutes < 1) return `${Math.floor(minutes * 60)} s`;
+  const whole = Math.floor(minutes);
+  if (whole < 60) return `${whole} min`;
+  const hours = Math.floor(whole / 60);
+  if (hours < 10) return `${hours} h ${String(whole % 60).padStart(2, '0')}`;
+  return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
+}
+
+/** The age of a reading, "read 2 s ago". Only its largest unit matters. */
+export function readText(minutes: number): string {
+  const [value, unit] = durationText(minutes).split(' ');
+  return `read ${value} ${unit} ago`;
+}
