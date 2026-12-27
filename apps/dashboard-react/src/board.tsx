@@ -158,6 +158,15 @@ function EndDrag({ when }: { when: boolean }) {
   useEffect(() => {
     if (when) void manager?.actions.stop({ canceled: true });
   }, [when, manager]);
+  // Nor does it stop when the focus leaves a tile that the keyboard has lifted.
+  useEffect(() => {
+    const stop = () => {
+      if (manager?.dragOperation.activatorEvent instanceof KeyboardEvent)
+        void manager.actions.stop({ canceled: true });
+    };
+    addEventListener('focusout', stop);
+    return () => removeEventListener('focusout', stop);
+  }, [manager]);
   return null;
 }
 

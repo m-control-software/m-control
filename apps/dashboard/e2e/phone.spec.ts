@@ -5,6 +5,7 @@ import {
   LIFTED,
   TILE,
   Touch,
+  hidden,
   inserted,
   order,
   settled,
@@ -21,6 +22,10 @@ const SHAPES = [
 for (const { name, width, height, columns } of SHAPES) {
   test.describe(name, () => {
     test.skip(!FOLDER, 'PHONE_PAGES is not set');
+    test.skip(
+      () => test.info().project.name === 'react-own',
+      'There is one page per stack'
+    );
     test.use({
       viewport: { width, height },
       isMobile: true,
@@ -81,6 +86,7 @@ for (const { name, width, height, columns } of SHAPES) {
       await page.screenshot({
         path: `/tmp/work/shots/phone-${info.project.name}-${name}-insert.png`,
       });
+      expect(await hidden(page)).toEqual([]);
       await touch.end();
       await settled(page);
       expect(await order(page)).toEqual(inserted(first, 7, 1));

@@ -61,6 +61,8 @@ export class SpotDrag {
   private readonly injector = inject(Injector);
   private press: Press | null = null;
   private endedAt = -Infinity;
+  /** A button or finger that is still down after Escape. */
+  private escaped: number | null = null;
 
   constructor(
     private readonly spots: Signal<Spots>,
@@ -82,6 +84,7 @@ export class SpotDrag {
       });
     on(this.host, 'pointerdown', (e) => this.down(e));
     on(this.host, 'keydown', (e) => this.key(e), true);
+    on(this.host, 'focusout', () => this.blurred());
     on(this.host, 'click', (e) => this.click(e), true);
     on(this.host, 'contextmenu', (e) => e.preventDefault());
     on(window, 'pointermove', (e) => this.move(e));
@@ -109,6 +112,7 @@ export class SpotDrag {
     const tile = (e.target as Element).closest<HTMLElement>('[data-id]');
     if (!tile || this.press || this.current() || e.button !== 0) return;
     this.endedAt = -Infinity;
+    this.escaped = null;
     const press = {
       pointer: e.pointerId,
       id: tile.dataset['id']!,
@@ -125,6 +129,8 @@ export class SpotDrag {
 
   private liftPressed(): void {
     const press = this.press!;
+    // The session has ended during the hold.
+    if (!press.tile.isConnected) return this.release();
     press.lifted = true;
     // Keeps a mouse that leaves the window. A finger is captured anyway.
     press.tile.setPointerCapture(press.pointer);
@@ -150,6 +156,8 @@ export class SpotDrag {
   }
 
   private up(e: PointerEvent): void {
+    // Its click comes now, however long ago Escape was.
+    if (e.pointerId === this.escaped) this.endedAt = performance.now();
     if (!this.isPress(e)) return;
     if (this.press!.lifted) this.end();
     else this.release();
@@ -182,6 +190,7 @@ export class SpotDrag {
       if (e.key !== ' ' || !id || this.press) return;
       this.lift(id, 'keyboard');
     } else if (e.key === 'Escape') {
+      this.escaped = this.press?.pointer ?? null;
       this.cancel();
     } else if (d.by === 'keyboard' && (e.key === ' ' || e.key === 'Enter')) {
       this.end();
@@ -192,6 +201,11 @@ export class SpotDrag {
     // While a tile is lifted, no other key does anything.
     e.preventDefault();
     e.stopPropagation();
+  }
+
+  /** Without the focus, no key could drop the tile or put it back. */
+  private blurred(): void {
+    if (this.current()?.by === 'keyboard') this.cancel(false);
   }
 
   // ----- Both -----
@@ -218,14 +232,14 @@ export class SpotDrag {
     void this.announcer.announce(say.dropped(this.title(d.id), d.to));
   }
 
-  private cancel(): void {
+  private cancel(refocus = true): void {
     const d = this.current();
-    this.finish();
+    this.finish(refocus);
     if (d)
       void this.announcer.announce(say.cancelled(this.title(d.id), d.from));
   }
 
-  private finish(): void {
+  private finish(refocus = true): void {
     const d = this.current();
     const from = this.press?.tile.getBoundingClientRect();
     this.release();
@@ -238,8 +252,9 @@ export class SpotDrag {
           `[data-id="${d.id}"]`
         );
         // The tile may have moved in the DOM, and that takes the focus away.
-        if (d.by === 'keyboard') tile?.focus();
-        else if (tile && from) this.glide(tile, from);
+        if (d.by === 'keyboard') {
+          if (refocus) tile?.focus();
+        } else if (tile && from) this.glide(tile, from);
       },
       { injector: this.injector }
     );

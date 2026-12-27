@@ -123,3 +123,29 @@ export function inserted(list: string[], from: number, to: number): string[] {
   const rest = list.filter((_, i) => i !== from);
   return [...rest.slice(0, to), list[from], ...rest.slice(to)];
 }
+
+/** The tiles, without the lifted one, that something else covers at their centre. */
+export async function hidden(page: Page): Promise<string[]> {
+  // Otherwise elementFromPoint looks through the cells.
+  const style = await page.addStyleTag({
+    content: '.cell { pointer-events: auto !important; }',
+  });
+  const covered = await page.$$eval(`${TILE}:not(.lifted)`, (tiles) =>
+    tiles
+      .filter((tile) => {
+        const b = tile.getBoundingClientRect();
+        // Most cells are clear. What counts is the first thing that is not.
+        const top = document
+          .elementsFromPoint(b.x + b.width / 2, b.y + b.height / 2)
+          .find(
+            (el) =>
+              el.closest('.tile') ||
+              /^rgb\(/.test(getComputedStyle(el).backgroundColor)
+          );
+        return top?.closest('.tile') !== tile;
+      })
+      .map((tile) => (tile as HTMLElement).dataset.id ?? '')
+  );
+  await style.evaluate((el) => (el as Element).remove());
+  return covered;
+}

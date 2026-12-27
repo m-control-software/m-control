@@ -1,6 +1,7 @@
 /* What the approved design does not have yet: how a drag looks. The same for both stacks. */
 .board {
   position: relative;
+  isolation: isolate;
 }
 .stage,
 .stage * {
@@ -47,7 +48,9 @@
   inset: 0;
   pointer-events: none;
 }
+/* Under the tiles: with insert, another one slides into this spot. */
 .cell.from {
+  z-index: -1;
   background: var(--c-spot);
 }
 .cell.to {
