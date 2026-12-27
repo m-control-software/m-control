@@ -64,6 +64,13 @@ class SpotDrag {
     host.addEventListener('focusout', () => this.blurred(), o);
     host.addEventListener('click', (e) => this.click(e), cap);
     host.addEventListener('contextmenu', (e) => e.preventDefault(), o);
+    host.addEventListener(
+      'touchmove',
+      (e) => {
+        if (this.press?.lifted) e.preventDefault();
+      },
+      { ...o, passive: false }
+    );
     addEventListener('pointermove', (e) => this.move(e), o);
     addEventListener('pointerup', (e) => this.up(e), o);
     addEventListener(

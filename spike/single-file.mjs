@@ -46,6 +46,7 @@ const text = [
 const html = read(dist, 'index.html')
   .replace(/<script[^>]*src=[^>]*><\/script>/g, '')
   .replace(/<link[^>]*(stylesheet|modulepreload)[^>]*>/g, '')
+  .replace(/<title>.*<\/title>/, '<title>m-control: przeciąganie</title>')
   .replace('<html lang="en"', '<html lang="pl"')
   .replace(
     '</head>',

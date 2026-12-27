@@ -12,7 +12,7 @@ import {
   swapped,
 } from './board';
 
-// PHONE_PAGES=<folder> with b103-angular.html and b103-react.html
+// PHONE_PAGES=<folder> with the page for the owner, built from Angular.
 const FOLDER = process.env.PHONE_PAGES;
 const SHAPES = [
   { name: 'sideways', width: 844, height: 390, columns: 4 },
@@ -23,8 +23,8 @@ for (const { name, width, height, columns } of SHAPES) {
   test.describe(name, () => {
     test.skip(!FOLDER, 'PHONE_PAGES is not set');
     test.skip(
-      () => test.info().project.name === 'react-own',
-      'There is one page per stack'
+      () => test.info().project.name !== 'angular',
+      'There is one page'
     );
     test.use({
       viewport: { width, height },
@@ -37,7 +37,7 @@ for (const { name, width, height, columns } of SHAPES) {
       page.on('request', (r) => requests.push(r.url()));
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(String(e)));
-      const file = path.resolve(FOLDER!, `b103-${info.project.name}.html`);
+      const file = path.resolve(FOLDER!, 'b103-przeciaganie.html');
       await page.goto(pathToFileURL(file).href);
       await page.waitForSelector('.tile');
       await page.evaluate(() => document.fonts.ready);
@@ -49,6 +49,12 @@ for (const { name, width, height, columns } of SHAPES) {
       await page.screenshot({
         path: `/tmp/work/shots/phone-${info.project.name}-${name}.png`,
       });
+
+      // It is for choosing how tiles move, not a stack.
+      expect(await page.title()).toBe('m-control: przeciąganie');
+      expect(await page.locator('body').innerText()).not.toMatch(
+        /angular|react/i
+      );
 
       const box = (await page.locator('.board').boundingBox())!;
       expect(box.width).toBeGreaterThan(width * 0.96);

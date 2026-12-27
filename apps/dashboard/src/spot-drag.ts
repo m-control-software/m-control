@@ -87,6 +87,15 @@ export class SpotDrag {
     on(this.host, 'focusout', () => this.blurred());
     on(this.host, 'click', (e) => this.click(e), true);
     on(this.host, 'contextmenu', (e) => e.preventDefault());
+    // Otherwise the browser takes a drop on the move for a fling, and the next tap
+    // only stops that: no click. A finger's events go to the tile it started on.
+    this.host.addEventListener(
+      'touchmove',
+      (e) => {
+        if (this.press?.lifted) e.preventDefault();
+      },
+      { signal: until, passive: false }
+    );
     on(window, 'pointermove', (e) => this.move(e));
     on(window, 'pointerup', (e) => this.up(e));
     on(window, 'pointercancel', (e) => this.isPress(e) && this.cancel());

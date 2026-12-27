@@ -487,3 +487,23 @@ test('P12 a right click opens no menu', async ({ page }) => {
     )
   ).toEqual([true]);
 });
+
+// Without preventDefault on touchmove, the browser takes the end of the drag for a
+// fling, and the next tap only stops that: no click.
+for (const wait of [100, 300, 500]) {
+  test(`P3 a tap ${wait} ms after a drop on the move opens`, async ({
+    page,
+  }) => {
+    for (let i = 0; i < 3; i++) {
+      await openBoard(page);
+      const touch = await Touch.on(page);
+      await touch.dragTo(await middle(page, 0), await middle(page, 1));
+      await touch.end();
+      await page.waitForTimeout(wait);
+      await touch.tap(await middle(page, 5));
+      await expect(page.locator('.opened')).toHaveText('Smaller runner image', {
+        timeout: 1000,
+      });
+    }
+  });
+}
