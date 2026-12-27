@@ -212,12 +212,14 @@ holds that item back.
   11. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
      `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
   **Results, 2026-12-27:** steps 1 to 5, 7 and 8 pass; the compare found no regression. In step 6 `Get-StartApps`
-  passes. In step 9 everything passes but one source of `agent-status`, see below. **B-007:** the format hook, run
-  by hand, did nothing and said nothing. A BOM in the pipe is the likely cause: B-041.
-  Still open: the real install and the Snipping Tool key in step 6 (they need the Stream Deck at hand; the new
-  version gives the same `buildHash`, so it can do them); the GitHub source in step 9, because this machine has no
-  `githubToken`; the format hook in a real session, on a computer where Claude Code runs the hooks of a
-  project, after B-041; steps 10 and 11.
+  passes. In step 9 everything passes but one source of `agent-status`, see below. In step 10 the pack has moved
+  with the same hashes, and `m-control-personal` no longer has it. **B-007:** the format hook, run by hand,
+  did nothing and said nothing, because PowerShell put a BOM in the pipe: B-041.
+  Still open: the format hook by hand once more, with B-041; the clean-up in step 11; the real install and the
+  Snipping Tool key in step 6 (they need the Stream Deck at hand; the new version gives the same `buildHash`, so
+  it can do them). Two checks wait for a chance and hold up nothing: the GitHub source in step 9, for which no
+  `githubToken` is set, and the format hook in a real session, on a computer where Claude Code runs the hooks of a
+  project.
   If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
 - [ ] **O-13** · **Not before 2027-04-01.** The first gate review (ROADMAP §7.5). Ask the orchestrator for it:
   it lists every step of CI with its time and what it caught since 2026-12-26, and you decide what goes.
@@ -847,12 +849,13 @@ Merged on 2026-12-26 as 38b0a29 (#38). `test-integration` on Windows takes 146 s
 the runner limits it now, so more files or workers will not help.
 
 ### B-041 · Let the format hook read a payload that starts with a BOM
-`todo` · S · deps: —
+`done` · S · deps: —
 Found in O-12. `format-edited-file.mjs` gives up without a word when its stdin is not plain JSON. Cursor on Windows
 puts a BOM in front of the JSON when it starts hooks with Windows PowerShell 5.1 (Cursor calls it a known bug:
 forum.cursor.com/t/166794). With a BOM the hook formats nothing; tried on Linux.
 Done when: a payload with a BOM formats the file; a payload that cannot be read still exits with 0, but says so on
 stderr, without quoting it; each has a test that fails without its repair.
+The run on Windows with a BOM in the pipe is open until O-12. Merged on 2026-12-27 as e7398ac (#41).
 
 ### B-021 · Close Phase 0 and tag v0.4.0
 `todo` · S · deps: every other Phase 0 item, O-12
