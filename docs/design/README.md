@@ -256,6 +256,8 @@ should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
 - **On a real Xeneon:** the 10 mm and 3.5 mm minimums, the brightness of a full strip in
   the evening, and whether the slow pulse helps or annoys. The mockup assumes about
   70 cm between eyes and strip.
+- **The font "System" on Linux.** Its width is made for Segoe UI, and `pnpm look` checks it
+  on Windows only.
 - **The settings page and the red alert** were added after the approval, at the owner's
   request.
 - **Where settings are stored.** The design needs two places: one shared by all screens,

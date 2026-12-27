@@ -135,17 +135,19 @@ async function open(browser, options = {}) {
   return tab;
 }
 
-const show = (tab, { layout, width, height }, font) =>
+const show = (tab, { layout, width, height }, { id, family, only }) =>
   tab.evaluate(
-    ([of, w, h, f]) => {
-      document.documentElement.dataset.font = f;
+    ([of, w, h, f, family]) => {
+      const root = document.documentElement;
+      root.dataset.font = f;
+      root.style.setProperty('--font', family);
       for (const s of document.querySelectorAll('.stage')) {
         s.style.display = s.dataset.of === of ? '' : 'none';
         s.style.width = `${w}px`;
         s.style.height = `${h}px`;
       }
     },
-    [layout, width, height, font]
+    [layout, width, height, id, only ? `"${family}"` : '']
   );
 
 /** The font that the browser really used. `System` is another one on each system. */
@@ -180,12 +182,26 @@ let words = 0;
 const used = {};
 const tab = await open(browser);
 
-// The width factor of `System` is made for Segoe UI. On another system it is any font.
+/** The fonts to check: which one, its name here, and the one that has to appear. */
+const checked = Object.entries(FONTS)
+  .filter(([, { files }]) => files.length > 0)
+  .map(([id, { name, family }]) => ({
+    id,
+    name,
+    family: family.replaceAll('"', ''),
+  }));
+// The width factor of `System` is made for Segoe UI, which only Windows has: Windows 11
+// in a variable version, Windows 10 in the old one, whose letters have other widths.
 const isWindows = process.platform === 'win32';
-const checked = Object.entries(FONTS).filter(
-  ([font]) => font !== 'system' || isWindows
-);
-for (const [font, { name, family, files }] of checked) {
+if (isWindows) {
+  const id = 'system';
+  checked.push(
+    { id, name: 'System', family: 'Segoe UI' },
+    { id, name: 'System of Windows 10', family: 'Segoe UI', only: true }
+  );
+}
+for (const font of checked) {
+  const { name, family } = font;
   for (const round of ROUNDS) {
     await show(tab, round, font);
     const found = await tab.evaluate(findProblems, {
@@ -209,10 +225,8 @@ for (const [font, { name, family, files }] of checked) {
   }
   await show(tab, ROUNDS[0], font);
   used[name] = await fontInUse(tab);
-  if (files.length > 0 && !used[name].includes(family.replaceAll('"', '')))
-    cannotRun(`${name} is shown in ${used[name]}.`);
-  if (font === 'system' && !used[name].startsWith('Segoe UI'))
-    cannotRun(`the system font is ${used[name]} and not Segoe UI.`);
+  if (!used[name].includes(family))
+    cannotRun(`${name} is shown in ${used[name]}, not in ${family}.`);
 }
 
 // Which colours meet: each role gets a colour that no other one has.
@@ -268,7 +282,7 @@ if (
 )
   cannotRun('Chrome does not act as if it had a touch screen.');
 for (const round of ROUNDS.filter((r) => r.layout !== 'strip')) {
-  await show(touchTab, round, 'barlow');
+  await show(touchTab, round, { id: 'barlow' });
   const found = await touchTab.evaluate(findProblems, {
     touch: 0,
     decide: 0,
@@ -282,7 +296,9 @@ await browser.close();
 
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
 const fontList = Object.entries(used)
-  .map(([name, real]) => (name === 'System' ? `${name} (${real})` : name))
+  .map(([name, real]) =>
+    name.startsWith('System') ? `${name} (${real})` : name
+  )
   .concat(isWindows ? [] : 'not System, which only Windows can check')
   .join(', ');
 if (problems.size > 0) {
