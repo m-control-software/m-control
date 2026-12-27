@@ -946,16 +946,16 @@ come from the owner's brand kit, which is not in the repo: ask for them before s
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
 development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
 folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
-The spike of B-103 (ADR-0017, commit `a1c8035` of #43) met more. Its changes to the checks are marked "SPIKE B-103" there:
+The spike of B-103 (ADR-0017, commit `285ef40` of #43) met more. Its changes to the checks are marked "SPIKE B-103" there:
 - `eslint src test` does not reach config files or `e2e/`, `eslint.config.mjs` has no rule for `.tsx`,
   and two tests of the repo then fail: `eslint-config` and `format-script`.
-- Angular's component tests run with `ng test`, on the same Vitest. The root projects have to leave
+- With Angular, component tests run with `ng test`, on the same Vitest. The root projects have to leave
   them out, and `test-projects.int.test.ts` has to know.
-- Angular's packages name the old package manager in `pnpm-lock.yaml`, and `package-manager.int.test.ts` fails.
+- With Angular, its packages name the old package manager in `pnpm-lock.yaml`, and `package-manager.int.test.ts` fails.
 - The root `tsconfig.json` checks tests without DOM types. Each dashboard has to check its own.
 - `packages/contracts` has to reach the browser as ESM, while `core` is built as CommonJS.
 - CSS imported from another package in a `.ts` file breaks `package-inside`; an `@import` in CSS does not.
-- Angular's build needs four `allowBuilds` entries set to `false` in `pnpm-workspace.yaml`.
+- With Angular, the build needs four `allowBuilds` entries set to `false` in `pnpm-workspace.yaml`.
 Playwright tests go into `apps/<app>/e2e/` as `*.spec.ts` (B-016). A `*.spec.ts` anywhere else fails
 `test/test-projects.int.test.ts`.
 Done when: the shell renders correctly at all three viewports and both
@@ -1173,7 +1173,9 @@ taps.
 Tiles grouped by project. They keep their spot and never sort themselves: "attention first"
 is the job of the lane (`docs/design/`). A tap opens the chat of a managed session and the
 details of an observed one. A long press lifts a tile to move it to another spot (`docs/design/`,
-"Moving a tile"; swap or insert is an open question of ADR-0017). There is no swipe, and no
+"Moving a tile"). Swap or insert, and whether a move may break a group, are open questions of
+ADR-0017. Start from `spot-drag.ts` and `drag.spec.ts` in `285ef40` of #43; no test there covers a
+mouse that leaves the window. There is no swipe, and no
 gesture ever approves anything. The approved design shows neither pinning nor a menu: ask the owner
 before adding one. Keyboard equivalents for everything.
 Done when: usable by touch alone on the Xeneon, and by keyboard alone on the

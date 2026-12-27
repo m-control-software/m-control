@@ -13,65 +13,79 @@ that gives more **stability and flexibility**.
 
 So B-103 built the same slice twice, in Angular 22 and in React 19: the strip of the approved
 [design](../design/README.md), with lane, board, tiles and wait bar, and a drag that starts with a
-long press. Both used the same CSS, demo data, board logic and 56 Playwright tests. The rules of
-the comparison were committed before any code.
+long press. They share the CSS, demo data, board logic and Playwright suite. The rules of the
+comparison were committed before any code.
 
-The code is deleted. It is in commit `a1c8035` of
+The code is deleted. It is in commit `285ef40` of
 [#43](https://github.com/m-control-software/m-control/pull/43), which `refs/pull/43/head` keeps.
 The rules are there in `spike/CRITERIA.md`, and the full table is in the description of #43.
 
-**Both stacks pass everything**, so the choice is about what comes after the first version:
+No stack fails a criterion for good, but each needed code of ours for the drag. The verification
+found faults in it that the first suite had missed. They are fixed, each with a test. React is there
+twice, with a library and with the drag of the Angular one, because the library is a choice and not
+a property of React:
 
-| | Angular 22 | React 19 |
-|---|---|---|
-| Support | 24 months per major, [with dates](https://angular.dev/reference/releases) | No period stated. Security fixes [for all affected majors](https://react.dev/community/versioning-policy) |
-| Majors in three years | 5. From v22 on, one a year | 1 |
-| Their build and test tools | Come with it, and are updated with it | Ours to update: Vite had 3 majors, its React plugin 2, Testing Library 2 |
-| Code of the slice on the previous major | Builds unchanged (21) | Builds unchanged (18) |
-| Runtime packages below 1.0 | None | 6 of 11, all of the drag library, with one npm maintainer. `scheduler`, a part of React, is at 0.28 |
-| Installed to build and test | 262 packages | 74 |
-| Asks of the repo | TypeScript 6.0.x, and a test run of its own (`ng test`) | Nothing |
-| Own code for the drag | 223 lines | About 165 lines, and the library |
-| JavaScript, gzip | 61 kB | 107 kB |
-| 20 tiles, 10 updates a second, CPU slowed 6 times | 0 to 1 long tasks | 8 to 11, with tiles memoised by hand |
-| 13 planted template mistakes caught | 12 | 11 |
+| | Angular 22, own drag | React 19, own drag | React 19, dnd-kit |
+|---|---|---|---|
+| Support | 24 months per major, [with dates](https://angular.dev/reference/releases) | No period stated. Security fixes [for all affected majors](https://react.dev/community/versioning-policy) | the same |
+| Majors in three years | 5. From v22 on, one a year | 1 | 1, and the library is at 0.5 |
+| Their build and test tools | Come with it, and are updated with it | Ours to update: Vite had 3 majors, its React plugin 2, Testing Library 2 | the same |
+| The slice on the previous major | Builds unchanged (21) | Builds, with one type to change (18) | Builds unchanged (18) |
+| Runtime packages below 1.0 | None | `scheduler`, a part of React | 6 of the library, with one npm maintainer, and `scheduler` |
+| Installed to build and test, with Vitest | 288 packages | 95 | 103 |
+| Asks of the repo | TypeScript 6.0.x, and a test run of its own (`ng test`) | Nothing | Nothing |
+| Own code for the drag | 233 lines | 248 lines | About 150 lines |
+| JavaScript, gzip | 61 kB | 75 kB | 106 kB |
+| Long tasks: 20 tiles, 10 updates a second, CPU slowed 6 times, 8 runs | 0 or 1 | 0 to 2 | 6 to 11 |
+| 13 planted template mistakes caught | 12 | 11 | 11 |
 
 ## Decision
 
-**The dashboard is built in Angular: standalone components, signals, zoneless. Its drag is our own
-code. The CDK drag-drop is not used.**
+**Open again since the verification: Angular or React.** The first version of this ADR proposed
+Angular, and compared it with React plus a library. Against React with the same drag, that lead is
+gone. By the criteria, in their order:
 
-1. **Why Angular.** Framework, build, test runner and accessible primitives come from one source,
-   on one schedule, with an end date for each version. With React only the rendering has that. The
-   rest is chosen, updated and replaced piece by piece.
-2. **The lead is small.** React has fewer majors and far fewer packages, and asks nothing of the
-   repo. Who weighs that more than one source with dates should take React, and nothing in the
-   spike speaks against it.
-3. **Why not the CDK drag-drop**, which D-05 counted in favour of Angular. On its own, it failed
-   17 of the 53 tests there were then. Ten of them have one cause that is quick to fix: the click
-   after a mouse drag opens the session. The others need more: it lifts a tile only when the finger
-   moves, follows a second finger, drops the tile when the system cancels the touch, goes on when
-   the session has ended, and has no keyboard.
-4. **The drag works on pointer events** and knows only spots, not sessions. `spot-drag.ts` in
-   `a1c8035` is the start for B-212 and B-403, and `drag.spec.ts` its test.
+1. **Stability does not separate them.** For Angular: support with dates, and one source for
+   framework, build, test runner and primitives. For React: 1 major against 5, and a third of the
+   packages. Below 1.0 or with one maintainer, neither needs anything that matters.
+2. **Flexibility goes to React, by one point of four.** A widget loaded by name, a drag that no
+   library offers and the amount of own code come out the same. Only Angular asks something of the
+   repo. Today that costs little: `typescript-eslint` has the same limit on TypeScript.
+3. **Agents: about even.** Angular catches one mistake more, and needs no memoisation by hand.
+4. **The tie rule** gives a tie to Angular, because the owner knows it best. It applies only if
+   point 2 is called too small to count.
+
+So the rules, read strictly, give **React, narrowly**. If point 2 counts as a tie, they give
+**Angular, by the tie rule**.
+
+**Settled in both cases:** the drag is our own, on pointer events, and knows only spots, not
+sessions. The CDK drag-drop, which D-05 counted in favour of Angular, is not used. On its own, it
+failed 17 of the 53 tests there were then. Ten have one cause that is quick to fix: the click after a
+mouse drag opens the session. The others need more: it lifts a tile only when the finger moves,
+follows a second finger, drops the tile when the system cancels the touch, goes on when the session
+has ended, and has no keyboard. `spot-drag.ts` in `285ef40`, one per stack, is the start for B-212
+and B-403, and `drag.spec.ts` its test.
 
 ## Consequences
 
-### Positive
+### With Angular
 - ✅ One yearly upgrade covers the framework and its tools
-- ✅ No runtime package below 1.0, and none with a single maintainer
-- ✅ Every update of a session redraws one tile, with no memoisation to forget
-- ✅ The owner knows Angular best, and can judge the code himself in an emergency. It was the
-  tie-breaker, and was not needed.
-
-### Negative
+- ✅ An update of a session redraws one tile, with no memoisation to forget
+- ✅ The owner can judge the code himself in an emergency
 - ❌ At least one major every two years, or the support ends
-- ❌ 262 packages at build time, 3.5 times as many as React needs
-- ❌ TypeScript waits for Angular: 22.3 accepts only 6.0.x, while 7.1 is out. `typescript-eslint`
-  has the same limit today, so this costs nothing yet.
+- ❌ TypeScript waits for Angular: 22.3 accepts only 6.0.x, while 7.1 is out
 - ❌ Component tests need Angular's compiler, so they do not run in the Vitest projects of the repo
+- ❌ A misspelled event name in a template, `(clik)="again()"`, is not reported
+
+### With React
+- ✅ Three runtime packages, and one major in three years
+- ✅ Tests run in the Vitest of the repo, and TypeScript is free
+- ❌ Build tool, test helpers, dialogs and menus are chosen and updated one by one
+- ❌ A tile without `memo` redraws with every update of any session, and nothing reports it
+- ❌ No promise of how long a major is supported
+
+### With both
 - ❌ The drag is ours to maintain, on every browser and device
-- ❌ A misspelled event name in a template, `(clik)="again()"`, is not reported. React reports it.
 
 ### Neutral
 - ⚪ A widget named only by data and loaded when it is shown (B-403) took one small file in both
@@ -79,17 +93,17 @@ code. The CDK drag-drop is not used.**
 
 ## Alternatives Considered
 
-### Option A: React 19 with Vite and `@dnd-kit/react`
+### Option A: React with `@dnd-kit/react` for the drag
 
-**Pros:** one major in three years; 74 packages; tests run in the Vitest of the repo; no limit on
-TypeScript. The library had only two gaps: the keyboard moved past the edge of the board, and the
-drag went on after its session had ended.
+**Pros:** announcements and a drop animation come with it, and it lifts a tile on a hold by itself.
 
 **Cons:** the library is at 0.5, and [0.4](https://github.com/clauderic/dnd-kit/blob/main/packages/react/CHANGELOG.md)
 broke its API in April 2026. Its stable predecessor, `@dnd-kit/core`, has had no release since
-December 2024. An own drag, as in Angular, would remove this risk but not the other choices.
+December 2024. It needed code of ours for the keyboard, for a session that ends and for a lost
+focus, and it throws an error of its own when a session ends during the hold. An own drag removes
+31 kB, two thirds of the gap to Angular, and nearly all long tasks.
 
-**Why rejected:** its stability ends at the rendering. This is the closer of the two alternatives.
+**Why rejected:** about 100 lines more replace it.
 
 shadcn/ui is code to copy, not a package. For a tile and a board it has nothing to add, so it was
 not used. Later, dialogs and menus would come from it or from Base UI (1.0 since December 2025).
@@ -101,21 +115,26 @@ not used. Later, dialogs and menus would come from it or from Base UI (1.0 since
 **Cons:** the hold, the second finger, the cancelled touch, the click after a drag and the keyboard
 all need code around it, and part of that has to hide events from the library.
 
-**Why rejected:** more to understand than the 223 lines that replace it.
+**Why rejected:** more to understand than the 233 lines that replace it.
 
 ## Not measured
 
 - The feel under a real finger, iOS, touch on Windows, the Xeneon and a screen reader. Touch was
   emulated, in one Chromium on Linux.
 - An upgrade of a grown app. The slice is small and used no router, forms or HTTP.
+- Whether a long press opens a browser menu: the emulated one sends no `contextmenu`. A right click
+  does, and both stacks prevent it.
 - Angular Aria, Base UI and the React Compiler.
 
 ## Open Questions
 
+- **Angular or React**, see "Decision".
 - **swap or insert.** Both work in both stacks. With *swap*, two tiles trade places and nothing
   else moves, as the direction "Place" asks. With *insert*, all tiles between the two spots move by
   one, as in an ordinary sortable grid. The owner chooses after trying both with a finger: for
   sessions (B-212) and for widgets (B-403), which may differ.
+- **May a move break a group?** B-212 groups the tiles by project, and in the spike a tile can go to
+  any spot. This is for the owner too.
 
 ## Related Decisions
 

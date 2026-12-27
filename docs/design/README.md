@@ -184,7 +184,8 @@ Added on 2026-12-27 at the owner's request (B-103). The mockup does not have it.
 - **A tap still opens the session.** A tap never moves a tile, and a drag never opens one.
 - **Mouse:** press and move. **Keyboard:** Space lifts and drops, arrows choose the spot, Esc puts
   it back.
-- What happens to the other tiles, *swap* or *insert*, is open:
+- What happens to the other tiles, *swap* or *insert*, and whether a tile may leave its project's
+  group, is open:
   [ADR-0017](../adr/0017-angular-for-the-dashboard-with-a-drag-of-our-own.md#open-questions).
 
 ## Settings
