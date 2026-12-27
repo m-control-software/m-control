@@ -80,8 +80,8 @@ holds that item back.
   started from the dashboard do not need it. Never work around the policy.
 - [x] **O-10** · Push the tag `v0.3.0`. Done 2026-12-22; it points at `d23706b`.
 - [x] **O-11** · Folded into O-12 on 2026-12-23: its baseline is step 1 there.
-- [ ] **O-12** · **Batch check on the work machine, once Phase 0 code is done.** Decided
-  2026-12-23: items merge on green CI and an accepted verification, and what only this
+- [x] **O-12** · **Batch check on the work machine, once Phase 0 code is done.** Done 2026-12-27; the
+  results are at the end. Decided 2026-12-23: items merge on green CI and an accepted verification, and what only this
   machine can show collects here. Until then, no `git pull` and no install there: it
   stays on v0.3.0. The orchestrator adds a line for every such item before marking it
   `done`. The laptop is within the owner's reach, so it goes in parts: the orchestrator gives the
@@ -211,16 +211,13 @@ holds that item back.
      differs, put the old path back.
   11. **Clean up:** delete the copy of `config.json` from step 1, and `config.json.before-b025` and
      `mctl.js.before-b025` from step 7. The first one and the second one hold tokens.
-  **Results, 2026-12-27:** steps 1 to 5, 7 and 8 pass; the compare found no regression. In step 6 `Get-StartApps`
-  passes. In step 9 everything passes but one source of `agent-status`, see below. In step 10 the pack has moved
-  with the same hashes, and `m-control-personal` no longer has it. **B-007:** the format hook, run by hand,
-  did nothing and said nothing, because PowerShell put a BOM in the pipe: B-041.
-  Still open: the format hook by hand once more, with B-041; the clean-up in step 11; the real install and the
-  Snipping Tool key in step 6 (they need the Stream Deck at hand; the new version gives the same `buildHash`, so
-  it can do them). Two checks wait for a chance and hold up nothing: the GitHub source in step 9, for which no
-  `githubToken` is set, and the format hook in a real session, on a computer where Claude Code runs the hooks of a
-  project.
-  If a check fails, the item gets a fix before B-021 and before any hub code (B-104).
+  **Results, 2026-12-27:** all steps pass, and every "open until O-12" in this file is settled. The compare found
+  no regression. The profile is installed with the same `buildHash`, its Snipping Tool key holds no version
+  number, and the key works. The employer's pack has moved with the same hashes, and `m-control-personal` no
+  longer has it. The copies of the config are deleted. One check failed: the format hook of B-007 did nothing and
+  said nothing, because PowerShell put a BOM in the pipe. B-041 repaired it, and it passes there now.
+  Two checks wait for a chance and hold up nothing: the GitHub source of `agent-status` with a real
+  `githubToken`, and the format hook in a real session, on a computer where Claude Code runs the hooks of a project.
 - [ ] **O-13** · **Not before 2027-04-01.** The first gate review (ROADMAP §7.5). Ask the orchestrator for it:
   it lists every step of CI with its time and what it caught since 2026-12-26, and you decide what goes.
   Set the date of the next one here, three months later.
