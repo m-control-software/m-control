@@ -27,12 +27,12 @@ of the repo. What is left to weigh:
 |---|---|---|---|
 | Support | 24 months per major, [with dates](https://angular.dev/reference/releases) | No period stated. Security fixes [for all affected majors](https://react.dev/community/versioning-policy) | the same |
 | Majors in three years, framework alone | 5. From v22 on, one a year | 1 | 1 |
-| The same, with build and test tools | 5, on one schedule | 8, in four packages: React 1, Vite 3, its React plugin 2, Testing Library 2 | 8, and the library is at 0.5 |
+| The same, with build and test tools. Vitest, 4 majors, comes on top in both | 5, on one schedule | 8, in four packages: React 1, Vite 3, its React plugin 2, Testing Library 2 | 8, and the library is at 0.5 |
 | The slice on the previous major | Builds unchanged (21) | Builds, with one type to change (18) | Builds unchanged (18) |
 | Runtime packages below 1.0 | None | `scheduler`, a part of React | 6 of the library, with one npm maintainer, and `scheduler` |
 | Installed to build and test | 288 packages | 95 | 103 |
 | TypeScript, while 7.1 is out | 6.0, by Angular and `typescript-eslint` | 6.0, by `typescript-eslint` | the same |
-| Asks of the repo | A test run of its own (`ng test`), four `allowBuilds` entries, a change to `package-manager.int.test.ts`, which its lockfile content fails | Nothing | Nothing |
+| Asks of the repo | A test run of its own (`ng test`), four `allowBuilds` entries, a change to `package-manager.int.test.ts`, which its lockfile content fails | `.tsx` in the ESLint and Vitest configs | the same |
 | Own code for the drag | 240 lines | 255 lines | About 150 lines |
 | JavaScript, gzip | 62 kB | 75 kB | 107 kB |
 | Long tasks: 20 tiles, 10 updates a second, CPU slowed 6 times, 8 runs | 0 or 1 | 0 or 1 | 6 to 11 |
@@ -42,12 +42,13 @@ of the repo. What is left to weigh:
 
 **Angular.** It is close. By the criteria, in their order:
 
-1. **Stability leans to Angular.** Each major has an end date, and one schedule covers framework,
-   build, test runner and primitives. React alone is calmer, 1 major against 5. With the tools it
-   needs, it is 8 in four packages against 5.
-2. **Flexibility leans to React, by a little.** It brings a third of the packages, and its tests run
-   in the Vitest of the repo. A widget loaded by name, a drag that no library offers and the amount
-   of own code come out the same.
+1. **Stability leans to Angular,** and this is a judgment. For Angular: each major has an end date,
+   and one schedule covers framework, build, test builder and primitives. For React: alone it is
+   calmer, 1 major against 5, and it brings a third of the packages. With the tools it needs, it is 8
+   majors in four packages against 5. The dates and the one schedule weigh more here.
+2. **Flexibility leans to React, by a little.** Its tests run in the Vitest of the repo, and it asks
+   for less there. A widget loaded by name, a drag that no library offers and the amount of own code
+   come out the same.
 3. **Agents: about even.** Angular catches one mistake more.
 4. **A tie goes to Angular.** This rule was written before the code: the owner knows Angular, and
    can judge the code himself in an emergency.
@@ -60,7 +61,7 @@ depend on the stack, so they would survive a change.
 `1f388e3` is the start for B-212 and B-403, and `drag.spec.ts` its test.
 
 **A moved tile is inserted**, for sessions (B-212) and for widgets (B-403). It takes the spot, and
-only the tiles from there to the first empty spot make room. The order is the owner's priority: a new
+only the tiles from there towards its old spot, up to the first empty one, make room. The order is the owner's priority: a new
 important session has to go first without breaking the order of the others. With *swap*, the tile that
 was first would land at the end. The direction "Place" still holds, because tiles move only when he
 moves one.
@@ -92,7 +93,7 @@ After that, the owner's order wins.
 ### Option A: React with the same drag
 
 **Pros:** three runtime packages and 95 in all; one major in three years; tests in the Vitest of the
-repo; no change to its rules; TypeScript is free of the framework.
+repo; hardly a change to its configs; TypeScript is free of the framework.
 
 **Cons:** build tool, test helpers, dialogs and menus are chosen and updated one by one. No period of
 support is stated. A tile without `memo` redraws with every update of any session, and nothing

@@ -134,6 +134,8 @@ tile stays lit, the lane still counts it, and its bar keeps filling and then sta
   lane sorts, oldest wait first.
 - The board changes between large and compact only when nobody has touched it for
   10 seconds. The spot of an ended session stays empty for a while.
+- A tile that is too low for all its lines, as on a phone held sideways, is a compact one with
+  any number of sessions. Its status and time are never cut or covered.
 - In the lane, a session is named by its project, and also by its title if the project has
   more than one. With more than three names, a project with several is counted: "gantry (2)".
 - More than 20 sessions is not designed. The last spot should then say how many are
@@ -210,7 +212,8 @@ Added on 2026-12-27 at the owner's request (B-103). The mockup does not have it.
 - **Mouse:** press and move. **Keyboard:** Space lifts and drops, arrows choose the spot, Esc puts
   it back.
 - **The tile is inserted** ([ADR-0017](../adr/0017-angular-for-the-dashboard-with-a-drag-of-our-own.md#decision)).
-  Only the tiles from the new spot to the first empty one make room. The others stay.
+  Only the tiles from the new spot towards the old one, up to the first empty spot, make room.
+  The others stay.
 - **A tile may leave its project's group.** The group only decides where a new session appears.
 
 ## Settings
