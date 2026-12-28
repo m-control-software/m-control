@@ -18,6 +18,8 @@ export type IconId =
   | 'down';
 
 export const ICON_STROKE = 2.2;
+/** The very large icon of a takeover has thinner lines. */
+export const ICON_STROKE_LARGE = 1.7;
 
 export const ICONS: Record<IconId, string> = {
   starting: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 3.5"/>',

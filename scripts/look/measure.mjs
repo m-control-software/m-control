@@ -2,7 +2,7 @@
 // function, so none of them can use anything from outside of itself.
 
 /** Every word, control and size on the visible stages. */
-export function findProblems({ touch, decide, textMin, minTouchPx }) {
+export function findProblems({ touch, onTile, decide, textMin, minTouchPx }) {
   const problems = [];
   let words = 0;
   let controls = 0;
@@ -151,9 +151,11 @@ export function findProblems({ touch, decide, textMin, minTouchPx }) {
     for (const el of stage.querySelectorAll(
       'button, [tabindex]:not(.reqbody)'
     )) {
+      if (el.offsetParent === null) continue;
       controls++;
       const wanted = Math.max(
-        (el.closest('.decide') ? decide : touch) * unit,
+        (el.closest('.decide') ? decide : el.closest('.act') ? onTile : touch) *
+          unit,
         minTouchPx
       );
       // Not the box on the screen: a pressed one is a little smaller.

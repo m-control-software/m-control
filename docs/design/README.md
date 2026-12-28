@@ -265,22 +265,47 @@ should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
 
 ## What B-102 changed
 
-The mockup and the images here still show the old values.
+Everything that looks different from the approved mockup. All other colours, icons, status
+words, text sizes and touch targets are the same: a script compared each of them. The
+mockup and the images here still show the old values.
+
+**Colours**
 
 | What | Was | Is | Why |
 |------|-----|----|-----|
 | Muted text on light themes | Panel `#3a4a52`, Pine `#3a504c`, Plum `#4e3d5d`, Harbour `#33466a` | `#314048`, `#374d49`, `#493858`, `#2f4165` | 3.89 to 4.32 on a free place, now at least 4.5 |
 | Red in Harbour, dark | `#cf2740` | `#ce2640` | A button on it had 4.46 under the mouse |
 | Empty part of a wait bar in the lane, in Signal, light | `#6a665e` | `#4f4b44` | 1.98 against the filled part, now 3.0 |
-| Focus ring | A gap in the colour of the grout inside | A light or dark line on both sides | 1.4 to 2.8 on the grout of light themes and High contrast, now at least 6 |
-| Mark on the wait bar | One gap | A gap between two lines | 1.5 to 2.5 on the empty part, now at least 3 |
-| Width factor | Sofia Sans 0.98, Atkinson 0.89, Iosevka 0.92 | 0.965, 0.88, 0.88 | "Needs permission · Terminal" was cut off |
-| "Nothing needs you" and the other large headings of the lane | The same size in every font | They follow the width factor | Cut off in four fonts |
-| Text | "Claude Code · Terminal", "Was working when last read", "Had finished when last read", "128 min" | "Claude · Terminal", "Last seen working", "Last seen done", "2 h 08" | Did not fit next to the time, or not in the lane |
 
-Letters are equally tall in all fonts through `size-adjust` in the font files' CSS. The
-mockup used `font-size-adjust`, which Chrome 159 applies twice at some sizes, so a word
-could fit at one scale and be cut at the next.
+**Shapes**
+
+| What | Was | Is | Why |
+|------|-----|----|-----|
+| Focus ring | A line in the colour of the grout inside of it | A light or dark line on both sides | 1.4 to 2.8 on the grout of light themes and High contrast, now at least 6 |
+| Mark on the wait bar | One gap | A gap between two lines | 1.5 to 2.5 on the empty part, now at least 3 |
+| "Answer here" on a desktop with a touch screen | 33 px high | 44 px | The minimum for a finger |
+| Six small values | Selected session on a desktop 1.2, takeover edge 2, corner of a key 1.2, outline of a text box and a theme 0.4, line beside a tool call and around the chosen small tile 0.8 | 1.1, 1.8, 1.4, 0.5, 0.9 | They follow the few widths and radii that the other parts have |
+
+**Texts**
+
+| What | Was | Is | Why |
+|------|-----|----|-----|
+| Agent on a tile | "Claude Code" | "Claude" | "Claude Code · VS Code" was cut in Atkinson next to "read 9 min ago" |
+| Last known status | "Was working when last read", "Had finished when last read" | "Last seen working", "Last seen done" | Cut in Atkinson, the second also in Iosevka |
+| An hour or more | "72 min", "read 72 min ago" | "1 h 12", "read 1 h ago"; later "12 h", "3 d" | Three digits did not fit in the lane, on an alert or on a tile. The mockup shows no wait over 55 min |
+| Width factor | Sofia Sans 0.98, Atkinson 0.89, Iosevka 0.92 | 0.965, 0.88, 0.88 | "Needs permission · Terminal" was cut in the lane in all three |
+| "Nothing needs you", "Can’t tell", "No agents" | The same size in every font | They follow the width factor | "Nothing needs you" went on to a second line in Sofia Sans, Atkinson and Iosevka |
+| Name on a compact tile | Leaves 14 for the time | Leaves 15 | Room for "9 h 59" |
+
+**Too small to notice**
+
+- Text of several lines has one line height, 1.3. It was 1.2 to 1.4, and 0.95 for the
+  heading of a takeover, which matters only when that heading needs two lines.
+- Outside of a tile, spaces follow one scale. Nothing moved by more than half a unit.
+- Letters are up to 4 % wider or narrower at some sizes. They are equally tall in all fonts
+  through `size-adjust` in the font files' CSS. The mockup used `font-size-adjust`, which
+  Chrome 159 applies twice at some sizes, so a word could fit at one scale and be cut at the
+  next.
 
 The strip has no layout for 9 to 12 large tiles. The picture of
 [every status](images/strip-every-status.png) has 12, only to show them together, and the

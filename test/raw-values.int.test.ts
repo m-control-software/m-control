@@ -82,6 +82,10 @@ describe('raw values are found', () => {
         '.a { border-top-left-radius: 6px; }',
         '.a { border-bottom: 1px solid var(--c-edge); }',
         '.a { outline-width: 2px; }',
+        '.a { font-size: var(--fs-text, 14px); }',
+        '.a { font-size: calc(var(--fs-text) * 1.5); }',
+        '.a { font-size: max(var(--fs-min), 14px); }',
+        '.a { stroke-width: 2; }',
         '.a { transition: opacity .2s; }',
         '.a { animation: mc-spin 6s linear infinite; }',
         '.a { filter: drop-shadow(0 0 var(--sp-1) var(--c-ink)); }',
@@ -113,6 +117,19 @@ describe('raw values are found', () => {
         '<style>.a { color: #123456 }</style>',
         '@if (a < b) { <p style="color: red">x</p> }',
         '<p class="bg-[#ff6900]">x</p>',
+        '<p class="text-[#000]">x</p>',
+        `<p [class]="'text-[#000]'">x</p>`,
+        `@let accent = '#ff6900';`,
+        `@let accent = on() ? '#fff' : ink();`,
+        `<p style="color: {{ on ? '#fff' : '#ff6900' }}">x</p>`,
+        `<p style="color: {{ on ? 'red' : 'var(--c-ink)' }}">x</p>`,
+        '<p style="padding: {{ n }}px">x</p>',
+        `<p [style]="'color: #ff6900; padding: 4px'">x</p>`,
+        `<p [style]="on ? 'padding: 4px' : ''">x</p>`,
+        '<path fill=white />',
+        '<path stroke-width="2" />',
+        '<path [attr.stroke-width]="2" />',
+        '<text font-size="14">x</text>',
       ],
     ],
     [
@@ -133,6 +150,11 @@ describe('raw values are found', () => {
         '@Component({ styles: [`:host { padding: 4px }`] }) class A {}',
         `@Component({ host: { '[style.color]': '"red"' } }) class A {}`,
         `@Component({ host: { style: 'color: red' } }) class A {}`,
+        `class A { @HostBinding('style.color') c = 'red'; }`,
+        `class A { @HostBinding('style.padding.px') p = 4; }`,
+        `class A { @HostBinding('style.color') get c() { return 'red'; } }`,
+        `renderer.setStyle(el, 'color', 'red');`,
+        `renderer.setAttribute(el, 'fill', 'red');`,
       ],
     ],
     [
@@ -150,6 +172,9 @@ describe('raw values are found', () => {
         `const a = <p className="text-[#ff6900]" />;`,
         'const A = styled.p`color: red;`;',
         'const A = css`padding: ${n}px;`;',
+        '<path strokeWidth={2} />;',
+        '<text fontSize="14" />;',
+        "const a = <p style={{ color: `${on ? '#fff' : b}` }} />;",
       ],
     ],
     [
@@ -162,6 +187,17 @@ describe('raw values are found', () => {
         `element.style.color = 'red';`,
         `element.style.setProperty('padding', '4px');`,
         `context.fillStyle = '#ff6900';`,
+        `const border = '1px solid #ffffff';`,
+        `const border = '1px solid #000000';`,
+        `const border = '1px solid #fff';`,
+        'const styles = `:host { color: #ffffff }`;',
+        'const styles = `:host { color: red }`;',
+        'const styles = `.a { padding: 4px; } .b { gap: ${n}px; }`;',
+        "const a = `${on ? '#ff6900' : b}`;",
+        `element.style['color'] = 'red';`,
+        `element.style.cssText = 'color: red';`,
+        `element.setAttribute('style', 'color: red');`,
+        `element.setAttribute('fill', 'red');`,
         'const a = html`<p style="color: red">${b}</p>`;',
         'const a = html`<p>${on ? html`<b style="color: red"></b>` : {}}</p>`;',
       ],
@@ -195,6 +231,8 @@ describe('nothing else is', () => {
         .a { content: "; color: red"; --n: 3; width: calc(var(--u) * 80); }
         .a { box-shadow: inset 0 0 0 var(--line-ring) var(--c-lit-ring); }
         .a { background-image: linear-gradient(135deg, var(--c-tile) 0 50%); }
+        .a { font-size: max(var(--fs-min), var(--fs-text)); }
+        .a { font-size: var(--tile-name, var(--fs-text)); stroke-width: var(--icon-stroke); }
         .a { color: CanvasText; animation-name: tan; view-transition-name: red; }`,
       'apps/dashboard/src/good.scss': `
         // color: red; 14px
@@ -207,12 +245,21 @@ describe('nothing else is', () => {
         <p [style.width.px]="14" [style.color]="ink()" [class.red]="on">x</p>
         <p [style.color]="tone === 'red' ? 'var(--c-fail)' : null">x</p>
         <path fill="none" stroke="currentColor" d="M0 0" />
+        <path fill=none stroke-width="var(--icon-stroke)" />
+        @let ink = 'var(--c-ink)'; @let title = 'See #482';
+        <p style="width: {{ share }}%; color: {{ ink }}" [style]="styles()">x</p>
+        <p class="tile [#482]" [attr.title]="'Fixed #482913'">x</p>
         @if (a < b && c > d) { <p (click)="pick('red')">x</p> }`,
       'apps/dashboard/src/good.ts': component(`
         <input #add><p [style.color]="ink()">#482</p>`),
       'apps/dashboard/src/good.tsx': `
         const issue = '#482'; const text = 'See #1482 and #abc'; const r = 'red';
         document.querySelector('#main'); const color = 'red';
+        document.querySelector('#add'); root.querySelectorAll('#facade .x');
+        el.closest('#fed'); const pull = 'Pull request #482913, #1482'; go('#main');
+        const selector = '#add'; router.navigate([], { fragment: '#cab' });
+        const json = '{ "color": 1 }'; const t = \`\${n} px, see #\${id}\`;
+        element.style.width = '14px'; element.setAttribute('fill', 'none');
         export const A = () => <p style={{ color: 'var(--c-ink)', width: 14,
           fontSize: 'var(--fs-text)', margin: 0 }} title="red"
           onClick={() => rgb(1)}>white</p>;`,

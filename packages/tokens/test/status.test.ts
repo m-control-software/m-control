@@ -28,6 +28,18 @@ describe('a status', () => {
     expect(looks.filter((l) => l.look === 'hatched')).toHaveLength(2);
   });
 
+  it('that works or waits has its motion, and the others have none', () => {
+    const moving = Object.entries(STATUSES)
+      .filter(([, l]) => l.motion)
+      .map(([id, l]) => [id, l.motion]);
+    expect(Object.fromEntries(moving)).toEqual({
+      working: 'spin',
+      starting: 'spin',
+      'awaiting-permission': 'arrive',
+      'awaiting-input': 'arrive',
+    });
+  });
+
   it('that is inferred says so', () => {
     expect(wordsOf('working')).toBe('Working');
     expect(wordsOf('working', { inferred: true })).toBe('Probably working');

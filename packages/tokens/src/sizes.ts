@@ -21,12 +21,26 @@ export const TOUCH = {
   min: 10,
   /** Approve and Deny: 14 mm. */
   decide: 14,
+  /** Buttons that you use often or without looking: the chat, the steppers. */
+  often: 12,
+  choice: 11.5,
+  close: 11,
+  takeover: 20,
+  /** The on-screen keyboard. */
+  key: 11,
+  'key-width': 10.5,
   /** Between two of them, where a slip matters. */
   gap: 2,
-  decideGap: 8,
-  /** On the other screens, with a mouse only. */
+  'decide-gap': 8,
+  'key-gap': 1.4,
+} as const;
+
+/** On the other screens the smallest control follows what the computer has. */
+export const POINTER = {
+  /** Only a mouse, and the same for a button on a tile. */
   mouse: 9,
-  /** On the other screens, as soon as the computer has a touch screen. */
+  'mouse-tile': 8,
+  /** Also a touch screen: this, and never less than the pixels below. */
   touch: 11,
   touchMinPx: 44,
 } as const;
@@ -48,10 +62,20 @@ export const TEXT = {
   meta: { size: TEXT_MIN, fit: 0 },
   code: { size: 3.9, fit: 0 },
   text: { size: 4.1, fit: 1 },
-  /** Conversations, and other text of more than a line. */
-  read: { size: 4.3, fit: 0 },
+  /** What a session did. */
+  log: { size: 4.2, fit: 0 },
+  /** Conversations. */
+  chat: { size: 4.3, fit: 0 },
+  choice: { size: 4.3, fit: 1 },
+  theme: { size: 4.4, fit: 1 },
   item: { size: 5, fit: 1 },
+  lead: { size: 5, fit: 0 },
+  source: { size: 5.6, fit: 0 },
   action: { size: 6, fit: 0 },
+  /** The project on a failed alert. */
+  'alert-item': { size: 6.4, fit: 1 },
+  /** The project on an alert, and the banner. */
+  'alert-name': { size: 7, fit: 0 },
   /** A wait in the lane. */
   wait: { size: 7.2, fit: 1 },
   title: { size: 7.4, fit: 0 },
@@ -61,9 +85,17 @@ export const TEXT = {
   takeover: { size: 17, fit: 0 },
   'alert-wait': { size: 24, fit: 2 },
   count: { size: 25, fit: 0 },
+  'takeover-wait': { size: 25, fit: 2 },
 } satisfies Record<string, TextSize>;
 
 export type TextRole = keyof typeof TEXT;
+
+/** The text of a button. */
+export const BUTTON_TEXT: Record<LayoutId, TextRole> = {
+  strip: 'item',
+  desktop: 'text',
+  ultrawide: 'text',
+};
 
 export const LINE_HEIGHT = { solid: 1, label: 1.12, read: 1.3 } as const;
 
@@ -72,11 +104,18 @@ export const SPACE = {
   2: 2,
   3: 3,
   4: 4,
+  5: 5,
   6: 6,
+  7: 7,
   8: 8,
+  9: 9,
+  10: 10,
   /** Between two lines of labels, from letters to letters. */
   label: 2.6,
 } as const;
+
+/** A wait in the lane: above it, above its second line, and above its bar. */
+export const LANE = { item: 2.8, words: 2, bar: 2.3 } as const;
 
 export const RADIUS = { button: 1.4, swatch: 0.4 } as const;
 
@@ -96,8 +135,12 @@ export const LINE = {
 } as const;
 
 export const ICON = {
+  choice: 4.2,
   text: 4.6,
+  title: 5,
   button: 5.4,
+  action: 6,
+  banner: 7,
   alert: 17,
   takeover: 44,
 } as const;
@@ -105,9 +148,9 @@ export const ICON = {
 /** The mark of the alert limit on a wait bar: a gap with a line on each side. */
 export const WAIT_MARK = { gap: 0.7, side: 0.5 } as const;
 
-export type DensityId = 'large' | 'compact';
+export type DensityId = 'large' | 'compact' | 'mini';
 
-/** A tile. Up to 8 sessions are `large`, up to 20 `compact`. */
+/** A tile. Up to 8 sessions are `large`, up to 20 `compact`. `mini` is next to a chat. */
 export interface Density {
   /** Space inside the tile, and below the text when there is a wait bar. */
   top: number;
@@ -122,6 +165,10 @@ export interface Density {
   'gap-title': number;
   'gap-branch': number;
   'gap-sub': number;
+  /** Above and below the line with "Answer here", and the band of `done`. */
+  'gap-answer': number;
+  'under-answer': number;
+  band: number;
   /** The wait bar, and the space below it. */
   wait: number;
   'wait-bottom': number;
@@ -140,6 +187,9 @@ export const DENSITY: Record<DensityId, Density> = {
     'gap-title': 2.6,
     'gap-branch': 2.3,
     'gap-sub': 2.5,
+    'gap-answer': 1.4,
+    'under-answer': 0.8,
+    band: 1.1,
     wait: 2.4,
     'wait-bottom': 2.4,
   },
@@ -149,13 +199,37 @@ export const DENSITY: Record<DensityId, Density> = {
     'bottom-lit': 4.5,
     name: { size: 5, fit: 1 },
     status: { size: 4.7, fit: 1 },
-    age: { size: 4.7, fit: 1 },
+    age: { size: 4.7, fit: 0 },
     icon: 5.2,
     'gap-name': 0,
     'gap-title': 2.2,
     'gap-branch': 0,
     'gap-sub': 0,
+    'gap-answer': 0,
+    'under-answer': 0,
+    band: 1.1,
     wait: 1.7,
     'wait-bottom': 1.7,
   },
+  mini: {
+    top: 0,
+    bottom: 0,
+    'bottom-lit': 1.6,
+    name: { size: 4.1, fit: 1 },
+    status: { size: TEXT_MIN, fit: 0 },
+    age: { size: TEXT_MIN, fit: 0 },
+    icon: 5,
+    'gap-name': 0,
+    'gap-title': 0,
+    'gap-branch': 0,
+    'gap-sub': 1.9,
+    'gap-answer': 0,
+    'under-answer': 0,
+    band: 0,
+    wait: 1.3,
+    'wait-bottom': 1.2,
+  },
 };
+
+/** Tiles of one project stand closer together by this. */
+export const TILE_JOIN = 0.75;

@@ -1,10 +1,16 @@
 // What counts as a raw value, and where to look for one, for scripts/raw-values.mjs
 // (`pnpm raw-values`).
 //
-// Not checked, because it is layout or cannot be told from other code: width,
-// height, position and grid tracks, line-height, opacity, a custom property that
-// holds anything but a colour, a style object that is not written inside `style`, and
-// a colour that is put together at run time.
+// Not checked, because it is layout or cannot be told from other code:
+//   - width, height, position, grid tracks, line-height and opacity;
+//   - a custom property that holds anything but a colour;
+//   - a style object that is not written inside of `style`, also when its type is
+//     CSSProperties;
+//   - classes of a CSS framework that have a value in their name, such as `p-4`,
+//     `text-red-500` or `p-[3px]`. A colour in brackets is found;
+//   - `element.animate()`, a canvas, and the text between tags;
+//   - a colour by its name in a string that nothing says the use of: `const a = 'red'`;
+//   - a value that is put together at run time.
 
 import { extname } from 'node:path';
 import ts from 'typescript';
@@ -27,8 +33,17 @@ const TIME = /(?<![\w#.-])[-+]?(?:\d+\.?\d*|\.\d+)m?s\b/gi;
 const isZero = (n) => parseFloat(n) === 0;
 const rawLength = (v) =>
   (v.match(LENGTH) ?? []).some((n) => !isZero(n)) || /var\(\s*--u\b/.test(v);
-const onlyTokens = (v) =>
-  /^(?:(?:var\([^()]*\)|inherit|unset|initial|revert)[\s,/]*)*$/i.test(v);
+/** Variables, and what chooses between them. A number would make a new value. */
+function onlyTokens(value) {
+  let rest = value;
+  for (let before = ''; before !== rest; ) {
+    before = rest;
+    rest = rest.replace(/var\(\s*--(?!u\s*[,)])[\w-]+\s*(?:,\s*)?\)/g, '');
+  }
+  return /^(?:(?:calc|min|max|clamp)\(|inherit|unset|initial|revert|[\s,/()])*$/i.test(
+    rest
+  );
+}
 
 const COLOUR_PROPERTY =
   /^(?:color|fill|stroke|background(?:-color|-image)?|.*-color|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|outline|box-shadow|text-shadow|filter|backdrop-filter|column-rule|text-decoration|mask(?:-image)?|bgcolor)$/;
@@ -49,6 +64,11 @@ const RULES = [
     of: /^font-weight$/,
     raw: (v) => !onlyTokens(v),
     use: 'var(--fw-text) or var(--fw-strong)',
+  },
+  {
+    of: /^stroke-width$/,
+    raw: (v) => !onlyTokens(v),
+    use: 'var(--icon-stroke)',
   },
   {
     of: /^font$/,
@@ -111,22 +131,29 @@ export function rawIn(property, value) {
   return RULES.find((r) => r.of.test(name) && r.raw(text))?.use;
 }
 
+/** Text that is written like a value or a rule of CSS. */
+const LIKE_CSS =
+  /\d(?:px|r?em)\b|\b(?:solid|dashed|dotted|double)\b|gradient\(|[\w-]\s*:[^;{}]*;|\{[^{}]*:[^{}]*\}/;
+/** A rule, such as `:host { color: red }`. */
+const CSS_RULE = /\{\s*-{0,2}[a-z][\w-]*\s*:[^{}]*\}/;
+
 /**
- * A colour in a string that says nothing about where it goes. `#482` can be a pull
- * request and `#add` an element, so a short one has to be the whole string or come
- * after `[` or `:`, and one of digits only has to be the whole string.
+ * A colour in a string that says nothing about where it goes. `#1482` can be a pull
+ * request and `#add` an element, so what is not surely a colour has to be the whole
+ * string, or stand where CSS or a class of Tailwind has one.
  */
 export function isColour(text) {
   if (/(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]/i.test(text))
     return true;
   if (/(?<![\w-])color-mix\(\s*in\s/i.test(text)) return true;
+  if (/-\[#[\da-f]{3,8}\]/i.test(text)) return true;
+  if (LIKE_CSS.test(text) && HEX.test(text.replace(/url\([^)]*\)/gi, '')))
+    return true;
   const whole = text.trim();
   if (/^#(?:[\da-f]{6}|[\da-f]{8})$/i.test(whole)) return true;
   if (/^#[\da-f]{3,4}$/i.test(whole)) return !/^#\d+$/.test(whole);
-  return (
-    /(?<![\w&/])#(?=[\da-f]*[a-f])(?=[\da-f]*\d)(?:[\da-f]{8}|[\da-f]{6})(?![\w-])/i.test(
-      text
-    ) || /[[:]#(?=[\da-f]*[a-f])[\da-f]{3,8}(?![\w-])/i.test(text)
+  return /(?<![\w&/])#(?=[\da-f]*[a-f])(?:[\da-f]{8}|[\da-f]{6})(?![\w-])/i.test(
+    text
   );
 }
 
@@ -178,15 +205,18 @@ function checkCss(text, report, { scss = false } = {}) {
   declaration(css.length);
 }
 
-/** Attributes that are colours in SVG and old HTML. */
-const COLOUR_ATTRIBUTE =
-  /^(?:fill|stroke|color|stop-color|flood-color|lighting-color|bgcolor)$/;
+/** Attributes that are style in SVG and old HTML, `bgcolor` among them. */
+const STYLE_ATTRIBUTE =
+  /^(?:fill|stroke|(?:stop-|flood-|lighting-|bg)?color|stroke-width|font-(?:size|family|weight))$/;
 /** Their value is an address or a name. */
 const NO_COLOUR_ATTRIBUTE = /^(?:.*href|src|id|for|routerlink|fragment|d)$/i;
 
 const EXPRESSION = 'x.tsx';
 const parse = (name, text) =>
   ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
+
+/** The start of a declaration that an interpolation is part of. */
+const DECLARATION_START = /([\w-]+)\s*:[^:;]*$/;
 
 /** An expression of an Angular binding. `check` gets the node. */
 function inExpression(text, offset, report, check) {
@@ -204,18 +234,38 @@ function checkHtml(text, report) {
       return open + blank(css) + close;
     }
   );
+  for (const m of rest.matchAll(/@let\s+[\w$]+\s*=([^;]*);/g)) {
+    inExpression(
+      m[1],
+      m.index + m[0].length - m[1].length - 1,
+      report,
+      checkStrings
+    );
+  }
   const tags = /<[a-z][\w:-]*((?:\s+|"[^"]*"|'[^']*'|[^>"'])*)>/gi;
-  const attributes = /([^\s=>"'/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+  const attributes = /([^\s=>"'/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
   for (const tag of rest.matchAll(tags)) {
     const first = tag.index + tag[0].indexOf(tag[1]);
     for (const a of tag[1].matchAll(attributes)) {
       const name = a[1].toLowerCase();
-      const value = a[2] ?? a[3];
-      const at = first + a.index + a[0].length - value.length - 1;
+      const value = a[2] ?? a[3] ?? a[4];
+      const quoted = a[4] === undefined ? 1 : 0;
+      const at = first + a.index + a[0].length - value.length - quoted;
       const here = (o, ...found) => report(at + o, ...found);
       const bound = /^\[(?:attr\.)?(.+)\]$/.exec(a[1]);
       if (name === 'style') {
-        checkCss(value.replace(/\{\{[\s\S]*?\}\}/g, blank), here);
+        const css = value.replace(
+          /\{\{([\s\S]*?)\}\}/g,
+          (all, inside, start) => {
+            const property = DECLARATION_START.exec(value.slice(0, start))?.[1];
+            inExpression(inside, at + start + 2, report, (node, tell) =>
+              checkStyleValue(node, property ?? 'color', tell)
+            );
+            // What comes out of it counts as a number: `{{ n }}px` is a raw length.
+            return '1'.padStart(all.length);
+          }
+        );
+        checkCss(css, here);
       } else if (bound && /^style\./.test(bound[1])) {
         const [, property, unit] = bound[1].split('.');
         inExpression(value, at, report, (node, tell) =>
@@ -223,14 +273,15 @@ function checkHtml(text, report) {
         );
       } else if (bound && /^(?:style|ngStyle)$/.test(bound[1])) {
         inExpression(value, at, report, checkStyleObjects);
-      } else if (COLOUR_ATTRIBUTE.test(bound ? kebab(bound[1]) : name)) {
-        const property = bound ? bound[1] : name;
+      } else if (STYLE_ATTRIBUTE.test(bound ? kebab(bound[1]) : name)) {
+        const property = bound ? kebab(bound[1]) : name;
         if (bound) {
           inExpression(value, at, report, (node, tell) =>
-            checkStyleValue(node, 'color', tell)
+            checkStyleValue(node, property, tell)
           );
-        } else if (rawIn('color', value)) {
-          report(at, property, value, COLOUR_USE);
+        } else {
+          const use = rawIn(property, value);
+          if (use) report(at, property, value, use);
         }
       } else if (!NO_COLOUR_ATTRIBUTE.test(name) && isColour(value)) {
         report(at, a[1], value, COLOUR_USE);
@@ -263,6 +314,7 @@ function checkStyleValue(node, property, report, unitOf) {
     if (text !== undefined) {
       const use = rawIn(unitOf || property, text);
       if (use) report(n.getStart(), unitOf || property, text, use);
+      n.templateSpans?.forEach((s) => visit(s.expression));
       return;
     }
     if (ts.isNumericLiteral(n)) {
@@ -289,9 +341,13 @@ function checkStyleValue(node, property, report, unitOf) {
 const nameOf = (n) =>
   n && (ts.isIdentifier(n) || ts.isStringLiteralLike(n)) ? n.text : undefined;
 
-/** `{ color: 'red', 'font-size.px': 12 }`, wherever it is below the node. */
+/** `{ color: 'red', 'font-size.px': 12 }` or 'color: red', wherever it is below. */
 function checkStyleObjects(node, report) {
   const visit = (n) => {
+    if (textOf(n)?.includes(':')) {
+      embedded(n, report, checkCss);
+      return;
+    }
     if (ts.isPropertyAssignment(n)) {
       const name = nameOf(n.name);
       if (name) {
@@ -309,13 +365,16 @@ function checkStyleObjects(node, report) {
 function checkStrings(node, report) {
   const visit = (n) => {
     const text = textOf(n);
-    if (text !== undefined && isColour(text)) {
-      report(n.getStart(), 'text', text, COLOUR_USE);
-      return;
-    }
+    if (text !== undefined) checkText(n, text, report);
     ts.forEachChild(n, visit);
   };
   visit(node);
+}
+
+/** A string that nothing says the use of: CSS, or a colour. */
+function checkText(node, text, report) {
+  if (CSS_RULE.test(text)) embedded(node, report, checkCss);
+  else if (isColour(text)) report(node.getStart(), 'text', text, COLOUR_USE);
 }
 
 /** A literal whose text is a template or a style sheet, at its place in the file. */
@@ -339,14 +398,90 @@ function embedded(node, report, check) {
   visit(node);
 }
 
+/** What gets the selector of an element, or the part of an address after `#`. */
+const TAKES_SELECTOR =
+  /^(?:querySelector(?:All)?|closest|matches|getElementById|locator)$/;
+const SELECTOR_NAME = /^(?:id|.*Id|.*[sS]elector|fragment|anchor|hash|href)$/;
+
+const lastName = (n) =>
+  ts.isPropertyAccessExpression(n) ? n.name.text : nameOf(n);
+
 function checkScript(file, text, report) {
   const source = parse(file, text);
+
+  /** `property` of an element gets `value`, whatever the way there is called. */
+  const setStyle = (property, value, unit) => {
+    if (property === 'cssText' || property === 'style')
+      return embedded(value, report, checkCss);
+    return checkStyleValue(
+      value,
+      unit ? '' : property,
+      report,
+      unit && property
+    );
+  };
+
+  /** `[style.x.px]` or `style.x` as the name of a binding. */
+  const bindingOf = (name) =>
+    /^\[?(?:style\.([\w-]+)(?:\.(\w+))?|attr\.([\w-]+))\]?$/.exec(name ?? '');
+
+  /** `element.style.color` or `element.style['color']` on the left of `=`. */
+  const styleOnLeft = (n) => {
+    if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
+      if (!/(?:^|\.)style$/.test(n.expression.getText())) return undefined;
+      return ts.isPropertyAccessExpression(n)
+        ? n.name.text
+        : nameOf(n.argumentExpression);
+    }
+    return undefined;
+  };
+
+  function checkCall(n) {
+    const name = lastName(n.expression);
+    const args = [...n.arguments];
+    if (TAKES_SELECTOR.test(name ?? '')) {
+      args.slice(1).forEach(visit);
+      visit(n.expression);
+      return true;
+    }
+    // setProperty('color', …), setStyle(element, 'color', …) of Renderer2
+    const at = { setProperty: 0, setStyle: 1 }[name];
+    if (at !== undefined && args.length > at + 1) {
+      setStyle(nameOf(args[at]) ?? 'color', args[at + 1]);
+      return true;
+    }
+    if (name === 'setAttribute' && args.length > 1) {
+      const [attribute, value] = args.slice(-2);
+      const property = nameOf(attribute) ?? '';
+      if (property !== 'style' && !STYLE_ATTRIBUTE.test(property)) return false;
+      setStyle(property, value);
+      return true;
+    }
+    return false;
+  }
+
+  /** `@HostBinding('style.color') name = 'red'`, or a getter that returns it. */
+  function checkHostBinding(n) {
+    const call = ts
+      .getDecorators(n)
+      ?.map((d) => d.expression)
+      .find(
+        (e) =>
+          ts.isCallExpression(e) && lastName(e.expression) === 'HostBinding'
+      );
+    const m = bindingOf(nameOf(call?.arguments[0]));
+    if (!m || (m[3] && !STYLE_ATTRIBUTE.test(m[3]))) return false;
+    const value = n.initializer ?? n.body;
+    if (value) setStyle(m[1] ?? m[3], value, m[2]);
+    return true;
+  }
+
   const visit = (n) => {
     if (ts.isJsxAttribute(n) && n.initializer) {
       const name = n.name.getText();
       if (name === 'style') return checkStyleObjects(n.initializer, report);
-      if (COLOUR_ATTRIBUTE.test(kebab(name)))
-        return checkStyleValue(n.initializer, 'color', report);
+      if (STYLE_ATTRIBUTE.test(kebab(name)))
+        return checkStyleValue(n.initializer, kebab(name), report);
       if (NO_COLOUR_ATTRIBUTE.test(name)) return undefined;
     }
     if (ts.isPropertyAssignment(n)) {
@@ -356,16 +491,34 @@ function checkScript(file, text, report) {
         return embedded(n.initializer, report, checkHtml);
       if (inDecorator && name === 'styles')
         return embedded(n.initializer, report, checkCss);
-      const host = /^\[style\.([\w-]+)(?:\.(\w+))?\]$/.exec(name);
-      if (host && textOf(n.initializer) !== undefined) {
+      const host = name.startsWith('[') && bindingOf(name);
+      const text = textOf(n.initializer);
+      if (host && text !== undefined) {
         const at = n.initializer.getStart() + 1;
-        return inExpression(textOf(n.initializer), at, report, (node, tell) =>
-          checkStyleValue(node, host[1], tell, host[2] && host[1])
+        return inExpression(text, at, report, (node, tell) =>
+          checkStyleValue(
+            node,
+            host[2] ? '' : (host[1] ?? host[3]),
+            tell,
+            host[2] && host[1]
+          )
         );
       }
-      if (name === 'style' && textOf(n.initializer) !== undefined)
+      if (name === 'style' && text !== undefined)
         return embedded(n.initializer, report, checkCss);
     }
+    if (
+      (ts.isPropertyAssignment(n) || ts.isVariableDeclaration(n)) &&
+      SELECTOR_NAME.test(nameOf(n.name) ?? '') &&
+      n.initializer &&
+      ts.isStringLiteralLike(n.initializer)
+    )
+      return undefined;
+    if (
+      (ts.isPropertyDeclaration(n) || ts.isGetAccessor(n)) &&
+      checkHostBinding(n)
+    )
+      return undefined;
     if (ts.isTaggedTemplateExpression(n)) {
       const tag = n.tag.getText();
       const check = /^(?:html|svg)$/.test(tag)
@@ -378,27 +531,17 @@ function checkScript(file, text, report) {
         return undefined;
       }
     }
-    // element.style.color = …, and element.style.setProperty('color', …)
     if (
       ts.isBinaryExpression(n) &&
       n.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isPropertyAccessExpression(n.left) &&
-      /(?:^|\.)style$/.test(n.left.expression.getText())
+      styleOnLeft(n.left)
     )
-      return checkStyleValue(n.right, n.left.name.text, report);
-    if (
-      ts.isCallExpression(n) &&
-      /\bstyle\.setProperty$/.test(n.expression.getText()) &&
-      n.arguments.length > 1
-    )
-      return checkStyleValue(
-        n.arguments[1],
-        nameOf(n.arguments[0]) ?? 'color',
-        report
-      );
+      return setStyle(styleOnLeft(n.left), n.right);
+    if (ts.isCallExpression(n) && checkCall(n)) return undefined;
     const literal = textOf(n);
     if (literal !== undefined) {
-      if (isColour(literal)) report(n.getStart(), 'text', literal, COLOUR_USE);
+      checkText(n, literal, report);
+      n.templateSpans?.forEach((s) => visit(s.expression));
       return undefined;
     }
     return ts.forEachChild(n, visit);

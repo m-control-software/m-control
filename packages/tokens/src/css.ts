@@ -7,12 +7,12 @@
  *   data-mode="dark"        dark or light. Without it: what the system says.
  *   data-font="barlow"      a font. Without it: Barlow.
  *   data-layout="strip"     what a unit is. Sizes exist only inside of one.
- *   data-density="compact"  the sizes of a small tile, inside of a layout.
+ *   data-density="compact"  the sizes of a small tile, inside of a layout. Also `mini`.
  *   data-surface="need"     a lit area: the usual roles get the colours for it.
  *   data-motion="reduced"   on the root: no motion, as when the system asks for it.
  */
 
-import { ICON_STROKE } from './icons.js';
+import { ICON_STROKE, ICON_STROKE_LARGE } from './icons.js';
 import {
   DEFAULT_FONT,
   FONTS,
@@ -23,14 +23,18 @@ import {
 } from './fonts.js';
 import { MOTION, PRESS_SCALE, STATE } from './motion.js';
 import {
+  BUTTON_TEXT,
   DENSITY,
   ICON,
+  LANE,
   LINE,
   LINE_HEIGHT,
+  POINTER,
   RADIUS,
   SPACE,
   TEXT,
   TEXT_MIN,
+  TILE_JOIN,
   TOUCH,
   UNIT,
   WAIT_MARK,
@@ -122,12 +126,14 @@ const sizes: Declarations = {
   '--line-hair': `max(1px, ${units(LINE.hair)})`,
   ...each('icon', ICON, units),
   '--icon-stroke': ICON_STROKE,
+  '--icon-stroke-large': ICON_STROKE_LARGE,
+  ...each('lane', LANE, units),
+  '--tile-join': units(TILE_JOIN),
   '--wait-mark': units(WAIT_MARK.gap),
   '--wait-mark-side': units(WAIT_MARK.side),
+  ...each('touch', TOUCH, units),
   '--touch': units(TOUCH.min),
-  '--touch-decide': units(TOUCH.decide),
-  '--touch-gap': units(TOUCH.gap),
-  '--touch-decide-gap': units(TOUCH.decideGap),
+  '--touch-tile': units(TOUCH.min),
 };
 
 const motion: Declarations = {
@@ -163,7 +169,7 @@ const everything = (scope: string) =>
     .map((s) => (s.startsWith('*') ? `${scope} ${s}` : `${scope}${s}`))
     .join(', ');
 
-const noTouchLayouts = keys<LayoutId>(UNIT)
+const pointerLayouts = keys<LayoutId>(UNIT)
   .filter((id) => id !== 'strip')
   .map((id) => `[data-layout='${id}']`)
   .join(', ');
@@ -231,7 +237,10 @@ export function tokensCss(fontFolder = '../fonts'): string {
     ...keys(SURFACES).map((id) => rule(`[data-surface='${id}']`, surface(id))),
 
     ...keys(UNIT).map((id) =>
-      rule(`[data-layout='${id}']`, { '--u': UNIT[id] })
+      rule(`[data-layout='${id}']`, {
+        '--u': UNIT[id],
+        '--fs-button': `var(--fs-${BUTTON_TEXT[id]})`,
+      })
     ),
     rule('[data-layout]', {
       ...sizes,
@@ -242,13 +251,21 @@ export function tokensCss(fontFolder = '../fonts'): string {
       'font-variant-ligatures': 'none',
       'line-height': 'var(--lh-label)',
     }),
-    rule(noTouchLayouts, { '--touch': units(TOUCH.mouse) }),
+    rule(pointerLayouts, {
+      '--touch': units(POINTER.mouse),
+      '--touch-tile': units(POINTER['mouse-tile']),
+    }),
     `@media (any-pointer: coarse) {\n${rule(
-      noTouchLayouts,
-      { '--touch': `max(${TOUCH.touchMinPx}px, ${units(TOUCH.touch)})` },
+      pointerLayouts,
+      {
+        '--touch': `max(${POINTER.touchMinPx}px, ${units(POINTER.touch)})`,
+        '--touch-tile': `max(${POINTER.touchMinPx}px, ${units(POINTER.touch)})`,
+      },
       '  '
     )}\n}`,
-    rule("[data-density='compact']", density('compact')),
+    ...(['compact', 'mini'] as const).map((id) =>
+      rule(`[data-density='${id}']`, density(id))
+    ),
 
     ...Object.entries(MOTION).map(
       ([id, { frames }]) =>

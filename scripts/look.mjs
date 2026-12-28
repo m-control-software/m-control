@@ -1,6 +1,6 @@
 // `pnpm look`: the specimen page (scripts/look/specimen.mjs) in the installed Chrome,
 // in every font. It fails when
-//   - a text of m-control is cut off, leaves its area or covers another one,
+//   - a text of m-control is cut off, leaves its area or lies over another text,
 //   - a text is smaller than the smallest size, or a control than a finger,
 //   - two colours meet that packages/tokens/src/contrast.ts does not check,
 //   - something still moves with reduced motion.
@@ -10,7 +10,9 @@
 //
 //   pnpm look                      the checks
 //   pnpm look --page=<file.html>   write the specimen as one file to look at
-//   node scripts/look.mjs --probe  exit code 0 when there is a Chrome to use
+//   node scripts/look.mjs --probe  exit code 1 when no Chrome is installed
+//
+// LOOK_CHROME is the path of another Chrome or Chromium to use.
 //
 // Exit codes: 0 fine, 1 a problem, 2 the check could not run or saw nothing.
 
@@ -19,38 +21,83 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
-const launch = () => chromium.launch({ channel: 'chrome' });
 
-if (process.argv[2] === '--probe') {
-  try {
-    await (await launch()).close();
-    process.exit(0);
-  } catch (error) {
-    console.error(error.message);
-    process.exit(1);
-  }
+function cannotRun(message) {
+  console.error(`look: ${message}`);
+  process.exit(2);
 }
 
-// Only now: the probe has to work before anything is built.
+/** Longer than any single step takes. Without it, a Chrome that hangs hangs CI. */
+const LIMIT = 30_000;
+function within(promise, what) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${what} took more than ${LIMIT / 1000} s.`)),
+      LIMIT
+    );
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+const launch = () =>
+  chromium.launch({
+    ...(process.env.LOOK_CHROME
+      ? { executablePath: process.env.LOOK_CHROME }
+      : { channel: 'chrome' }),
+    timeout: LIMIT,
+  });
+
+const target = /^--page=(.+)$/.exec(process.argv[2] ?? '')?.[1];
+const isProbe = process.argv[2] === '--probe';
+if (process.argv.length > (target || isProbe ? 3 : 2)) {
+  cannotRun(
+    `unknown argument '${process.argv.at(-1)}'. Use --page=<file.html>.`
+  );
+}
+
+// First, because the probe has to work before anything is built.
+let browser;
+if (!target) {
+  try {
+    browser = await launch();
+  } catch (error) {
+    const missing = /is not found|doesn't exist at/.test(error.message);
+    if (isProbe) {
+      // Only a missing Chrome may skip this check. One that does not start has to
+      // fail in the step itself, with what it says.
+      if (missing) console.error(error.message);
+      process.exit(missing ? 1 : 0);
+    }
+    cannotRun(
+      missing
+        ? `there is no Google Chrome. ${error.message}`
+        : `Chrome is installed, but it did not start. ${error.message}`
+    );
+  }
+}
+if (isProbe) {
+  await browser.close();
+  process.exit(0);
+}
+// Anything that throws from here on: the check could not run.
+process.on('uncaughtException', (error) => cannotRun(error.stack));
+
 const tokens = await import('@m-control/tokens');
 const { SCREENS } = await import('./look/specimen.mjs');
 const { findPairs, findProblems } = await import('./look/measure.mjs');
-const { FONTS, GRAPHIC_PAIRS, TEXT_MIN, TEXT_PAIRS, THEMES, TOUCH } = tokens;
+const { FONTS, GRAPHIC_PAIRS, POINTER, TEXT_MIN, TEXT_PAIRS, THEMES, TOUCH } =
+  tokens;
 
 const CSS =
   tokens.tokensCss('fonts') + readFileSync(file('look/specimen.css'), 'utf-8');
 
-const target = /^--page=(.+)$/.exec(process.argv[2] ?? '')?.[1];
 if (target) {
   const { specimenPage } = await import('./look/page.mjs');
   writeFileSync(target, specimenPage());
   console.log(`look: open ${target} in a browser.`);
   process.exit(0);
 }
-if (process.argv.length > 2) {
-  cannotRun(`unknown argument '${process.argv[2]}'. Use --page=<file.html>.`);
-}
-
 /** The sizes of the screens. The strip has the three scales of Windows. */
 const SIZES = {
   strip: { '100 %': [2560, 720], '125 %': [2048, 576], '150 %': [1707, 480] },
@@ -84,11 +131,6 @@ const FULL_SIZE = '.is-press { transform: none; }';
 const page = (body) =>
   `<!doctype html><html lang="en" data-mode="dark"><head><meta charset="utf-8"><title>m-control specimen</title><style>${CSS}${FULL_SIZE}</style></head><body>${body}</body></html>`;
 
-function cannotRun(message) {
-  console.error(`look: ${message}`);
-  process.exit(2);
-}
-
 const problems = new Map();
 /** One entry per problem, with the worst place in each font. */
 function add(kind, what, by, font, place, size = 0) {
@@ -100,6 +142,19 @@ function add(kind, what, by, font, place, size = 0) {
     ...(size > known.size ? { size, by, place } : known),
     count: known.count + 1,
   });
+}
+
+/** `evaluate` of Playwright has no time limit of its own. */
+const ask = (tab, run, argument) =>
+  within(tab.evaluate(run, argument), 'A step in the page');
+
+/** The real problems, once it is sure that the planted ones were found. */
+function withoutPlanted(found, expected) {
+  const planted = found.filter((p) => p.screen === 'mistakes');
+  const missed = expected.filter((k) => !planted.some((p) => p.kind === k));
+  if (missed.length > 0)
+    cannotRun(`it does not find a planted mistake: ${missed.join(', ')}.`);
+  return found.filter((p) => p.screen !== 'mistakes');
 }
 
 const ORIGIN = 'http://look.invalid';
@@ -125,7 +180,7 @@ async function open(browser, options = {}) {
   });
   const tab = await context.newPage();
   await tab.goto(`${ORIGIN}/`);
-  const failed = await tab.evaluate(async () => {
+  const failed = await ask(tab, async () => {
     const all = await Promise.allSettled(
       [...document.fonts].map((f) => f.load())
     );
@@ -136,13 +191,15 @@ async function open(browser, options = {}) {
 }
 
 const show = (tab, { layout, width, height }, { id, family, only }) =>
-  tab.evaluate(
+  ask(
+    tab,
     ([of, w, h, f, family]) => {
       const root = document.documentElement;
       root.dataset.font = f;
       root.style.setProperty('--font', family);
       for (const s of document.querySelectorAll('.stage')) {
-        s.style.display = s.dataset.of === of ? '' : 'none';
+        const shown = s.dataset.of === of || s.id === 'mistakes';
+        s.style.display = shown ? '' : 'none';
         s.style.width = `${w}px`;
         s.style.height = `${h}px`;
       }
@@ -163,7 +220,7 @@ async function fontInUse(tab) {
   // Empty until the text has been painted.
   let fonts = [];
   for (let i = 0; i < 50 && fonts.length === 0; i++) {
-    await tab.evaluate(() => new Promise(requestAnimationFrame));
+    await ask(tab, () => new Promise(requestAnimationFrame));
     ({ fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId }));
   }
   await cdp.detach();
@@ -171,13 +228,6 @@ async function fontInUse(tab) {
 }
 
 const started = Date.now();
-let browser;
-try {
-  browser = await launch();
-} catch (error) {
-  cannotRun(`Chrome did not start. ${error.message}`);
-}
-
 let words = 0;
 const used = {};
 const tab = await open(browser);
@@ -204,21 +254,15 @@ for (const font of checked) {
   const { name, family } = font;
   for (const round of ROUNDS) {
     await show(tab, round, font);
-    const found = await tab.evaluate(findProblems, {
-      touch: round.layout === 'strip' ? TOUCH.min : TOUCH.mouse,
+    const found = await ask(tab, findProblems, {
+      touch: round.layout === 'strip' ? TOUCH.min : POINTER.mouse,
+      onTile: round.layout === 'strip' ? TOUCH.min : POINTER['mouse-tile'],
       decide: TOUCH.decide,
       textMin: TEXT_MIN,
       minTouchPx: 0,
     });
     words += found.words;
-    const planted = found.problems.filter((p) => p.screen === 'mistakes');
-    if (round.layout === 'strip') {
-      const missed = EXPECTED.filter((k) => !planted.some((p) => p.kind === k));
-      if (missed.length > 0)
-        cannotRun(`it does not find a planted mistake: ${missed.join(', ')}.`);
-    }
-    for (const p of found.problems) {
-      if (p.screen === 'mistakes') continue;
+    for (const p of withoutPlanted(found.problems, EXPECTED)) {
       const place = `${round.layout} ${round.name}, ${p.screen}`;
       add(p.kind, `“${p.what}”`, p.by, name, place, p.size);
     }
@@ -239,7 +283,7 @@ await tab.addStyleTag({
     .map(([colour, role]) => `--c-${role}: ${colour} !important;`)
     .join(' ')} }`,
 });
-const pairs = await tab.evaluate(findPairs, colours);
+const pairs = await ask(tab, findPairs, colours);
 const listed = (list) => list.map((p) => `${p.front} on ${p.back}`);
 const allowed = {
   text: listed(TEXT_PAIRS),
@@ -258,7 +302,7 @@ for (const [key, where] of unknown) {
 
 // Reduced motion, asked for by the system and by the setting.
 const moving = () =>
-  tab.evaluate(async () => {
+  ask(tab, async () => {
     await new Promise((done) => setTimeout(done, 50));
     return document.getAnimations().filter((a) => a.playState === 'running')
       .length;
@@ -269,7 +313,7 @@ await tab.emulateMedia({ reducedMotion: 'reduce' });
 if ((await moving()) > 0)
   add('still moves', 'with reduced motion', 'asked by the system', '', '');
 await tab.emulateMedia({ reducedMotion: 'no-preference' });
-await tab.evaluate(() => {
+await ask(tab, () => {
   document.documentElement.dataset.motion = 'reduced';
 });
 if ((await moving()) > 0)
@@ -277,19 +321,18 @@ if ((await moving()) > 0)
 
 // With a touch screen, controls on the other layouts are for fingers too.
 const touchTab = await open(browser, { hasTouch: true });
-if (
-  !(await touchTab.evaluate(() => matchMedia('(any-pointer: coarse)').matches))
-)
+if (!(await ask(touchTab, () => matchMedia('(any-pointer: coarse)').matches)))
   cannotRun('Chrome does not act as if it had a touch screen.');
 for (const round of ROUNDS.filter((r) => r.layout !== 'strip')) {
   await show(touchTab, round, { id: 'barlow' });
-  const found = await touchTab.evaluate(findProblems, {
+  const found = await ask(touchTab, findProblems, {
     touch: 0,
+    onTile: 0,
     decide: 0,
     textMin: 0,
-    minTouchPx: TOUCH.touchMinPx,
+    minTouchPx: POINTER.touchMinPx,
   });
-  for (const p of found.problems)
+  for (const p of withoutPlanted(found.problems, ['too small to touch']))
     add(p.kind, `“${p.what}”`, p.by, 'With a touch screen', p.screen);
 }
 await browser.close();

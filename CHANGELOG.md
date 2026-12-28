@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`packages/tokens`**: the approved dashboard design as data, and the CSS made from it.
+  Nothing uses it yet. `pnpm verify` has two new steps for it, `raw-values` and `look`. The
+  second one needs Google Chrome, and is skipped where there is none.
+
 ---
 
 ## [0.4.0] - 2026-12-27

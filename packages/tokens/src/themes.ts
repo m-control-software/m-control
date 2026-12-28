@@ -60,6 +60,8 @@ export interface Palette {
 
   'brand-ink': Hex;
   'brand-spot': Hex;
+  /** The logo in one colour, on an alert. */
+  'brand-on-need': Hex;
 }
 
 export type ColourRole = keyof Palette;
@@ -89,7 +91,8 @@ type Shared =
   | 'add'
   | 'del'
   | 'brand-ink'
-  | 'brand-spot';
+  | 'brand-spot'
+  | 'brand-on-need';
 type Own = Omit<Palette, Shared> & Partial<Pick<Palette, Shared>>;
 
 const dark = (own: Own): Palette => ({
@@ -99,6 +102,7 @@ const dark = (own: Own): Palette => ({
   del: '#54282b',
   'brand-ink': '#f8f6f2',
   'brand-spot': '#ff6900',
+  'brand-on-need': '#000000',
   count: own.need,
   ended: own.mute,
   'wait-track': own.hatch,
@@ -114,6 +118,7 @@ const light = (own: Own): Palette => ({
   del: '#eebfc0',
   'brand-ink': '#0c0d10',
   'brand-spot': '#ff6900',
+  'brand-on-need': '#000000',
   // The strongest colour is not dark enough for text here, nor for an edge.
   count: own.ink,
   ended: own.ink,
@@ -432,6 +437,8 @@ export const SURFACES: Record<
     'on-plate': 'need',
     'wait-fill': 'on-need',
     'wait-empty': 'need-track',
+    'brand-ink': 'brand-on-need',
+    'brand-spot': 'brand-on-need',
   },
   fail: {
     tile: 'fail',
@@ -444,5 +451,7 @@ export const SURFACES: Record<
     'on-plate': 'fail',
     'wait-fill': 'on-fail',
     'wait-empty': 'fail-track',
+    'brand-ink': 'on-fail',
+    'brand-spot': 'on-fail',
   },
 };

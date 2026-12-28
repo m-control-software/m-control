@@ -1,6 +1,6 @@
 {
   "name": "@m-control/tokens",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "m-control design tokens: colours, type, sizes, motion, fonts and what each session status looks like",
   "type": "module",
   "main": "dist/index.js",

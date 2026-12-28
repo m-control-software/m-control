@@ -943,7 +943,8 @@ and in a test; the API schema is generated from contracts.
 Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
 mobile reserved), navigation, theme switch (system, light, dark), tooltips for names that are
 cut (`docs/design/README.md`, "Names that do not fit"), a
-kitchen-sink route showing every component in every state, and a PWA
+kitchen-sink route showing every component in every state, which `pnpm look` then checks
+instead of its specimen, or real components are not covered, and a PWA
 manifest. The logo and the version label, with `-dev` for a development build. The logo files
 come from the owner's brand kit, which is not in the repo: ask for them before starting.
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a

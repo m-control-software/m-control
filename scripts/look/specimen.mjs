@@ -31,7 +31,12 @@ const button = (text, cls = '') =>
 
 const MARK =
   '<path class="k" d="M0 236V70Q0 66 3 63L63 3Q66 0 70 0H130Q133 0 136 3L184 51 232 3Q235 0 238 0H298Q302 0 305 3L365 63Q368 66 368 70V236H300V87L279 66H252L218 100V164H150V100L116 66H89L68 87V236Z"/><path class="o" d="M150 180H218V236H150Z"/>';
-const logo = html`<svg class="logo" viewBox="-8 -8 384 252">${MARK}</svg>`;
+const WORDS =
+  '<g transform="translate(434 0)" class="k" fill-rule="evenodd"> <path d="M0 63H37V76C45 66 57 61 73 61C91 61 103 68 110 82C120 68 134 61 152 61C181 61 196 78 196 107V185H159V115C159 101 152 94 139 94C124 94 116.5 102 116.5 117V185H79.5V115C79.5 101 72.5 94 59.5 94C44.5 94 37 102 37 117V185H0Z"/> <path d="M211 105H274V136H211Z"/> <path d="M406 101L372.5 106C371 97 364 92 351 92H347C330 92 324 100 324 118V130C324 148 330 156 347 156H351C364 156 371 151 372.5 141L406 146C403 173 385 187 354 187H344C305 187 287 168 287 130V118C287 80 305 61 344 61H354C385 61 403 75 406 101Z"/> <path transform="translate(415 61)" d="M58 0H70C110 0 128 19 128 57V69C128 107 110 126 70 126H58C18 126 0 107 0 69V57C0 19 18 0 58 0ZM61 31C44 31 37 39 37 57V69C37 87 44 95 61 95H67C84 95 91 87 91 69V57C91 39 84 31 67 31Z"/> <path d="M559 63H596V76C604 66 617 61 635 61C666 61 682 78 682 107V185H645V116C645 101 637 94 622 94C605 94 596 102 596 118V185H559Z"/> <path d="M707 33H744V63H776V93H744V141C744 151 749 155 760 155C766 155 772 154 777 153V184C770 186 762 187 752 187C722 187 707 174 707 146V93H691V63H707Z"/> <path d="M792 63H829V77C837 66 850 61 866 61C869 61 872 61 875 61.5V96C870 95 864 95 858 95C839 95 829 103 829 122V185H792Z"/> <path transform="translate(880 61)" d="M58 0H70C110 0 128 19 128 57V69C128 107 110 126 70 126H58C18 126 0 107 0 69V57C0 19 18 0 58 0ZM61 31C44 31 37 39 37 57V69C37 87 44 95 61 95H67C84 95 91 87 91 69V57C91 39 84 31 67 31Z"/> <path d="M1024 17H1061V185H1024Z"/> </g>';
+const symbol = html`<svg class="logo" viewBox="-8 -8 384 252">${MARK}</svg>`;
+const logo = html`<svg class="logo" viewBox="-8.5 -8 1512 252">
+  ${MARK}${WORDS}
+</svg>`;
 const VERSION = 'v0.3.0-dev';
 
 // ── invented sessions ──
@@ -232,17 +237,22 @@ function tile(s, compact) {
     ${needsYou(s) ? waitBar(s.minutes) : ''}
   </article>`;
 }
+/** Two sessions of one project that are next to each other stand closer together. */
+const joined = (list, columns) =>
+  list.map((s, i) =>
+    i % columns && list[i - 1].project === s.project ? { ...s, cls: 'join' } : s
+  );
 const board = (list, columns, compact = false, spot = '') =>
   html`<div
     class="board"
     style="--columns: ${columns}"
     ${compact ? 'data-density="compact"' : ''}
   >
-    ${join(list, (s) => tile(s, compact))}${spot}
+    ${join(joined(list, columns), (s) => tile(s, compact))}${spot}
   </div>`;
 
 const laneFoot = html`<div class="lanefoot">
-  ${logo}<span class="t">${VERSION}</span>
+  ${symbol}<span class="t">${VERSION}</span>
   <span class="t num clock">14:32</span>
   <button class="btn line square" aria-label="Settings">
     ${icon('settings')}
@@ -318,8 +328,10 @@ const LANES = {
   alert: lane(
     html`<div class="stack oldest">
         <span class="t num age">9 h 59</span>
-        ${user('gantry', 'span', 't name fs-title')}
-        <span class="t">${wordsOf('awaiting-permission')} · Terminal</span>
+        ${user('gantry', 'span', 't name strong')}
+        <span class="t words"
+          >${wordsOf('awaiting-permission')} · Terminal</span
+        >
       </div>
       ${waitBar(12)}${button('Remind me in 15 min')}${laneItem(waits[0])}`,
     'need'
@@ -328,7 +340,7 @@ const LANES = {
     html`<div class="row failhead">
         ${icon('failed')}
         <div class="stack">
-          ${user('fernhill-mobile', 'span', 't name fs-action')}
+          ${user('fernhill-mobile', 'span', 't name')}
           <span class="t">Failed 9 h 59 ago · Terminal</span>
         </div>
       </div>
@@ -418,9 +430,9 @@ const details = (s, where = 0) =>
         m-control only watches this session, so it cannot answer for you.
       </p>
       <div class="btns">
-        ${button(WHERE[where][1], 'small')}${button(
+        ${button(WHERE[where][1], 'often')}${button(
           'Open the folder',
-          'small line'
+          'often line'
         )}
       </div>
       <span class="t strong">26 files changed</span>
@@ -482,7 +494,7 @@ const KEYS = html`<div class="keys">
   <div>
     <button class="key wide">Hide</button><button class="key">,</button>
     <button class="key space">space</button><button class="key">.</button>
-    <button class="key wide">Send</button>
+    <button class="key send">Send</button>
   </div>
 </div>`;
 const compose = (keyboard) =>
@@ -495,9 +507,12 @@ const compose = (keyboard) =>
     </div>
     ${keyboard
       ? KEYS
-      : html`<div class="btns even">
-          ${button('Attach', 'line')}${button('Keyboard', 'line')}
-          ${button('Stop', 'line')}${button('Send')}
+      : html`<div class="btns">
+          ${button('Attach', 'line often wide')}${button(
+            'Keyboard',
+            'line often wide'
+          )}
+          ${button('Stop', 'line often wide')}${button('Send', 'often wide')}
         </div>`}
   </div>`;
 
@@ -510,6 +525,7 @@ const mini = (s) => {
       ${user(s.project, 'span', 't name')}
       <span class="t">${STATUSES[s.status].short}</span>
     </div>
+    ${needsYou(s) ? waitBar(s.minutes) : ''}
   </div>`;
 };
 const rail = (sessions, critical) =>
@@ -530,7 +546,12 @@ const rail = (sessions, critical) =>
       </div>
       ${critical ? waitBar(30) + button('Got it') : ''}
     </div>
-    <div class="minis">${join(sessions, mini)}</div>
+    <div class="minis" data-density="mini">
+      ${join(
+        sessions.map((s, i) => (i === 1 ? { ...s, cls: 'current' } : s)),
+        mini
+      )}
+    </div>
   </div>`;
 
 const takeover = (words, id, where) =>
@@ -549,7 +570,7 @@ const takeover = (words, id, where) =>
       <p class="t long">Stops this alert. Does not answer the agent.</p>
     </div>
     <div class="foot">
-      ${logo}<span class="t">Also waiting:</span> ${user(
+      ${symbol}<span class="t">Also waiting:</span> ${user(
         'tidepool',
         'span',
         't'
@@ -563,20 +584,20 @@ const none = html`<div class="none">
   <div class="stack">
     ${logo}
     <h2>No agents connected</h2>
-    <p class="t long mute fs-item">
+    <p>
       There is nothing to show until you turn one on. You find them in Settings,
       under Agents.
     </p>
     <div>${button('Open the agent settings')}</div>
-    <span class="t mute">${VERSION}</span>
+    <span class="t mute version">${VERSION}</span>
   </div>
   <div>
     ${join(
       ['Claude Code', 'GitHub Copilot', 'Codex', 'Grok Build'],
       (a) =>
         html`<div class="row">
-          <span class="t fs-action">${a}</span>
-          <span class="t mute fs-item">Not set up</span>
+          <b class="t">${a}</b>
+          <span class="t mute">Not set up</span>
         </div>`
     )}
   </div>
@@ -590,10 +611,10 @@ const pick = (text, on = false, cls = '', attributes = '') =>
     <span class="on-only">${icon('done')}</span>
   </button>`;
 /** Every choice is shown as the chosen one, because the tick takes room. */
-const choice = (label, options, columns = options.length) =>
+const choice = (label, options, columns = options.length, cls = '') =>
   html`<div class="stack">
     <span class="t mute">${label}</span>
-    <div class="choices" style="--columns: ${columns}">
+    <div class="choices ${cls}" style="--columns: ${columns}">
       ${join(options, (o) => (o.startsWith('<') ? o : pick(o, true)))}
     </div>
   </div>`;
@@ -601,8 +622,10 @@ const stepper = (label, value) =>
   html`<div class="row">
     <span class="t">${label}</span>
     <div class="stepper">
-      ${button('−', 'line')}<span class="t num fs-item">${value} min</span>
-      ${button('+', 'line')}
+      ${button('−', 'line often')}<span class="t num fs-item"
+        >${value} min</span
+      >
+      ${button('+', 'line often')}
     </div>
   </div>`;
 const keysTable = [
@@ -617,10 +640,12 @@ const PAGES = {
   Alerts: [
     'All screens',
     html`<div class="col">
-        ${waitBar(8)}
-        <div class="demo mute">
-          <span class="t">0</span><span class="t at">Alert</span>
-          <span class="t">Takeover</span>
+        <div class="stack limits">
+          ${waitBar(8)}
+          <div class="demo mute">
+            <span class="t">0</span><span class="t at">Alert</span>
+            <span class="t">Takeover</span>
+          </div>
         </div>
         ${stepper('Alert when a wait reaches', 115)}
         ${stepper('Take over the strip at', 120)}
@@ -648,7 +673,8 @@ const PAGES = {
                 <span class="row"><span class="t">${name}</span></span>
               </button>`
           ),
-          3
+          3,
+          'themes'
         )}
       </div>
       <div class="col">
@@ -684,7 +710,10 @@ const PAGES = {
               <span class="t fs-item">${name}</span>
               <span class="t mute">${says}</span>
             </div>
-            <div class="choices" style="--columns: 2; width: 30%">
+            <div
+              class="choices"
+              style="--columns: 2; width: calc(var(--u) * 62)"
+            >
               ${pick('On', true)}${pick('Off')}
             </div>
           </div>`
@@ -694,14 +723,14 @@ const PAGES = {
   Keyboard: [
     '',
     html`<div class="col full">
-      ${join(
-        keysTable,
-        ([key, does]) =>
-          html`<div class="row">
-            <span class="t fs-item">${key}</span>
-            <span class="t mute fs-item">${does}</span>
-          </div>`
-      )}
+      <div class="shortcuts">
+        ${join(
+          keysTable,
+          ([key, does]) =>
+            html`<span class="t strong">${key}</span>
+              <span class="t mute">${does}</span>`
+        )}
+      </div>
       <p class="t long mute">
         No single key approves anything. Move to Approve, then press Enter.
       </p>
@@ -751,7 +780,7 @@ const states = html`<div class="states">
   ${join(
     STATES,
     ([, cls]) =>
-      html`<div class="btns">
+      html`<div class="decide">
         <button class="btn ${cls}"><span class="t">Approve</span></button>
         <button class="btn line ${cls}"><span class="t">Deny</span></button>
       </div>`
@@ -761,7 +790,9 @@ const states = html`<div class="states">
 // ── desktop and ultrawide ──
 
 const top = html`<header class="top bar">
-  ${logo}<span class="t mute fs-meta">${VERSION}</span>
+  <div class="row brand">
+    ${logo}<span class="t mute fs-meta">${VERSION}</span>
+  </div>
   <div class="nav">
     <span class="t strong">Agents</span><span class="t mute">Today</span>
     <span class="t mute">Reviews</span><span class="t mute">Tools</span>
@@ -771,7 +802,7 @@ const top = html`<header class="top bar">
 </header>`;
 const banner = html`<div class="banner" data-surface="need">
   ${icon('input')}
-  <span class="row fs-title">
+  <span class="row words">
     ${user('gantry', 'span', 't')}<span class="t">needs an answer</span>
   </span>
   <span class="t">It has waited 9 h 59. Answer in the terminal.</span>
@@ -873,7 +904,7 @@ export const SCREENS = [
                 <span class="t">12 requests are open</span>
               </span>
             </div>
-            ${button('Back to the board', 'line')}
+            ${button('Back to the board', 'line often')}
           </div>
           <div class="reqs">${join(REQUESTS, request)}</div>
         </section>`
