@@ -209,6 +209,24 @@ export function findPairs(roles) {
   return pairs;
 }
 
+/** How every element on the visible stages comes out, by the id of the stage. */
+export function computedLooks() {
+  const px = (value) =>
+    value.replace(/[\d.]+px/g, (n) => `${parseFloat(n).toFixed(1)}px`);
+  const look = (el) => {
+    const s = getComputedStyle(el);
+    const { width, height } = el.getBoundingClientRect();
+    return px(
+      `${el.tagName} ${s.fontSize} ${s.fontWeight} ${s.lineHeight} ${s.margin} ${s.padding} ${s.color} ${s.backgroundColor} ${width}px ${height}px`
+    );
+  };
+  return Object.fromEntries(
+    [...document.querySelectorAll('.stage')]
+      .filter((s) => s.offsetParent !== null && s.id !== 'mistakes')
+      .map((s) => [s.id, [...s.querySelectorAll('*')].map(look)])
+  );
+}
+
 /** Shortens a name in its middle, where it does not fit: both ends say something. */
 export function shortenNames() {
   for (const el of document.querySelectorAll('.t[data-user]')) {

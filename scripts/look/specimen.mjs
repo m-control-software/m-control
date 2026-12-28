@@ -271,6 +271,12 @@ const laneItem = (s) =>
     </div>
     ${waitBar(s.minutes)}
   </div>`;
+/** On the strip the whole lane is lit, on the other screens only its top. */
+const litTop = (inside, surface) =>
+  html`<aside class="lane lit-top">
+    <div data-surface="${surface}">${inside}</div>
+    ${laneFoot}
+  </aside>`;
 const lane = (inside, surface) =>
   html`<aside class="lane" ${surface ? `data-surface="${surface}"` : ''}>
     ${inside}${laneFoot}
@@ -295,6 +301,20 @@ const cannotSay = html`<p class="t long mute">
 </p>`;
 
 const waits = WAITING.filter(needsYou);
+const ALERT = html`<div class="stack oldest">
+    <span class="t num age">9 h 59</span>
+    ${user('gantry', 'span', 't name strong')}
+    <span class="t words">${wordsOf('awaiting-permission')} · Terminal</span>
+  </div>
+  ${waitBar(12)}${button('Remind me in 15 min')}${laneItem(waits[0])}`;
+const FAILED = html`<div class="row failhead">
+    ${icon('failed')}
+    <div class="stack">
+      ${user('fernhill-mobile', 'span', 't name')}
+      <span class="t">Failed 9 h 59 ago · Terminal</span>
+    </div>
+  </div>
+  ${button('Got it')}${join(waits, laneItem)}`;
 const LANES = {
   waiting: lane(laneHead(2) + join([waits[1], waits[0]], laneItem) + also),
   full: lane(
@@ -313,7 +333,7 @@ const LANES = {
     html`<span class="t fs-head">Can’t tell</span>
       <p class="t long mute">5 of 8 sessions need nothing.</p>
       <div class="srcfail">
-        <span class="t fs-item">GitHub Copilot cannot be read</span>
+        <span class="t fs-item">Copilot cannot be read</span>
         <span class="t long">
           Last reading 12 min ago. ${user('larkspur-api')} and
           ${user('larkspur-web')} may be waiting for you.
@@ -325,34 +345,18 @@ const LANES = {
     html`<span class="t fs-head">No agents</span>
       <p class="t long mute">Turn one on in Settings, under Agents.</p>`
   ),
-  alert: lane(
-    html`<div class="stack oldest">
-        <span class="t num age">9 h 59</span>
-        ${user('gantry', 'span', 't name strong')}
-        <span class="t words"
-          >${wordsOf('awaiting-permission')} · Terminal</span
-        >
-      </div>
-      ${waitBar(12)}${button('Remind me in 15 min')}${laneItem(waits[0])}`,
-    'need'
-  ),
-  failed: lane(
-    html`<div class="row failhead">
-        ${icon('failed')}
-        <div class="stack">
-          ${user('fernhill-mobile', 'span', 't name')}
-          <span class="t">Failed 9 h 59 ago · Terminal</span>
-        </div>
-      </div>
-      ${button('Got it')}${join(waits, laneItem)}`,
-    'fail'
-  ),
+  alert: lane(ALERT, 'need'),
+  failed: lane(FAILED, 'fail'),
+  alertTop: litTop(ALERT, 'need'),
+  failedTop: litTop(FAILED, 'fail'),
 };
 
 const REQUESTS = [
   {
     head: 'Run a command',
     command: 'npm run migrate -- --from storage/v1 --to storage/v2',
+    // The focus starts here.
+    cls: 'is-focus',
   },
   {
     head: 'Change a file outside the project',
@@ -360,12 +364,12 @@ const REQUESTS = [
     long: true,
   },
 ];
-const request = ({ head, command, long }) =>
+const request = ({ head, command, long, cls = '' }) =>
   html`<div class="req">
     <div class="row fs-action">
       ${icon('permission')}<span class="t">${head}</span>
     </div>
-    <div class="reqbody" tabindex="0">
+    <div class="reqbody ${cls}" tabindex="0">
       <div class="cmd" data-user>${command}</div>
       <p class="t long mute" data-user>
         “Moves the saved data to the new format.” In the tidepool folder.
@@ -706,7 +710,7 @@ const PAGES = {
           ['Grok Build', '1 session. It cannot say if it waits.'],
         ],
         ([name, says]) =>
-          html`<div class="row">
+          html`<div class="row agent">
             <div class="stack">
               <span class="t fs-item">${name}</span>
               <span class="t mute">${says}</span>
@@ -739,10 +743,13 @@ const PAGES = {
   ],
   About: [
     '',
-    html`<div class="col full">
+    html`<div class="col full about">
       ${logo}
-      <span class="t fs-item">Dashboard ${VERSION}</span>
-      <span class="t fs-item">Hub ${VERSION}</span>
+      <div class="shortcuts">
+        <span class="t strong">Dashboard</span>
+        <span class="t mute">${VERSION}</span>
+        <span class="t strong">Hub</span><span class="t mute">${VERSION}</span>
+      </div>
       <p class="t long mute">
         Fonts: Barlow, Sofia Sans, Inter Tight, Atkinson Hyperlegible Next and
         Iosevka, under the SIL Open Font License 1.1.
@@ -957,6 +964,21 @@ export const SCREENS = [
     'desktop-compact',
     'Many sessions, and a chat',
     desk(LANES.full + board(MANY, 5, true) + panes(chatPane(OTHER[0]))),
+  ],
+  [
+    'desktop',
+    'desktop-alert',
+    'Alert: a long wait',
+    desk(
+      LANES.alertTop + board(WAITING, 4) + panes(details(WAITING[4])),
+      'alert'
+    ),
+  ],
+  [
+    'desktop',
+    'desktop-failed',
+    'Alert: a session failed',
+    desk(LANES.failedTop + board(OTHER, 4) + panes(details(OTHER[1])), 'alert'),
   ],
   ['desktop', 'desktop-none', 'No sources set up', desk(none)],
   ...Object.keys(PAGES).map((p) => [

@@ -34,6 +34,8 @@ function check(files: Record<string, string>, dir = root) {
   }
   const r = spawnSync(process.execPath, [SCRIPT, `--root=${dir}`], {
     encoding: 'utf8',
+    // It takes a second. A pattern that goes back and forth would take hours.
+    timeout: 20_000,
   });
   // `✗ <file>:<line>:<column>  <property>: <value>`
   const found = [...r.stderr.matchAll(/^✗ (.+?):(\d+):\d+ {2}(.+)$/gm)].map(
@@ -82,6 +84,8 @@ describe('raw values are found', () => {
         '.a { border-top-left-radius: 6px; }',
         '.a { border-bottom: 1px solid var(--c-edge); }',
         '.a { outline-width: 2px; }',
+        '.a { border-width: thin; }',
+        '.a { border: medium solid var(--c-edge); }',
         '.a { font-size: var(--fs-text, 14px); }',
         '.a { font-size: calc(var(--fs-text) * 1.5); }',
         '.a { font-size: max(var(--fs-min), 14px); }',
@@ -109,6 +113,8 @@ describe('raw values are found', () => {
         `<p [style.background-color]="on() ? '#fff' : null">x</p>`,
         '<p [style.font-size.px]="14">x</p>',
         '<p [style.padding.rem]="big ? 2 : 1">x</p>',
+        '<p [style.animation-duration.ms]="300">x</p>',
+        '<p [style.transition-duration.s]="0.3">x</p>',
         `<p [style]="{ color: 'red' }">x</p>`,
         `<p [ngStyle]="{ 'margin.px': 12 }">x</p>`,
         `<path [attr.fill]="'orange'" />`,
@@ -151,6 +157,8 @@ describe('raw values are found', () => {
         `@Component({ host: { '[style.color]': '"red"' } }) class A {}`,
         `@Component({ host: { style: 'color: red' } }) class A {}`,
         `class A { @HostBinding('style.color') c = 'red'; }`,
+        `class A { @HostBinding('style') s = 'color: red'; }`,
+        `class A { @HostBinding('style') s = { color: 'red' }; }`,
         `class A { @HostBinding('style.padding.px') p = 4; }`,
         `class A { @HostBinding('style.color') get c() { return 'red'; } }`,
         `renderer.setStyle(el, 'color', 'red');`,
@@ -195,6 +203,12 @@ describe('raw values are found', () => {
         'const styles = `.a { padding: 4px; } .b { gap: ${n}px; }`;',
         "const a = `${on ? '#ff6900' : b}`;",
         `element.style['color'] = 'red';`,
+        `element.style.color ||= 'red';`,
+        `element.style.color ??= 'red';`,
+        `element.style!.color = 'red';`,
+        `element?.style?.setProperty('color', 'red');`,
+        `element.innerHTML = '<p style="color: red">x</p>';`,
+        'element.innerHTML = `<path d="M0 0" fill="red"/>`;',
         `element.style.cssText = 'color: red';`,
         `element.setAttribute('style', 'color: red');`,
         `element.setAttribute('fill', 'red');`,
@@ -209,6 +223,65 @@ describe('raw values are found', () => {
     );
     expect(missed).toEqual([]);
     expect(status).toBe(1);
+  });
+});
+
+describe('a template with a mistake in it', () => {
+  const TEMPLATE = `<section class="board" [class.alert]="alert()">
+  <article
+    class="tile"
+    tabindex="0"
+    role="button"
+    [attr.aria-label]="label()"
+    [style.color]="ink()"
+    (click)="open.emit(session())"
+    (keydown.enter)="open.emit(session())"
+  >
+    <h2 class="name" title='The project'>{{ session().project }}</h2>
+    @if (needsYou()) {
+      <button
+        type="button"
+        class="answer"
+        [disabled]="!ready()"
+        (click)="answer.emit(session())"
+      >
+        Answer here
+      </button>
+    }
+  </article>
+</section>`;
+
+  // An editor saves such a file all the time. Once, one missing quote took minutes.
+  it('does not take long, whichever quote is missing', () => {
+    const files = Object.fromEntries(
+      [...TEMPLATE.matchAll(/["']/g)].flatMap(({ index }, i) => {
+        const broken = TEMPLATE.slice(0, index) + TEMPLATE.slice(index + 1);
+        return [
+          [`apps/dashboard/src/q${i}.html`, broken],
+          [`apps/dashboard/src/q${i}.ts`, component(broken)],
+        ];
+      })
+    );
+    const r = check(files);
+    expect(r.error).toBeUndefined();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain(`${Object.keys(files).length} files`);
+  });
+
+  it('does not take long when it is large', () => {
+    const many = (part: string) => part.repeat(20_000 / part.length);
+    const r = check({
+      'apps/dashboard/src/a.html': `<p ${many('a ')}`,
+      'apps/dashboard/src/b.html': `<p class="${many('<a b=c ')}`,
+      'apps/dashboard/src/c.html': `<p style="${many('a: {{ b ')}">`,
+      'apps/dashboard/src/d.css': `.a { ${many('a:b ')}`,
+      'apps/dashboard/src/e.css': `.a { font-size: ${many('var(--a, ')}; }`,
+      'apps/dashboard/src/f.ts': `const a = '${many('{ a: b ')}';`,
+      'apps/dashboard/src/g.ts': `const a = '${many('a')}';`,
+      'apps/dashboard/src/h.ts': `const a = '${many('#fffff ')}';`,
+    });
+    expect(r.error).toBeUndefined();
+    expect(r.status).not.toBe(2);
   });
 });
 
@@ -240,6 +313,8 @@ describe('nothing else is', () => {
       'apps/dashboard/src/good.html': `
         <!-- <p style="color: red"> -->
         <input #add #cab value="red"> &#123; #ff6900
+        <a [href]="'#abc'" [routerLink]="'#abcdef'" [attr.href]="'#fed'">x</a>
+        <p [style.opacity]="0.3" [style.animation-duration.ms]="0">x</p>
         <a href="#facade" id="fff" routerLink="#abcdef">Fix #482, #1482</a>
         <p style="width: 14px; color: var(--c-ink)" title="Red, see #482">x</p>
         <p [style.width.px]="14" [style.color]="ink()" [class.red]="on">x</p>
@@ -259,6 +334,7 @@ describe('nothing else is', () => {
         el.closest('#fed'); const pull = 'Pull request #482913, #1482'; go('#main');
         const selector = '#add'; router.navigate([], { fragment: '#cab' });
         const json = '{ "color": 1 }'; const t = \`\${n} px, see #\${id}\`;
+        element.innerHTML = '<p class="red">x</p>'; element.style.width ||= '14px';
         element.style.width = '14px'; element.setAttribute('fill', 'none');
         export const A = () => <p style={{ color: 'var(--c-ink)', width: 14,
           fontSize: 'var(--fs-text)', margin: 0 }} title="red"

@@ -179,7 +179,7 @@
 }
 /* The ring has a light or dark line on both sides, so it shows on every colour. */
 .is-focus,
-:is(.btn, .tile, .pick, .key, .litem):focus-visible {
+:is(.btn, .tile, .pick, .key, .litem, .reqbody):focus-visible {
   outline: var(--line-focus) solid var(--c-focus);
   outline-offset: var(--line-focus-halo);
   box-shadow:
@@ -755,6 +755,14 @@
 .mini.current {
   box-shadow: inset 0 0 0 var(--line-ring) var(--c-ink);
 }
+/* Not known, also here. */
+.mini.hatched::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * 0.6);
+  border: var(--line-control) dashed var(--c-edge);
+  pointer-events: none;
+}
 .mini.outline {
   background: var(--c-panel);
 }
@@ -1134,12 +1142,44 @@
   justify-content: space-between;
 }
 .demo .at {
+  color: var(--c-ink);
   position: absolute;
   left: 33.3%;
   transform: translateX(-50%);
 }
 
+/* ── agents, about ── */
+.agent {
+  border-bottom: var(--line-hair) solid var(--c-edge);
+  min-height: calc(var(--u) * 15);
+  padding-bottom: var(--sp-3);
+}
+.about .logo {
+  height: calc(var(--u) * 13);
+  margin-bottom: var(--sp-3);
+}
+
 /* ── desktop and ultrawide ── */
+.desk .snav .btn {
+  margin-top: var(--sp-4);
+}
+/* On an alert only the top of the lane is lit. */
+.lane.lit-top {
+  padding: 0;
+  gap: 0;
+}
+.lit-top > div:not(.lanefoot) {
+  background: var(--c-need);
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-label);
+  min-height: calc(var(--u) * 82);
+}
+.lit-top > div[data-surface='fail'] {
+  background: var(--c-fail);
+  min-height: calc(var(--u) * 66);
+}
 .desk {
   display: grid;
   gap: var(--sp-1);
@@ -1170,6 +1210,21 @@
 .top .nav {
   display: flex;
   gap: var(--sp-6);
+}
+.top .nav {
+  align-self: stretch;
+  align-items: center;
+}
+/* The section that is open. */
+.top .nav .strong {
+  position: relative;
+}
+.top .nav .strong::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(var(--u) * -2.6);
+  height: calc(var(--u) * 0.7);
+  background: currentColor;
 }
 .top .btn {
   margin-left: auto;

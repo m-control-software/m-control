@@ -3,6 +3,7 @@
 //   - a text of m-control is cut off, leaves its area or lies over another text,
 //   - a text is smaller than the smallest size, or a control than a finger,
 //   - two colours meet that packages/tokens/src/contrast.ts does not check,
+//   - a screen looks different in the file that --page writes,
 //   - something still moves with reduced motion.
 // Only a browser can say this, and only Windows has Segoe UI, so `pnpm verify` runs it
 // on both systems in CI. The font "System" is checked on Windows only. It downloads no
@@ -85,7 +86,9 @@ process.on('uncaughtException', (error) => cannotRun(error.stack));
 
 const tokens = await import('@m-control/tokens');
 const { SCREENS } = await import('./look/specimen.mjs');
-const { findPairs, findProblems } = await import('./look/measure.mjs');
+const { computedLooks, findPairs, findProblems, shortenNames } =
+  await import('./look/measure.mjs');
+const { specimenPage } = await import('./look/page.mjs');
 const { FONTS, GRAPHIC_PAIRS, POINTER, TEXT_MIN, TEXT_PAIRS, THEMES, TOUCH } =
   tokens;
 
@@ -93,7 +96,6 @@ const CSS =
   tokens.tokensCss('fonts') + readFileSync(file('look/specimen.css'), 'utf-8');
 
 if (target) {
-  const { specimenPage } = await import('./look/page.mjs');
   writeFileSync(target, specimenPage());
   console.log(`look: open ${target} in a browser.`);
   process.exit(0);
@@ -160,7 +162,7 @@ function withoutPlanted(found, expected) {
 const ORIGIN = 'http://look.invalid';
 
 /** A page with every screen. Nothing leaves this process, and no port is opened. */
-async function open(browser, options = {}) {
+async function open(browser, options = {}, body) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     ...options,
@@ -170,7 +172,7 @@ async function open(browser, options = {}) {
     if (pathname === '/') {
       return route.fulfill({
         contentType: 'text/html',
-        body: page(MISTAKES + SCREENS.map(stageOf).join('')),
+        body: body ?? page(MISTAKES + SCREENS.map(stageOf).join('')),
       });
     }
     const font = file(`../packages/tokens${pathname}`);
@@ -272,6 +274,40 @@ for (const font of checked) {
   if (!used[name].includes(family))
     cannotRun(`${name} is shown in ${used[name]}, not in ${family}.`);
 }
+
+// The page for a person has rules of its own, which must not reach into a screen.
+const pageTab = await open(browser, {}, specimenPage());
+await ask(pageTab, () => {
+  document.documentElement.dataset.mode = 'dark';
+});
+// An icon that turns has another box every time.
+const still = await Promise.all(
+  [tab, pageTab].map((t) =>
+    t.addStyleTag({ content: `* { animation: none !important; } ${FULL_SIZE}` })
+  )
+);
+for (const round of ROUNDS.filter((r) => /^(?:100|1920|3440)/.test(r.name))) {
+  const [here, there] = await Promise.all(
+    [tab, pageTab].map(async (t) => {
+      await show(t, round, { id: 'barlow' });
+      await ask(t, shortenNames);
+      return ask(t, computedLooks);
+    })
+  );
+  for (const [screen, looks] of Object.entries(here)) {
+    const i = looks.findIndex((l, n) => l !== there[screen]?.[n]);
+    if (i >= 0)
+      add(
+        'different in the file of --page',
+        screen,
+        `${looks[i]}, there ${there[screen]?.[i]}`,
+        '',
+        ''
+      );
+  }
+}
+await ask(still[0], (style) => style.remove());
+await pageTab.close();
 
 // Which colours meet: each role gets a colour that no other one has.
 const roles = Object.keys(THEMES.panel.dark);

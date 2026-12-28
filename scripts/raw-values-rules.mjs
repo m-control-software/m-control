@@ -87,7 +87,8 @@ const RULES = [
   },
   {
     of: /^(?:border|outline|column-rule)(?:-(?!.*(?:radius|spacing|color|style)$).+)?$|^box-shadow$|^text-shadow$/,
-    raw: rawLength,
+    raw: (v) =>
+      rawLength(v) || /(?<![\w-])(?:thin|medium|thick)(?![\w-])/i.test(v),
     use: 'a line width: var(--line-…). The design has no shadows',
   },
   {
@@ -242,7 +243,7 @@ function checkHtml(text, report) {
       checkStrings
     );
   }
-  const tags = /<[a-z][\w:-]*((?:\s+|"[^"]*"|'[^']*'|[^>"'])*)>/gi;
+  const tags = /<[a-z][\w:-]*((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi;
   const attributes = /([^\s=>"'/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
   for (const tag of rest.matchAll(tags)) {
     const first = tag.index + tag[0].indexOf(tag[1]);
@@ -269,7 +270,7 @@ function checkHtml(text, report) {
       } else if (bound && /^style\./.test(bound[1])) {
         const [, property, unit] = bound[1].split('.');
         inExpression(value, at, report, (node, tell) =>
-          checkStyleValue(node, unit ? '' : property, tell, unit && property)
+          checkStyleValue(node, property, tell, unit)
         );
       } else if (bound && /^(?:style|ngStyle)$/.test(bound[1])) {
         inExpression(value, at, report, checkStyleObjects);
@@ -283,7 +284,9 @@ function checkHtml(text, report) {
           const use = rawIn(property, value);
           if (use) report(at, property, value, use);
         }
-      } else if (!NO_COLOUR_ATTRIBUTE.test(name) && isColour(value)) {
+      } else if (NO_COLOUR_ATTRIBUTE.test(bound ? bound[1] : name)) {
+        continue;
+      } else if (isColour(value)) {
         report(at, a[1], value, COLOUR_USE);
       } else if (bound || name.startsWith('(')) {
         inExpression(value, at, report, checkStrings);
@@ -305,24 +308,24 @@ function textOf(node) {
 }
 
 /**
- * Every string and number in the value of a style property. With `unitOf`, the
- * unit is in the name of the binding, so each number is raw.
+ * Every string and number in the value of a style property. `unit` is the one in the
+ * name of an Angular binding, such as `ms` in `[style.animation-duration.ms]`.
  */
-function checkStyleValue(node, property, report, unitOf) {
+function checkStyleValue(node, property, report, unit) {
+  const name = kebab(property);
+  // React adds `px` to a number, except where the property has no unit.
+  const withUnit = (n) => `${n}${unit ?? (/weight$/.test(name) ? '' : 'px')}`;
   const visit = (n) => {
     const text = textOf(n);
     if (text !== undefined) {
-      const use = rawIn(unitOf || property, text);
-      if (use) report(n.getStart(), unitOf || property, text, use);
+      const use = rawIn(name, unit ? withUnit(text) : text);
+      if (use) report(n.getStart(), name, text, use);
       n.templateSpans?.forEach((s) => visit(s.expression));
       return;
     }
     if (ts.isNumericLiteral(n)) {
-      // React adds `px` to a number, except where the property has no unit.
-      const name = kebab(unitOf || property);
-      const value = /weight$/.test(name) ? n.text : `${n.text}px`;
-      const use = Number(n.text) !== 0 && rawIn(name, value);
-      if (use) report(n.getStart(), name, value, use);
+      const use = Number(n.text) !== 0 && rawIn(name, withUnit(n.text));
+      if (use) report(n.getStart(), name, withUnit(n.text), use);
       return;
     }
     // In `a === 'red' ? …` the string is compared, not used.
@@ -352,7 +355,7 @@ function checkStyleObjects(node, report) {
       const name = nameOf(n.name);
       if (name) {
         const [property, unit] = name.split('.');
-        checkStyleValue(n.initializer, property, report, unit && property);
+        checkStyleValue(n.initializer, property, report, unit);
         return;
       }
     }
@@ -371,9 +374,14 @@ function checkStrings(node, report) {
   visit(node);
 }
 
-/** A string that nothing says the use of: CSS, or a colour. */
+/** HTML that has style in it, as for `innerHTML`. */
+const STYLED_HTML =
+  /<[a-z][^<>]*\s(?:style|fill|stroke|color|bgcolor|stroke-width|font-[a-z]+)\s*=/i;
+
+/** A string that nothing says the use of: HTML, CSS, or a colour. */
 function checkText(node, text, report) {
-  if (CSS_RULE.test(text)) embedded(node, report, checkCss);
+  if (STYLED_HTML.test(text)) embedded(node, report, checkHtml);
+  else if (CSS_RULE.test(text)) embedded(node, report, checkCss);
   else if (isColour(text)) report(node.getStart(), 'text', text, COLOUR_USE);
 }
 
@@ -413,12 +421,7 @@ function checkScript(file, text, report) {
   const setStyle = (property, value, unit) => {
     if (property === 'cssText' || property === 'style')
       return embedded(value, report, checkCss);
-    return checkStyleValue(
-      value,
-      unit ? '' : property,
-      report,
-      unit && property
-    );
+    return checkStyleValue(value, property, report, unit);
   };
 
   /** `[style.x.px]` or `style.x` as the name of a binding. */
@@ -428,7 +431,7 @@ function checkScript(file, text, report) {
   /** `element.style.color` or `element.style['color']` on the left of `=`. */
   const styleOnLeft = (n) => {
     if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
-      if (!/(?:^|\.)style$/.test(n.expression.getText())) return undefined;
+      if (!/(?:^|\.)style!?$/.test(n.expression.getText())) return undefined;
       return ts.isPropertyAccessExpression(n)
         ? n.name.text
         : nameOf(n.argumentExpression);
@@ -469,7 +472,13 @@ function checkScript(file, text, report) {
         (e) =>
           ts.isCallExpression(e) && lastName(e.expression) === 'HostBinding'
       );
-    const m = bindingOf(nameOf(call?.arguments[0]));
+    const bound = nameOf(call?.arguments[0]);
+    if (bound === 'style') {
+      const all = n.initializer ?? n.body;
+      if (all) checkStyleObjects(all, report);
+      return true;
+    }
+    const m = bindingOf(bound);
     if (!m || (m[3] && !STYLE_ATTRIBUTE.test(m[3]))) return false;
     const value = n.initializer ?? n.body;
     if (value) setStyle(m[1] ?? m[3], value, m[2]);
@@ -496,12 +505,7 @@ function checkScript(file, text, report) {
       if (host && text !== undefined) {
         const at = n.initializer.getStart() + 1;
         return inExpression(text, at, report, (node, tell) =>
-          checkStyleValue(
-            node,
-            host[2] ? '' : (host[1] ?? host[3]),
-            tell,
-            host[2] && host[1]
-          )
+          checkStyleValue(node, host[1] ?? host[3], tell, host[2])
         );
       }
       if (name === 'style' && text !== undefined)
@@ -533,7 +537,7 @@ function checkScript(file, text, report) {
     }
     if (
       ts.isBinaryExpression(n) &&
-      n.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      /^(?:\|\||&&|\?\?)?=$/.test(n.operatorToken.getText()) &&
       styleOnLeft(n.left)
     )
       return setStyle(styleOnLeft(n.left), n.right);

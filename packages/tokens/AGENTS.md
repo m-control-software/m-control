@@ -29,6 +29,13 @@ For work in this folder, on top of the root `AGENTS.md`. What the design is and 
 - `pnpm build` of the repo does not build this package yet, because nothing ships it. The
   first app that does (B-105) adds it, before itself.
 
+## The specimen is not the design
+
+`scripts/look/` draws every screen to check the tokens. It is a test page, and may be
+simpler than the design. Do not copy the layout of a component from it: the mockup and
+`docs/design/README.md` decide. What is complete is the list of changed tokens there,
+"What B-102 changed".
+
 ## Checks
 
 - `pnpm vitest run packages/tokens`: contrast in every theme, and the CSS.

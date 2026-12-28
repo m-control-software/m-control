@@ -31,6 +31,8 @@ export const LABELS = {
   screens: {},
 };
 
+// Only children of the page itself: a rule that reaches into a screen changes it. `pnpm
+// look` compares the screens in here with its own.
 const CSS = `
 body { background: var(--c-grout); color: var(--c-ink); }
 .controls {
@@ -39,18 +41,18 @@ body { background: var(--c-grout); color: var(--c-ink); }
   border-bottom: var(--line-hair) solid var(--c-edge);
 }
 @media (min-width: 900px) { .controls { position: sticky; top: 0; z-index: 10; } }
-.controls label { display: grid; gap: var(--sp-1); flex: 1 1 130px; }
-.controls select {
+.controls > label { display: grid; gap: var(--sp-1); flex: 1 1 130px; }
+.controls > label > select {
   font: inherit; color: var(--c-ink); background: var(--c-field);
   border: var(--line-control) solid var(--c-edge); border-radius: var(--r-button);
   min-height: 44px; padding: 0 var(--sp-2); width: 100%;
 }
-.about { padding: var(--sp-4) var(--sp-3); }
-.about h1 { font-size: var(--fs-title); }
-.about h2 { font-size: var(--fs-action); margin-top: var(--sp-6); }
-.about h3 { font-size: var(--fs-text); margin: var(--sp-6) 0 var(--sp-2); }
+.whole { padding: var(--sp-4) var(--sp-3); }
+.whole > h1 { font-size: var(--fs-title); }
+.whole > h2 { font-size: var(--fs-action); margin-top: var(--sp-6); }
+.whole > h3 { font-size: var(--fs-text); margin: var(--sp-6) 0 var(--sp-2); }
 .view { overflow-x: auto; }
-.view .stage { width: 100%; }
+.view > .stage { width: 100%; }
 [data-of='strip'] { aspect-ratio: 32 / 9; }
 [data-of='desktop'] { aspect-ratio: 16 / 9; }
 [data-of='ultrawide'] { aspect-ratio: 43 / 18; }
@@ -119,7 +121,7 @@ export function specimenPage(labels = LABELS) {
           ${select('size', labels.size, labels.sizes)}
           ${select('motion', labels.motion, labels.motions)}
         </nav>
-        <main class="about" ${own}>
+        <main class="whole" ${own}>
           <h1>${labels.title}</h1>
           <p>${labels.intro}</p>
           ${Object.entries(labels.layouts)
