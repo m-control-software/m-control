@@ -1,6 +1,6 @@
 {
   "name": "@m-control/mctl",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "m-control CLI — mctl command",
   "main": "dist/index.js",
   "bin": {

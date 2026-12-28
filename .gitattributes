@@ -6,3 +6,6 @@
 # cmd.exe mis-parses labels and GOTO in LF batch files.
 *.cmd text eol=crlf
 *.bat text eol=crlf
+
+# Fonts. Never touch their bytes.
+*.woff2 binary

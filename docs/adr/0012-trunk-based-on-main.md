@@ -117,7 +117,8 @@ enforces it.)*
   describe this workflow.
 - The `develop` branch still exists on the remote with its three unmerged
   commits. Deleting it is a separate, deliberate step (tag it first, e.g.
-  `archive/develop-2026-03`, if the commits should stay reachable).
+  `archive/develop-2026-03`, if the commits should stay reachable). *(2026-12-27: it is
+  gone from the remote. Its commits are at the tag `archive/develop`.)*
 
 ## Related Decisions
 

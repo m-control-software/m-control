@@ -1,7 +1,6 @@
 # m-control Roadmap: the Control Center
 
-**Status:** Draft for review, 2026-12-21. Second revision, after the work-machine
-baseline and a full re-check of the first one.
+**Status:** The plan in force since 2026-12-21. Decisions that are still open are in §5.
 **Scope:** turning m-control from a CLI tool runner into a personal developer
 control center: a resident hub plus a touch-friendly dashboard, with the CLI
 kept as an independent client.
@@ -126,6 +125,7 @@ This section keeps the detail.
 | `packages/core` | Tool runtime: discovery, config, runner, events. Unchanged contracts. | yes |
 | `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | B-104 |
 | `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | B-109 with the Claude observer; B-201 adds the session model |
+| `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | B-104 |
 | `apps/dashboard` | The web UI. | B-105 |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
@@ -154,10 +154,11 @@ built-ins.
 | `packages/contracts` | `zod` only, no Node built-ins: it also runs in the browser |
 | `packages/core` | node built-ins only (as today) |
 | `packages/agents` | `contracts`, `core`, Node built-ins (also `node:sqlite`); no agent SDKs, no native addons |
+| `packages/tokens` | nothing, no Node built-ins either: it also runs in the browser |
 | `apps/hub` | `core`, `contracts`, `agents`. Only its adapters and entry point may also use Node built-ins and third-party packages, agent SDKs among them; `domain` and `app` may not. `domain` imports nothing outside `domain` and `contracts`. Of the hub, `app` imports only `domain`, never an adapter: the adapters use the use cases, not the other way round |
-| `apps/dashboard` | `contracts` and its UI packages, never `hub`, `agents` or `core` |
+| `apps/dashboard` | `contracts`, `tokens` and its UI packages, never `hub`, `agents` or `core` |
 | `apps/mctl` | `core`, `contracts`, `agents`, Node built-ins; never `hub`, which it starts as a process |
-| `apps/<client>` | `contracts` and what its platform needs, never `hub`, `agents` or `core` |
+| `apps/<client>` | `contracts`, `tokens` and what its platform needs, never `hub`, `agents` or `core` |
 | `tools/**`, agent hook scripts | nothing from the monorepo (process boundary, as today) |
 
 ### Key models (sketch; the specs own the final shape)
@@ -383,8 +384,8 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   kit, not an agent's opinion.
 - **Right-sized items.** One OpenSpec change is about one agent session (S).
   An L item is split before it starts.
-- **Skills drive procedures.** New: `wire-provider` (B-404). Existing ones
-  gain OpenSpec steps (B-015).
+- **Skills drive procedures.** New: `wire-provider` (B-404). The existing
+  ones have OpenSpec steps (B-015).
 - **Roles keep sessions small.** One orchestrator session holds the plan, hands
   out prompts, verifies and merges. Implementer and fixer sessions each hold
   one item. A verifier starts fresh, so nobody grades their own work. Roles are
@@ -425,7 +426,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 | The hub becomes a local remote-code-execution hole | Loopback only, device credentials and scopes, `Origin`/`Host` checks, no CORS wildcard, an audit log of every action taken on an agent |
 | Someone already built most of it | B-029 looks at the market and its code before the hub is written (D-16) |
 | Scope creep | Phases with exit criteria; anything new enters as an `idea` item |
-| Regressions in device profiles and client packs | Phase 0 baselines and compare runs on both machines; core contracts change additively only |
+| Regressions in device profiles and client packs | Phase 0 baselines and compare runs on the work machine; core contracts change additively only |
 | Claude hooks that were set up before ADR-0016 still point into the checkout | Set them up once more after the first versioned install (O-12); from then on they start through the launcher. B-202 replaces them with `mctl hub hooks install`, which migrates and re-registers the hooks |
 | Groundwork takes so long that nothing useful appears | Only a marked subset of Phase 0 blocks Phase 1; design starts in parallel; Phase 3 and 4 can swap |
 | Windows-specific behaviour (toasts, autostart, kiosk window placement) | Spikes in Phase 1 and Phase 2 on the real machine; the Windows CI job |

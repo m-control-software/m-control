@@ -22,15 +22,17 @@ m-control/
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
 │   └── dist/bundle/    # Build output — index.js (ncc bundle)
 ├── packages/core/      # Runtime engine (@m-control/core) — library only
+├── packages/tokens/    # Design tokens (@m-control/tokens) — data, fonts and CSS
 ├── tools/              # Standalone tool processes (NOT npm packages)
 │   ├── misc/           # hello-world (node), hello-python (python) — reference tools
 │   ├── agents/         # agent-status — AI coding-agent session dashboard
-│   └── artifacts/      # stream-deck, logi-options — device profiles from specs
+│   ├── media/          # yt-download — YouTube video and mp3 downloads
+│   └── artifacts/      # stream-deck, logi-options — device profiles from specs; chrome-bridge
 ├── templates/          # Boilerplate for new tools (node-tool, python-tool)
 ├── docs/               # Architecture docs, ADRs, AI context
 ├── scripts/            # install.ps1 (Windows), install.sh (Linux/macOS)
 ├── AGENTS.md           # Canonical guide for AI agents (and contributors)
-├── .claude/            # Claude Code settings, rules + project skills
+├── .claude/            # Claude Code settings, hooks, verifier agent + project skills
 ├── .cursor/            # Cursor rules (pointer to AGENTS.md)
 └── .github/            # CI + Copilot instructions (pointer to AGENTS.md)
 ```

@@ -225,6 +225,9 @@ holds that item back.
 - [ ] **O-13** · **Not before 2027-04-01.** The first gate review (ROADMAP §7.5). Ask the orchestrator for it:
   it lists every step of CI with its time and what it caught since 2026-12-26, and you decide what goes.
   Set the date of the next one here, three months later.
+- [x] **O-14** · Done 2026-12-28. Push the tag `v0.4.0`: a cloud session cannot. In the checkout, on any computer:
+  `git switch main`, `git pull --ff-only`, `git tag -a v0.4.0 a11e4d0 -m "m-control v0.4.0"`,
+  `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
 
 ---
 
@@ -486,7 +489,7 @@ limit is hit, so the runner stops it. `Get-StartApps` is open until O-12. Merged
 - The `logi-options` README, its `docs/portability.md` and ADR-0011 show a personal Windows path.
   Use a neutral example.
 Done when: each point is done, with a test for the first three and for `pnpm format`.
-Merged on 2026-12-25 as dd5f517 (#26). The point about `minimumReleaseAgeExclude` moved to B-021.
+Merged on 2026-12-25 as dd5f517 (#26). The point about `minimumReleaseAgeExclude` moved to B-021, and from there to B-112.
 
 ### B-037 · Keep tokens out of what `agent-status` prints, and clear what B-036 left
 `done` · M · deps: B-036
@@ -859,12 +862,12 @@ stderr, without quoting it; each has a test that fails without its repair.
 The run on Windows with a BOM in the pipe is open until O-12. Merged on 2026-12-27 as e7398ac (#41).
 
 ### B-021 · Close Phase 0 and tag v0.4.0
-`todo` · S · deps: every other Phase 0 item, O-12
-First, from 2026-12-30 on, remove `minimumReleaseAgeExclude` and its entries from
-`pnpm-workspace.yaml`: by then every version in it is older than 7 days.
+`done` · S · deps: every other Phase 0 item, O-12, O-14
+The owner decided on 2026-12-27 not to wait for `minimumReleaseAgeExclude`: removing it is B-112.
 Done when: `verify` is green on Ubuntu and Windows; the B-003 `compare` is
 clean on the work machine (device profiles, client packs, chrome-bridge, hooks);
 the docs are coherent (VISION, ADRs, AGENTS, ROADMAP); `v0.4.0` is tagged.
+Docs merged on 2026-12-27 as 4eadb55 (#45). Released as a11e4d0; the owner pushed the tag on 2026-12-28.
 
 ---
 
@@ -885,7 +888,7 @@ The owner approved "Place" on 2026-12-24, without having seen it on the Xeneon: 
 Merged on 2026-12-24 as 90c60de (#19).
 
 ### B-102 · Design tokens, themes and status semantics
-`todo` · M · deps: B-101
+`done` · M · deps: B-101
 Colour, type, spacing, radius, elevation, motion and density tokens as CSS
 variables; light and dark themes; status shown by colour **plus** icon
 **plus** motion (colour-blind safe); reduced-motion support. The source is
@@ -897,6 +900,7 @@ Done when: the tokens are the only source of these values (a lint or check
 forbids raw colours in components), and an automatic check passes for every theme and font:
 contrast, and no word cut off. The mockup fails the second in most fonts. The sizes for the strip
 are not tried on the Xeneon until O-6, so changing one must take a single edit.
+The owner accepted the look on 2026-12-28. Merged on 2026-12-28 as cd869aa (#44).
 
 ### B-103 · Spike and decide the frontend stack (ADR)
 `doing` · M · deps: B-029, B-101; decides D-05 · branch: b-103-spike-and-decide-the-frontend-stack-adr
@@ -939,8 +943,10 @@ and in a test; the API schema is generated from contracts.
 ### B-105 · Dashboard shell with layout modes
 `todo` · M · deps: B-102, B-103, B-104
 Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
-mobile reserved), navigation, theme switch (system, light, dark), a
-kitchen-sink route showing every component in every state, and a PWA
+mobile reserved), navigation, theme switch (system, light, dark), tooltips for names that are
+cut (`docs/design/README.md`, "Names that do not fit"), a
+kitchen-sink route showing every component in every state, which `pnpm look` then checks
+instead of its specimen, or real components are not covered, and a PWA
 manifest. The logo and the version label, with `-dev` for a development build. The logo files
 come from the owner's brand kit, which is not in the repo: ask for them before starting.
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
@@ -1009,8 +1015,14 @@ observers (Phase 2) and Alerts with B-209 and B-210: do not show a section befor
 Done when: the three sections work by touch, mouse and keyboard on all three screens; a
 shared setting reaches the other screens at once, and a screen's own setting does not.
 
+### B-112 · Remove `minimumReleaseAgeExclude`
+`todo` · S · deps: B-021
+Not before 2026-12-30: by then every version in it is older than 7 days. Remove the key, its
+entries and its comment from `pnpm-workspace.yaml`.
+Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
+
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111
+`todo` · S · deps: B-101 to B-109, B-111, B-112
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
@@ -1165,7 +1177,8 @@ disturb ends with one summary; an open wait is repeated once, not in a stream.
 `todo` · M · deps: B-203
 A timeline of messages and tool calls, files touched, branch and diff stat.
 Links to open the terminal window, the IDE, the Remote Control URL or the
-cloud page. Transcripts are read on demand, never stored by the hub.
+cloud page. Transcripts are read on demand, never stored by the hub. The project, the title
+and the branch are there in full, because tiles cut them and touch has no tooltip.
 Done when: opening any observed session shows what it is doing in at most two
 taps.
 
@@ -1278,7 +1291,8 @@ attachments (file picker, drag and drop, pasted screenshots, links);
 stop/interrupt; inline approvals; model and mode picker; resume. Composer
 history and drafts. Build the request sheet by `docs/design/README.md`, "When Approve and Deny
 work": a double tap must never answer a request that nobody has read. The design shows two open
-requests; add a layout for three and more.
+requests; add a layout for three and more. The chat shows the project, the title and the branch
+in full, as the details do (B-211).
 Done when: the B-303 scenario works fully by touch on the Xeneon and by
 keyboard on the desktop; each of those rules has a test, by touch, mouse and keyboard.
 

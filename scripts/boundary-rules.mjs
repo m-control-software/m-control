@@ -15,6 +15,7 @@ const CONSTRAINTS = 'docs/architecture/constraints.md §1';
 const CONTRACTS = '^packages/contracts/';
 const CORE = '^packages/core/';
 const AGENTS = '^packages/agents/';
+const TOKENS = '^packages/tokens/';
 
 /** Any npm package. pnpm keeps them in node_modules/.pnpm/<x>/node_modules/. */
 const NPM = '(^|/)node_modules/';
@@ -34,6 +35,7 @@ export const KNOWN_FOLDERS = [
   'packages/contracts',
   'packages/core',
   'packages/agents',
+  'packages/tokens',
   'apps/hub',
   'apps/dashboard',
   'apps/mctl',
@@ -89,6 +91,12 @@ const TABLE_RULES = [
     'packages/agents imports only contracts, core and Node built-ins: the CLI bundles it into one file, and agent SDKs and native addons ship binaries.'
   ),
   mayImport(
+    'tokens',
+    '^(packages/tokens)/',
+    {},
+    'packages/tokens imports nothing, no Node built-ins either: it also runs in the browser, and every client may use it.'
+  ),
+  mayImport(
     'hub-domain',
     '^(apps/hub/(?:src/)?domain)/',
     { paths: [CONTRACTS] },
@@ -111,8 +119,8 @@ const TABLE_RULES = [
   mayImport(
     'dashboard',
     '^(apps/dashboard)/',
-    { paths: [CONTRACTS, NPM] },
-    'apps/dashboard imports only contracts and its UI packages: it runs in the browser and knows only the API of the hub.'
+    { paths: [CONTRACTS, TOKENS, NPM] },
+    'apps/dashboard imports only contracts, tokens and its UI packages: it runs in the browser and knows only the API of the hub.'
   ),
   mayImport(
     'mctl',
@@ -123,8 +131,8 @@ const TABLE_RULES = [
   mayImport(
     'client',
     '^(apps/(?!(?:hub|dashboard|mctl)/)[^/]+)/',
-    { paths: [CONTRACTS, NPM], builtins: true },
-    'A client imports only contracts and what its platform needs: it talks to the hub through its API.'
+    { paths: [CONTRACTS, TOKENS, NPM], builtins: true },
+    'A client imports only contracts, tokens and what its platform needs: it talks to the hub through its API.'
   ),
   mayImport(
     'tools',
