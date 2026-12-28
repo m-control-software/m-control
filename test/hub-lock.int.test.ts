@@ -2,7 +2,12 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
 import { describe, expect, it, type TestContext } from 'vitest';
-import { askHub, hubRecordFile, openHubChannel } from '@m-control/core';
+import {
+  askHub,
+  hubRecordFile,
+  isHubProcess,
+  openHubChannel,
+} from '@m-control/core';
 import {
   Box,
   WINDOWS,
@@ -23,11 +28,24 @@ useHubBuild();
 
 const LIMIT = 120_000;
 
-/** The ids of all hubs that ever ran in this box, and still do. */
-const running = (box: Box) =>
-  [...new Set(box.logLines().map((line) => line.pid))].filter(
-    (pid) => typeof pid === 'number' && isAlive(pid)
-  );
+/**
+ * The hubs of this box that run now. An id alone says little: Windows gives the id of a hub
+ * that has ended to the next process at once, so each has to prove that it is a hub.
+ */
+async function running(box: Box): Promise<number[]> {
+  const pids: number[] = [];
+  for (const pid of new Set(startedPids(box))) {
+    if (isAlive(pid) && (await isHubProcess(box.state, pid))) pids.push(pid);
+  }
+  return pids;
+}
+
+/** One entry for each hub that ever began to run in this box. */
+const startedPids = (box: Box) =>
+  box
+    .logLines()
+    .filter((line) => line.event === 'started')
+    .map((line) => line.pid as number);
 
 /** Makes the hub run in circles. It accepts connections, and answers nothing. */
 async function hang(box: Box): Promise<void> {
@@ -65,7 +83,8 @@ describe('several starts at the same moment', { timeout: LIMIT }, () => {
         return now?.phase === 'running' ? now : undefined;
       });
       expect(codes, `round ${round}`).toEqual(Array(AT_ONCE - 1).fill(3));
-      expect(running(box)).toEqual([hub.pid]);
+      expect(await running(box)).toEqual([hub.pid]);
+      expect(startedPids(box)).toHaveLength(round);
       await end(hub.pid);
     }
   });
@@ -83,7 +102,8 @@ describe('several starts at the same moment', { timeout: LIMIT }, () => {
         expect({ status, stderr }, where).toEqual({ status: 0, stderr: '' });
         expect(stdout, where).toContain(`http://127.0.0.1:${hub?.port} `);
       }
-      expect(running(box), where).toEqual([hub?.pid]);
+      expect(await running(box), where).toEqual([hub?.pid]);
+      expect(startedPids(box), where).toHaveLength(round);
       // Exactly one said that it has started it.
       expect(
         results.filter(({ stdout }) => stdout.startsWith('OK')),
