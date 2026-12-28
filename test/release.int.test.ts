@@ -51,6 +51,8 @@ beforeEach(() => {
   git('config', 'user.name', 'Test');
   git('config', 'commit.gpgsign', 'false');
   git('config', 'tag.gpgsign', 'false');
+  // Or a commit starts it in the background, while the folder is deleted.
+  git('config', 'maintenance.auto', 'false');
   fs.writeFileSync(path.join(root, 'CHANGELOG.md'), CHANGELOG);
   for (const dir of ['.', 'packages/core', 'apps/mctl']) {
     fs.mkdirSync(path.join(root, dir), { recursive: true });
