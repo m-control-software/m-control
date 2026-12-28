@@ -48,12 +48,16 @@ field. A value outside of a closed list, such as a new status, SHALL NOT be vali
 ### Requirement: A session has everything that its tile shows
 A session SHALL have `agent`, `surface` (where it runs), `project`, `title`, `branch`, `status`, `statusSince`,
 `statusSource`, `verified`, `readAt`, `lastStatus` and `sensitivity`, next to `hubId` and `id`. All of them SHALL be
-present. What is not known, or not shown to this client, SHALL be `null`, and only `surface`, `project`, `title`,
-`branch`, `statusSince` and `lastStatus` can be.
+present. What is not known SHALL be `null`, and only `surface`, `project`, `title`, `branch`, `statusSince` and
+`lastStatus` can be. Only in `title` and `branch`, `null` SHALL also stand for "not shown to this client".
 
 #### Scenario: A session without a title
 - **WHEN** the agent has not given its session a title
 - **THEN** the session has `title` with `null`
+
+#### Scenario: A project without a name
+- **WHEN** a session comes with `null` in `project`
+- **THEN** the hub does not know the project. It is never hidden: whoever sees the status sees the project
 
 #### Scenario: A field is missing
 - **WHEN** a session comes without `branch`

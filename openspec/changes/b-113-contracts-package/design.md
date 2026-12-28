@@ -21,7 +21,7 @@ B-104, B-114 and B-115 can build on without asking again.
 
 ### 1. The core of a session
 
-Every field is always present. `null` means "not known, or not shown to you". So a field that somebody forgot is an
+Every field is always present. `null` means "not known", and in `title` and `branch` also "not shown to you". So a field that somebody forgot is an
 error, and never looks like "nothing to say".
 
 | Field | Values | What needs it |
@@ -29,7 +29,7 @@ error, and never looks like "nothing to say".
 | `hubId`, `id` | UUID | Naming it (decision 2) |
 | `agent` | `claude`, `copilot`, `grok-build`, `codex` | First line of the tile: "Claude" |
 | `surface` | `terminal`, `vscode`, `desktop`, or `null` | First line, the lane, and "Answer in the terminal". A wrong one sends the user to the wrong window, so it can be `null` |
-| `project` | text or `null` | The name on the tile and in the lane. Tiles of one project sit together |
+| `project` | text or `null` | The name on the tile and in the lane. Tiles of one project sit together. It goes with the status |
 | `title` | text or `null` | Second name. The lane adds it when a project has several sessions |
 | `branch` | text or `null` | The line below |
 | `status` | the ten of `packages/tokens` | Icon, words, colour, and the count in the lane |
@@ -46,9 +46,11 @@ Times are ISO 8601 in UTC, as in Tool Protocol v1.
 hub sets `local-only` where no setting says anything else (rule 1 below). A default in the schema was rejected: it
 would hide that nobody set it, and a client would see a value that the hub never chose.
 
-**What `status-only` takes away** is one list in the package, `SESSION_CONTENT`: `project`, `title` and `branch`. For
-work, the name of a repository or a branch can name the client. B-701 has the same rule for push messages. These are
-the "content" of the scope `content` too, so the word means one thing (rule 2).
+**What `status-only` takes away** is one list in the package, `SESSION_CONTENT`: `title` and `branch`. These are the
+"content" of the scope `content` too, so the word means one thing (rule 2). The name of a project is no secret, as the
+owner decided on 2026-12-28: whoever may see the status of a session sees its `project` too. Sessions of a client are
+protected by `local-only`, which keeps the whole session on the machine (ROADMAP §3, D-15). So `null` in `project`
+means "not known" and never "hidden".
 
 **`stale` next to `lastStatus`**, and not a flag "old" next to the last status. The flag would let a client show
 "Working" and overlook that it is old. With `stale` as the status, a client that ignores the rest is still right. A
@@ -101,7 +103,7 @@ may see only the second, or a snapshot without the session. Two times are not de
 `start` is a message of its own because a client of another version has to read it, and nothing else.
 
 **The cursor is a text that only the hub understands. It holds the sequence number; the message has no separate
-one.** The item asks for "its sequence number and cursor", so this needs a yes. The reasons:
+one.** The item asks for "its sequence number and cursor", so the owner was asked, and agreed on 2026-12-28. The reasons:
 
 - A client has no use for the number. Gaps are normal for it, because it does not get what it may not see. A number
   that is there invites a check for gaps, and that check would be wrong.
@@ -121,7 +123,7 @@ went wrong in 375 runs when a session had become `local-only` while the client w
 **One message for the snapshot, and not one per session with an end mark.** The client replaces everything in one
 step, so there is no half-filled board and no question what a change in between means.
 
-**A closed list of topics, today `sessions`.** `AttentionItem` becomes the second one (B-209), with an own key in the
+**A closed list of topics, today `sessions`.** `AttentionItem` becomes the second one (B-209), with a key of its own in the
 snapshot.
 
 ### 4. Devices, scopes and public routes
@@ -233,7 +235,7 @@ can observe behaviour; the author of a client is added there.
 | # | Rule | Item |
 |---|------|------|
 | 1 | A session whose sensitivity nobody set is `local-only`. | B-115 |
-| 2 | `project`, `title` and `branch` go only to a device that has the scope `content`, and that is on this machine or the session is `full`. Any other device that may see the session gets `null` there. | B-115 |
+| 2 | `title` and `branch` go only to a device that has the scope `content`, and that is on this machine or the session is `full`. Any other device that may see the session gets `null` there. `project` goes to every device that may see the session. | B-115 |
 | 3 | A device `elsewhere` gets no message about a `local-only` session. If it had the session, it gets `gone` or a new snapshot. | B-115 |
 | 4 | What the hub sends has been through the schema, which drops every other field. So nothing from an agent's file gets out by accident. | B-104, B-115 |
 | 5 | A snapshot is the complete state at its cursor. What follows is later than it, in order, and nothing in between is missing. The hub may skip a state that a newer one has replaced. | B-115 |
