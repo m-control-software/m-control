@@ -111,6 +111,17 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
     expect(after.stdout).not.toContain('did not stop cleanly');
   });
 
+  it('does not start a second hub on the port of the first', async () => {
+    const box = newBox();
+    const { pid, port } = await box.started();
+    const result = await box.mctl(['hub', 'start'], {
+      extra: { M_CONTROL_STATE_DIR: 'other', M_CONTROL_HUB_PORT: `${port}` },
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`Port ${port} is in use`);
+    expect((await box.status())?.pid).toBe(pid);
+  });
+
   it('refuses a port that is none', async () => {
     const box = newBox();
     const extra = { M_CONTROL_HUB_PORT: '80a' };
