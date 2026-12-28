@@ -914,7 +914,7 @@ The owner chose Angular on 2026-12-28. Merged on 2026-12-28 as 6f19157 (#43).
 ### B-113 · The contracts package
 `done` · M · deps: B-021, D-16
 Part 1 of 4 of the hub. The owner agreed on 2026-12-28 to split B-104, which was an `L`: B-113, B-104,
-B-114, B-115, in this order. Where an ADR, the ROADMAP or the design says B-104, it can mean any of them.
+B-114, B-115, in this order. B-116 was cut from B-104 later and comes right after it. Where an ADR, the ROADMAP or the design says B-104, it can mean any of them.
 `packages/contracts`: zod schemas, the TS types from them, and generated JSON Schema. It has what the next
 three parts need, and the seams of ROADMAP §3, "Ready for trusted devices", as shapes: device identity,
 scopes, `sensitivity`, `hubId` on every entity, the envelope of an event with its sequence number and
@@ -953,24 +953,24 @@ Merged on 2026-12-28 as 5b5f683 (#46). What the verifier left is in B-104.
 Part 2 of 4. `apps/hub` with `mctl hub start|stop|status`: loopback bind, health endpoint, structured logs.
 Fastify or Hono (D-06), by the smaller amount of glue. Routes come from the contracts, and OpenAPI is
 generated from them. Until B-114 is merged the hub serves nothing but its health, and no version is released.
-The hub is part of an installed version (ADR-0016). It has to restart after an update and after a
-rollback: `scripts/launcher/after-switch.js` is the place. A hub from a checkout has its own state
+The proposal (#47) showed that this was an `L`. The owner agreed on 2026-12-28 to cut it: this item is the hub of a
+checkout, and B-116 the hub in an installed version. Until B-116, an installed `mctl hub start` says that its version has
+no hub. A hub from a checkout has its own state
 folder, `~/.m-control/state-dev`, and its own port, which this item chooses.
 The rules of `pnpm boundaries` for the hub match only `apps/hub/[src/]domain/` and `app/`. Keep that
 layout, or change the rules: in `src/sessions/domain/` nothing is reported.
 Decided by the owner on 2026-12-28:
 - **`stop` and `status` use a local channel of the system,** not HTTP: a named pipe on Windows, a socket file in
-  the state folder on Linux. A website cannot reach it, and only the user's own account can send a command. It is
-  also the lock: one hub per state folder, and nothing stale after a crash. Killing the process is no clean stop,
+  the state folder on Linux. A website cannot reach it, and only the user's own account can send a command. One hub
+  runs per state folder. On Windows the pipe is the lock too. On Linux a second, abstract socket is: with the file alone,
+  several hubs started after a crash in 52 of 60 trials. Killing the process is no clean stop,
   because on Windows it gets no signal. This is an exception to "every client has a credential", so ADR-0015
   gets a note.
 - **D-06 is Hono,** behind one adapter. A trial with the same routes in both needed about the same glue. Bundled,
   Hono was 212 kB in one file with 3 packages, Fastify 896 kB in two files with 49. Hono 5 is three weeks old, so pin it.
   It reads a JSON body whatever the content type is, so a website could send one without a preflight: the
   adapter refuses any other content type, with a test. The decision goes into ROADMAP §5, without an ADR.
-- **A switch of the version starts a hub only when one was running,** and leaves none of another version running.
-  `mctl rollback` runs the `after-switch.js` of the older version, and the one of v0.4.0 does not know the hub: it has
-  to stop there too.
+- **`mctl hub stop` ends a hub that hangs by force** after 10 seconds, and says that this was no clean stop.
 - Health is the only public route. It says that the hub works and the version of the contract, nothing else.
 - Two fixed ports, one for the installed hub and one for development. A port in use is an error that says so: the
   address of the page must not change.
@@ -987,11 +987,28 @@ Left from the check of B-113 (#46), for the first item that touches the contract
   names passes unseen.
 - `scripts/contracts-schema.mjs`: a limit on the length of a list is refused, although zod and JSON Schema agree on it.
   For an exported function, the message should say to keep it out of `src/index.ts`.
-An installed version has no `node_modules`, so the hub is bundled, as `mctl` is. If the proposal shows that this is
-more than an M, the update and the rollback become an item of their own.
-Done when: the hub starts and stops cleanly on Windows and Linux, also after a crash and next to a
-development hub; it runs from an installed version without the checkout; after an update and a rollback it runs
-again if it ran before, also when one of the two versions has no hub; OpenAPI is generated from the contracts.
+An installed version has no `node_modules`, so the hub is bundled, as `mctl` is.
+Done when: the hub of a checkout starts and stops cleanly on Windows and Linux, also after a crash, when it hangs, and
+when two start at once; the caller of `start` does not wait for the hub to end; its bundle runs without `node_modules`;
+OpenAPI is generated from the contracts.
+
+### B-116 · The hub in an installed version
+`todo` · M · deps: B-104
+Cut from B-104 on 2026-12-28 and built right after it, before B-114. The hub is part of an installed version (ADR-0016):
+the installer copies it and tries it before the switch. No version is released before B-114.
+Decided by the owner on 2026-12-28: **a switch of the version starts a hub only when one was running,** and leaves none
+of another version running.
+Start from the proposal of B-104 (#47, commit `102ee66`): decision 7 of its `design.md`, the delta of `installation` and
+the task groups 8 and 9. It tried every kind of switch on Linux. `mctl rollback` runs the `after-switch.js` of the older
+version, and the one of v0.4.0 does not know the hub, so the proposal lets the hub also watch `current.json` itself.
+Open for the owner, with its proposal:
+- After a rollback to v0.4.0 and forward again, does a hub that ran before run again by itself? The owner first agreed to
+  start it by hand; the proposal of B-104 advises that it runs again, unless the user stopped it.
+- A hub that hangs and a switch to v0.4.0 together: accept that it stays until the next switch or a restart of the
+  computer, or add about ten lines to `launch.js`?
+Done when: the hub runs from an installed version without the checkout, and next to a development hub; after an update
+and a rollback it runs again if it ran before, and none of another version runs, also when it hung and when one of the
+two versions has no hub; a new hub that does not start keeps the version in use (all on Windows and Linux).
 
 ### B-114 · Hub: who may do what, and where settings live
 `todo` · M · deps: B-104
@@ -1084,7 +1101,7 @@ Done when: the PR smoke set stays within budget; `ui:shot` works locally and
 in CI.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`todo` · S · deps: B-105, O-6
+`todo` · S · deps: B-105, B-116, O-6
 A full-screen window on the Xeneon, which Windows treats as an ordinary touch
 monitor, so iCUE is not required. Settle one question first: does tapping a
 browser kiosk take focus from the window you are typing in? If it does, use a
@@ -1124,7 +1141,7 @@ entries and its comment from `pnpm-workspace.yaml`.
 Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-115
+`todo` · S · deps: B-101 to B-109, B-111 to B-116
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
