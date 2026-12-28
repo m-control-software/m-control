@@ -9,10 +9,11 @@ libuv until CI has run it. [Only Windows can prove](#only-windows-can-prove) lis
 
 ## Goals / Non-Goals
 
-**Goals:** a hub that starts, stops and survives a crash the same way on both systems; no hub of an old version after a
-switch; an adapter that the next parts only fill.
+**Goals:** a hub that starts, stops and survives a crash the same way on both systems; an adapter that the next parts
+only fill.
 
-**Non-Goals:** a supervisor, autostart, credentials, a store, a WebSocket, settings of the hub.
+**Non-Goals:** a supervisor, autostart, credentials, a store, a WebSocket, settings of the hub, the hub in an installed
+version (B-116).
 
 ## Decisions
 
@@ -44,6 +45,10 @@ abstract sockets, so only the first way is left there, as for an install.
 
 *Rejected:* a file with a process id (ids are used again), a lock through `node:sqlite` (the store comes with B-115),
 the port as the lock (it can be changed on its own).
+
+**Which process it is.** The hub also holds a third name, made from the hash and its own process id. Whoever wants to
+end a hub by force connects to that name first. Somebody there means: this id is this hub. A hung hub proves it too,
+because the system accepts the connection, and an id that now belongs to another program does not have it.
 
 **Who can send a command.** Linux: the file is made with mode 600, with the umask set around `listen`, so there is no
 moment with other rights. Another user gets `EACCES` (tried). Windows: the default rights of a pipe let the own account,
@@ -93,9 +98,9 @@ Order inside of the hub: state folder, lock, channel (`starting`), log, port, `r
 **A second start:** the hub of this copy runs → say so, 0. Another one runs, also one of another checkout → name it, 1.
 Two at once → the loser sees the winner on the channel, and both commands exit with 0.
 
-**`hub.json`** in the state folder holds the process id and the version. The holder of the lock writes it before
-anything can hang, and a clean stop removes it. It is read in two cases: to end a hung hub, and to say that the last one
-did not stop cleanly. It is never used to decide whether a hub runs.
+**`hub.json`** in the state folder holds the process id and the version. The holder of the lock writes it before it does
+anything else, and a clean stop removes it. It is read in two cases: to end a hung hub, and to say that the last one did
+not stop cleanly. It is never used to decide whether a hub runs.
 
 ### 3. Clean stop
 
@@ -108,9 +113,8 @@ did not stop cleanly. It is never used to decide whether a hub runs.
    So when `mctl hub stop` returns, the process is gone. Later parts (the store) come between 2 and 3.
 
 After 5 seconds the hub exits with 1. **After 10 seconds `mctl hub stop` ends the process by its id,** and says that
-this was not clean. It does so only when the channel is still held, so the id in `hub.json` belongs to a process that
-lives. *The other choice* is a flag `--force`: one more step for the only thing left to do. That is a question for the
-owner.
+this was not clean. It does so only when the channel is still held and the process proves that it is this hub (decision
+1). Otherwise it ends nothing and says so. The owner chose this over a flag `--force` on 2026-12-28.
 
 **In the foreground:** run the file itself, `node apps/hub/dist/bundle/index.js`. There is no option of `mctl` for it.
 Ctrl+C, SIGTERM and closing the console stop it cleanly, and a second Ctrl+C ends it at once. Exit codes: 0 after a
@@ -150,45 +154,9 @@ import the other. *Rejected:* a package of its own for about 200 lines, and two 
 
 ### 7. A switch of the version
 
-**Two parts. Neither changes `launch.js`.**
-
-**A. `after-switch.js` of the new version runs `mctl hub start --after-switch`,** an option for this use only. It waits
-for the result, so the installer can report it:
-
-1. The hub of this version runs → nothing to do.
-2. One of another version runs, or hangs → write `hub-resume`, end it as `hub stop` does.
-3. `hub-resume` exists → start the hub of this version, then remove the file. If it does not start, the file stays.
-
-**B. The hub reads `current.json` every 5 seconds.** When it names another version twice in a row, the hub writes
-`hub-resume`, stops cleanly, and as its last act starts `launch.js … hub start --after-switch`, which runs the `mctl` of
-the current version. That of v0.4.0 answers "unknown command", and nothing starts.
-
-**`hub-resume` is the memory** of "one ran before". `hub stop` and a start that worked remove it. So there is no race
-between A and B: if the hub has just ended itself, A finds the file. If both start a hub, the lock lets one win, and
-both are of the same version. A hub with a state folder of its own is not seen by the installer; B covers it. Ten
-switches timed around the moment in which the hub ends itself all ended with one hub of the right version.
-
-| Case | What happens |
-|------|--------------|
-| From a version without a hub | A: none runs, no file. Nothing starts |
-| Update or rollback with a running hub | A, within a second |
-| With a stopped one | Nothing |
-| With a hung one | A, after 3 + 10 seconds, by force |
-| **Rollback to v0.4.0** | Its `after-switch.js` knows nothing. B, within 15 seconds |
-| The installer of v0.4.0, which also replaces `launch.js` | B. Only the hub itself can do this |
-| Forward again | A finds `hub-resume` and starts it |
-| The new hub does not start | A says so. The file stays, so `mctl rollback` brings the old hub back |
-| The switch fails and the installer restores `current.json` | B needs two readings, 5 seconds apart, so it does nothing. If it did, it would come back the same way |
-| The installer is killed after the switch | B |
-| Old folder | It is deleted one install later, and the hub of it has ended. Its working directory is the state folder, and Node keeps no script file open |
-
-**Not covered: a hub that hangs, and a switch to v0.4.0.** No code that runs then knows about it. It ends with the next
-switch forward or a restart of the computer. The launcher could do it with about ten lines, but they would stay in the
-one file that every version depends on, for a version that nobody goes back to in a few weeks. A question for the owner.
-
-*Rejected:* only A, because v0.4.0 is then open. Only B, because the installer could not say that the new hub does not
-start, and a hung hub would stay. The launcher stopping the hub before the switch, because a version that is broken is
-the usual reason for a rollback. A thread in the hub that watches it: that is a supervisor.
+Moved to B-116, with all that belongs to it: the installer, `--check`, `after-switch.js`, `hub-resume` and the hub that
+follows `current.json`. The text, and what was tried, is in this file at commit `102ee66`. The number stays, because
+B-116 names it.
 
 ### 8. The bundle and its checks
 
@@ -197,15 +165,9 @@ the usual reason for a rollback. A thread in the hub that watches it: that is a 
   in an empty folder, 80 ms for start and one answer.
 - `apps/hub` compiles against the build of the contracts, so the step `build-core` of `verify`, the session hook and the
   setup of Copilot build them too.
-- **The installer** copies both bundles. Before the switch it runs the new hub with `--check`: it loads everything,
-  answers one health request in memory, prints its version and ends. It opens no port and touches no state, so a hub
-  that runs does not notice.
 - **`pnpm smoke`:** start with the output read through a pipe, health, status, a second start, stop, with the bundle of
   the checkout in a throwaway home.
-- **`smoke-install`:** a hub during an update and a rollback; killed and started; next to a development hub; a version
-  without a hub and forward again, which has one real wait of up to 15 seconds.
-- **CI:** Windows takes 5 to 6 minutes today (5:09 and 6:12 in two runs). I expect 30 to 60 s more. The pull request quotes the
-  real number.
+- **The pull request has the time of CI** before and after.
 
 ### 9. HTTP
 
@@ -266,20 +228,18 @@ apps/hub/src/app/health.ts                the only use case
 apps/hub/src/adapters/http.ts             createApi
 apps/hub/src/adapters/channel.ts          lock, channel, commands
 apps/hub/src/adapters/log.ts
-apps/hub/src/adapters/follow-version.ts   part B of decision 7
-packages/core/src/installation.ts         which copy, state folder, port (moved from mctl)
+packages/core/src/installation.ts         which copy, state folder, port (from mctl)
 packages/core/src/hub-channel.ts          name of the channel, the client, the types of its messages
 apps/mctl/src/commands/hub.ts             start, stop, status
 ```
 
 No `domain/` yet: nothing here is logic of the domain, and an empty folder says nothing. The import rules stay as they
-are. `after-switch.js` imports nothing and starts `mctl`, as it does for Chrome. The hub uses from `core` these two
-modules and the error classes.
+are. The hub uses from `core` these two modules and the error classes.
 
 ### 13. Specs
 
-A new capability `hub` for its life, `cli` for the commands, `installation` for the switch, `hub-api` for what a client
-gets. All of it in `cli` was rejected: the log and "one per folder" are no commands.
+A new capability `hub` for its life, `cli` for the commands, `hub-api` for what a client gets. All of it in `cli` was
+rejected: the log and "one per folder" are no commands.
 
 ### 14. ADR-0015 and D-06
 
@@ -297,24 +257,14 @@ limit on the length of a list, and still refuses one on a text. The message for 
 
 ## The cut
 
-Counted honestly, this is an L: about 900 lines of code, more of tests, and two areas that each need care, the process
-and the switch. **I recommend two items.**
-
-| | Part 1: the hub from a checkout (stays B-104, M) | Part 2: the hub in an installed version (new item, S to M) |
-|---|---|---|
-| Has | Task groups 1 to 7: channel, start, stop, status, HTTP, OpenAPI, log | Task groups 8 and 9: installer, `--check`, decision 7 |
-| Proves alone | Starts and stops cleanly on both systems, after a crash, two at once, detached. OpenAPI comes from the contracts | Runs without the checkout, next to a development hub, and follows every switch |
-| Specs | `hub`, `cli`, `hub-api` | `installation`, and "side by side" |
-| **Not true in between** | An installed `mctl hub start` says that this version has no hub, and exits with 1. So no hub of an old version can be left by a switch | — |
-
-Nothing waits for part 2 but the release (B-110) and B-108. B-114 can start after part 1. After a yes, part 2 gets a
-change of its own with its part of these files. Without the cut, both parts are done here, in this order.
+The first version of this proposal was an L. On 2026-12-28 the owner agreed to cut it: this change is the hub of a
+checkout, and B-116 the hub in an installed version. In between, an installed `mctl hub start` says that its version has
+no hub, so a switch of the version cannot leave an old hub behind.
 
 ## What was tried
 
-On Linux, Node 24.24, with small programs under `/tmp` that are deleted again. To save time, the hub there read
-`current.json` every second, and a switch ended a hung hub after 3 seconds and not after 10. The launcher was the real
-`launch.js`, and the version without a hub had the real `after-switch.js` of v0.4.0.
+On Linux, Node 24.24, with small programs under `/tmp` that are deleted again. The trials of a switch are at commit
+`102ee66`.
 
 | Tried | Result |
 |-------|--------|
@@ -324,7 +274,6 @@ On Linux, Node 24.24, with small programs under `/tmp` that are deleted again. T
 | Start, with the output read through a pipe | Returns after 0.2 s; own session, no terminal, working directory is the state folder |
 | Port in use, crash while loading, two starts at once | Reason printed, exit 1; the last one: both exit 0, one hub |
 | Hung hub (endless loop) | `status` after 3 s, `stop` ends it by force after 10 s |
-| Every row of the table in decision 7. For the installer of v0.4.0, only what it leaves: `current.json` names v0.4.0 and nothing else runs | As described, the uncovered case too |
 | Stop with a request of one second and an idle connection | The request got its answer, and the hub ended right after it |
 | The bundle in an empty folder | Answers its health, 80 ms from start to end |
 | 18 requests to routes that only the trial had, not bundled | As described in decision 9. Nothing of a refused request came back |
@@ -339,17 +288,12 @@ On Linux, Node 24.24, with small programs under `/tmp` that are deleted again. T
 | Two at once, a killed hub, one home in two spellings | Integration tests, which run there too |
 | `status` and `stop` with a hung hub, also the sixth time in a row (free pipe instances) | Integration test |
 | The log is cut while another program reads it | Integration test |
-| The old version folder can be deleted after a switch | `smoke-install.mjs` |
 | **Not in CI:** no console window appears, also from a Stream Deck key. Another user cannot send a command. A hub that was started as administrator. | By hand, with the steps in the handoff |
 
 ## Risks / Trade-offs
 
-- **The process id of a hung hub comes from a file.** → It is used only while the channel is held, and the holder has
-  written it. The gap is the moment between taking the lock and writing the file.
-- **For up to 15 seconds after a rollback to v0.4.0 the hub still runs.** → Nobody uses it then. A shorter interval
-  would run into the time between the switch and part A.
-- **The hub gets the environment of whoever starts it,** also that of the installer. → Harmless now. B-302, which starts
-  agents from the hub, has to look at it.
+- **The hub gets the environment of whoever starts it.** → Harmless now. B-302, which starts agents from the hub, has to
+  look at it.
 - **A process that the hub starts later on Windows shows a console window** unless it says `windowsHide`. → A line in
   `apps/hub/AGENTS.md`.
 - **Hono 5 is three weeks old.** → Pinned, behind one file, and most tests go through `createApi`.

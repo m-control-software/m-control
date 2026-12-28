@@ -1,7 +1,6 @@
 # Tasks
 
-A test comes first in each group, and is seen failing. Groups 1 to 7 are part 1 of the cut in `design.md`, 8 and 9 are
-part 2, and 10 belongs to each part.
+A test comes first in each group, and is seen failing.
 
 ## 1. Leftovers of B-113 (one commit)
 
@@ -23,11 +22,11 @@ part 2, and 10 belongs to each part.
 - [ ] 3.1 Create `apps/hub` with `package.json`, `tsconfig.json`, `AGENTS.md` and `CLAUDE.md`. Add the packages, the
   alias, and the lists of packages in the tests of the repository. Build the contracts in `verify`, the session hook and
   the setup of Copilot
-- [ ] 3.2 Lock and channel: two at once on the file of a killed hub, many rounds; rubbish, half a command, a client that
-  leaves
+- [ ] 3.2 Lock and channel: several at once on what a killed hub left, many rounds; a hung hub; a record that names
+  another process; rubbish, half a command, a client that leaves
 - [ ] 3.3 The log: its limit with a reader, a copy that fails, a full disk, no message of an error from a request
 - [ ] 3.4 Clean stop: a request that runs, an idle connection, the limit of 5 seconds, Ctrl+C
-- [ ] 3.5 The bundle, and `--check`
+- [ ] 3.5 The bundle runs in a folder without `node_modules`, and `mctl` has neither zod nor Hono
 
 ## 4. HTTP
 
@@ -47,36 +46,20 @@ part 2, and 10 belongs to each part.
 - [ ] 6.1 `mctl hub start`, `stop`, `status` and the help, with a test for every scenario in `specs/cli`
 - [ ] 6.2 `pnpm smoke`: start through a pipe, health, status, second start, stop
 
-## 7. Documents of part 1
+## 7. Documents
 
 - [ ] 7.1 The note in ADR-0015, D-06 in ROADMAP §5, the layout in ROADMAP §3
 - [ ] 7.2 `AGENTS.md`, `apps/mctl/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/core/AGENTS.md`,
   `docs/README.md`, `docs/architecture/constraints.md` (enforcement), `CONTRIBUTING.md`, `QUICKSTART.md`
 - [ ] 7.3 The purpose of `openspec/specs/hub-api/spec.md`: there is a hub now
 
-## 8. The hub in an installed version
+## 8. Finish
 
-- [ ] 8.1 The installer copies both bundles and runs `--check` before the switch. A hub that does not load leaves
-  everything as it was
-- [ ] 8.2 `mctl hub start --after-switch` and `hub-resume`, with a test for each row of the table in decision 7
-- [ ] 8.3 `after-switch.js` calls it. A fault of the hub does not keep Chrome from being refreshed, and the other way
-  round
-- [ ] 8.4 The hub follows `current.json`: twice in a row, a file that cannot be read, a version without a hub
-
-## 9. The installed hub, end to end
-
-- [ ] 9.1 `smoke-install`: an update, a rollback, a killed hub, a development hub next to it, a version without a hub
-  and forward again
-- [ ] 9.2 A rollback to the real v0.4.0 on Linux, by hand, with the output in the pull request
-- [ ] 9.3 ADR-0016: a dated note on how the hub follows a switch
-
-## 10. Finish
-
-- [ ] 10.1 `CHANGELOG.md`
-- [ ] 10.2 `pnpm audit`, `pnpm format` and every step of `pnpm verify`. The time of CI before and after, in the pull
+- [ ] 8.1 `CHANGELOG.md`
+- [ ] 8.2 `pnpm audit`, `pnpm format` and every step of `pnpm verify`. The time of CI before and after, in the pull
   request
 
 ## Workflow follow-up
 
 - Archive the change on the branch, with the specs synced.
-- Tell the orchestrator what B-108, B-110, B-114, B-115, B-202 and B-302 get from `design.md`.
+- Tell the orchestrator what B-108, B-114, B-115, B-116, B-202 and B-302 get from `design.md`.

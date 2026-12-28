@@ -26,9 +26,9 @@ when the hub of this copy runs.
 - **WHEN** the hub of this copy runs and the user runs `mctl hub start`
 - **THEN** the message says so, the same hub goes on, and the exit code is 0
 
-#### Scenario: One of another version runs
-- **WHEN** a hub of another version runs in the same state folder
-- **THEN** it goes on, the message names its version and how to stop it, and the exit code is 1
+#### Scenario: One of another copy runs
+- **WHEN** a hub of another copy runs in the same state folder
+- **THEN** it goes on, the message names its version, its folder and how to stop it, and the exit code is 1
 
 #### Scenario: It crashes at once
 - **WHEN** the hub ends 100 ms after its process has started, before it answers
@@ -38,9 +38,13 @@ when the hub of this copy runs.
 - **WHEN** the path of the state folder is a file, or the folder cannot be written
 - **THEN** the message names the path, and the exit code is 1
 
-#### Scenario: A copy without a hub
-- **WHEN** the files of the hub are not next to this `mctl`
-- **THEN** the message says so and what to do, and the exit code is 1
+#### Scenario: An installed version
+- **WHEN** the user runs the installed `mctl hub start`, and its version has no hub
+- **THEN** nothing is started, the message says that this version has no hub, and the exit code is 1
+
+#### Scenario: A checkout that was not built
+- **WHEN** the hub of a checkout was not built yet and the user runs `mctl hub start` there
+- **THEN** the message names the command that builds it, and the exit code is 1
 
 ### Requirement: A started hub is on its own
 The hub that `mctl hub start` has started SHALL go on when the terminal, the script or the program that started it ends.
@@ -54,7 +58,8 @@ SHALL NOT be in a version or in a checkout.
 ### Requirement: hub stop ends the hub
 `mctl hub stop` SHALL end the hub of its state folder, whatever its version, and return when its process has ended. When
 the hub has not ended after 10 seconds, the command SHALL end the process by force and say on standard error that this
-was not a clean stop. The exit code SHALL be 0 when no hub runs any more, also when none ran before, and 1 otherwise.
+was not a clean stop. It SHALL end no process of which it is not sure that it is this hub; then it SHALL say so and
+leave it. The exit code SHALL be 0 when no hub runs any more, also when none ran before, and 1 otherwise.
 
 #### Scenario: Running
 - **WHEN** a hub runs and the user runs `mctl hub stop`
@@ -68,6 +73,9 @@ was not a clean stop. The exit code SHALL be 0 when no hub runs any more, also w
 - **WHEN** a hub runs but answers nothing
 - **THEN** it is ended by force, standard error says so, and the exit code is 0
 
+#### Scenario: The process cannot be told for sure
+- **WHEN** a hub does not answer, and the process that its record names is not this hub
+- **THEN** no process is ended, the message says so, and the exit code is 1
 ### Requirement: hub status says what runs
 `mctl hub status` SHALL say whether a hub runs in its state folder, and if so its address, its version and whether it is
 installed or from a checkout, since when it runs, its process id and where its log is. When it is not the hub of this
@@ -77,9 +85,9 @@ copy, the command SHALL say so. The exit code SHALL be 0 when a hub runs and ans
 - **WHEN** a hub runs
 - **THEN** its address and version are printed, and the exit code is 0
 
-#### Scenario: Another version
-- **WHEN** the hub that runs has another version than this `mctl`
-- **THEN** both versions are printed with how to change that, and the exit code is 0
+#### Scenario: Another copy
+- **WHEN** the hub that runs belongs to another copy than this `mctl`
+- **THEN** both versions and folders are printed with how to change that, and the exit code is 0
 
 #### Scenario: It does not answer
 - **WHEN** a hub runs and does not answer within 3 seconds

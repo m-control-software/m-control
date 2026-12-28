@@ -2,9 +2,9 @@
 
 ## Purpose
 
-The life of the hub, the process of m-control that runs all day: how many run, what a copy from a checkout and an
-installed one share, how it ends, and what it leaves behind. The commands are in `cli`, what it answers to its clients
-in `hub-api`, and what an update does to it in `installation`.
+The life of the hub, the process of m-control that runs all day: how many run, where it keeps its files, how it ends,
+and what it leaves behind. The commands are in `cli`, and what it answers to its clients in `hub-api`. Only a checkout
+has a hub today; an installed version gets one with B-116.
 
 ## ADDED Requirements
 
@@ -21,21 +21,20 @@ from starting.
 - **WHEN** the process of the hub is killed and the user runs `mctl hub start`
 - **THEN** a hub runs, without anything to clean up by hand
 
-### Requirement: The installed hub and the one of a checkout are apart
-The hub of an installed version SHALL use the state folder `~/.m-control/state` and the port 29640. The hub of a
-checkout SHALL use `~/.m-control/state-dev` and the port 29641. Starting, stopping or killing one SHALL NOT change the
-other. All checkouts share one state folder, so one development hub runs at a time.
+### Requirement: The hub of a checkout has a place of its own
+The hub of a checkout SHALL use the state folder `~/.m-control/state-dev` and the port 29641. The folder
+`~/.m-control/state` and the port 29640 are those of an installed version, and `mctl` and the hub of a checkout SHALL
+NOT use them. All checkouts share one state folder, so one development hub runs at a time.
 
-#### Scenario: Side by side
-- **WHEN** both hubs run and the user stops the one of the checkout with the `mctl` of the checkout
-- **THEN** the installed one still answers on its port
-
+#### Scenario: The folder of the installed version
+- **WHEN** the hub of a checkout is started and stopped
+- **THEN** nothing in `~/.m-control/state` has changed
 #### Scenario: A second checkout
 - **WHEN** the hub of one checkout runs and the user runs `mctl hub start` in another one
 - **THEN** no second hub starts, the message names the folder that the running one belongs to, and the exit code is 1
 
 ### Requirement: The place and the port can be replaced
-`M_CONTROL_STATE_DIR` SHALL replace the state folder and `M_CONTROL_HUB_PORT` the port, for both copies. Neither SHALL
+`M_CONTROL_STATE_DIR` SHALL replace the state folder and `M_CONTROL_HUB_PORT` the port, for every copy. Neither SHALL
 change the other. A port that is not a whole number from 0 to 65535 SHALL keep the hub from starting. With 0, the system
 chooses a free port, and `mctl hub status` shows it.
 
