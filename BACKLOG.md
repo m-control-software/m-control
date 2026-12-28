@@ -912,7 +912,7 @@ deliberately.
 The owner chose Angular on 2026-12-28. Merged on 2026-12-28 as 6f19157 (#43).
 
 ### B-113 · The contracts package
-`todo` · M · deps: B-021, D-16
+`doing` · M · deps: B-021, D-16 · branch: b-113-the-contracts-package
 Part 1 of 4 of the hub. The owner agreed on 2026-12-28 to split B-104, which was an `L`: B-113, B-104,
 B-114, B-115, in this order. Where an ADR, the ROADMAP or the design says B-104, it can mean any of them.
 `packages/contracts`: zod schemas, the TS types from them, and generated JSON Schema. It has what the next
@@ -927,8 +927,22 @@ These are the first real packages for `pnpm boundaries` (B-017):
 - A script in `packages/contracts` may not use Node built-ins. The JSON Schema generator goes into
   the root `scripts/`.
 In the same change, point the rows of ROADMAP §3 and §5 that say B-104 at the right part.
+Decided by the owner on 2026-12-28:
+- **A session has only its core for now:** what a tile (B-109) and `sensitivity` need. The facts behind the
+  status, the open requests, the capabilities and the `AttentionItem` come with the items that specify them
+  (B-201, B-209, B-401).
+- **An event carries the whole new state of one entity, or says that it is gone.** Never only the changed fields.
+- **A device says whether it is this machine or another one.** The hub sets that when it issues the credential,
+  and it never follows from an address. Only a device on this machine gets a `local-only` session. A scope says
+  what a device may do, `sensitivity` what may leave the machine.
+- **The contract has one version number.** When the hub has another one, the dashboard loads itself again.
+  Support for older clients waits for Phase 7.
+- An action goes over HTTP, with its idempotency key in the body. The WebSocket only sends changes.
+- The generated JSON Schema is in git, so that every change of a contract shows in the diff.
 Done when: types and JSON Schema come from one zod source, and `pnpm verify` fails when the generated files
-are stale; a test loads the package in Node and as browser ESM.
+are stale; each shape has a test with valid and with invalid data; a test loads the built package in Node with
+`import` and with `require`, and its code can use no Node API (a real browser loads it in B-105); a test fails
+when the statuses here and in `packages/tokens` differ, because neither may import the other.
 
 ### B-104 · Hub skeleton
 `todo` · M · deps: B-113; decides D-06
@@ -940,8 +954,29 @@ rollback: `scripts/launcher/after-switch.js` is the place. A hub from a checkout
 folder, `~/.m-control/state-dev`, and its own port, which this item chooses.
 The rules of `pnpm boundaries` for the hub match only `apps/hub/[src/]domain/` and `app/`. Keep that
 layout, or change the rules: in `src/sessions/domain/` nothing is reported.
+Decided by the owner on 2026-12-28:
+- **`stop` and `status` use a local channel of the system,** not HTTP: a named pipe on Windows, a socket file in
+  the state folder on Linux. A website cannot reach it, and only the user's own account can send a command. It is
+  also the lock: one hub per state folder, and nothing stale after a crash. Killing the process is no clean stop,
+  because on Windows it gets no signal. This is an exception to "every client has a credential", so ADR-0015
+  gets a note.
+- **D-06 is Hono,** behind one adapter. A trial with the same routes in both needed about the same glue. Bundled,
+  Hono was 212 kB in one file with 3 packages, Fastify 896 kB in two files with 49. Hono 5 is three weeks old, so pin it.
+  It reads a JSON body whatever the content type is, so a website could send one without a preflight: the
+  adapter refuses any other content type, with a test. The decision goes into ROADMAP §5, without an ADR.
+- **A switch of the version starts a hub only when one was running,** and leaves none of another version running.
+  `mctl rollback` runs the `after-switch.js` of the older version, and the one of v0.4.0 does not know the hub: it has
+  to stop there too.
+- Health is the only public route. It says that the hub works and the version of the contract, nothing else.
+- Two fixed ports, one for the installed hub and one for development. A port in use is an error that says so: the
+  address of the page must not change.
+- Logs are JSON lines in the state folder, with a limit on their size, without content or credentials.
+- The OpenAPI file is in git, and a test fails when it is stale.
+An installed version has no `node_modules`, so the hub is bundled, as `mctl` is. If the proposal shows that this is
+more than an M, the update and the rollback become an item of their own.
 Done when: the hub starts and stops cleanly on Windows and Linux, also after a crash and next to a
-development hub; it restarts after an update and a rollback; OpenAPI is generated from the contracts.
+development hub; it runs from an installed version without the checkout; after an update and a rollback it runs
+again if it ran before, also when one of the two versions has no hub; OpenAPI is generated from the contracts.
 
 ### B-114 · Hub: who may do what, and where settings live
 `todo` · M · deps: B-104
@@ -951,6 +986,7 @@ scopes (ADR-0015). Do not give the CLI `approve`: an agent with a shell could th
 with `mctl`. That only makes it harder, because a process of the same user can read what the user can read.
 Decide where settings live: some are shared by all screens (alerts, agents), some belong to one screen
 (theme, brightness, font, motion).
+Decided with B-113: a device is on this machine or on another one, and the hub sets that with the credential.
 Done when: requests without a valid device credential, without the needed scope or from a foreign origin
 are rejected (with tests); a route without a declared scope fails at start and in a test.
 
@@ -960,6 +996,9 @@ Part 4 of 4. A `node:sqlite` store behind repositories, with migrations. A WebSo
 snapshot, then changes, resumed from a cursor. A topic declares its scope, as a route does. The
 `sensitivity` of a session is enforced in the hub. An action has an idempotency key and an audit record that
 names the device. The transport sits behind an interface.
+Decided with B-113: an event carries the whole state of an entity, or says that it is gone. A device that may not see
+an entity any more gets the second. It also gets no event for what it may not see, so a gap in the sequence is
+normal for a client. A hub whose store is new must not accept a cursor of the old one.
 Done when: a client that lost the connection resumes from its cursor and misses nothing, or gets a new
 snapshot when the cursor is too old; the same action sent twice runs once and is in the audit once; the
 store survives a restart and a migration (all with tests, on Windows and Linux).
@@ -991,8 +1030,10 @@ Playwright tests go into `apps/<app>/e2e/` as `*.spec.ts` (B-016). A `*.spec.ts`
 `test/test-projects.int.test.ts`.
 A tile that is too low for all its lines becomes the compact tile of the design, and its status and
 time are never cut or covered.
+When the hub has another version of the contract, the page loads itself again (B-113), but not in a loop.
 Done when: the shell renders correctly at all three viewports, in a low window (844 × 300, where
-the spike cut the minutes) and in both themes, and reconnects to the hub on its own.
+the spike cut the minutes) and in both themes, and reconnects to the hub on its own; a real browser loads
+`packages/contracts` in the built page.
 
 ### B-106 · Demo mode and golden fixtures
 `todo` · M · deps: B-115
@@ -1000,6 +1041,8 @@ the spike cut the minutes) and in both themes, and reconnects to the hub on its 
 items and providers. A fixtures folder holds recorded, scrubbed hook payloads
 and protocol transcripts, with a recorder script. The UI and the drivers can
 then be built and tested without real agents.
+Since B-113 the contracts have only the core of a session. So this starts with sessions; the attention items follow
+with B-209 and the providers with B-401.
 Done when: e2e and integration tests run entirely on demo mode and fixtures.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
@@ -1018,7 +1061,7 @@ browser kiosk take focus from the window you are typing in? If it does, use a
 small WebView2 window that never activates (SideCrab, MIT, does this on the same
 display), and design how the chat box gets the keyboard. Find the Xeneon by its
 display id, and place it again after sleep. Start the hub at logon without a
-console window or admin rights.
+console window or admin rights. Decide also what starts it again after a crash: since B-104, nothing does.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
