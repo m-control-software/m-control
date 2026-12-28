@@ -4,7 +4,7 @@ Backlog items: B-003, and the check after every toolchain change.
 
 Paste everything below the line into Claude Code (or Copilot CLI) on the
 machine you want to check. Run it in a scratch folder, not inside a repo.
-Use it on the work machine and the home machine.
+Use it on every machine that already has m-control.
 
 - First run: leave `MODE: BASELINE`.
 - After every change that touches the toolchain or the installed tools

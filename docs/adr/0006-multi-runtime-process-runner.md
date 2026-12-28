@@ -46,7 +46,7 @@ as a deprecated alias so existing imports keep working.
 - ❌ A missing interpreter is only detected at spawn time (mitigated by `mctl doctor`)
 
 ### Neutral
-- ⚪ `NotImplementedError` remains in the error hierarchy for future runtimes
+- ⚪ `NotImplementedError` remains in the error hierarchy for future runtimes *(2026-12-26: removed with B-039, because nothing threw it.)*
 
 ## Alternatives Considered
 

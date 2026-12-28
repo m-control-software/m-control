@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.4.0] - 2026-12-27
+
 ### Added
 
 - **`RunnerOptions.onDiagnostic` in `@m-control/core`**: an optional callback,
@@ -31,6 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`mctl rollback`, `mctl --version`, and an "Installation" section in `mctl doctor`.**
   They go back to the version installed before, and show which copy of m-control
   answers.
+
+- **The contracts are written down as specs** in `openspec/specs/`, with OpenSpec: the
+  manifest, the protocol, the config, discovery, the CLI and the installation.
+  `pnpm openspec` runs its commands.
+
+- **`pnpm verify` has three new steps:** `boundaries` (who may import whom), `specs`
+  (every spec is valid) and `smoke-install` (an install works without the checkout, and
+  a rollback goes back).
 
 ### Changed
 
@@ -60,7 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **m-control now needs Node.js 24 LTS or newer** (was 20; 22 was recommended).
   `.nvmrc`, `engines` and CI are on 24. **What to do:** install Node 24, check that
   `node --version` shows it, then pull and run the installer again. With an older
-  Node, `yarn install` refuses to run. Both installers now check the version first
+  Node, `pnpm install` refuses to run. Both installers now check the version first
   and stop, before they change anything, with the version they need and the one
   they found. They never install or switch Node.
 
@@ -85,7 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a minute, in a throwaway home folder, and runs for a pull request that changes core.
   It is not part of `pnpm verify`.
 
-- **`yarn lint` runs on ESLint 10** with `eslint.config.mjs`; ESLint 8 is past end
+- **`pnpm lint` runs on ESLint 10** with `eslint.config.mjs`; ESLint 8 is past end
   of life. The seven rules it newly recommends are on. Where the default options of
   an older rule differ, the config keeps the old ones.
 
@@ -160,13 +172,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The installers no longer register the same tools folder twice.** They
   compared paths as text, so `c:/x/tools/` in the config and `C:\x\tools` from
   `install.ps1` became two roots, and every command warned about duplicate
-  tools. An install over a config that already has the folder now leaves the
-  file alone, and `mctl` counts one directory in two spellings once (ignoring
-  case on Windows), so a config that already holds both needs no edit.
+  tools. They register no folder at all any more (see "Changed"), and `mctl`
+  counts one directory in two spellings once (ignoring case on Windows), so a
+  config that already holds both needs no edit.
 - **`install.ps1` no longer breaks the config under Windows PowerShell 5.1.**
   It saved the file with a byte order mark, which `mctl` rejected as invalid
   JSON, and damaged non-ASCII text. Both installers now use
-  `scripts/register-tools-root.mjs`, which reads a file with or without the
+  `scripts/unregister-checkouts.mjs`, which reads a file with or without the
   mark, never writes one, and stops the install, without changing the file or
   printing its content, when the config is not usable. `null` for `paths` or
   `paths.toolsRoots` counts as not set.
@@ -279,16 +291,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`install.ps1` no longer rewrites the user's PATH.** On a first install it replaced
   every `%VARIABLE%` in it by its value, and saved it as a type that Windows does not
   expand. It now only adds its entry. A PATH that an earlier install changed stays as it
-  is. The switch `-SkipPath`, which was for its test, is gone.
+  is.
 
 ### Removed
 
 - **`NotImplementedError` and `DiscoveryError` in `@m-control/core`.** Nothing throws them.
-
-### Planned
-- AZDO PR review tool (Claude-powered)
-- Kubernetes pod inspector
-- Service abstractions (auth, logger, telemetry stubs)
 
 ---
 
@@ -732,7 +739,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/your-repo/m-control/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/your-repo/m-control/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/your-repo/m-control/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/your-repo/m-control/releases/tag/v0.1.0
+[Unreleased]: https://github.com/m-control-software/m-control/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/m-control-software/m-control/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/m-control-software/m-control/releases/tag/v0.3.0

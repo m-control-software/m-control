@@ -1,7 +1,6 @@
 # m-control Roadmap: the Control Center
 
-**Status:** Draft for review, 2026-12-21. Second revision, after the work-machine
-baseline and a full re-check of the first one.
+**Status:** The plan in force since 2026-12-21. Decisions that are still open are in §5.
 **Scope:** turning m-control from a CLI tool runner into a personal developer
 control center: a resident hub plus a touch-friendly dashboard, with the CLI
 kept as an independent client.
@@ -385,8 +384,8 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   kit, not an agent's opinion.
 - **Right-sized items.** One OpenSpec change is about one agent session (S).
   An L item is split before it starts.
-- **Skills drive procedures.** New: `wire-provider` (B-404). Existing ones
-  gain OpenSpec steps (B-015).
+- **Skills drive procedures.** New: `wire-provider` (B-404). The existing
+  ones have OpenSpec steps (B-015).
 - **Roles keep sessions small.** One orchestrator session holds the plan, hands
   out prompts, verifies and merges. Implementer and fixer sessions each hold
   one item. A verifier starts fresh, so nobody grades their own work. Roles are
@@ -427,7 +426,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 | The hub becomes a local remote-code-execution hole | Loopback only, device credentials and scopes, `Origin`/`Host` checks, no CORS wildcard, an audit log of every action taken on an agent |
 | Someone already built most of it | B-029 looks at the market and its code before the hub is written (D-16) |
 | Scope creep | Phases with exit criteria; anything new enters as an `idea` item |
-| Regressions in device profiles and client packs | Phase 0 baselines and compare runs on both machines; core contracts change additively only |
+| Regressions in device profiles and client packs | Phase 0 baselines and compare runs on the work machine; core contracts change additively only |
 | Claude hooks that were set up before ADR-0016 still point into the checkout | Set them up once more after the first versioned install (O-12); from then on they start through the launcher. B-202 replaces them with `mctl hub hooks install`, which migrates and re-registers the hooks |
 | Groundwork takes so long that nothing useful appears | Only a marked subset of Phase 0 blocks Phase 1; design starts in parallel; Phase 3 and 4 can swap |
 | Windows-specific behaviour (toasts, autostart, kiosk window placement) | Spikes in Phase 1 and Phase 2 on the real machine; the Windows CI job |
