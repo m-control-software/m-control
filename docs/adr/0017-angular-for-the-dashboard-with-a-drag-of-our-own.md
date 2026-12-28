@@ -33,8 +33,8 @@ of the repo. What is left to weigh:
 | Installed to build and test | 288 packages | 95 | 103 |
 | TypeScript, while 7.1 is out | 6.0, by Angular and `typescript-eslint` | 6.0, by `typescript-eslint` | the same |
 | Asks of the repo | A test run of its own (`ng test`), four `allowBuilds` entries, a change to `package-manager.int.test.ts`, which its lockfile content fails | Nothing | Nothing |
-| Own code for the drag | 233 lines | 248 lines | About 150 lines |
-| JavaScript, gzip | 61 kB | 75 kB | 106 kB |
+| Own code for the drag | 240 lines | 255 lines | About 150 lines |
+| JavaScript, gzip | 62 kB | 75 kB | 107 kB |
 | Long tasks: 20 tiles, 10 updates a second, CPU slowed 6 times, 8 runs | 0 or 1 | 0 or 1 | 6 to 11 |
 | 13 planted template mistakes caught | 12. Missed: a misspelled event name | 11. Missed: a misspelled ARIA attribute, a list without keys | 11, the same |
 
@@ -120,7 +120,7 @@ long tasks.
 the click after a mouse drag. The others are the hold, the second finger, the cancelled touch, a
 session that ends and the keyboard. Part of the code around it has to hide events from the library.
 
-**Why rejected:** more to understand than the 233 lines that replace it.
+**Why rejected:** more to understand than the 240 lines that replace it.
 
 ## Not measured
 
