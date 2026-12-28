@@ -912,7 +912,7 @@ deliberately.
 The owner chose Angular on 2026-12-28. Merged on 2026-12-28 as 6f19157 (#43).
 
 ### B-113 · The contracts package
-`doing` · M · deps: B-021, D-16 · branch: b-113-the-contracts-package
+`done` · M · deps: B-021, D-16
 Part 1 of 4 of the hub. The owner agreed on 2026-12-28 to split B-104, which was an `L`: B-113, B-104,
 B-114, B-115, in this order. Where an ADR, the ROADMAP or the design says B-104, it can mean any of them.
 `packages/contracts`: zod schemas, the TS types from them, and generated JSON Schema. It has what the next
@@ -946,9 +946,10 @@ Done when: types and JSON Schema come from one zod source, and `pnpm verify` fai
 are stale; each shape has a test with valid and with invalid data; a test loads the built package in Node with
 `import` and with `require`, and its code can use no Node API (a real browser loads it in B-105); a test fails
 when the statuses here and in `packages/tokens` differ, because neither may import the other.
+Merged on 2026-12-28 as 5b5f683 (#46). What the verifier left is in B-104.
 
 ### B-104 · Hub skeleton
-`todo` · M · deps: B-113; decides D-06
+`doing` · M · deps: B-113; decides D-06 · branch: b-104-hub-skeleton
 Part 2 of 4. `apps/hub` with `mctl hub start|stop|status`: loopback bind, health endpoint, structured logs.
 Fastify or Hono (D-06), by the smaller amount of glue. Routes come from the contracts, and OpenAPI is
 generated from them. Until B-114 is merged the hub serves nothing but its health, and no version is released.
@@ -980,6 +981,12 @@ From the design of B-113 ("Rules for the next parts", in the archived change):
   fields, so the adapter writes its own text.
 - zod costs time at the start of every `mctl` command, so load the contracts only inside a command that needs them.
 - The OpenAPI file is in git, and a test fails when it is stale.
+Left from the check of B-113 (#46), for the first item that touches the contracts again, which is this one:
+- `test/contracts-build.int.test.ts`: its test repository has to set `merge.conflictstyle` and `commit.gpgsign` itself, or
+  the test fails with some git settings of a developer. And a build that writes to another folder than `package.json`
+  names passes unseen.
+- `scripts/contracts-schema.mjs`: a limit on the length of a list is refused, although zod and JSON Schema agree on it.
+  For an exported function, the message should say to keep it out of `src/index.ts`.
 An installed version has no `node_modules`, so the hub is bundled, as `mctl` is. If the proposal shows that this is
 more than an M, the update and the rollback become an item of their own.
 Done when: the hub starts and stops cleanly on Windows and Linux, also after a crash and next to a
