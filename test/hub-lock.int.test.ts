@@ -26,7 +26,7 @@ import {
 
 useHubBuild();
 
-const LIMIT = 120_000;
+const LIMIT = 240_000;
 
 /**
  * The hubs of this box that run now. An id alone says little: Windows gives the id of a hub
@@ -35,7 +35,10 @@ const LIMIT = 120_000;
 async function running(box: Box): Promise<number[]> {
   const pids: number[] = [];
   for (const pid of new Set(startedPids(box))) {
-    if (isAlive(pid) && (await isHubProcess(box.state, pid))) pids.push(pid);
+    const hub = await isHubProcess(box.state, pid);
+    if (isAlive(pid) && !hub)
+      console.log(`REUSED ${pid}, a hub that was ended before`);
+    if (isAlive(pid) && hub) pids.push(pid);
   }
   return pids;
 }
@@ -58,7 +61,7 @@ async function hang(box: Box): Promise<void> {
 }
 
 describe('several starts at the same moment', { timeout: LIMIT }, () => {
-  const [AT_ONCE, ROUNDS] = WINDOWS ? [3, 6] : [6, 12];
+  const [AT_ONCE, ROUNDS] = WINDOWS ? [4, 40] : [6, 12];
 
   // Without the lock, this fails on Linux in the first rounds: each hub finds the socket file
   // of the killed one, and removes the new file of another.
