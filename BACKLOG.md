@@ -1786,3 +1786,35 @@ vibration when something critical comes. The owner has a Galaxy Watch Ultra. Try
 shows the notifications of the phone on the watch too, so that may be enough without an app. An app of its
 own is a paired device like any other (B-703, B-704): status only at first, and approving from the wrist
 needs the same fresh confirmation. Not before Phase 7.
+
+### I-21 · Session notes: m-control reads what your own workflow already writes
+`idea` · M
+From the owner (2026-12-28). His skills work in phases and write the phase and the estimated time left to a
+`progress.json`. The dashboard should show such things on the tile, for any developer and any format.
+**m-control adapts to the workflow, never the other way round:** nobody has to change a skill or a script for it.
+- **A small contract of our own** for what a note can be: first `progress` (phase, step of steps, percent, time left)
+  and `label`. The dashboard decides how it looks. No HTML and no templates.
+- **An adapter per format, set up by the user:** where the file is, how it belongs to a session, and which field is
+  what. A mapping in the config for simple JSON or text, a small script for the rest. An agent writes it from an example
+  file and shows a preview, as in B-404. It reads the format without a model: no AI at every reading.
+- **Which session wrote the file** is the hard part. The folder alone is not enough: two sessions can share a repository.
+  Without a session id in the file, look at who wrote it: a hook (B-202) or the log of the session may name the file. When
+  it stays unclear, show the note for the project or not at all, and never guess.
+- A note never changes the status. It has an age, fades when it is old, and goes with its session. An estimate of an agent
+  is shown as one ("~12 min"). Its text counts as content (`sensitivity`), like a title.
+- Prove that it is general with two formats that have nothing in common: the owner's `progress.json`, and the task list of
+  an OpenSpec change ("7 of 12").
+Not before B-201 and B-202. B-401 has to know about it, so that this does not become a second kind of provider.
+
+### I-22 · `mctl setup`: an agent that sets up m-control with you
+`idea` · L
+From the owner (2026-12-28), for the day when others use m-control: a colleague first, later perhaps more. An
+interactive guide after the install. It says what is possible, asks what the user wants and how they work, and then sets
+up the config, the hooks, the providers (B-404) and the adapters of I-21, and writes those that are missing.
+- The install itself stays a plain script that always does the same (ADR-0016). The guide starts after it, and m-control
+  works without it.
+- The agent only asks, writes and explains. Everything it does goes through commands and schemas that work without it, and
+  `mctl doctor` checks the result.
+- Start as a skill for the coding agent that the user already has, so that m-control needs no model and no key of its own.
+- It shows each file and each hook before it changes it, and all of it can be undone.
+Not before B-404. `docs/VISION.md` says that m-control is no product: decide that again before others get it.
