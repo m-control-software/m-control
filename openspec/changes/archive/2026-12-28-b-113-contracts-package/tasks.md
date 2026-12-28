@@ -56,7 +56,7 @@ Each with valid and invalid samples in `packages/contracts/test/`, and a test th
 
 ## 7. Finish
 
-- [ ] 7.1 Run `pnpm format` and every step of `pnpm verify`
+- [x] 7.1 Run `pnpm format` and every step of `pnpm verify`
 
 ## Workflow follow-up
 
