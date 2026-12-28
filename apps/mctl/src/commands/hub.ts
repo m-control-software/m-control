@@ -316,10 +316,14 @@ async function endByForce(
   try {
     process.kill(pid, 'SIGKILL');
   } catch (err) {
-    return fail(
-      `The hub has not stopped within ${seconds} seconds, and process ${pid} cannot be ended (${messageOf(err)}).\n` +
-        'If it was started as administrator, run this as administrator too.'
-    );
+    // It has ended just now, by itself. Windows frees its names a moment later than that, so
+    // the proof above can still be there.
+    if ((err as NodeJS.ErrnoException).code !== 'ESRCH') {
+      return fail(
+        `The hub has not stopped within ${seconds} seconds, and process ${pid} cannot be ended (${messageOf(err)}).\n` +
+          'If it was started as administrator, run this as administrator too.'
+      );
+    }
   }
   if (!(await isGone(stateDir, pid, KILL_MS))) {
     return fail(

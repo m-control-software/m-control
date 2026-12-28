@@ -6,6 +6,7 @@ import { askHub, hubRecordFile, openHubChannel } from '@m-control/core';
 import {
   Box,
   WINDOWS,
+  end,
   get,
   isAlive,
   newBox,
@@ -21,12 +22,6 @@ import {
 useHubBuild();
 
 const LIMIT = 120_000;
-
-/** Ends the hub as a crash does: nothing of it can clean up. */
-async function kill(pid: number): Promise<void> {
-  process.kill(pid, 'SIGKILL');
-  await until(`hub ${pid} has ended`, () => !isAlive(pid));
-}
 
 /** The ids of all hubs that ever ran in this box, and still do. */
 const running = (box: Box) =>
@@ -71,7 +66,7 @@ describe('several starts at the same moment', { timeout: LIMIT }, () => {
       });
       expect(codes, `round ${round}`).toEqual(Array(AT_ONCE - 1).fill(3));
       expect(running(box)).toEqual([hub.pid]);
-      await kill(hub.pid);
+      await end(hub.pid);
     }
   });
 
@@ -94,7 +89,7 @@ describe('several starts at the same moment', { timeout: LIMIT }, () => {
         results.filter(({ stdout }) => stdout.startsWith('OK')),
         where
       ).toHaveLength(1);
-      await kill(hub?.pid as number);
+      await end(hub?.pid as number);
       expect(fs.existsSync(hubRecordFile(box.state))).toBe(true);
     }
   });

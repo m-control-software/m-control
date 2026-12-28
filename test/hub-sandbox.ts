@@ -173,6 +173,17 @@ export function isAlive(pid: number): boolean {
   }
 }
 
+/** Ends a hub as a crash does: nothing of it can clean up. */
+export async function end(pid: number): Promise<void> {
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (err) {
+    // Windows keeps the names of a process for a moment after its end.
+    if ((err as NodeJS.ErrnoException).code !== 'ESRCH') throw err;
+  }
+  await until(`hub ${pid} has ended`, () => !isAlive(pid));
+}
+
 export type Box = ReturnType<typeof newBox>;
 
 /**
@@ -251,8 +262,7 @@ export function newBox(
       for (const pid of new Set(pids)) {
         // Only one that proves to be a hub of this folder.
         if (!pid || !(await isHubProcess(folder, pid))) continue;
-        process.kill(pid, 'SIGKILL');
-        await until(`hub ${pid} has ended`, () => !isAlive(pid));
+        await end(pid);
       }
     }
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 10 });

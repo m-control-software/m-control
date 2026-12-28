@@ -133,7 +133,7 @@ describe('the server', () => {
     expect(answer).toContain('64 kB');
   });
 
-  // Whoever is hung up on while still sending can lose the answer: on Windows always.
+  // Whoever is hung up on while still sending can lose the answer, seen on Windows.
   it.each([
     ['is too large', '/api/test/echo', JSON_TYPE, '64 kB'],
     ['has another type', '/api/test/echo', 'Content-Type: text/plain', 'type'],

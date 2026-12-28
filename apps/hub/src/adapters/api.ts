@@ -17,6 +17,9 @@ export type OnFault = (route: string, fault: unknown) => void;
 
 const MAX_BODY_KB = 64;
 const FAULT = 'The hub has a fault. Its log says where.';
+/** What letItFinish() takes of a body that nobody reads. */
+const MAX_REST_BYTES = 1024 * 1024;
+const REST_MS = 500;
 const JSON_TYPE = /^application\/json[ \t]*(;|$)/i;
 
 const answer = (status: number, content: unknown) =>
@@ -61,18 +64,49 @@ async function readText(request: Request): Promise<string | Response> {
   if (Number(request.headers.get('content-length')) > max) return tooLarge();
   const chunks: Uint8Array[] = [];
   let size = 0;
+  // Not `for await`: that hangs up on the client when it ends early.
+  const reader = request.body?.getReader();
   try {
     // A client can leave out the length, so what counts is what arrives.
-    for await (const chunk of request.body ?? []) {
-      size += chunk.length;
+    for (;;) {
+      const next = await reader?.read();
+      if (next === undefined || next.done) break;
+      size += next.value.length;
       if (size > max) return tooLarge();
-      chunks.push(chunk);
+      chunks.push(next.value);
     }
   } catch {
     // No fault of the hub, and hardly anybody is left who reads this.
     return invalid('The body did not arrive in full. Send it again.');
+  } finally {
+    reader?.releaseLock();
   }
   return Buffer.concat(chunks).toString('utf-8');
+}
+
+/**
+ * Lets a client finish that still sends a body which nobody reads, within limits. It gets its
+ * answer after that: one that is hung up on while it sends can lose the answer. Windows does
+ * that now and then.
+ */
+async function letItFinish(request: Request): Promise<void> {
+  if (!request.body || request.body.locked) return;
+  const reader = request.body.getReader();
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), REST_MS);
+  });
+  try {
+    for (let size = 0; size < MAX_REST_BYTES; ) {
+      const next = await Promise.race([reader.read(), late]);
+      if (next === undefined || next.done) break;
+      size += next.value.length;
+    }
+  } catch {
+    // The client is gone. That is as good as finished.
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** The body for the handler, or the answer when there is none. */
@@ -122,6 +156,11 @@ export function createApi<Routes extends Record<string, Route>>(
   api.onError((err) => {
     onFault('-', err);
     return refuse('INTERNAL', FAULT);
+  });
+
+  api.use(async (context, next) => {
+    await next();
+    await letItFinish(context.req.raw);
   });
 
   for (const [name, route] of Object.entries<Route>(routes)) {
