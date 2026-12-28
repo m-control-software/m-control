@@ -225,6 +225,9 @@ holds that item back.
 - [ ] **O-13** · **Not before 2027-04-01.** The first gate review (ROADMAP §7.5). Ask the orchestrator for it:
   it lists every step of CI with its time and what it caught since 2026-12-26, and you decide what goes.
   Set the date of the next one here, three months later.
+- [ ] **O-14** · Push the tag `v0.4.0`: a cloud session cannot. In the checkout, on any computer:
+  `git switch main`, `git pull --ff-only`, `git tag -a v0.4.0 a11e4d0 -m "m-control v0.4.0"`,
+  `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
 
 ---
 
@@ -859,7 +862,7 @@ stderr, without quoting it; each has a test that fails without its repair.
 The run on Windows with a BOM in the pipe is open until O-12. Merged on 2026-12-27 as e7398ac (#41).
 
 ### B-021 · Close Phase 0 and tag v0.4.0
-`todo` · S · deps: every other Phase 0 item, O-12
+`todo` · S · deps: every other Phase 0 item, O-12, O-14
 The owner decided on 2026-12-27 not to wait for `minimumReleaseAgeExclude`: removing it is B-112.
 Done when: `verify` is green on Ubuntu and Windows; the B-003 `compare` is
 clean on the work machine (device profiles, client packs, chrome-bridge, hooks);
