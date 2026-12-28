@@ -10,7 +10,7 @@ The approved direction for the m-control dashboard (B-101), and the reasons for 
   needs no network. Tiles and settings work by touch, mouse and keyboard.
 - **Images:** [images/](images/), every screen, dark above light.
 - **Not product code.** The mockup is plain HTML, CSS and JavaScript with invented
-  data. B-103 chooses the stack.
+  data. B-103 chose [the stack](../adr/0017-angular-for-the-dashboard-with-a-drag-of-our-own.md).
 - **The living values are in `packages/tokens`** since B-102: colours, sizes, fonts,
   motion, and the words and icon of each status. The mockup stays the picture that was
   approved, so where the two differ, the package is right. [What B-102

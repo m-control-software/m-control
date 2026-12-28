@@ -952,8 +952,10 @@ come from the owner's brand kit, which is not in the repo: ask for them before s
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
 development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
 folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
-Angular is decided (ADR-0017). The spike of B-103, commit `1f388e3` of #43, met more. Its changes to the checks are marked "SPIKE B-103" there:
-- `eslint src test` does not reach config files or `e2e/`, and two tests of the repo then fail: `eslint-config` and `format-script`.
+Angular is decided (ADR-0017). The spike of B-103, commit `1f388e3` of #43, met more. Its
+changes to the checks are marked "SPIKE B-103" there:
+- `eslint src test` does not reach config files or `e2e/`, and two tests of the repo then fail:
+  `eslint-config` and `format-script`.
 - Component tests run with `ng test`, on the same Vitest. The root projects have to leave
   them out, and `test-projects.int.test.ts` has to know.
 - Angular's packages name the old package manager in `pnpm-lock.yaml`, and `package-manager.int.test.ts` fails.
