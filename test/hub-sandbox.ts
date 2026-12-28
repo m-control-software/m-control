@@ -300,6 +300,20 @@ export function newBox(
   };
 }
 
+/** On Linux: every process that works in the state folder, as only a hub does. */
+export const hubsIn = (box: Box): number[] =>
+  fs
+    .readdirSync('/proc')
+    .filter((name) => /^\d+$/.test(name))
+    .filter((name) => {
+      try {
+        return fs.readlinkSync(`/proc/${name}/cwd`) === box.state;
+      } catch {
+        return false;
+      }
+    })
+    .map(Number);
+
 /** One request. It says after `limitMs` that no answer came. */
 export function get(
   port: number | null,

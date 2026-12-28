@@ -13,6 +13,7 @@ import {
   WINDOWS,
   end,
   get,
+  hubsIn,
   isAlive,
   isHubAlive,
   newBox,
@@ -366,19 +367,7 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       expect(status).toBe(1);
       expect(stderr).toContain('within 15 seconds');
       expect(ms).toBeLessThan(25_000);
-      if (!WINDOWS) {
-        const left = fs
-          .readdirSync('/proc')
-          .filter((name) => /^\d+$/.test(name))
-          .filter((name) => {
-            try {
-              return fs.readlinkSync(`/proc/${name}/cwd`) === box.state;
-            } catch {
-              return false;
-            }
-          });
-        expect(left).toEqual([]);
-      }
+      if (!WINDOWS) expect(hubsIn(box)).toEqual([]);
     });
   });
 

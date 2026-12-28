@@ -93,10 +93,23 @@ that cannot be written SHALL NOT end the hub, and `mctl hub status` SHALL say so
 - **WHEN** the hub fails while it loads
 - **THEN** `mctl hub start` prints the reason, and it is in `logs/hub.stderr.log`
 
+### Requirement: The log stays whole
+Every line of the log SHALL be whole, also after a disk was full or a hub crashed while it wrote. A log that is deleted
+SHALL be made again while the hub runs.
+
+#### Scenario: Deleted while the hub runs
+- **WHEN** somebody deletes `hub.log` and then runs `mctl hub status`
+- **THEN** the file is there again and says in its first line that it was gone
+
+#### Scenario: A full disk
+- **WHEN** a line does not fit on the disk, and there is room again for the next one
+- **THEN** every line in the log is a JSON object, and only the first of the two is missing
+
 ### Requirement: The log has no content and no credentials
 The log SHALL NOT hold the body, the headers, the query or the path of a request, a credential, or a title or a branch
-of a session. For a fault while a request is answered, it SHALL hold the route and the kind and the place of the fault,
-but not its message, which can quote what was sent.
+of a session. For a fault while a request is answered, it SHALL hold the route, the kind of the fault and the places in
+the code of the hub and of Node, and no other part of it: not its message, and nothing that does not look like a kind, a
+code or a place.
 
 #### Scenario: A fault that quotes data
 - **WHEN** answering a request fails with an error whose message has a part of the request in it

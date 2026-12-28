@@ -6,6 +6,7 @@ import {
   describeInstallation,
   findHubProcess,
   hubLogFile,
+  hubRecordFile,
   hubStateDir,
   hubStderrFile,
   isHubProcess,
@@ -143,10 +144,30 @@ async function start(copy: Copy): Promise<number> {
     );
   }
 
+  const { cancelled, done } = onCancel();
+  try {
+    return await waitForHub(copy, stderrFile, cancelled);
+  } finally {
+    done();
+  }
+}
+
+async function waitForHub(
+  copy: Copy,
+  stderrFile: string,
+  cancelled: Promise<'cancelled'>
+): Promise<number> {
   const end = Date.now() + START_MS;
   let attempt: Attempt | undefined;
   for (;;) {
-    const answer = await askHub(copy.stateDir, 'status');
+    const answer = await Promise.race([
+      cancelled,
+      askHub(copy.stateDir, 'status'),
+    ]);
+    if (answer === 'cancelled') {
+      await attempt?.end();
+      return fail('Cancelled. Nothing was started.');
+    }
     // One that this command has started may take its time.
     if (answer.outcome === 'silent' && !attempt?.isRunning()) {
       return fail(silentHub(answer.reason));
@@ -183,6 +204,49 @@ async function start(copy: Copy): Promise<number> {
   }
 }
 
+/** Why nothing can be written into a folder, or undefined when something can. */
+function whyNotWritable(folder: string): string | undefined {
+  const file = path.join(folder, `hub.probe-${process.pid}`);
+  try {
+    // Not an empty file: that one fits on a full disk.
+    fs.writeFileSync(file, 'x'.repeat(4096));
+    return undefined;
+  } catch (err) {
+    return messageOf(err);
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+}
+
+/** For a hub that ended without a word. Its words can be lost for the same reason as it is. */
+function noWords(copy: Copy): string {
+  const why = whyNotWritable(path.dirname(hubLogFile(copy.stateDir)));
+  return (
+    `It said nothing${why ? `, probably because nothing can be written there: ${why}` : ''}.\n` +
+    `Its log: ${hubLogFile(copy.stateDir)}\n` +
+    `To see more, run it yourself: node "${copy.hubFile}"`
+  );
+}
+
+/**
+ * Ctrl+C while `start` waits. The hub has a session of its own, so it does not get the signal,
+ * and whoever cancels does not expect one that comes up later.
+ */
+function onCancel(): { cancelled: Promise<'cancelled'>; done(): void } {
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+  let listener = () => undefined as void;
+  const cancelled = new Promise<'cancelled'>((resolve) => {
+    listener = () => resolve('cancelled');
+  });
+  for (const signal of signals) process.on(signal, listener);
+  return {
+    cancelled,
+    done: () => {
+      for (const signal of signals) process.off(signal, listener);
+    },
+  };
+}
+
 /** One process that should become the hub. */
 class Attempt {
   /** Why it is not going to run. Not set when another hub was faster. */
@@ -190,7 +254,10 @@ class Attempt {
   private readonly child: ChildProcess;
   private ended = false;
 
-  constructor(copy: Copy, stderrFile: string) {
+  constructor(
+    private readonly copy: Copy,
+    stderrFile: string
+  ) {
     const tooLarge =
       fs.existsSync(stderrFile) &&
       fs.statSync(stderrFile).size > MAX_STDERR_BYTES;
@@ -225,7 +292,7 @@ class Attempt {
         .trim();
       this.failure =
         `The hub did not start (${signal ?? `exit code ${code}`}).\n` +
-        (words || `It said nothing. Its log: ${hubLogFile(copy.stateDir)}`);
+        (words || noWords(copy));
     });
   }
 
@@ -243,6 +310,10 @@ class Attempt {
     this.child.kill('SIGKILL');
     const end = Date.now() + KILL_MS;
     while (!this.ended && Date.now() < end) await pause(25);
+    // It never was a hub for anybody, so the next `status` must not call this a crash.
+    if (readHubRecord(this.copy.stateDir)?.pid === this.pid) {
+      fs.rmSync(hubRecordFile(this.copy.stateDir), { force: true });
+    }
   }
 }
 

@@ -17,6 +17,8 @@ const fault = process.env['TRIAL_FAULT'];
 
 setTimeout(() => process.exit(98), LIFE_MS).unref();
 
+// As on a full disk: it ends, and what it says about that is lost.
+if (fault === 'mute') process.exit(1);
 if (fault === 'loading') throw new Error('it cannot be loaded');
 
 const routes = {

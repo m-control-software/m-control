@@ -9,6 +9,7 @@ import {
   type Box,
   WINDOWS,
   get,
+  hubsIn,
   isAlive,
   isHubAlive,
   newBox,
@@ -154,6 +155,72 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
       expect(words).toContain(reason);
     }
   });
+
+  describe('when the hub ends without a word', () => {
+    it('says where to look, and how to see more', async () => {
+      const box = newBox();
+      const extra = { TRIAL_FAULT: 'mute' };
+      const { status, stderr } = await box.mctl(['hub', 'start'], { extra });
+      expect(status).toBe(1);
+      expect(stderr).toContain(box.inState('logs', 'hub.log'));
+      expect(stderr).toContain(path.join('hub', 'dist', 'bundle', 'index.js'));
+      expect(stderr).not.toContain('cannot be written');
+      expect(fs.readdirSync(box.inState('logs'))).toEqual(['hub.stderr.log']);
+    });
+
+    it('names a disk that is full', async () => {
+      const box = newBox();
+      // Small files can still be made there, but nothing fits into them.
+      const full = path.join(box.work, 'full.js');
+      fs.writeFileSync(
+        full,
+        `const fs = require('fs');
+         const { writeFileSync } = fs;
+         fs.writeFileSync = (file, ...rest) => {
+           writeFileSync(file, '');
+           throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+         };`
+      );
+      const { status, stderr } = await box.mctl(['hub', 'start'], {
+        extra: {
+          TRIAL_FAULT: 'mute',
+          NODE_OPTIONS: `--require "${full.replaceAll('\\', '/')}"`,
+        },
+      });
+      expect(status).toBe(1);
+      expect(stderr).toContain('ENOSPC');
+      expect(stderr).toContain(box.state);
+      expect(fs.readdirSync(box.inState('logs'))).toEqual(['hub.stderr.log']);
+    });
+  });
+
+  // Windows has no signals: there Ctrl+C can only be tried by hand.
+  it.skipIf(WINDOWS).each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+    'that is cancelled with %s takes its hub along',
+    async (signal) => {
+      const box = newBox();
+      const mctl = path.join(box.rootOf('one'), 'apps/mctl/dist/index.js');
+      const child = spawn(process.execPath, [mctl, 'hub', 'start'], {
+        env: { ...box.env, TRIAL_FAULT: 'never' },
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      onTestFinished(() => void child.kill('SIGKILL'));
+      let stderr = '';
+      child.stderr.on('data', (chunk) => (stderr += chunk));
+      const ended = new Promise((resolve) => child.once('close', resolve));
+      const pid = await until('its hub is loading', () => hubsIn(box)[0]);
+      onTestFinished(() => {
+        // It has no name yet that it could prove itself with, but this says the same.
+        if (hubsIn(box).includes(pid)) process.kill(pid, 'SIGKILL');
+      });
+      child.kill(signal);
+      expect(await ended).toBe(1);
+      expect(stderr).toContain('Cancelled');
+      expect(isAlive(pid)).toBe(false);
+      const after = await box.mctl(['hub', 'status']);
+      expect(after.stdout).not.toContain('did not stop cleanly');
+    }
+  );
 
   it('names a state folder that is a file', async () => {
     const box = newBox();

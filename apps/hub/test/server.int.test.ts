@@ -76,6 +76,37 @@ describe('the server', () => {
     expect(answer).toContain('{"status":"ok","contractVersion":');
   });
 
+  it('answers HEAD as GET, without the body', async () => {
+    const answer = await send(request('HEAD /api/health HTTP/1.1', []));
+    expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+    expect(answer).toMatch(/\r\n\r\n$/);
+    expect(await send(request('HEAD /api/none HTTP/1.1', []))).toMatch(
+      /^HTTP\/1\.1 404 /
+    );
+  });
+
+  // Node refuses these before a route is reached. The spec says so: no error of the contract.
+  it.each([
+    ['OPTIONS *', request('OPTIONS * HTTP/1.1', []), 400],
+    ['no Host', 'GET /api/health HTTP/1.1\r\nConnection: close\r\n\r\n', 400],
+    ['no HTTP', `${MARK}\r\n\r\n`, 400],
+    ['Expect', request('GET / HTTP/1.1', [`Expect: ${MARK}`]), 417],
+    [
+      'long headers',
+      request('GET / HTTP/1.1', [`X: ${MARK.repeat(5e3)}`]),
+      431,
+    ],
+    ['CONNECT', request(`CONNECT ${MARK}:80 HTTP/1.1`, []), undefined],
+  ])('gives %s at most a status', async (_what, text, status) => {
+    const answer = await send(text);
+    if (status === undefined) expect(answer).toBe('');
+    else expect(answer).toContain(`HTTP/1.1 ${status} `);
+    expect(answer).not.toContain(MARK);
+    expect(answer).not.toContain('"code"');
+    const next = await send(request('GET /api/health HTTP/1.1', []));
+    expect(next).toMatch(/^HTTP\/1\.1 200 /);
+  });
+
   it('listens on 127.0.0.1 and on no other address', async () => {
     const others = Object.values(os.networkInterfaces())
       .flat()

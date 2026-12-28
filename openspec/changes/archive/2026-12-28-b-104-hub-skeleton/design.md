@@ -52,6 +52,11 @@ end a hub by force connects to that name first. Somebody there means: this id is
 because the system accepts the connection, and an id that now belongs to another program does not have it. That is no
 theory: on Windows, the id of a killed hub belonged to another process ten times in 80 rounds.
 
+On Linux the system itself says which process has the lock (`/proc/net/unix` and the open files of the user's processes). So
+a hub can also be ended when its record is gone or it froze before it wrote one. Windows has no such list. There the files
+of the channel cannot be deleted, but a hub that freezes between the lock and its record cannot be told, and nothing is
+ended.
+
 **Who can send a command.** Linux: the file is made with mode 600, with the umask set around `listen`, so there is no
 moment with other rights. Another user gets `EACCES` (tried). Windows: the default rights of a pipe let the own account,
 administrators and the system write, and everybody else only read. So **the hub sends nothing before it has read a
@@ -61,12 +66,13 @@ can do more than this.
 **The messages.** One line of JSON each way:
 
 ```
-→ {"command":"status"}   ← {"phase":"running","version":"0.5.0-1a2b3c4","kind":"installed","root":"…","pid":1,"port":29640,"since":"…","log":"ok"}
-→ {"command":"stop"}     ← {"phase":"stopping","pid":1}      the connection then stays open until the process has ended
+→ {"command":"status"}   ← {"phase":"running","version":"0.5.0-1a2b3c4","kind":"installed","root":"…","pid":1,"port":29640,"since":"…","logFault":null}
+→ {"command":"stop"}     ← the same fields with "phase":"stopping"      the connection then stays open until the process has ended
 → anything else          ← {"error":"UNKNOWN_COMMAND"}
 ```
 
-These forms never change, because an older `mctl` has to stop a newer hub and the other way round. New fields can be
+`phase` is `starting`, `running` or `stopping`. `port` is `null` until the hub listens. `logFault` is the code of the error
+when the log cannot be written, and `null` otherwise. These forms never change, because an older `mctl` has to stop a newer hub and the other way round. New fields can be
 added, and a reader ignores what it does not know. No zod: checking two words does not need it, and `mctl` stays fast.
 The channel is not a part of `packages/contracts`, because no client of the API sees it.
 
@@ -74,7 +80,10 @@ The channel is not a part of `packages/contracts`, because no client of the API 
 ends the hub: a client that closes early crashed the first trial with `EPIPE`.
 
 **A hub that hangs.** The system still accepts the connection, so "nobody is there" and "does not answer" can be told
-apart: only `ENOENT` and `ECONNREFUSED` mean that no hub runs. Everything else means that one may run. On Windows a hung
+apart: only `ENOENT` and `ECONNREFUSED` mean that nobody is there, and `mctl` says "no hub runs" only when the
+lock says that too. Without the lock it said so while a hub ran whose `hub.sock` or folder was deleted. A lock without a
+channel is also normal for a moment, when a hub starts or ends, so `mctl` first waits for the channel until its limit.
+Everything else means that a hub may run. On Windows a hung
 hub runs out of free pipe instances, and Node then waits up to 30 seconds in a thread, so `mctl` ends with
 `process.exit` after its own limit.
 
@@ -223,8 +232,9 @@ not serve it.
   hub keeps the position itself. It is the only writer.
 - **Before the log is open,** and when Node itself dies, the text is in `logs/hub.stderr.log`. `start` appends to it and
   begins anew above 1 MB.
-- **Never in it:** see the spec. For a fault in a request: the route, the class and code of the error, and the lines of
-  the stack without the message, because messages quote data (`JSON.parse` does).
+- **Never in it:** see the spec. For a fault in a request: the route, the class and the code of the error, and
+  the places of the stack in files of the hub and of Node. Every part of an error can hold what was sent, so a code has to be
+  one of the system, of Node or of our own, and the names of functions are left out.
 - A full disk does not end the hub. `status` shows it.
 
 ### 12. Layout

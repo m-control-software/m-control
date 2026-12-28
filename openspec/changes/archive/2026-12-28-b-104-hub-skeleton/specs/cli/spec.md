@@ -46,6 +46,18 @@ when the hub of this copy runs.
 - **WHEN** the hub of a checkout was not built yet and the user runs `mctl hub start` there
 - **THEN** the message names the command that builds it, and the exit code is 1
 
+### Requirement: A start that fails leaves nothing and says why
+When a hub ends before it answers and gives no reason, `mctl hub start` SHALL say where to look, and whether anything
+can be written there. When the command is cancelled while it waits, it SHALL leave no hub behind.
+
+#### Scenario: A full disk
+- **WHEN** nothing can be written into the state folder, so that the hub ends without a word
+- **THEN** the message says that nothing can be written there and why, and the exit code is 1
+
+#### Scenario: Cancelled
+- **WHEN** the user presses Ctrl+C while `mctl hub start` waits for the hub that it has started
+- **THEN** that hub is ended, the message says so, and the exit code is 1
+
 ### Requirement: A started hub is on its own
 The hub that `mctl hub start` has started SHALL go on when the terminal, the script or the program that started it ends.
 It SHALL NOT hold the output of the caller open, and SHALL NOT show a console window on Windows. Its working directory
@@ -74,8 +86,9 @@ leave it. The exit code SHALL be 0 when no hub runs any more, also when none ran
 - **THEN** it is ended by force, standard error says so, and the exit code is 0
 
 #### Scenario: The process cannot be told for sure
-- **WHEN** a hub does not answer, and the process that its record names is not this hub
+- **WHEN** a hub does not answer, and neither its record nor the system says for sure which process it is
 - **THEN** no process is ended, the message says so, and the exit code is 1
+
 ### Requirement: hub status says what runs
 `mctl hub status` SHALL say whether a hub runs in its state folder, and if so its address, its version and whether it is
 installed or from a checkout, since when it runs, its process id and where its log is. When it is not the hub of this
@@ -96,6 +109,23 @@ copy, the command SHALL say so. The exit code SHALL be 0 when a hub runs and ans
 #### Scenario: It ended without a clean stop
 - **WHEN** no hub runs, and the last one was killed or crashed, or the computer was turned off
 - **THEN** the message says that it did not stop cleanly and names its log, and the exit code is 1
+
+### Requirement: No hub runs is said only when it is certain
+On Windows and Linux, `mctl hub` SHALL say that no hub runs only when none has the state folder. A hub can have it and
+not be reached, because its files there were deleted or because it stands still before it can be asked. `start` and
+`status` SHALL then say so and how to end it, and exit with 1. `stop` SHALL treat it as a hub that hangs.
+
+#### Scenario: Asked for
+- **WHEN** a hub cannot be reached and the user runs `mctl hub status` or `mctl hub start`
+- **THEN** nothing is started, the message says that a hub runs and how to end it, and the exit code is 1
+
+#### Scenario: The state folder was deleted
+- **WHEN** a hub runs on Linux, its state folder is deleted, and the user runs `mctl hub stop`
+- **THEN** it is ended by force, standard error says so, and the exit code is 0
+
+#### Scenario: One that starts or ends
+- **WHEN** a healthy hub starts or ends at the moment in which `mctl hub status` is run
+- **THEN** the command waits for it for up to 3 seconds, and does not say that it cannot be reached
 
 ### Requirement: hub refuses what it does not know
 `mctl hub` without one of its three commands, with another word or with a further argument SHALL change nothing, print
