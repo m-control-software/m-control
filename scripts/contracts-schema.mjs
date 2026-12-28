@@ -6,6 +6,7 @@
 // into the parser, not what comes out: `z.object` takes a field that it does not
 // know and drops it, and only `z.strictObject` refuses one.
 
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 /** From the root of the repo. */
@@ -32,8 +33,15 @@ const TYPES = [
   'string',
   'union',
 ];
-/** They have a pattern that says all of it. */
-const FORMATS = ['uuid', 'datetime'];
+/** The formats with a pattern that says all of it, and that pattern. */
+const FORMATS = {
+  uuid: String(z.uuid()._zod.def.pattern),
+  datetime: String(z.iso.datetime()._zod.def.pattern),
+};
+/** What `.meta()` may add. Anything else would replace what zod has written. */
+const META = ['description', 'title', 'examples'];
+/** zod gives a minimum length this `when` by itself. Another one can skip the check. */
+const OWN_WHEN = z.string().min(1)._zod.def.checks[0]._zod.def.when;
 
 const NAMES = {
   custom: 'refine, superRefine or check',
@@ -41,7 +49,8 @@ const NAMES = {
 };
 
 /** What a check does that JSON Schema does not say, or undefined. */
-function lossyCheck({ check, format, minimum }) {
+function lossyCheck({ check, format, minimum, pattern, fn, when }) {
+  if (when !== undefined && when !== OWN_WHEN) return `${check} with when`;
   switch (check) {
     case 'greater_than':
     case 'less_than':
@@ -50,7 +59,11 @@ function lossyCheck({ check, format, minimum }) {
     case 'min_length':
       return minimum <= 1 ? undefined : 'a minimum length above 1';
     case 'string_format':
-      return FORMATS.includes(format) ? undefined : `the format ${format}`;
+      return format in FORMATS &&
+        fn === undefined &&
+        String(pattern) === FORMATS[format]
+        ? undefined
+        : `the format ${format}, or a pattern of its own`;
     default:
       return NAMES[check] ?? check;
   }
@@ -94,8 +107,10 @@ export function lossyParts(schema, name, seen = new Set()) {
   const checks = [def, ...(def.checks ?? []).map((c) => c._zod.def)]
     .filter((d) => d.check !== undefined)
     .map(lossyCheck);
+  const meta = Object.keys(schema.meta() ?? {});
   return [
     ...(def.coerce ? ['coerce'] : []),
+    ...meta.filter((k) => !META.includes(k)).map((k) => `meta with ${k}`),
     ...checks.filter((what) => what !== undefined),
   ]
     .map((what) => `${name}: ${what}`)
@@ -106,41 +121,102 @@ export function lossyParts(schema, name, seen = new Set()) {
     );
 }
 
+/**
+ * A table that the package exports, such as the routes, with every schema in it by the
+ * name of its export. `lost` gets what a client could not see in the file.
+ */
+function tableData(value, path, names, lost) {
+  if (value instanceof z.ZodType) {
+    if (names.has(value)) return names.get(value);
+    lost.push(
+      `${path}: a schema that is not exported. Export it from packages/contracts/src, and use that one`
+    );
+  } else if (Array.isArray(value)) {
+    return value.map((v, i) => tableData(v, `${path}[${i}]`, names, lost));
+  } else if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [
+        k,
+        tableData(v, `${path}.${k}`, names, lost),
+      ])
+    );
+  } else if (
+    value === null ||
+    ['string', 'boolean'].includes(typeof value) ||
+    Number.isFinite(value)
+  ) {
+    return value;
+  } else {
+    lost.push(`${path}: ${typeof value}, which is no JSON`);
+  }
+}
+
+function refuse(lost) {
+  if (lost.length === 0) return;
+  throw new Error(
+    `The file cannot say this, so a client would accept other data than the hub, or miss a change:\n` +
+      lost.map((line) => `  ${line}\n`).join('') +
+      'Write it without that, or let the hub check it after parsing. See packages/contracts/AGENTS.md.'
+  );
+}
+
 /** The text of the file for a module like packages/contracts/src/index.ts. */
-export function schemaText(contracts) {
-  // Everything that is exported, so that no shape can be forgotten. Sorted, because
-  // Node lists the exports of a module by name, and Vitest does not.
-  const schemas = Object.entries(contracts)
-    .filter(([, value]) => value instanceof z.ZodType)
-    .sort(([a], [b]) => (a < b ? -1 : 1));
-  const lossy = schemas.flatMap(([name, schema]) => lossyParts(schema, name));
-  if (lossy.length > 0) {
+export function schemaText({ CONTRACT_VERSION: version, ...contracts }) {
+  if (!Number.isSafeInteger(version) || version < 1) {
     throw new Error(
-      `JSON Schema cannot say this, so a client would accept other data than the hub:\n` +
-        lossy.map((line) => `  ${line}\n`).join('') +
-        'Write the schema without it, or let the hub check it after parsing. See packages/contracts/AGENTS.md.'
+      `CONTRACT_VERSION has to be a whole number from 1, but it is ${version}. Correct it in packages/contracts/src/version.ts.`
     );
   }
+  // Everything that is exported, so that nothing can be forgotten. Sorted, because
+  // Node lists the exports of a module by name, and Vitest does not.
+  const exported = Object.entries(contracts).sort(([a], [b]) =>
+    a < b ? -1 : 1
+  );
+  const schemas = exported.filter(([, value]) => value instanceof z.ZodType);
+  const names = new Map(schemas.map(([name, schema]) => [schema, name]));
+  const lost = schemas.flatMap(([name, schema]) => lossyParts(schema, name));
+  const tables = exported
+    .filter(([, value]) => !names.has(value))
+    .map(([name, value]) => [name, tableData(value, name, names, lost)]);
+  refuse(lost);
 
   const registry = z.registry();
   for (const [name, schema] of schemas) registry.add(schema, { id: name });
   const made = z.toJSONSchema(registry, {
     io: 'input',
     uri: (name) => `#/$defs/${name}`,
-  });
-  const $defs = Object.fromEntries(
-    schemas.map(([name]) => {
-      const schema = { ...made.schemas[name] };
-      // The file has one of each, for all of them.
-      delete schema.$schema;
-      delete schema.$id;
-      return [name, schema];
-    })
+  }).schemas;
+  // zod puts a schema that uses itself and has no name into a part of its own.
+  refuse(
+    schemas
+      .map(([name]) => name)
+      .filter((n) => JSON.stringify(made[n]).includes('#/$defs/__shared'))
+      .map(
+        (n) =>
+          `${n}: a schema that uses itself and is not exported. Export it from packages/contracts/src`
+      )
   );
+  for (const [name] of schemas) {
+    // The file has one of each, for all of them.
+    delete made[name].$schema;
+    delete made[name].$id;
+  }
+  const constants = Object.fromEntries(
+    tables.map(([name, data]) => [name, { const: data }])
+  );
+  const $defs = Object.fromEntries(
+    exported.map(([name]) => [name, constants[name] ?? made[name]])
+  );
+
+  const digest = createHash('sha256')
+    .update(JSON.stringify($defs))
+    .digest('hex');
   const file = {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: `${ID}${contracts.CONTRACT_VERSION}`,
-    $comment: 'Generated by `pnpm contracts`. Do not edit.',
+    $id: `${ID}${version}`,
+    // Next to the version, and different for other content: when two branches raise the
+    // version to the same number, git reports a conflict here.
+    $comment: `Generated by \`pnpm contracts\`, do not edit. Content: ${digest}`,
     $defs,
   };
   return `${JSON.stringify(file, null, 2)}\n`;
@@ -151,23 +227,26 @@ function versionOf(text) {
   try {
     const { $id } = JSON.parse(text);
     const version = Number(String($id).slice(ID.length));
-    return String($id).startsWith(ID) && version > 0 ? version : undefined;
+    return String($id).startsWith(ID) && Number.isSafeInteger(version)
+      ? version
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
 /**
- * The text to write in place of `old`. It throws when the shapes have changed and the
+ * The text to write in place of `old`. It throws when the content has changed and the
  * version has not: a dashboard that is open would go on with the old ones.
  */
 export function replaceFile(old, next, { sameVersion = false } = {}) {
-  if (old === undefined || old === next) return next;
-  const before = versionOf(old);
+  if (old === next) return next;
+  const before = old === undefined ? undefined : versionOf(old);
   const now = versionOf(next);
   if (before === undefined) {
     throw new Error(
-      `${FILE} cannot be read, so its version is not known. Take the one of main with git (git checkout origin/main -- ${FILE}), then run pnpm contracts again.`
+      `${FILE} ${old === undefined ? 'is missing' : 'cannot be read, perhaps after a merge'}, so nobody can tell whether the version was raised. ` +
+        `Take the one of main (git fetch, then git checkout origin/main -- ${FILE}), and run pnpm contracts again.`
     );
   }
   if (now < before) {

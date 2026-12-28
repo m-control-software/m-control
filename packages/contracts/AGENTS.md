@@ -9,8 +9,12 @@ behaviour, so it starts as an OpenSpec change.
 - **The zod schemas are the only source.** The types come from `z.infer`, and
   `pnpm contracts` writes `packages/contracts/schemas/contracts.schema.json`. Never edit
   that file.
-- **After a change of a shape:** raise `CONTRACT_VERSION`, run `pnpm contracts`, and add
-  samples to `packages/contracts/test/samples.ts`.
+- **Everything that `src/index.ts` exports is in that file:** the schemas, and the tables
+  (`ROUTES`, `TOPICS`, `ERROR_STATUS`, `SESSION_CONTENT`). A table names a schema by its
+  export, so export every schema that a route or a topic uses. A function cannot be
+  exported.
+- **After a change of any of it:** raise `CONTRACT_VERSION`, run `pnpm contracts`, and
+  for a new shape or field add samples to `packages/contracts/test/samples.ts`.
 - `pnpm contracts --same-version` keeps the number. Use it only when the version is not on
   `main` yet, for a corrected description, or when an update of zod changes the file.
 - **Every field is always present.** `null` says that something is not known. No default:
@@ -18,7 +22,7 @@ behaviour, so it starts as an OpenSpec change.
 - **What the hub sends is a `z.object`,** which drops a field that it does not know. **What
   it receives is strict** and refuses it: an action extends `Action`.
 - Only what JSON Schema can say. The generator refuses the rest, such as `refine` and
-  `default`, and names the place.
+  `default`, and names the place. In `.meta()` only a description, a title and examples.
 - It imports only zod, and no Node built-in: it also runs in the browser. It throws nothing
   of its own.
 - Add a shape when an item needs it, not before.

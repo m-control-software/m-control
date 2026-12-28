@@ -21,7 +21,10 @@ if (unknown !== undefined) {
 }
 
 const file = fileURLToPath(new URL(`../${FILE}`, import.meta.url));
-const old = existsSync(file) ? readFileSync(file, 'utf-8') : undefined;
+// Other line ends are no change of the contract.
+const old = existsSync(file)
+  ? readFileSync(file, 'utf-8').replaceAll('\r\n', '\n')
+  : undefined;
 try {
   const next = replaceFile(old, schemaText(contracts), {
     sameVersion: args.length > 0,

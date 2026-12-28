@@ -8,20 +8,25 @@ no hub yet: B-104, B-114 and B-115 build it and add what it does.
 
 ## ADDED Requirements
 
-### Requirement: One published description of every shape
-The repository SHALL hold one JSON Schema file (draft 2020-12) with every shape of this contract under its name. The
-file and the code of m-control SHALL accept and refuse the same data.
+### Requirement: One published description of the contract
+The repository SHALL hold one JSON Schema file (draft 2020-12) with every shape of this contract under its name, and
+with the routes, the topics, the HTTP status of each error code and the fields that count as content. The file and the
+code of m-control SHALL accept and refuse the same data.
 
 #### Scenario: Valid data
 - **WHEN** a client checks a complete session against `AgentSession` in the file
 - **THEN** it is valid there, and m-control accepts it too
+
+#### Scenario: What a route needs and answers
+- **WHEN** a client looks up the health route in the file
+- **THEN** it finds its method, its path, that it is public, and the name of the shape of its answer
 
 #### Scenario: Invalid data
 - **WHEN** a session has a status that does not exist, or a time without a time zone
 - **THEN** the file and m-control both refuse it
 
 ### Requirement: The contract has one version number
-The contract SHALL have one version, a whole number, that covers every shape. The answer of the health route and the
+The contract SHALL have one version, a whole number, that covers everything in that file. The answer of the health route and the
 first message of the event stream SHALL carry it as `contractVersion`. These two SHALL keep that field in every later
 version, so that a client can read it when it understands nothing else.
 

@@ -23,7 +23,10 @@ ajv.addSchema(file);
 
 const all = contracts as unknown as Record<string, z.ZodType>;
 
-describe.each(Object.keys(file.$defs))('%s in the file', (name) => {
+const names = Object.keys(file.$defs);
+const isSchema = (name: string) => all[name] instanceof z.ZodType;
+
+describe.each(names.filter(isSchema))('%s in the file', (name) => {
   const validate = ajv.getSchema(`${file.$id}#/$defs/${name}`);
   const { valid, invalid } = SAMPLES[name] ?? { valid: {}, invalid: {} };
 
@@ -34,4 +37,26 @@ describe.each(Object.keys(file.$defs))('%s in the file', (name) => {
       expect(validate?.(sample)).toBe(label in valid);
     }
   );
+});
+
+// They are written as a schema that only the table itself fits, so that every tool for
+// JSON Schema can read the file.
+describe.each(names.filter((name) => !isSchema(name)))(
+  '%s, a table in the file',
+  (name) => {
+    it('can be read by a tool for JSON Schema', () => {
+      const validate = ajv.getSchema(`${file.$id}#/$defs/${name}`);
+      expect(validate?.(file.$defs[name].const)).toBe(true);
+      expect(validate?.({})).toBe(false);
+    });
+  }
+);
+
+it('the tables in the file are the ones that a client depends on', () => {
+  expect(names.filter((name) => !isSchema(name))).toEqual([
+    'ERROR_STATUS',
+    'ROUTES',
+    'SESSION_CONTENT',
+    'TOPICS',
+  ]);
 });

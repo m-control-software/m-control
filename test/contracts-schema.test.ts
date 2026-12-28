@@ -29,20 +29,23 @@ const changed = { ...base, A: z.object({ a: z.string(), b: z.string() }) };
 
 describe('the generated file', () => {
   it('is up to date', () => {
-    const file = fs.readFileSync(path.join(REPO_ROOT, FILE), 'utf-8');
+    const file = fs
+      .readFileSync(path.join(REPO_ROOT, FILE), 'utf-8')
+      // As scripts/contracts.mjs reads it: line ends are no change.
+      .replaceAll('\r\n', '\n');
     expect(
       file === schemaText(contracts),
-      `${FILE} is stale: a shape or the version in packages/contracts/src has ` +
+      `${FILE} is stale: something that packages/contracts/src exports has ` +
         'changed. Run `pnpm contracts`, and add the file to your commit.'
     ).toBe(true);
   });
 
-  it('has every schema that the package exports, and the version', () => {
+  it('has everything that the package exports, and the version', () => {
     const { $id, $defs } = JSON.parse(schemaText(contracts));
-    const exported = Object.entries<unknown>(contracts)
-      .filter(([, value]) => value instanceof z.ZodType)
-      .map(([name]) => name);
-    expect(Object.keys($defs).sort()).toEqual(exported.sort());
+    const exported = Object.keys(contracts)
+      .filter((name) => name !== 'CONTRACT_VERSION')
+      .sort();
+    expect(Object.keys($defs)).toEqual(exported);
     expect($id).toBe(`urn:m-control:contracts:${contracts.CONTRACT_VERSION}`);
   });
 
@@ -59,12 +62,90 @@ describe('the generated file', () => {
   });
 });
 
+/**
+ * A route, a topic, the status of an error and what counts as content are no schemas,
+ * but a client depends on them as much. So they are in the file too, and one check
+ * covers all of it.
+ */
+describe('a table that the package exports', () => {
+  const { A } = base;
+  const route = { method: 'GET', path: '/api/a', scope: 'status', response: A };
+  const table = (r: object) => ({ ...base, ROUTES: { a: r } });
+  const old = schemaText(table(route));
+
+  it('is in the file, with a schema by the name of its export', () => {
+    expect(JSON.parse(old).$defs.ROUTES).toEqual({
+      const: { a: { ...route, response: 'A' } },
+    });
+  });
+
+  it('is a change when any part of it changes', () => {
+    const B = z.object({ b: z.string() });
+    const others: object[] = [
+      { ...route, method: 'POST' },
+      { ...route, path: '/api/b' },
+      { ...route, scope: 'public' },
+      { ...route, more: null },
+    ];
+    for (const other of others) {
+      const next = schemaText(table(other));
+      expect(() => replaceFile(old, next)).toThrow(/CONTRACT_VERSION/);
+    }
+    const both = { ...table(route), B };
+    const swapped = { ...table({ ...route, response: B }), B };
+    expect(() => replaceFile(schemaText(both), schemaText(swapped))).toThrow(
+      /CONTRACT_VERSION/
+    );
+    const list = (...LIST: string[]) => schemaText({ ...base, LIST });
+    expect(() => replaceFile(list('x', 'y'), list('x'))).toThrow(
+      /CONTRACT_VERSION/
+    );
+  });
+
+  it('is refused with a schema that is not exported', () => {
+    const inline = z.object({ other: z.string() });
+    // Nor a copy: it can have another meaning.
+    for (const response of [inline, z.string(), A.describe('x')]) {
+      expect(() => schemaText(table({ ...route, response }))).toThrow(
+        /ROUTES\.a\.response: a schema that is not exported/
+      );
+    }
+  });
+
+  it('is refused with something that JSON cannot say', () => {
+    for (const scope of [undefined, () => 'x', NaN, new Date(), 1n]) {
+      expect(() => schemaText(table({ ...route, scope }))).toThrow(
+        /ROUTES\.a\.scope/
+      );
+    }
+    expect(() => schemaText({ ...base, help: () => 1 })).toThrow(/help/);
+  });
+});
+
+describe('the version', () => {
+  it.each([0, -1, NaN, 1.5, '2', undefined])(
+    'is refused when it is %s',
+    (CONTRACT_VERSION) => {
+      expect(() => schemaText({ ...base, CONTRACT_VERSION })).toThrow(
+        /CONTRACT_VERSION has to be a whole number from 1/
+      );
+    }
+  );
+});
+
 describe('a new file', () => {
   const old = schemaText(base);
 
-  it('is written when there is none, or when nothing has changed', () => {
-    expect(replaceFile(undefined, old)).toBe(old);
+  it('is written when nothing has changed', () => {
     expect(replaceFile(old, old)).toBe(old);
+  });
+
+  // Nobody could tell whether the version was raised.
+  it('is refused when there is no old one', () => {
+    expect(() => replaceFile(undefined, old)).toThrow(/git checkout/);
+    expect(() => replaceFile(undefined, old, { sameVersion: true })).toThrow(
+      /git checkout/
+    );
   });
 
   it('is refused when a shape has changed and the version has not', () => {
@@ -113,6 +194,15 @@ describe('what JSON Schema cannot say', () => {
     'a maximum length': text.max(9),
     'a regular expression': text.regex(/^x/i),
     'a custom type': z.custom(() => true),
+    'a type of its own in meta': text.meta({ type: 'number' }),
+    'an id in meta': text.meta({ id: 'Inner' }),
+    // The types of zod refuse the next three; a cast does not.
+    'a check with when': z.number().gt(1, { when: () => false } as object),
+    'a minimum length with when': text.min(1, {
+      when: () => false,
+    } as object),
+    'a uuid with another pattern': z.uuid({ pattern: /x/ } as object),
+    'a uuid with a function': z.stringFormat('uuid', () => true),
     'a date': z.date(),
   };
   const places: Record<string, (inner: z.ZodType) => z.ZodType> = {
@@ -156,6 +246,18 @@ describe('what JSON Schema cannot say', () => {
     expect(lossyParts(schema, 'X')).toEqual(['X.one.a: default']);
   });
 
+  it('is a schema that uses itself and is not exported', () => {
+    const Tree = z.object({
+      get kids() {
+        return z.array(Tree);
+      },
+    });
+    expect(() => schemaText({ ...base, X: z.object({ t: Tree }) })).toThrow(
+      /X: a schema that uses itself/
+    );
+    expect(schemaText({ ...base, Tree })).toContain('"#/$defs/Tree"');
+  });
+
   it('names the place, and what to do', () => {
     const X = z.object({ list: z.array(text.default('x')) });
     expect(() => schemaText({ ...base, X })).toThrow(
@@ -172,6 +274,7 @@ describe('what JSON Schema cannot say', () => {
       e: z.enum(['x', 'y']).exclude(['x']),
       f: z.array(z.boolean()),
       h: z.literal('x').describe('text'),
+      i: z.string().meta({ title: 'x', description: 'x', examples: ['x'] }),
     });
     expect(lossyParts(fine, 'X')).toEqual([]);
   });
