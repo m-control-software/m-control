@@ -118,8 +118,12 @@ SHALL name their `topic`. No message SHALL carry only the fields that changed.
 - **WHEN** a message `changed` has only the `id` and the `status` of a session
 - **THEN** it is not valid
 
+#### Scenario: A session ends
+- **WHEN** a session that the client can see ends
+- **THEN** the message is `changed`, with the complete session and the status `ended`
+
 #### Scenario: Gone
-- **WHEN** a session has ended, or the client may not see it any more
+- **WHEN** the hub does not show a session any more, or this client may not see it any more
 - **THEN** the message `gone` names it and does not say which of the two it was
 
 ### Requirement: A cursor marks a place in the stream

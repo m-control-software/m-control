@@ -41,7 +41,8 @@ Each with valid and invalid samples in `packages/contracts/test/`, and a test th
 
 ## 5. The built package
 
-- [ ] 5.1 An integration test builds the package into a temporary folder and loads it with `import` and with `require`
+- [ ] 5.1 An integration test builds the package into a temporary folder and loads it with `import` and with `require`.
+  The link to zod is a junction, so that it also works on Windows without administrator rights
 - [ ] 5.2 A test compiles code with `process`, `Buffer` and `node:fs` with the settings of the package. It has to fail
 
 ## 6. Documents

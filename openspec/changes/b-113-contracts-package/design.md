@@ -72,8 +72,8 @@ union that allows `lastStatus` only with `stale` was rejected: a simple list of 
 
 - **`hubId` is a random UUID that the hub makes once**, with its first store, and keeps in it. It is not the name of
   the machine: that is private, and it can change. An installed hub and a development hub have two.
-- **An entity's `id` is made by the hub that sends it.** It stays the same while the session lives, also after a
-  restart of the hub, and is never given to another session. How the hub finds a session again is B-109 and B-201.
+- **An entity's `id` is made by the hub that sends it.** It stays the same as long as the hub shows the
+  session, also when it has ended and after a restart of the hub, and is never given to another session. How the hub finds a session again is B-109 and B-201.
 - **Across hubs, an entity is the pair `hubId` and `id`.** A copied store would give two hubs the same ids.
 - **UUIDs, and not any text.** An agent's own session id would work today, but a path, a user name or a process id
   could then slip into an id, and ids go into logs and URLs. The cost: ids in the demo mode are not readable.
@@ -86,8 +86,17 @@ After it connects, a client gets:
 start     contractVersion, hubId, resumed
 snapshot  cursor, sessions[]                      only when resumed is false
 changed   topic, cursor, entity                   the whole new state
-gone      topic, cursor, hubId, id                ended, or not for you any more
+gone      topic, cursor, hubId, id                not shown any more, or not for you any more
 ```
+
+**The end of a session is not `gone`.** `ended` is a status with a tile of its own, so the hub first sends `changed`
+with the status `ended`. `gone` comes later, when the hub stops showing the session. A client that was away meanwhile
+may see only the second, or a snapshot without the session. Two times are not decided here:
+
+- **How long the hub keeps showing an ended session:** B-109, the first item in which sessions end. B-201 takes it
+  over into the status machine.
+- **How long its spot on the board then stays empty** (design README, "Layout per screen"): B-212. That is a matter of
+  the dashboard, and starts with `gone`.
 
 `start` is a message of its own because a client of another version has to read it, and nothing else.
 
@@ -233,6 +242,7 @@ can observe behaviour; the author of a client is added there.
 | 8 | `readAt` is never later than the real reading. **A new `readAt` alone need not be sent at once,** see the risk below. | B-109, B-115 |
 | 9 | The topic `sessions` needs the scope `status`. | B-115 |
 | 10 | The five cases of decision 5. | B-115 |
+| 11 | A session that ends is sent as `changed` with `ended`, and as `gone` only when the hub stops showing it. | B-109, B-115 |
 
 ## The package
 
@@ -245,7 +255,9 @@ can observe behaviour; the author of a client is added there.
   policy may log that; `z.config({ jitless: true })` in the dashboard stops it (B-105).
 - `zod` is declared in the package and in the root, because the generator needs it.
 - **The test of the built package builds it itself,** with `tsc` into a temporary folder that has the `package.json`
-  and a link to zod. It then starts Node with `import` and with `require`. So it tests what `exports` says, needs no
+  and a link to zod. **The link is a junction on Windows** (`symlinkSync(target, path, 'junction')`, as in
+  `test/boundaries.int.test.ts`): a symbolic link to a folder needs a right there that an ordinary user does not have,
+  and CI would not show it, because its user is an administrator. The test then starts Node with `import` and with `require`. So it tests what `exports` says, needs no
   step before it, and never sees a stale `dist/`. The build took 1.3 s here. It is an integration test.
 - **Mutation tests: not yet.** The package is data, without a decision in it. ROADMAP §7.2 keeps "later".
 
