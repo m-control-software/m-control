@@ -7,13 +7,13 @@ it are in `apps/mctl/src/commands/hub.ts`.
 
 ## Where things go
 
-| Folder                   | What it has                                                                         | May import                                |
-| ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------- |
-| `apps/hub/src/domain/`   | Logic without files, network or agents. Not there yet                               | `contracts`                               |
-| `apps/hub/src/app/`      | Use cases, such as the health                                                       | the domain, `core`, `contracts`, `agents` |
-| `apps/hub/src/adapters/` | HTTP, the local channel, the log: everything with a Node built-in or an npm package | everything but `mctl`                     |
+| In `apps/hub/src/` | What it has | May import |
+|--------|-------------|------------|
+| `domain/`, not there yet | Logic without files, network or agents | `contracts` |
+| `app/` | Use cases, such as the health | the domain, `core`, `contracts`, `agents` |
+| `adapters/` | HTTP, the local channel, the log: everything with a Node built-in or an npm package | everything but `mctl` |
 
-`pnpm boundaries` matches exactly these paths. In `apps/hub/src/x/domain/` it reports nothing.
+`pnpm boundaries` matches exactly these folders. In a `domain/` below another one it reports nothing.
 
 ## Rules
 
