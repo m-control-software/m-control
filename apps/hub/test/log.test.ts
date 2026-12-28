@@ -1,7 +1,8 @@
-import * as fs from 'fs';
+import fs from 'fs';
+import { syncBuiltinESMExports } from 'module';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { describeFault, openLog } from '../src/adapters/log';
 
 let state: string;
@@ -94,6 +95,118 @@ describe('the log', () => {
     log.write('info', 'back');
     expect(log.fault()).toBeNull();
     expect(lines(file).map((line) => line.event)).toEqual(['back']);
+  });
+});
+
+describe('every line stays whole', () => {
+  /** A disk that is full after `free` bytes: the last write gets only a part down. */
+  function fullAfter(free: number): () => void {
+    const write = fs.writeSync;
+    const spy = vi.spyOn(fs, 'writeSync').mockImplementation(((
+      handle: number,
+      bytes: Buffer,
+      from: number,
+      length: number,
+      at: number
+    ) => {
+      if (free <= 0) {
+        throw Object.assign(new Error('full'), { code: 'ENOSPC' });
+      }
+      const part = Math.min(length, free);
+      free -= part;
+      return write(handle, bytes, from, part, at);
+    }) as typeof fs.writeSync);
+    syncBuiltinESMExports();
+    return () => {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    };
+  }
+
+  it('when a full disk has cut a write, and a shorter one follows', () => {
+    const log = openLog(state);
+    log.write('info', 'one');
+    const again = fullAfter(150);
+    try {
+      log.write('info', 'long', { text: 'x'.repeat(300) });
+      expect(log.fault()).toBe('ENOSPC');
+    } finally {
+      again();
+    }
+    // Nothing of it is left, also when the hub ends now.
+    expect(lines(file).map((line) => line.event)).toEqual(['one']);
+    log.write('info', 'two');
+    expect(lines(file).map((line) => line.event)).toEqual(['one', 'two']);
+    expect(log.fault()).toBeNull();
+  });
+
+  it('when a crash has cut the last line of the hub before', () => {
+    openLog(state).write('info', 'one');
+    fs.appendFileSync(file, '{"time":"2026-01-01T00:00:00.000Z","lev');
+    openLog(state).write('info', 'two');
+    expect(lines(file).map((line) => line.event)).toEqual(['one', 'two']);
+  });
+
+  it('when all there is was cut', () => {
+    openLog(state).write('info', 'one');
+    fs.writeFileSync(file, '{"time"');
+    openLog(state).write('info', 'two');
+    expect(lines(file).map((line) => line.event)).toEqual(['two']);
+  });
+
+  it('in the older part too, when there was no room for it', () => {
+    const log = openLog(state, 500);
+    log.write('info', 'one');
+    const spy = vi.spyOn(fs, 'copyFileSync').mockImplementation((_from, to) => {
+      fs.writeFileSync(to, '{"time":"20');
+      throw Object.assign(new Error('full'), { code: 'ENOSPC' });
+    });
+    syncBuiltinESMExports();
+    try {
+      log.write('info', 'long', { text: 'x'.repeat(300) });
+      log.write('info', 'long', { text: 'x'.repeat(300) });
+    } finally {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    }
+    expect(fs.existsSync(older)).toBe(false);
+    expect(lines(file)[0]).toMatchObject({ event: 'log-lost' });
+  });
+});
+
+describe('a log that is deleted while the hub runs', () => {
+  it('is made again by the next line, and says so', () => {
+    const log = openLog(state);
+    log.write('info', 'one');
+    fs.rmSync(path.join(state, 'logs'), { recursive: true });
+    log.write('info', 'two');
+    expect(lines(file).map((line) => line.event)).toEqual(['log-gone', 'two']);
+    expect(log.fault()).toBeNull();
+  });
+
+  it('is made again when somebody asks for its state', () => {
+    const log = openLog(state);
+    log.write('info', 'one');
+    fs.rmSync(file);
+    expect(log.fault()).toBeNull();
+    expect(lines(file).map((line) => line.event)).toEqual(['log-gone']);
+  });
+
+  it('is a fault when it cannot be made again', () => {
+    const log = openLog(state);
+    log.write('info', 'one');
+    fs.rmSync(path.join(state, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(state, 'logs'), 'a file');
+    expect(log.fault()).toMatch(/^E[A-Z]+$/);
+  });
+
+  it('goes on in a new file that another program put there', () => {
+    const log = openLog(state);
+    log.write('info', 'one');
+    fs.renameSync(file, `${file}.old`);
+    fs.writeFileSync(file, '');
+    log.write('info', 'two');
+    expect(lines(file).at(-1)).toMatchObject({ event: 'two' });
   });
 });
 
