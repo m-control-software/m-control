@@ -32,12 +32,12 @@ Each with valid and invalid samples in `packages/contracts/test/`, and a test th
 
 ## 4. The JSON Schema file
 
-- [ ] 4.1 Test the generator: every exported schema is in it, a changed shape with the same version is refused, and
+- [x] 4.1 Test the generator: every exported schema is in it, a changed shape with the same version is refused, and
   `--same-version` lets it through. Then write `scripts/contracts-schema.mjs` and `pnpm contracts`
-- [ ] 4.2 Generate `packages/contracts/schemas/contracts.schema.json`. A unit test fails when it is stale: change a
+- [x] 4.2 Generate `packages/contracts/schemas/contracts.schema.json`. A unit test fails when it is stale: change a
   schema and see it fail
-- [ ] 4.3 Check every sample of group 3 with zod and with Ajv against the file. Both say the same
-- [ ] 4.4 Test that no schema has a default, a transform, a catch or a refinement
+- [x] 4.3 Check every sample of group 3 with zod and with Ajv against the file. Both say the same
+- [x] 4.4 Test that no schema has a default, a transform, a catch or a refinement
 
 ## 5. The built package
 
