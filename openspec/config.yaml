@@ -17,5 +17,6 @@ context: |
 rules:
   specs:
     - >-
-      Describe only what a tool author, a user of mctl or a script can observe: no
-      function names, no file layout of the source, no exact wording of messages.
+      Describe only what a tool author, a user of mctl, a script or the author of a
+      client of the hub can observe: no function names, no file layout of the source,
+      no exact wording of messages.

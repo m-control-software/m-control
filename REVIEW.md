@@ -14,6 +14,12 @@ review on it. Flag these instead:
 - A behaviour change without an archived OpenSpec change, a matching spec in
   `openspec/specs/` and a `CHANGELOG.md` entry. A fix back to what a spec already says
   needs only the entry.
+- `packages/contracts/schemas/contracts.schema.json` changes in more than a text, and the
+  number in its `$id` is the one that `main` has: somebody used `--same-version` wrongly.
+- A shape there that means something else than before, with the same version. No check
+  can see that.
+- A cast such as `(globalThis as any)` in `packages/contracts` or `packages/tokens`: it
+  gets past everything that keeps Node out of the browser.
 - A tool-specific type or key added to core (config is an open schema).
 - A tool reading a config key its manifest doesn't declare — it is always
   `undefined` at run time.

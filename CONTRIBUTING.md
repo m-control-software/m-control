@@ -94,7 +94,7 @@ The steps, in order:
 | `specs` | `openspec validate --all --strict`. No spec at all fails too |
 | `lint-python` | ruff (`ruff.toml`) |
 | `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |
-| `test-unit` | Vitest, the `*.test.ts` files: no processes and no ports |
+| `test-unit` | Vitest, the `*.test.ts` files: no processes and no ports. One of them fails when the JSON Schema of `packages/contracts` is stale |
 | `test-integration` | Vitest, the `*.int.test.ts` files: tools, scripts and `git` as real processes. Which test goes where: [CODING-GUIDELINES](docs/ai/CODING-GUIDELINES.md#tests) |
 | `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
 | `build` | The bundle of `mctl` |
@@ -121,6 +121,8 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there.
 **Lint fails:** `pnpm --filter <pkg> lint --fix` fixes what is fixable.
 
 **Test fails:** `pnpm vitest run <path>` runs one file. Tool tests spawn the tool, so its stderr is in the output.
+
+**The JSON Schema is stale:** run `pnpm contracts` and commit the file. It refuses a change until `CONTRACT_VERSION` is raised, and its message says when `--same-version` is right. A merge conflict in that file means that two branches raised the version: take the file of `main`, run the command, and raise once more.
 
 **Look fails:** it names the text, the font and the screen. Make the font narrower with `width` in `packages/tokens/src/fonts.ts`, or shorten the text. `pnpm look --page=<file.html>` writes all screens into one file to look at.
 

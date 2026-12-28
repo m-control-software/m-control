@@ -196,6 +196,9 @@ importers:
       '@fission-ai/openspec':
         specifier: 2.4.1
         version: 2.4.1(@types/node@24.19.5)
+      '@m-control/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       '@m-control/core':
         specifier: workspace:*
         version: link:packages/core
@@ -244,6 +247,9 @@ importers:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   apps/mctl:
     dependencies:
@@ -260,6 +266,12 @@ importers:
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@24.19.5)(typescript@6.0.3)
+
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/core:
     devDependencies:
