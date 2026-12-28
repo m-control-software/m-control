@@ -6,6 +6,7 @@
 
 import { describeInstallation, findRoot } from '@m-control/core';
 import { hubPort, hubStateDir } from '@m-control/core';
+import * as http from 'http';
 import { z } from 'zod';
 import { runHub } from '../src/hub';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
@@ -22,6 +23,12 @@ const routes = {
   hang: {
     method: 'GET',
     path: '/api/test/hang',
+    scope: 'public',
+    response: z.object({}),
+  },
+  forever: {
+    method: 'GET',
+    path: '/api/test/forever',
     scope: 'public',
     response: z.object({}),
   },
@@ -44,6 +51,12 @@ async function main(): Promise<void> {
     setInterval(() => undefined, 1000);
     return;
   }
+  if (fault === 'stuck') {
+    // A part of the hub that never finishes closing.
+    http.Server.prototype.close = function () {
+      return this;
+    };
+  }
   // Several of them go on at the same millisecond, when everything is loaded.
   const at = Number(process.env['TRIAL_AT'] ?? 0);
   while (Date.now() < at);
@@ -58,6 +71,7 @@ async function main(): Promise<void> {
         setTimeout(hang, 20);
         return {};
       },
+      forever: () => new Promise(() => undefined),
     },
   });
   if (fault === 'late') {

@@ -6,6 +6,7 @@ import * as path from 'path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { hubRecordFile } from '@m-control/core';
 import {
+  type Box,
   WINDOWS,
   get,
   isAlive,
@@ -133,6 +134,13 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
       result.stderr.split(reason).length
     );
     expect(await box.status()).toBeUndefined();
+    if (fault === 'loading') {
+      const words = fs.readFileSync(
+        box.inState('logs/hub.stderr.log'),
+        'utf-8'
+      );
+      expect(words).toContain(reason);
+    }
   });
 
   it('names a state folder that is a file', async () => {
@@ -241,6 +249,54 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
     await until('it is connected', () => !silent.connecting);
     const { ms } = await box.mctl(['hub', 'stop']);
     expect(ms).toBeLessThan(WINDOWS ? 2900 : 2000);
+  });
+});
+
+describe('a stop that takes long', { timeout: LIMIT }, () => {
+  /** A request that never gets an answer. */
+  async function ask(box: Box, port: number | null, route: string) {
+    const agent = new http.Agent();
+    onTestFinished(() => agent.destroy());
+    const failed = get(port, route, { agent, limitMs: 30_000 }).then(
+      () => 'answered',
+      (err: Error) => err.message
+    );
+    await until('the request is on its way', () =>
+      Object.values(agent.sockets).some((list) => list?.length)
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return { failed };
+  }
+
+  it('gives up on a request after 3 seconds, and is still clean', async () => {
+    const box = newBox();
+    const { pid, port } = await box.started();
+    const { failed } = await ask(box, port, '/api/test/forever');
+    // Two at once: both wait, and both are right.
+    const results = await Promise.all([
+      box.mctl(['hub', 'stop']),
+      box.mctl(['hub', 'stop']),
+    ]);
+    for (const { status, stderr, ms } of results) {
+      expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+      expect(ms).toBeLessThan(5500);
+    }
+    expect(isAlive(pid)).toBe(false);
+    expect(await failed).toMatch(/hang up|ECONNRESET/);
+    expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
+    expect(fs.existsSync(hubRecordFile(box.state))).toBe(false);
+  });
+
+  it('ends after 5 seconds in any case, and says that in the log', async () => {
+    const box = newBox();
+    const { pid } = await box.started({ TRIAL_FAULT: 'stuck' });
+    const { status, ms } = await box.mctl(['hub', 'stop']);
+    expect(status).toBe(0);
+    expect(ms).toBeLessThan(9500);
+    expect(isAlive(pid)).toBe(false);
+    expect(box.logLines().at(-1)).toMatchObject({ event: 'stop-too-slow' });
+    const after = await box.mctl(['hub', 'status']);
+    expect(after.stdout).toContain('did not stop cleanly');
   });
 });
 

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hubLogFile } from '@m-control/core';
 import { ROUTES } from '@m-control/contracts';
 import { createApi } from '../src/adapters/api';
@@ -170,6 +170,13 @@ describe('the server', () => {
 
 describe('what was sent', () => {
   it('comes back nowhere, and is not in the log', async () => {
+    // What a package prints ends up in logs/hub.stderr.log.
+    const printed: unknown[] = [];
+    for (const method of ['log', 'info', 'warn', 'error'] as const) {
+      vi.spyOn(console, method).mockImplementation((...args) => {
+        printed.push(...args.map((arg) => (arg as Error)?.stack ?? arg));
+      });
+    }
     const lines = [
       `GET /${MARK} HTTP/1.1`,
       `GET /api/health/${MARK}?${MARK}=${MARK} HTTP/1.1`,
@@ -207,6 +214,14 @@ describe('what was sent', () => {
       }
     }
     expect(answers).toBeGreaterThan(20);
+    for (const host of [MARK, `${MARK}:99999`, `${MARK} x/y`, `@${MARK}`, '']) {
+      const line = 'GET /api/none HTTP/1.1';
+      const all = request(line, []).replace('Host: x', `Host: ${host}`);
+      expect(await send(all), host).toMatch(/^HTTP\/1\.1 4/);
+      expect(await send(all), host).not.toContain(MARK);
+    }
+    vi.restoreAllMocks();
+    expect(String(printed)).not.toContain(MARK);
     const log = fs.readFileSync(hubLogFile(state), 'utf-8');
     expect(log).not.toContain(MARK);
     // The faults are there, so the log was in use.
