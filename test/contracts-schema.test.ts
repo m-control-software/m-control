@@ -1,3 +1,4 @@
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
@@ -118,7 +119,9 @@ describe('a table that the package exports', () => {
         /ROUTES\.a\.scope/
       );
     }
-    expect(() => schemaText({ ...base, help: () => 1 })).toThrow(/help/);
+    expect(() => schemaText({ ...base, help: () => 1 })).toThrow(
+      /help: a function\. Keep it out of packages\/contracts\/src\/index\.ts/
+    );
   });
 });
 
@@ -174,6 +177,34 @@ describe('a new file', () => {
   });
 });
 
+// zod and JSON Schema both count the entries of a list. The length of a text they count
+// differently, see below.
+describe('a limit on the length of a list', () => {
+  const list = z.array(z.string());
+  const limits: Record<string, z.ZodType> = {
+    'at least two': list.min(2),
+    'at most two': list.max(2),
+    'exactly two': list.length(2),
+    'not empty': list.nonempty(),
+    'both ways': z.object({ a: list.min(1).max(2) }).shape.a,
+  };
+
+  it.each(Object.entries(limits))('is in the file: %s', (_name, X) => {
+    const file = JSON.parse(schemaText({ ...base, X }));
+    const validate = new Ajv2020().compile({ ...file, $ref: '#/$defs/X' });
+    for (const sample of [[], ['a'], ['a', 'b'], ['a', 'b', 'c'], 'ab', null]) {
+      expect(validate(sample), JSON.stringify(sample)).toBe(
+        X.safeParse(sample).success
+      );
+    }
+  });
+
+  it('is refused with a condition of its own', () => {
+    const X = list.max(2, { when: () => false } as object);
+    expect(lossyParts(X, 'X')).toEqual(['X: max_length with when']);
+  });
+});
+
 describe('what JSON Schema cannot say', () => {
   const text = z.string();
   const bad: Record<string, z.ZodType> = {
@@ -192,6 +223,8 @@ describe('what JSON Schema cannot say', () => {
     'a format without a pattern': z.url(),
     'a readonly': text.readonly(),
     'a maximum length': text.max(9),
+    'an exact length': text.length(9),
+    'a minimum length above 1': text.min(2),
     'a regular expression': text.regex(/^x/i),
     'a custom type': z.custom(() => true),
     'a type of its own in meta': text.meta({ type: 'number' }),

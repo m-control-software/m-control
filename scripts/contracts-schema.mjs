@@ -17,8 +17,8 @@ const ID = 'urn:m-control:contracts:';
 /**
  * What a schema may be made of. zod leaves out of the JSON Schema what that cannot
  * say, without a word, so everything else is refused here. Add a kind when a shape
- * needs it and both sides then really agree. Two that do not: a maximum length (zod
- * counts UTF-16 units, JSON Schema characters), and a regular expression with flags.
+ * needs it and both sides then really agree. Two that do not: a maximum length of a text
+ * (zod counts UTF-16 units, JSON Schema characters), and a regular expression with flags.
  */
 const TYPES = [
   'array',
@@ -48,9 +48,13 @@ const NAMES = {
   overwrite: 'a change of the value, such as trim',
 };
 
-/** What a check does that JSON Schema does not say, or undefined. */
-function lossyCheck({ check, format, minimum, pattern, fn, when }) {
+/** The checks on the length of a list. JSON Schema has the same three. */
+const LIST_LENGTH = ['min_length', 'max_length', 'length_equals'];
+
+/** What a check on a `type` does that JSON Schema does not say, or undefined. */
+function lossyCheck(type, { check, format, minimum, pattern, fn, when }) {
   if (when !== undefined && when !== OWN_WHEN) return `${check} with when`;
+  if (type === 'array' && LIST_LENGTH.includes(check)) return undefined;
   switch (check) {
     case 'greater_than':
     case 'less_than':
@@ -106,7 +110,7 @@ export function lossyParts(schema, name, seen = new Set()) {
   // z.uuid() and z.int() are a check themselves; others have a list of them.
   const checks = [def, ...(def.checks ?? []).map((c) => c._zod.def)]
     .filter((d) => d.check !== undefined)
-    .map(lossyCheck);
+    .map((d) => lossyCheck(def.type, d));
   const meta = Object.keys(schema.meta() ?? {});
   return [
     ...(def.coerce ? ['coerce'] : []),
@@ -147,7 +151,11 @@ function tableData(value, path, names, lost) {
   ) {
     return value;
   } else {
-    lost.push(`${path}: ${typeof value}, which is no JSON`);
+    lost.push(
+      typeof value === 'function'
+        ? `${path}: a function. Keep it out of packages/contracts/src/index.ts`
+        : `${path}: ${typeof value}, which is no JSON`
+    );
   }
 }
 
