@@ -188,7 +188,7 @@ describe('session-start', () => {
         expect(r.stdout.trimEnd().split('\n')).toHaveLength(1);
         expect(fs.readFileSync(path.join(root, 'pnpm.log'), 'utf-8')).toBe(
           'v999.0.0 install --frozen-lockfile\n' +
-            'v999.0.0 --filter @m-control/core build\n'
+            'v999.0.0 --filter @m-control/core --filter @m-control/contracts build\n'
         );
         const later = spawnSync(
           'sh',

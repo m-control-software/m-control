@@ -19,6 +19,7 @@ Michał's personal CLI orchestrator — discovers and runs standalone tool proce
 
 ```
 m-control/
+├── apps/hub/           # The hub (@m-control/hub) — runs all day, serves the API
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
 │   └── dist/bundle/    # Build output — index.js (ncc bundle)
 ├── packages/core/      # Runtime engine (@m-control/core) — library only

@@ -7,8 +7,8 @@ behaviour, so it starts as an OpenSpec change.
 ## Rules
 
 - **The zod schemas are the only source.** The types come from `z.infer`, and
-  `pnpm contracts` writes `packages/contracts/schemas/contracts.schema.json`. Never edit
-  that file.
+  `pnpm contracts` writes `packages/contracts/schemas/contracts.schema.json`, and from that
+  `openapi.json` next to it. Never edit these files.
 - **Everything that `src/index.ts` exports is in that file:** the schemas, and the tables
   (`ROUTES`, `TOPICS`, `ERROR_STATUS`, `SESSION_CONTENT`). A table names a schema by its
   export, so export every schema that a route or a topic uses. A function cannot be
@@ -40,8 +40,7 @@ behaviour, so it starts as an OpenSpec change.
   same name.
 - zod takes time to load. In `mctl`, load this package only inside a command that needs it,
   with `await import()`.
-- `pnpm build` of the repo does not build this package yet, because nothing ships it. The
-  hub (B-104) adds it, before itself, also for `pnpm typecheck`.
+- The hub compiles against its `dist/`. `pnpm build` builds it first.
 
 ## Checks
 

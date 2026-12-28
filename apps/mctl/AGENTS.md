@@ -15,16 +15,18 @@ to people and scripts, exit codes and `--json` included, is in
 - It may import `core`, `contracts`, `agents` and Node built-ins, nothing else: no
   npm package (`docs/ROADMAP.md` §3, "Dependency rules"). Import `core` as
   `@m-control/core`, never by a path into it.
-- The CLI never imports the hub, once there is one: it starts it as a process
-  (ADR-0015).
+- The CLI never imports the hub: `mctl hub start` runs it as a process (ADR-0015), and the
+  local channel in `packages/core/src/hub-channel.ts` is the way to talk to it. No command
+  loads zod or Hono; `pnpm smoke` checks the bundle.
+- Every wait for the hub has a limit, and the message says what was waited for.
 - No command may depend on a checkout: the same bundle runs from an installed
-  version (ADR-0016). `apps/mctl/src/installation.ts` tells the two apart.
+  version (ADR-0016). `packages/core/src/installation.ts` tells the two apart.
 - `mctl rollback` lives in `scripts/launcher/`, so that it works when the current
   version does not start.
 
 ## Building and testing
 
-- `pnpm build` compiles `core` first, then bundles this package into one file,
+- `pnpm build` compiles `core` and `contracts` first, then bundles this package into one file,
   `apps/mctl/dist/bundle/index.js`.
 - Try a change with the bundle of the checkout:
   `node apps/mctl/dist/bundle/index.js <command>`.

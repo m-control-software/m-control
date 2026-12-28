@@ -8,6 +8,7 @@ The project is a TypeScript monorepo:
 
 ```
 m-control/
+├── apps/hub/           # The hub, which runs in the background (@m-control/hub)
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
 ├── packages/core/      # Runtime engine, library only (@m-control/core)
 ├── tools/              # Standalone tool processes (NOT npm packages)
@@ -38,17 +39,17 @@ pnpm install
 
 ## 2. Build
 
-Build order matters — `core` must be built before `mctl`:
+Build order matters, and this keeps it:
 
 ```bash
 pnpm build
 ```
 
 This runs:
-1. `pnpm --filter @m-control/core build` — compiles TypeScript → `packages/core/dist/`
-2. `pnpm --filter @m-control/mctl build` — compiles TypeScript, then bundles via ncc → `apps/mctl/dist/bundle/index.js`
+1. `packages/core` and `packages/contracts` — TypeScript → their `dist/`
+2. `apps/mctl` and `apps/hub` — TypeScript, then one file each via ncc → `dist/bundle/index.js`
 
-The final executable is `apps/mctl/dist/bundle/index.js` — a single self-contained Node.js file.
+The executable is `apps/mctl/dist/bundle/index.js` — a single self-contained Node.js file.
 
 ## 3. Verify the build
 
@@ -72,6 +73,11 @@ node apps/mctl/dist/bundle/index.js run hello-world name=You
 
 # Check config, tools roots, runtimes, and required tool config
 node apps/mctl/dist/bundle/index.js doctor
+
+# Start the hub of this checkout, look at it, stop it. It answers only its health so far
+node apps/mctl/dist/bundle/index.js hub start
+node apps/mctl/dist/bundle/index.js hub status
+node apps/mctl/dist/bundle/index.js hub stop
 ```
 
 `mctl run` needs the config: without `init` it stops with

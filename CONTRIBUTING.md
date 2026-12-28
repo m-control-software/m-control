@@ -86,7 +86,7 @@ The steps, in order:
 | Step | What it checks |
 |------|----------------|
 | `install` | Installs with `--frozen-lockfile`: the lockfile matches every `package.json` |
-| `build-core` | `core` compiles. `typecheck` and the build of `mctl` need its `packages/core/dist`, and `smoke` and `smoke-install` run that build. The other steps do not need it |
+| `build-core` | `core` and `contracts` compile. `typecheck` and the builds of `mctl` and the hub need their `dist/`, and `smoke` and `smoke-install` run that build. The other steps do not need it |
 | `typecheck` | The workspaces, and every test file through the root `tsconfig.json` |
 | `lint` | ESLint and Prettier on all TS/JS, tools and scripts included |
 | `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |
@@ -94,11 +94,11 @@ The steps, in order:
 | `specs` | `openspec validate --all --strict`. No spec at all fails too |
 | `lint-python` | ruff (`ruff.toml`) |
 | `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |
-| `test-unit` | Vitest, the `*.test.ts` files: no processes and no ports. One of them fails when the JSON Schema of `packages/contracts` is stale |
+| `test-unit` | Vitest, the `*.test.ts` files: no processes and no ports. One of them fails when a generated file of `packages/contracts` is stale |
 | `test-integration` | Vitest, the `*.int.test.ts` files: tools, scripts and `git` as real processes. Which test goes where: [CODING-GUIDELINES](docs/ai/CODING-GUIDELINES.md#tests) |
 | `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
-| `build` | The bundle of `mctl` |
-| `smoke` | The bundle end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python` |
+| `build` | The bundles of `mctl` and the hub |
+| `smoke` | The bundles end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python`, and starts, asks and stops the hub, whose bundle must run without `node_modules` |
 | `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back |
 
 The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
@@ -122,11 +122,11 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there.
 
 **Test fails:** `pnpm vitest run <path>` runs one file. Tool tests spawn the tool, so its stderr is in the output.
 
-**The JSON Schema is stale:** run `pnpm contracts` and commit the file. It refuses a change until `CONTRACT_VERSION` is raised, and its message says when `--same-version` is right. A merge conflict in that file means that two branches raised the version: take the file of `main`, run the command, and raise once more.
+**The JSON Schema or `openapi.json` is stale:** run `pnpm contracts` and commit both files. It refuses a change until `CONTRACT_VERSION` is raised, and its message says when `--same-version` is right. A merge conflict in that file means that two branches raised the version: take the file of `main`, run the command, and raise once more.
 
 **Look fails:** it names the text, the font and the screen. Make the font narrower with `width` in `packages/tokens/src/fonts.ts`, or shorten the text. `pnpm look --page=<file.html>` writes all screens into one file to look at.
 
-**Build fails:** usually a missing import or build order; `packages/core/dist/` must exist before `mctl` builds.
+**Build fails:** usually a missing import or build order; `packages/core/dist/` and `packages/contracts/dist/` must exist before `mctl` and the hub build.
 
 **Mutation fails:** a survivor in the report is a change that no test noticed. Write that test, or leave it when the change makes no difference. When the score rises for good, raise `break`; never lower it.
 

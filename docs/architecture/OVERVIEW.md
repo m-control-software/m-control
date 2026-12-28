@@ -43,7 +43,6 @@ tools/<category>/<id>/  ── standalone processes in node | python |
 | `core/src/events.ts` | `EventSink` plus `ConsoleEventSink` (human) and `JsonEventSink` (`--json` passthrough) |
 | `core/src/errors.ts` | `MControlError` hierarchy |
 | `mctl/src/commands/` | `init`, `list`, `run`, `doctor`, `version`. `rollback` is in `scripts/launcher/` |
-| `mctl/src/installation.ts` | Which copy of m-control runs: a checkout or an installed version |
 | `mctl/src/paths.ts` | Tools-root resolution for the CLI |
 
 ## Run flow

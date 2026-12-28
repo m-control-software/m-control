@@ -83,6 +83,12 @@ and those that the hub reads from an agent's files, are another matter: the hub 
 copies or syncs them, and never sends them to a client, another device or another hub
 ([ADR-0009](0009-repository-topology-and-personal-work-split.md), rule 4).
 
+> **Note, 2026-12-28 (B-104):** `mctl hub stop` and `mctl hub status` do not use the API but a channel
+> of the operating system: a named pipe on Windows, a socket file on Linux. So they have no
+> credential. Only the user's own account, and an administrator, can send a command, and there are
+> two: ask what runs, and stop it. Everything else goes through the API, with a credential.
+> D-06 is decided: Hono.
+
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
 resumable event stream, idempotent and audited actions, and a transport behind an interface.
