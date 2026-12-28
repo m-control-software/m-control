@@ -400,7 +400,9 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
 
   it('says that the last one crashed, and the log says where', async () => {
     const box = newBox();
-    const { pid } = await box.started({ TRIAL_FAULT: 'late' });
+    const { pid, port } = await box.started();
+    // When it is told to, and not some time after its start: started() asks it first.
+    await get(port, '/api/test/crash');
     await until(
       'the hub has crashed',
       async () => !(await isHubAlive(box.state, pid))

@@ -29,6 +29,12 @@ const routes = {
     scope: 'public',
     response: z.object({}),
   },
+  crash: {
+    method: 'GET',
+    path: '/api/test/crash',
+    scope: 'public',
+    response: z.object({}),
+  },
   forever: {
     method: 'GET',
     path: '/api/test/forever',
@@ -82,14 +88,16 @@ async function main(): Promise<void> {
         setTimeout(hang, 20);
         return {};
       },
+      // After the answer, so that it is no fault of the request.
+      crash: () => {
+        setTimeout(() => {
+          throw new Error('MARKER in a message');
+        }, 20);
+        return {};
+      },
       forever: () => new Promise(() => undefined),
     },
   });
-  if (fault === 'late') {
-    setTimeout(() => {
-      throw new Error('MARKER in a message');
-    }, 100);
-  }
 }
 
 main().catch((err: Error) => {

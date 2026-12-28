@@ -129,15 +129,8 @@ function connectOnce(
   return new Promise((resolve) => {
     let received = '';
     let connected = false;
-    let isDone = false;
-    let lastCode = '';
     const socket = net.connect(address);
     const finish = (result: End) => {
-      if (!isDone)
-        (globalThis as { probe?: string[] }).probe?.push(
-          `${address.includes('lock') ? 'lock' : address.includes('process') ? 'process' : 'channel'} ${result.end}${'reason' in result ? ':' + result.reason : ''}${lastCode ? ' <' + lastCode + '>' : ''}${connected ? '' : ' not connected'}`
-        );
-      isDone = true;
       clearTimeout(timer);
       socket.destroy();
       resolve({ ...result, connected });
@@ -164,7 +157,6 @@ function connectOnce(
     // After an answer it is only the end of the hub.
     socket.on('error', (err) => {
       const code = codeOf(err);
-      lastCode = code;
       if (NOBODY.includes(code)) finish({ end: 'nobody' });
       else if (code === 'ECONNRESET' || code === 'EPIPE')
         finish(line() ?? { end: 'closed' });
