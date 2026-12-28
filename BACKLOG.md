@@ -911,38 +911,61 @@ Done when: the ADR is Accepted, and the spike code is kept or deleted
 deliberately.
 The owner chose Angular on 2026-12-28. Merged on 2026-12-28 as 6f19157 (#43).
 
-### B-104 · Hub skeleton and the contracts package
-`todo` · L, split before starting · deps: B-007, B-008, B-013, B-021, B-024, B-025, B-026, B-029, B-034, B-035, D-16, O-12; decides D-06, D-09
-`packages/contracts` (zod, generated TS types and JSON Schema) and
-`apps/hub`: `mctl hub start|stop|status`; loopback bind, token, `Origin` and
-`Host` checks; health endpoint; WebSocket event stream; structured logs;
-`node:sqlite` store behind repositories; generated OpenAPI. It includes the
-seams of ROADMAP §3, "Ready for trusted devices": every request has a device
-identity and scopes, every route declares its scope, the event stream resumes
-from a cursor, sessions carry a sensitivity level, and every entity carries
-`hubId`. Decide where settings live: some are shared by all screens (alerts, agents), some
-belong to one screen (theme, brightness, font, motion). Decide how the dashboard, the CLI and
-the hooks each get a credential, and with which scopes (ADR-0015). Do not give the CLI `approve`:
-an agent with a shell could then approve its own request with `mctl`. That only makes it harder,
-because a process of the same user can read what the user can read.
-The hub is part of an installed version (ADR-0016). It has to restart after an update and after a
-rollback: `scripts/launcher/after-switch.js` is the place. A hub from a checkout has its own state
-folder, `~/.m-control/state-dev`, and its own port, which this item chooses.
+### B-113 · The contracts package
+`todo` · M · deps: B-021, D-16
+Part 1 of 4 of the hub. The owner agreed on 2026-12-28 to split B-104, which was an `L`: B-113, B-104,
+B-114, B-115, in this order. Where an ADR, the ROADMAP or the design says B-104, it can mean any of them.
+`packages/contracts`: zod schemas, the TS types from them, and generated JSON Schema. It has what the next
+three parts need, and the seams of ROADMAP §3, "Ready for trusted devices", as shapes: device identity,
+scopes, `sensitivity`, `hubId` on every entity, the envelope of an event with its sequence number and
+cursor, the idempotency key, and errors. It has to reach the browser as ESM (B-105), while `core` is built
+as CommonJS.
 These are the first real packages for `pnpm boundaries` (B-017):
-- The rules for the hub match only `apps/hub/[src/]domain/` and `app/`. Keep that layout, or change
-  the rules: in `src/sessions/domain/` nothing is reported.
 - Turn on `detectImportsInAmbientModules` and `detectProcessBuiltinModuleCalls` in
   `scripts/boundaries.mjs`, with a test: without them, an import inside `declare module` and
   `process.getBuiltinModule()` pass unseen.
 - A script in `packages/contracts` may not use Node built-ins. The JSON Schema generator goes into
   the root `scripts/`.
-Done when: the hub starts and stops cleanly on Windows and Linux; requests
-without a valid device credential, without the needed scope or from a foreign
-origin are rejected (with tests); a route without a declared scope fails at start
-and in a test; the API schema is generated from contracts.
+In the same change, point the rows of ROADMAP §3 and §5 that say B-104 at the right part.
+Done when: types and JSON Schema come from one zod source, and `pnpm verify` fails when the generated files
+are stale; a test loads the package in Node and as browser ESM.
+
+### B-104 · Hub skeleton
+`todo` · M · deps: B-113; decides D-06
+Part 2 of 4. `apps/hub` with `mctl hub start|stop|status`: loopback bind, health endpoint, structured logs.
+Fastify or Hono (D-06), by the smaller amount of glue. Routes come from the contracts, and OpenAPI is
+generated from them. Until B-114 is merged the hub serves nothing but its health, and no version is released.
+The hub is part of an installed version (ADR-0016). It has to restart after an update and after a
+rollback: `scripts/launcher/after-switch.js` is the place. A hub from a checkout has its own state
+folder, `~/.m-control/state-dev`, and its own port, which this item chooses.
+The rules of `pnpm boundaries` for the hub match only `apps/hub/[src/]domain/` and `app/`. Keep that
+layout, or change the rules: in `src/sessions/domain/` nothing is reported.
+Done when: the hub starts and stops cleanly on Windows and Linux, also after a crash and next to a
+development hub; it restarts after an update and a rollback; OpenAPI is generated from the contracts.
+
+### B-114 · Hub: who may do what, and where settings live
+`todo` · M · deps: B-104
+Part 3 of 4. Every request has a device identity and scopes, and every route declares its scope. `Origin`
+and `Host` checks. Decide how the dashboard, the CLI and the hooks each get a credential, and with which
+scopes (ADR-0015). Do not give the CLI `approve`: an agent with a shell could then approve its own request
+with `mctl`. That only makes it harder, because a process of the same user can read what the user can read.
+Decide where settings live: some are shared by all screens (alerts, agents), some belong to one screen
+(theme, brightness, font, motion).
+Done when: requests without a valid device credential, without the needed scope or from a foreign origin
+are rejected (with tests); a route without a declared scope fails at start and in a test.
+
+### B-115 · Hub: store and event stream
+`todo` · M · deps: B-114; decides D-09
+Part 4 of 4. A `node:sqlite` store behind repositories, with migrations. A WebSocket event stream: a
+snapshot, then changes, resumed from a cursor. A topic declares its scope, as a route does. The
+`sensitivity` of a session is enforced in the hub. An action has an idempotency key and an audit record that
+names the device. The transport sits behind an interface.
+Done when: a client that lost the connection resumes from its cursor and misses nothing, or gets a new
+snapshot when the cursor is too old; the same action sent twice runs once and is in the audit once; the
+store survives a restart and a migration (all with tests, on Windows and Linux).
 
 ### B-105 · Dashboard shell with layout modes
-`todo` · M · deps: B-102, B-103, B-104
+`todo` · M · deps: B-102, B-103, B-115
 Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
 mobile reserved), navigation, theme switch (system, light, dark), tooltips for names that are
 cut (`docs/design/README.md`, "Names that do not fit"), a
@@ -972,7 +995,7 @@ Done when: the shell renders correctly at all three viewports, in a low window (
 the spike cut the minutes) and in both themes, and reconnects to the hub on its own.
 
 ### B-106 · Demo mode and golden fixtures
-`todo` · M · deps: B-104
+`todo` · M · deps: B-115
 `mctl hub start --demo` generates deterministic synthetic sessions, attention
 items and providers. A fixtures folder holds recorded, scrubbed hook payloads
 and protocol transcripts, with a recorder script. The UI and the drivers can
@@ -1011,7 +1034,7 @@ Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
 ### B-111 · Settings page
-`todo` · M · deps: B-104, B-105
+`todo` · M · deps: B-115, B-105
 Sections on the left and one page on the right, as in `docs/design/`. The lane stays visible,
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
@@ -1025,7 +1048,7 @@ entries and its comment from `pnpm-workspace.yaml`.
 Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111, B-112
+`todo` · S · deps: B-101 to B-109, B-111 to B-115
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
@@ -1034,7 +1057,7 @@ machine.
 ## Phase 2 · Agent observability and attention (the core problem)
 
 ### B-201 · Agents package, session model and status machine
-`todo` · M · deps: B-104, B-013, B-016 to B-018
+`todo` · M · deps: B-115, B-013, B-016 to B-018
 `packages/agents`; the `AgentSession` spec; a status machine with source and
 `verified`. Keep facts apart: process alive, turn running, a **set** of open
 requests, unread result, and the age of the last good read. The shown status is
