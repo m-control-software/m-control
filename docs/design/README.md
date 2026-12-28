@@ -302,7 +302,7 @@ mockup and the images here still show the old values.
 - Text of several lines has one line height, 1.3. It was 1.2 to 1.4, and 0.95 for the
   heading of a takeover, which matters only when that heading needs two lines.
 - Outside of a tile, spaces follow one scale. Nothing moved by more than half a unit.
-- Letters are up to 4 % wider or narrower at some sizes. They are equally tall in all fonts
+- Letters are up to 7 % wider or narrower at some sizes. They are equally tall in all fonts
   through `size-adjust` in the font files' CSS. The mockup used `font-size-adjust`, which
   Chrome 159 applies twice at some sizes, so a word could fit at one scale and be cut at the
   next.

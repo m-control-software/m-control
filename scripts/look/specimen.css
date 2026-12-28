@@ -304,6 +304,9 @@
   color: var(--c-ink);
   margin-left: auto;
 }
+.lane[data-surface] .clock {
+  color: inherit;
+}
 .logo {
   height: calc(var(--u) * 7);
   flex: none;

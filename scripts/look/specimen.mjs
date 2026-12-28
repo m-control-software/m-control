@@ -479,7 +479,7 @@ const chat = (s) =>
 
 const KEYS = html`<div class="keys">
   ${join(
-    [[...'qwertyuiop'], [...'asdfghjkl'], ['Shift', ...'zxcvbnm', 'Delete']],
+    [[...'qwertyuiop'], [...'asdfghjkl'], ['Shift', ...'zxcvbnm', 'Del']],
     (keys) =>
       html`<div>
         ${join(
@@ -494,6 +494,7 @@ const KEYS = html`<div class="keys">
   <div>
     <button class="key wide">Hide</button><button class="key">,</button>
     <button class="key space">space</button><button class="key">.</button>
+    <button class="key">?</button>
     <button class="key send">Send</button>
   </div>
 </div>`;
