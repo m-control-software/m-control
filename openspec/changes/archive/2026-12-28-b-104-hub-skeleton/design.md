@@ -49,7 +49,8 @@ the port as the lock (it can be changed on its own).
 
 **Which process it is.** The hub also holds a third name, made from the hash and its own process id. Whoever wants to
 end a hub by force connects to that name first. Somebody there means: this id is this hub. A hung hub proves it too,
-because the system accepts the connection, and an id that now belongs to another program does not have it.
+because the system accepts the connection, and an id that now belongs to another program does not have it. That is no
+theory: on Windows, the id of a killed hub belonged to another process ten times in 80 rounds.
 
 **Who can send a command.** Linux: the file is made with mode 600, with the umask set around `listen`, so there is no
 moment with other rights. Another user gets `EACCES` (tried). Windows: the default rights of a pipe let the own account,

@@ -157,7 +157,10 @@ export async function until<T>(
   }
 }
 
-/** False for a process that has ended, also when nobody has asked for its exit code yet. */
+/**
+ * False for a process that has ended, also when nobody has asked for its exit code yet. True
+ * can also mean that its id belongs to another process now: for a hub, use isHubAlive().
+ */
 export function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -173,15 +176,26 @@ export function isAlive(pid: number): boolean {
   }
 }
 
+/**
+ * False when this hub has ended. Both are needed. Windows gives the id of a process that has
+ * ended to another one at once, seen ten times in 80 rounds, so the hub has to prove itself.
+ * And it keeps the names of a process for a moment after its end.
+ */
+export const isHubAlive = async (stateDir: string, pid: number) =>
+  isAlive(pid) && (await isHubProcess(stateDir, pid));
+
 /** Ends a hub as a crash does: nothing of it can clean up. */
-export async function end(pid: number): Promise<void> {
+export async function end(stateDir: string, pid: number): Promise<void> {
   try {
     process.kill(pid, 'SIGKILL');
   } catch (err) {
     // Windows keeps the names of a process for a moment after its end.
     if ((err as NodeJS.ErrnoException).code !== 'ESRCH') throw err;
   }
-  await until(`hub ${pid} has ended`, () => !isAlive(pid));
+  await until(
+    `hub ${pid} has ended`,
+    async () => !(await isHubAlive(stateDir, pid))
+  );
 }
 
 export type Box = ReturnType<typeof newBox>;
@@ -262,7 +276,7 @@ export function newBox(
       for (const pid of new Set(pids)) {
         // Only one that proves to be a hub of this folder.
         if (!pid || !(await isHubProcess(folder, pid))) continue;
-        await end(pid);
+        await end(folder, pid);
       }
     }
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 10 });

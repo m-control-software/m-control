@@ -10,6 +10,7 @@ import {
   WINDOWS,
   get,
   isAlive,
+  isHubAlive,
   newBox,
   runNode,
   until,
@@ -88,7 +89,7 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
     expect(seen.stdout).toContain('not the hub of this mctl');
     // It stops the hub of its folder, whichever it is.
     expect((await box.mctl(['hub', 'stop'], { copy: 'two' })).status).toBe(0);
-    expect(isAlive(pid)).toBe(false);
+    expect(await isHubAlive(box.state, pid)).toBe(false);
   });
 
   it('names a port that is in use, and what to do', async () => {
@@ -204,7 +205,7 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
     const box = newBox();
     const { pid, port } = await box.started();
     const result = await box.mctl(['hub', 'stop']);
-    expect(isAlive(pid)).toBe(false);
+    expect(await isHubAlive(box.state, pid)).toBe(false);
     expect(result).toMatchObject({ status: 0, stderr: '' });
     expect(fs.readdirSync(box.state)).toEqual(['logs']);
     expect(box.logLines().map((line) => line.event)).toEqual([
@@ -292,7 +293,7 @@ describe('a stop that takes long', { timeout: LIMIT }, () => {
       expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
       expect(ms).toBeLessThan(5500);
     }
-    expect(isAlive(pid)).toBe(false);
+    expect(await isHubAlive(box.state, pid)).toBe(false);
     expect(await failed).toMatch(/hang up|ECONNRESET/);
     expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
     expect(fs.existsSync(hubRecordFile(box.state))).toBe(false);
@@ -304,7 +305,7 @@ describe('a stop that takes long', { timeout: LIMIT }, () => {
     const { status, ms } = await box.mctl(['hub', 'stop']);
     expect(status).toBe(0);
     expect(ms).toBeLessThan(9500);
-    expect(isAlive(pid)).toBe(false);
+    expect(await isHubAlive(box.state, pid)).toBe(false);
     expect(box.logLines().at(-1)).toMatchObject({ event: 'stop-too-slow' });
     const after = await box.mctl(['hub', 'status']);
     expect(after.stdout).toContain('did not stop cleanly');
@@ -333,7 +334,10 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
   it('says that the last one crashed, and the log says where', async () => {
     const box = newBox();
     const { pid } = await box.started({ TRIAL_FAULT: 'late' });
-    await until('the hub has crashed', () => !isAlive(pid));
+    await until(
+      'the hub has crashed',
+      async () => !(await isHubAlive(box.state, pid))
+    );
     const result = await box.mctl(['hub', 'status']);
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('did not stop cleanly');

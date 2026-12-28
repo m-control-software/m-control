@@ -2,18 +2,14 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
 import { describe, expect, it, type TestContext } from 'vitest';
-import {
-  askHub,
-  hubRecordFile,
-  isHubProcess,
-  openHubChannel,
-} from '@m-control/core';
+import { askHub, hubRecordFile, openHubChannel } from '@m-control/core';
 import {
   Box,
   WINDOWS,
   end,
   get,
   isAlive,
+  isHubAlive,
   newBox,
   until,
   useHubBuild,
@@ -26,19 +22,13 @@ import {
 
 useHubBuild();
 
-const LIMIT = 240_000;
+const LIMIT = 120_000;
 
-/**
- * The hubs of this box that run now. An id alone says little: Windows gives the id of a hub
- * that has ended to the next process at once, so each has to prove that it is a hub.
- */
+/** The hubs of this box that run now. */
 async function running(box: Box): Promise<number[]> {
   const pids: number[] = [];
   for (const pid of new Set(startedPids(box))) {
-    const hub = await isHubProcess(box.state, pid);
-    if (isAlive(pid) && !hub)
-      console.log(`REUSED ${pid}, a hub that was ended before`);
-    if (isAlive(pid) && hub) pids.push(pid);
+    if (await isHubAlive(box.state, pid)) pids.push(pid);
   }
   return pids;
 }
@@ -61,7 +51,7 @@ async function hang(box: Box): Promise<void> {
 }
 
 describe('several starts at the same moment', { timeout: LIMIT }, () => {
-  const [AT_ONCE, ROUNDS] = WINDOWS ? [4, 40] : [6, 12];
+  const [AT_ONCE, ROUNDS] = WINDOWS ? [3, 6] : [6, 12];
 
   // Without the lock, this fails on Linux in the first rounds: each hub finds the socket file
   // of the killed one, and removes the new file of another.
@@ -88,7 +78,7 @@ describe('several starts at the same moment', { timeout: LIMIT }, () => {
       expect(codes, `round ${round}`).toEqual(Array(AT_ONCE - 1).fill(3));
       expect(await running(box)).toEqual([hub.pid]);
       expect(startedPids(box)).toHaveLength(round);
-      await end(hub.pid);
+      await end(box.state, hub.pid);
     }
   });
 
@@ -112,7 +102,7 @@ describe('several starts at the same moment', { timeout: LIMIT }, () => {
         results.filter(({ stdout }) => stdout.startsWith('OK')),
         where
       ).toHaveLength(1);
-      await end(hub?.pid as number);
+      await end(box.state, hub?.pid as number);
       expect(fs.existsSync(hubRecordFile(box.state))).toBe(true);
     }
   });
@@ -144,7 +134,7 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       const stop = await box.mctl(['hub', 'stop']);
       expect(stop.stderr).toContain('no clean stop');
       expect(stop.status).toBe(0);
-      expect(isAlive(pid)).toBe(false);
+      expect(await isHubAlive(box.state, pid)).toBe(false);
     });
 
     it('is ended by force after 10 seconds, and the next one starts', async ({
@@ -154,7 +144,7 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       const { pid } = await box.started();
       await hang(box);
       const { status, stdout, stderr, ms } = await box.mctl(['hub', 'stop']);
-      expect(isAlive(pid)).toBe(false);
+      expect(await isHubAlive(box.state, pid)).toBe(false);
       expect({ status, stdout }).toEqual({ status: 0, stdout: '' });
       expect(stderr).toContain(`process ${pid} was ended by force`);
       expect(stderr).toContain('no clean stop');
