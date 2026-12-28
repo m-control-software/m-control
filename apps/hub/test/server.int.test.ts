@@ -133,6 +133,21 @@ describe('the server', () => {
     expect(answer).toContain('64 kB');
   });
 
+  // Whoever is hung up on while still sending can lose the answer: on Windows always.
+  it.each([
+    ['is too large', '/api/test/echo', JSON_TYPE, '64 kB'],
+    ['has another type', '/api/test/echo', 'Content-Type: text/plain', 'type'],
+    ['no route wants', '/api/none', JSON_TYPE, 'no such route'],
+  ])('answers a client whose long body %s', async (_what, to, type, says) => {
+    const size = 400 * 1024;
+    const answer = await send(
+      request(`POST ${to} HTTP/1.1`, [type, `Content-Length: ${size}`]),
+      ...Array(8).fill('x'.repeat(size / 8))
+    );
+    expect(answer).toMatch(/^HTTP\/1\.1 40[04] /);
+    expect(answer).toContain(says);
+  });
+
   it('goes on after a client that leaves in the middle of a body', async () => {
     await new Promise<void>((resolve) => {
       const socket = net.connect(server.port, '127.0.0.1', () => {
