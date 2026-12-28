@@ -1,0 +1,72 @@
+/**
+ * A hub for the tests of whole processes (test/hub-*.int.test.ts): the real one, with
+ * routes that take a while or hang, and with faults on request. It is started in the place of
+ * apps/hub/src/index.ts, and never outlives its tests for long, whatever goes wrong.
+ */
+
+import { describeInstallation, findRoot } from '@m-control/core';
+import { hubPort, hubStateDir } from '@m-control/core';
+import { z } from 'zod';
+import { runHub } from '../src/hub';
+import { TEST_HANDLERS, TEST_ROUTES } from './routes';
+
+const LIFE_MS = 90_000;
+const fault = process.env['TRIAL_FAULT'];
+
+setTimeout(() => process.exit(98), LIFE_MS).unref();
+
+if (fault === 'loading') throw new Error('it cannot be loaded');
+
+const routes = {
+  ...TEST_ROUTES,
+  hang: {
+    method: 'GET',
+    path: '/api/test/hang',
+    scope: 'public',
+    response: z.object({}),
+  },
+} as const;
+
+/** Blocks the process, as an endless loop does. */
+function hang(): void {
+  const end = Date.now() + LIFE_MS;
+  while (Date.now() < end);
+  process.exit(98);
+}
+
+async function main(): Promise<void> {
+  const copy = describeInstallation(findRoot('hub', __dirname) as string);
+  if (fault === 'early') {
+    setTimeout(() => process.exit(7), 100);
+    return;
+  }
+  if (fault === 'never') {
+    setInterval(() => undefined, 1000);
+    return;
+  }
+  // Several of them go on at the same millisecond, when everything is loaded.
+  const at = Number(process.env['TRIAL_AT'] ?? 0);
+  while (Date.now() < at);
+  await runHub({
+    copy,
+    stateDir: hubStateDir(copy.kind),
+    port: hubPort(copy.kind),
+    routes,
+    handlers: {
+      ...TEST_HANDLERS,
+      hang: () => {
+        setTimeout(hang, 20);
+        return {};
+      },
+    },
+  });
+  if (fault === 'late') {
+    setTimeout(() => {
+      throw new Error('MARKER in a message');
+    }, 100);
+  }
+}
+
+main().catch((err: Error) => {
+  process.stderr.write(`${err.message}\n`, () => process.exit(1));
+});
