@@ -31,7 +31,13 @@ function lintTargets(pkg: string): string[] {
 /** Repo-relative paths, with forward slashes, that `pnpm lint` looks at. */
 async function lintedFiles(): Promise<string[]> {
   const results = await Promise.all(
-    ['.', 'packages/core', 'packages/tokens', 'apps/mctl'].map((pkg) =>
+    [
+      '.',
+      'packages/contracts',
+      'packages/core',
+      'packages/tokens',
+      'apps/mctl',
+    ].map((pkg) =>
       new ESLint({
         cwd: path.join(REPO_ROOT, pkg),
         ruleFilter: () => false,

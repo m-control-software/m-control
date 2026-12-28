@@ -16,6 +16,7 @@ processes, growing into a control center for one developer's working day
 | Path | What it is |
 |------|------------|
 | `packages/core` | `@m-control/core`, the runtime library. No CLI concerns. |
+| `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
@@ -28,7 +29,7 @@ processes, growing into a control center for one developer's working day
 | `.claude/` | Skills, the verifier agent and hooks. Cursor uses the hooks too. |
 
 **Some folders have a guide of their own. Read it before you change anything
-there:** `packages/core/AGENTS.md`, `packages/tokens/AGENTS.md`,
+there:** `packages/core/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/tokens/AGENTS.md`,
 `apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
 
 ### Tools today

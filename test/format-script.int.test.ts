@@ -63,9 +63,13 @@ describe('pnpm format', () => {
   });
 
   it('finds and formats the files of the workspaces and the hooks', () => {
-    const ugly = ['packages/core', 'packages/tokens', 'apps/mctl'].flatMap(
-      (pkg) =>
-        ['src', 'test'].map((dir) => path.join(copy, pkg, dir, 'ugly.ts'))
+    const ugly = [
+      'packages/contracts',
+      'packages/core',
+      'packages/tokens',
+      'apps/mctl',
+    ].flatMap((pkg) =>
+      ['src', 'test'].map((dir) => path.join(copy, pkg, dir, 'ugly.ts'))
     );
     // Its folder starts with a dot, which many globs skip.
     ugly.push(path.join(copy, '.claude', 'hooks', 'ugly.mjs'));

@@ -1,0 +1,26 @@
+{
+  "name": "@m-control/contracts",
+  "version": "0.4.0",
+  "description": "m-control contracts of the hub: what it and its clients send each other, as zod schemas, types and JSON Schema",
+  "type": "module",
+  "sideEffects": false,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint src test",
+    "format": "prettier --write \"{src,test}/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "openspec": "node ../../scripts/openspec.mjs"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "license": "MIT"
+}

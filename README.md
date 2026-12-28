@@ -22,6 +22,7 @@ m-control/
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
 │   └── dist/bundle/    # Build output — index.js (ncc bundle)
 ├── packages/core/      # Runtime engine (@m-control/core) — library only
+├── packages/contracts/ # Contracts of the hub (@m-control/contracts) — schemas and types
 ├── packages/tokens/    # Design tokens (@m-control/tokens) — data, fonts and CSS
 ├── tools/              # Standalone tool processes (NOT npm packages)
 │   ├── misc/           # hello-world (node), hello-python (python) — reference tools

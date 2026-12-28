@@ -12,6 +12,7 @@
     "allowImportingTsExtensions": true,
     // Keep in sync with resolve.alias in vitest.config.mts.
     "paths": {
+      "@m-control/contracts": ["./packages/contracts/src/index.ts"],
       "@m-control/core": ["./packages/core/src/index.ts"],
       "@m-control/tokens": ["./packages/tokens/src/index.ts"],
       "@m-control/test-support": ["./test-support/index.ts"]

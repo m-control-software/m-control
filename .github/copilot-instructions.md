@@ -6,7 +6,7 @@ skills, and code rules. This file is only a pointer. Change rules in
 `AGENTS.md`, not here.
 
 Some folders have an `AGENTS.md` of their own (`packages/core`,
-`packages/tokens`, `apps/mctl`, `tools`). Read it before you change anything there.
+`packages/contracts`, `packages/tokens`, `apps/mctl`, `tools`). Read it before you change anything there.
 
 Multi-step procedures (add a tool, change a contract, write an ADR, cut a
 release, author device profiles) are Agent Skills in `.claude/skills/`, which

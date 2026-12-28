@@ -20,6 +20,10 @@ export default defineConfig({
     // Tests run against sources: no build needed first, and a test never sees
     // a stale dist/. Keep in sync with `paths` in tsconfig.json.
     alias: {
+      '@m-control/contracts': path.resolve(
+        ROOT,
+        'packages/contracts/src/index.ts'
+      ),
       '@m-control/core': path.resolve(ROOT, 'packages/core/src/index.ts'),
       '@m-control/tokens': path.resolve(ROOT, 'packages/tokens/src/index.ts'),
       '@m-control/test-support': path.resolve(ROOT, 'test-support/index.ts'),

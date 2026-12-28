@@ -11,24 +11,24 @@ A test comes first in each group, and is seen failing.
 
 ## 2. The package
 
-- [ ] 2.1 Create `packages/contracts` with `package.json`, `tsconfig.json`, `AGENTS.md` and `CLAUDE.md`, and declare
+- [x] 2.1 Create `packages/contracts` with `package.json`, `tsconfig.json`, `AGENTS.md` and `CLAUDE.md`, and declare
   zod and the package in the root. `pnpm install --frozen-lockfile`, `pnpm boundaries` and `pnpm audit` pass
-- [ ] 2.2 Add the alias to `vitest.config.mts` and the root `tsconfig.json`, and the package to the lists in
+- [x] 2.2 Add the alias to `vitest.config.mts` and the root `tsconfig.json`, and the package to the lists in
   `test/test-projects.int.test.ts`, `test/eslint-config.int.test.ts` and `test/format-script.int.test.ts`. The three
   tests pass
-- [ ] 2.3 Name the new guide in the root `AGENTS.md`, `.github/copilot-instructions.md`, `docs/README.md`,
+- [x] 2.3 Name the new guide in the root `AGENTS.md`, `.github/copilot-instructions.md`, `docs/README.md`,
   `ONBOARDING.md`, `README.md` and `docs/architecture/constraints.md`. `test/docs.int.test.ts` passes
 
 ## 3. The shapes
 
 Each with valid and invalid samples in `packages/contracts/test/`, and a test that every exported schema has both.
 
-- [ ] 3.1 Ids, times and `AgentSession` with `SESSION_CONTENT`
-- [ ] 3.2 Scopes, `Device`, the types of a route and a topic, and health. A type test shows that a missing scope does
+- [x] 3.1 Ids, times and `AgentSession` with `SESSION_CONTENT`
+- [x] 3.2 Scopes, `Device`, the types of a route and a topic, and health. A type test shows that a missing scope does
   not compile, and a test has the full list of routes and topics with their scopes
-- [ ] 3.3 The stream messages and the cursor
-- [ ] 3.4 The base of an action, and the error with its codes and their HTTP statuses
-- [ ] 3.5 `test/statuses.test.ts` in the root compares the statuses here with those of `packages/tokens`, both ways
+- [x] 3.3 The stream messages and the cursor
+- [x] 3.4 The base of an action, and the error with its codes and their HTTP statuses
+- [x] 3.5 `test/statuses.test.ts` in the root compares the statuses here with those of `packages/tokens`, both ways
 
 ## 4. The JSON Schema file
 
