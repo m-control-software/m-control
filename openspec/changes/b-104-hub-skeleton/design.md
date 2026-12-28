@@ -204,7 +204,7 @@ the usual reason for a rollback. A thread in the hub that watches it: that is a 
   the checkout in a throwaway home.
 - **`smoke-install`:** a hub during an update and a rollback; killed and started; next to a development hub; a version
   without a hub and forward again, which has one real wait of up to 15 seconds.
-- **CI:** Windows takes 5 min 9 s today, 229 s of it for `verify`. I expect 30 to 60 s more. The pull request quotes the
+- **CI:** Windows takes 5 to 6 minutes today (5:09 and 6:12 in two runs). I expect 30 to 60 s more. The pull request quotes the
   real number.
 
 ### 9. HTTP

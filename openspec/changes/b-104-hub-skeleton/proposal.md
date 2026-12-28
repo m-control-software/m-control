@@ -50,5 +50,5 @@ hub in an installed version. This document describes both.
 - **`core` gets two modules:** which copy of m-control this is (moved from `mctl`), and the client of the local channel.
 - **`scripts/install.mjs` and `scripts/launcher/after-switch.js` change. `launch.js` does not.**
 - **An installed version** grows by about 220 kB. `mctl` does not load zod or Hono.
-- **CI:** about 15 s more on Ubuntu and 30 to 60 s on Windows, which then takes about 6 of its 10 minutes (estimated).
+- **CI:** about 15 s more on Ubuntu and 30 to 60 s on Windows, which then takes about 7 of its 10 minutes (estimated).
 - **Documents:** ADR-0015 gets a note about the local channel, ROADMAP §5 the decision D-06.
