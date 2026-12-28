@@ -223,6 +223,7 @@ export const SAMPLES: Record<string, Samples> = {
     valid: {
       'with a session': snapshot,
       'with none': { ...snapshot, sessions: [] },
+      'with a field more': { ...snapshot, more: 1 },
     },
     invalid: {
       ...NOT_AN_OBJECT,
@@ -234,6 +235,7 @@ export const SAMPLES: Record<string, Samples> = {
     valid: {
       'with the whole session': changed,
       'when it ends': { ...changed, entity: { ...session, status: 'ended' } },
+      'with a field more': { ...changed, more: 1 },
     },
     invalid: {
       ...NOT_AN_OBJECT,
@@ -246,7 +248,7 @@ export const SAMPLES: Record<string, Samples> = {
     },
   },
   SessionGone: {
-    valid: { complete: gone },
+    valid: { complete: gone, 'with a field more': { ...gone, more: 1 } },
     invalid: { ...NOT_AN_OBJECT, ...eachMissing(gone) },
   },
   StreamMessage: {
@@ -280,7 +282,7 @@ export const SAMPLES: Record<string, Samples> = {
     'OOPS'
   ),
   ApiError: {
-    valid: { complete: error },
+    valid: { complete: error, 'with a field more': { ...error, more: 1 } },
     invalid: {
       ...NOT_AN_OBJECT,
       ...eachMissing(error),

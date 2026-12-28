@@ -47,8 +47,32 @@ describe('a session', () => {
     expect(AgentSession.parse(sent)).toEqual(session);
   });
 
-  it('can do without its content, which is its title and its branch', () => {
-    expect(SESSION_CONTENT).toEqual(['title', 'branch']);
+  // Every field, on purpose. A new one has to be put on one side here, so that nobody
+  // sends it to another machine only because nobody asked. When it is content, add it
+  // to SESSION_CONTENT too.
+  it('has a side for every field: its status, or its content', () => {
+    const SIDES: Record<keyof AgentSession, 'status' | 'content'> = {
+      hubId: 'status',
+      id: 'status',
+      agent: 'status',
+      surface: 'status',
+      project: 'status',
+      title: 'content',
+      branch: 'content',
+      status: 'status',
+      statusSince: 'status',
+      statusSource: 'status',
+      verified: 'status',
+      readAt: 'status',
+      lastStatus: 'status',
+      sensitivity: 'status',
+    };
+    expect(Object.keys(AgentSession.shape)).toEqual(Object.keys(SIDES));
+    const content = Object.entries(SIDES).filter(([, s]) => s === 'content');
+    expect(content.map(([field]) => field)).toEqual(SESSION_CONTENT);
+  });
+
+  it('can do without its content', () => {
     const hidden = Object.fromEntries(SESSION_CONTENT.map((k) => [k, null]));
     expect(AgentSession.parse({ ...session, ...hidden }).project).toBe(
       session.project

@@ -23,6 +23,9 @@ const { replaceFile, schemaText } = script as {
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PACKAGE = path.join(REPO_ROOT, 'packages', 'contracts');
 const TSC = path.join(REPO_ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
+const manifest = JSON.parse(
+  fs.readFileSync(path.join(PACKAGE, 'package.json'), 'utf-8')
+);
 const SCHEMA = 'packages/contracts/schemas/contracts.schema.json';
 
 /** Far more than any of these needs: about two seconds, on a slow machine ten. */
@@ -33,9 +36,9 @@ let root: string;
 let installed: string;
 
 /** Runs Node. A process that hangs is stopped, and the error says which. */
-function node(what: string, args: string[]) {
+function node(what: string, args: string[], cwd = root) {
   const r = spawnSync(process.execPath, args, {
-    cwd: root,
+    cwd,
     encoding: 'utf8',
     timeout: LIMIT_S * 1000,
     killSignal: 'SIGKILL',
@@ -76,13 +79,12 @@ beforeAll(() => {
     path.join(installed, 'package.json')
   );
   link('zod', path.join(PACKAGE, 'node_modules', 'zod'));
-  const r = node('the build', [
-    TSC,
-    '-p',
-    path.join(PACKAGE, 'tsconfig.json'),
-    '--outDir',
-    path.join(installed, 'dist'),
-  ]);
+  // The build script of the package, with another place for what it writes.
+  const [command, ...args] = manifest.scripts.build.split(' ');
+  expect(command, 'the build script does more than tsc').toBe('tsc');
+  expect(manifest.scripts.build).not.toMatch(/[&|;]/);
+  const outDir = path.join(installed, 'dist');
+  const r = node('the build', [TSC, ...args, '--outDir', outDir], PACKAGE);
   expect(r.status, r.stdout + r.stderr).toBe(0);
 }, TEST_TIMEOUT);
 
@@ -139,13 +141,41 @@ describe('the built package', () => {
     TEST_TIMEOUT
   );
 
-  it('has the files that its package.json names', () => {
-    const { main, types, exports } = JSON.parse(
-      fs.readFileSync(path.join(installed, 'package.json'), 'utf-8')
-    );
-    for (const file of [main, types, ...Object.values<string>(exports['.'])]) {
+  // A bundler for the browser needs it. Without "type": "module", tsc writes CommonJS,
+  // and everything above still works. Only an ES module has no `default` here.
+  it(
+    'is an ES module',
+    () => {
+      const file = write(
+        'is-esm.mjs',
+        `import * as c from '@m-control/contracts';
+         console.log('default' in c, 'module.exports' in c);`
+      );
+      expect(node('import', [file]).stdout).toBe('false false\n');
+      const dist = path.join(installed, 'dist');
+      for (const name of fs.readdirSync(dist).filter((f) => /\.js$/.test(f))) {
+        const code = fs.readFileSync(path.join(dist, name), 'utf-8');
+        expect(code, name).toMatch(/^export /m);
+        expect(code, name).not.toMatch(/\bexports\.|\brequire\(/);
+      }
+    },
+    TEST_TIMEOUT
+  );
+
+  it('says in its package.json where everything is, and what it needs', () => {
+    expect(manifest.exports).toEqual({
+      '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+    });
+    // The first condition that fits wins, so `types` has to be the first one.
+    expect(Object.keys(manifest.exports['.'])[0]).toBe('types');
+    expect([manifest.main, manifest.types]).toEqual([
+      'dist/index.js',
+      'dist/index.d.ts',
+    ]);
+    for (const file of [manifest.main, manifest.types]) {
       expect(fs.existsSync(path.join(installed, file)), file).toBe(true);
     }
+    expect(Object.keys(manifest.dependencies)).toEqual(['zod']);
   });
 });
 
