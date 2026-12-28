@@ -903,12 +903,13 @@ are not tried on the Xeneon until O-6, so changing one must take a single edit.
 The owner accepted the look on 2026-12-28. Merged on 2026-12-28 as cd869aa (#44).
 
 ### B-103 · Spike and decide the frontend stack (ADR)
-`doing` · M · deps: B-029, B-101; decides D-05 · branch: b-103-spike-and-decide-the-frontend-stack-adr
+`done` · M · deps: B-029, B-101; decides D-05
 Build the agent tile, the strip layout and touch drag-to-reorder in the
 recommended stack (Angular with signals, zoneless, CDK drag-drop and headless
 primitives); compare with React + shadcn/ui on the same slice if in doubt.
 Done when: the ADR is Accepted, and the spike code is kept or deleted
 deliberately.
+The owner chose Angular on 2026-12-28. Merged on 2026-12-28 as 6f19157 (#43).
 
 ### B-104 · Hub skeleton and the contracts package
 `todo` · L, split before starting · deps: B-007, B-008, B-013, B-021, B-024, B-025, B-026, B-029, B-034, B-035, D-16, O-12; decides D-06, D-09
