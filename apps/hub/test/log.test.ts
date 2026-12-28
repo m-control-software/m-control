@@ -3,6 +3,7 @@ import { syncBuiltinESMExports } from 'module';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MControlError } from '@m-control/core';
 import { describeFault, openLog } from '../src/adapters/log';
 
 let state: string;
@@ -212,30 +213,107 @@ describe('a log that is deleted while the hub runs', () => {
 
 describe('what the log has of a fault', () => {
   const MARK = 'MARKER';
+  const error = (fields: object) => Object.assign(new Error('x'), fields);
+  const stack = (...lines: string[]) => error({ stack: lines.join('\n') });
+  const named = (name: string) => {
+    const Named = { [name]: class extends Error {} }[name];
+    return new Named('x');
+  };
 
-  it('is its kind, its code and where it was, and never its message', () => {
-    const inMessage = new TypeError(
-      `bad ${MARK}\n    at ${MARK} (${MARK}.js:1:1)\nmore`
-    );
-    const parsed = (() => {
-      try {
-        return JSON.parse(`{"${MARK}": ${MARK}`);
-      } catch (err) {
-        return err;
-      }
-    })();
-    const changed = new Error('first');
-    changed.message = MARK;
-    for (const err of [inMessage, parsed, changed, MARK, { [MARK]: 1 }]) {
-      expect(JSON.stringify(describeFault(err))).not.toContain(MARK);
-    }
-    const { error, at } = describeFault(inMessage);
-    expect(error).toBe('TypeError');
-    expect((at as string[])[0]).toContain('log.test.ts');
+  it('is its kind, its code and where it was', () => {
+    const {
+      error: kind,
+      code,
+      at,
+    } = describeFault(Object.assign(new TypeError('bad'), { code: 'ENOENT' }));
+    expect([kind, code]).toEqual(['TypeError', 'ENOENT']);
+    expect((at as string[])[0]).toMatch(/^test\/log\.test\.ts:\d+:\d+$/);
   });
 
-  it('has the code of a system error', () => {
-    const err = Object.assign(new Error('x'), { code: 'ENOENT' });
-    expect(describeFault(err)).toMatchObject({ code: 'ENOENT' });
+  it.each([
+    ['of the system', error({ code: 'ECONNRESET' }), 'ECONNRESET'],
+    ['of Node', error({ code: 'ERR_INVALID_URL' }), 'ERR_INVALID_URL'],
+    ['of our own', new MControlError('x', 'HUB_PORT'), 'HUB_PORT'],
+  ])('has a code %s', (_what, err, code) => {
+    expect(describeFault(err)).toMatchObject({ code });
+  });
+
+  const parsed = (() => {
+    try {
+      return JSON.parse(`{"${MARK}": ${MARK}`);
+    } catch (err) {
+      return err;
+    }
+  })();
+  const own = path.resolve(__dirname, '..');
+  const throwing = Object.defineProperties(new Error('x'), {
+    code: {
+      get: () => {
+        throw new Error(MARK);
+      },
+    },
+    stack: {
+      get: () => {
+        throw new Error(MARK);
+      },
+    },
+    constructor: {
+      get: () => {
+        throw new Error(MARK);
+      },
+    },
+  });
+
+  it.each<[string, unknown]>([
+    [
+      'the message',
+      new TypeError(`bad ${MARK}\n    at ${MARK} (${MARK}.js:1:1)`),
+    ],
+    ['a message of JSON.parse', parsed],
+    ['a message that was changed', error({ message: MARK })],
+    ['the code', error({ code: MARK })],
+    ['a code that looks like one', error({ code: `E${MARK}` })],
+    ['a code of Node with more', error({ code: `ERR_X ${MARK}` })],
+    ['a code that is an object', error({ code: { [MARK]: 1 } })],
+    ['the name', error({ name: MARK })],
+    ['the name of the class', named(`${MARK} of a class`)],
+    [
+      'the name of the constructor',
+      error({ constructor: { name: `/${MARK}` } }),
+    ],
+    ['a constructor that is none', error({ constructor: null })],
+    ['a stack that is only text', stack(MARK)],
+    ['a stack that is no text', error({ stack: { [MARK]: 1 } })],
+    [
+      'a function in the stack',
+      stack('x', `    at ${MARK} (${own}/src/hub.ts:1:1)`),
+    ],
+    ['a file in the stack', stack('x', `    at f (/tmp/${MARK}.js:1:1)`)],
+    [
+      'a file in the stack that would be ours',
+      stack('x', `    at f (${own}/${MARK}.js:1:1)`),
+    ],
+    ['a file of Node', stack('x', `    at f (node:${MARK}:1:1)`)],
+    [
+      'more behind the place',
+      stack('x', `    at f (${own}/src/hub.ts:1:1) ${MARK}`),
+    ],
+    ['no error at all', MARK],
+    ['an object', { [MARK]: 1 }],
+    ['properties that throw', throwing],
+  ])('has nothing of %s', (_what, err) => {
+    expect(JSON.stringify(describeFault(err))).not.toContain(MARK);
+  });
+
+  it('has no long number from a stack either', () => {
+    const err = stack('x', `    at f (${own}/src/hub.ts:4111111111111111:1)`);
+    expect(describeFault(err).at).toEqual([]);
+  });
+
+  it('is short, and has places of Node too', () => {
+    const lines = Array(50).fill('    at f (node:internal/fs/promises:12:3)');
+    expect(describeFault(stack('x', ...lines)).at).toEqual(
+      Array(10).fill('node:internal/fs/promises:12:3')
+    );
   });
 });

@@ -1,6 +1,8 @@
-import { hubLogFile } from '@m-control/core';
+import { MControlError, findRoot, hubLogFile } from '@m-control/core';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
+import { fileURLToPath } from 'url';
 
 /** Both files together stay below 10 MB. */
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -17,29 +19,67 @@ export interface Log {
   fault(): string | null;
 }
 
+/** A property of an error, which can also be a getter that throws. */
+function read(err: object, key: string): unknown {
+  try {
+    return (err as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
+/** The folder of the hub, whose files a stack may name. */
+const root = findRoot('hub', __dirname);
+const own = root === null ? undefined : path.join(root, 'apps', 'hub');
+
+/** `src/hub.ts:12:3` for a line of a stack, or undefined for what is no place that we know. */
+function placeOf(line: string): string | undefined {
+  // Numbers of any length could be data too.
+  const parts = /^\s*at (?:.* \()?(.+?):(\d{1,7}):(\d{1,7})\)?$/.exec(line);
+  if (!parts) return undefined;
+  const [, where, ...position] = parts;
+  if (/^node:[a-z0-9_/]+$/.test(where)) return [where, ...position].join(':');
+  if (own === undefined) return undefined;
+  let file = where;
+  if (where.startsWith('file:')) {
+    try {
+      file = fileURLToPath(where);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!path.isAbsolute(file) || !fs.existsSync(file)) return undefined;
+  const inside = path.relative(own, file);
+  if (inside.startsWith('..') || path.isAbsolute(inside)) return undefined;
+  return [inside.replaceAll('\\', '/'), ...position].join(':');
+}
+
 /**
- * What a log may have of an error: its kind, its code and where it was. Never the message,
- * which can quote what was sent, and `JSON.parse` does.
+ * What a log may have of an error: its kind, its code and where it was. Every part of an
+ * error can hold what was sent, not only its message. So nothing is taken over as it is, and
+ * what does not look as it should is left out: the name of the function in a stack, too.
  */
 export function describeFault(err: unknown): Record<string, Field> {
   if (!(err instanceof Error)) return { error: typeof err };
-  const { message, stack = '' } = err;
-  const code = (err as NodeJS.ErrnoException).code;
-  // The message is part of the stack, and one with several lines can look like it.
-  const from = stack.indexOf(message);
-  const places =
-    from < 0
-      ? []
-      : stack
-          .slice(from + message.length)
-          .split('\n')
-          .map((line) => line.trim())
-          .filter((line) => line.startsWith('at '))
-          .slice(0, 10);
+  const kind = read(Object(read(err, 'constructor')), 'name');
+  const code = read(err, 'code');
+  const stack = read(err, 'stack');
+  // ENOENT and such, those of Node, and our own.
+  const isCode =
+    typeof code === 'string' &&
+    (Object.hasOwn(os.constants.errno, code) ||
+      /^ERR_[A-Z0-9_]{1,40}$/.test(code) ||
+      err instanceof MControlError);
   return {
-    error: err.constructor.name,
-    ...(typeof code === 'string' ? { code } : {}),
-    at: places,
+    error:
+      typeof kind === 'string' && /^[A-Za-z]\w{0,39}$/.test(kind)
+        ? kind
+        : 'Error',
+    ...(isCode ? { code } : {}),
+    at: (typeof stack === 'string' ? stack.split('\n') : [])
+      .map(placeOf)
+      .filter((place) => place !== undefined)
+      .slice(0, 10),
   };
 }
 
