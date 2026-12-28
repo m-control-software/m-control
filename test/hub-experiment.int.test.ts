@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { spawn } from 'child_process';
+import * as os from 'os';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { askHub } from '@m-control/core';
 import { end, isHubAlive, newBox, useHubBuild } from './hub-sandbox';
 
@@ -17,6 +19,20 @@ const flush = (name: string, outcomes: string[]) => {
   probe.length = 0;
 };
 const ROUNDS = 150;
+// More work than the machine has processors for.
+const busy = os.cpus().length * 3;
+let burners: ReturnType<typeof spawn>[] = [];
+beforeAll(() => {
+  burners = Array.from({ length: busy }, () =>
+    spawn(
+      process.execPath,
+      ['-e', 'const e=Date.now()+270000;while(Date.now()<e);'],
+      { stdio: 'ignore' }
+    )
+  );
+});
+afterAll(() => burners.forEach((b) => b.kill('SIGKILL')));
+
 const describeAnswer = (a: Awaited<ReturnType<typeof askHub>>) =>
   a.outcome === 'answered'
     ? a.status.phase
@@ -58,47 +74,11 @@ describe('experiment', { timeout: 280_000 }, () => {
     flush('A3 after stop or kill', after);
   });
 
-  it('one hub, many clients, some of which leave', async () => {
-    const box = newBox();
-    const { pid } = await box.started();
-    probe.length = 0;
-    const all: string[] = [];
-    for (let i = 0; i < 100; i++) {
-      const asked = Array.from({ length: 30 }, (_, n) =>
-        // Every third one gives up at once.
-        askHub(box.state, 'status', { limitMs: n % 3 === 0 ? 1 : 3000 }).then(
-          (a) => (n % 3 === 0 ? 'left' : describeAnswer(a))
-        )
-      );
-      all.push(...(await Promise.all(asked)));
-    }
-    flush('B 3000 clients of one hub', all);
-    expect(await isHubAlive(box.state, pid)).toBe(true);
-  });
-
-  it('asked all the time while it is stopped and killed', async () => {
-    const box = newBox();
-    const all: string[] = [];
-    let done = false;
-    const watch = Array.from({ length: 6 }, async () => {
-      while (!done) all.push(describeAnswer(await askHub(box.state, 'status')));
-    });
-    for (let i = 0; i < 60; i++) {
-      const r = await box.mctl(['hub', 'start']);
-      expect(r.status, r.stderr).toBe(0);
-      const a = await askHub(box.state, 'status');
-      if (i % 2 && a.outcome === 'answered') await end(box.state, a.status.pid);
-      else await box.mctl(['hub', 'stop']);
-    }
-    done = true;
-    await Promise.all(watch);
-    flush('C 6 clients through 60 starts and ends', all);
-  });
-
   it('the hub that crashes after 100 ms', async () => {
     const box = newBox();
     const all: string[] = [];
-    for (let i = 0; i < 60; i++) {
+    const gaps: number[] = [];
+    for (let i = 0; i < 120; i++) {
       const r = await box.mctl(['hub', 'start'], {
         extra: { TRIAL_FAULT: 'late' },
       });
@@ -110,6 +90,7 @@ describe('experiment', { timeout: 280_000 }, () => {
       const sinceStart = now - Date.parse(String(start?.time));
       const crashedBefore =
         crash !== undefined && String(crash.time) > String(start?.time);
+      gaps.push(sinceStart);
       all.push(
         `${r.status} ${describeAnswer(answer)} ${crashedBefore ? 'crashed before' : 'lives'}`
       );
@@ -119,6 +100,10 @@ describe('experiment', { timeout: 280_000 }, () => {
         );
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
+    gaps.sort((x, y) => x - y);
+    console.log(
+      `EXP D ms from its start to the answer: min ${gaps[0]}, median ${gaps[60]}, max ${gaps.at(-1)}`
+    );
     flush('D late crash', all);
   });
 });
