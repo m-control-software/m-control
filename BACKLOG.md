@@ -939,6 +939,9 @@ Decided by the owner on 2026-12-28:
   Support for older clients waits for Phase 7.
 - An action goes over HTTP, with its idempotency key in the body. The WebSocket only sends changes.
 - The generated JSON Schema is in git, so that every change of a contract shows in the diff.
+- **The proposal (#46) is approved, with two answers.** The name of a project is no secret: whoever may see the status of
+  a session sees its project too. Its title and branch count as content. And an event has no sequence number of its own:
+  the number is inside the cursor, which only the hub understands.
 Done when: types and JSON Schema come from one zod source, and `pnpm verify` fails when the generated files
 are stale; each shape has a test with valid and with invalid data; a test loads the built package in Node with
 `import` and with `require`, and its code can use no Node API (a real browser loads it in B-105); a test fails
@@ -971,6 +974,11 @@ Decided by the owner on 2026-12-28:
 - Two fixed ports, one for the installed hub and one for development. A port in use is an error that says so: the
   address of the page must not change.
 - Logs are JSON lines in the state folder, with a limit on their size, without content or credentials.
+From the design of B-113 ("Rules for the next parts", in the archived change):
+- What the hub sends has been through its schema, which drops every field that is not in it.
+- The message of an error says what was expected and never quotes what was sent. zod quotes the names of unknown
+  fields, so the adapter writes its own text.
+- zod costs time at the start of every `mctl` command, so load the contracts only inside a command that needs them.
 - The OpenAPI file is in git, and a test fails when it is stale.
 An installed version has no `node_modules`, so the hub is bundled, as `mctl` is. If the proposal shows that this is
 more than an M, the update and the rollback become an item of their own.
@@ -986,7 +994,9 @@ scopes (ADR-0015). Do not give the CLI `approve`: an agent with a shell could th
 with `mctl`. That only makes it harder, because a process of the same user can read what the user can read.
 Decide where settings live: some are shared by all screens (alerts, agents), some belong to one screen
 (theme, brightness, font, motion).
-Decided with B-113: a device is on this machine or on another one, and the hub sets that with the credential.
+Decided with B-113: a device is on this machine or on another one, and the hub sets that with the credential. No scope
+includes another one, not even `admin`. Without `content`, a device gets no titles and no branches, so decide whether the
+CLI needs it.
 Done when: requests without a valid device credential, without the needed scope or from a foreign origin
 are rejected (with tests); a route without a declared scope fails at start and in a test.
 
@@ -998,7 +1008,18 @@ snapshot, then changes, resumed from a cursor. A topic declares its scope, as a 
 names the device. The transport sits behind an interface.
 Decided with B-113: an event carries the whole state of an entity, or says that it is gone. A device that may not see
 an entity any more gets the second. It also gets no event for what it may not see, so a gap in the sequence is
-normal for a client. A hub whose store is new must not accept a cursor of the old one.
+normal for a client.
+- **Every start of the hub begins a new history,** and a cursor names it. An id of the store is not enough: a restored
+  backup keeps it and uses numbers twice. The list of changes can then stay in memory.
+- When the hub is not sure about a cursor, it sends a snapshot: another run, too old, damaged, or the device may now see
+  other things. A snapshot is complete at its cursor, and nothing after it is missing.
+- A session whose sensitivity nobody set is `local-only`, and a device elsewhere gets nothing about such a session.
+- `title` and `branch` go only to a device with the scope `content`, and only if it is on this machine or the session is
+  `full`. Anyone else who may see the session gets `null` there. `project` goes with the status.
+- The topic `sessions` needs the scope `status`.
+- An action that is sent again, also while the first one runs, gets the first answer. The same key with another body is
+  refused. After a stop in the middle the answer is `OUTCOME_UNKNOWN`, and it never runs again by itself. A key belongs
+  to one device, is kept for at least 24 hours, and is not used up by a request that was refused before it ran.
 Done when: a client that lost the connection resumes from its cursor and misses nothing, or gets a new
 snapshot when the cursor is too old; the same action sent twice runs once and is in the audit once; the
 store survives a restart and a migration (all with tests, on Windows and Linux).
@@ -1030,7 +1051,9 @@ Playwright tests go into `apps/<app>/e2e/` as `*.spec.ts` (B-016). A `*.spec.ts`
 `test/test-projects.int.test.ts`.
 A tile that is too low for all its lines becomes the compact tile of the design, and its status and
 time are never cut or covered.
-When the hub has another version of the contract, the page loads itself again (B-113), but not in a loop.
+When the hub has another version of the contract, the page loads itself again (B-113), but not in a loop. The same
+goes for a message that is not valid. A client replaces everything with a snapshot, ignores `gone` for what it does not
+have, and keeps a cursor only after it has applied the message.
 Done when: the shell renders correctly at all three viewports, in a low window (844 × 300, where
 the spike cut the minutes) and in both themes, and reconnects to the hub on its own; a real browser loads
 `packages/contracts` in the built page.
@@ -1073,6 +1096,9 @@ on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they 
 credentials. This item starts `packages/agents`: port the reader from
 `tools/agents/agent-status/lib/claude-sessions.js` into it. The tool keeps its own copy until
 B-213 (ADR-0015).
+Two times to decide here (B-113). How long may the hub hold back a new `readAt`? Sent at once, 20 sessions are 10 full
+messages a second, all day; "read 2 s ago" may be a little too old, but never too fresh. And how long does the hub show
+an ended session? It is `changed` to `ended` first, and `gone` only when the hub stops showing it.
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
@@ -1633,7 +1659,8 @@ device cuts its open connection within seconds.
 `todo` · M · deps: B-703
 A new device can only see status. Reading content, approving, and controlling
 sessions are granted one by one. Sessions marked `local-only` never leave the
-hub, and `status-only` ones leave without titles or content. Approving and
+hub, and `status-only` ones leave without titles, branches or content, but with the name of the project
+(owner, 2026-12-28). Approving and
 controlling remotely need a fresh confirmation (passkey or biometrics). One
 switch turns all remote access off.
 Done when: tests cover every scope and sensitivity combination on the hub
