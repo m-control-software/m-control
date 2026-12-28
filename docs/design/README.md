@@ -10,7 +10,7 @@ The approved direction for the m-control dashboard (B-101), and the reasons for 
   needs no network. Tiles and settings work by touch, mouse and keyboard.
 - **Images:** [images/](images/), every screen, dark above light.
 - **Not product code.** The mockup is plain HTML, CSS and JavaScript with invented
-  data. B-103 chooses the stack.
+  data. B-103 chose [the stack](../adr/0017-angular-for-the-dashboard-with-a-drag-of-our-own.md).
 - **The living values are in `packages/tokens`** since B-102: colours, sizes, fonts,
   motion, and the words and icon of each status. The mockup stays the picture that was
   approved, so where the two differ, the package is right. [What B-102
@@ -134,6 +134,8 @@ tile stays lit, the lane still counts it, and its bar keeps filling and then sta
   lane sorts, oldest wait first.
 - The board changes between large and compact only when nobody has touched it for
   10 seconds. The spot of an ended session stays empty for a while.
+- A tile that is too low for all its lines, as on a phone held sideways, is a compact one with
+  any number of sessions. Its status and time are never cut or covered.
 - In the lane, a session is named by its project, and also by its title if the project has
   more than one. With more than three names, a project with several is counted: "gantry (2)".
 - More than 20 sessions is not designed. The last spot should then say how many are
@@ -199,6 +201,20 @@ both sides on light themes, and a dark one on dark themes, so it shows on every 
 | Esc | Back to the board |
 | N | Jump to the longest wait. Works on the board only. |
 | ? | List the keys |
+
+### Moving a tile
+
+Added on 2026-12-27 at the owner's request (B-103). The mockup does not have it.
+
+- **A long press lifts a tile** (350 ms in the spike), before the finger moves. The spot it would
+  go to is highlighted, and letting go drops it. A drop outside the board puts it back.
+- **A tap still opens the session.** A tap never moves a tile, and a drag never opens one.
+- **Mouse:** press and move. **Keyboard:** Space lifts and drops, arrows choose the spot, Esc puts
+  it back.
+- **The tile is inserted** ([ADR-0017](../adr/0017-angular-for-the-dashboard-with-a-drag-of-our-own.md#decision)).
+  Only the tiles from the new spot towards the old one, up to the first empty spot, make room.
+  The others stay.
+- **A tile may leave its project's group.** The group only decides where a new session appears.
 
 ## Settings
 
@@ -322,7 +338,7 @@ texts are not made to fit there.
 | B-105 | A settings page with sections, the logo and the version label. Tooltips for names that are cut. |
 | B-209 | A failure raises an alert. The limits come from settings. What "Got it" and "Remind me" silence, and for how long, is defined above. |
 | B-210 | Sound and quiet hours have a place in the settings. |
-| B-212 | "Attention first" is the lane's job. Tiles keep their spot. |
+| B-212 | "Attention first" is the lane's job. Tiles keep their spot until you [move them](#moving-a-tile). |
 
 ## Rejected directions
 

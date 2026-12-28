@@ -952,10 +952,23 @@ come from the owner's brand kit, which is not in the repo: ask for them before s
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
 development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
 folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
+Angular is decided (ADR-0017). The spike of B-103, commit `1f388e3` of #43, met more. Its
+changes to the checks are marked "SPIKE B-103" there:
+- `eslint src test` does not reach config files or `e2e/`, and two tests of the repo then fail:
+  `eslint-config` and `format-script`.
+- Component tests run with `ng test`, on the same Vitest. The root projects have to leave
+  them out, and `test-projects.int.test.ts` has to know.
+- Angular's packages name the old package manager in `pnpm-lock.yaml`, and `package-manager.int.test.ts` fails.
+- The root `tsconfig.json` checks tests without DOM types. The dashboard has to check its own.
+- `packages/contracts` has to reach the browser as ESM, while `core` is built as CommonJS.
+- CSS imported from another package in a `.ts` file breaks `package-inside`; an `@import` in CSS does not.
+- The build needs four `allowBuilds` entries set to `false` in `pnpm-workspace.yaml`.
 Playwright tests go into `apps/<app>/e2e/` as `*.spec.ts` (B-016). A `*.spec.ts` anywhere else fails
 `test/test-projects.int.test.ts`.
-Done when: the shell renders correctly at all three viewports and both
-themes, and reconnects to the hub on its own.
+A tile that is too low for all its lines becomes the compact tile of the design, and its status and
+time are never cut or covered.
+Done when: the shell renders correctly at all three viewports, in a low window (844 × 300, where
+the spike cut the minutes) and in both themes, and reconnects to the hub on its own.
 
 ### B-106 · Demo mode and golden fixtures
 `todo` · M · deps: B-104
@@ -1175,8 +1188,13 @@ taps.
 `todo` · M · deps: B-209
 Tiles grouped by project. They keep their spot and never sort themselves: "attention first"
 is the job of the lane (`docs/design/`). A tap opens the chat of a managed session and the
-details of an observed one. The design has no swipe and no long press, and no gesture ever
-approves anything. The approved design shows neither pinning nor a menu: ask the owner
+details of an observed one. A long press lifts a tile to move it to another spot (`docs/design/`,
+"Moving a tile"). The tile is inserted: only the tiles from the new spot towards the old one, up to
+the first empty spot, make room. A tile may leave its project's group, which only decides where a
+new session appears (ADR-0017). Start from `spot-drag.ts` and `drag.spec.ts` in `1f388e3` of #43. Two
+things are missing there: `place` and `shownAt` in `spots.ts` move every tile between the two spots,
+also past an empty one, and no test covers a mouse that leaves the window. There is no swipe, and no
+gesture ever approves anything. The approved design shows neither pinning nor a menu: ask the owner
 before adding one. Keyboard equivalents for everything.
 Done when: usable by touch alone on the Xeneon, and by keyboard alone on the
 desktop.
@@ -1346,7 +1364,10 @@ data.
 A tile grid; per-layout arrangement with drag and drop on touch; widget
 instances bound to one or more providers, with merged results; `markDone` and
 similar actions routed to the owning provider and hidden when it is
-read-only.
+read-only. A moved widget is inserted, as in B-212. The spike of B-103 (ADR-0017, commit
+`1f388e3` of #43) has a start for both: a widget named by data and loaded when it is shown
+(`widget-host.ts`), and a drag over equal spots. Widgets of different sizes, and a
+board that scrolls, were not tried: its tiles set `touch-action: none`.
 Done when: the arrangement survives restarts, per layout mode.
 
 ### B-404 · The `wire-provider` skill: describe it, an agent builds it
@@ -1568,7 +1589,8 @@ is waiting".
 ### B-707 · Tablet and phone layouts
 `todo` · M · deps: B-705, B-105
 An installable web app with the reserved mobile layout mode: status first, then
-approve and reply where the device is allowed to.
+approve and reply where the device is allowed to. With the phone sideways, a tile that is too low
+becomes the compact one, so that status and time are never cut or covered (B-105).
 Done when: "what needs me, and act on it" works one-handed on a phone.
 
 ### B-708 · Independent security review
