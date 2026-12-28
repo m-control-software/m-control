@@ -23,10 +23,11 @@ it are in `apps/mctl/src/commands/hub.ts`.
   of the body, stays in that file, so that a handler cannot forget it.
 - **Nothing that was sent goes back or into the log:** no value, no name of an unknown
   field, no path, no header. Messages are written by hand. Of an error, only
-  `describeFault()` goes into the log: messages quote data.
+  `describeFault()` goes into the log: its message, code, name and stack can all hold data.
 - **A route that is not public keeps the hub from starting,** until B-114 checks scopes.
-- **The lock comes first,** then the record with the process id, then the channel. Whoever
-  finds the channel can trust the record. On Linux the socket file is no lock.
+- **The order is: the name of the process, the lock, the record with the process id, the channel.**
+  Whoever finds the channel can trust the record. On Linux the socket file is no lock. For a
+  moment, a healthy hub has the lock and no channel; keep that moment short.
 - **Everything that a stop does fits into five seconds.** A new part, such as a store, closes
   after the server and before the log says `stopped`. The process ends last, with
   `process.exit`: that frees the names it holds.
