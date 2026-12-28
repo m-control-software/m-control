@@ -17,7 +17,10 @@ const SCRIPT = path.join(REPO_ROOT, 'scripts', 'boundaries.mjs');
 function boundaries(dir: string) {
   const r = spawnSync(process.execPath, [SCRIPT, `--root=${dir}`], {
     encoding: 'utf8',
+    // Vitest cannot stop it, so a run that hangs would never say so.
+    timeout: 25_000,
   });
+  if (r.error) throw new Error(`boundaries.mjs: ${r.error.message}`);
   // `✗ <rule>: <from> → <to>`, sorted, for toEqual.
   const found = [...r.stderr.matchAll(/^✗ (.+)$/gm)].map(([, v]) => v).sort();
   return { status: r.status, stdout: r.stdout, stderr: r.stderr, found };
