@@ -9,7 +9,10 @@
 //
 // It does not see: a path put together at run time, `createRequire(…)('x')`,
 // importScripts(), a script that is started as a process, and code that is not
-// TypeScript or JavaScript, such as the Python and PowerShell tools.
+// TypeScript or JavaScript, such as the Python and PowerShell tools. It sees
+// `process.getBuiltinModule('fs')`, but not when that is written in another way:
+// `process['getBuiltinModule']('fs')`, `const { getBuiltinModule } = process`, or
+// `(globalThis as any).process.getBuiltinModule('fs')`.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -98,6 +101,10 @@ async function findImports(root, code, workspaces, rules) {
       // Type-only imports count, in JSDoc too.
       tsPreCompilationDeps: true,
       detectJSDocImports: true,
+      // Off by default, and then these pass unseen: an import inside
+      // `declare module`, and `process.getBuiltinModule('fs')`.
+      detectImportsInAmbientModules: true,
+      detectProcessBuiltinModuleCalls: true,
       skipAnalysisNotInRules: true,
     },
     {

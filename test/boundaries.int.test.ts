@@ -625,6 +625,21 @@ describe('every form of an import', () => {
     'x.mjs import': "import '@m-control/core';",
     'x.mjs export from': "export { a } from '@m-control/core';",
     'x.jsx import': "import '@m-control/core'; export const x = <a />;",
+    // Without `detectImportsInAmbientModules`, the first six pass unseen.
+    'x.ts import in declare module':
+      "declare module 'm' { import { a } from '@m-control/core'; export const b: typeof a; }",
+    'x.ts export from in declare module':
+      "declare module 'm' { export { a } from '@m-control/core'; }",
+    'x.ts import = require in declare module':
+      "declare module 'm' { import c = require('@m-control/core'); export = c; }",
+    'x.ts import = require in declare namespace':
+      "declare namespace N { import c = require('@m-control/core'); }",
+    'x.ts import in declare module next to code':
+      "declare module 'm' { import '@m-control/core'; } export const a = 1;",
+    'x.d.ts import in declare module':
+      "declare module 'm' { import { a } from '@m-control/core'; export const b: typeof a; }",
+    'x.ts import() type in declare global':
+      "declare global { interface W { a: import('@m-control/core').A } } export {};",
   };
 
   it('is seen', () => {
@@ -638,6 +653,41 @@ describe('every form of an import', () => {
     );
     expect(missed).toEqual([]);
     expect(found).toHaveLength(files.length);
+  });
+});
+
+// It gives any code a Node built-in, without an import. Without
+// `detectProcessBuiltinModuleCalls`, all of these pass unseen.
+describe('process.getBuiltinModule()', () => {
+  const FORMS: Record<string, string> = {
+    'x.ts': "export const f = process.getBuiltinModule('fs');",
+    'x.ts with node:': "export const f = process.getBuiltinModule('node:fs');",
+    'x.ts with backticks': 'export const f = process.getBuiltinModule(`fs`);',
+    'x.ts with ?.': "export const f = process?.getBuiltinModule?.('fs');",
+    'x.ts on globalThis':
+      "export const f = globalThis.process.getBuiltinModule('fs');",
+    'x.js': "exports.f = process.getBuiltinModule('fs');",
+    'x.mjs': "export const f = process.getBuiltinModule('fs');",
+    'x.mjs on globalThis':
+      "export const f = globalThis.process.getBuiltinModule('fs');",
+  };
+
+  it('is seen as an import', () => {
+    const files = Object.keys(FORMS).map(
+      (name, i) => `packages/contracts/src/form${i}/${name.split(' ')[0]}`
+    );
+    Object.values(FORMS).forEach((code, i) => write({ [files[i]]: code }));
+    const { found } = boundaries(root);
+    const missed = Object.keys(FORMS).filter(
+      (_, i) => !found.includes(`contracts: ${files[i]} → fs`)
+    );
+    expect(missed).toEqual([]);
+    expect(found).toHaveLength(files.length);
+  });
+
+  it('is allowed where Node built-ins are', () => {
+    write({ 'packages/core/src/x.ts': FORMS['x.ts'] });
+    expect(boundaries(root).found).toEqual([]);
   });
 });
 

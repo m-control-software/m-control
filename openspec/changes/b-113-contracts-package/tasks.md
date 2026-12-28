@@ -4,9 +4,9 @@ A test comes first in each group, and is seen failing.
 
 ## 1. Boundaries
 
-- [ ] 1.1 Add the forms inside `declare module` and the calls of `getBuiltinModule` to `test/boundaries.int.test.ts`,
+- [x] 1.1 Add the forms inside `declare module` and the calls of `getBuiltinModule` to `test/boundaries.int.test.ts`,
   then turn on both options in `scripts/boundaries.mjs`. The new cases fail before and pass after
-- [ ] 1.2 Write down what stays unseen in the header of `scripts/boundaries.mjs` and in the table of
+- [x] 1.2 Write down what stays unseen in the header of `scripts/boundaries.mjs` and in the table of
   `docs/architecture/constraints.md`
 
 ## 2. The package
