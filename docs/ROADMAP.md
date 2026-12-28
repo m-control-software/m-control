@@ -123,7 +123,7 @@ This section keeps the detail.
 | Path | Role | Exists |
 |------|------|--------|
 | `packages/core` | Tool runtime: discovery, config, runner, events. Unchanged contracts. | yes |
-| `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | B-104 |
+| `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | yes, with the core of a session; `AttentionItem` comes with B-209, capabilities with B-401 |
 | `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | B-109 with the Claude observer; B-201 adds the session model |
 | `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | B-104 |
@@ -163,7 +163,8 @@ built-ins.
 
 ### Key models (sketch; the specs own the final shape)
 
-- **AgentSession**: `id`, `hubId`, `agent` (claude | copilot | grok-build |
+- **AgentSession** (its core is in the spec `hub-api` since B-113, with a few other names; the rest
+  comes with the items that need it): `id`, `hubId`, `agent` (claude | copilot | grok-build |
   codex | …), `surface` (cli | ide | cloud), `control` (managed | observed |
   cloud), `profile` (account or config dir), `cwd`, `repo`, `branch`,
   `worktree`, `title`, `status` (starting | working | awaiting-permission |
@@ -192,14 +193,16 @@ one adds a tablet, a phone and other computers (Phase 7). Retrofitting identity
 and permissions is expensive, so the first version builds these seams and
 nothing more:
 
-| Seam, built in B-104 | Why it matters later |
-|----------------------|----------------------|
-| Every request carries a **device identity**. The local dashboard is simply the first paired device. | No code path means "local, so trusted". |
-| Every route and event topic declares a **scope**: `status`, `content`, `approve`, `control`, `admin`, and `ingest` for agent hooks, which only report events and wait for the answer to their own request. A test fails when one is missing. | A phone can be given status without content or control. `control` is not a mild one: whoever controls an agent runs code as the user. |
-| Every session has a **sensitivity**: `local-only`, `status-only` or `full`, set by profile, enforced in the hub. | Client sessions can stay on the machine while private ones travel. |
-| The event stream has **sequence numbers and a resume cursor**: a snapshot, then changes. | Phones lose connections all the time. |
-| Every action has an **idempotency key and an audit record** naming the device. | A retried approval must not run twice. |
-| The transport sits **behind an interface**, and the dashboard never assumes `localhost`. | A remote transport is an addition, not a rewrite. |
+B-113 has the shape of each one. The hub keeps it from the item in the second column on.
+
+| Seam | Built in | Why it matters later |
+|------|----------|----------------------|
+| Every request carries a **device identity**. The local dashboard is simply the first paired device. | B-114 | No code path means "local, so trusted". |
+| Every route and event topic declares a **scope**: `status`, `content`, `approve`, `control`, `admin`, and `ingest` for agent hooks, which only report events and wait for the answer to their own request. A test fails when one is missing. | B-114 for routes, B-115 for topics | A phone can be given status without content or control. `control` is not a mild one: whoever controls an agent runs code as the user. |
+| Every session has a **sensitivity**: `local-only`, `status-only` or `full`, set by profile, enforced in the hub. | B-115 | Client sessions can stay on the machine while private ones travel. |
+| The event stream has **sequence numbers and a resume cursor**: a snapshot, then changes. The number is inside the cursor, which only the hub reads. | B-115 | Phones lose connections all the time. |
+| Every action has an **idempotency key and an audit record** naming the device. | B-115 | A retried approval must not run twice. |
+| The transport sits **behind an interface**, and the dashboard never assumes `localhost`. | B-115 | A remote transport is an addition, not a rewrite. |
 
 Phase 7 adds pairing by QR code confirmed on the hub, a non-exportable key per
 device, revocation, step-up confirmation for risky actions, and an
@@ -276,7 +279,7 @@ decided, and its row then starts with **Decided**, which `pnpm backlog` reads.
 | D-06 | Hub HTTP framework | Fastify or Hono, with zod-driven routes and generated OpenAPI. Decided in B-104 by the smaller amount of glue. | B-104 |
 | D-07 | Managed-session driver strategy | Native first for Codex (`app-server`) and Copilot (SDK), ACP for Grok Build; Claude through the Agent SDK once D-08 is settled. Changed on 2026-12-22: the projects that drive several agents use native drivers for Claude and Codex, and are split on Copilot. The agent's own CLI in a hub-owned terminal is the fallback that works for all of them. The spike still decides. | B-301 |
 | D-08 | Claude managed-session auth | Open. The [Agent SDK docs](https://code.claude.com/docs/en/agent-sdk/overview) do not allow third-party developers to offer claude.ai login or its rate limits in their products without prior approval, and point to API keys. They do not address a personal tool used only by its author, so check with Anthropic or use an API key. The ACP adapter uses the same SDK; the installed CLI in a terminal does not. At work the client's policy applies too. | B-303 |
-| D-09 | Hub storage | `node:sqlite` (no native build) behind repository interfaces | B-104 |
+| D-09 | Hub storage | `node:sqlite` (no native build) behind repository interfaces | B-115 |
 | D-10 | Provider execution model | Tool Protocol v1, one op per run (stateless, polyglot, reuses the runner and conformance tests). Long-running JSON-RPC providers only if a real case needs them. | B-401 |
 | D-11 | Notification channels | PWA Notification API for normal toasts; a native persistent toast (Windows "reminder" type, looping sound) plus a Xeneon takeover for critical items. No approve button in a toast. Spike. | B-210 |
 | D-12 | Installation | **Decided 2026-12-25:** one folder per version under `~/.m-control/app/`, named after the release and the commit. `current.json` names the current one, launchers with a fixed path run it, and `mctl rollback` goes back. A development hub keeps its state in `~/.m-control/state-dev` and has its own port ([ADR-0016](adr/0016-versioned-install-separate-from-the-checkout.md)). | B-104 |
@@ -303,7 +306,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Responsive; Xeneon strip shows status first; 16:9 and 21:9 too | B-101, B-105, B-107 |
 | Touch, drag and drop | B-103, B-212, B-403 |
 | Aesthetic, one visual convention from the start, light and dark | B-101, B-102 |
-| Mobile and other devices later, trusted devices, security first | Phase 7, D-14, D-15; seams in B-104 |
+| Mobile and other devices later, trusted devices, security first | Phase 7, D-14, D-15; seams in B-113 to B-115 |
 | Extras accepted 2026-12-21: Stream Deck, Actions Ring, dictation, phone push, limits, digest, palette | B-601 to B-606, B-701 |
 | Skills and commands catalog, clickable | B-310 |
 | Todo and reminders that cannot be missed | B-405, B-210 |

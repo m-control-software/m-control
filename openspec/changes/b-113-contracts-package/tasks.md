@@ -47,12 +47,12 @@ Each with valid and invalid samples in `packages/contracts/test/`, and a test th
 
 ## 6. Documents
 
-- [ ] 6.1 ROADMAP §3, §5 and §6, and `docs/design/README.md`: name the right part where they say B-104. In §3, the
+- [x] 6.1 ROADMAP §3, §5 and §6, and `docs/design/README.md`: name the right part where they say B-104. In §3, the
   layout says that the package exists, and the sketch of the session points to the spec
-- [ ] 6.2 `AGENTS.md`: the package, the spec and `pnpm contracts`. `CONTRIBUTING.md`: what the unit tests check, and
+- [x] 6.2 `AGENTS.md`: the package, the spec and `pnpm contracts`. `CONTRIBUTING.md`: what the unit tests check, and
   what to do when the file is stale. `REVIEW.md`: a changed shape without a raised version
-- [ ] 6.3 Add the author of a client of the hub to the rule in `openspec/config.yaml`
-- [ ] 6.4 Add the package to `CHANGELOG.md`
+- [x] 6.3 Add the author of a client of the hub to the rule in `openspec/config.yaml`
+- [x] 6.4 Add the package to `CHANGELOG.md`
 
 ## 7. Finish
 

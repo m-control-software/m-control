@@ -277,7 +277,7 @@ should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
 - **The settings page and the red alert** were added after the approval, at the owner's
   request.
 - **Where settings are stored.** The design needs two places: one shared by all screens,
-  one per screen. B-104 or B-105 decides.
+  one per screen. B-114 decides.
 
 ## What B-102 changed
 

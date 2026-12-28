@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`packages/contracts`**: what the hub and its clients will send each other, as zod schemas, types
+  and a JSON Schema file: a session, the messages of the event stream, devices and scopes, actions,
+  errors and one version number. `pnpm contracts` writes the file. Nothing uses the package yet, and
+  there is no hub yet. The spec is `openspec/specs/hub-api/spec.md`.
+
 - **`packages/tokens`**: the approved dashboard design as data, and the CSS made from it.
   Nothing uses it yet. `pnpm verify` has two new steps for it, `raw-values` and `look`. The
   second one needs Google Chrome, and is skipped where there is none.

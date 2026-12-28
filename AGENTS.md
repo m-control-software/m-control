@@ -55,6 +55,7 @@ pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixe
 pnpm boundaries             # who may import whom
 pnpm raw-values             # components take their colours and sizes from packages/tokens
 pnpm look                   # every screen in every font, in the installed Chrome
+pnpm contracts              # after a change in packages/contracts: writes its JSON Schema
 pnpm specs                  # every spec and open change in openspec/ is valid
 pnpm openspec <command>     # where a skill says `openspec`, run this
 pnpm test                   # Vitest: test:unit and test:integration run one half
@@ -101,7 +102,8 @@ the user asks. Never edit files in `~/.m-control/app`.
 
 What `mctl` and a tool can rely on is in `openspec/specs/`, checked against the
 code: `tool-manifest`, `tool-protocol`, `config`, `tool-discovery`, `cli` and
-`installation`. The types are in `packages/core/src/types.ts`. Broken most often:
+`installation`. The types are in `packages/core/src/types.ts`. What the hub and its
+clients send each other is `hub-api`, and its shapes are in `packages/contracts`. Broken most often:
 
 - A tool reads all of stdin first. Its stdout carries `ToolEvent` lines and
   nothing else: text for people goes into `log` events or to stderr.

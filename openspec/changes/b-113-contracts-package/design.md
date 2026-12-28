@@ -213,9 +213,11 @@ extra field is invalid, although the parser takes it. The input side (`io: 'inpu
 session may have extra fields, an action may not. This was tried with Ajv on 13 samples, with no difference.
 
 **No default, transform, catch or refinement in a schema.** JSON Schema loses a refinement without a word, and types on
-the two sides would differ. A test looks for them in every exported schema.
+the two sides would differ. The generator knows what JSON Schema can say and refuses everything else, however deep it is
+in a schema. So a kind that nobody thought of is refused too, such as a maximum length: zod counts it in UTF-16 units,
+and JSON Schema in characters.
 
-**The generator is `scripts/contracts-schema.mjs`.** It takes every schema that the package exports, under the name of
+**The generator is `scripts/contracts-schema.mjs`,** and `scripts/contracts.mjs` is the command around it. It takes every schema that the package exports, under the name of
 the export, so none can be forgotten. Run by `pnpm contracts`, it reads the build of the package, as `tokens-css.mjs`
 does. The unit test imports its function, and there the alias leads to the sources. So the check needs no build, no
 process and no new step.
@@ -275,8 +277,9 @@ passes with both on, in about a second as before.
 | `import('…')` as a type inside `declare` | reported | reported |
 | `process['getBuiltinModule']('fs')`, `const { getBuiltinModule } = process`, `(process as any).…`, a name in a variable | unseen | **still unseen** |
 
-In `packages/contracts` and `packages/tokens` the last row does not compile, because `process` does not exist there.
-Elsewhere it stays a matter of review, and the header of `boundaries.mjs` and the constraints say so.
+In `packages/contracts` and `packages/tokens` the last row does not compile, because `process` does not exist there. One
+form gets past both checks: `(globalThis as any).process`. ESLint warns about the `any`, and a warning fails nothing. So
+that form, and the last row everywhere else, stay a matter of review, and the header of `boundaries.mjs` and the constraints say so.
 
 ## Risks / Trade-offs
 
