@@ -221,6 +221,8 @@ export function newBox(
   };
   /** Every folder that a hub of this test can have. */
   const states = new Set([state]);
+  /** Hubs that a test has seen. It can delete what else would name them. */
+  const known = new Set<number>();
 
   const inState = (...parts: string[]) => path.join(state, ...parts);
   const logLines = (from = state): Record<string, unknown>[] => {
@@ -264,12 +266,14 @@ export function newBox(
         `The hub did not start (${result.status}, ${now?.phase}):\n${result.stdout}${result.stderr}`
       );
     }
+    known.add(now.pid);
     return now;
   }
 
   whenDone(async () => {
     for (const folder of states) {
       const pids = [
+        ...known,
         readHubRecord(folder)?.pid,
         ...logLines(folder).map((line) => line.pid as number | undefined),
       ];

@@ -2,7 +2,12 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
 import { describe, expect, it, type TestContext } from 'vitest';
-import { askHub, hubRecordFile, openHubChannel } from '@m-control/core';
+import {
+  askHub,
+  hubRecordFile,
+  isHubLockHeld,
+  openHubChannel,
+} from '@m-control/core';
 import {
   Box,
   WINDOWS,
@@ -157,6 +162,113 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
     });
   });
 
+  describe('a hub that nobody can reach', { timeout: LIMIT }, () => {
+    /** What status and start say, and that the hub is still there after it. */
+    async function isNamed(box: Box): Promise<void> {
+      for (const command of ['status', 'start']) {
+        const { status, stdout, stderr, ms } = await box.mctl(['hub', command]);
+        expect({ status, stdout }, command).toEqual({ status: 1, stdout: '' });
+        expect(stderr, command).toContain('cannot be reached');
+        expect(stderr, command).toContain('mctl hub stop');
+        expect(ms, command).toBeLessThan(10_000);
+      }
+    }
+
+    // Windows has no file for the channel, and keeps a folder that a process works in.
+    it.skipIf(WINDOWS).for([
+      ['the file of its channel', 'hub.sock'],
+      ['its record too', 'hub.sock hub.json'],
+      ['its whole folder', ''],
+    ])(
+      'because %s was deleted, is named and can be ended',
+      async ([, files], { onTestFinished }) => {
+        const box = newBox(onTestFinished);
+        const { pid } = await box.started();
+        for (const file of files.split(' ')) {
+          fs.rmSync(box.inState(file), { recursive: true });
+        }
+        await isNamed(box);
+        expect(isAlive(pid)).toBe(true);
+
+        const { status, stderr } = await box.mctl(['hub', 'stop']);
+        expect(stderr).toContain(`process ${pid} was ended by force`);
+        expect(status).toBe(0);
+        expect(isAlive(pid)).toBe(false);
+        expect((await box.mctl(['hub', 'status'])).stdout).toContain(
+          'No hub runs'
+        );
+        await box.started();
+      }
+    );
+
+    /** Starts a hub that takes the lock and then stands still. */
+    async function frozen(
+      box: Box,
+      fault: string,
+      onTestFinished: TestContext['onTestFinished']
+    ): Promise<number> {
+      fs.mkdirSync(box.state, { recursive: true });
+      const child = spawn(
+        process.execPath,
+        [`${box.rootOf('one')}/apps/hub/dist/bundle/index.js`],
+        { env: { ...box.env, TRIAL_FAULT: fault }, stdio: 'ignore' }
+      );
+      onTestFinished(() => void child.kill('SIGKILL'));
+      await until('it has the lock', () => isHubLockHeld(box.state));
+      return child.pid as number;
+    }
+
+    it('because it froze before its record, is named and ended only when it is known', async ({
+      onTestFinished,
+    }) => {
+      const box = newBox(onTestFinished);
+      const pid = await frozen(box, 'frozen-early', onTestFinished);
+      await isNamed(box);
+      const { status, stderr } = await box.mctl(['hub', 'stop']);
+      // Linux says who has the lock. On Windows nothing says which process it is.
+      if (WINDOWS) {
+        expect(status).toBe(1);
+        expect(stderr).toContain('Nothing was ended');
+        expect(isAlive(pid)).toBe(true);
+      } else {
+        expect(stderr).toContain(`process ${pid} was ended by force`);
+        expect(status).toBe(0);
+        expect(isAlive(pid)).toBe(false);
+      }
+    });
+
+    it('because it froze right after its record, is ended by force', async ({
+      onTestFinished,
+    }) => {
+      const box = newBox(onTestFinished);
+      const pid = await frozen(box, 'frozen', onTestFinished);
+      const { status, stderr } = await box.mctl(['hub', 'stop']);
+      expect(stderr).toContain(`process ${pid} was ended by force`);
+      expect(status).toBe(0);
+      expect(isAlive(pid)).toBe(false);
+    });
+
+    it('is never what a healthy one looks like that starts or ends', async ({
+      onTestFinished,
+    }) => {
+      const box = newBox(onTestFinished);
+      fs.mkdirSync(box.state, { recursive: true });
+      const seen = new Set<string>();
+      let done = false;
+      const watch = (async () => {
+        while (!done) seen.add((await askHub(box.state, 'status')).outcome);
+      })();
+      for (let i = 0; i < 6; i++) {
+        await box.started();
+        const { status, stderr } = await box.mctl(['hub', 'stop']);
+        expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+      }
+      done = true;
+      await watch;
+      expect([...seen].sort()).toEqual(['answered', 'nobody']);
+    });
+  });
+
   describe('a process that is not the hub', { timeout: LIMIT }, () => {
     /** A program of somebody else, which must live on. */
     function stranger(onTestFinished: TestContext['onTestFinished']): {
@@ -207,10 +319,13 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       const { pid, lives } = stranger(onTestFinished);
       record(box, pid);
       const { status, stderr } = await box.mctl(['hub', 'stop']);
-      expect(status).toBe(1);
-      expect(stderr).toContain('Nothing was ended');
       expect(lives()).toBe(true);
-      expect(isAlive(hub.pid)).toBe(true);
+      // Only Linux can tell who the hub is then.
+      expect(status).toBe(WINDOWS ? 1 : 0);
+      expect(stderr).toContain(
+        WINDOWS ? 'Nothing was ended' : `process ${hub.pid} was ended by force`
+      );
+      expect(isAlive(hub.pid)).toBe(WINDOWS);
     });
 
     it('is left alone when something else has the channel', async ({

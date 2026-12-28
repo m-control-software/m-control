@@ -117,7 +117,8 @@ export interface Channel {
 /**
  * Makes this process the one hub of a state folder, or resolves to null when another one is.
  *
- * The lock comes first and decides alone. On Linux it cannot be the file of the channel: a
+ * The name of the process comes first: whoever has the lock can then be told for sure. The
+ * lock decides alone. On Linux it cannot be the file of the channel: a
  * killed hub leaves that, and when several start at once, one removes the new file of
  * another. Then the record, so that it is right for whoever finds the channel.
  */
@@ -126,11 +127,11 @@ export async function becomeTheHub(
   record: HubRecord,
   commands: Commands
 ): Promise<Channel | null> {
+  await hold(hubProcessName(stateDir, record.pid));
   if (!(await hold(hubLockName(stateDir)))) return null;
   fs.writeFileSync(hubRecordFile(stateDir), JSON.stringify(record), {
     mode: 0o600,
   });
-  await hold(hubProcessName(stateDir, record.pid));
 
   const { address } = openHubChannel(stateDir);
   const isFile = process.platform !== 'win32';

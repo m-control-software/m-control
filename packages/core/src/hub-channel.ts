@@ -46,15 +46,27 @@ export const hubLogFile = (stateDir: string) =>
 export const hubStderrFile = (stateDir: string) =>
   path.join(stateDir, 'logs', 'hub.stderr.log');
 
+/** The one real path of a folder, also when it is gone or was never there. */
+function realPath(folder: string): string {
+  let there = path.resolve(folder);
+  let rest = '';
+  while (!fs.existsSync(there) && path.dirname(there) !== there) {
+    rest = path.join(path.basename(there), rest);
+    there = path.dirname(there);
+  }
+  return path.join(fs.realpathSync.native(there), rest);
+}
+
 /**
- * A name that the system frees with the process that listens on it. The folder has to
- * exist: a home can be spelled in several ways, and only its real path is one name.
- * Undefined where there is no such thing (macOS).
+ * A name that the system frees with the process that listens on it. A home can be spelled in
+ * several ways, and only its real path is one name. Undefined where there is no such thing
+ * (macOS).
  */
 function systemName(stateDir: string, what: string): string | undefined {
   const windows = process.platform === 'win32';
   if (!windows && process.platform !== 'linux') return undefined;
-  const real = fs.realpathSync.native(stateDir);
+  // Without a slash at the end, which path.join() can leave.
+  const real = path.resolve(realPath(stateDir));
   const hash = createHash('sha256')
     .update(windows ? real.toLowerCase() : real)
     .digest('hex')
@@ -158,13 +170,29 @@ export type HubAnswer =
   | { outcome: 'nobody' }
   /** Somebody has the channel and does not answer. */
   | { outcome: 'silent'; reason: string }
+  /** A hub has the lock, but nobody can reach it: it has no channel, or not any more. */
+  | { outcome: 'unreachable' }
   | { outcome: 'answered'; status: HubStatus };
+
+/**
+ * True unless it is certain that nobody has the lock. For a moment, a healthy hub has the
+ * lock and no channel: when it starts, and when it ends.
+ */
+export async function isHubLockHeld(
+  stateDir: string,
+  limitMs = 1000
+): Promise<boolean> {
+  const name = hubLockName(stateDir);
+  if (name === undefined) return false;
+  return (await connectOnce(name, '', limitMs, true)).end !== 'nobody';
+}
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Sends a command to the hub of a state folder, and says after `limitMs` at the latest what
- * came back. With `untilClosed` it waits for the end of the connection too, which is the end
+ * came back. "Nobody" is certain: then nobody has the lock either. While somebody has it, this
+ * waits for the channel until the limit. With `untilClosed` it waits for the end of the connection too, which is the end
  * of the process: a hub that stops never closes it itself.
  */
 export async function askHub(
@@ -172,26 +200,45 @@ export async function askHub(
   command: HubCommand,
   { limitMs = 3000, untilClosed = false } = {}
 ): Promise<HubAnswer> {
-  if (!fs.existsSync(stateDir)) return { outcome: 'nobody' };
+  const request = `${JSON.stringify({ command })}\n`;
+  const end = Date.now() + limitMs;
+  const left = () => Math.max(1, end - Date.now());
+  for (;;) {
+    const attempt = await connectToChannel(
+      stateDir,
+      request,
+      left(),
+      untilClosed
+    );
+    if (attempt.end === 'silent')
+      return { outcome: 'silent', reason: attempt.reason };
+    if (attempt.end === 'line') return readAnswer(attempt.line);
+    if (
+      attempt.end === 'nobody' &&
+      !(await isHubLockHeld(stateDir, Math.max(250, left())))
+    )
+      return { outcome: 'nobody' };
+    // It starts, or it ended between our two steps. The next look says which.
+    if (Date.now() >= end) {
+      return attempt.end === 'nobody'
+        ? { outcome: 'unreachable' }
+        : { outcome: 'silent', reason: 'the connection was closed' };
+    }
+    await pause(20);
+  }
+}
+
+/** One connection to the channel. A folder that is not there has none. */
+async function connectToChannel(
+  stateDir: string,
+  request: string,
+  limitMs: number,
+  untilClosed: boolean
+): Promise<Attempt> {
+  if (!fs.existsSync(stateDir)) return { end: 'nobody', connected: false };
   const channel = openHubChannel(stateDir);
   try {
-    const end = Date.now() + limitMs;
-    for (;;) {
-      const attempt = await connectOnce(
-        channel.address,
-        `${JSON.stringify({ command })}\n`,
-        Math.max(1, end - Date.now()),
-        untilClosed
-      );
-      if (attempt.end === 'nobody') return { outcome: 'nobody' };
-      if (attempt.end === 'silent')
-        return { outcome: 'silent', reason: attempt.reason };
-      if (attempt.end === 'line') return readAnswer(attempt.line);
-      // It ended between our two steps. The next look says whether somebody is there.
-      if (Date.now() >= end)
-        return { outcome: 'silent', reason: 'the connection was closed' };
-      await pause(20);
-    }
+    return await connectOnce(channel.address, request, limitMs, untilClosed);
   } finally {
     channel.close();
   }
@@ -233,10 +280,55 @@ export async function isHubProcess(
   pid: number,
   limitMs = 1000
 ): Promise<boolean> {
-  if (!fs.existsSync(stateDir)) return false;
   const name = hubProcessName(stateDir, pid);
   if (name === undefined) return false;
   const attempt = await connectOnce(name, '', limitMs, true);
   // Not "anything but nobody": a slow machine must not look like a proof.
   return attempt.connected;
+}
+
+/**
+ * The id of the process that has the lock of a state folder, as Linux knows it. For a hub that
+ * says nothing and left no record, or an old one. Undefined on other systems, and when the
+ * process belongs to somebody else.
+ */
+export function findHubProcess(stateDir: string): number | undefined {
+  const name = hubLockName(stateDir);
+  if (process.platform !== 'linux' || name === undefined) return undefined;
+  // Num RefCount Protocol Flags Type St Inode Path. An abstract name begins with @ there.
+  // 00010000: it listens. The connections to it have the same name.
+  const line = fs
+    .readFileSync('/proc/net/unix', 'utf-8')
+    .split('\n')
+    .map((text) => text.trim().split(/\s+/))
+    .find(
+      ([, , , flags, , , , at]) =>
+        at === `@${name.slice(1)}` && flags === '00010000'
+    );
+  if (line === undefined) return undefined;
+  const socket = `socket:[${line[6]}]`;
+  const holds = (pid: string) => {
+    try {
+      const folder = `/proc/${pid}/fd`;
+      return fs
+        .readdirSync(folder)
+        .some((fd) => linkOf(path.join(folder, fd)) === socket);
+    } catch {
+      // It has ended, or it belongs to another user.
+      return false;
+    }
+  };
+  const pid = fs
+    .readdirSync('/proc')
+    .find((id) => /^\d+$/.test(id) && holds(id));
+  return pid === undefined ? undefined : Number(pid);
+}
+
+function linkOf(file: string): string | undefined {
+  try {
+    return fs.readlinkSync(file);
+  } catch {
+    // Closed meanwhile.
+    return undefined;
+  }
 }

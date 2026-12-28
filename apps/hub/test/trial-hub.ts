@@ -6,6 +6,7 @@
 
 import { describeInstallation, findRoot } from '@m-control/core';
 import { hubPort, hubStateDir } from '@m-control/core';
+import fs from 'fs';
 import * as http from 'http';
 import { z } from 'zod';
 import { runHub } from '../src/hub';
@@ -50,6 +51,14 @@ async function main(): Promise<void> {
   if (fault === 'never') {
     setInterval(() => undefined, 1000);
     return;
+  }
+  // It has the lock, and nobody can reach it: before its record is written, or right after.
+  if (fault === 'frozen-early' || fault === 'frozen') {
+    const write = fs.writeFileSync;
+    fs.writeFileSync = (file, ...rest) => {
+      if (fault === 'frozen') write(file, ...rest);
+      hang();
+    };
   }
   if (fault === 'stuck') {
     // A part of the hub that never finishes closing.

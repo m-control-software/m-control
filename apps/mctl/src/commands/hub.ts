@@ -4,6 +4,7 @@ import {
   Installation,
   askHub,
   describeInstallation,
+  findHubProcess,
   hubLogFile,
   hubStateDir,
   hubStderrFile,
@@ -120,6 +121,10 @@ const silentHub = (reason: string) =>
   `A hub runs, but it does not answer (${reason}).\n` +
   `'mctl hub stop' ends it. If it was started as administrator, do that as administrator too.`;
 
+const unreachableHub = (stateDir: string) =>
+  `A hub runs, but it cannot be reached: its files in ${stateDir} are gone, or it stands still.\n` +
+  `'mctl hub stop' ends it. After that, 'mctl hub start' starts a new one.`;
+
 async function start(copy: Copy): Promise<number> {
   if (!fs.existsSync(copy.hubFile)) {
     return fail(
@@ -145,6 +150,9 @@ async function start(copy: Copy): Promise<number> {
     // One that this command has started may take its time.
     if (answer.outcome === 'silent' && !attempt?.isRunning()) {
       return fail(silentHub(answer.reason));
+    }
+    if (answer.outcome === 'unreachable' && !attempt?.isRunning()) {
+      return fail(unreachableHub(copy.stateDir));
     }
     if (answer.outcome === 'answered' && answer.status.phase === 'running') {
       const hub = answer.status;
@@ -300,16 +308,30 @@ async function stop({ stateDir }: Copy): Promise<number> {
   return endByForce(stateDir, pid);
 }
 
+/**
+ * The process of the hub that has the lock now, when it is certain. The id that it gave or wrote
+ * down has to prove itself; it can be an old one, or gone with its file. Linux also knows by
+ * itself who has the lock.
+ */
+async function provenProcess(
+  stateDir: string,
+  pid: number | undefined
+): Promise<number | undefined> {
+  if (pid !== undefined && (await isHubProcess(stateDir, pid))) return pid;
+  return findHubProcess(stateDir);
+}
+
 /** For a hub that does not end by itself. It ends nothing of which it is not sure. */
 async function endByForce(
   stateDir: string,
-  pid: number | undefined
+  written: number | undefined
 ): Promise<number> {
   const seconds = STOP_MS / 1000;
-  if (pid === undefined || !(await isHubProcess(stateDir, pid))) {
+  const pid = await provenProcess(stateDir, written);
+  if (pid === undefined) {
     return fail(
       `The hub has not stopped within ${seconds} seconds, and it is not certain which process it is` +
-        `${pid === undefined ? '' : ` (process ${pid} is another one)`}.\n` +
+        `${written === undefined ? '' : ` (process ${written} is another one)`}.\n` +
         'Nothing was ended. Look for a node process with apps/hub in its command line, and end it yourself.'
     );
   }
@@ -362,6 +384,7 @@ async function status(copy: Copy): Promise<number> {
     return notRunning(stateDir, readHubRecord(stateDir));
   }
   if (answer.outcome === 'silent') return fail(silentHub(answer.reason));
+  if (answer.outcome === 'unreachable') return fail(unreachableHub(stateDir));
 
   const hub = answer.status;
   const phases = {
