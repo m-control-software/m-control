@@ -6,8 +6,10 @@ import * as path from 'path';
 import ts from 'typescript';
 import { afterAll, beforeAll, onTestFinished, type TestContext } from 'vitest';
 import {
+  HubAnswer,
   HubStatus,
   askHub,
+  hubStderrFile,
   isHubProcess,
   readHubRecord,
 } from '@m-control/core';
@@ -260,14 +262,36 @@ export function newBox(
 
   async function started(extra: NodeJS.ProcessEnv = {}): Promise<HubStatus> {
     const result = await mctl(['hub', 'start'], { extra });
-    const now = await status();
-    if (result.status !== 0 || now?.phase !== 'running') {
+    const answer = await askHub(state, 'status');
+    if (
+      result.status !== 0 ||
+      answer.outcome !== 'answered' ||
+      answer.status.phase !== 'running'
+    ) {
       throw new Error(
-        `The hub did not start (${result.status}, ${now?.phase}):\n${result.stdout}${result.stderr}`
+        `'hub start' ended with ${result.status}, and the hub does not run.\n` +
+          `${result.stdout}${result.stderr}\n${await whatIsKnown(answer)}`
       );
     }
-    known.add(now.pid);
-    return now;
+    known.add(answer.status.pid);
+    return answer.status;
+  }
+
+  /** For the message of a test that has lost its hub. */
+  async function whatIsKnown(answer: HubAnswer): Promise<string> {
+    const record = readHubRecord(state);
+    const lives = record && (await isHubAlive(state, record.pid));
+    const stderrFile = hubStderrFile(state);
+    return [
+      `Asked at once: ${JSON.stringify(answer)}`,
+      `Asked again:   ${JSON.stringify(await askHub(state, 'status'))}`,
+      `Record:        ${JSON.stringify(record)}, its process ${lives ? 'lives' : 'has ended'}`,
+      `Now:           ${new Date().toISOString()}`,
+      `Log:           ${logLines()
+        .map((line) => `\n  ${JSON.stringify(line)}`)
+        .join('')}`,
+      `Its stderr:    ${fs.existsSync(stderrFile) ? fs.readFileSync(stderrFile, 'utf-8') : 'none'}`,
+    ].join('\n');
   }
 
   whenDone(async () => {
