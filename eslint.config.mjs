@@ -51,6 +51,11 @@ export default defineConfig([
       '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
+  // Parts of these run in a browser.
+  {
+    files: ['scripts/look.mjs', 'scripts/look/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
   // CommonJS: ESLint would take .js for a module.
   { files: ['**/*.js'], languageOptions: { sourceType: 'commonjs' } },
 ]);

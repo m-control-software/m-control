@@ -77,6 +77,7 @@ describe('Vitest projects', () => {
       );
       expect(aliases, project.name).toMatchObject({
         '@m-control/core': 'packages/core/src/index.ts',
+        '@m-control/tokens': 'packages/tokens/src/index.ts',
         '@m-control/test-support': 'test-support/index.ts',
       });
     }

@@ -70,11 +70,12 @@ function layout() {
   const npm = (names: string[]) =>
     Object.fromEntries(names.map((n) => [n, '1.0.0']));
   // Everything is declared everywhere, so that only the rule under test fires.
-  const all = ['contracts', 'core', 'agents', 'hub'];
+  const all = ['contracts', 'core', 'agents', 'tokens', 'hub'];
   const packages = [
     'packages/contracts',
     'packages/core',
     'packages/agents',
+    'packages/tokens',
     'apps/hub',
     'apps/dashboard',
     'apps/mctl',
@@ -131,6 +132,7 @@ afterEach(() => {
 const CORE = 'packages/core/src/index.ts';
 const CONTRACTS = 'packages/contracts/src/index.ts';
 const AGENTS = 'packages/agents/src/index.ts';
+const TOKENS = 'packages/tokens/src/index.ts';
 const HUB = 'apps/hub/src/index.ts';
 const npmFile = (name: string) =>
   `node_modules/.pnpm/${name}@1.0.0/node_modules/${name}/index.mjs`;
@@ -179,6 +181,17 @@ const TABLE: Array<{
     forbidden: { 'some-sdk': npmFile('some-sdk'), '@m-control/hub': HUB },
   },
   {
+    rule: 'tokens',
+    file: 'packages/tokens/src/x.ts',
+    allowed: ['./index'],
+    forbidden: {
+      'node:fs': 'fs',
+      zod: npmFile('zod'),
+      '@m-control/contracts': CONTRACTS,
+      '@m-control/core': CORE,
+    },
+  },
+  {
     rule: 'hub-domain',
     file: 'apps/hub/src/domain/x.ts',
     allowed: ['@m-control/contracts', './y'],
@@ -222,12 +235,20 @@ const TABLE: Array<{
       '../domain/y',
       './y',
     ],
-    forbidden: { '../../../mctl/src/inside': 'apps/mctl/src/inside.ts' },
+    forbidden: {
+      '@m-control/tokens': TOKENS,
+      '../../../mctl/src/inside': 'apps/mctl/src/inside.ts',
+    },
   },
   {
     rule: 'dashboard',
     file: 'apps/dashboard/src/x.tsx',
-    allowed: ['@m-control/contracts', 'some-sdk', './index'],
+    allowed: [
+      '@m-control/contracts',
+      '@m-control/tokens',
+      'some-sdk',
+      './index',
+    ],
     forbidden: {
       'node:fs': 'fs',
       '@m-control/core': CORE,
@@ -245,7 +266,11 @@ const TABLE: Array<{
       'node:fs',
       './index',
     ],
-    forbidden: { '@m-control/hub': HUB, 'some-sdk': npmFile('some-sdk') },
+    forbidden: {
+      '@m-control/hub': HUB,
+      '@m-control/tokens': TOKENS,
+      'some-sdk': npmFile('some-sdk'),
+    },
   },
   {
     rule: 'tools',
@@ -348,6 +373,7 @@ describe('the table "Dependency rules"', () => {
           '@m-control/contracts': 'workspace:*',
           '@m-control/core': 'workspace:*',
           '@m-control/agents': 'workspace:*',
+          '@m-control/tokens': 'workspace:*',
           '@m-control/hub': 'workspace:*',
         },
       }),
@@ -355,6 +381,7 @@ describe('the table "Dependency rules"', () => {
         'some-sdk',
         'node:fs',
         '@m-control/contracts',
+        '@m-control/tokens',
       ]),
       'apps/deck-plugin/src/bad.ts': importAll('x.ts', [
         '@m-control/hub',
@@ -362,7 +389,7 @@ describe('the table "Dependency rules"', () => {
         '@m-control/core',
       ]),
     });
-    for (const n of ['contracts', 'core', 'agents']) {
+    for (const n of ['contracts', 'core', 'agents', 'tokens']) {
       link('apps/deck-plugin', `@m-control/${n}`, `packages/${n}`);
     }
     link('apps/deck-plugin', '@m-control/hub', 'apps/hub');
@@ -405,6 +432,7 @@ describe('tests', () => {
     'packages/contracts/test/x.test.ts',
     'packages/core/test/x.test.ts',
     'packages/agents/test/x.test.ts',
+    'packages/tokens/test/x.test.ts',
     'apps/hub/test/x.test.ts',
     'apps/dashboard/test/x.test.ts',
     'apps/mctl/test/x.test.ts',

@@ -90,18 +90,20 @@ The steps, in order:
 | `typecheck` | The workspaces, and every test file through the root `tsconfig.json` |
 | `lint` | ESLint and Prettier on all TS/JS, tools and scripts included |
 | `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |
+| `raw-values` | No component writes down a colour, a text size, a weight, a font, a space, a radius, a line width or a duration: they come from `packages/tokens`. It reads CSS, HTML, Angular templates and TSX, in every app but the hub and `mctl` |
 | `specs` | `openspec validate --all --strict`. No spec at all fails too |
 | `lint-python` | ruff (`ruff.toml`) |
 | `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |
 | `test-unit` | Vitest, the `*.test.ts` files: no processes and no ports |
 | `test-integration` | Vitest, the `*.int.test.ts` files: tools, scripts and `git` as real processes. Which test goes where: [CODING-GUIDELINES](docs/ai/CODING-GUIDELINES.md#tests) |
+| `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
 | `build` | The bundle of `mctl` |
 | `smoke` | The bundle end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python` |
 | `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back |
 
 The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
-setup:linters` installs them. Locally, a missing one is skipped with a warning; in
-CI it fails.
+setup:linters` installs them. `look` needs Google Chrome and downloads no browser.
+Locally, a step whose program is missing is skipped with a warning; in CI it fails.
 
 A second workflow, `.github/workflows/mutation.yml`, runs `pnpm mutation` for a pull
 request that changes `packages/core` or the mutation setup. StrykerJS changes the code
@@ -119,6 +121,8 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there.
 **Lint fails:** `pnpm --filter <pkg> lint --fix` fixes what is fixable.
 
 **Test fails:** `pnpm vitest run <path>` runs one file. Tool tests spawn the tool, so its stderr is in the output.
+
+**Look fails:** it names the text, the font and the screen. Make the font narrower with `width` in `packages/tokens/src/fonts.ts`, or shorten the text. `pnpm look --page=<file.html>` writes all screens into one file to look at.
 
 **Build fails:** usually a missing import or build order; `packages/core/dist/` must exist before `mctl` builds.
 
