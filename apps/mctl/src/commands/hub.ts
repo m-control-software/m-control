@@ -1,0 +1,384 @@
+import {
+  HubRecord,
+  HubStatus,
+  Installation,
+  askHub,
+  describeInstallation,
+  hubLogFile,
+  hubStateDir,
+  hubStderrFile,
+  isHubProcess,
+  readHubRecord,
+} from '@m-control/core';
+import { ChildProcess, spawn } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+import { findRoot } from '../installation';
+
+/**
+ * mctl hub start|stop|status. The hub is a process of its own: this file starts it and
+ * talks to it through the local channel, and never imports it (ADR-0015). It loads no zod.
+ *
+ * Every wait below has a limit, and says what it waited for.
+ */
+const START_MS = 15_000;
+const STOP_MS = 10_000;
+/** After a forced end the system needs a moment. */
+const KILL_MS = 5_000;
+/** The exit code of a hub that found another one in its place. */
+const OTHER_HUB = 3;
+/** What `start` lets the file with the last words of a hub grow to. */
+const MAX_STDERR_BYTES = 1024 * 1024;
+
+const USAGE = `Usage:
+  mctl hub start    Start the hub of this mctl, and wait until it answers
+  mctl hub stop     Stop the hub
+  mctl hub status   Show whether a hub runs, and which one`;
+
+interface Copy extends Installation {
+  hubFile: string;
+  stateDir: string;
+}
+
+const say = (message: string): void => console.log(message);
+/** Prints what went wrong, and gives the exit code. */
+function fail(message: string): number {
+  console.error(message);
+  return 1;
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const messageOf = (err: unknown) =>
+  err instanceof Error ? err.message : String(err);
+
+/** True for two spellings of one folder too. */
+function isSameFolder(a: string, b: string): boolean {
+  const real = (folder: string) => {
+    const name = fs.existsSync(folder)
+      ? fs.realpathSync.native(folder)
+      : path.resolve(folder);
+    return process.platform === 'win32' ? name.toLowerCase() : name;
+  };
+  return real(a) === real(b);
+}
+
+const addressOf = ({ port }: HubStatus) =>
+  port === null ? 'not listening yet' : `http://127.0.0.1:${port}`;
+const nameOf = ({ version, root }: Pick<HubStatus, 'version' | 'root'>) =>
+  `${version} (${root})`;
+
+export async function runHub(args: string[]): Promise<number> {
+  const [command, ...more] = args;
+  const commands: Record<string, (copy: Copy) => Promise<number>> = {
+    start,
+    stop,
+    status,
+  };
+  const run = Object.hasOwn(commands, command ?? '')
+    ? commands[command]
+    : undefined;
+  if (run === undefined || more.length > 0) return fail(USAGE);
+
+  const root = findRoot();
+  if (root === null) {
+    return fail(
+      'This mctl was copied on its own, so it has no hub. Run the installer again, or use the mctl of a checkout.'
+    );
+  }
+  const copy = describeInstallation(root);
+  const stateDir = hubStateDir(copy.kind);
+  const hubFile = path.join(root, 'apps/hub/dist/bundle/index.js');
+  try {
+    return await run({ ...copy, hubFile, stateDir });
+  } catch (err) {
+    return fail(
+      `'mctl hub ${command}' failed: ${messageOf(err)}\n${useOfFolder(stateDir)}`
+    );
+  }
+}
+
+const useOfFolder = (stateDir: string) =>
+  `The state folder is ${stateDir}. Correct it, or the variable M_CONTROL_STATE_DIR if you have set it.`;
+
+// ---------------------------------------------------------------------------
+// start
+// ---------------------------------------------------------------------------
+
+/** The hub that is there already: whether that is what the user wants. */
+function alreadyThere(copy: Copy, hub: HubStatus): number {
+  if (isSameFolder(hub.root, copy.root)) {
+    say(`The hub runs already: ${addressOf(hub)} (${hub.version})`);
+    return 0;
+  }
+  return fail(
+    `Another hub runs with the same state folder: ${nameOf(hub)}.\n` +
+      `Nothing was started. Run 'mctl hub stop' first, then start this one.`
+  );
+}
+
+const silentHub = (reason: string) =>
+  `A hub runs, but it does not answer (${reason}).\n` +
+  `'mctl hub stop' ends it. If it was started as administrator, do that as administrator too.`;
+
+async function start(copy: Copy): Promise<number> {
+  if (!fs.existsSync(copy.hubFile)) {
+    return fail(
+      copy.kind === 'installed'
+        ? `This version (${copy.version}) has no hub. Nothing was started.`
+        : `The hub was not built yet: ${copy.hubFile} does not exist. Run 'pnpm build' in ${copy.root}.`
+    );
+  }
+  const stderrFile = hubStderrFile(copy.stateDir);
+  try {
+    fs.mkdirSync(path.dirname(stderrFile), { recursive: true });
+    fs.accessSync(copy.stateDir, fs.constants.W_OK);
+  } catch (err) {
+    return fail(
+      `The hub cannot write there: ${messageOf(err)}\n${useOfFolder(copy.stateDir)}`
+    );
+  }
+
+  const end = Date.now() + START_MS;
+  let attempt: Attempt | undefined;
+  for (;;) {
+    const answer = await askHub(copy.stateDir, 'status');
+    // One that this command has started may take its time.
+    if (answer.outcome === 'silent' && !attempt?.isRunning()) {
+      return fail(silentHub(answer.reason));
+    }
+    if (answer.outcome === 'answered' && answer.status.phase === 'running') {
+      const hub = answer.status;
+      if (hub.pid !== attempt?.pid) {
+        // Not left alone while it loads: when the other hub is stopped right now, it would
+        // become the hub after all, long after this command has ended.
+        await attempt?.end();
+        return alreadyThere(copy, hub);
+      }
+      say(`OK The hub runs: ${addressOf(hub)} (${hub.version})`);
+      say(`   Log: ${hubLogFile(copy.stateDir)}`);
+      return 0;
+    }
+    if (attempt?.failure) return fail(attempt.failure);
+    if (Date.now() > end) {
+      await attempt?.end();
+      return fail(
+        `The hub did not start within ${START_MS / 1000} seconds, and nothing of it was left running.\n` +
+          `Its log may say why: ${hubLogFile(copy.stateDir)}`
+      );
+    }
+    if (answer.outcome === 'nobody' && !attempt?.isRunning()) {
+      // The second time: it found another hub, which is on its way or has just ended too.
+      if (attempt) await pause(250);
+      attempt = new Attempt(copy, stderrFile);
+    }
+    await pause(25);
+  }
+}
+
+/** One process that should become the hub. */
+class Attempt {
+  /** Why it is not going to run. Not set when another hub was faster. */
+  failure: string | undefined;
+  private readonly child: ChildProcess;
+  private ended = false;
+
+  constructor(copy: Copy, stderrFile: string) {
+    const tooLarge =
+      fs.existsSync(stderrFile) &&
+      fs.statSync(stderrFile).size > MAX_STDERR_BYTES;
+    const stderr = fs.openSync(stderrFile, tooLarge ? 'w' : 'a', 0o600);
+    const before = fs.fstatSync(stderr).size;
+    this.child = spawn(process.execPath, [copy.hubFile], {
+      // In no version and no checkout: Windows keeps a folder that somebody works in.
+      cwd: copy.stateDir,
+      // Absolute, because of the other working directory.
+      env: process.env['M_CONTROL_STATE_DIR']
+        ? { ...process.env, M_CONTROL_STATE_DIR: copy.stateDir }
+        : process.env,
+      // A session of its own, and no console window on Windows.
+      detached: true,
+      windowsHide: true,
+      // Nothing of the caller: whoever reads the output of `start` waits for its end.
+      stdio: ['ignore', 'ignore', stderr],
+    });
+    fs.closeSync(stderr);
+    this.child.unref();
+    this.child.once('error', (err) => {
+      this.ended = true;
+      this.failure = `The hub cannot be started: ${err.message}. Is ${process.execPath} still there?`;
+    });
+    this.child.once('exit', (code, signal) => {
+      this.ended = true;
+      if (code === OTHER_HUB) return;
+      const words = fs
+        .readFileSync(stderrFile)
+        .subarray(before)
+        .toString('utf-8')
+        .trim();
+      this.failure =
+        `The hub did not start (${signal ?? `exit code ${code}`}).\n` +
+        (words || `It said nothing. Its log: ${hubLogFile(copy.stateDir)}`);
+    });
+  }
+
+  get pid(): number | undefined {
+    return this.child.pid;
+  }
+
+  isRunning(): boolean {
+    return !this.ended;
+  }
+
+  /** Ends the process that this command has started itself. */
+  async end(): Promise<void> {
+    if (this.ended) return;
+    this.child.kill('SIGKILL');
+    const end = Date.now() + KILL_MS;
+    while (!this.ended && Date.now() < end) await pause(25);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// stop
+// ---------------------------------------------------------------------------
+
+/**
+ * Waits until the hub that had `pid` does not have the channel any more. False when it still
+ * has it after `limitMs`.
+ */
+async function isGone(
+  stateDir: string,
+  pid: number | undefined,
+  limitMs: number
+): Promise<boolean> {
+  const end = Date.now() + limitMs;
+  for (;;) {
+    const left = end - Date.now();
+    const answer = await askHub(stateDir, 'status', {
+      limitMs: Math.min(500, Math.max(50, left)),
+    });
+    if (answer.outcome === 'nobody') return true;
+    // Somebody has started the next one meanwhile.
+    if (answer.outcome === 'answered' && pid && answer.status.pid !== pid)
+      return true;
+    if (left <= 0) return false;
+    await pause(25);
+  }
+}
+
+/** Until the process has ended, or a second at most: it holds nothing any more by then. */
+async function waitForProcess(pid: number): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    await pause(25);
+  }
+}
+
+async function stop({ stateDir }: Copy): Promise<number> {
+  const end = Date.now() + STOP_MS;
+  const answer = await askHub(stateDir, 'stop', {
+    limitMs: STOP_MS,
+    untilClosed: true,
+  });
+  if (answer.outcome === 'nobody') {
+    say('No hub runs.');
+    return 0;
+  }
+  const pid =
+    answer.outcome === 'answered'
+      ? answer.status.pid
+      : readHubRecord(stateDir)?.pid;
+  if (await isGone(stateDir, pid, end - Date.now())) {
+    if (answer.outcome === 'answered') await waitForProcess(answer.status.pid);
+    say('OK The hub has stopped.');
+    return 0;
+  }
+  return endByForce(stateDir, pid);
+}
+
+/** For a hub that does not end by itself. It ends nothing of which it is not sure. */
+async function endByForce(
+  stateDir: string,
+  pid: number | undefined
+): Promise<number> {
+  const seconds = STOP_MS / 1000;
+  if (pid === undefined || !(await isHubProcess(stateDir, pid))) {
+    return fail(
+      `The hub has not stopped within ${seconds} seconds, and it is not certain which process it is` +
+        `${pid === undefined ? '' : ` (process ${pid} is another one)`}.\n` +
+        'Nothing was ended. Look for a node process with apps/hub in its command line, and end it yourself.'
+    );
+  }
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (err) {
+    return fail(
+      `The hub has not stopped within ${seconds} seconds, and process ${pid} cannot be ended (${messageOf(err)}).\n` +
+        'If it was started as administrator, run this as administrator too.'
+    );
+  }
+  if (!(await isGone(stateDir, pid, KILL_MS))) {
+    return fail(
+      `The hub is still there ${KILL_MS / 1000} seconds after process ${pid} was told to end. End it yourself.`
+    );
+  }
+  await waitForProcess(pid);
+  console.error(
+    `The hub has not stopped within ${seconds} seconds, so process ${pid} was ended by force. ` +
+      `This was no clean stop. Its log: ${hubLogFile(stateDir)}`
+  );
+  return 0;
+}
+
+// ---------------------------------------------------------------------------
+// status
+// ---------------------------------------------------------------------------
+
+function notRunning(stateDir: string, last: HubRecord | undefined): number {
+  say('No hub runs.');
+  if (last) {
+    say(
+      `The last one, ${nameOf(last)}, started at ${last.since} and did not stop cleanly:\n` +
+        'it crashed, it was ended by force, or the computer was turned off.'
+    );
+    say(`Log: ${hubLogFile(stateDir)}`);
+  }
+  say(`Start it with: mctl hub start`);
+  return 1;
+}
+
+async function status(copy: Copy): Promise<number> {
+  const { stateDir } = copy;
+  const answer = await askHub(stateDir, 'status');
+  if (answer.outcome === 'nobody') {
+    return notRunning(stateDir, readHubRecord(stateDir));
+  }
+  if (answer.outcome === 'silent') return fail(silentHub(answer.reason));
+
+  const hub = answer.status;
+  const phases = {
+    running: 'The hub runs.',
+    starting: 'The hub is starting.',
+    stopping: 'The hub is stopping.',
+  };
+  say(phases[hub.phase] ?? `The hub says: ${hub.phase}`);
+  say(`  Address:  ${addressOf(hub)}`);
+  say(`  Version:  ${hub.version}, ${hub.kind}: ${hub.root}`);
+  say(`  Since:    ${hub.since}`);
+  say(`  Process:  ${hub.pid}`);
+  say(
+    `  Log:      ${hubLogFile(stateDir)}` +
+      (hub.logFault ? ` (cannot be written: ${hub.logFault})` : '')
+  );
+  if (!isSameFolder(hub.root, copy.root)) {
+    say(
+      `This is not the hub of this mctl, which is ${nameOf(copy)}.\n` +
+        `To change that: mctl hub stop, then mctl hub start`
+    );
+  }
+  return hub.phase === 'running' ? 0 : 1;
+}

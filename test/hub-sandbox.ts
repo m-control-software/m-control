@@ -1,0 +1,303 @@
+import { spawn } from 'child_process';
+import * as fs from 'fs';
+import * as http from 'http';
+import * as os from 'os';
+import * as path from 'path';
+import ts from 'typescript';
+import { afterAll, beforeAll, onTestFinished, type TestContext } from 'vitest';
+import {
+  HubStatus,
+  askHub,
+  isHubProcess,
+  readHubRecord,
+} from '@m-control/core';
+
+/**
+ * What the hub-*.int.test.ts files share: real processes of `mctl` and of the hub, made from
+ * the sources, so that no build is needed first. scripts/smoke.mjs does the same with the
+ * real bundles.
+ *
+ * Every test has a home of its own and lets the system choose the port, so tests, checkouts
+ * and CI jobs can run at once. Every wait has a limit and says what it waited for. When a
+ * test ends, also when it fails, its hubs are ended.
+ */
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+export const WINDOWS = process.platform === 'win32';
+/** For one command. Far more than any needs. */
+const COMMAND_MS = 40_000;
+
+let base: string;
+
+const sourcesOf = (dir: string) =>
+  fs
+    .readdirSync(path.join(REPO_ROOT, dir), {
+      recursive: true,
+      encoding: 'utf-8',
+    })
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
+
+/** Compiles the files of a folder to CommonJS, one by one and without checking types. */
+function compile(from: string, to: string): void {
+  for (const file of sourcesOf(from)) {
+    const source = fs.readFileSync(path.join(REPO_ROOT, from, file), 'utf-8');
+    const { outputText } = ts.transpileModule(source, {
+      fileName: file,
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        esModuleInterop: true,
+      },
+    });
+    const target = path.join(to, file.replace(/\.ts$/, '.js'));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, outputText);
+  }
+}
+
+const COPIES = ['one', 'two'];
+
+/** Two checkouts in one folder, with what both need in a node_modules above them. */
+export function useHubBuild(): void {
+  beforeAll(() => {
+    base = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'hub tests-'))
+    );
+    const modules = path.join(base, 'node_modules');
+    for (const name of ['core', 'contracts']) {
+      const dir = path.join(modules, '@m-control', name);
+      compile(`packages/${name}/src`, dir);
+      fs.writeFileSync(path.join(dir, 'package.json'), '{"main":"index.js"}');
+    }
+    fs.mkdirSync(path.join(modules, '@hono'));
+    for (const name of ['hono', 'zod', '@hono/node-server']) {
+      fs.symlinkSync(
+        fs.realpathSync(path.join(REPO_ROOT, 'apps/hub/node_modules', name)),
+        path.join(modules, name),
+        'junction'
+      );
+    }
+    for (const copy of COPIES) {
+      const root = path.join(base, copy);
+      compile('apps/mctl/src', path.join(root, 'apps/mctl/dist'));
+      compile('apps/hub/src', path.join(root, 'apps/hub/src'));
+      compile('apps/hub/test', path.join(root, 'apps/hub/test'));
+      fs.writeFileSync(path.join(root, 'package.json'), '{"version":"1.2.3"}');
+      const bundle = path.join(root, 'apps/hub/dist/bundle');
+      fs.mkdirSync(bundle, { recursive: true });
+      fs.writeFileSync(
+        path.join(bundle, 'index.js'),
+        `require('../../test/trial-hub.js');`
+      );
+    }
+  }, 60_000);
+
+  afterAll(() => {
+    // rmSync removes a link, never what it leads to.
+    fs.rmSync(base, { recursive: true, force: true, maxRetries: 10 });
+  });
+}
+
+export interface Result {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  ms: number;
+}
+
+/** Runs Node until its output is closed, which is later than its end if somebody holds it. */
+export function runNode(
+  args: string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv }
+): Promise<Result> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const child = spawn(process.execPath, args, {
+      ...options,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    let exited = 'has not ended';
+    child.stdout.on('data', (chunk) => (stdout += chunk));
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      child.stdout.destroy();
+      child.stderr.destroy();
+      reject(
+        new Error(
+          `node ${args.join(' ')}: after ${COMMAND_MS / 1000} s its output was still open, and it ${exited}.\n${stdout}${stderr}`
+        )
+      );
+    }, COMMAND_MS);
+    child.on('exit', (code) => (exited = `had ended with ${code}`));
+    child.on('error', reject);
+    child.on('close', (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout, stderr, ms: Date.now() - started });
+    });
+  });
+}
+
+/** Waits until `check` gives something. */
+export async function until<T>(
+  what: string,
+  check: () => T | undefined | false | Promise<T | undefined | false>,
+  limitMs = 15_000
+): Promise<T> {
+  const end = Date.now() + limitMs;
+  for (;;) {
+    const result = await check();
+    if (result) return result;
+    if (Date.now() > end) {
+      throw new Error(`Waited ${limitMs / 1000} s in vain until ${what}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+/** False for a process that has ended, also when nobody has asked for its exit code yet. */
+export function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  if (process.platform !== 'linux') return true;
+  try {
+    // The state comes after the name, which is in brackets.
+    return !/\) [ZX] /.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf-8'));
+  } catch {
+    return false;
+  }
+}
+
+export type Box = ReturnType<typeof newBox>;
+
+/**
+ * A home for one test. Its hubs end with the test. A test that runs next to others has to
+ * give the `onTestFinished` of its own context: the global one can belong to another test.
+ */
+export function newBox(
+  whenDone: TestContext['onTestFinished'] = onTestFinished
+) {
+  const home = fs.mkdtempSync(path.join(base, 'home-'));
+  const work = path.join(home, 'work');
+  fs.mkdirSync(work);
+  const state = path.join(home, '.m-control', 'state-dev');
+  const env: NodeJS.ProcessEnv = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !/^M_CONTROL_/i.test(key))
+    ),
+    HOME: home,
+    USERPROFILE: home,
+    M_CONTROL_HUB_PORT: '0',
+  };
+  /** Every folder that a hub of this test can have. */
+  const states = new Set([state]);
+
+  const inState = (...parts: string[]) => path.join(state, ...parts);
+  const logLines = (from = state): Record<string, unknown>[] => {
+    const file = path.join(from, 'logs', 'hub.log');
+    // A test can put something else in its place.
+    if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return [];
+    return fs
+      .readFileSync(file, 'utf-8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  };
+  const rootOf = (copy: string) => path.join(base, copy);
+
+  const mctl = (
+    args: string[],
+    { copy = 'one', extra = {} as NodeJS.ProcessEnv } = {}
+  ) => {
+    if (extra.M_CONTROL_STATE_DIR) {
+      states.add(path.resolve(work, extra.M_CONTROL_STATE_DIR));
+    }
+    return runNode(
+      [path.join(rootOf(copy), 'apps/mctl/dist/index.js'), ...args],
+      {
+        cwd: work,
+        env: { ...env, ...extra },
+      }
+    );
+  };
+
+  async function status(): Promise<HubStatus | undefined> {
+    const answer = await askHub(state, 'status');
+    return answer.outcome === 'answered' ? answer.status : undefined;
+  }
+
+  async function started(extra: NodeJS.ProcessEnv = {}): Promise<HubStatus> {
+    const result = await mctl(['hub', 'start'], { extra });
+    const now = await status();
+    if (result.status !== 0 || now?.phase !== 'running') {
+      throw new Error(
+        `The hub did not start (${result.status}, ${now?.phase}):\n${result.stdout}${result.stderr}`
+      );
+    }
+    return now;
+  }
+
+  whenDone(async () => {
+    for (const folder of states) {
+      const pids = [
+        readHubRecord(folder)?.pid,
+        ...logLines(folder).map((line) => line.pid as number | undefined),
+      ];
+      for (const pid of new Set(pids)) {
+        // Only one that proves to be a hub of this folder.
+        if (!pid || !(await isHubProcess(folder, pid))) continue;
+        process.kill(pid, 'SIGKILL');
+        await until(`hub ${pid} has ended`, () => !isAlive(pid));
+      }
+    }
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+  }, 60_000);
+
+  return {
+    env,
+    home,
+    inState,
+    logLines,
+    mctl,
+    rootOf,
+    started,
+    state,
+    status,
+    work,
+  };
+}
+
+/** One request. It says after `limitMs` that no answer came. */
+export function get(
+  port: number | null,
+  route: string,
+  { agent, limitMs = 10_000 }: { agent?: http.Agent; limitMs?: number } = {}
+): Promise<{ status: number | undefined; body: string }> {
+  return new Promise((resolve, reject) => {
+    const request = http.get(
+      { host: '127.0.0.1', port, path: route, agent },
+      (response) => {
+        let body = '';
+        response.on('data', (chunk) => (body += chunk));
+        response.on('end', () => {
+          clearTimeout(timer);
+          resolve({ status: response.statusCode, body });
+        });
+        response.on('error', reject);
+      }
+    );
+    const timer = setTimeout(
+      () => request.destroy(new Error(`${route}: no answer in ${limitMs} ms`)),
+      limitMs
+    );
+    request.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}
