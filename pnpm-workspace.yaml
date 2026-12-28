@@ -53,10 +53,3 @@ overrides:
   # (moderate). A line can go when `pnpm audit` is clean without it.
   '@stryker-mutator/core>minimatch': '^11.0.8'
   'typed-rest-client>qs': '^6.16.1'
-
-# SPIKE B-103: Angular's build brings these. It works without their scripts.
-allowBuilds:
-  '@parcel/watcher': false
-  esbuild: false
-  lmdb: false
-  msgpackr-extract: false
