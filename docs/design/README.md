@@ -284,8 +284,8 @@ details can differ. For the layout of a component, the mockup and this README de
 
 | What | Was | Is | Why |
 |------|-----|----|-----|
-| Focus ring | A line in the colour of the grout inside of it. The text of a request had a thinner ring of its own, 0.8 | A light or dark line on both sides, and the same ring everywhere | 1.4 to 2.8 on the grout of light themes and High contrast, now at least 6 |
-| Mark on the wait bar | One gap | A gap between two lines | 1.5 to 2.5 on the empty part, now at least 3 |
+| Focus ring | A line in the colour of the grout inside of it. The text of a request had a thinner ring of its own, 0.8 | A light or dark line on both sides, 0.4 wide instead of 0.3, and the same ring everywhere | 1.4 to 2.8 on the grout of light themes and High contrast, now at least 6 |
+| Mark on the wait bar | One gap, and in the settings one light line | A gap between two lines | 1.5 to 2.5 on the empty part, now at least 3 |
 | "Answer here" on a desktop with a touch screen | 33 px high | 44 px | The minimum for a finger |
 | Six small values | Selected session on a desktop 1.2, takeover edge 2, corner of a key 1.2, outline of a text box and a theme 0.4, line beside a tool call and around the chosen small tile 0.8 | 1.1, 1.8, 1.4, 0.5, 0.9 | They follow the few widths and radii that the other parts have |
 
@@ -303,7 +303,8 @@ details can differ. For the layout of a component, the mockup and this README de
 **Too small to notice**
 
 - Text of several lines has one line height, 1.3. It was 1.2 to 1.4, and 0.95 for the
-  heading of a takeover, which matters only when that heading needs two lines.
+  heading of a takeover, which matters only when that heading needs two lines. That heading
+  also had its letters 0.01 em closer.
 - Spaces outside of a tile follow one scale, so some differ a little from the mockup.
 - Letters are up to 7 % wider or narrower at some sizes. They are equally tall in all fonts
   through `size-adjust` in the font files' CSS. The mockup used `font-size-adjust`, which

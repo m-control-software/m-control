@@ -31,7 +31,7 @@ For work in this folder, on top of the root `AGENTS.md`. What the design is and 
 
 ## The specimen is not the design
 
-`scripts/look/` draws every screen to check the tokens. It is a test page, and may be
+`scripts/look/` draws enough of each screen to check the tokens. It is a test page, and may be
 simpler than the design. Do not copy the layout of a component from it: the mockup and
 `docs/design/README.md` decide. What is complete is the list of changed tokens there,
 "What B-102 changed".
@@ -39,6 +39,6 @@ simpler than the design. Do not copy the layout of a component from it: the mock
 ## Checks
 
 - `pnpm vitest run packages/tokens`: contrast in every theme, and the CSS.
-- `pnpm look`: every screen in every font, in the installed Chrome. It fails when a
+- `pnpm look`: the screens of the specimen in every font, in the installed Chrome. It fails when a
   word of m-control is cut off or covered, and when a control or a text is too small.
   Run it after a change of a font, a size or a text.
