@@ -13,16 +13,19 @@ import * as script from '../scripts/contracts-schema.mjs';
  * shows in the diff. This test is what fails when it is stale.
  */
 
-const { FILE, lossyParts, replaceFile, schemaText } = script as {
-  FILE: string;
-  lossyParts(schema: z.ZodType, name: string): string[];
-  replaceFile(
-    old: string | undefined,
-    next: string,
-    options?: { sameVersion?: boolean }
-  ): string;
-  schemaText(contracts: object): string;
-};
+const { FILE, OPENAPI_FILE, lossyParts, openApiText, replaceFile, schemaText } =
+  script as {
+    FILE: string;
+    OPENAPI_FILE: string;
+    openApiText(schemaText: string): string;
+    lossyParts(schema: z.ZodType, name: string): string[];
+    replaceFile(
+      old: string | undefined,
+      next: string,
+      options?: { sameVersion?: boolean }
+    ): string;
+    schemaText(contracts: object): string;
+  };
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const base = { CONTRACT_VERSION: 3, A: z.object({ a: z.string() }) };
@@ -122,6 +125,77 @@ describe('a table that the package exports', () => {
     expect(() => schemaText({ ...base, help: () => 1 })).toThrow(
       /help: a function\. Keep it out of packages\/contracts\/src\/index\.ts/
     );
+  });
+});
+
+describe('openapi.json', () => {
+  const A = z.object({ a: z.string() });
+  const Inner = z.object({ a: A });
+  const Body = z.strictObject({ list: z.array(Inner) });
+  const module = {
+    ...contracts,
+    A,
+    Inner,
+    Body,
+    ROUTES: {
+      ...contracts.ROUTES,
+      act: {
+        method: 'POST',
+        path: '/api/act',
+        scope: 'admin',
+        body: Body,
+        response: A,
+      },
+    },
+  };
+  const made = () => JSON.parse(openApiText(schemaText(module)));
+
+  it('is up to date', () => {
+    const file = fs
+      .readFileSync(path.join(REPO_ROOT, OPENAPI_FILE), 'utf-8')
+      .replaceAll('\r\n', '\n');
+    expect(
+      file === openApiText(schemaText(contracts)),
+      `${OPENAPI_FILE} is stale. Run \`pnpm contracts\`, and add the file to your commit.`
+    ).toBe(true);
+  });
+
+  it('has every route with its scope, body, answer and error', () => {
+    const { info, paths } = made();
+    expect(info.version).toBe(String(contracts.CONTRACT_VERSION));
+    expect(Object.keys(paths)).toEqual(
+      Object.values(module.ROUTES).map((route) => route.path)
+    );
+    const json = (name: string) => ({
+      'application/json': { schema: { $ref: `#/components/schemas/${name}` } },
+    });
+    expect(paths['/api/act']).toEqual({
+      post: {
+        operationId: 'act',
+        description: 'Needs the scope "admin".',
+        requestBody: { required: true, content: json('Body') },
+        responses: {
+          200: { description: 'It worked.', content: json('A') },
+          default: { description: 'It failed.', content: json('ApiError') },
+        },
+      },
+    });
+    expect(paths['/api/health'].get.description).toContain('public');
+    expect(paths['/api/health'].get).not.toHaveProperty('requestBody');
+  });
+
+  it('has the shapes that the routes reach, and no others', () => {
+    const file = made();
+    const { schemas } = file.components;
+    expect(Object.keys(schemas).sort()).toEqual(
+      ['A', 'ApiError', 'Body', 'ErrorCode', 'Health', 'Inner'].sort()
+    );
+    const references = JSON.stringify(file).match(/"\$ref":"[^"]+"/g) ?? [];
+    expect(references.length).toBeGreaterThan(6);
+    for (const reference of references) {
+      const [, name] = /#\/components\/schemas\/(\w+)"$/.exec(reference) ?? [];
+      expect(schemas, reference).toHaveProperty(name);
+    }
   });
 });
 
