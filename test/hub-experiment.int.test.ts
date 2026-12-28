@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as os from 'os';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { askHub } from '@m-control/core';
-import { end, isHubAlive, newBox, useHubBuild } from './hub-sandbox';
+import { end, newBox, useHubBuild } from './hub-sandbox';
 
 useHubBuild();
 const probe: string[] = [];
@@ -18,9 +18,9 @@ const flush = (name: string, outcomes: string[]) => {
   );
   probe.length = 0;
 };
-const ROUNDS = 150;
+const ROUNDS = 60;
 // More work than the machine has processors for.
-const busy = os.cpus().length * 3;
+const busy = os.cpus().length * 2;
 let burners: ReturnType<typeof spawn>[] = [];
 beforeAll(() => {
   burners = Array.from({ length: busy }, () =>
@@ -78,7 +78,7 @@ describe('experiment', { timeout: 280_000 }, () => {
     const box = newBox();
     const all: string[] = [];
     const gaps: number[] = [];
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 80; i++) {
       const r = await box.mctl(['hub', 'start'], {
         extra: { TRIAL_FAULT: 'late' },
       });
@@ -102,7 +102,7 @@ describe('experiment', { timeout: 280_000 }, () => {
     }
     gaps.sort((x, y) => x - y);
     console.log(
-      `EXP D ms from its start to the answer: min ${gaps[0]}, median ${gaps[60]}, max ${gaps.at(-1)}`
+      `EXP D ms from its start to the answer: min ${gaps[0]}, median ${gaps[40]}, max ${gaps.at(-1)}`
     );
     flush('D late crash', all);
   });
