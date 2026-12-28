@@ -1,6 +1,5 @@
 import { createAdaptorServer } from '@hono/node-server';
 import { MControlError } from '@m-control/core';
-import type { Hono } from 'hono';
 import type { Server } from 'http';
 import type { AddressInfo, Socket } from 'net';
 
@@ -34,10 +33,12 @@ function cannotListen(port: number, err: NodeJS.ErrnoException): MControlError {
 }
 
 export async function startServer(
-  api: Hono,
+  api: { fetch(request: Request): Response | Promise<Response> },
   port: number
 ): Promise<RunningServer> {
-  const server = createAdaptorServer({ fetch: api.fetch }) as Server;
+  const server = createAdaptorServer({
+    fetch: (request) => api.fetch(request),
+  }) as Server;
   await new Promise<void>((resolve, reject) => {
     server.once('error', (err) => reject(cannotListen(port, err)));
     server.listen(port, HOST, () => resolve());

@@ -42,7 +42,9 @@ tools/<category>/<id>/  ── standalone processes in node | python |
 | `core/src/runner/` | `ProcessRunner`: spawn, write the request, parse NDJSON, enforce guardrails; `getRunner()`, `resolveSpawnCommand()` |
 | `core/src/events.ts` | `EventSink` plus `ConsoleEventSink` (human) and `JsonEventSink` (`--json` passthrough) |
 | `core/src/errors.ts` | `MControlError` hierarchy |
-| `mctl/src/commands/` | `init`, `list`, `run`, `doctor`, `version`. `rollback` is in `scripts/launcher/` |
+| `core/src/installation.ts`, `hub-place.ts` | Which copy of m-control runs, a checkout or an installed version, and where its hub lives |
+| `core/src/hub-channel.ts` | The local channel to the hub: how `mctl` asks and stops it |
+| `mctl/src/commands/` | `init`, `list`, `run`, `doctor`, `hub`, `version`. `rollback` is in `scripts/launcher/` |
 | `mctl/src/paths.ts` | Tools-root resolution for the CLI |
 
 ## Run flow
@@ -100,7 +102,7 @@ does today.
 Everything runs on the owner's machine, and that is the plan, not a stage: there
 will be no cloud backend ([VISION.md](../VISION.md)). Tools may call cloud APIs, as
 `agent-status` does. Config, including credentials, is a plaintext file in
-`~/.m-control/`. The hub will run locally too (ADR-0015); reaching it from other
+`~/.m-control/`. The hub runs locally too (ADR-0015, `apps/hub/AGENTS.md`); reaching it from other
 trusted devices is Phase 7 in [ROADMAP §4](../ROADMAP.md#4-phases).
 
 ## Distribution

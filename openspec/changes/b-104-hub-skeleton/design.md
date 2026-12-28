@@ -4,8 +4,8 @@
 
 [proposal.md](proposal.md) says why, and `specs/` what has to be true afterwards. The decisions of the owner of
 2026-12-28 are in B-104 and are not repeated as choices here. Much of this was tried outside of the repository, on
-Linux: see [What was tried](#what-was-tried). **Everything about Windows is reasoning** from the sources of Node and
-libuv until CI has run it. [Only Windows can prove](#only-windows-can-prove) lists it.
+Linux: see [What was tried](#what-was-tried). **What the proposal said about Windows was reasoning** from the sources of Node and
+libuv; CI has run it since. [What only Windows can prove](#what-only-windows-can-prove) lists it.
 
 ## Goals / Non-Goals
 
@@ -40,8 +40,9 @@ removes the new file of the first one.
 So the hub first takes an abstract name with the hash of the folder. The system frees it with the process, however it
 ends. Only its holder touches the file. The abstract socket drops every connection and takes no command, so its missing
 permissions do not matter. What another user could do is hold the name and keep the hub from starting. On Windows the
-pipe is both: the second hub cannot create the first instance of a name, and nothing stays after a crash. macOS has no
-abstract sockets, so only the first way is left there, as for an install.
+lock is a pipe of its own: the second hub cannot create the first instance of a name, and nothing stays after a crash.
+It could be the pipe of the channel, but then a client could find the channel before the record of the hub is written.
+macOS has no abstract sockets, so only the first way is left there, as for an install.
 
 *Rejected:* a file with a process id (ids are used again), a lock through `node:sqlite` (the store comes with B-115),
 the port as the lock (it can be changed on its own).
@@ -95,6 +96,10 @@ folder as working directory, nothing on stdin and stdout, and `logs/hub.stderr.l
 
 Order inside of the hub: state folder, lock, channel (`starting`), log, port, `running`.
 
+**A start leaves nothing behind that could become the hub later.** Of two starts, one loses, and its process can still
+be loading when the command already sees the other hub. The command ends that process. Without it, a test found a hub
+that came up after the first one was stopped, with nobody who had asked for it.
+
 **A second start:** the hub of this copy runs → say so, 0. Another one runs, also one of another checkout → name it, 1.
 Two at once → the loser sees the winner on the channel, and both commands exit with 0.
 
@@ -106,8 +111,8 @@ not stop cleanly. It is never used to decide whether a hub runs.
 
 1. Answer the command. Say `stopping` from now on.
 2. Accept no request. Finish the ones that run, for at most 3 seconds, with `Connection: close`. Close idle connections
-   at once, and those that become idle. Without the last part, a connection that was kept open held the trial for
-   another second.
+   at once, and those that become idle. The hub counts the requests of each connection itself: Node does not close one
+   that never had a request, and a browser opens some of those in advance. A test met this: the stop took 4 seconds.
 3. Write `stopped` to the log. Remove `hub.json` and `hub.sock`.
 4. `process.exit(0)`. The lock and the connection of the client are closed by the end of the process and not before it.
    So when `mctl hub stop` returns, the process is gone. Later parts (the store) come between 2 and 3.
@@ -161,7 +166,7 @@ B-116 names it.
 ### 8. The bundle and its checks
 
 - `pnpm build` builds `core`, `contracts`, `mctl`, `apps/hub`. The hub is CommonJS like `mctl`: `tsc`, then `ncc` into
-  `apps/hub/dist/bundle/index.js`. That is one file of 218 kB with zod, Hono and the contracts, built in 2.5 s. It ran
+  `apps/hub/dist/bundle/index.js`. That is one file of 260 kB with zod, Hono and the contracts, built in 2.5 s. It ran
   in an empty folder, 80 ms for start and one answer.
 - `apps/hub` compiles against the build of the contracts, so the step `build-core` of `verify`, the session hook and the
   setup of Copilot build them too.
@@ -181,6 +186,7 @@ health does not use. A few tests go over a real port.
 | Content type | Only `application/json`, also with a charset. Checked before the body is read |
 | Size | 64 kB. A route for attachments brings its own limit |
 | Error text | Written here: the path of a known field and what was expected. zod's own text quotes names of unknown fields |
+| A client that still sends | The hub reads on for up to half a second or 1 MB before it answers. A client that is hung up on while it sends can lose the answer; CI on Windows showed that |
 | Unknown route, wrong method | `NOT_FOUND` for both. A code of its own would be a new version of the contract for no client |
 | Not HTTP | The 400 of Node, without a body |
 | Address | `127.0.0.1` only |
@@ -223,18 +229,22 @@ not serve it.
 ### 12. Layout
 
 ```
-apps/hub/src/index.ts                     reads the environment, puts the parts together, --check
+apps/hub/src/index.ts                     reads the environment, puts the parts together
 apps/hub/src/app/health.ts                the only use case
-apps/hub/src/adapters/http.ts             createApi
+apps/hub/src/hub.ts                       the life of the hub: start, stop, crash
+apps/hub/src/adapters/api.ts              createApi, the only file with Hono itself
+apps/hub/src/adapters/server.ts           the port, and the end of all connections
 apps/hub/src/adapters/channel.ts          lock, channel, commands
 apps/hub/src/adapters/log.ts
-packages/core/src/installation.ts         which copy, state folder, port (from mctl)
+packages/core/src/installation.ts         which copy (from mctl)
+packages/core/src/hub-place.ts            its state folder and port
 packages/core/src/hub-channel.ts          name of the channel, the client, the types of its messages
 apps/mctl/src/commands/hub.ts             start, stop, status
+apps/hub/test/trial-hub.ts                the hub with faults on request, for the tests of processes in test/
 ```
 
 No `domain/` yet: nothing here is logic of the domain, and an empty folder says nothing. The import rules stay as they
-are. The hub uses from `core` these two modules and the error classes.
+are. The hub uses from `core` these three modules and the error classes.
 
 ### 13. Specs
 
@@ -280,14 +290,14 @@ On Linux, Node 24.24, with small programs under `/tmp` that are deleted again. T
 | OpenAPI for health, and with a `POST` | Both valid |
 | Log with a limit, with a reader | No line lost between the two files |
 
-## Only Windows can prove
+## What only Windows can prove
 
 | What | How |
 |------|-----|
-| The start returns although its output is read, and the hub outlives it | `smoke.mjs` in CI |
-| Two at once, a killed hub, one home in two spellings | Integration tests, which run there too |
-| `status` and `stop` with a hung hub, also the sixth time in a row (free pipe instances) | Integration test |
-| The log is cut while another program reads it | Integration test |
+| The start returns although its output is read, and the hub outlives it | `smoke.mjs` and the integration tests. CI has proven it |
+| Two at once, a killed hub, one home in two spellings | Integration tests, which run there too. CI has proven it |
+| `status` and `stop` with a hung hub, also many times in a row (free pipe instances) | Integration test. CI has proven it |
+| The log is cut while another program reads it | A test with a reader. CI has proven it |
 | **Not in CI:** no console window appears, also from a Stream Deck key. Another user cannot send a command. A hub that was started as administrator. | By hand, with the steps in the handoff |
 
 ## Risks / Trade-offs

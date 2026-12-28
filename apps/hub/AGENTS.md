@@ -17,7 +17,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
 
 ## Rules
 
-- **Hono is used in `apps/hub/src/adapters/api.ts` and nowhere else.** A route is a row in
+- **Hono is used in `apps/hub/src/adapters/api.ts` and nowhere else,** apart from its adapter
+  for Node in `server.ts`. A route is a row in
   `ROUTES` of the contracts and a handler. What all routes have in common, such as the check
   of the body, stays in that file, so that a handler cannot forget it.
 - **Nothing that was sent goes back or into the log:** no value, no name of an unknown

@@ -205,6 +205,14 @@ try {
     const event = outcome(mctl('run', id, 'name=CI', '--json'));
     assert.equal(event.type, 'result', JSON.stringify(event));
   }
+  // Until B-116. The command must say so, and not look for a hub in the checkout.
+  const refused = spawnSync(process.execPath, [mctlJs, 'hub', 'start'], {
+    cwd,
+    env,
+    encoding: 'utf8',
+  });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /has no hub/);
   checkClaudeHook();
   checkChromeHost();
   renameSync(`${tools}-away`, tools);
