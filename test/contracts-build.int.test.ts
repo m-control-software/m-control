@@ -4,12 +4,21 @@ import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import * as contracts from '@m-control/contracts';
+// @ts-expect-error a script, so it has no types
+import * as script from '../scripts/contracts-schema.mjs';
 
 /**
  * packages/contracts as others get it: compiled, and found by its name through its
  * package.json. All other tests read its sources. This one builds it itself, into a
  * temporary folder, so it needs no step before it and never sees an old dist/.
  */
+
+const { replaceFile, schemaText } = script as {
+  replaceFile(old: string | undefined, next: string): string;
+  schemaText(contracts: object): string;
+};
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PACKAGE = path.join(REPO_ROOT, 'packages', 'contracts');
@@ -153,14 +162,40 @@ describe('scripts/contracts.mjs', () => {
   });
 
   it(
-    'writes the file that is in git, also from the build',
+    'finds the file in git up to date, also from the build',
+    () => {
+      write(SCHEMA, inRepo());
+      const r = node('pnpm contracts', SCRIPT);
+      expect(r.stderr).toBe('');
+      expect(r.stdout).toContain('up to date');
+      expect(r.status).toBe(0);
+    },
+    TEST_TIMEOUT
+  );
+
+  it(
+    'takes other line ends for no change',
+    () => {
+      const windows = inRepo().replaceAll(/\r?\n/g, '\r\n');
+      write(SCHEMA, windows);
+      const r = node('pnpm contracts', SCRIPT);
+      expect(r.stderr).toBe('');
+      expect(r.stdout).toContain('up to date');
+      expect(fs.readFileSync(file(), 'utf-8')).toBe(windows);
+    },
+    TEST_TIMEOUT
+  );
+
+  it(
+    'writes nothing when the file is missing',
     () => {
       fs.rmSync(file(), { force: true });
-      const first = node('pnpm contracts', SCRIPT);
-      expect(first.stderr).toBe('');
-      expect(first.status).toBe(0);
-      expect(fs.readFileSync(file(), 'utf-8')).toBe(inRepo());
-      expect(node('pnpm contracts', SCRIPT).stdout).toContain('up to date');
+      for (const args of [SCRIPT, [...SCRIPT, '--same-version']]) {
+        const r = node('pnpm contracts', args);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain(`git checkout origin/main -- ${SCHEMA}`);
+        expect(fs.existsSync(file())).toBe(false);
+      }
     },
     TEST_TIMEOUT
   );
@@ -189,6 +224,70 @@ describe('scripts/contracts.mjs', () => {
       const r = node('pnpm contracts --nope', [...SCRIPT, '--nope']);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain("'--nope'");
+    },
+    TEST_TIMEOUT
+  );
+});
+
+/**
+ * Both raise version 1 to 2 for another change. Far apart in the file, the changes
+ * alone would merge without a word, and version 2 would mean two contracts.
+ */
+describe('two branches that raise the version to the same number', () => {
+  const raised = { ...contracts, CONTRACT_VERSION: 2 };
+  const one = { ...raised, Aaa: z.string() };
+  const two = { ...raised, Zzz: z.string() };
+  const both = { ...one, ...two };
+
+  it(
+    'conflict in the file, and `pnpm contracts` leads out of it',
+    () => {
+      const repo = path.join(root, 'merge');
+      fs.mkdirSync(repo);
+      const git = (...args: string[]) => {
+        const r = spawnSync(
+          'git',
+          ['-c', 'user.name=x', '-c', 'user.email=x@example.com', ...args],
+          { cwd: repo, encoding: 'utf8', timeout: LIMIT_S * 1000 }
+        );
+        if (r.error) throw new Error(`git ${args[0]}: ${r.error.message}`);
+        return { status: r.status, output: r.stdout + r.stderr };
+      };
+      const commit = (text: string) => {
+        fs.writeFileSync(path.join(repo, 'x.json'), text);
+        for (const args of [
+          ['add', '-A'],
+          ['commit', '-qm', 'x'],
+        ]) {
+          expect(git(...args)).toEqual({ status: 0, output: '' });
+        }
+      };
+      git('init', '-q', '-b', 'main');
+      git('config', 'core.autocrlf', 'false');
+      commit(schemaText(contracts));
+      git('checkout', '-qb', 'one');
+      commit(schemaText(one));
+      git('checkout', '-q', 'main');
+      commit(schemaText(two));
+
+      const merge = git('merge', 'one');
+      expect(merge.status, merge.output).toBe(1);
+      const merged = fs.readFileSync(path.join(repo, 'x.json'), 'utf-8');
+      // The changes themselves have merged. Only the line with the digest has not.
+      expect(merged.match(/^<<<<<<< /gm)).toHaveLength(1);
+      expect(merged).toMatch(
+        /contracts:2",\n<<<<<<< .*\n {2}"\$comment": .*\n=======\n {2}"\$comment": .*\n>>>>>>> .*\n/
+      );
+
+      // As it is, and then with the file of either side.
+      const next = schemaText(both);
+      expect(() => replaceFile(merged, next)).toThrow(
+        /after a merge.*git checkout origin\/main/
+      );
+      for (const side of [one, two]) {
+        const old = schemaText(side);
+        expect(() => replaceFile(old, next)).toThrow(/Raise it to 3/);
+      }
     },
     TEST_TIMEOUT
   );
