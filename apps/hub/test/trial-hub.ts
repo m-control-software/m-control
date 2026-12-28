@@ -74,6 +74,11 @@ async function main(): Promise<void> {
       return this;
     };
   }
+  // Until the test lets it go on.
+  const gate = process.env['TRIAL_GATE'];
+  while (gate && !fs.existsSync(gate)) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
   // Several of them go on at the same millisecond, when everything is loaded.
   const at = Number(process.env['TRIAL_AT'] ?? 0);
   while (Date.now() < at);

@@ -25,6 +25,8 @@ import { findRoot } from '../installation';
  */
 const START_MS = 15_000;
 const STOP_MS = 10_000;
+/** Whoever cancels does not want to wait. */
+const CANCEL_MS = 500;
 /** After a forced end the system needs a moment. */
 const KILL_MS = 5_000;
 /** The exit code of a hub that found another one in its place. */
@@ -160,13 +162,17 @@ async function waitForHub(
   const end = Date.now() + START_MS;
   let attempt: Attempt | undefined;
   for (;;) {
-    const answer = await Promise.race([
+    let answer = await Promise.race([
       cancelled,
       askHub(copy.stateDir, 'status'),
     ]);
     if (answer === 'cancelled') {
-      await attempt?.end();
-      return fail('Cancelled. Nothing was started.');
+      // Once more: when it runs by now, another `start` can have told somebody so already.
+      answer = await askHub(copy.stateDir, 'status', { limitMs: CANCEL_MS });
+      if (answer.outcome !== 'answered' || answer.status.phase !== 'running') {
+        await attempt?.end();
+        return fail('Cancelled. Nothing was started.');
+      }
     }
     // One that this command has started may take its time.
     if (answer.outcome === 'silent' && !attempt?.isRunning()) {
@@ -450,9 +456,14 @@ function notRunning(stateDir: string, last: HubRecord | undefined): number {
 
 async function status(copy: Copy): Promise<number> {
   const { stateDir } = copy;
+  const before = readHubRecord(stateDir);
   const answer = await askHub(stateDir, 'status');
   if (answer.outcome === 'nobody') {
-    return notRunning(stateDir, readHubRecord(stateDir));
+    // Only a record that was there all the time: a hub that starts right now writes a new one,
+    // and one that stops cleanly takes its own away.
+    const after = readHubRecord(stateDir);
+    const isSame = before?.pid === after?.pid && before?.since === after?.since;
+    return notRunning(stateDir, isSame ? after : undefined);
   }
   if (answer.outcome === 'silent') return fail(silentHub(answer.reason));
   if (answer.outcome === 'unreachable') return fail(unreachableHub(stateDir));

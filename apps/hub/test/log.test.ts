@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MControlError } from '@m-control/core';
-import { describeFault, openLog } from '../src/adapters/log';
+import { describeFault, openLog, placeOf } from '../src/adapters/log';
 
 let state: string;
 let file: string;
@@ -211,6 +211,27 @@ describe('a log that is deleted while the hub runs', () => {
   });
 });
 
+describe('a log that somebody empties while the hub runs', () => {
+  it('goes on from its new end', () => {
+    const log = openLog(state);
+    log.write('info', 'one');
+    fs.writeFileSync(file, '');
+    log.write('info', 'two');
+    expect(fs.readFileSync(file, 'utf-8')).not.toContain('\0');
+    expect(lines(file).map((line) => line.event)).toEqual(['two']);
+  });
+
+  it('goes on behind the last whole line that was left', () => {
+    const log = openLog(state);
+    log.write('info', 'one');
+    const { size } = fs.statSync(file);
+    log.write('info', 'two');
+    fs.truncateSync(file, size + 5);
+    log.write('info', 'three');
+    expect(lines(file).map((line) => line.event)).toEqual(['one', 'three']);
+  });
+});
+
 describe('what the log has of a fault', () => {
   const MARK = 'MARKER';
   const error = (fields: object) => Object.assign(new Error('x'), fields);
@@ -303,6 +324,22 @@ describe('what the log has of a fault', () => {
     ['properties that throw', throwing],
   ])('has nothing of %s', (_what, err) => {
     expect(JSON.stringify(describeFault(err))).not.toContain(MARK);
+  });
+
+  // The hub does nothing else meanwhile. With a pattern that goes back and forth in the line,
+  // this takes a minute, and now no time that can be measured.
+  it('does not take long, whatever is in the stack', () => {
+    const long = `    at ${' ('.repeat(256 * 1024)}`;
+    expect(describeFault(stack('x', long, `${long}:1:1)`)).at).toEqual([]);
+  });
+
+  it('has a place in a folder with brackets in its name', () => {
+    const hub = path.join(state, 'Files (x86)', 'apps', 'hub');
+    expect(placeOf(`    at f (${hub}/a.js:1:2)`, hub)).toBeUndefined();
+    fs.mkdirSync(hub, { recursive: true });
+    fs.writeFileSync(path.join(hub, 'a.js'), '');
+    expect(placeOf(`    at f (${hub}/a.js:1:2)`, hub)).toBe('a.js:1:2');
+    expect(placeOf(`    at async ${hub}/a.js:1:2`, hub)).toBe('a.js:1:2');
   });
 
   it('has no long number from a stack either', () => {

@@ -32,14 +32,23 @@ function read(err: object, key: string): unknown {
 const root = findRoot('hub', __dirname);
 const own = root === null ? undefined : path.join(root, 'apps', 'hub');
 
-/** `src/hub.ts:12:3` for a line of a stack, or undefined for what is no place that we know. */
-function placeOf(line: string): string | undefined {
+/**
+ * `src/hub.ts:12:3` for a line of a stack, or undefined for what is no place that we know. A
+ * line can be as long as a body, so nothing here looks at one more than once.
+ */
+export function placeOf(line: string, folder = own): string | undefined {
+  let place = line.trim();
+  if (!place.startsWith('at ')) return undefined;
+  // `at name (place)`, `at place` or `at async place`.
+  place = place.endsWith(')')
+    ? place.slice(place.indexOf(' (') + 2, -1)
+    : place.slice(3).replace(/^async /, '');
   // Numbers of any length could be data too.
-  const parts = /^\s*at (?:.* \()?(.+?):(\d{1,7}):(\d{1,7})\)?$/.exec(line);
-  if (!parts) return undefined;
-  const [, where, ...position] = parts;
-  if (/^node:[a-z0-9_/]+$/.test(where)) return [where, ...position].join(':');
-  if (own === undefined) return undefined;
+  const position = /:(\d{1,7}):(\d{1,7})$/.exec(place.slice(-16));
+  if (!position) return undefined;
+  const where = place.slice(0, -position[0].length);
+  if (/^node:[a-z0-9_/]+$/.test(where)) return place;
+  if (folder === undefined) return undefined;
   let file = where;
   if (where.startsWith('file:')) {
     try {
@@ -49,9 +58,9 @@ function placeOf(line: string): string | undefined {
     }
   }
   if (!path.isAbsolute(file) || !fs.existsSync(file)) return undefined;
-  const inside = path.relative(own, file);
+  const inside = path.relative(folder, file);
   if (inside.startsWith('..') || path.isAbsolute(inside)) return undefined;
-  return [inside.replaceAll('\\', '/'), ...position].join(':');
+  return inside.replaceAll('\\', '/') + position[0];
 }
 
 /**
@@ -77,7 +86,7 @@ export function describeFault(err: unknown): Record<string, Field> {
         : 'Error',
     ...(isCode ? { code } : {}),
     at: (typeof stack === 'string' ? stack.split('\n') : [])
-      .map(placeOf)
+      .map((line) => placeOf(line))
       .filter((place) => place !== undefined)
       .slice(0, 10),
   };
@@ -138,11 +147,23 @@ export function openLog(stateDir: string, maxBytes = MAX_BYTES): Log {
   const line = (level: string, event: string, fields: object) =>
     `${JSON.stringify({ time: new Date().toISOString(), level, event, ...fields })}\n`;
 
+  /** The end of the last whole line. A hub can have crashed in the middle of the next one. */
+  const findEnd = () => {
+    const content = fs.readFileSync(file);
+    position = content.lastIndexOf('\n') + 1;
+    isCut = position < content.length;
+  };
+
   /** Opens the file, or opens it again when it is not the one with this name any more. */
   const open = () => {
     if (handle !== undefined) {
       const there = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
-      if (there?.ino === fs.fstatSync(handle, { bigint: true }).ino) return;
+      const { ino, size } = fs.fstatSync(handle, { bigint: true });
+      if (there?.ino === ino) {
+        // Somebody has emptied it. Behind its end, a line would begin with zeros.
+        if (size < position) findEnd();
+        return;
+      }
       wasDeleted = true;
       fs.closeSync(handle);
       handle = undefined;
@@ -151,10 +172,7 @@ export function openLog(stateDir: string, maxBytes = MAX_BYTES): Log {
     const flags = fs.constants.O_RDWR | fs.constants.O_CREAT;
     handle = fs.openSync(file, flags, 0o600);
     fault = null;
-    // The hub before can have crashed in the middle of its last line.
-    const content = fs.readFileSync(file);
-    position = content.lastIndexOf('\n') + 1;
-    isCut = position < content.length;
+    findEnd();
     if (wasDeleted) append(line('warn', 'log-gone', {}));
     wasDeleted = false;
   };

@@ -222,6 +222,36 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
     }
   );
 
+  // The first command stands still while its hub begins to run, so that it cannot know it.
+  it.skipIf(WINDOWS)(
+    'that is cancelled leaves a hub alone that another one has reported',
+    async () => {
+      const box = newBox();
+      const gate = path.join(box.work, 'gate');
+      const mctl = path.join(box.rootOf('one'), 'apps/mctl/dist/index.js');
+      const first = spawn(process.execPath, [mctl, 'hub', 'start'], {
+        env: { ...box.env, TRIAL_GATE: gate },
+        stdio: ['ignore', 'pipe', 'inherit'],
+      });
+      onTestFinished(() => void first.kill('SIGKILL'));
+      let stdout = '';
+      first.stdout.on('data', (chunk) => (stdout += chunk));
+      const ended = new Promise((resolve) => first.once('close', resolve));
+      const pid = await until('its hub is loading', () => hubsIn(box)[0]);
+      first.kill('SIGSTOP');
+      fs.writeFileSync(gate, '');
+      const second = await box.mctl(['hub', 'start']);
+      expect(second.status, second.stderr).toBe(0);
+      expect(second.stdout).toContain('runs already');
+
+      first.kill('SIGINT');
+      first.kill('SIGCONT');
+      expect(await ended).toBe(0);
+      expect(stdout).toContain('OK The hub runs');
+      expect((await box.status())?.pid).toBe(pid);
+    }
+  );
+
   it('names a state folder that is a file', async () => {
     const box = newBox();
     fs.mkdirSync(path.dirname(box.state), { recursive: true });

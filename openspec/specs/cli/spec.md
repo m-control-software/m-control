@@ -265,7 +265,8 @@ when the hub of this copy runs.
 
 ### Requirement: A start that fails leaves nothing and says why
 When a hub ends before it answers and gives no reason, `mctl hub start` SHALL say where to look, and whether anything
-can be written there. When the command is cancelled while it waits, it SHALL leave no hub behind.
+can be written there. When the command is cancelled while it waits, it SHALL leave no hub behind, unless that hub runs by
+then: another command can have said so already.
 
 #### Scenario: A full disk
 - **WHEN** nothing can be written into the state folder, so that the hub ends without a word
@@ -274,6 +275,10 @@ can be written there. When the command is cancelled while it waits, it SHALL lea
 #### Scenario: Cancelled
 - **WHEN** the user presses Ctrl+C while `mctl hub start` waits for the hub that it has started
 - **THEN** that hub is ended, the message says so, and the exit code is 1
+
+#### Scenario: Cancelled too late
+- **WHEN** the user presses Ctrl+C, and the hub runs already when the command looks once more
+- **THEN** the hub goes on, its address is printed, and the exit code is 0
 
 ### Requirement: A started hub is on its own
 The hub that `mctl hub start` has started SHALL go on when the terminal, the script or the program that started it ends.
