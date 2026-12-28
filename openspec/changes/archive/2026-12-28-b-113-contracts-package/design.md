@@ -189,6 +189,10 @@ number does not, it stops and says to raise it. `--same-version` is the way past
 `main` yet and for a corrected text. It cannot see a changed meaning with the same shape, or somebody who uses the flag
 wrongly. Both show in the diff, and `REVIEW.md` gets a line.
 
+**Two branches that raise it to the same number** would merge without a word, and one version would mean two contracts.
+So the line below the version has a digest of the content, and git reports a conflict there. After it is resolved,
+`pnpm contracts` asks for the next number. This was tried with a real merge.
+
 Rejected: a hash in place of a number (nobody could forget it, but the owner chose a number, and "newer" would be
 lost), and a comparison with `main` through git (CI has only the last commit).
 
@@ -204,8 +208,10 @@ is not turned into `unknown`: that would hide the mistake.
 
 ### 8. The JSON Schema file
 
-**One file, `packages/contracts/schemas/contracts.schema.json`,** with every shape under `$defs`, and
-`$id: urn:m-control:contracts:<version>`. One file per shape was rejected: references between files need a base
+**One file, `packages/contracts/schemas/contracts.schema.json`,** with everything that the package exports under `$defs`,
+and `$id: urn:m-control:contracts:<version>`. The routes, the topics, the HTTP statuses of the errors and the list of
+content are no shapes, but an open client breaks with them as well. They are there as a `const`, with each schema by its
+name, so every tool for JSON Schema can still read the file. One file per shape was rejected: references between files need a base
 address, and nobody reads a single one today. B-402 can cut out what a provider needs.
 
 **It says what is accepted.** zod's default describes what comes out of the parser, and then says that a session with an

@@ -122,7 +122,7 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there.
 
 **Test fails:** `pnpm vitest run <path>` runs one file. Tool tests spawn the tool, so its stderr is in the output.
 
-**The JSON Schema is stale:** run `pnpm contracts` and commit the file. It refuses a changed shape until `CONTRACT_VERSION` is raised, and its message says when `--same-version` is right.
+**The JSON Schema is stale:** run `pnpm contracts` and commit the file. It refuses a change until `CONTRACT_VERSION` is raised, and its message says when `--same-version` is right. A merge conflict in that file means that two branches raised the version: take the file of `main`, run the command, and raise once more.
 
 **Look fails:** it names the text, the font and the screen. Make the font narrower with `width` in `packages/tokens/src/fonts.ts`, or shorten the text. `pnpm look --page=<file.html>` writes all screens into one file to look at.
 

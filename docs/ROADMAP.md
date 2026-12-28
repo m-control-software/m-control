@@ -193,7 +193,9 @@ one adds a tablet, a phone and other computers (Phase 7). Retrofitting identity
 and permissions is expensive, so the first version builds these seams and
 nothing more:
 
-B-113 has the shape of each one. The hub keeps it from the item in the second column on.
+The shapes that a client sees are in `packages/contracts` since B-113: device, scopes, sensitivity,
+cursor and idempotency key. The audit record and the interface of the transport are not among them:
+B-115 designs both. The hub keeps each seam from the item in the second column on.
 
 | Seam | Built in | Why it matters later |
 |------|----------|----------------------|
