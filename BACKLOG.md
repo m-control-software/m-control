@@ -888,7 +888,7 @@ The owner approved "Place" on 2026-12-24, without having seen it on the Xeneon: 
 Merged on 2026-12-24 as 90c60de (#19).
 
 ### B-102 · Design tokens, themes and status semantics
-`doing` · M · deps: B-101 · branch: b-102-design-tokens-themes-and-status-semantics
+`done` · M · deps: B-101
 Colour, type, spacing, radius, elevation, motion and density tokens as CSS
 variables; light and dark themes; status shown by colour **plus** icon
 **plus** motion (colour-blind safe); reduced-motion support. The source is
@@ -900,6 +900,7 @@ Done when: the tokens are the only source of these values (a lint or check
 forbids raw colours in components), and an automatic check passes for every theme and font:
 contrast, and no word cut off. The mockup fails the second in most fonts. The sizes for the strip
 are not tried on the Xeneon until O-6, so changing one must take a single edit.
+The owner accepted the look on 2026-12-28. Merged on 2026-12-28 as cd869aa (#44).
 
 ### B-103 · Spike and decide the frontend stack (ADR)
 `doing` · M · deps: B-029, B-101; decides D-05 · branch: b-103-spike-and-decide-the-frontend-stack-adr
