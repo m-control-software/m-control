@@ -6,7 +6,6 @@ jobs:
   time:
     runs-on: windows-latest
     timeout-minutes: 30
-    env: { TEMP: '${{ runner.temp }}', TMP: '${{ runner.temp }}' }
     steps: &setup
       - uses: actions/checkout@v7
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -18,7 +17,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node experiment.mjs
-        env: { WHAT: '${{ github.job }}', CI: 'true' }
+        env: { WHAT: '${{ github.job }}', CI: 'true', TEMP: '${{ runner.temp }}', TMP: '${{ runner.temp }}' }
   busy-windows:
     runs-on: windows-latest
     timeout-minutes: 30
