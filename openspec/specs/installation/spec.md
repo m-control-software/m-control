@@ -187,7 +187,8 @@ answers SHALL go on as the same process.
 
 ### Requirement: A switch starts no hub when none runs
 When no hub runs during an install or a rollback, or it is just being stopped, none SHALL be started, whatever ran at an
-earlier time.
+earlier time. Only when a hub hangs and the install or the rollback already waits for it, the hub of the new version
+SHALL be started also if the user runs `mctl hub stop` meanwhile.
 
 #### Scenario: Stopped by the user
 - **WHEN** the user has stopped the hub and then installs an update or rolls back

@@ -253,6 +253,18 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     await expectNoHub(box);
   });
 
+  it('starts none when a clean stop has taken the record away already', async ({
+    onTestFinished,
+  }) => {
+    const box = newInstalledBox(onTestFinished, [A, B]);
+    await hubThatEndsAt(box, 'status', onTestFinished);
+    // Its process still has the lock, for the last moment.
+    fs.rmSync(hubRecordFile(box.state));
+    const { stdout, stderr } = await rollback(box);
+    expect(stdout + stderr).not.toMatch(/hub/i);
+    await expectNoHub(box);
+  });
+
   it('replaces one that hangs and has the same version', async ({
     onTestFinished,
   }) => {
