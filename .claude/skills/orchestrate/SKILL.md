@@ -111,7 +111,11 @@ verifier yourself, as subagents, and nobody carries blocks between sessions.
 5. **At the end, one report:** what is merged, what waits, what to check on a device,
    and which decisions come next.
 
-Start a batch in a new session: a long chat costs more and remembers less.
+While it runs, send the owner short news when something is decided, done or stuck, so
+that they can step in. In a cloud session, read [cloud.md](cloud.md) before you start the
+first agent.
+
+Start a batch in a new session: a long chat costs more and remembers less (section 6).
 
 ## 4. Check what comes back
 
@@ -143,7 +147,9 @@ Never accept a handoff on its word.
 ## 5. Merge
 
 Merging needs the owner's go, for each item or as a standing approval they
-gave in this session.
+gave in this session. In a batch, their yes to a proposal is also the go for its merge,
+when the verifier accepts and CI is green on both systems, on exactly that commit. **Not when the
+result differs from the proposal:** then list what a user notices, and ask first.
 
 The implementer opens the draft pull request. If there is none, open it yourself
 (step 0). Opening one is not an approval to merge.
@@ -189,7 +195,37 @@ and finish the rest.
 `BACKLOG.md` status changes are the one thing you may commit to `main`
 without asking: `chore(backlog): …`, after `pnpm backlog check`.
 
-## 6. Keep it light
+## 6. Hand over to a new session
+
+You cannot measure how full your context is, so go by what you can see. **Propose a new
+session** when nothing is in flight and one of these is true:
+
+- a batch has ended, or an M or L item is merged and the next one is as big;
+- this chat was summarized once. Details are getting lost from then on.
+
+Never in the middle of an item or while an agent works: finish that first. The owner
+decides. When they say yes:
+
+1. **Empty the chat into the repo.** Go through what was decided, found or promised here,
+   and put into `BACKLOG.md` what is only in this chat. Read it as somebody who was not
+   here: a file that the owner attached, a folder in `/tmp` and the notes of an agent do
+   not reach the next session, so say how to get them again.
+2. **Leave nothing behind:** no agent that runs, no commit that is not pushed, CI on
+   `main` looked at.
+3. **Give the owner one prompt to paste,** with only what the repo does not say:
+   - the role, and that the state is in `BACKLOG.md`;
+   - the items they want next, in order, and what they have approved already;
+   - which models they have at the moment;
+   - what the next implementer and verifier should look at first, and what you are least
+     sure about;
+   - what waits for the owner.
+
+   A line that you would write into every such prompt belongs into this skill. Put it
+   here instead.
+4. **Say that this session is over.** Two orchestrators at once get into each other's way
+   in `BACKLOG.md`.
+
+## 7. Keep it light
 
 The process must cost less than the mistakes it prevents.
 

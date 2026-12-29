@@ -1,0 +1,33 @@
+# Running agents in a Claude Code cloud session
+
+Read this before the first subagent of a session in the cloud. Each point cost time once.
+The versions of Node and pnpm are in `AGENTS.md`, the merge through the API is in `SKILL.md`,
+section 5. When a point is no longer true, delete it.
+
+## Starting them
+
+- **A clone for each agent.** `isolation: worktree` was denied, and that is no reason to
+  put two agents into one checkout. Clone next to the main checkout, set the remote to
+  GitHub, and use a clone of your own for commits to `BACKLOG.md` while an agent works in
+  the main one.
+- **They run in the background,** also when told not to. Look at their branch, their notes
+  and CI with commands of at most 10 minutes each, and keep your turn open: after your
+  reply, nobody hears of their result until the owner writes again.
+- **Sessions get cut off,** by a usage limit or a restart. Tell every agent to push often.
+  A verifier does not push, so it keeps notes in a file outside the repository, after each
+  point. A new agent can go on from there.
+
+## What to put into their prompts
+
+- There is no `pwsh`, so `pnpm verify` stops at `smoke`, on `main` too. Run the steps with
+  `pnpm verify --only=<step>`, and let CI decide.
+- An item that touches processes, files or Windows gets three full attempts of CI on its
+  last commit. One green run hid flaky tests in B-104.
+- `GIT_CONFIG_GLOBAL` is set, so `git config --global` changes the real file under a
+  throwaway HOME too. Most likely that is how the author of our commits once became a test
+  name. Set an identity only inside the repository of a test.
+- A hub or an install in a test gets a throwaway HOME, `M_CONTROL_STATE_DIR` and
+  `M_CONTROL_HUB_PORT`. End only processes that you started, by their id.
+- GitHub answers only to REST (`gh api repos/…`). GraphQL is blocked, and with it most of
+  `gh pr`.
+- A denied permission is reported, never worked around.
