@@ -327,9 +327,14 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
         answer: { ...asTheHubOf(box, pid), proof: 'made up' },
         has: ['channel', 'lock', `process-${pid}`],
       });
-      const { stderr } = await rollback(box);
-      expect(stderr).toContain('Another program has taken the place');
-      expect(stderr).toContain('So there was no hub to replace. The switch');
+      const { stderr } = await rollback(box, other.foreign);
+      // Only Linux shows that it is no hub of the user.
+      expect(stderr).toContain(
+        process.platform === 'win32'
+          ? 'No hub was replaced. The switch is done.'
+          : 'So there was no hub to replace. The switch is done.'
+      );
+      expect(stderr).toContain('another user of this computer');
       expect(stderr).not.toMatch(/WARN|could not be stopped/);
       expect(box.current()).toBe(previous);
       expect(lives()).toBe(true);

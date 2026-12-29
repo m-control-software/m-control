@@ -9,15 +9,15 @@ without a proof**, and one trial with a second Windows user. What the building c
 - **The advice of the item is right, and a plain proof is enough.** The hub writes a random text into `hub.json` and
   sends it with every answer. The other user can neither read that file nor reach a hub that runs, and `mctl` never
   sends the proof, so there is no way to learn it. A question with a signed answer buys nothing more here.
-- **It closes all three effects:** the foreign program is not reported as the hub, gets no question for a secret, and
-  `stop` ends nothing that it names.
+- **For a program that answers, it closes all three effects:** it is not reported as the hub, gets no question for a
+  secret, and `stop` ends nothing that it names.
 - **It does not let a hub start** while the other program has the names. Only names that cannot be worked out would,
   and they break older versions. `mctl` says what happened and what to do.
 - **Linux has a smaller version of the same hole,** found here: with the record of a killed hub whose process id was
   given out again, another user could make `mctl hub stop` end that process. It is closed too.
-- **One rest on Windows:** the same rare case (a killed hub, its process id given out again to a process of yours, the
-  other user holding the names, and you running `stop`) can still end that one process. Closing it costs a PowerShell
-  start, and is left out.
+- **One rest on Windows:** a program that says nothing, after a hub was killed and its process id was given out again,
+  still looks like a hub that hangs. `stop`, an install and a rollback can then end the process with that id. Decision 6
+  has all of it. Closing it with a PowerShell start was left out.
 
 Much of this was tried on Linux, with small programs and with a prototype in a copy outside of the repository: see
 [What was tried](#what-was-tried). What is said about Windows comes from #49 or is reasoning, and the table says which.
@@ -46,8 +46,8 @@ administrator: both can read every file here (B-114, decision 1).
 - At each start the hub makes 32 random bytes and writes them into its record, as `proof`, before it listens on the
   channel. The record has mode 600 on Linux, and on Windows the rights of the state folder.
 - Every answer on the channel carries it: a status, the answer to `stop`, a credential, a code, and a refusal.
-- `mctl` counts an answer only when its proof is the one in the record. It reads the record just before it asks and
-  again when the answer is there, and either one may match.
+- `mctl` counts an answer only when its proof is the one in the record. It reads the record just before each question: a
+  hub that stops takes its record away after the answer, and one that has just started has the right one at the next.
 - `mctl` never sends the proof, prints it or passes it on: the function in `core` that asks takes it out of the answer.
   The hub puts it into no log and no answer of the HTTP API.
 
@@ -159,7 +159,8 @@ Then run: mctl hub start
 
   | What `mctl` finds | What it says |
   |---|---|
-  | An answer without the proof, for a second | The text above |
+  | An answer without the right proof, for a second. On Linux the system says that no process of this user has the lock | The text above |
+  | The same, and on Linux a process of this user has the lock, or it is Windows | That it can be a hub of the user that cannot write its record |
   | Linux: somebody has the lock, nobody answers, and the system says that no process of this user has it | The text above |
   | Windows: somebody has the names and says nothing, and there is no record, or no process with the id of the record exists | The text that names both: a hub that froze before its record looks the same |
   | Somebody has the names and says nothing, and the process of the record exists | As today: "A hub runs, but it does not answer", and `stop` ends it by the rule of decision 6 |
@@ -190,11 +191,22 @@ taken. A foreign program can give the answer and take the name (#49).
 | A hub that hangs | Its record is there and names it, so it is ended as today |
 | No record, on Windows | Nothing is ended, and the message says so, as today |
 
-**The rest on Windows.** A hub was killed, its record stayed, Windows gave its process id to another process of the
-user, the other user holds the names and says nothing, and the user runs `mctl hub stop`: that one process is ended.
-The other user cannot choose it. To close it, `mctl` would have to ask Windows when the process started and compare
+**The rest on Windows.** A hub was killed, its record stayed, and Windows gave its process id to another process of the
+user. The other user has two of the three names, that of this process and either the channel or the lock, and says
+nothing. Then:
+
+- `mctl hub stop` ends that process by force;
+- **so does an install or a rollback,** without a question: `start --after-switch` takes it for a hub that hangs, ends it
+  and starts the hub of the new version, which fails while the names are taken;
+- `status` and `start` end nothing, but say that a hub runs and that `mctl hub stop` ends it;
+- each command judges anew: a program that answered one of them, and was reported, can be silent for the next.
+
+The other user cannot choose the process, and cannot see from the record which id it has. They can see the processes of
+the computer, and take the names of many. To close it, `mctl` would have to ask Windows when the process started and compare
 that with the record, which needs a PowerShell start: about 30 lines, and a hidden PowerShell is what #48 did not
-want. Left out. On Linux the same case worked before this change (tried here) and is closed by the row above.
+want. Left out. An idea for later: the hub works in a folder of its own, and Windows lets nobody remove the working
+folder of a process that lives. On Linux the same case worked before this change (tried here) and is closed by the row
+above.
 
 A hub that answers is told to stop only after it has proven itself. A program that says nothing can still get the
 command `stop`, which has nothing in it.
@@ -244,7 +256,8 @@ No new test waits for the 10 seconds of a forced stop: a foreign program is know
 
 ## "Done when", read exactly
 
-- *"is never reported as the hub"*: decisions 1 and 4.
+- *"is never reported as the hub"*: decisions 1 and 4, for every program that answers. The rest on Windows of decision 6
+  is reported as "a hub runs, but it does not answer".
 - *"gets no question for a secret"*: `mctl` asks for a secret only after the hub has proven itself in the same command.
   If that hub ends in the next instant and another program takes the name, the question can still reach it. It has
   nothing in it, and the answer is thrown away. Closing that as well would need a question and an answer on one
@@ -292,8 +305,13 @@ of it is in this change.
   millisecond, any program looked silent.
 - **On Windows, silence without a usable record names both cases:** a hub that froze between the lock and its record looks
   the same as a program of somebody else. Before this change the message there was that a hub runs.
-- **A hub that cannot write its record again,** because the disk is full or read-only, is called another program. It logs
-  `record-not-written`. It takes a deleted record and such a disk at once.
+- **A hub that cannot write its record again,** because its disk is full or its folder read-only, cannot prove itself. On
+  Linux the holder of the lock is a process of the user then, so the text says that it is most likely the own hub, what
+  to do, and which process it is. `stop` leaves it alone: the folder is quickly repaired, and `kill` ends it cleanly.
+  Windows does not show it, so there the text names both cases, and is never certain that it is no hub of the user. The
+  hub logs `record-not-written` once.
+- **A hub that root has started in the folder of the user** refuses the connection with `EACCES`, and nobody else can
+  have made that channel. The text says so, and that it has to be ended as administrator.
 - **An older hub that hangs** is ended by `stop` as before: its record names it, and it gives no answer to be believed.
 - Tried by hand on Linux: 46 starts and stops next to 1476 runs of `status`, with ten busy processes on two cores and the
   record deleted every 0.7 s, without one false report. The four pairs of an older and a newer `mctl` and hub. Two user
@@ -321,11 +339,12 @@ of it is in this change.
 ## Risks / Trade-offs
 
 - **A real hub is called foreign.** This is worse than the hole, because nobody could stop that hub on Windows. → The
-  record is written before the hub listens and written again when it is gone, `mctl` reads it before and after, and it
+  record is written before the hub listens and written again when it is gone, `mctl` reads it before each question, and it
   asks again for a second. A test starts and stops a hub while `status` is asked.
 - **An older hub cannot be ended with the newer `mctl`.** → Only a developer can have one. The message names the process
   and the command.
-- **The rest on Windows** of decision 6. → Named in the pull request. It needs four things at once and ends one
-  process that nobody can choose.
+- **The rest on Windows** of decision 6. → Named in the specs, the README and the pull request. It needs a killed hub, its
+  id given out again and a silent program with two names, and then `stop`, an install or a rollback. It ends one process
+  that nobody can choose.
 - **A state folder that others can write to.** → The README. Nothing in this design can help there.
 - **An older `mctl` is not protected.** → It never was. After the install it is not the one that runs.

@@ -3,7 +3,8 @@
 ### Requirement: A switch leaves alone what is not the user's hub
 When another program has the place of the hub and cannot prove to be the hub of the user, an install and a rollback
 SHALL end nothing and start nothing, SHALL say so with what to do, and SHALL count as done. The same SHALL hold for a hub
-from before the proof: it is not replaced, and the message says how to end it by hand.
+from before the proof: it is not replaced, and the message says how to end it by hand. A program on Windows that says
+nothing can count as a hub that hangs, with the consequences that `cli` names in "A silent program on Windows".
 
 #### Scenario: Another program has the names
 - **WHEN** no hub of the user runs, another program has the names of the hub and answers as a hub would, and the user

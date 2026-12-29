@@ -3,7 +3,8 @@
 ### Requirement: mctl believes only a hub that proves itself
 `mctl` SHALL treat a program on the local channel of a state folder as its hub only when the answer of that program
 carries the proof that is in the record of that folder. `mctl` SHALL never send the proof. A hub that starts, stops or
-is replaced at that moment SHALL NOT be taken for another program.
+is replaced at that moment SHALL NOT be taken for another program. A program that says nothing is another matter: see
+"A silent program on Windows".
 
 #### Scenario: A hub that starts and stops meanwhile
 - **WHEN** a hub is started and stopped again and again while `mctl hub status` is run many times
@@ -37,9 +38,21 @@ it names.
 - **THEN** that process goes on, the program is not sent the command to stop, and the exit code is 1
 
 #### Scenario: A program that only holds the names
-- **WHEN** another user has the lock and says nothing, and no hub of the user runs
-- **THEN** `mctl hub status` and `start` say that another program has the place of the hub, and do not say that a hub
-  runs
+- **WHEN** another user has the lock and says nothing, no hub of the user runs, and on Windows no process has the id of
+  the record
+- **THEN** `mctl hub status` and `start` say that a program has the place of the hub, and do not say that a hub runs
+
+### Requirement: A silent program on Windows
+Windows does not show `mctl` whose program has a name. When a hub was killed there, its record is still in the state
+folder and its process id belongs to another process by now, a program that says nothing SHALL count as a hub that
+hangs. If it also has the name of that process, `mctl hub stop`, an install and a rollback end that process by force.
+The other program cannot choose which process that is. This is a known limit and not a promise.
+
+#### Scenario: The known limit
+- **WHEN** the record of a killed hub names an id that now belongs to another process of the user, and another user has
+  the name of that process and the channel or the lock, and says nothing
+- **THEN** `mctl hub status` and `start` say that a hub runs and does not answer or cannot be reached, and
+  `mctl hub stop` ends that process
 
 ### Requirement: A secret is asked only from a proven hub
 `mctl` SHALL ask for a credential or a code only after the hub has proven itself in the same command.
@@ -51,8 +64,8 @@ it names.
 ### Requirement: Only the process of the record is ended by force
 When a hub does not end by itself, `mctl` SHALL end by force only the process that the record of the state folder names
 and that the system confirms: on Linux the process that holds the lock, as the system itself reports for the processes
-of the user, also when no record is left; on Windows the process of the record that holds the name of that process. It
-SHALL never end a process because an answer without the proof names it.
+of the user, also when no record is left; on Windows the process of the record, when somebody holds the name of that
+process. It SHALL never end a process because an answer without the proof names it.
 
 #### Scenario: A hub that hangs
 - **WHEN** the hub of the user hangs and the user runs `mctl hub stop`
@@ -74,13 +87,25 @@ version from before the proof too: `mctl` SHALL show nothing of its answer, ask 
 
 ### Requirement: The message does not claim more than is known
 When an answer or the record has no proof, or when somebody says nothing and the system does not show whose it is, the
-message SHALL say that it can also be a hub of the user, and how to end that one by hand. It SHALL name a process only
-from the record of the state folder, never from the answer.
+message SHALL say that it can also be a hub of the user, and what to do then. The same SHALL hold for a wrong proof,
+unless the system shows that no process of the user has the lock. The message SHALL name a process only from the record
+or from the system, never from the answer.
 
 #### Scenario: A hub of an older checkout
 - **WHEN** a hub from before the proof runs, and the user runs `mctl hub status`, `start` or `stop` of a newer `mctl`
 - **THEN** the message says that it can be a hub from before this version, names the process of the record and how to end
   it, that hub goes on, and the exit code is 1
+
+#### Scenario: A hub that cannot write its record again
+- **WHEN** the record of a running hub is deleted, the hub cannot write it again, and the user runs `mctl hub status`,
+  `start` or `stop`
+- **THEN** the hub goes on, and the message says that the hub cannot write `hub.json` into its state folder and what to
+  do: on Linux as the most likely case, on Windows as one of two
+- **AND** when the hub can write there again, the next `mctl hub status` shows it as running
+
+#### Scenario: A hub of an administrator on Linux
+- **WHEN** root has started a hub in the state folder of the user, and the user runs `mctl hub status`
+- **THEN** the message says that it was most likely started as administrator and has to be ended as administrator
 
 ### Requirement: An older mctl works with a hub that proves itself
 The proof SHALL be an addition that an older `mctl` ignores: its `status`, `start` and `stop` SHALL work with a newer hub

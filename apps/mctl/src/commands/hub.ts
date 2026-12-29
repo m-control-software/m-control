@@ -109,9 +109,13 @@ export async function runHub(args: string[]): Promise<number> {
 const useOfFolder = (stateDir: string) =>
   `The state folder is ${stateDir}. Correct it, or the variable M_CONTROL_STATE_DIR if you have set it.`;
 
-/** What to do about a program that has the place of the hub and did not prove to be it. */
+/**
+ * What to do about a program that has the place of the hub and did not prove to be it. It
+ * claims only what the system shows.
+ */
 function foreignHub(stateDir: string, { orHub }: ForeignHub): string {
-  const ending = `Then run: mctl hub start\n(The state folder is ${stateDir}.)`;
+  const place = `(The state folder is ${stateDir}.)`;
+  const ending = `Then run: mctl hub start\n${place}`;
   if (orHub === null) {
     return (
       `Another program has taken the place of your hub. It is not your hub: it could not prove that it is.\n` +
@@ -123,16 +127,38 @@ function foreignHub(stateDir: string, { orHub }: ForeignHub): string {
   const { is, pid } = orHub;
   const kill =
     process.platform === 'win32' ? `taskkill /F /PID ${pid}` : `kill ${pid}`;
+  if (is === 'unwritten' && pid !== undefined) {
+    return (
+      `Most likely this is your own hub. It could not prove it, because it cannot write hub.json into its state folder.\n` +
+      `mctl has ended nothing.\n` +
+      `Make that folder writable, or make room on its disk. Then run: mctl hub status\n` +
+      `Or end it yourself: ${kill}\n${place}`
+    );
+  }
+  const start =
+    `A program has the place of your hub, and it could not prove that it is your hub.\n` +
+    `mctl has told it nothing and has ended nothing. While it runs, no other hub can start.\n`;
+  if (is === 'administrator') {
+    return (
+      `${start}Your user may not talk to it, so most likely it is a hub that was started as administrator (root).\n` +
+      `End it as administrator too, with M_CONTROL_STATE_DIR set to the state folder: mctl hub stop\n${ending}`
+    );
+  }
   const which =
     pid === undefined
       ? 'Look for a node process with\n  apps/hub in its command line, and end it yourself.'
       : `That would be process ${pid}. If this is a\n` +
         `  node process with apps/hub in its command line, end it yourself: ${kill}`;
+  const hub = {
+    older: `from before this version of m-control. ${which}`,
+    hanging: `that hangs, or that was started as administrator. ${which}`,
+    unwritten:
+      'that cannot write hub.json into its state folder. Make that\n' +
+      '  folder writable, or make room on its disk. Then run: mctl hub status',
+  }[is];
   return (
-    `A program has the place of your hub, and it could not prove that it is your hub.\n` +
-    `mctl has told it nothing and has ended nothing. While it runs, no other hub can start.\n` +
-    `It is one of these:\n` +
-    `- A hub of yours ${is === 'older' ? 'from before this version of m-control' : 'that hangs'}. ${which}\n` +
+    `${start}It is one of these:\n` +
+    `- A hub of yours ${hub}\n` +
     `- A program of another user of this computer. Sign that user out, or restart the computer.\n${ending}`
   );
 }
@@ -447,8 +473,8 @@ async function endHub(
  * of this version. When none runs, none is started and nothing is said, whatever ran before.
  * Exits with 1 when the hub that should run now does not.
  *
- * A program that did not prove to be the hub is left alone, and is no fault of the switch: no
- * hub that this version could have replaced ran.
+ * A program that answers and does not prove to be the hub is left alone, and is no fault of the
+ * switch: no hub that this version could have replaced ran.
  *
  * With `hasNext` false, the current version has no hub, and this is the `mctl` of the one before
  * it. Then the hub only ends.
@@ -501,7 +527,8 @@ async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
  * The process of the hub that has the lock now, when it is certain. Linux knows by itself who
  * has the lock. On Windows it is the process of the record, when it has the name of that process
  * too: the record can be an old one. Never an id from somewhere else, and never the name alone,
- * because another user can take that.
+ * because another user can take that. When the record is old and its id was given out again,
+ * this is the wrong process on Windows: a known limit, see the spec `cli`.
  */
 async function provenProcess(stateDir: string): Promise<number | undefined> {
   if (process.platform === 'linux') return findHubProcess(stateDir);

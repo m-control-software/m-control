@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
+import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   askHub,
@@ -221,16 +222,19 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
           answer: { ...asAHub(box, pid), ...says },
           has: ['channel', 'lock', `process-${pid}`],
         });
+        // On Linux the system shows whose the lock is. Here it is somebody else's.
+        const extra = other.foreign;
         const results = COMMANDS.map(async (command) => {
-          const { status, stdout, stderr, ms } = await box.mctl([
-            'hub',
-            command,
-          ]);
+          const { status, stdout, stderr, ms } = await box.mctl(
+            ['hub', command],
+            { extra }
+          );
           expect({ status, stdout }, command).toEqual({
             status: 1,
             stdout: '',
           });
-          expect(stderr).toContain(either ? EITHER : LOST);
+          // Windows never shows that it is no hub of the user.
+          expect(stderr).toContain(either || WINDOWS ? EITHER : LOST);
           expect(stderr).toContain('another user of this computer');
           expect(stderr).toContain('has ended nothing');
           expect(stderr).toContain(box.state);
@@ -258,6 +262,38 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
         // What the message says works.
         await other.leave();
         await box.started();
+      }
+    );
+
+    it.skipIf(WINDOWS)(
+      'can be a hub of an administrator, when this user may not talk to it',
+      async ({ onTestFinished }) => {
+        const box = newBox(onTestFinished);
+        const { foreign } = await stranger(box, onTestFinished);
+        // As for the channel of root. The tests can run as root themselves, who may do it all.
+        const trap = path.join(box.work, 'denied.js');
+        fs.writeFileSync(
+          trap,
+          `const net = require('net'), { connect } = net;
+           net.connect = (address) => {
+             if (!address.endsWith('hub.sock')) return connect(address);
+             const socket = new net.Socket();
+             process.nextTick(() => socket.destroy(Object.assign(new Error('EACCES'), { code: 'EACCES' })));
+             return socket;
+           };`
+        );
+        const extra = {
+          NODE_OPTIONS: `${foreign.NODE_OPTIONS} --require "${trap}"`,
+        };
+        for (const command of ['status', 'stop']) {
+          const { status, stderr } = await box.mctl(['hub', command], {
+            extra,
+          });
+          expect(status).toBe(1);
+          expect(stderr).toContain('started as administrator');
+          expect(stderr).toContain('has ended nothing');
+          expect(stderr).not.toContain('Sign that user out');
+        }
       }
     );
 
@@ -324,6 +360,36 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
         // 'refused' when a secret was asked for just as it started or stopped.
         seen.delete('refused');
         expect([...seen].sort()).toEqual(['', 'answered', 'nobody']);
+      });
+
+      it('when its record is gone and it cannot write it again', async ({
+        onTestFinished,
+      }) => {
+        const box = newBox(onTestFinished);
+        const { pid } = await box.started();
+        const file = hubRecordFile(box.state);
+        // In its place something that nobody can write as a file, not even root.
+        fs.rmSync(file);
+        fs.mkdirSync(file);
+        for (const command of COMMANDS) {
+          const { status, stderr } = await box.mctl(['hub', command]);
+          expect(status, command).toBe(1);
+          expect(stderr).not.toMatch(/It is not your hub|No hub of yours/);
+          expect(stderr).toContain('cannot write hub.json');
+          if (WINDOWS) expect(stderr).toContain(EITHER);
+          else {
+            expect(stderr).toContain('Most likely this is your own hub');
+            expect(stderr).toContain(`kill ${pid}`);
+          }
+        }
+        const faults = () =>
+          box.logLines().filter(({ event }) => event === 'record-not-written');
+        expect(faults()).toHaveLength(1);
+        // What the message says works.
+        fs.rmSync(file, { recursive: true });
+        expect((await box.mctl(['hub', 'status'])).status).toBe(0);
+        expect((await box.status())?.pid).toBe(pid);
+        expect(faults()).toHaveLength(1);
       });
 
       it('when it hangs, with a record or, on Linux, without one', async ({

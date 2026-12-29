@@ -262,15 +262,17 @@ describe('the proof', () => {
   const GONE = 2 ** 30;
   const other = 'of somebody else';
   const older = (pid?: number) => ({ is: 'older', pid });
+  /** Only Linux shows that no process of this user has the lock. */
+  const wrong = LINUX ? null : { is: 'unwritten' };
 
   // Each takes the second that a real hub gets, so they all do it at once.
   it('is needed, and nothing stands in for it', async () => {
     /** The record, what the answer has on top of a status, and what else it can be. */
     const cases: [string, object | string | null, object, object | null][] = [
-      ['no record', null, { proof: PROOF }, null],
+      ['no record', null, { proof: PROOF }, wrong],
       ['no record and no proof', null, {}, older()],
-      ['a record that is cut off', '{"pid":1,"pro', { proof: PROOF }, null],
-      ['another proof', { pid: ALIVE, proof: PROOF }, { proof: other }, null],
+      ['a record that is cut off', '{"pid":1,"pro', { proof: PROOF }, wrong],
+      ['another proof', { pid: ALIVE, proof: PROOF }, { proof: other }, wrong],
       ['no proof', { pid: ALIVE, proof: PROOF }, {}, older()],
       ['a list', { pid: ALIVE, proof: PROOF }, { proof: [PROOF] }, older()],
       ['empty ones', { pid: ALIVE, proof: '' }, { proof: '' }, older(ALIVE)],
@@ -319,7 +321,12 @@ describe('the proof', () => {
       if (asked++ === 0) answer({ ...STATUS, proof: other })(socket);
     });
     const got = await askHub(state, 'status', { limitMs: 300 });
-    expect(got).toEqual({ outcome: 'foreign', orHub: null });
+    // This process has the lock, so it can be the hub all the same. Windows cannot tell.
+    const pid = LINUX ? process.pid : undefined;
+    expect(got).toEqual({
+      outcome: 'foreign',
+      orHub: { is: 'unwritten', pid },
+    });
   });
 
   it('is not handed on', async () => {

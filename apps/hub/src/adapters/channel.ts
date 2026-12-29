@@ -75,6 +75,15 @@ function keepRecord(stateDir: string, record: HubRecord) {
   const proof = randomBytes(32).toString('base64url');
   const content = JSON.stringify({ ...record, proof });
   let isCleared = false;
+  let isFaulty = false;
+  const isThere = (): boolean => {
+    try {
+      return fs.readFileSync(file, 'utf-8') === content;
+    } catch {
+      // Gone, or not readable. When it cannot be written either, that is said.
+      return false;
+    }
+  };
   return {
     proof,
     write() {
@@ -83,13 +92,14 @@ function keepRecord(stateDir: string, record: HubRecord) {
         fs.chmodSync(file, 0o600);
       fs.writeFileSync(file, content, { mode: 0o600 });
     },
-    /** True when the file still has it. */
-    isThere(): boolean {
+    /** Before each answer. A fault is told once, until the record is there again. */
+    keep(onFault: (err: unknown) => void) {
       try {
-        return isCleared || fs.readFileSync(file, 'utf-8') === content;
-      } catch {
-        // Gone, or not readable. When it cannot be written either, that is said.
-        return false;
+        if (!isCleared && !isThere()) this.write();
+        isFaulty = false;
+      } catch (err) {
+        if (!isFaulty) onFault(err);
+        isFaulty = true;
       }
     },
     clear() {
@@ -138,11 +148,7 @@ function serve(
   const timer = setTimeout(() => socket.destroy(), REQUEST_MS);
   socket.on('close', () => clearTimeout(timer));
   const say = (content: object, then?: () => void) => {
-    try {
-      if (!record.isThere()) record.write();
-    } catch (err) {
-      commands.recordFault(err);
-    }
+    record.keep((err) => commands.recordFault(err));
     const { proof } = record;
     socket.write(`${JSON.stringify({ ...content, proof })}\n`, then);
   };

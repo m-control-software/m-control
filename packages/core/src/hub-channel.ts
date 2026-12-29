@@ -212,11 +212,20 @@ function connectOnce(
 export interface ForeignHub {
   outcome: 'foreign';
   /**
-   * Set when it can also be a hub of this user: an older one, which knows no proof, or one that
-   * hangs, when the system does not show whose it is. `pid` is the process that the record of
-   * an older hub names, if it exists. null: it is no hub of this user.
+   * Set when it can also be a hub of this user:
+   * - `older`: from before the proof. `pid` is the process that its record names, if it exists;
+   * - `hanging`: it says nothing, and the system does not show whose it is;
+   * - `unwritten`: its record is gone or changed, and it cannot write it again. `pid` is set on
+   *   Linux, when the system shows that this process of the user has the lock. Then it is most
+   *   likely the hub;
+   * - `administrator`: only root can have made a channel here that this user may not open.
+   *
+   * null: the system shows that it is none.
    */
-  orHub: { is: 'older' | 'hanging'; pid?: number } | null;
+  orHub: {
+    is: 'older' | 'hanging' | 'unwritten' | 'administrator';
+    pid?: number;
+  } | null;
 }
 
 type NoAnswer =
@@ -278,7 +287,9 @@ function isRunning(pid: number): boolean {
 
 /**
  * True when the program that has the names and says nothing is a hub of this user. Linux knows
- * who has the lock. Elsewhere it has to be enough that the process of the record exists.
+ * who has the lock. Elsewhere it has to be enough that the process of the record exists. That is
+ * wrong when the hub was killed and its id was given out again: a known limit on Windows, see
+ * "A silent program on Windows" in openspec/specs/cli/spec.md.
  */
 function isOwnHub(stateDir: string): boolean {
   if (process.platform === 'linux')
@@ -287,22 +298,32 @@ function isOwnHub(stateDir: string): boolean {
   return pid !== undefined && isRunning(pid);
 }
 
-/** `answer` is undefined for a program that says nothing. */
-function foreign(stateDir: string, answer?: { value: unknown }): ForeignHub {
+/** `answer` is what it said last. undefined: nothing, and `reason` is why. */
+function foreign(
+  stateDir: string,
+  answer: { value: unknown } | undefined,
+  reason?: string
+): ForeignHub {
+  const as = (orHub: ForeignHub['orHub']): ForeignHub => ({
+    outcome: 'foreign',
+    orHub,
+  });
+  const isLinux = process.platform === 'linux';
   if (answer === undefined) {
-    // Linux knows that no process of this user has the lock. On Windows, a hub that froze
-    // before it had a record looks the same.
-    const orHub =
-      process.platform === 'linux' ? null : ({ is: 'hanging' } as const);
-    return { outcome: 'foreign', orHub };
+    // On Windows, a hub that froze before it had a record looks the same as a stranger.
+    if (!isLinux) return as({ is: 'hanging' });
+    return as(reason === 'EACCES' ? { is: 'administrator' } : null);
   }
   const record = readRecord(stateDir);
   // Any other record is not the one of an older hub, which writes its own.
   const old = proofOf(record) === undefined ? record : undefined;
-  if (!old && proofOf(answer.value) !== undefined)
-    return { outcome: 'foreign', orHub: null };
-  const pid = old && isRunning(old.pid) ? old.pid : undefined;
-  return { outcome: 'foreign', orHub: { is: 'older', pid } };
+  if (old || proofOf(answer.value) === undefined)
+    return as({
+      is: 'older',
+      pid: old && isRunning(old.pid) ? old.pid : undefined,
+    });
+  const pid = findHubProcess(stateDir);
+  return as(isLinux && pid === undefined ? null : { is: 'unwritten', pid });
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -355,7 +376,9 @@ async function askChannel<Answer>(
   };
   /** The last answer without the proof. After one, silence shows no hub of this user. */
   let unproven: { value: unknown } | undefined;
-  // In doubt never only a moment: a real hub needs time for the last answer that counts too.
+  // In doubt never only a moment: without the 250 ms, the last look had sometimes 1 ms, and then
+  // a hub that answers looked silent. No test: it would have to hit the last milliseconds of
+  // the second, and would fail on a slow machine.
   const left = () =>
     Math.max(doubtEnd ? 250 : 1, Math.max(end, doubtEnd) - Date.now());
   for (;;) {
@@ -368,9 +391,9 @@ async function askChannel<Answer>(
     );
     if (attempt.end === 'line') {
       const value = parse(attempt.line);
-      // A hub that has just started wrote its record before it could answer, and one that
-      // stops takes it away after its answer. So one of the two is the right one.
-      if (isProven(value, before) || isProven(value, readRecord(stateDir)))
+      // One that stops takes its record away after its answer, so the record from before counts.
+      // One that has started since then has the right one at the next look.
+      if (isProven(value, before))
         return (
           read(withoutProof(value as object)) ?? {
             outcome: 'silent',
@@ -393,7 +416,12 @@ async function askChannel<Answer>(
           ? { outcome: 'unreachable' }
           : { outcome: 'silent', reason: 'the connection was closed' };
       }
-      if (!mayStillProve()) return foreign(stateDir, unproven);
+      if (!mayStillProve())
+        return foreign(
+          stateDir,
+          unproven,
+          attempt.end === 'silent' ? attempt.reason : undefined
+        );
     }
     // It starts, or it ended between our two steps. The next look says which.
     await pause(20);

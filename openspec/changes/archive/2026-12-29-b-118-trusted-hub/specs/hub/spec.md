@@ -22,8 +22,9 @@ the hub. It opens nothing: who knows it can only pass for that one hub.
 - **THEN** the proof is neither in its log, nor in the answer of the health, nor in what the command printed
 
 ### Requirement: The record belongs to the hub that runs
-A hub that finds its record gone or changed while it runs SHALL write it again. A hub that does not become the hub of
-its state folder SHALL leave no record of itself.
+A hub that finds its record gone or changed while it runs SHALL write it again. When it cannot, it SHALL go on and say so
+in its log once, until the record is there again. A hub that does not become the hub of its state folder SHALL leave no
+record of itself.
 
 #### Scenario: The record is deleted while the hub runs
 - **WHEN** somebody deletes `hub.json` of a running hub and then runs `mctl hub status`
