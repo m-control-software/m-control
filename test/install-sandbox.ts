@@ -36,7 +36,7 @@ if (command === 'run' && args[0] === 'chrome-bridge') {
 } else if (command === 'run') require(path.join(root, 'tools/misc/demo/index.js'));
 `;
 
-/** Knows `--check`, like the hub. A switch asks mctl about the hub, and FAKE_MCTL has none. */
+/** Knows `--check`, like the hub. It never runs: FAKE_MCTL has nothing to say about `hub`. */
 export const FAKE_HUB = `
 const fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '../../../..');

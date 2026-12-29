@@ -6,7 +6,7 @@ A test comes first in each group, and is seen failing.
 
 - [x] 1.1 `--check` in `apps/hub`: it prints its version after one health request in memory, opens no port and writes
   nothing. A test runs it while a hub runs
-- [x] 1.2 The installer copies the bundle of the hub and tries it after `mctl`, both with a limit. `install.int.test.ts`:
+- [x] 1.2 The installer copies the bundle of the hub and tries it after `mctl`, both with a limit. `install-update.int.test.ts`:
   a hub that fails, one that hangs, one of another version; nothing is changed then
 - [x] 1.3 `mctl hub start` of an installed version whose hub is missing points to the installer
 
@@ -21,13 +21,13 @@ A test comes first in each group, and is seen failing.
 
 ## 3. A rollback to a version without a hub
 
-- [x] 3.1 `stopHub()` in `launch.js`, with a hub that runs, with none, and between two versions with a hub
+- [x] 3.1 `endHub()` in `launch.js`, with a hub that runs, with none, and between two versions with a hub
 
 ## 4. End to end
 
 - [x] 4.1 `smoke-install`: start without the checkout, a development hub next to it, an update, the old folder renamed, a
   rollback, none after a stop
-- [ ] 4.2 With the real v0.4.0 on Linux, by hand: back, forward, and its installer. The output goes into the pull request
+- [x] 4.2 With the real v0.4.0 on Linux, by hand: back, forward, and its installer. The output goes into the pull request
 
 ## 5. Documents
 

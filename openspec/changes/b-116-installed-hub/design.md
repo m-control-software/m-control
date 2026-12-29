@@ -69,10 +69,10 @@ costs little, but it is against "none of another version runs, also when one of 
 | … hub is stopped | None is started | yes |
 | … hub hangs | 3 s until that is clear, 10 s to end, then by force. Replaced | yes |
 | … hub cannot be reached (its files are gone) | The same way: for `mctl` it is a hub that hangs | in B-104 |
-| … it is not certain which process it is | Nothing is ended or started. The message says so, the switch stays | no |
+| … it is not certain which process it is | Nothing is ended or started. The message says so, the switch stays | yes |
 | … hub is just starting | Replaced. Only if it does not have its lock yet, nobody can see it: 2 of 25 starts, both within 15 ms | yes |
 | … hub is just stopping, because the user said so | Waited for. None is started: 25 of 25 | yes |
-| The same version again | The hub goes on as the same process. One that hangs is replaced | yes / no |
+| The same version again | The hub goes on as the same process. One that hangs is replaced | yes |
 | Rollback to v0.4.0, hub runs or hangs | `launch.js` stops it | yes |
 | Forward again | No hub. `mctl hub start` (1a) | yes |
 | The installer of an older commit without a hub | **The hub goes on.** The next update replaces it. Before such an install: `mctl hub stop` | yes |
@@ -106,7 +106,8 @@ start, the text ends with "Try again with: mctl hub start. Or go back: mctl roll
 
 After `mctl --version`, the installer runs `node <version>/apps/hub/dist/bundle/index.js --check`. It loads everything,
 builds the API, answers one health request in memory, prints `hub <version>` and ends. The installer compares that line,
-and gives up after 30 seconds. `tryVersion()` gets the same limit for `mctl`, which has none today.
+and gives up after 30 seconds. The trial of `mctl` got the same limit: it had none, and an `mctl` that never answers held the
+installer for ever. The message then says that nothing was changed, and gives the command that shows more.
 
 | Way | Good | Bad |
 |-----|------|-----|
@@ -171,7 +172,10 @@ pull request gets the exact commands.
   build. Here are: runs, stopped, stopping, hung, a checkout's, the same version, one that fails to start, and a version
   without a hub with one that runs. The hub is `trial-hub.ts`, and the helpers are those of `hub-sandbox.ts`. The hung one
   has a real wait of 13 s; it runs next to the others.
-- **`install.int.test.ts`,** with a stand-in for the hub: `--check` fails, hangs or names another version.
+- **`install-update.int.test.ts`,** with a stand-in for the hub: `--check` fails, says nothing, names another version or
+  never answers, and an `mctl` that never answers.
+- **`hub-commands.int.test.ts`:** the real `--check` next to a hub that runs, with settings that make no sense. Whatever
+  listens, connects or writes there ends it with another exit code.
 - Homes are throwaway, the port is 0, and every wait is for a condition. The hub of a test ends with it.
 - **CI on Windows took 7:15 in the last run of `main`,** so 2:45 are left. I expect 3 to 6 s more for `smoke-install`
   and 5 to 15 s for the tests. Both are estimates; the pull request will have the numbers.
@@ -181,7 +185,7 @@ pull request gets the exact commands.
 After the pointer is written and before `after-switch.js` runs, `rollback()` calls:
 
 ```js
-function stopHub(app, from, to) {
+function endHub(app, from, to) {
   const has = (version) => fs.existsSync(path.join(app, version, 'apps', 'hub'));
   if (has(to) || !has(from)) return;
   // Runs `mctl hub stop` of `from`; its text goes to the user.
@@ -194,7 +198,7 @@ It comes after the switch, because "nothing was changed" has to stay true when t
 | Which `launch.js` | With which version | Result |
 |---|---|---|
 | New | v0.4.0 | It is only started, as today. The format of `current.json` and `--hook` do not change |
-| New | A later one | `stopHub` does nothing when both have a hub. It needs `mctl hub stop` only of a version that has a hub |
+| New | A later one | `endHub` does nothing when both have a hub. It needs `mctl hub stop` only of a version that has a hub |
 | That of v0.4.0, put back by its installer | A newer one | Works. The part in `after-switch.js` belongs to the version, so updates and rollbacks between versions with a hub are complete. Only a rollback to one without a hub leaves it running |
 | Any | The next installer | Puts its own copy there |
 

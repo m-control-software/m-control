@@ -416,9 +416,10 @@ async function afterSwitch(copy: Copy): Promise<number> {
       say(`The hub of a checkout runs and is left alone: ${nameOf(hub)}`);
       return 0;
     }
-    // Then the user has just said so.
+    // One that is stopping: the user has just said so.
     isWanted = hub.phase !== 'stopping';
-    say(`The hub of ${hub.version} runs. It makes way for ${copy.version}.`);
+    if (isWanted)
+      say(`The hub of ${hub.version} runs. It makes way for ${copy.version}.`);
   } else {
     say(
       `A hub runs and does not answer. It gets ${STOP_MS / 1000} seconds to end, then it is ended by force.`
