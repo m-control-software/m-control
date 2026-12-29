@@ -513,10 +513,10 @@ describe('a damaged store', () => {
     store.close();
     // Also when a newer hub has added to it, and when it is an older one.
     for (const [first, next] of [
-      [newer('adds'), () => open()],
-      [open(), () => newer('adds')],
+      [() => newer('adds'), () => open()],
+      [() => open(), () => newer('adds')],
     ] as const) {
-      (await first).close();
+      (await first()).close();
       const again = new DatabaseSync(at('hub.db'));
       damage(again);
       again.close();
