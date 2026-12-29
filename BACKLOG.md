@@ -1019,7 +1019,7 @@ two versions has no hub; a new hub that fails the trial of the installer keeps t
 Linux).
 
 ### B-114 · Hub: who may do what, and where settings live
-`todo` · M · deps: B-104
+`doing` · M · deps: B-104 · branch: b-114-access-and-settings
 Part 3 of 4. Every request has a device identity and scopes, and every route declares its scope. `Origin`
 and `Host` checks. Decide how the dashboard, the CLI and the hooks each get a credential, and with which
 scopes (ADR-0015). Do not give the CLI `approve`: an agent with a shell could then approve its own request
