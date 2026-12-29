@@ -223,18 +223,22 @@ describe('the installer', () => {
     return output;
   }
 
-  /** What `pnpm build` would leave: a stand-in for mctl. */
+  /** What `pnpm build` would leave: stand-ins for mctl and the hub. */
   function build() {
-    const bundle = path.join(repo, 'apps', 'mctl', 'dist', 'bundle');
-    fs.mkdirSync(bundle, { recursive: true });
-    fs.writeFileSync(
-      path.join(bundle, 'index.js'),
-      `const fs = require('fs'), path = require('path');
+    const install = `const fs = require('fs'), path = require('path');
        const file = path.resolve(__dirname, '../../../../install.json');
-       if (process.argv[2] === '--version')
-         console.log('mctl ' + JSON.parse(fs.readFileSync(file)).version);
-       else fs.writeFileSync(path.resolve(file, '../../../config.json'), '{}');`
-    );
+       const { version } = JSON.parse(fs.readFileSync(file));`;
+    const programs = {
+      mctl: `if (process.argv[2] === '--version') console.log('mctl ' + version);
+       else if (process.argv[2] === 'init')
+         fs.writeFileSync(path.resolve(file, '../../../config.json'), '{}');`,
+      hub: `if (process.argv[2] === '--check') console.log('hub ' + version);`,
+    };
+    for (const [name, code] of Object.entries(programs)) {
+      const bundle = path.join(repo, 'apps', name, 'dist', 'bundle');
+      fs.mkdirSync(bundle, { recursive: true });
+      fs.writeFileSync(path.join(bundle, 'index.js'), `${install}\n${code}`);
+    }
   }
 
   it('installs the build, and says how to go on', () => {

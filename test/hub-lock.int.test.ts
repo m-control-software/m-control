@@ -12,7 +12,7 @@ import {
   Box,
   WINDOWS,
   end,
-  get,
+  hang,
   hubsIn,
   isAlive,
   isHubAlive,
@@ -45,16 +45,6 @@ const startedPids = (box: Box) =>
     .logLines()
     .filter((line) => line.event === 'started')
     .map((line) => line.pid as number);
-
-/** Makes the hub run in circles. It accepts connections, and answers nothing. */
-async function hang(box: Box): Promise<void> {
-  const { port } = (await box.status()) ?? { port: null };
-  await get(port, '/api/test/hang');
-  await until('the hub hangs', async () => {
-    const answer = await askHub(box.state, 'status', { limitMs: 200 });
-    return answer.outcome === 'silent';
-  });
-}
 
 describe('several starts at the same moment', { timeout: LIMIT }, () => {
   const [AT_ONCE, ROUNDS] = WINDOWS ? [3, 6] : [6, 12];

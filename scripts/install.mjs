@@ -13,11 +13,12 @@
 //   mctl.js, mctl.cmd, mm.cmd    launchers; the path never changes
 //   app/launch.js                runs a file of the current version
 //   app/current.json             { current, previous }
-//   app/<version>-<commit>/      apps/mctl/dist/bundle, tools, install.json
+//   app/<version>-<commit>/      apps/{mctl,hub}/dist/bundle, tools, install.json
 //
-// The order is what makes it safe to interrupt. A version is copied in full and
-// tried before current.json names it, install.json is its last file, and no file
-// of an installed version is ever changed. Running it again finishes the job.
+// The order is what makes it safe to interrupt. A version is copied in full, and its
+// mctl and its hub are tried, before current.json names it. install.json is its last
+// file, and no file of an installed version is ever changed. Running it again finishes
+// the job. The hub that runs is replaced last, by after-switch.js of the new version.
 // One install runs at a time, and no rollback meanwhile: see takeLock().
 
 import { spawnSync } from 'node:child_process';
@@ -51,7 +52,8 @@ const home = join(userHome(), '.m-control');
 const app = join(home, 'app');
 const configPath = join(home, 'config.json');
 
-const BUNDLE = 'apps/mctl/dist/bundle';
+const MCTL = 'apps/mctl/dist/bundle';
+const HUB = 'apps/hub/dist/bundle';
 const LAUNCHER = 'scripts/launcher';
 
 /** What a version is made from. Changes here must be committed first. */
@@ -147,23 +149,25 @@ function build() {
 
 /** Every file of the new version: its path there -> where it comes from. */
 function versionFiles() {
-  const bundle = join(repoRoot, BUNDLE);
-  if (!existsSync(join(bundle, 'index.js'))) {
-    throw new InstallError(
-      `pnpm build left nothing in ${bundle}. Nothing was changed.`
-    );
-  }
   const files = new Map([
     ['after-switch.js', join(repoRoot, LAUNCHER, 'after-switch.js')],
   ]);
-  // The whole folder: ncc can write more than index.js.
-  for (const entry of readdirSync(bundle, {
-    recursive: true,
-    withFileTypes: true,
-  })) {
-    if (!entry.isFile()) continue;
-    const from = join(entry.parentPath, entry.name);
-    files.set(join(BUNDLE, from.slice(bundle.length)), from);
+  for (const folder of [MCTL, HUB]) {
+    const bundle = join(repoRoot, folder);
+    if (!existsSync(join(bundle, 'index.js'))) {
+      throw new InstallError(
+        `pnpm build left nothing in ${bundle}. Nothing was changed.`
+      );
+    }
+    // The whole folder: ncc can write more than index.js.
+    for (const entry of readdirSync(bundle, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!entry.isFile()) continue;
+      const from = join(entry.parentPath, entry.name);
+      files.set(join(folder, from.slice(bundle.length)), from);
+    }
   }
   for (const file of git('ls-files', '-z', '--', 'tools').split('\0')) {
     // tools/<category>/<id>/test/
@@ -273,16 +277,32 @@ function copyVersion(name, files, before) {
   return version;
 }
 
-/** Throws unless `script` runs and says that it is `version`. */
-function tryVersion(script, version) {
-  const r = spawnSync(process.execPath, [script, '--version'], {
+/** Far more than a start needs, also the first one under a virus scanner. */
+const TRIAL_MS = 30_000;
+
+/**
+ * Throws unless `script`, the `mctl` or the `hub` of a version, runs and says that it is
+ * that version. Nothing is current by then that was not before, or it is taken back.
+ */
+function tryVersion(name, script, version) {
+  const argument = name === 'hub' ? '--check' : '--version';
+  const r = spawnSync(process.execPath, [script, argument], {
     encoding: 'utf8',
+    timeout: TRIAL_MS,
+    killSignal: 'SIGKILL',
   });
-  if (r.status !== 0 || !r.stdout.startsWith(`mctl ${version}\n`)) {
-    throw new InstallError(
-      `Version ${version} does not start (${script}):\n${r.stdout}${r.stderr}`
-    );
-  }
+  if (r.status === 0 && r.stdout.startsWith(`${name} ${version}\n`)) return;
+  const said =
+    `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() || 'It said nothing.';
+  const how =
+    r.error?.code === 'ETIMEDOUT'
+      ? `gave no answer within ${TRIAL_MS / 1000} seconds`
+      : `does not start (${r.error?.message ?? `exit code ${r.status ?? r.signal}`})`;
+  throw new InstallError(
+    `The ${name} of version ${version} ${how}:\n${said}\n` +
+      'What was installed before stays as it was. Run the installer again. When that does ' +
+      `not help, this shows more:\n  node "${script}" ${argument}`
+  );
 }
 
 /**
@@ -372,7 +392,7 @@ function switchTo(version, launchers, before) {
       launcher.writePointer(app, { current: version, previous });
     }
     installLaunchers(launchers);
-    tryVersion(join(home, 'mctl.js'), version);
+    tryVersion('mctl', join(home, 'mctl.js'), version);
   } catch (err) {
     for (const [file, content] of saved) {
       if (content === undefined) rmSync(file, { force: true });
@@ -458,7 +478,8 @@ async function install() {
   mkdirSync(app, { recursive: true });
   const before = currentPointer();
   const version = copyVersion(name, files, before);
-  tryVersion(join(app, version, BUNDLE, 'index.js'), version);
+  tryVersion('mctl', join(app, version, MCTL, 'index.js'), version);
+  tryVersion('hub', join(app, version, HUB, 'index.js'), version);
   const last = switchTo(version, launchers, before);
   try {
     updateConfig();

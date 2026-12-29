@@ -24,6 +24,16 @@ useHubBuild();
 
 const LIMIT = 120_000;
 
+/** Every file below a folder, with its size and the time of its last change. */
+const filesBelow = (folder: string) =>
+  fs
+    .readdirSync(folder, { recursive: true, encoding: 'utf-8' })
+    .sort()
+    .map((name) => {
+      const { size, mtimeMs } = fs.lstatSync(path.join(folder, name));
+      return `${name} ${size} ${mtimeMs}`;
+    });
+
 describe('mctl hub start', { timeout: LIMIT }, () => {
   it('returns when the hub answers, and lets the caller go on', async () => {
     const box = newBox();
@@ -273,7 +283,7 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
 
 describe('a copy without a hub', { timeout: LIMIT }, () => {
   it.each([
-    ['an installed version', true, 'has no hub'],
+    ['an installed version', true, 'Run the installer again'],
     ['a checkout that was not built', false, 'pnpm build'],
   ])('is %s: start says so', async (_what, installed, message) => {
     const box = newBox();
@@ -294,6 +304,63 @@ describe('a copy without a hub', { timeout: LIMIT }, () => {
     expect(fs.existsSync(path.join(box.home, '.m-control'))).toBe(false);
     expect(await run('status')).toMatchObject({ status: 1, stderr: '' });
     expect(await run('stop')).toMatchObject({ status: 0, stderr: '' });
+  });
+});
+
+describe('the trial of the installer, --check', { timeout: LIMIT }, () => {
+  // The real start file of the hub, not the one of the tests.
+  const check = (box: Box, env: NodeJS.ProcessEnv) =>
+    runNode(
+      [path.join(box.rootOf('one'), 'apps/hub/src/index.js'), '--check'],
+      {
+        cwd: box.work,
+        env,
+      }
+    );
+
+  it('says its version, next to a hub that runs, and leaves no trace', async () => {
+    const box = newBox();
+    const { pid } = await box.started();
+    // Whatever touches the machine ends it with another exit code.
+    const trap = path.join(box.work, 'trap.js').replaceAll('\\', '/');
+    fs.writeFileSync(
+      trap,
+      `const fs = require('fs'), net = require('net');
+       const no = (what) => () => { fs.writeSync(2, what); process.exit(77); };
+       net.Server.prototype.listen = no('listen');
+       net.Socket.prototype.connect = no('connect');
+       const open = fs.openSync;
+       fs.openSync = (file, flags = 'r', ...rest) =>
+         flags === 'r' || flags === 0 ? open(file, flags, ...rest) : no('openSync')();
+       for (const name of ['writeFileSync', 'appendFileSync', 'mkdirSync', 'rmSync', 'open', 'writeFile', 'mkdir'])
+         fs[name] = no(name);`
+    );
+    const before = filesBelow(box.home);
+    for (const settings of [
+      {},
+      { M_CONTROL_STATE_DIR: path.join(box.work, 'not there') },
+    ]) {
+      const env = { ...box.env, M_CONTROL_HUB_PORT: 'nonsense', ...settings };
+      expect(
+        await check(box, { ...env, NODE_OPTIONS: `--require "${trap}"` })
+      ).toMatchObject({ status: 0, stdout: 'hub 1.2.3-dev\n', stderr: '' });
+    }
+    expect(filesBelow(box.home)).toEqual(before);
+    expect((await box.status())?.pid).toBe(pid);
+  });
+
+  it('fails when the hub loads, but its health does not work', async () => {
+    const box = newBox();
+    const file = path.join(box.rootOf('one'), 'apps/hub/src/app/health.js');
+    const broken = path.join(box.work, 'broken.js').replaceAll('\\', '/');
+    fs.writeFileSync(
+      broken,
+      `require(${JSON.stringify(file)}).health = () => ({ status: 'odd' });`
+    );
+    const NODE_OPTIONS = `--require "${broken}"`;
+    const result = await check(box, { ...box.env, NODE_OPTIONS });
+    expect(result).toMatchObject({ status: 1, stdout: '' });
+    expect(result.stderr).toContain('status');
   });
 });
 
@@ -466,19 +533,25 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
 });
 
 describe('mctl hub', { timeout: LIMIT }, () => {
-  it.each([[[]], [['stat']], [['start', 'now']], [['constructor']]])(
-    'with %j shows how to use it, and exits with 1',
-    async (args) => {
-      const box = newBox();
-      const result = await box.mctl(['hub', ...args]);
-      expect(result.status).toBe(1);
-      expect(result.stdout).toBe('');
-      for (const word of ['start', 'stop', 'status']) {
-        expect(result.stderr).toContain(`mctl hub ${word}`);
-      }
-      expect(fs.existsSync(box.state)).toBe(false);
+  it.each([
+    [[]],
+    [['stat']],
+    [['start', 'now']],
+    [['constructor']],
+    [['stop', '--after-switch', 'x']],
+    [['status', '--after-switch']],
+    [['start', '--after-switch', 'x']],
+  ])('with %j shows how to use it, and exits with 1', async (args) => {
+    const box = newBox();
+    const result = await box.mctl(['hub', ...args]);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    for (const word of ['start', 'stop', 'status']) {
+      expect(result.stderr).toContain(`mctl hub ${word}`);
     }
-  );
+    expect(result.stderr).not.toContain('--after-switch');
+    expect(fs.existsSync(box.state)).toBe(false);
+  });
 
   it('is in the help', async () => {
     expect((await newBox().mctl([])).stdout).toContain('mctl hub start');

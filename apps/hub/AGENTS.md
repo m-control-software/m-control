@@ -28,6 +28,11 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **The order is: the name of the process, the lock, the record with the process id, the channel.**
   Whoever finds the channel can trust the record. On Linux the socket file is no lock. For a
   moment, a healthy hub has the lock and no channel; keep that moment short.
+- **A new part of the hub is tried in `apps/hub/src/check.ts` too.** The installer runs it with
+  `--check` before it switches to a version, while the hub of another one runs. So it opens no
+  port, takes no lock, reads no setting and touches no file: a store is tried in memory.
+- **The hub has to run without its version folder.** It is one file, loaded at the start. An
+  update replaces a hub that runs, but one that nobody can end outlives its folder.
 - **Everything that a stop does fits into five seconds.** A new part, such as a store, closes
   after the server and before the log says `stopped`. The process ends last, with
   `process.exit`: that frees the names it holds.
