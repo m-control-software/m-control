@@ -256,8 +256,9 @@ when the hub of this copy runs.
 - **THEN** the message names the path, and the exit code is 1
 
 #### Scenario: An installed version
-- **WHEN** the user runs the installed `mctl hub start`, and its version has no hub
-- **THEN** nothing is started, the message says that this version has no hub, and the exit code is 1
+- **WHEN** the user runs the installed `mctl hub start`, and the hub is missing in its version
+- **THEN** nothing is started, the message says that this version is damaged and points to the installer, and the exit
+  code is 1
 
 #### Scenario: A checkout that was not built
 - **WHEN** the hub of a checkout was not built yet and the user runs `mctl hub start` there
@@ -351,7 +352,8 @@ not be reached, because its files there were deleted or because it stands still 
 
 ### Requirement: hub refuses what it does not know
 `mctl hub` without one of its three commands, with another word or with a further argument SHALL change nothing, print
-how to use it on standard error and exit with 1.
+how to use it on standard error and exit with 1. The one exception is an option of `start` that an install and a rollback
+use. It is not in the help, and people and scripts SHALL NOT rely on it.
 
 #### Scenario: A misspelled command
 - **WHEN** the user runs `mctl hub stat`

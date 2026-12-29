@@ -41,7 +41,7 @@ A test comes first in each group, and is seen failing.
 
 ## 6. Finish
 
-- [ ] 6.1 `pnpm format` and every step of `pnpm verify`. The time of CI before and after, in the pull request
+- [x] 6.1 `pnpm format` and every step of `pnpm verify`. The time of CI before and after, in the pull request
 
 ## Workflow follow-up
 
