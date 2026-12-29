@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 TOOL_ID = "logi-options"  # must match manifest.id
 
@@ -19,7 +19,7 @@ for _stream in (sys.stdin, sys.stdout):
 
 
 def emit(event_type: str, payload: dict) -> None:
-    event = {"type": event_type, "ts": datetime.now(timezone.utc).isoformat(), "toolId": TOOL_ID, "payload": payload}
+    event = {"type": event_type, "ts": datetime.now(UTC).isoformat(), "toolId": TOOL_ID, "payload": payload}
     sys.stdout.write(json.dumps(event, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 

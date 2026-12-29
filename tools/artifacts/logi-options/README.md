@@ -91,7 +91,7 @@ only `packDirs` is needed in practice.
 
 ## Runtime and dependencies
 
-- Windows only (v1). Python 3.10+, standard library only (`sqlite3`, `ctypes`).
+- Windows only (v1). Python 3.11+, standard library only (`sqlite3`, `ctypes`).
   `mctl doctor` checks the interpreter. Override it via `runtimes.python`.
 - Logi Options+ installed. The tool reads Logitech's own catalogs from
   `%PROGRAMDATA%\LogiOptionsPlus\depots`; nothing from them is copied into this repo.
