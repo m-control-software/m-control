@@ -52,6 +52,7 @@ describe('an install', { timeout: 60_000 }, () => {
         'after-switch.js',
         'apps/mctl/dist/bundle/index.js',
         'apps/mctl/dist/bundle/37.index.js',
+        'apps/hub/dist/bundle/index.js',
         'tools/misc/demo/index.js',
       ])
     );

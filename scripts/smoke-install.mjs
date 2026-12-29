@@ -7,7 +7,9 @@
 // install.mjs calls to build is a stand-in that does nothing.
 //
 // Isolation: HOME/USERPROFILE, the commands (M_CONTROL_BIN_DIR) and the registry key
-// of chrome-bridge are throwaway, and the PATH is never changed.
+// of chrome-bridge are throwaway, and the PATH is never changed. The system chooses the
+// ports of the hubs. Every command has a limit, because a hub that holds the output of what
+// started it would keep it open for ever.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -28,9 +30,11 @@ import { fileURLToPath } from 'node:url';
 
 const isWindows = process.platform === 'win32';
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-const BUNDLE = join('apps', 'mctl', 'dist', 'bundle');
+const bundleOf = (app) => join('apps', app, 'dist', 'bundle');
+const APPS = ['mctl', 'hub'];
 
-if (!existsSync(join(repoRoot, BUNDLE, 'index.js'))) {
+for (const app of APPS) {
+  if (existsSync(join(repoRoot, bundleOf(app), 'index.js'))) continue;
   console.error(`smoke-install: no build. Run 'pnpm build' first.`);
   process.exit(2);
 }
@@ -57,6 +61,7 @@ const env = {
   USERPROFILE: home,
   M_CONTROL_BIN_DIR: join(sandbox, 'bin'),
   M_CONTROL_CHROME_BRIDGE_REG_KEY: regKey,
+  M_CONTROL_HUB_PORT: '0',
 };
 delete env.M_CONTROL_TOOLS_ROOT;
 delete env.M_CONTROL_STATE_DIR;
@@ -64,7 +69,14 @@ delete env.M_CONTROL_STATE_DIR;
 /** Runs a command, checks its exit code, and returns its output. */
 function run(command, args, { input = '', status = 0, ...options } = {}) {
   console.log(`$ ${[command, ...args].join(' ')}`);
-  const r = spawnSync(command, args, { cwd, env, input, ...options });
+  const r = spawnSync(command, args, {
+    cwd,
+    env,
+    input,
+    timeout: 60_000,
+    killSignal: 'SIGKILL',
+    ...options,
+  });
   const output = `${r.stdout}${r.stderr}${r.error ?? ''}`;
   assert.equal(r.status, status, output);
   return r.stdout;
@@ -90,6 +102,29 @@ function commitAndInstall(message) {
   assert.ok(version, output);
   assert.ok(mctl('--version').startsWith(`mctl ${version}\n`));
   return version;
+}
+
+const checkoutMctl = join(checkout, bundleOf('mctl'), 'index.js');
+
+/** What `mctl hub status` says: its process and its version, or nothing when none runs. */
+function hubOf(script) {
+  const args = [script, 'hub', 'status'];
+  const r = spawnSync(process.execPath, args, {
+    cwd,
+    env,
+    encoding: 'utf8',
+    timeout: 60_000,
+  });
+  const field = (name) => r.stdout.match(`${name}: +([^\\s,]+)`)?.[1];
+  return r.status === 0
+    ? { version: field('Version'), pid: field('Process') }
+    : undefined;
+}
+
+/** The hub of an installed version runs, and the one of the checkout goes on. */
+function checkHubs(version, dev) {
+  assert.equal(hubOf(mctlJs)?.version, version);
+  assert.deepEqual(hubOf(checkoutMctl), dev);
 }
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf-8'));
@@ -179,7 +214,10 @@ try {
     mkdirSync(dirname(join(checkout, file)), { recursive: true });
     cpSync(join(repoRoot, file), join(checkout, file));
   }
-  cpSync(join(repoRoot, BUNDLE), join(checkout, BUNDLE), { recursive: true });
+  for (const app of APPS) {
+    const bundle = bundleOf(app);
+    cpSync(join(repoRoot, bundle), join(checkout, bundle), { recursive: true });
+  }
   git('init', '-q');
 
   // An older installer has registered the checkout.
@@ -205,14 +243,14 @@ try {
     const event = outcome(mctl('run', id, 'name=CI', '--json'));
     assert.equal(event.type, 'result', JSON.stringify(event));
   }
-  // Until B-116. The command must say so, and not look for a hub in the checkout.
-  const refused = spawnSync(process.execPath, [mctlJs, 'hub', 'start'], {
-    cwd,
-    env,
-    encoding: 'utf8',
-  });
-  assert.equal(refused.status, 1);
-  assert.match(refused.stderr, /has no hub/);
+  // The hub of this version, next to one of the checkout.
+  renameSync(join(checkout, 'apps'), join(checkout, 'apps-away'));
+  mctl('hub', 'start');
+  renameSync(join(checkout, 'apps-away'), join(checkout, 'apps'));
+  node([checkoutMctl, 'hub', 'start']);
+  const dev = hubOf(checkoutMctl);
+  assert.ok(dev);
+  checkHubs(first, dev);
   checkClaudeHook();
   checkChromeHost();
   renameSync(`${tools}-away`, tools);
@@ -221,22 +259,47 @@ try {
   appendFileSync(join(tools, 'misc', 'hello-world', 'README.md'), '\nNew.\n');
   const second = commitAndInstall('second');
   assert.notEqual(second, first);
+  // run() has read all that the installer printed, and the hub that it started goes on.
+  checkHubs(second, dev);
+  // Windows refuses this while a process uses anything in the folder.
+  for (const version of [first, second]) {
+    const folder = join(installed, 'app', version);
+    renameSync(folder, `${folder}-away`);
+    renameSync(`${folder}-away`, folder);
+  }
   mctl('rollback');
+  checkHubs(first, dev);
   assert.ok(mctl('--version').startsWith(`mctl ${first}\n`));
   assert.deepEqual(toolIds(mctl('list')), ids);
   checkChromeHost();
 
+  // From here on nobody wants a hub.
+  mctl('hub', 'stop');
+  node([checkoutMctl, 'hub', 'stop']);
+
   // A damaged pointer: mctl sends the user to the installer, which repairs it.
   writeFileSync(join(installed, 'app', 'current.json'), '{');
   node([mctlJs, '--version'], { status: 1 });
-  node([join(checkout, 'scripts', 'install.mjs')]);
+  const repaired = node([join(checkout, 'scripts', 'install.mjs')]).toString();
   assert.ok(mctl('--version').startsWith(`mctl ${second}\n`));
+  assert.doesNotMatch(repaired, /hub/i);
+  assert.equal(hubOf(mctlJs), undefined);
 
   console.log('\nsmoke-install: all checks passed');
 } catch (err) {
   console.error(`\nsmoke-install: FAILED — ${err.stack}`);
   exitCode = 1;
 } finally {
+  // Also after a fault, when neither copy may work. This ends only a hub of this home, and is
+  // content when there is none.
+  for (const state of ['state', 'state-dev']) {
+    const script = join(repoRoot, bundleOf('mctl'), 'index.js');
+    spawnSync(process.execPath, [script, 'hub', 'stop'], {
+      cwd,
+      env: { ...env, M_CONTROL_STATE_DIR: join(installed, state) },
+      timeout: 60_000,
+    });
+  }
   if (isWindows) spawnSync('reg.exe', ['delete', regKey, '/f']);
   rmSync(sandbox, { recursive: true, force: true, maxRetries: 5 });
 }

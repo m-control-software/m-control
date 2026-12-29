@@ -9,6 +9,7 @@ import {
   hubRecordFile,
   hubStateDir,
   hubStderrFile,
+  isHubLockHeld,
   isHubProcess,
   readHubRecord,
 } from '@m-control/core';
@@ -72,16 +73,18 @@ const nameOf = ({ version, root }: Pick<HubStatus, 'version' | 'root'>) =>
   `${version} (${root})`;
 
 export async function runHub(args: string[]): Promise<number> {
-  const [command, ...more] = args;
+  const command = args.join(' ');
   const commands: Record<string, (copy: Copy) => Promise<number>> = {
     start,
     stop,
     status,
+    // For scripts/launcher/ only, so people are not told. The second is for a version from
+    // before there was a hub, which cannot do it itself.
+    'start --after-switch': (copy) => afterSwitch(copy, true),
+    'stop --after-switch': (copy) => afterSwitch(copy, false),
   };
-  const run = Object.hasOwn(commands, command ?? '')
-    ? commands[command]
-    : undefined;
-  if (run === undefined || more.length > 0) return fail(USAGE);
+  const run = Object.hasOwn(commands, command) ? commands[command] : undefined;
+  if (run === undefined) return fail(USAGE);
 
   const root = findRoot();
   if (root === null) {
@@ -132,7 +135,7 @@ async function start(copy: Copy): Promise<number> {
   if (!fs.existsSync(copy.hubFile)) {
     return fail(
       copy.kind === 'installed'
-        ? `This version (${copy.version}) has no hub. Nothing was started.`
+        ? `This version (${copy.version}) is damaged: ${copy.hubFile} is missing. Nothing was started. Run the installer again.`
         : `The hub was not built yet: ${copy.hubFile} does not exist. Run 'pnpm build' in ${copy.root}.`
     );
   }
@@ -279,7 +282,8 @@ class Attempt {
       // A session of its own, and no console window on Windows.
       detached: true,
       windowsHide: true,
-      // Nothing of the caller: whoever reads the output of `start` waits for its end.
+      // Nothing of the caller: whoever reads the output of `start` waits for its end. Windows
+      // PowerShell 5.1 passes its output on in a way that Node cannot see: see the spec `cli`.
       stdio: ['ignore', 'ignore', stderr],
     });
     fs.closeSync(stderr);
@@ -364,15 +368,21 @@ async function waitForProcess(pid: number): Promise<void> {
 }
 
 async function stop({ stateDir }: Copy): Promise<number> {
+  const ended = await endHub(stateDir);
+  if (ended === 'nobody') say('No hub runs.');
+  return ended === 'failed' ? 1 : 0;
+}
+
+/** Ends the hub of a state folder, and says how. "nobody": there was none. */
+async function endHub(
+  stateDir: string
+): Promise<'nobody' | 'ended' | 'failed'> {
   const end = Date.now() + STOP_MS;
   const answer = await askHub(stateDir, 'stop', {
     limitMs: STOP_MS,
     untilClosed: true,
   });
-  if (answer.outcome === 'nobody') {
-    say('No hub runs.');
-    return 0;
-  }
+  if (answer.outcome === 'nobody') return 'nobody';
   const pid =
     answer.outcome === 'answered'
       ? answer.status.pid
@@ -380,9 +390,50 @@ async function stop({ stateDir }: Copy): Promise<number> {
   if (await isGone(stateDir, pid, end - Date.now())) {
     if (answer.outcome === 'answered') await waitForProcess(answer.status.pid);
     say('OK The hub has stopped.');
-    return 0;
+    return 'ended';
   }
-  return endByForce(stateDir, pid);
+  return (await endByForce(stateDir, pid)) === 0 ? 'ended' : 'failed';
+}
+
+/**
+ * What an install and a rollback do with the hub, when another version has become the current
+ * one (ADR-0016): a hub of another version, or one that does not answer, makes way for the one
+ * of this version. When none runs, none is started and nothing is said, whatever ran before.
+ * Exits with 1 when the hub that should run now does not.
+ *
+ * With `hasNext` false, the current version has no hub, and this is the `mctl` of the one before
+ * it. Then the hub only ends.
+ */
+async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
+  const last = readHubRecord(copy.stateDir);
+  const wasHeld = await isHubLockHeld(copy.stateDir, 250);
+  const answer = await askHub(copy.stateDir, 'status');
+  let isWanted = hasNext;
+  if (answer.outcome === 'answered') {
+    const hub = answer.status;
+    if (hasNext && isSameFolder(hub.root, copy.root)) return 0;
+    if (hub.kind === 'checkout') {
+      say(`The hub of a checkout runs and is left alone: ${nameOf(hub)}`);
+      return 0;
+    }
+    // One that is stopping: the user has just said so.
+    if (hub.phase === 'stopping') isWanted = false;
+    if (isWanted)
+      say(`The hub of ${hub.version} runs. It makes way for ${copy.version}.`);
+  } else if (answer.outcome === 'nobody') {
+    // One that ends while it is asked was running too. A clean stop takes the record away, so
+    // that one was stopped by the user.
+    const isLeft = isSameRecord(last, readHubRecord(copy.stateDir));
+    if (!wasHeld || last === undefined || !isLeft) return 0;
+  } else {
+    say(
+      `A hub runs and does not answer. It gets ${STOP_MS / 1000} seconds to end, then it is ended by force.`
+    );
+  }
+  const ended = await endHub(copy.stateDir);
+  if (ended === 'failed') return 1;
+  if (ended === 'nobody') say('The hub that ran has ended by itself.');
+  return isWanted ? start(copy) : 0;
 }
 
 /**
@@ -441,6 +492,9 @@ async function endByForce(
 // status
 // ---------------------------------------------------------------------------
 
+const isSameRecord = (a: HubRecord | undefined, b: HubRecord | undefined) =>
+  a?.pid === b?.pid && a?.since === b?.since;
+
 function notRunning(stateDir: string, last: HubRecord | undefined): number {
   say('No hub runs.');
   if (last) {
@@ -462,8 +516,10 @@ async function status(copy: Copy): Promise<number> {
     // Only a record that was there all the time: a hub that starts right now writes a new one,
     // and one that stops cleanly takes its own away.
     const after = readHubRecord(stateDir);
-    const isSame = before?.pid === after?.pid && before?.since === after?.since;
-    return notRunning(stateDir, isSame ? after : undefined);
+    return notRunning(
+      stateDir,
+      isSameRecord(before, after) ? after : undefined
+    );
   }
   if (answer.outcome === 'silent') return fail(silentHub(answer.reason));
   if (answer.outcome === 'unreachable') return fail(unreachableHub(stateDir));
