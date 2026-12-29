@@ -18,6 +18,7 @@ processes, growing into a control center for one developer's working day
 | `packages/core` | `@m-control/core`, the runtime library. No CLI concerns. |
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
+| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. Only its health so far. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
@@ -30,7 +31,7 @@ processes, growing into a control center for one developer's working day
 
 **Some folders have a guide of their own. Read it before you change anything
 there:** `packages/core/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/tokens/AGENTS.md`,
-`apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
+`apps/hub/AGENTS.md`, `apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
 
 ### Tools today
 
@@ -49,13 +50,13 @@ Always from the repo root (never `pnpm install` inside a package):
 pnpm install
 pnpm verify                 # everything CI checks, in CI order: the definition of green
 pnpm verify --from=lint     # resume after fixing a failed step (--only=<step> runs one)
-pnpm build                  # core first, then mctl, which compiles against core/dist
-pnpm typecheck              # workspaces and all tests; needs core built first
+pnpm build                  # core and contracts first, then mctl and the hub
+pnpm typecheck              # workspaces and all tests; needs core and contracts built first
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom
 pnpm raw-values             # components take their colours and sizes from packages/tokens
 pnpm look                   # every screen in every font, in the installed Chrome
-pnpm contracts              # after a change in packages/contracts: writes its JSON Schema
+pnpm contracts              # after a change in packages/contracts: writes its JSON Schema and openapi.json
 pnpm specs                  # every spec and open change in openspec/ is valid
 pnpm openspec <command>     # where a skill says `openspec`, run this
 pnpm test                   # Vitest: test:unit and test:integration run one half
@@ -66,7 +67,7 @@ pnpm new:adr --title="…"
 pnpm backlog                # progress and what can start; also next, show, prompt, set, check
 pnpm release --version=X.Y.Z   # on main only; see the release skill
 pnpm setup:linters          # ruff + PSScriptAnalyzer at the versions in linters.json
-node apps/mctl/dist/bundle/index.js <init|list|run|doctor>   # the mctl of this checkout
+node apps/mctl/dist/bundle/index.js <init|list|run|doctor|hub>   # the mctl of this checkout
 ```
 
 `pnpm verify` must pass before you push. CI runs `scripts/verify.mjs`, so add

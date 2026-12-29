@@ -5,7 +5,7 @@ Where to find what, and how the documentation is kept honest.
 ## Start here
 
 **Working on the code (human or AI agent)?**
-1. [AGENTS.md](../AGENTS.md): layout, commands, contracts, procedures (skills), code rules. `packages/core`, `packages/contracts`, `packages/tokens`, `apps/mctl` and `tools` have a guide of their own
+1. [AGENTS.md](../AGENTS.md): layout, commands, contracts, procedures (skills), code rules. `packages/core`, `packages/contracts`, `packages/tokens`, `apps/hub`, `apps/mctl` and `tools` have a guide of their own
 2. [ai/PROJECT-CONTEXT.md](ai/PROJECT-CONTEXT.md): where the project stands, and where to look
 3. [architecture/constraints.md](architecture/constraints.md): the hard rules, and which of them are enforced where
 

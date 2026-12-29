@@ -1,4 +1,4 @@
-// End-to-end smoke test of the built mctl bundle. CI and `pnpm verify` both run
+// End-to-end smoke test of the built bundles of mctl and the hub. CI and `pnpm verify` both run
 // this file, so what passes locally is what CI checks.
 //
 // Isolation: HOME/USERPROFILE point at a throwaway directory and mctl runs from
@@ -14,14 +14,17 @@
 //   4. doctor must PASS
 //   5. run the protocol reference tools
 //   6. a run that fails must say so in its exit code
+//   7. the hub: start, ask and stop it, from a folder without node_modules
 //
 // A tool with requiredConfig must ship test/smoke-config.json that supplies
 // every required key (test/conformance.int.test.ts enforces it). The file holds a
 // partial `tools` section; the string `${toolDir}` is replaced by the tool's
 // absolute directory, so values can point at the tool's own examples.
 
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -120,6 +123,61 @@ function applySmokeConfig() {
   writeFileSync(configPath, JSON.stringify(config, null, 2));
 }
 
+/** Zod and Hono in a bundle. mctl may have neither: they cost time in every command. */
+const HEAVY = /ZodError|HonoRequest/;
+
+/**
+ * Both bundles alone in a folder, as nobody has them who did not install the packages. The
+ * output of `start` is read here to its end, which would never come if the hub held it.
+ */
+async function smokeHub() {
+  const alone = join(sandbox, 'alone');
+  const bundleOf = (root, app) => join(root, 'apps', app, 'dist', 'bundle');
+  for (const app of ['mctl', 'hub']) {
+    cpSync(bundleOf(repoRoot, app), bundleOf(alone, app), { recursive: true });
+  }
+  writeFileSync(join(alone, 'package.json'), '{ "version": "1.2.3" }');
+  const textOf = (app) =>
+    readFileSync(join(bundleOf(alone, app), 'index.js'), 'utf-8');
+  assert.match(textOf('hub'), HEAVY, 'the check below looks for nothing');
+  assert.doesNotMatch(textOf('mctl'), HEAVY, 'mctl has zod or Hono in it');
+
+  // Not the fixed port: a hub of this machine can have it.
+  const hubEnv = { ...env, M_CONTROL_HUB_PORT: '0' };
+  delete hubEnv.M_CONTROL_STATE_DIR;
+  const hub = (command, status) => {
+    const args = [join(bundleOf(alone, 'mctl'), 'index.js'), 'hub', command];
+    const r = spawnSync(process.execPath, args, {
+      cwd,
+      env: hubEnv,
+      encoding: 'utf8',
+      timeout: 40_000,
+      killSignal: 'SIGKILL',
+    });
+    console.log(`\n$ mctl hub ${command}\n${r.stdout}${r.stderr}`.trimEnd());
+    const what = r.error?.message ?? `exit ${r.status}`;
+    assert.equal(r.status, status, `mctl hub ${command}: ${what}`);
+    return r.stdout;
+  };
+  let address;
+  try {
+    hub('status', 1);
+    [address] = /http:\/\/127\.0\.0\.1:\d+/.exec(hub('start', 0));
+    const answer = await fetch(`${address}/api/health`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    const health = await answer.json();
+    assert.deepEqual(Object.keys(health), ['status', 'contractVersion']);
+    assert.equal(health.status, 'ok');
+    assert.ok(hub('status', 0).includes(address));
+    assert.ok(hub('start', 0).includes(address));
+  } finally {
+    hub('stop', 0);
+  }
+  hub('status', 1);
+  await assert.rejects(fetch(address, { signal: AbortSignal.timeout(10_000) }));
+}
+
 let exitCode = 0;
 try {
   mctl(['--help']);
@@ -133,6 +191,7 @@ try {
   mctl(['run', 'agent-status', 'providers=no-such-provider'], {
     expectFail: 1,
   });
+  await smokeHub();
   console.log('\nsmoke: all checks passed');
 } catch (err) {
   console.error(
@@ -140,6 +199,6 @@ try {
   );
   exitCode = 1;
 } finally {
-  rmSync(sandbox, { recursive: true, force: true });
+  rmSync(sandbox, { recursive: true, force: true, maxRetries: 10 });
 }
 process.exit(exitCode);

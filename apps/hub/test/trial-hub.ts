@@ -1,0 +1,110 @@
+/**
+ * A hub for the tests of whole processes (test/hub-*.int.test.ts): the real one, with
+ * routes that take a while or hang, and with faults on request. It is started in the place of
+ * apps/hub/src/index.ts, and never outlives its tests for long, whatever goes wrong.
+ */
+
+import { describeInstallation, findRoot } from '@m-control/core';
+import { hubPort, hubStateDir } from '@m-control/core';
+import fs from 'fs';
+import * as http from 'http';
+import { z } from 'zod';
+import { runHub } from '../src/hub';
+import { TEST_HANDLERS, TEST_ROUTES } from './routes';
+
+const LIFE_MS = 90_000;
+const fault = process.env['TRIAL_FAULT'];
+
+setTimeout(() => process.exit(98), LIFE_MS).unref();
+
+// As on a full disk: it ends, and what it says about that is lost.
+if (fault === 'mute') process.exit(1);
+if (fault === 'loading') throw new Error('it cannot be loaded');
+
+const routes = {
+  ...TEST_ROUTES,
+  hang: {
+    method: 'GET',
+    path: '/api/test/hang',
+    scope: 'public',
+    response: z.object({}),
+  },
+  crash: {
+    method: 'GET',
+    path: '/api/test/crash',
+    scope: 'public',
+    response: z.object({}),
+  },
+  forever: {
+    method: 'GET',
+    path: '/api/test/forever',
+    scope: 'public',
+    response: z.object({}),
+  },
+} as const;
+
+/** Blocks the process, as an endless loop does. */
+function hang(): void {
+  const end = Date.now() + LIFE_MS;
+  while (Date.now() < end);
+  process.exit(98);
+}
+
+async function main(): Promise<void> {
+  const copy = describeInstallation(findRoot('hub', __dirname) as string);
+  if (fault === 'early') {
+    setTimeout(() => process.exit(7), 100);
+    return;
+  }
+  if (fault === 'never') {
+    setInterval(() => undefined, 1000);
+    return;
+  }
+  // It has the lock, and nobody can reach it: before its record is written, or right after.
+  if (fault === 'frozen-early' || fault === 'frozen') {
+    const write = fs.writeFileSync;
+    fs.writeFileSync = (file, ...rest) => {
+      if (fault === 'frozen') write(file, ...rest);
+      hang();
+    };
+  }
+  if (fault === 'stuck') {
+    // A part of the hub that never finishes closing.
+    http.Server.prototype.close = function () {
+      return this;
+    };
+  }
+  // Until the test lets it go on.
+  const gate = process.env['TRIAL_GATE'];
+  while (gate && !fs.existsSync(gate)) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  // Several of them go on at the same millisecond, when everything is loaded.
+  const at = Number(process.env['TRIAL_AT'] ?? 0);
+  while (Date.now() < at);
+  await runHub({
+    copy,
+    stateDir: hubStateDir(copy.kind),
+    port: hubPort(copy.kind),
+    routes,
+    handlers: {
+      ...TEST_HANDLERS,
+      hang: () => {
+        setTimeout(hang, 20);
+        return {};
+      },
+      // After the answer, so that it is no fault of the request.
+      crash: () => {
+        setTimeout(() => {
+          throw new Error('MARKER in a message');
+        }, 20);
+        return {};
+      },
+      forever: () => new Promise(() => undefined),
+    },
+  });
+}
+
+main().catch((err: Error) => {
+  process.stderr.write(`${err.message}\n`, () => process.exit(1));
+});

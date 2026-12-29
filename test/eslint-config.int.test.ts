@@ -36,6 +36,7 @@ async function lintedFiles(): Promise<string[]> {
       'packages/contracts',
       'packages/core',
       'packages/tokens',
+      'apps/hub',
       'apps/mctl',
     ].map((pkg) =>
       new ESLint({

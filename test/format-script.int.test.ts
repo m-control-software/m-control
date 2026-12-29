@@ -67,6 +67,7 @@ describe('pnpm format', () => {
       'packages/contracts',
       'packages/core',
       'packages/tokens',
+      'apps/hub',
       'apps/mctl',
     ].flatMap((pkg) =>
       ['src', 'test'].map((dir) => path.join(copy, pkg, dir, 'ugly.ts'))

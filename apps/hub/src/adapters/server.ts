@@ -1,0 +1,81 @@
+import { createAdaptorServer } from '@hono/node-server';
+import { MControlError } from '@m-control/core';
+import type { Server } from 'http';
+import type { AddressInfo, Socket } from 'net';
+
+/**
+ * This machine only. Not `localhost`, which can also be `::1`: another program could listen
+ * there with the same port, and a page would have two origins.
+ */
+const HOST = '127.0.0.1';
+
+export interface RunningServer {
+  port: number;
+  /** Lets running requests end for `limitMs`, and closes every connection. */
+  stop(limitMs: number): Promise<void>;
+}
+
+function cannotListen(port: number, err: NodeJS.ErrnoException): MControlError {
+  const why: Record<string, string> = {
+    EADDRINUSE:
+      `Port ${port} is in use by another program. End that one, or set ` +
+      'M_CONTROL_HUB_PORT to another port, for all your terminals.',
+    EACCES:
+      `The system does not allow port ${port}. On Windows it can be reserved: ` +
+      '`netsh interface ipv4 show excludedportrange protocol=tcp` lists what is. ' +
+      'Set M_CONTROL_HUB_PORT to another port, for all your terminals.',
+  };
+  return new MControlError(
+    why[err.code ?? ''] ??
+      `Cannot listen on port ${port} (${err.message}). Set M_CONTROL_HUB_PORT to another port.`,
+    'HUB_PORT'
+  );
+}
+
+export async function startServer(
+  api: { fetch(request: Request): Response | Promise<Response> },
+  port: number
+): Promise<RunningServer> {
+  const server = createAdaptorServer({
+    fetch: (request) => api.fetch(request),
+  }) as Server;
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', (err) => reject(cannotListen(port, err)));
+    server.listen(port, HOST, () => resolve());
+  });
+
+  // Node closes a connection that is idle after an answer, but not one that never had a
+  // request, and a browser opens some of those in advance. So this counts by itself.
+  const connections = new Map<Socket, number>();
+  let stopping = false;
+  const closeWhenIdle = (socket: Socket) => {
+    if (connections.get(socket) === 0) socket.end(() => socket.destroy());
+  };
+  server.on('connection', (socket: Socket) => {
+    connections.set(socket, 0);
+    socket.once('close', () => connections.delete(socket));
+  });
+  server.on('request', ({ socket }, response) => {
+    const count = (change: number) =>
+      connections.set(socket, (connections.get(socket) ?? 0) + change);
+    count(1);
+    response.once('close', () => {
+      if (!connections.has(socket)) return;
+      count(-1);
+      if (stopping) closeWhenIdle(socket);
+    });
+  });
+  return {
+    port: (server.address() as AddressInfo).port,
+    stop: (limitMs) =>
+      new Promise((resolve) => {
+        stopping = true;
+        const timer = setTimeout(() => server.closeAllConnections(), limitMs);
+        server.close(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+        for (const socket of connections.keys()) closeWhenIdle(socket);
+      }),
+  };
+}

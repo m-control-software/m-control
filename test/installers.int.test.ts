@@ -101,6 +101,8 @@ describe('the installer', () => {
     ];
     for (const args of [
       ['init', '-q'],
+      // Or a commit starts it in the background, and snapshot() meets its lock.
+      ['config', 'maintenance.auto', 'false'],
       ['add', '-A'],
       [...identity, 'commit', '-qm', 'one'],
     ]) {

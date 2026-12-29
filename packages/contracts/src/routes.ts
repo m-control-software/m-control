@@ -1,13 +1,26 @@
 import { z } from 'zod';
 import type { Scope } from './access.js';
 
-/** A route needs a scope, or has to say that it is public. */
-export interface Route {
-  method: 'GET' | 'POST';
+interface AnyRoute {
   path: `/api/${string}`;
+  /** A scope, or the word that says that the route needs none. */
   scope: Scope | 'public';
   response: z.ZodType;
 }
+
+/** A route that only reads. It has no body. */
+export interface GetRoute extends AnyRoute {
+  method: 'GET';
+  body?: never;
+}
+
+/** A route that does something. Its body extends `Action`. */
+export interface PostRoute extends AnyRoute {
+  method: 'POST';
+  body: z.ZodType;
+}
+
+export type Route = GetRoute | PostRoute;
 
 /** `contractVersion` stays as it is in every version, as in `StreamStart`. */
 export const Health = z.object({

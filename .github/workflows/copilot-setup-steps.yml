@@ -49,9 +49,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # mctl and the typecheck compile against core's dist/.
-      - name: Build core
-        run: pnpm --filter @m-control/core build
+      # mctl, the hub and the typecheck compile against the dist/ of these two.
+      - name: Build core and contracts
+        run: pnpm --filter @m-control/core --filter @m-control/contracts build
 
       # ruff and PSScriptAnalyzer, so every `pnpm verify` step can run.
       - name: Setup linters

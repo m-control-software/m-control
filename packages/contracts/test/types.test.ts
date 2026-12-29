@@ -24,6 +24,18 @@ it('a route needs a scope, or the word public', () => {
   expect(routes).toHaveLength(5);
 });
 
+it('a route has a body when it does something, and only then', () => {
+  const post = { path: '/api/x', scope: 'admin', response } as const;
+  const routes: Route[] = [
+    { ...post, method: 'POST', body: response },
+    // @ts-expect-error a POST without a body
+    { ...post, method: 'POST' },
+    // @ts-expect-error a GET with a body
+    { ...post, method: 'GET', body: response },
+  ];
+  expect(routes).toHaveLength(3);
+});
+
 it('a topic needs a scope, and cannot be public', () => {
   const topics: Topic[] = [
     { scope: 'status', entity: response },

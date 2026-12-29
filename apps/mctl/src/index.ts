@@ -7,6 +7,7 @@ import * as path from 'path';
 import { globalConfigPath } from '@m-control/core';
 import { runList } from './commands/list';
 import { runRun } from './commands/run';
+import { runHub } from './commands/hub';
 import { runInit } from './commands/init';
 import { runDoctor } from './commands/doctor';
 import { runVersion } from './commands/version';
@@ -27,6 +28,8 @@ Usage:
   mctl run <tool-id> --json   Passthrough raw NDJSON output
   mctl doctor                 Diagnose config, tool discovery, and runtimes
 
+  mctl hub start|stop|status  Start, stop or show the hub, which runs in the background
+
   mctl rollback               Go back to the version installed before this one
 
   mctl --version              Show which version runs, and from where
@@ -45,6 +48,17 @@ paths.toolsRoots. The M_CONTROL_TOOLS_ROOT env var replaces both.
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
+
+/**
+ * Ends the process when everything is printed. Without it, a connection to a hub that hangs
+ * can keep it alive: on Windows, Node waits up to 30 seconds for a pipe that is busy.
+ */
+async function exit(code: number): Promise<never> {
+  for (const stream of [process.stdout, process.stderr]) {
+    await new Promise<void>((resolve) => stream.write('', () => resolve()));
+  }
+  process.exit(code);
+}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -87,6 +101,10 @@ async function main(): Promise<void> {
 
     case 'doctor':
       runDoctor();
+      break;
+
+    case 'hub':
+      await exit(await runHub(rest));
       break;
 
     default:

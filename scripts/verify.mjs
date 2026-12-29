@@ -45,7 +45,14 @@ const steps = [
   { name: 'install', run: ['pnpm', 'install', '--frozen-lockfile'] },
   {
     name: 'build-core',
-    run: ['pnpm', '--filter', '@m-control/core', 'build'],
+    run: [
+      'pnpm',
+      '--filter',
+      '@m-control/core',
+      '--filter',
+      '@m-control/contracts',
+      'build',
+    ],
   },
   { name: 'typecheck', run: ['pnpm', 'typecheck'] },
   { name: 'lint', run: ['pnpm', 'lint'] },

@@ -9,10 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The hub of a checkout, and `mctl hub start`, `stop` and `status`.** The hub is the process that will
+  run all day (ADR-0015). So far it answers only its health, on `127.0.0.1`, with a port and a state
+  folder of its own for a checkout: 29641 and `~/.m-control/state-dev`. `start` returns when it answers.
+  `stop` lets running requests end, and ends a hub that hangs, or that nobody can reach, by force after 10 seconds. The log is
+  `logs/hub.log` in the state folder. `M_CONTROL_HUB_PORT` changes the port. An installed version has no
+  hub yet. The specs are `openspec/specs/hub/spec.md`, `cli` and `hub-api`.
+
+- **`packages/contracts/schemas/openapi.json`**: the routes of the hub as OpenAPI 3.1, written by
+  `pnpm contracts`.
+
 - **`packages/contracts`**: what the hub and its clients will send each other, as zod schemas, types
   and a JSON Schema file: a session, the messages of the event stream, devices and scopes, actions,
-  errors and one version number. `pnpm contracts` writes the file. Nothing uses the package yet, and
-  there is no hub yet. The spec is `openspec/specs/hub-api/spec.md`.
+  errors and one version number. `pnpm contracts` writes the file. The spec is `openspec/specs/hub-api/spec.md`.
 
 - **`packages/tokens`**: the approved dashboard design as data, and the CSS made from it.
   Nothing uses it yet. `pnpm verify` has two new steps for it, `raw-values` and `look`. The

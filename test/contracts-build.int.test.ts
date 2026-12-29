@@ -162,6 +162,20 @@ describe('the built package', () => {
     TEST_TIMEOUT
   );
 
+  // The build above writes to a temporary folder, so it cannot show this.
+  it('is written to where its package.json says', () => {
+    const args = manifest.scripts.build.split(' ').slice(1);
+    const { stdout } = node(
+      'tsc --showConfig',
+      [TSC, ...args, '--showConfig'],
+      PACKAGE
+    );
+    const { outDir } = JSON.parse(stdout).compilerOptions;
+    expect(path.resolve(PACKAGE, outDir)).toBe(
+      path.resolve(PACKAGE, path.dirname(manifest.main))
+    );
+  });
+
   it('says in its package.json where everything is, and what it needs', () => {
     expect(manifest.exports).toEqual({
       '.': { types: './dist/index.d.ts', default: './dist/index.js' },
@@ -274,10 +288,17 @@ describe('two branches that raise the version to the same number', () => {
     () => {
       const repo = path.join(root, 'merge');
       fs.mkdirSync(repo);
+      // Those that change the outcome, whatever the developer has set.
+      const settings = [
+        'user.name=x',
+        'user.email=x@example.com',
+        'commit.gpgsign=false',
+        'merge.conflictstyle=merge',
+      ];
       const git = (...args: string[]) => {
         const r = spawnSync(
           'git',
-          ['-c', 'user.name=x', '-c', 'user.email=x@example.com', ...args],
+          [...settings.flatMap((setting) => ['-c', setting]), ...args],
           { cwd: repo, encoding: 'utf8', timeout: LIMIT_S * 1000 }
         );
         if (r.error) throw new Error(`git ${args[0]}: ${r.error.message}`);

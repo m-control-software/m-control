@@ -2,7 +2,7 @@
 //
 // Cloud sessions (Claude Code on the web) start from a fresh clone: without
 // this, `pnpm typecheck` fails until someone remembers to install and build
-// core. Local sessions are left alone — a developer's checkout is already set
+// core and contracts. Local sessions are left alone — a developer's checkout is already set
 // up, and a hook must not reinstall dependencies on every start.
 //
 // The cloud image's default `node` can be older than .nvmrc, and pnpm then
@@ -50,7 +50,7 @@ if (found < needed) {
 
 for (const args of [
   ['install', '--frozen-lockfile'],
-  ['--filter', '@m-control/core', 'build'],
+  ['--filter', '@m-control/core', '--filter', '@m-control/contracts', 'build'],
 ]) {
   const r = spawnSync('pnpm', args, {
     cwd: repoRoot,
@@ -65,5 +65,5 @@ for (const args of [
   }
 }
 console.log(
-  `m-control: dependencies installed and core built.${nodeNote} \`pnpm verify\` is the bar before pushing.`
+  `m-control: dependencies installed and core and contracts built.${nodeNote} \`pnpm verify\` is the bar before pushing.`
 );

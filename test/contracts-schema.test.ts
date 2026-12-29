@@ -1,3 +1,4 @@
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
@@ -12,16 +13,19 @@ import * as script from '../scripts/contracts-schema.mjs';
  * shows in the diff. This test is what fails when it is stale.
  */
 
-const { FILE, lossyParts, replaceFile, schemaText } = script as {
-  FILE: string;
-  lossyParts(schema: z.ZodType, name: string): string[];
-  replaceFile(
-    old: string | undefined,
-    next: string,
-    options?: { sameVersion?: boolean }
-  ): string;
-  schemaText(contracts: object): string;
-};
+const { FILE, OPENAPI_FILE, lossyParts, openApiText, replaceFile, schemaText } =
+  script as {
+    FILE: string;
+    OPENAPI_FILE: string;
+    openApiText(schemaText: string): string;
+    lossyParts(schema: z.ZodType, name: string): string[];
+    replaceFile(
+      old: string | undefined,
+      next: string,
+      options?: { sameVersion?: boolean }
+    ): string;
+    schemaText(contracts: object): string;
+  };
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const base = { CONTRACT_VERSION: 3, A: z.object({ a: z.string() }) };
@@ -118,7 +122,80 @@ describe('a table that the package exports', () => {
         /ROUTES\.a\.scope/
       );
     }
-    expect(() => schemaText({ ...base, help: () => 1 })).toThrow(/help/);
+    expect(() => schemaText({ ...base, help: () => 1 })).toThrow(
+      /help: a function\. Keep it out of packages\/contracts\/src\/index\.ts/
+    );
+  });
+});
+
+describe('openapi.json', () => {
+  const A = z.object({ a: z.string() });
+  const Inner = z.object({ a: A });
+  const Body = z.strictObject({ list: z.array(Inner) });
+  const module = {
+    ...contracts,
+    A,
+    Inner,
+    Body,
+    ROUTES: {
+      ...contracts.ROUTES,
+      act: {
+        method: 'POST',
+        path: '/api/act',
+        scope: 'admin',
+        body: Body,
+        response: A,
+      },
+    },
+  };
+  const made = () => JSON.parse(openApiText(schemaText(module)));
+
+  it('is up to date', () => {
+    const file = fs
+      .readFileSync(path.join(REPO_ROOT, OPENAPI_FILE), 'utf-8')
+      .replaceAll('\r\n', '\n');
+    expect(
+      file === openApiText(schemaText(contracts)),
+      `${OPENAPI_FILE} is stale. Run \`pnpm contracts\`, and add the file to your commit.`
+    ).toBe(true);
+  });
+
+  it('has every route with its scope, body, answer and error', () => {
+    const { info, paths } = made();
+    expect(info.version).toBe(String(contracts.CONTRACT_VERSION));
+    expect(Object.keys(paths)).toEqual(
+      Object.values(module.ROUTES).map((route) => route.path)
+    );
+    const json = (name: string) => ({
+      'application/json': { schema: { $ref: `#/components/schemas/${name}` } },
+    });
+    expect(paths['/api/act']).toEqual({
+      post: {
+        operationId: 'act',
+        description: 'Needs the scope "admin".',
+        requestBody: { required: true, content: json('Body') },
+        responses: {
+          200: { description: 'It worked.', content: json('A') },
+          default: { description: 'It failed.', content: json('ApiError') },
+        },
+      },
+    });
+    expect(paths['/api/health'].get.description).toContain('public');
+    expect(paths['/api/health'].get).not.toHaveProperty('requestBody');
+  });
+
+  it('has the shapes that the routes reach, and no others', () => {
+    const file = made();
+    const { schemas } = file.components;
+    expect(Object.keys(schemas).sort()).toEqual(
+      ['A', 'ApiError', 'Body', 'ErrorCode', 'Health', 'Inner'].sort()
+    );
+    const references = JSON.stringify(file).match(/"\$ref":"[^"]+"/g) ?? [];
+    expect(references.length).toBeGreaterThan(6);
+    for (const reference of references) {
+      const [, name] = /#\/components\/schemas\/(\w+)"$/.exec(reference) ?? [];
+      expect(schemas, reference).toHaveProperty(name);
+    }
   });
 });
 
@@ -174,6 +251,34 @@ describe('a new file', () => {
   });
 });
 
+// zod and JSON Schema both count the entries of a list. The length of a text they count
+// differently, see below.
+describe('a limit on the length of a list', () => {
+  const list = z.array(z.string());
+  const limits: Record<string, z.ZodType> = {
+    'at least two': list.min(2),
+    'at most two': list.max(2),
+    'exactly two': list.length(2),
+    'not empty': list.nonempty(),
+    'both ways': z.object({ a: list.min(1).max(2) }).shape.a,
+  };
+
+  it.each(Object.entries(limits))('is in the file: %s', (_name, X) => {
+    const file = JSON.parse(schemaText({ ...base, X }));
+    const validate = new Ajv2020().compile({ ...file, $ref: '#/$defs/X' });
+    for (const sample of [[], ['a'], ['a', 'b'], ['a', 'b', 'c'], 'ab', null]) {
+      expect(validate(sample), JSON.stringify(sample)).toBe(
+        X.safeParse(sample).success
+      );
+    }
+  });
+
+  it('is refused with a condition of its own', () => {
+    const X = list.max(2, { when: () => false } as object);
+    expect(lossyParts(X, 'X')).toEqual(['X: max_length with when']);
+  });
+});
+
 describe('what JSON Schema cannot say', () => {
   const text = z.string();
   const bad: Record<string, z.ZodType> = {
@@ -192,6 +297,8 @@ describe('what JSON Schema cannot say', () => {
     'a format without a pattern': z.url(),
     'a readonly': text.readonly(),
     'a maximum length': text.max(9),
+    'an exact length': text.length(9),
+    'a minimum length above 1': text.min(2),
     'a regular expression': text.regex(/^x/i),
     'a custom type': z.custom(() => true),
     'a type of its own in meta': text.meta({ type: 'number' }),

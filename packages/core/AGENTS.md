@@ -19,6 +19,10 @@ in `docs/architecture/OVERVIEW.md` → "Components".
 - There is one `ProcessRunner` for all runtimes. A runtime only changes the command
   that starts the tool (`resolveSpawnCommand`).
 
+- `packages/core/src/installation.ts`, `packages/core/src/hub-place.ts` and
+  `packages/core/src/hub-channel.ts` are here because `mctl` and the hub need the same rules and
+  may not import each other. They load nothing but Node built-ins: `mctl` runs them often.
+
 ## Changing a contract
 
 Follow the `change-contract` skill. What the contracts say is in `openspec/specs/`.
