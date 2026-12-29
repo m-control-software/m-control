@@ -31,7 +31,8 @@ None.
 ### Modified Capabilities
 
 - `installation`: a version has a hub, the installer tries it, and a running hub follows the version.
-- `cli`: what an installed `mctl hub start` says, and the option that people do not need.
+- `cli`: what an installed `mctl hub start` says, the option that people do not need, and when the output of a command
+  stays open on Windows.
 - `hub`: an installed hub and one of a checkout run next to each other.
 
 ## Impact

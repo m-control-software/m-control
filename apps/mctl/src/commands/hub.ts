@@ -282,7 +282,8 @@ class Attempt {
       // A session of its own, and no console window on Windows.
       detached: true,
       windowsHide: true,
-      // Nothing of the caller: whoever reads the output of `start` waits for its end.
+      // Nothing of the caller: whoever reads the output of `start` waits for its end. Windows
+      // PowerShell 5.1 passes its output on in a way that Node cannot see: see the spec `cli`.
       stdio: ['ignore', 'ignore', stderr],
     });
     fs.closeSync(stderr);

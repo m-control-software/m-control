@@ -97,8 +97,9 @@ refuses to install on an older one.
 The `mctl` that the user runs every day is a copy of one commit (ADR-0016), so
 nothing you do in a checkout changes it. To try a change, run the bundle of the
 checkout. Run the installer (`scripts/install.ps1`, `scripts/install.sh`) only when
-the user asks: it also replaces a hub that runs. On Windows, run it with `pwsh -File` and nothing
-behind it: in Windows PowerShell 5.1 or a pipeline, your command ends only when the hub does.
+the user asks: it also replaces a hub that runs. On Windows, run it with `pwsh -File`, and neither it
+nor `mctl hub start` in a pipeline or in Windows PowerShell 5.1: whoever reads the output there waits
+until the hub ends.
 Never edit files in `~/.m-control/app`.
 
 ## Contracts

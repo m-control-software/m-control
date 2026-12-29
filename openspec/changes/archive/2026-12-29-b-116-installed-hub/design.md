@@ -172,7 +172,8 @@ installer: `mctl hub start` does it too, since B-104.
 Tried and useless: `cmd /c start` with and without `/b`; taking the right to inherit from the handle in `install.ps1`,
 which still waits and loses the text of the build. Only a start through `Start-Process` of a hidden PowerShell helps. That
 takes 0.4 s, and programs that watch for malware look for exactly this. It is a question for the owner, and B-108, which
-starts the hub at logon, may bring a better way.
+starts the hub at logon, may bring a better way. The spec `cli` names it as an exception; a fix only has to take that
+sentence away.
 
 ### 8. Tests
 

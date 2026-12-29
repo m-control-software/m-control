@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an update and after `mctl rollback`, a hub that ran is replaced by the one of that version, also when it
   hung: then the installer waits about 15 seconds. When none ran, none is started. A rollback to v0.4.0,
   which has no hub, stops the one that runs. The installer of v0.4.0 does not: run `mctl hub stop` before it.
+  Known: a program that reads the output of Windows PowerShell 5.1, or of a pipeline in PowerShell 7, waits
+  until the hub ends when it has started one there. A person at a terminal does not.
 
 - **`packages/contracts/schemas/openapi.json`**: the routes of the hub as OpenAPI 3.1, written by
   `pnpm contracts`.

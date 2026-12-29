@@ -37,6 +37,23 @@ when the hub of this copy runs.
 - **WHEN** the hub of a checkout was not built yet and the user runs `mctl hub start` there
 - **THEN** the message names the command that builds it, and the exit code is 1
 
+### Requirement: A started hub is on its own
+The hub that `mctl hub start` has started SHALL go on when the terminal, the script or the program that started it ends.
+It SHALL NOT show a console window on Windows. Its working directory SHALL NOT be in a version or in a checkout.
+
+The command SHALL end as soon as the hub answers, whoever reads its output. The hub SHALL NOT hold that output open
+afterwards, with one exception on Windows: a program that reads the output of Windows PowerShell 5.1, or of a pipeline
+in PowerShell 7, can have to wait until the hub ends. The same holds for a hub that an install or a rollback starts.
+
+#### Scenario: A script that reads the output
+- **WHEN** a script reads everything that `mctl hub start` prints until the end of the output, and no PowerShell of the
+  exception is between the two
+- **THEN** the script goes on as soon as the command has ended, while the hub runs
+
+#### Scenario: A person at a terminal
+- **WHEN** the user runs `mctl hub start` in a terminal, also in Windows PowerShell 5.1
+- **THEN** the prompt comes back as soon as the hub answers
+
 ### Requirement: hub refuses what it does not know
 `mctl hub` without one of its three commands, with another word or with a further argument SHALL change nothing, print
 how to use it on standard error and exit with 1. The one exception is an option of `start` and `stop` that an install and
