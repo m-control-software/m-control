@@ -56,13 +56,7 @@ that version, and the copy from before the change.
 ### Requirement: A damaged store does not stop the hub
 When the file `hub.db` is damaged, is no store, or lacks something that belongs to its layout, the hub SHALL keep that
 file under another name and start with an empty store. The hub SHALL check the file at every start, also for damage that
-reading alone does not show. Damage SHALL count only when it is found for as long as the hub waits for a lock, and the
-file can be read in full and does not change meanwhile. A store that cannot be opened for another reason, such as a file
-that another program holds or a full disk, SHALL NOT be treated as damaged: the hub SHALL NOT start then, and SHALL leave
-the file as it is. The same goes for a `hub.db` that is a folder, and the message SHALL say what it is and what to do.
-
-After a crash, the latest changes are only in a file next to `hub.db`. When that one is damaged, the hub goes on with
-what came before the damage, and cannot notice that something is missing.
+reading alone does not show.
 
 #### Scenario: A file that is no store
 - **WHEN** `hub.db` holds something else, and the hub is started
@@ -72,6 +66,23 @@ what came before the damage, and cannot notice that something is missing.
 - **WHEN** a part of `hub.db` was overwritten, in a way that reading a record does not show, and the hub is started
 - **THEN** the hub runs with an empty store, and the old file is kept
 
+#### Scenario: Damage next to the store
+- **WHEN** the hub was killed, and the file next to `hub.db` that has the latest changes is damaged
+- **THEN** the hub goes on with what came before the damage, and cannot notice that something is missing
+
+### Requirement: A store that can be a good one is left alone
+Damage SHALL count only when it is found for as long as the hub waits for a lock, and the file can be read in full and
+does not change meanwhile. When the store cannot be opened for another reason, the hub SHALL NOT start and SHALL leave the
+file as it is. The message SHALL say what is wrong and what to do.
+
+#### Scenario: A file that another program holds
+- **WHEN** another program keeps the store locked, and the hub is started
+- **THEN** the hub does not start and says why, and the store is unchanged
+
+#### Scenario: A full disk
+- **WHEN** the disk is full, and the hub is started
+- **THEN** the hub does not start and says that the disk is full, and the store is unchanged
+
 #### Scenario: A file that is still being written
 - **WHEN** another program copies a good store into the state folder, and the hub is started before the copy is complete
 - **THEN** the hub waits for the end of the copy and runs with that store, or it does not start; the file is not set aside
@@ -79,10 +90,6 @@ what came before the damage, and cannot notice that something is missing.
 #### Scenario: A folder with that name
 - **WHEN** `hub.db` is a folder, and the hub is started
 - **THEN** the hub does not start, the message says that it is a folder and to move it away, and nothing in it is changed
-
-#### Scenario: A file that another program holds
-- **WHEN** another program keeps the store locked, and the hub is started
-- **THEN** the hub does not start and says why, and the store is unchanged
 
 ### Requirement: The hub tells what was wrong at its start without being asked
 When a hub replaced a damaged store at its start, replaced a damaged file of devices, or could not open the file of
