@@ -35,4 +35,4 @@ error naming the key.
 
 ## External dependencies
 
-- Python 3.10+ (standard library only — add requirements here if that changes)
+- Python 3.11+ (standard library only — add requirements here if that changes)
