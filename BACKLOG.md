@@ -234,10 +234,12 @@ holds that item back.
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. Possible now, and nothing waits for it.
   2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
-     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. **Wait
-     for B-118,** then do it, before B-108: a hub installed before that one could not be stopped by a newer `mctl`.
+     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
+     now that B-118 is merged. Do it before B-108.
   3. **B-114:** the steps under "Check by hand on Windows" in #49, from a checkout of `main`. The hub refuses a foreign
      address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. Possible now.
+  4. **B-118:** the four commands under "Check by hand on Windows" in #55, from a checkout of `main`. A hub writes a
+     deleted `hub.json` again, and `mctl` still knows and stops it. Possible now.
 
 ---
 
@@ -1084,7 +1086,7 @@ Merged on 2026-12-29 as 7fb4c90 (#53): 165 to 181 s until the common result is t
 any of them can be the first to start PowerShell on its runner. What the verifier found on the side is B-120.
 
 ### B-118 · `mctl` trusts only its own hub
-`doing` · S · deps: B-114 · branch: b-118-trusted-hub
+`done` · S · deps: B-114
 Since B-104, and tried on a CI runner with a second user (#49, "The Windows named pipe"): while no hub runs, another user
 of the computer can take the names of its pipes and play the hub. `mctl hub status` and `start` then report the foreign
 program as the hub, and `mctl hub stop` ends a process of yours that it names. With `mctl hub open` (B-105) the browser
@@ -1098,6 +1100,10 @@ The owner approved the proposal (#55, ab736fb) on 2026-12-29, with these answers
 - The trial with a second Windows user runs once, in a temporary workflow, and not in every run of CI.
 Done when: a program of another user that has the names is never reported as the hub, gets no question for a secret, and
 `stop` ends nothing that it names (tried on Windows with a second user); an older `mctl` can still stop a newer hub.
+Merged on 2026-12-30 as 46490e5 (#55), with both verdicts there. **A rare limit on Windows stays,** and the `cli` spec says
+so: a hub was killed, Windows gave its process id to another process of yours, a foreign program has the names and says
+nothing. Then `mctl hub stop`, an install and a rollback end that process. An idea to close it, not tried: the hub works in
+a folder of its own, and Windows lets nobody remove the working folder of a living process.
 
 ### B-120 · Leftovers of the CI split
 `todo` · S · deps: B-117
