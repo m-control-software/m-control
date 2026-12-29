@@ -1106,7 +1106,7 @@ nothing. Then `mctl hub stop`, an install and a rollback end that process. An id
 a folder of its own, and Windows lets nobody remove the working folder of a living process.
 
 ### B-120 · Leftovers of the CI split
-`todo` · S · deps: B-117
+`doing` · S · deps: B-117 · branch: b-120-ci-leftovers
 Found by the verifier of B-117; the details are in its verdict in #53.
 - A Python that is too old looks like a bug of the tool (`TOOL_CRASH`), and `mctl doctor` says that it is fine. Say what
   is wrong and what to do. Look first where the oldest version of a runtime belongs: a tool may need another one.
@@ -1262,10 +1262,11 @@ Done when: the three sections work by touch, mouse and keyboard on all three scr
 shared setting reaches the other screens at once, and a screen's own setting does not.
 
 ### B-112 · Remove `minimumReleaseAgeExclude`
-`todo` · S · deps: B-021
+`done` · S · deps: B-021
 Not before 2026-12-30: by then every version in it is older than 7 days. Remove the key, its
 entries and its comment from `pnpm-workspace.yaml`.
 Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
+Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
 `todo` · S · deps: B-101 to B-109, B-111 to B-120
