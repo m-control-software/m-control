@@ -138,14 +138,21 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
     onTestFinished,
   }) => {
     const box = newBox(onTestFinished);
-    await box.started();
-    await signIn(box.state, (await box.status())?.port ?? null);
-    await stop(box);
+    const { port } = await box.started();
+    await signIn(box.state, port);
     const other = new DatabaseSync(box.inState('hub.db'));
     onTestFinished(() => {
       if (other.isOpen) other.close();
     });
     other.exec('BEGIN EXCLUSIVE');
+    // While the hub runs, only the record of a sign-in is missing, and the log says that.
+    expect(await signIn(box.state, port)).toMatch(/^mctl_/);
+    expect(box.logLines().at(-1)).toMatchObject({
+      event: 'audit-not-written',
+      device: expect.any(String),
+      sqlite: 5,
+    });
+    await stop(box);
     const { status, stderr } = await box.mctl(['hub', 'start']);
     expect(status).toBe(1);
     expect(stderr).toContain('database is locked');

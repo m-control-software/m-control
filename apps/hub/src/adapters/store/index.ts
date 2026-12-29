@@ -90,7 +90,9 @@ function readRow(db: DatabaseSync): Row {
     if (code === undefined || !CONTENT_KINDS.includes(code & 0xff)) throw err;
     throw new Damaged((err as Error).message);
   }
-  if (row === undefined) throw new Damaged('it does not say what it is');
+  // No hub has written another number, and none could go on from it.
+  if (row === undefined || Number(row.layout) < 1)
+    throw new Damaged('it does not say what it is');
   return {
     layout: Number(row.layout),
     oldest: Number(row.oldest_layout),
@@ -247,7 +249,9 @@ export async function openStore({
       replaced: row.replaced && path.join(stateDir, row.replaced),
       newerBy: row.layout > newest ? row.changedBy : null,
       changedFrom: isOld ? row.layout : null,
-      started: () => db.exec('UPDATE store SET replaced = NULL'),
+      started() {
+        if (row.replaced) db.exec('UPDATE store SET replaced = NULL');
+      },
       clean: (now) => audit.clean(now),
       close: () => db.close(),
     };

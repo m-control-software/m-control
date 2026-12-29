@@ -8,6 +8,7 @@ import { CONTRACT_VERSION } from '@m-control/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newCursors } from '../src/adapters/cursor';
 import { Board, RING_SIZE } from '../src/app/board';
+import { noticesOf } from '../src/app/notices';
 import { EventStream } from '../src/app/stream';
 import { HUB, deviceOf, idOf, knownOf, sessionOf } from './entities';
 
@@ -128,6 +129,18 @@ describe('what was wrong when the hub started', () => {
     const again = connect(here, first.cursor());
     expect(short(again.got)).toEqual(['start, resumed true']);
     expect(told(again)).toEqual(notices);
+  });
+
+  it('is one notice for each thing, without a path', () => {
+    const good = { storeReplaced: null, lostDevices: null, devicesFault: null };
+    expect(noticesOf(good)).toEqual([]);
+    expect(
+      noticesOf({ storeReplaced: '/a', lostDevices: '/b', devicesFault: 'EIO' })
+    ).toEqual([
+      { kind: 'store-replaced' },
+      { kind: 'devices-lost' },
+      { kind: 'devices-not-opened' },
+    ]);
   });
 
   it('is told to nobody else', () => {

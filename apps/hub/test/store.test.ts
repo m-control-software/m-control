@@ -395,6 +395,14 @@ describe('a damaged store', () => {
         db.close();
       },
     ],
+    [
+      'has a layout that no hub has made',
+      () => {
+        const db = new DatabaseSync(at('hub.db'));
+        db.exec('UPDATE store SET layout = 0');
+        db.close();
+      },
+    ],
   ])(
     'is kept, and an empty one takes its place: it %s',
     async (_what, damage) => {
