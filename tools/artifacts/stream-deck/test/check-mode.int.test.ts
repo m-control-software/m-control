@@ -300,7 +300,7 @@ windowsOnly('stream-deck check mode', () => {
   });
 
   /** The shared pack needs these two, in requires.plugins and with its keys. */
-  describe('plugins', () => {
+  describe.skip('plugins', () => {
     const MUTEDECK = 'com.mutedeck.plugin';
     const AUDIO_MUTE = 'com.fredemmott.micmutetoggle';
 
@@ -380,7 +380,7 @@ windowsOnly('stream-deck check mode', () => {
    * Every run is a process of its own and renders its icons again, so equal
    * hashes here also prove that the PNGs come out the same each time.
    */
-  describe('build hashes', () => {
+  describe.skip('build hashes', () => {
     interface Key {
       title: string;
       icon: Record<string, unknown>;

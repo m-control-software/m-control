@@ -102,7 +102,13 @@ const steps = [
 function parseArgs(argv) {
   const opts = {};
   for (const arg of argv) {
-    const m = /^--(from|only)=(.+)$/.exec(arg);
+    // EXPERIMENT for B-115: --skip=<step> and --shard=<i>/<n> for test-integration.
+    const shard = /^--shard=(\d+\/\d+)$/.exec(arg);
+    if (shard) {
+      opts.shard = shard[1];
+      continue;
+    }
+    const m = /^--(from|only|skip)=(.+)$/.exec(arg);
     if (!m) {
       console.error(
         `verify: unknown argument '${arg}'. Use --from=<step> or --only=<step>.`
@@ -120,10 +126,19 @@ function parseArgs(argv) {
   return opts;
 }
 
-function selectSteps({ from, only }) {
-  if (only) return steps.filter((s) => s.name === only);
-  if (from) return steps.slice(steps.findIndex((s) => s.name === from));
-  return steps;
+function selectSteps({ from, only, skip, shard }) {
+  const chosen = only
+    ? steps.filter((s) => s.name === only)
+    : from
+      ? steps.slice(steps.findIndex((s) => s.name === from))
+      : steps;
+  return chosen
+    .filter((s) => s.name !== skip)
+    .map((s) =>
+      shard && s.name === 'test-integration'
+        ? { ...s, run: [...s.run, `--shard=${shard}`] }
+        : s
+    );
 }
 
 const opts = parseArgs(process.argv.slice(2));

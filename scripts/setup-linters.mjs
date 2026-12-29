@@ -43,7 +43,7 @@ run('pwsh', [
   '-Command',
   `$ErrorActionPreference = 'Stop'; ` +
     `if (-not (Get-Module -ListAvailable PSScriptAnalyzer | Where-Object { $_.Version -eq '${versions.PSScriptAnalyzer}' })) { ` +
-    `Install-Module PSScriptAnalyzer -RequiredVersion ${versions.PSScriptAnalyzer} -Scope CurrentUser -Force }`,
+    `Install-PSResource PSScriptAnalyzer -Version ${versions.PSScriptAnalyzer} -Scope CurrentUser -TrustRepository }`,
 ]);
 console.log(
   `setup-linters: ruff ${versions.ruff}, PSScriptAnalyzer ${versions.PSScriptAnalyzer} ready.`
