@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -125,20 +126,115 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
   const steps = (job: string) => job.split(/^ {4}steps:\n/m)[1];
 
   it('runs on Ubuntu and on Windows', () => {
+    expect(Object.keys(jobs)).toEqual(['ci', 'windows', 'ci-windows']);
     expect(jobs.ci).toContain('runs-on: ubuntu-latest');
-    expect(jobs['ci-windows']).toContain('runs-on: windows-latest');
+    expect(jobs.windows).toContain('runs-on: windows-latest');
   });
 
   // The CI budget (docs/ROADMAP.md §7.5). GitHub's own limit is six hours.
-  it.each(['ci', 'ci-windows'])('stops %s after 10 minutes', (job) => {
+  it.each(Object.keys(jobs))('stops %s after 10 minutes', (job) => {
     expect(jobs[job]).toMatch(/^ {4}timeout-minutes: 10$/m);
   });
 
-  // Two jobs instead of a matrix, so that one can be filtered if it ever has to be.
-  // The price is two copies of the steps; this keeps them the same.
-  it('runs the same steps on both', () => {
-    expect(steps(jobs.ci)).toContain('run: node scripts/verify.mjs');
-    expect(steps(jobs['ci-windows'])).toBe(steps(jobs.ci));
+  // The price of two jobs is two copies of the steps; this keeps them the same.
+  it('runs the same steps on both, and on Windows a part of `verify`', () => {
+    const verify = 'run: node scripts/verify.mjs';
+    expect(steps(jobs.ci)).toContain(`${verify}\n`);
+    expect(steps(jobs.windows)).toBe(
+      steps(jobs.ci).replace(`${verify}\n`, `${verify} \${{ matrix.verify }}\n`)
+    );
+  });
+
+  it('lets no job or step be left out, or fail without a word', () => {
+    expect(jobs.ci + jobs.windows).not.toMatch(
+      /^[\s-]*(if|continue-on-error|exclude):/m
+    );
+  });
+
+  describe('the parts of Windows', async () => {
+    /** A step of `pnpm verify`; `run` is what it starts. */
+    interface Step {
+      name: string;
+      run: string[];
+    }
+    const file = path.join(REPO_ROOT, 'scripts', 'verify-steps.mjs');
+    const { plan, steps: allSteps } = (await import(
+      pathToFileURL(file).href
+    )) as { plan: (argv: string[]) => { run: Step[] }; steps: Step[] };
+
+    const entries = jobs.windows
+      .split(/^ {8}include:\n/m)[1]
+      .split(/^ {4}steps:\n/m)[0];
+    const parts = [...entries.matchAll(/- part: (.+)\n +verify: (.+)\n/g)].map(
+      ([, name, args]) => {
+        const { run } = plan(args.split(' '));
+        return { name, run, steps: run.map((step) => step.name) };
+      }
+    );
+    /** `1/2` for a part that runs the first half of the integration tests. */
+    const shardOf = (run: Step[]) =>
+      run
+        .find((step) => step.name === 'test-integration')
+        ?.run.find((arg) => arg.startsWith('--shard='))
+        ?.slice('--shard='.length);
+
+    it('are all read by this test', () => {
+      expect(parts.length).toBeGreaterThan(1);
+      expect(parts).toHaveLength(entries.match(/^ *- /gm)!.length);
+    });
+
+    it('each install first, because each has a runner of its own', () => {
+      for (const part of parts) {
+        expect(part.steps[0], part.name).toBe('install');
+      }
+    });
+
+    it.each(
+      allSteps
+        .map((step) => step.name)
+        .filter((name) => name !== 'install' && name !== 'test-integration')
+    )('run %s once', (name) => {
+      const having = parts.filter((part) => part.steps.includes(name));
+      expect(having.map((part) => part.name)).toHaveLength(1);
+    });
+
+    // With all of 1/n to n/n, Vitest runs every file in exactly one of them.
+    it('run every shard of the integration tests once', () => {
+      const testing = parts.filter((p) => p.steps.includes('test-integration'));
+      expect(testing.map((part) => shardOf(part.run)).sort()).toEqual(
+        testing.map((_, i) => `${i + 1}/${testing.length}`)
+      );
+      for (const { name, run } of testing) {
+        expect(name).toBe(`tests ${shardOf(run)?.replace('/', ' of ')}`);
+      }
+    });
+
+    it('all run to their end, also when one fails', () => {
+      expect(jobs.windows).toMatch(/^ {6}fail-fast: false$/m);
+    });
+  });
+
+  // GitHub skips a job when one that it needs did not pass, and a skipped check counts
+  // as passed. So this one always runs, and asks for the one result that is good.
+  it('sums Windows up under the name that a merge looks for', () => {
+    expect(jobs['ci-windows']).toBe(
+      [
+        '  ci-windows:',
+        '    name: pnpm verify (Windows)',
+        '    needs: windows',
+        '    if: always()',
+        '    runs-on: ubuntu-latest',
+        '    timeout-minutes: 10',
+        '    steps:',
+        '      - name: Every part passed',
+        '        run: |',
+        '          echo "The Windows parts together: $RESULT"',
+        '          test "$RESULT" = success',
+        '        env:',
+        '          RESULT: ${{ needs.windows.result }}',
+        '',
+      ].join('\n')
+    );
   });
 });
 

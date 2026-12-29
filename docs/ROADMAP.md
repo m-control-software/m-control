@@ -402,8 +402,12 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 
 - **The budget of a pull request is 10 minutes** for each job, and it is the
   `timeout-minutes` of the job. One that takes longer is stopped and its check does not
-  pass; GitHub shows it as cancelled. Both jobs, Ubuntu and Windows, run in full on
-  every pull request, whatever it changes, because Windows is the main platform.
+  pass; GitHub shows it as cancelled. Ubuntu and Windows run in full on every pull
+  request, whatever it changes, because Windows is the main platform.
+- **Windows is divided over three runners** (B-117): the integration tests in two
+  halves, and every other step. In one job it took 293 to 442 s. When a test job passes
+  4 minutes, a third half is one more line in `.github/workflows/ci.yml`; more
+  workers on one runner were slower and made tests fail (measured in #51).
 - **There is no nightly run**: nobody would see it fail. This is decided again when the
   Playwright tests come.
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its
