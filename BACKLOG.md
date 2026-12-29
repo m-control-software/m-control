@@ -233,6 +233,9 @@ holds that item back.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. Possible now, and nothing waits for it.
+  2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
+     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
+     now. Do it before B-108.
 
 ---
 
@@ -1000,7 +1003,7 @@ Merged on 2026-12-29 as 5c9b21b (#47). The owner accepted what differs from the 
 What only Windows can show by hand is O-15.
 
 ### B-116 · The hub in an installed version
-`doing` · M · deps: B-104 · branch: b-116-installed-hub
+`done` · M · deps: B-104
 Cut from B-104 on 2026-12-28 and built right after it, before B-114. The hub is part of an installed version (ADR-0016):
 the installer copies it and tries it before the switch. No version is released before B-114.
 Decided by the owner on 2026-12-28: **a switch of the version starts a hub only when one was running,** and leaves none
@@ -1017,6 +1020,9 @@ Done when: the hub runs from an installed version without the checkout, and next
 and a rollback it runs again if it ran before, and none of another version runs, also when it hung and when one of the
 two versions has no hub; a new hub that fails the trial of the installer keeps the version in use (all on Windows and
 Linux).
+Merged on 2026-12-29 as 25b8d6a (#48). The owner accepted what differs from the proposal ("What a user notices" there).
+A program that reads the output of Windows PowerShell 5.1, or of a pipeline in PowerShell 7, waits until the hub ends:
+that is left for B-108. What only Windows can show by hand is O-15.
 
 ### B-114 · Hub: who may do what, and where settings live
 `doing` · M · deps: B-104 · branch: b-114-access-and-settings
@@ -1032,6 +1038,16 @@ are both accepted today (found by the verifier of B-104). Take out the rule that
 Decided with B-113: a device is on this machine or on another one, and the hub sets that with the credential. No scope
 includes another one, not even `admin`. Without `content`, a device gets no titles and no branches, so decide whether the
 CLI needs it.
+The owner approved the proposal (#49, dc7c371) on 2026-12-29:
+- A credential travels in `Authorization: Bearer` and nowhere else. No cookie: a browser sends one to every program on
+  `127.0.0.1`, whatever its port. The local channel hands out the first credential.
+- The CLI has `status` and `content`, and neither `approve` nor `control`. A browser signs in once, with a one-time code.
+- **A screen is one browser that is signed in.** Its theme, brightness, font and motion stay in that browser, so two
+  windows of one browser look the same. The owner did not ask for a look per monitor. It can be added later.
+- **Shared settings live in the store of the hub** and are changed only through the dashboard or the API. The hub never
+  writes `config.json`. An export can be added later.
+- An agent with a shell that goes around this on purpose is not stopped, only made visible: see B-115.
+Not here: the page of the sign-in and `mctl hub open` (B-105), the list of devices, the credential of the hooks (B-202).
 Done when: requests without a valid device credential, without the needed scope or from a foreign origin
 are rejected (with tests); a route without a declared scope fails at start and in a test.
 
@@ -1052,6 +1068,10 @@ normal for a client.
 - `title` and `branch` go only to a device with the scope `content`, and only if it is on this machine or the session is
   `full`. Anyone else who may see the session gets `null` there. `project` goes with the status.
 - The topic `sessions` needs the scope `status`.
+- **A device that signs in shows up on every screen that is signed in already** (the owner, 2026-12-29). A process of the
+  same user can sign in as a browser does and then approve. Nothing on this machine stops that, but it must not go unseen.
+- The credential is never in an address and never in a cookie, so a WebSocket sends it in its first message. More in the
+  design of B-114, decisions 2, 6 and 10.
 - **An update can now fail because of the data** (a migration), after the switch. Then decide again what B-116 decided
   only for now: does the installer undo the switch and start the old hub? Also what a rollback does with a store that a
   newer version has changed, and what the trial of the installer (`--check`) has to try of the store.
@@ -1070,7 +1090,10 @@ cut (`docs/design/README.md`, "Names that do not fit"), a
 kitchen-sink route showing every component in every state, which `pnpm look` then checks
 instead of its specimen, or real components are not covered, and a PWA
 manifest. The logo and the version label, with `-dev` for a development build. The logo files
-come from the owner's brand kit, which is not in the repo: ask for them before starting.
+come from the owner's brand kit, which is not in the repo. He gave it to the orchestrator on 2026-12-29: its web
+package goes in with this item.
+From B-114: the page of the sign-in and `mctl hub open`, with the findings in the design there (decisions 4, 6 and 8).
+That makes this item large. Look at a cut in its proposal.
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
 development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
 folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
@@ -1123,6 +1146,10 @@ small WebView2 window that never activates (SideCrab, MIT, does this on the same
 display), and design how the chat box gets the keyboard. Find the Xeneon by its
 display id, and place it again after sleep. Start the hub at logon without a
 console window or admin rights. Decide also what starts it again after a crash: since B-104, nothing does.
+Decide with it what becomes of the exception in the `cli` spec: a program that reads the output of Windows PowerShell
+5.1, or of a pipeline in PowerShell 7, waits until a hub started there ends. A hidden PowerShell in between solves it in
+0.4 s and about 40 lines, but looks like malware (#48). A hub that the system starts may not need it. O-15 says whether
+Git Bash has the same fault.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
