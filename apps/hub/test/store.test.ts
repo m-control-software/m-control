@@ -630,10 +630,10 @@ async function momentsOf(act: () => Promise<void>): Promise<string[]> {
     moments.push(moment);
   };
   const watch = (target: object, method: string) => {
-    const real = (target as Record<string, (...args: unknown[]) => unknown>)[
-      method
-    ];
-    vi.spyOn(target as never, method as never).mockImplementation(function (
+    type Methods = Record<string, (...args: unknown[]) => unknown>;
+    const methods = target as Methods;
+    const real = methods[method];
+    vi.spyOn(methods, method).mockImplementation(function (
       this: unknown,
       ...args: unknown[]
     ) {
@@ -646,7 +646,7 @@ async function momentsOf(act: () => Promise<void>): Promise<string[]> {
         });
       look();
       return result;
-    } as never);
+    });
   };
   for (const method of ['rename', 'rm', 'writeFile', 'mkdir'])
     watch(fs.promises, method);

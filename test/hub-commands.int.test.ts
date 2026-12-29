@@ -349,6 +349,12 @@ describe('the trial of the installer, --check', { timeout: LIMIT }, () => {
        const open = fs.openSync;
        fs.openSync = (file, flags = 'r', ...rest) =>
          flags === 'r' || flags === 0 ? open(file, flags, ...rest) : no('openSync')();
+       for (const it of ['open', 'writeFile', 'mkdir', 'rename', 'rm', 'stat', 'readdir'])
+         fs.promises[it] = no(it);
+       const sqlite = require('node:sqlite');
+       sqlite.DatabaseSync = class extends sqlite.DatabaseSync {
+         constructor(file) { super(file === ':memory:' ? file : no('a store')()); }
+       };
        for (const name of ['writeFileSync', 'appendFileSync', 'mkdirSync', 'rmSync', 'open', 'writeFile', 'mkdir'])
          fs[name] = no(name);`
     );
@@ -388,7 +394,11 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
     const result = await box.mctl(['hub', 'stop']);
     expect(await isHubAlive(box.state, pid)).toBe(false);
     expect(result).toMatchObject({ status: 0, stderr: '' });
-    expect(fs.readdirSync(box.state).sort()).toEqual(['devices.json', 'logs']);
+    expect(fs.readdirSync(box.state).sort()).toEqual([
+      'devices.json',
+      'hub.db',
+      'logs',
+    ]);
     expect(box.logLines().map((line) => line.event)).toEqual([
       'started',
       'stopping',
@@ -559,6 +569,7 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
     await box.started();
     const { status, stdout } = await box.mctl(['hub', 'status']);
     expect(status).toBe(0);
+    expect(stdout).not.toContain('store');
     expect(stdout).toMatch(/cannot be written: E[A-Z]+/);
     expect(stdout).toContain('sign in again');
     expect(stdout).toContain(box.inState('devices.unreadable.json'));
@@ -568,7 +579,10 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
     const box = newBox();
     // A folder, which no system reads as a file.
     fs.mkdirSync(box.inState('devices.json'), { recursive: true });
-    const { port } = await box.started();
+    const start = await box.mctl(['hub', 'start']);
+    expect(start.status, start.stderr).toBe(0);
+    expect(start.stdout).toMatch(/http:[^]*could not be opened.*E[A-Z]+/);
+    const { port } = (await box.status())!;
     const { status, stdout } = await box.mctl(['hub', 'status']);
     expect(status).toBe(0);
     expect(stdout).toMatch(/could not be opened.*E[A-Z]+/);

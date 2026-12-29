@@ -58,6 +58,7 @@ beforeEach(async () => {
   const { api, streams } = compose({
     board: new Board(),
     devices,
+    notices: [],
     routes: { ...ROUTES, ...TEST_ROUTES },
     handlers: {
       health,

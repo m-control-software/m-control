@@ -112,10 +112,38 @@ const useOfFolder = (stateDir: string) =>
 // start
 // ---------------------------------------------------------------------------
 
+/**
+ * What went wrong when this hub started, although it runs. Whoever starts one gets told without
+ * asking, and `status` says it for as long as that hub runs.
+ */
+function sayWhatWasWrong(hub: HubStatus, stateDir: string): void {
+  if (hub.store?.replaced) {
+    say(
+      `The store of the hub was damaged when this hub started, so it began an empty one.\n` +
+        `Lost is the record of which devices were added. Nothing else was in it.\n` +
+        `The old file is ${hub.store.replaced}`
+    );
+  }
+  if (hub.lostDevices) {
+    say(
+      `The list of devices was damaged when this hub started, so it began a new one.\n` +
+        `Every browser has to sign in again. The old file is ${hub.lostDevices}`
+    );
+  }
+  if (hub.devicesFault) {
+    say(
+      `The list of devices could not be opened when this hub started (${hub.devicesFault}): ${hubDevicesFile(stateDir)}\n` +
+        `It was not changed. Until the hub is started again, it knows no browser, and none can sign in.\n` +
+        `When no other program has the file: mctl hub stop, then mctl hub start`
+    );
+  }
+}
+
 /** The hub that is there already: whether that is what the user wants. */
 function alreadyThere(copy: Copy, hub: HubStatus): number {
   if (isSameFolder(hub.root, copy.root)) {
     say(`The hub runs already: ${addressOf(hub)} (${hub.version})`);
+    sayWhatWasWrong(hub, copy.stateDir);
     return 0;
   }
   return fail(
@@ -195,6 +223,7 @@ async function waitForHub(
       }
       say(`OK The hub runs: ${addressOf(hub)} (${hub.version})`);
       say(`   Log: ${hubLogFile(copy.stateDir)}`);
+      sayWhatWasWrong(hub, copy.stateDir);
       return 0;
     }
     if (attempt?.failure) return fail(attempt.failure);
@@ -540,17 +569,11 @@ async function status(copy: Copy): Promise<number> {
     `  Log:      ${hubLogFile(stateDir)}` +
       (hub.logFault ? ` (cannot be written: ${hub.logFault})` : '')
   );
-  if (hub.lostDevices) {
+  sayWhatWasWrong(hub, stateDir);
+  if (hub.store?.newerBy) {
     say(
-      `The list of devices was damaged when this hub started, so it began a new one.\n` +
-        `Every browser has to sign in again. The old file is ${hub.lostDevices}`
-    );
-  }
-  if (hub.devicesFault) {
-    say(
-      `The list of devices could not be opened when this hub started (${hub.devicesFault}): ${hubDevicesFile(stateDir)}\n` +
-        `It was not changed. Until the hub is started again, it knows no browser, and none can sign in.\n` +
-        `When no other program has the file: mctl hub stop, then mctl hub start`
+      `The store of this hub was changed by m-control ${hub.store.newerBy}, which only added to it.\n` +
+        `This hub uses the rest, and what was added stays for that version.`
     );
   }
   if (!isSameFolder(hub.root, copy.root)) {

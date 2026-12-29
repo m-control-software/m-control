@@ -60,6 +60,13 @@ export interface HubStatus {
    * nobody can sign in until the hub is started again.
    */
   devicesFault?: string | null;
+  /** What this hub found when it opened its store. An older one does not have this field. */
+  store?: {
+    /** Where the damaged store is that this hub replaced with an empty one. */
+    replaced: string | null;
+    /** The version that added something to the store that this hub does not know. */
+    newerBy: string | null;
+  };
 }
 
 /** What a hub leaves in its state folder. A clean stop removes it. */

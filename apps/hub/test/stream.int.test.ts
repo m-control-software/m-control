@@ -82,6 +82,7 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
       find: (credential) => find(credential),
     },
     routes: ROUTES,
+    notices: [],
     handlers: { health, signIn: ({ code }) => devices.signIn(code) },
     onFault: (...what) => faults.push(what),
     onNotResumed: (...what) => notResumed.push(what),
@@ -291,6 +292,7 @@ describe('hello', () => {
       contractVersion: CONTRACT_VERSION,
       hubId: HUB,
       resumed: false,
+      notices: [],
     });
     expect(client.got[1]).toMatchObject({
       type: 'snapshot',

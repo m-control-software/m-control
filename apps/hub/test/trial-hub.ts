@@ -9,9 +9,11 @@ import { describeInstallation, findRoot } from '@m-control/core';
 import { hubPort, hubStateDir } from '@m-control/core';
 import fs from 'fs';
 import * as http from 'http';
+import * as path from 'path';
 import { z } from 'zod';
 import { health } from '../src/app/health';
 import { runHub } from '../src/hub';
+import { type Next, layoutsWith } from './layouts';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
 const LIFE_MS = 90_000;
@@ -99,8 +101,14 @@ async function main(): Promise<void> {
   // Several of them go on at the same millisecond, when everything is loaded.
   const at = Number(process.env['TRIAL_AT'] ?? 0);
   while (Date.now() < at);
+  // What this version does with the layout of the store: every version has a folder of its own.
+  const layouts = path.join(copy.root, 'layouts');
+  const next = fs.existsSync(layouts)
+    ? (fs.readFileSync(layouts, 'utf-8').split(' ') as Next[])
+    : [];
   await runHub({
     copy,
+    migrations: layoutsWith(...next),
     stateDir: hubStateDir(copy.kind),
     port: hubPort(copy.kind),
     routes:

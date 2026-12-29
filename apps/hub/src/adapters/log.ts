@@ -73,6 +73,8 @@ export function describeFault(err: unknown): Record<string, Field> {
   const kind = read(Object(read(err, 'constructor')), 'name');
   const code = read(err, 'code');
   const stack = read(err, 'stack');
+  // SQLite has one code for all its errors, and a number that says which.
+  const number = code === 'ERR_SQLITE_ERROR' ? read(err, 'errcode') : undefined;
   // ENOENT and such, those of Node, and our own.
   const isCode =
     typeof code === 'string' &&
@@ -85,6 +87,7 @@ export function describeFault(err: unknown): Record<string, Field> {
         ? kind
         : 'Error',
     ...(isCode ? { code } : {}),
+    ...(typeof number === 'number' ? { sqlite: number } : {}),
     at: (typeof stack === 'string' ? stack.split('\n') : [])
       .map((line) => placeOf(line))
       .filter((place) => place !== undefined)

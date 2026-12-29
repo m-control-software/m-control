@@ -2,6 +2,7 @@ import {
   type AgentSession,
   type Device,
   type KnownDevice,
+  type Notice,
   SESSION_CONTENT,
   TOPICS,
 } from '@m-control/contracts';
@@ -68,6 +69,10 @@ export function viewOf<Topic extends TopicName>(
   // Only a session has content.
   return amount === ALL ? entity : { ...entity, ...NO_CONTENT };
 }
+
+/** What was wrong at the start of the hub is for who looks after it. */
+export const noticesFor = (device: Device, notices: Notice[]): Notice[] =>
+  device.scopes.includes('admin') ? notices : [];
 
 /**
  * Whether a device may see less of an entity now than of the same one before. `now` is

@@ -64,6 +64,23 @@ export const StreamHello = z
 export type StreamHello = z.infer<typeof StreamHello>;
 
 /**
+ * Something was wrong when this hub started. A page shows a text of its own for each kind, until
+ * the user closes it. A new kind needs a new version, and a page that knows it.
+ */
+export const Notice = z
+  .object({
+    kind: z
+      .enum(['store-replaced', 'devices-lost', 'devices-not-opened'])
+      .describe(
+        '"store-replaced": the store was damaged, and the hub began an empty one. "devices-lost": the same for the list of devices, so every browser has to sign in again. "devices-not-opened": that list could not be opened, and nobody can sign in until the hub is started again.'
+      ),
+  })
+  .describe(
+    'What was wrong when this hub started. `mctl hub status` says more, such as the name of the file.'
+  );
+export type Notice = z.infer<typeof Notice>;
+
+/**
  * The first message of the hub. A client of another version reads `contractVersion` in it and
  * nothing else, so that field stays as it is in every version.
  */
@@ -75,6 +92,11 @@ export const StreamStart = z.object({
     .boolean()
     .describe(
       'true: the hub goes on from your cursor. false: a snapshot follows.'
+    ),
+  notices: z
+    .array(Notice)
+    .describe(
+      'The same for as long as this hub runs. Empty when nothing was wrong, and for a client without the scope "admin".'
     ),
 });
 export type StreamStart = z.infer<typeof StreamStart>;

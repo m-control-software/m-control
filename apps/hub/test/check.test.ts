@@ -5,6 +5,7 @@ import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { EventStream } from '../src/app/stream';
 import { checkHub } from '../src/check';
+import { layoutsWith } from './layouts';
 
 /** What the installer tries before it switches to a version (`--check`). */
 
@@ -20,6 +21,15 @@ afterEach(() => {
 describe('checkHub', () => {
   it('is content with a hub whose health answers', async () => {
     await expect(checkHub(ROUTES, handlers)).resolves.toBeUndefined();
+  });
+
+  it('is not content with a layout of the store that cannot be made', async () => {
+    await expect(
+      checkHub(ROUTES, handlers, layoutsWith('fails'))
+    ).rejects.toThrow('nowhere');
+    await expect(
+      checkHub(ROUTES, handlers, layoutsWith('breaks'))
+    ).rejects.toThrow('place');
   });
 
   it('passes on the fault of a health that fails', async () => {

@@ -48,6 +48,7 @@ const start = {
   contractVersion: 1,
   hubId: HUB,
   resumed: false,
+  notices: [],
 };
 const device = {
   hubId: HUB,
@@ -255,6 +256,14 @@ export const SAMPLES: Record<string, Samples> = {
     valid: {
       new: start,
       resumed: { ...start, resumed: true },
+      'with every notice': {
+        ...start,
+        notices: [
+          { kind: 'store-replaced' },
+          { kind: 'devices-lost' },
+          { kind: 'devices-not-opened', more: 1 },
+        ],
+      },
       'of a later version': { ...start, contractVersion: 7, more: 1 },
     },
     invalid: {
@@ -263,6 +272,21 @@ export const SAMPLES: Record<string, Samples> = {
       'with version 0': { ...start, contractVersion: 0 },
       'with version 1.5': { ...start, contractVersion: 1.5 },
       'with the version as a text': { ...start, contractVersion: '1' },
+      'with a notice of another kind': {
+        ...start,
+        notices: [{ kind: 'disk-full' }],
+      },
+    },
+  },
+  Notice: {
+    valid: {
+      'of a kind': { kind: 'store-replaced' },
+      'with a field more': { kind: 'store-replaced', more: 1 },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      'without a kind': {},
+      'of another kind': { kind: 'disk-full' },
     },
   },
   StreamSnapshot: {

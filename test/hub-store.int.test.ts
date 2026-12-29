@@ -1,0 +1,248 @@
+import * as fs from 'fs';
+import { DatabaseSync } from 'node:sqlite';
+import * as path from 'path';
+import { describe, expect, it, type TestContext } from 'vitest';
+import { askHub, isHubLockHeld } from '@m-control/core';
+import { openStream } from '@m-control/test-support';
+import {
+  type Box,
+  end,
+  get,
+  newBox,
+  newInstalledBox,
+  secretOf,
+  signIn,
+  useHubBuild,
+} from './hub-sandbox';
+
+/**
+ * The store with real processes: what a kill leaves, what a user is told, and an update and a
+ * rollback over it. What a store does with every kind of file is in apps/hub/test/store.test.ts.
+ * The tests run next to each other, because most of their time is waiting.
+ */
+
+useHubBuild();
+
+const LIMIT = 120_000;
+const A = '1.0.0-aaaaaaa';
+const B = '1.1.0-bbbbbbb';
+
+/** The devices in the audit, when no hub has the store open. */
+function recorded(box: Pick<Box, 'inState'>): Record<string, unknown>[] {
+  const db = new DatabaseSync(box.inState('hub.db'));
+  try {
+    return db.prepare('SELECT * FROM audit ORDER BY id').all();
+  } finally {
+    db.close();
+  }
+}
+const stop = async (box: Pick<Box, 'mctl'>) =>
+  expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
+
+const allFiles = (folder: string) =>
+  fs
+    .readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name));
+
+describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
+  it('has every device after a kill and a restart, without a secret, and lets go of its files', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    const first = await box.started();
+    const code = await secretOf(box.state, 'code');
+    const answer = await get(first.port, '/api/sign-in', { body: { code } });
+    const { credential, device } = JSON.parse(answer.body);
+    // More of them, and it is killed in their middle.
+    const more = Array.from({ length: 6 }, () =>
+      signIn(box.state, first.port).catch(() => undefined)
+    );
+    await Promise.race(more);
+    await end(box.state, first.pid);
+    const signedIn = (await Promise.all(more)).filter(Boolean).length;
+
+    await box.started();
+    const files = allFiles(box.state);
+    expect(files).toContain(box.inState('hub.db'));
+    for (const file of files) {
+      const text = fs.readFileSync(file, 'latin1');
+      expect(text.includes(code), file).toBe(false);
+      expect(text.includes(credential), file).toBe(false);
+    }
+    await stop(box);
+
+    const rows = recorded(box);
+    expect(rows[0]).toEqual({
+      id: 1,
+      at: expect.stringMatching(/^\d{4}-.*Z$/),
+      kind: 'device-added',
+      device_id: device.id,
+      client: 'browser',
+      place: 'this-machine',
+      scopes: device.scopes.join(' '),
+    });
+    expect(rows.length).toBeGreaterThan(signedIn);
+    expect(rows.length).toBeLessThanOrEqual(7);
+    // Windows refuses that while anybody has one of the files open.
+    fs.rmSync(box.state, { recursive: true, maxRetries: 3 });
+    expect(fs.existsSync(box.state)).toBe(false);
+  });
+
+  it('says that it was damaged, and the devices too, wherever somebody looks', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    fs.mkdirSync(box.state, { recursive: true });
+    fs.writeFileSync(box.inState('hub.db'), 'damaged'.repeat(1000));
+    fs.writeFileSync(box.inState('devices.json'), '{ "formatVersion": 1, "hu');
+    const start = await box.mctl(['hub', 'start']);
+    const again = await box.mctl(['hub', 'start']);
+    const status = await box.mctl(['hub', 'status']);
+    const kept = fs
+      .readdirSync(box.state)
+      .find((name) => name.startsWith('hub.damaged-')) as string;
+    for (const { status: code, stdout, stderr } of [start, again, status]) {
+      expect({ code, stderr }).toEqual({ code: 0, stderr: '' });
+      expect(stdout).toMatch(
+        /http:[^]*store of the hub was damaged[^]*sign in/
+      );
+      expect(stdout).toContain(box.inState(kept));
+      expect(stdout).toContain(box.inState('devices.unreadable.json'));
+    }
+    const said = box.logLines().map(({ event }) => event);
+    expect(said).toEqual(['store-replaced', 'devices-lost', 'started']);
+    expect(JSON.stringify(box.logLines())).not.toContain('hub.damaged');
+
+    const port = (await box.status())?.port ?? null;
+    const told = async (from: number | null) => {
+      const stream = openStream(from);
+      onTestFinished(() => stream.leave());
+      await stream.hello(await signIn(box.state, from));
+      return (await stream.until(1))[0];
+    };
+    expect(await told(port)).toMatchObject({
+      type: 'start',
+      notices: [{ kind: 'store-replaced' }, { kind: 'devices-lost' }],
+    });
+
+    await stop(box);
+    const next = await box.mctl(['hub', 'start']);
+    expect(next.stdout).not.toMatch(/damaged|sign in/);
+    expect(await told((await box.status())?.port ?? null)).toMatchObject({
+      notices: [],
+    });
+  });
+
+  it('that another program holds keeps the hub from starting, and nothing is changed', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    await box.started();
+    await signIn(box.state, (await box.status())?.port ?? null);
+    await stop(box);
+    const other = new DatabaseSync(box.inState('hub.db'));
+    onTestFinished(() => {
+      if (other.isOpen) other.close();
+    });
+    other.exec('BEGIN EXCLUSIVE');
+    const { status, stderr } = await box.mctl(['hub', 'start']);
+    expect(status).toBe(1);
+    expect(stderr).toContain('database is locked');
+    expect(stderr).toContain('Another program has it open');
+    // Nothing of it is left, and nobody calls that a crash.
+    expect(await askHub(box.state, 'status')).toEqual({ outcome: 'nobody' });
+    expect(await isHubLockHeld(box.state)).toBe(false);
+    const after = await box.mctl(['hub', 'status']);
+    expect(after.stdout).not.toContain('did not stop cleanly');
+    other.exec('ROLLBACK');
+    other.close();
+    expect(recorded(box)).toHaveLength(1);
+    expect(box.logLines().at(-1)).toMatchObject({
+      event: 'not-started',
+      code: 'STORE_NOT_OPENED',
+    });
+  });
+});
+
+describe.concurrent(
+  'another version over the store',
+  { timeout: LIMIT },
+  () => {
+    /** The hub of `B` changes the layout like this. */
+    const newBoxWhereB = (
+      what: string,
+      whenDone: TestContext['onTestFinished']
+    ) => {
+      const box = newInstalledBox(whenDone, [A, B]);
+      fs.writeFileSync(box.inHome('app', B, 'layouts'), what);
+      return box;
+    };
+    const portOf = async (box: Pick<Box, 'status'>) =>
+      (await box.status())?.port ?? null;
+
+    it('goes back and forward, and no record is missing', async ({
+      onTestFinished,
+    }) => {
+      const box = newBoxWhereB('adds', onTestFinished);
+      await box.started();
+      await signIn(box.state, await portOf(box));
+      for (const version of [B, A, B]) {
+        const { stderr } = await box.mctl(['rollback']);
+        expect(stderr).toBe('');
+        expect((await box.status())?.version).toBe(version);
+        await signIn(box.state, await portOf(box));
+        const { stdout } = await box.mctl(['hub', 'status']);
+        expect(stdout.includes(`changed by m-control ${B}`)).toBe(
+          version === A
+        );
+      }
+      await stop(box);
+      expect(recorded(box)).toHaveLength(4);
+      expect(fs.readdirSync(box.inState('backups'))).toHaveLength(1);
+    });
+
+    it('that fails to change it stays current, says why, and the way back works', async ({
+      onTestFinished,
+    }) => {
+      const box = newBoxWhereB('adds fails', onTestFinished);
+      await box.started();
+      await signIn(box.state, await portOf(box));
+      const { stderr } = await box.mctl(['rollback']);
+      expect(box.current()).toBe(B);
+      expect(stderr).toContain('no such table: nowhere');
+      expect(stderr).toContain('nothing was changed, and nothing is lost');
+      expect(stderr).toContain('mctl hub start');
+      expect(stderr).toContain(`Or go back to ${A}:  mctl rollback`);
+      expect(await askHub(box.state, 'status')).toEqual({ outcome: 'nobody' });
+
+      expect((await box.mctl(['rollback'])).status).toBe(0);
+      expect((await box.started()).version).toBe(A);
+      await stop(box);
+      expect(recorded(box)).toHaveLength(1);
+    });
+
+    it('that took something away ends the older hub, which says what to do', async ({
+      onTestFinished,
+    }) => {
+      const box = newBoxWhereB('removes', onTestFinished);
+      await box.started();
+      await box.mctl(['rollback']);
+      expect((await box.status())?.version).toBe(B);
+      await signIn(box.state, await portOf(box));
+      const { stderr } = await box.mctl(['rollback']);
+      expect(box.current()).toBe(A);
+      expect(await askHub(box.state, 'status')).toEqual({ outcome: 'nobody' });
+      expect(stderr).toContain(`m-control ${B} ran here before`);
+      expect(stderr).toContain(`Go forward to ${B} again:  mctl rollback`);
+      const copy = box.inState('backups', 'hub.layout-1.db');
+      expect(stderr).toContain(copy);
+      expect(recorded(box)).toHaveLength(1);
+
+      // The way without the newer version. The other one is that of every rollback.
+      fs.renameSync(box.inState('hub.db'), box.inState('newer.db'));
+      fs.copyFileSync(copy, box.inState('hub.db'));
+      expect((await box.started()).version).toBe(A);
+    });
+  }
+);

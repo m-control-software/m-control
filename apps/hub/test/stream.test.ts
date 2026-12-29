@@ -1,4 +1,9 @@
-import type { AgentSession, Device, StreamMessage } from '@m-control/contracts';
+import type {
+  AgentSession,
+  Device,
+  Notice,
+  StreamMessage,
+} from '@m-control/contracts';
 import { CONTRACT_VERSION } from '@m-control/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newCursors } from '../src/adapters/cursor';
@@ -21,10 +26,11 @@ beforeEach(() => {
   stream = streamOf(board);
 });
 
-const streamOf = (of: Board) =>
+const streamOf = (of: Board, notices: Notice[] = []) =>
   new EventStream({
     board: of,
     hubId: HUB,
+    notices,
     cursors: newCursors(),
     onNotResumed: (...what) => notResumed.push(what),
   });
@@ -77,6 +83,7 @@ describe('a client without a cursor', () => {
         contractVersion: CONTRACT_VERSION,
         hubId: HUB,
         resumed: false,
+        notices: [],
       },
       {
         type: 'snapshot',
@@ -103,6 +110,30 @@ describe('a client without a cursor', () => {
     board.putSession(full(1, { status: 'idle' }));
     board.putDevice(knownOf(6));
     expect(short(admin.got.slice(2))).toEqual(['changed devices 6']);
+  });
+});
+
+describe('what was wrong when the hub started', () => {
+  const notices: Notice[] = [
+    { kind: 'store-replaced' },
+    { kind: 'devices-lost' },
+  ];
+  const told = (client: ReturnType<typeof connect>) =>
+    client.got[0].type === 'start' ? client.got[0].notices : undefined;
+
+  it('is told to a device with admin, each time that it connects', () => {
+    stream = streamOf(board, notices);
+    const first = connect(here);
+    expect(told(first)).toEqual(notices);
+    const again = connect(here, first.cursor());
+    expect(short(again.got)).toEqual(['start, resumed true']);
+    expect(told(again)).toEqual(notices);
+  });
+
+  it('is told to nobody else', () => {
+    stream = streamOf(board, notices);
+    expect(told(connect(elsewhere))).toEqual([]);
+    expect(told(connect(deviceOf(4, 'this-machine', 'status')))).toEqual([]);
   });
 });
 
