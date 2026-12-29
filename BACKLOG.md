@@ -234,8 +234,8 @@ holds that item back.
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. Possible now, and nothing waits for it.
   2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
-     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
-     now. Do it before B-108.
+     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. **Wait
+     for B-118,** then do it, before B-108: a hub installed before that one could not be stopped by a newer `mctl`.
   3. **B-114:** the steps under "Check by hand on Windows" in #49, from a checkout of `main`. The hub refuses a foreign
      address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. Possible now.
 
@@ -1064,7 +1064,7 @@ Merged on 2026-12-29 as 29aeb94 (#49), with both verdicts there. The owner accep
 gets no credential that could not be saved. The named pipe is true, see B-118. What only Windows can show is O-15.
 
 ### B-117 · Split the Windows job of CI, and raise Python to 3.11
-`doing` · S · deps: B-114 · branch: b-117-split-windows-ci
+`done` · S · deps: B-114
 From the proposal that B-115 asked for: the measurements and all options are in #51 (branch `b-115-ci-time`, never merge
 it). The owner decided on 2026-12-29: option B there. The Windows job takes 293 to 442 s of its 10 minutes, its tests use
 all four cores already, and B-105 would break the limit.
@@ -1080,6 +1080,8 @@ all four cores already, and B-105 would break the limit.
 Not here: more workers (measured: not faster, and tests fail), fewer checks on Windows, a path filter.
 Done when: Windows is green in about 3 minutes in three runs with the same tests as before, and a test fails when a step
 or a test file is in none of the jobs.
+Merged on 2026-12-29 as 7fb4c90 (#53): 165 to 181 s until the common result is there. A test has 20 s instead of 5, because
+any of them can be the first to start PowerShell on its runner. What the verifier found on the side is B-120.
 
 ### B-118 · `mctl` trusts only its own hub
 `doing` · S · deps: B-114 · branch: b-118-trusted-hub
@@ -1087,20 +1089,34 @@ Since B-104, and tried on a CI runner with a second user (#49, "The Windows name
 of the computer can take the names of its pipes and play the hub. `mctl hub status` and `start` then report the foreign
 program as the hub, and `mctl hub stop` ends a process of yours that it names. With `mctl hub open` (B-105) the browser
 would be sent to a foreign page. Decided by the owner on 2026-12-29: repair it before B-105.
-The advice: the hub writes a random proof into `hub.json`, which only this user can read, and sends it with every answer.
+The hub writes a random proof into `hub.json`, which only this user can read, and sends it with every answer.
 `mctl` trusts only an answer with that proof, and `stop` ends only the process that is in that record.
-A proposal first: what happens with a hub that has no proof yet, with an older `mctl` and a newer hub and the other way
-round, and what the user sees when somebody else has the name. Whether a proof that is sent openly can be used by
-somebody else has to be answered there too.
+The owner approved the proposal (#55, ab736fb) on 2026-12-29, with these answers:
+- While somebody else has the names, no hub of yours can start. A plain message says what happened and what to do.
+- **No exception for a hub without a proof,** against the advice of the proposal: no hub was ever installed from `main`, so
+  there is none to replace. A hub of an old checkout has to be ended by hand, and the message says so.
+- The trial with a second Windows user runs once, in a temporary workflow, and not in every run of CI.
 Done when: a program of another user that has the names is never reported as the hub, gets no question for a secret, and
-`stop` ends nothing that it names (tried on Windows with a second user); versions from before and after work together.
+`stop` ends nothing that it names (tried on Windows with a second user); an older `mctl` can still stop a newer hub.
+
+### B-120 · Leftovers of the CI split
+`todo` · S · deps: B-117
+Found by the verifier of B-117; the details are in its verdict in #53.
+- A Python that is too old looks like a bug of the tool (`TOOL_CRASH`), and `mctl doctor` says that it is fine. Say what
+  is wrong and what to do. Look first where the oldest version of a runtime belongs: a tool may need another one.
+- `orchestrate`, section 5: after a re-run on the same commit, the check `pnpm verify (Windows)` is the old one for about
+  three minutes. The three `Windows, …` checks have to be completed too.
+- `test/agent-config.test.ts` misses some ways to weaken the Windows jobs, such as a quoted `'continue-on-error'`.
+- Two comments in the tests of stream-deck name the file from before the split, and ROADMAP §7.5 has the times of an
+  earlier commit.
+Done when: each of the first three has a test or a sentence that catches it, and the last ones are right.
 
 ### B-115 · Hub: event stream
-`todo` · M · deps: B-114, B-117
+`doing` · M · deps: B-114, B-117 · branch: b-115-store-and-stream
 Part 4 of 4, without the store: the owner cut the item in two on 2026-12-29, see B-119.
 A WebSocket event stream: a snapshot, then changes, resumed from a cursor. A topic declares its scope, as a route does.
 The `sensitivity` of a session is enforced in the hub. The transport sits behind an interface.
-The proposal is #52. Its design calls this "part 1".
+The owner approved the proposal (#52, 4a33d1e) on 2026-12-29.
 Decided with B-113: an event carries the whole state of an entity, or says that it is gone. A device that may not see
 an entity any more gets the second. It also gets no event for what it may not see, so a gap in the sequence is
 normal for a client.
@@ -1114,7 +1130,8 @@ normal for a client.
 - The topic `sessions` needs the scope `status`.
 - **A device that signs in shows up on every screen that is signed in already** (the owner, 2026-12-29). A process of the
   same user can sign in as a browser does and then approve. Nothing on this machine stops that, but it must not go unseen.
-  Still open with the owner: whether closing that note on one screen closes it on all. The stream is the same either way.
+  Closing that note on one screen closes it on all, but only from B-209 on, because the hub has to remember it. Until then
+  each screen remembers for itself. The stream is the same either way.
 - The credential is never in an address and never in a cookie, so a WebSocket sends it in its first message. More in the
   design of B-114, decisions 2, 6 and 10. How to call the gate: `gate.test.ts`, "a connection that sends its credential
   later". Whoever listens for `upgrade` has to answer and end every socket that it refuses.
@@ -1124,7 +1141,7 @@ snapshot when the cursor is too old (with tests, on Windows and Linux).
 
 ### B-119 · Hub: store and actions
 `todo` · M · deps: B-115; decides D-09
-Cut from B-115 on 2026-12-29. Needed by B-111 and B-209, not by B-105. The design of #52 calls it "part 2" and "part 3".
+Cut from B-115 on 2026-12-29. Needed by B-111 and B-209, not by B-105. The proposal is #54.
 A `node:sqlite` store behind repositories, with migrations. An action has an idempotency key and an audit record that
 names the device.
 - An action that is sent again, also while the first one runs, gets the first answer. The same key with another body is
@@ -1243,7 +1260,7 @@ entries and its comment from `pnpm-workspace.yaml`.
 Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-119
+`todo` · S · deps: B-101 to B-109, B-111 to B-120
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
@@ -1369,6 +1386,8 @@ An `AttentionItem` spec; severity and ordering rules; dedupe; acknowledge and
 snooze; "Needs me" as a lane and as a filter on the agents view (waiting for
 input, waiting for permission, finished, failed). The rules are in `docs/design/README.md`:
 the alert and takeover limits come from settings, and a failed session raises an alert.
+**"A new device has signed in" becomes one of these items too** (the owner, 2026-12-29): one tap closes it on every screen.
+Until then each browser remembers for itself what it has shown (B-105, B-115).
 The design left these open; decided on 2026-12-24, and the brief is updated with this item:
 - An alert is due for the oldest wait that is **not covered** by "Got it" or "Remind me".
 - The latest tap wins, for every wait that the alert or the takeover named.
