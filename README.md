@@ -52,6 +52,10 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
 - **The hub:** when one runs, an update and a rollback replace it by the one of that version. When none
   runs, none is started. v0.4.0 and older have no hub, and their installers do not know one: run
   `mctl hub stop` before you install such a version again.
+- **A computer that others use too:** the hub is for one user. Another user cannot command it or read its
+  files, but can take its port, or on Windows its name, while it does not run, and play the hub. Nothing on
+  one machine can prevent the first. Do not use the hub next to users that you do not trust, and leave
+  `M_CONTROL_STATE_DIR` in a folder that only you can write to.
 - **Which one runs:** `mctl --version`, or `mctl doctor` for more.
 
 ### Windows

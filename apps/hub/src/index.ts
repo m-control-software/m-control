@@ -4,7 +4,7 @@
  * whether it could run, see check.ts.
  */
 
-import { ROUTES } from '@m-control/contracts';
+import { ROUTES, type SignIn } from '@m-control/contracts';
 import {
   ConfigError,
   describeInstallation,
@@ -12,12 +12,19 @@ import {
   hubPort,
   hubStateDir,
 } from '@m-control/core';
+import type { Devices } from './app/devices';
 import { health } from './app/health';
 import { checkHub } from './check';
 import { EXIT, runHub } from './hub';
 
 /** What the hub serves. Also what the installer tries, see checkHub(). */
-const PARTS = [ROUTES, { health }] as const;
+const PARTS = [
+  ROUTES,
+  (devices: Devices) => ({
+    health,
+    signIn: ({ code }: SignIn) => devices.signIn(code),
+  }),
+] as const;
 
 async function main(): Promise<void> {
   const root = findRoot('hub', __dirname);
@@ -32,13 +39,13 @@ async function main(): Promise<void> {
     process.stdout.write(`hub ${copy.version}\n`);
     return;
   }
-  const [routes, handlers] = PARTS;
+  const [routes, handlersOf] = PARTS;
   await runHub({
     copy,
     stateDir: hubStateDir(copy.kind),
     port: hubPort(copy.kind),
     routes,
-    handlers,
+    handlersOf,
   });
 }
 

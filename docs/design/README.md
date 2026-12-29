@@ -276,8 +276,19 @@ should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
   on Windows only.
 - **The settings page and the red alert** were added after the approval, at the owner's
   request.
-- **Where settings are stored.** The design needs two places: one shared by all screens,
-  one per screen. B-114 decides.
+
+## Where settings are stored
+
+Decided with B-114, built with the items that bring a setting (B-105, B-111, B-115):
+
+- **A screen is one browser that is signed in.** Its theme, brightness, font and motion stay in the
+  storage of that browser, so the page has them before the hub answers. Two windows of one browser
+  look the same.
+- **What all screens share,** such as the alerts and which agents are read, is in the store of the hub.
+  It is changed through the dashboard or the API, and every screen gets the new state at once. When
+  two change it together, the last one wins for each field.
+- **What names a path, a command or a credential of this machine** stays in `~/.m-control/config.json`.
+  The hub reads that file and never writes it.
 
 ## What B-102 changed
 

@@ -262,6 +262,7 @@ export function openApiText(text) {
         route.scope === 'public'
           ? 'This route is public.'
           : `Needs the scope "${route.scope}".`,
+      security: route.scope === 'public' ? [] : [{ device: [route.scope] }],
       ...(route.body && {
         requestBody: { required: true, content: json(route.body) },
       }),
@@ -279,7 +280,17 @@ export function openApiText(text) {
       description: $comment,
     },
     paths,
-    components: { schemas },
+    components: {
+      schemas,
+      securitySchemes: {
+        device: {
+          type: 'http',
+          scheme: 'bearer',
+          description:
+            'The credential of a device, in the header Authorization and nowhere else.',
+        },
+      },
+    },
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 }

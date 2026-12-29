@@ -4,11 +4,13 @@
  * apps/hub/src/index.ts, and never outlives its tests for long, whatever goes wrong.
  */
 
+import { ROUTES } from '@m-control/contracts';
 import { describeInstallation, findRoot } from '@m-control/core';
 import { hubPort, hubStateDir } from '@m-control/core';
 import fs from 'fs';
 import * as http from 'http';
 import { z } from 'zod';
+import { health } from '../src/app/health';
 import { runHub } from '../src/hub';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
@@ -22,6 +24,7 @@ if (fault === 'mute') process.exit(1);
 if (fault === 'loading') throw new Error('it cannot be loaded');
 
 const routes = {
+  ...ROUTES,
   ...TEST_ROUTES,
   hang: {
     method: 'GET',
@@ -92,8 +95,16 @@ async function main(): Promise<void> {
     copy,
     stateDir: hubStateDir(copy.kind),
     port: hubPort(copy.kind),
-    routes,
-    handlers: {
+    routes:
+      fault === 'scopeless'
+        ? {
+            ...routes,
+            forgotten: { ...routes.slow, scope: undefined as never },
+          }
+        : routes,
+    handlersOf: (devices) => ({
+      health,
+      signIn: ({ code }) => devices.signIn(code),
       ...TEST_HANDLERS,
       hang: () => {
         setTimeout(hang, 20);
@@ -107,7 +118,7 @@ async function main(): Promise<void> {
         return {};
       },
       forever: () => new Promise(() => undefined),
-    },
+    }),
   });
 }
 

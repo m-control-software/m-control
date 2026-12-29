@@ -236,6 +236,8 @@ holds that item back.
   2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
      end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
      now. Do it before B-108.
+  3. **B-114:** the steps under "Check by hand on Windows" in #49, from a checkout of `main`. The hub refuses a foreign
+     address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. Possible now.
 
 ---
 
@@ -922,7 +924,7 @@ The owner chose Angular on 2026-12-28. Merged on 2026-12-28 as 6f19157 (#43).
 ### B-113 · The contracts package
 `done` · M · deps: B-021, D-16
 Part 1 of 4 of the hub. The owner agreed on 2026-12-28 to split B-104, which was an `L`: B-113, B-104,
-B-114, B-115, in this order. B-116 was cut from B-104 later and comes right after it. Where an ADR, the ROADMAP or the design says B-104, it can mean any of them.
+B-114, B-115, in this order. B-116 was cut from B-104 later and comes right after it, and B-119 from B-115. Where an ADR, the ROADMAP or the design says B-104, it can mean any of them.
 `packages/contracts`: zod schemas, the TS types from them, and generated JSON Schema. It has what the next
 three parts need, and the seams of ROADMAP §3, "Ready for trusted devices", as shapes: device identity,
 scopes, `sensitivity`, `hubId` on every entity, the envelope of an event with its sequence number and
@@ -1025,7 +1027,7 @@ A program that reads the output of Windows PowerShell 5.1, or of a pipeline in P
 that is left for B-108. What only Windows can show by hand is O-15.
 
 ### B-114 · Hub: who may do what, and where settings live
-`doing` · M · deps: B-104 · branch: b-114-access-and-settings
+`done` · M · deps: B-104
 Part 3 of 4. Every request has a device identity and scopes, and every route declares its scope. `Origin`
 and `Host` checks. Decide how the dashboard, the CLI and the hooks each get a credential, and with which
 scopes (ADR-0015). Do not give the CLI `approve`: an agent with a shell could then approve its own request
@@ -1057,15 +1059,48 @@ and `mctl` would then ask that program for its credential and its port. Find out
 Not here: the page of the sign-in and `mctl hub open` (B-105), the list of devices, the credential of the hooks (B-202).
 Done when: requests without a valid device credential, without the needed scope or from a foreign origin
 are rejected (with tests); a route without a declared scope fails at start and in a test.
+Merged on 2026-12-29 as 29aeb94 (#49), with both verdicts there. The owner accepted what differs from the proposal: a
+`devices.json` that cannot be opened stays as it is, and nobody can sign in until the hub is started again; a browser
+gets no credential that could not be saved. The named pipe is true, see B-118. What only Windows can show is O-15.
 
-### B-115 · Hub: store and event stream
-`todo` · M · deps: B-114; decides D-09
-Before the code of this item: propose to the owner how to shorten the CI on Windows. On 2026-12-29 its job took between
-5:00 and 7:15 of its 10 minutes, and this item adds tests with real hubs.
-Part 4 of 4. A `node:sqlite` store behind repositories, with migrations. A WebSocket event stream: a
-snapshot, then changes, resumed from a cursor. A topic declares its scope, as a route does. The
-`sensitivity` of a session is enforced in the hub. An action has an idempotency key and an audit record that
-names the device. The transport sits behind an interface.
+### B-117 · Split the Windows job of CI, and raise Python to 3.11
+`doing` · S · deps: B-114 · branch: b-117-split-windows-ci
+From the proposal that B-115 asked for: the measurements and all options are in #51 (branch `b-115-ci-time`, never merge
+it). The owner decided on 2026-12-29: option B there. The Windows job takes 293 to 442 s of its 10 minutes, its tests use
+all four cores already, and B-105 would break the limit.
+- Three jobs side by side on Windows: every step but `test-integration`, and `test-integration` in two shards. A summary
+  job keeps the name `pnpm verify (Windows)`, because a merge looks at it. It fails when one of the three fails, is
+  cancelled or is skipped.
+- `test/agent-config.test.ts` proves that the three together run every step of `scripts/verify.mjs`, each once, and that
+  no test file is left out.
+- Split `check-mode.int.test.ts` of stream-deck: that one file sets the length of its shard.
+- The oldest Python is 3.11 and no longer 3.10, which gets no fixes any more and is installed from nothing in each run
+  (40 s). Python itself stays: `logi-options` is written in it.
+- PSScriptAnalyzer comes with `Install-PSResource`, at the pinned version.
+Not here: more workers (measured: not faster, and tests fail), fewer checks on Windows, a path filter.
+Done when: Windows is green in about 3 minutes in three runs with the same tests as before, and a test fails when a step
+or a test file is in none of the jobs.
+
+### B-118 · `mctl` trusts only its own hub
+`doing` · S · deps: B-114 · branch: b-118-trusted-hub
+Since B-104, and tried on a CI runner with a second user (#49, "The Windows named pipe"): while no hub runs, another user
+of the computer can take the names of its pipes and play the hub. `mctl hub status` and `start` then report the foreign
+program as the hub, and `mctl hub stop` ends a process of yours that it names. With `mctl hub open` (B-105) the browser
+would be sent to a foreign page. Decided by the owner on 2026-12-29: repair it before B-105.
+The advice: the hub writes a random proof into `hub.json`, which only this user can read, and sends it with every answer.
+`mctl` trusts only an answer with that proof, and `stop` ends only the process that is in that record.
+A proposal first: what happens with a hub that has no proof yet, with an older `mctl` and a newer hub and the other way
+round, and what the user sees when somebody else has the name. Whether a proof that is sent openly can be used by
+somebody else has to be answered there too.
+Done when: a program of another user that has the names is never reported as the hub, gets no question for a secret, and
+`stop` ends nothing that it names (tried on Windows with a second user); versions from before and after work together.
+
+### B-115 · Hub: event stream
+`todo` · M · deps: B-114, B-117
+Part 4 of 4, without the store: the owner cut the item in two on 2026-12-29, see B-119.
+A WebSocket event stream: a snapshot, then changes, resumed from a cursor. A topic declares its scope, as a route does.
+The `sensitivity` of a session is enforced in the hub. The transport sits behind an interface.
+The proposal is #52. Its design calls this "part 1".
 Decided with B-113: an event carries the whole state of an entity, or says that it is gone. A device that may not see
 an entity any more gets the second. It also gets no event for what it may not see, so a gap in the sequence is
 normal for a client.
@@ -1079,20 +1114,34 @@ normal for a client.
 - The topic `sessions` needs the scope `status`.
 - **A device that signs in shows up on every screen that is signed in already** (the owner, 2026-12-29). A process of the
   same user can sign in as a browser does and then approve. Nothing on this machine stops that, but it must not go unseen.
+  Still open with the owner: whether closing that note on one screen closes it on all. The stream is the same either way.
 - The credential is never in an address and never in a cookie, so a WebSocket sends it in its first message. More in the
-  design of B-114, decisions 2, 6 and 10.
-- **An update can now fail because of the data** (a migration), after the switch. Then decide again what B-116 decided
-  only for now: does the installer undo the switch and start the old hub? Also what a rollback does with a store that a
-  newer version has changed, and what the trial of the installer (`--check`) has to try of the store.
+  design of B-114, decisions 2, 6 and 10. How to call the gate: `gate.test.ts`, "a connection that sends its credential
+  later". Whoever listens for `upgrade` has to answer and end every socket that it refuses.
+- While `devices.json` cannot be opened, the hub has another `hubId` until it is started again.
+Done when: a client that lost the connection resumes from its cursor and misses nothing, or gets a new
+snapshot when the cursor is too old (with tests, on Windows and Linux).
+
+### B-119 · Hub: store and actions
+`todo` · M · deps: B-115; decides D-09
+Cut from B-115 on 2026-12-29. Needed by B-111 and B-209, not by B-105. The design of #52 calls it "part 2" and "part 3".
+A `node:sqlite` store behind repositories, with migrations. An action has an idempotency key and an audit record that
+names the device.
 - An action that is sent again, also while the first one runs, gets the first answer. The same key with another body is
   refused. After a stop in the middle the answer is `OUTCOME_UNKNOWN`, and it never runs again by itself. A key belongs
   to one device, is kept for at least 24 hours, and is not used up by a request that was refused before it ran.
-Done when: a client that lost the connection resumes from its cursor and misses nothing, or gets a new
-snapshot when the cursor is too old; the same action sent twice runs once and is in the audit once; the
-store survives a restart and a migration (all with tests, on Windows and Linux).
+Decided by the owner on 2026-12-29:
+- **An update whose hub cannot change the store:** the store stays as it was, the new version stays, and the message says
+  why and how to go back. The installer undoes nothing. That settles what B-116 decided only for now.
+- **After a rollback, the older hub goes on** with the store of the newer one, as long as that one only added things. When
+  it cannot, it does not start, and the message describes in plain words what happened and what to do.
+- **A damaged store:** the hub sets it aside and starts with an empty one. **The user has to be told without asking:** a
+  line in `mctl hub status` alone is not enough. Say it where a hub is started, and on every screen of the dashboard.
+Done when: the same action sent twice runs once and is in the audit once; the store survives a restart and a migration;
+each decision above has a test (all on Windows and Linux).
 
 ### B-105 · Dashboard shell with layout modes
-`todo` · M · deps: B-102, B-103, B-115
+`todo` · M · deps: B-102, B-103, B-115, B-118
 Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
 mobile reserved), navigation, theme switch (system, light, dark), tooltips for names that are
 cut (`docs/design/README.md`, "Names that do not fit"), a
@@ -1102,7 +1151,9 @@ manifest. The logo and the version label, with `-dev` for a development build. T
 come from the owner's brand kit, which is not in the repo. Ask him to attach `m-control-web.zip` before starting: it
 has the marks, the favicons, the PWA icons and the manifest, and was looked through on 2026-12-29 (nothing private in it).
 From B-114: the page of the sign-in and `mctl hub open`, with the findings in the design there (decisions 4, 6 and 8).
-That makes this item large. Look at a cut in its proposal.
+That makes this item large. Look at a cut in its proposal. The page keeps its old credential until it has a new one: after
+a start in which the hub could not open `devices.json`, that one works again. When the hub had to begin a new list of
+devices or a new store (B-119), the page says so, or the user wonders why he is signed out.
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
 development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
 folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
@@ -1177,10 +1228,11 @@ Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
 ### B-111 · Settings page
-`todo` · M · deps: B-115, B-105
+`todo` · M · deps: B-119, B-105
 Sections on the left and one page on the right, as in `docs/design/`. The lane stays visible,
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
+This item brings the table, the shape and the topic of the shared settings too (#52, decision 2).
 Done when: the three sections work by touch, mouse and keyboard on all three screens; a
 shared setting reaches the other screens at once, and a screen's own setting does not.
 
@@ -1191,7 +1243,7 @@ entries and its comment from `pnpm-workspace.yaml`.
 Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-116
+`todo` · S · deps: B-101 to B-109, B-111 to B-119
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 

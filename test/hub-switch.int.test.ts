@@ -6,17 +6,21 @@ import { describe, expect, it, onTestFinished, type TestContext } from 'vitest';
 import {
   type HubStatus,
   askHub,
+  askHubForSecret,
   hubLockName,
   hubRecordFile,
   isHubLockHeld,
   openHubChannel,
 } from '@m-control/core';
 import {
+  approve,
   get,
   hang,
   isAlive,
   isHubAlive,
   newInstalledBox,
+  secretOf,
+  signIn,
   until,
   useHubBuild,
 } from './hub-sandbox';
@@ -137,6 +141,10 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     expect((await box.mctl(['hub', 'start'], checkout)).status).toBe(0);
     const devState = box.inHome('state-dev');
     const dev = await askHub(devState, 'status');
+    // A browser keeps what it gets now. What mctl gets ends with the hub.
+    const browser = await signIn(box.state, first.port);
+    const mctl = await secretOf(box.state, 'credential');
+    expect(await approve(first.port, mctl)).toBe(403);
 
     // Its output is read here until nobody holds it any more.
     const forth = await rollback(box);
@@ -145,9 +153,16 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     expect(forth.stderr).toBe('');
     expect(forth.stdout).toContain(A);
     expect(forth.stdout).toContain(`http://127.0.0.1:${second.port}`);
+    expect(await approve(second.port, browser)).toBe(200);
+    expect(await approve(second.port, mctl)).toBe(401);
 
     await rollback(box);
-    await expectHubOf(box, A);
+    const third = await expectHubOf(box, A);
+    expect(await approve(third.port, browser)).toBe(200);
+    // The other hub does not know either of them.
+    const { port } = (dev as { status: HubStatus }).status;
+    for (const text of [browser, await secretOf(box.state, 'credential')])
+      expect(await approve(port, text)).toBe(401);
     expect(await isHubAlive(box.state, second.pid)).toBe(false);
     expect(await askHub(devState, 'status')).toEqual(dev);
     expect((await box.mctl(['hub', 'stop'], checkout)).status).toBe(0);
@@ -320,6 +335,11 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     const { pid } = await until('it starts', async () => {
       const hub = await box.status();
       return hub?.phase === 'starting' ? hub : undefined;
+    });
+    // Nobody could use one yet.
+    expect(await askHubForSecret(box.state, 'credential')).toEqual({
+      outcome: 'refused',
+      reason: 'NOT_RUNNING',
     });
     await rollback(box);
     expect(await isHubAlive(box.state, pid)).toBe(false);

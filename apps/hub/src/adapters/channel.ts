@@ -1,5 +1,6 @@
 import {
   HubRecord,
+  HubSecret,
   HubStatus,
   hubLockName,
   hubProcessName,
@@ -66,8 +67,26 @@ const isAnswered = (address: string) =>
 /** What a client gets back, and what else has to happen. */
 export interface Commands {
   status(): HubStatus;
+  /**
+   * The first credential of a client: for `mctl` its own, and for a browser a code to trade.
+   * Whoever may use this channel is the user, so nothing else is asked. undefined: not now.
+   */
+  credential(): HubSecret<'credential'> | undefined;
+  code(): HubSecret<'code'> | undefined;
   /** Called when the answer is sent. The connection stays open until the process ends. */
   stop(): void;
+}
+
+function answerTo(command: unknown, commands: Commands): object {
+  switch (command) {
+    case 'status':
+      return commands.status();
+    case 'credential':
+    case 'code':
+      return commands[command]() ?? { error: 'NOT_RUNNING' };
+    default:
+      return { error: 'UNKNOWN_COMMAND' };
+  }
 }
 
 function serve(socket: net.Socket, commands: Commands): void {
@@ -101,9 +120,7 @@ function serve(socket: net.Socket, commands: Commands): void {
       say({ ...commands.status(), phase: 'stopping' }, () => commands.stop());
       return;
     }
-    say(
-      command === 'status' ? commands.status() : { error: 'UNKNOWN_COMMAND' }
-    );
+    say(answerTo(command, commands));
     socket.end();
   };
   socket.on('data', onData);

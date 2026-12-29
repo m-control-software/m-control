@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Scope } from './access.js';
+import { SignIn, SignedIn } from './sign-in.js';
 
 interface AnyRoute {
   path: `/api/${string}`;
@@ -14,7 +15,7 @@ export interface GetRoute extends AnyRoute {
   body?: never;
 }
 
-/** A route that does something. Its body extends `Action`. */
+/** A route that does something. Its body extends `Action`, but for the sign-in. */
 export interface PostRoute extends AnyRoute {
   method: 'POST';
   body: z.ZodType;
@@ -35,5 +36,12 @@ export const ROUTES = {
     path: '/api/health',
     scope: 'public',
     response: Health,
+  },
+  signIn: {
+    method: 'POST',
+    path: '/api/sign-in',
+    scope: 'public',
+    body: SignIn,
+    response: SignedIn,
   },
 } as const satisfies Record<string, Route>;

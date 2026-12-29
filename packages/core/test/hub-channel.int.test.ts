@@ -5,6 +5,7 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   askHub,
+  askHubForSecret,
   hubLockName,
   hubProcessName,
   hubRecordFile,
@@ -169,6 +170,57 @@ describe('askHub', () => {
     const before = open();
     for (let i = 0; i < 20; i++) await askHub(state, 'status');
     expect(open()).toBeLessThan(before + 5);
+  });
+});
+
+describe('askHubForSecret', () => {
+  it.each(['credential', 'code'] as const)(
+    'gives the %s, and the port to use it at',
+    async (what) => {
+      const lines: string[] = [];
+      const secret = { [what]: 'mctl_x', port: 29641 };
+      await listenAsHub((socket, line) => {
+        lines.push(line);
+        answer({ ...secret, more: 1 })(socket);
+      });
+      const got = await askHubForSecret(state, what);
+      expect(got).toEqual({ outcome: 'answered', secret });
+      expect(lines).toEqual([`{"command":"${what}"}\n`]);
+    }
+  );
+
+  // UNKNOWN_COMMAND: a hub from before there was a credential.
+  it.each(['UNKNOWN_COMMAND', 'NOT_RUNNING'])(
+    'says that the hub gives none: %s',
+    async (reason) => {
+      await listenAsHub(answer({ error: reason }));
+      expect(await askHubForSecret(state, 'code')).toEqual({
+        outcome: 'refused',
+        reason,
+      });
+    }
+  );
+
+  it.each([
+    { credential: 'mctl_x' },
+    { credential: '', port: 1 },
+    { credential: 5, port: 1 },
+    { credential: 'mctl_x', port: '1' },
+    { credential: 'mctl_x', port: 0 },
+    { credential: 'mctl_x', port: 65536 },
+    { credential: 'mctl_x', port: null },
+    { code: 'mctl_x', port: 1 },
+    STATUS,
+    null,
+  ])('takes %j for no answer, and quotes nothing of it', async (value) => {
+    await listenAsHub(answer(value));
+    const got = await askHubForSecret(state, 'credential');
+    expect(got.outcome).toBe('silent');
+    expect(JSON.stringify(got)).not.toContain('mctl_x');
+  });
+
+  it('says that nobody is there', async () => {
+    expect(await askHubForSecret(state, 'code')).toEqual({ outcome: 'nobody' });
   });
 });
 

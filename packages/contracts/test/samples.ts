@@ -69,6 +69,7 @@ const device = {
   place: 'this-machine',
   scopes: ['status', 'content'],
 };
+const signedIn = { credential: 'x', device };
 const health = { status: 'ok', contractVersion: 1 };
 const error = {
   code: 'NOT_FOUND',
@@ -288,6 +289,28 @@ export const SAMPLES: Record<string, Samples> = {
       ...eachMissing(error),
       'with an unknown code': { ...error, code: 'OOPS' },
       'with an empty message': { ...error, message: '' },
+    },
+  },
+  SignIn: {
+    valid: { 'with a code': { code: 'x' } },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      'without a code': {},
+      'with an empty code': { code: '' },
+      'with a number as its code': { code: 1 },
+      'with an idempotency key': { code: 'x', idempotencyKey: ID },
+    },
+  },
+  SignedIn: {
+    valid: {
+      complete: signedIn,
+      'with a field more': { ...signedIn, more: 1 },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(signedIn),
+      'with an empty credential': { ...signedIn, credential: '' },
+      'with half a device': { ...signedIn, device: { id: ID } },
     },
   },
   Health: {
