@@ -3,22 +3,25 @@
 ## ADDED Requirements
 
 ### Requirement: The stream is a WebSocket that names no credential in its address
-The event stream SHALL be a WebSocket at `/api/stream`. The request that opens it SHALL pass the same checks of
-`Host` and of the origin as every other request, and one that fails them SHALL get a status and no connection. The
-credential SHALL NOT be in the address, in a cookie or in a header of that request: the hub SHALL read it only from the
-first message of the client.
+The event stream SHALL be a WebSocket at `/api/stream`. The request that opens it SHALL pass the same checks of the
+address and of the origin as every other request, and one that fails them SHALL get a status and no connection. The hub
+SHALL NOT read a credential from the address, a cookie or a header of that request.
 
 #### Scenario: A page of another origin
 - **WHEN** a page of another origin, or of another port of this machine, opens a WebSocket to the hub
 - **THEN** the answer is 403, and no connection is made
 
 #### Scenario: A name that leads to this machine
-- **WHEN** a WebSocket is opened with a `Host` that is not the address of the hub
+- **WHEN** a WebSocket is opened with a `Host` that is not the address of the hub, or with another address as its target
 - **THEN** the answer is 403, and no connection is made
 
 #### Scenario: A credential in the address
 - **WHEN** a client opens the stream with a valid credential in the query, and sends no first message
 - **THEN** it gets no message, and the stream is closed
+
+#### Scenario: Refused, and the client stays
+- **WHEN** the hub refuses a request for a WebSocket, and the client does not hang up
+- **THEN** the client has its answer, and the hub has closed the connection
 
 ### Requirement: A client says who it is in its first message
 The first message of a client SHALL be `hello` with its `credential` and its `cursor`, which is `null` when it has
@@ -65,10 +68,10 @@ connection that was lost without a code, and SHALL NOT try again by itself after
 - **THEN** the client gets a new credential in the way it got its first one, as after `NOT_SIGNED_IN` for a request
 
 ### Requirement: After hello comes a snapshot or what was missed
-The hub SHALL answer a valid `hello` with `start`. When it can go on from the cursor of the client, `start`
-SHALL say `resumed` true, and every change after that cursor that this device may see SHALL follow, one message for
-each, in order. Otherwise `start` SHALL say `resumed` false and a `snapshot` SHALL follow, which is complete at its
-cursor. In both cases nothing that happens afterwards SHALL be missing or come twice.
+The hub SHALL answer a valid `hello` with `start`. When it can go on from the cursor of the client, `start` SHALL say
+`resumed` true, and every change after that cursor that this device may see SHALL follow, one message for each, in
+order. Otherwise `start` SHALL say `resumed` false and a `snapshot` SHALL follow, which is complete at its cursor. In
+both cases nothing that happens afterwards SHALL be missing or come twice.
 
 #### Scenario: A lost connection
 - **WHEN** a client loses its connection, three sessions change, and it connects again with its last cursor
@@ -83,9 +86,9 @@ cursor. In both cases nothing that happens afterwards SHALL be missing or come t
 - **THEN** the change is in the snapshot or in a message after it, and the client ends with the state of the hub
 
 ### Requirement: A cursor is good for one run of the hub
-A cursor SHALL be valid only for the run of the hub that made it. For a cursor of another run, one that is
-older than what the hub still keeps, and one that it cannot read, the hub SHALL send a snapshot and SHALL NOT refuse the
-client. A client SHALL NOT be able to read a number or a count from a cursor.
+A cursor SHALL be valid only for the run of the hub that made it. For a cursor of another run, one that is older than
+what the hub still keeps, and one that it cannot read, the hub SHALL send a snapshot and SHALL NOT refuse the client. A
+client SHALL NOT be able to read a number or a count from a cursor.
 
 #### Scenario: After a restart of the hub
 - **WHEN** the hub is stopped and started, and a client connects with a cursor from before
@@ -100,9 +103,9 @@ client. A client SHALL NOT be able to read a number or a count from a cursor.
 - **THEN** `start` says `resumed` false, and a snapshot follows
 
 ### Requirement: The hub decides what a device sees of a session
-A device SHALL get a session only when it has the scope `status`, and when it is on this machine or the session
-is not `local-only`. `title` and `branch` SHALL be `null` unless the device has the scope `content` and is on this
-machine or the session is `full`. `project` SHALL go with the status. A session whose sensitivity nobody set SHALL be
+A device SHALL get a session only when it has the scope `status`, and when it is on this machine or the session is not
+`local-only`. `title` and `branch` SHALL be `null` unless the device has the scope `content` and is on this machine or
+the session is `full`. `project` SHALL go with the status. A session whose sensitivity nobody set SHALL be
 `local-only`. This SHALL hold for a snapshot and for every message.
 
 #### Scenario: A device elsewhere and a local-only session
@@ -122,10 +125,10 @@ machine or the session is `full`. `project` SHALL go with the status. A session 
 - **THEN** a device on this machine gets it as `local-only`, and a device elsewhere gets nothing
 
 ### Requirement: A device gets no sign of what it may not see
-For a change of something that a device may not see, before and after, the hub SHALL send that device no
-message. For a change that leaves what the device sees as it was, it SHALL send none either. When a device may not see
-something any more that it could see, it SHALL get `gone`, and when it may see it now, `changed`. A device SHALL NOT be
-able to count the changes that it did not get. A place in the stream without a message SHALL be normal for a client.
+For a change of something that a device may not see, before and after, the hub SHALL send that device no message. For a
+change that leaves what the device sees as it was, it SHALL send none either. When a device may not see something any
+more that it could see, it SHALL get `gone`, and when it may see it now, `changed`. A device SHALL NOT be able to count
+the changes that it did not get. A place in the stream without a message SHALL be normal for a client.
 
 #### Scenario: A hidden session changes
 - **WHEN** a `local-only` session changes its status ten times while a device elsewhere has a stream
@@ -145,10 +148,10 @@ able to count the changes that it did not get. A place in the stream without a m
 - **THEN** it gets `gone` for that session, or a snapshot without it
 
 ### Requirement: A device that signs in shows up on every screen
-The stream SHALL have a topic `devices` with the scope `admin`. Its entity SHALL say of a device its `hubId`,
-`id`, kind of client, `place`, `scopes` and when it was added, and SHALL NOT hold a credential or anything made from
-one. When a device is added, every stream of a device with `admin` SHALL get `changed` for it, and `gone` when it is
-removed. A snapshot SHALL hold every device for a device with `admin`, and none for any other.
+The stream SHALL have a topic `devices` with the scope `admin`. Its entity SHALL say of a device its `hubId`, `id`, kind
+of client, `place`, `scopes` and when it was added, and SHALL NOT hold a credential or anything made from one. When a
+device is added, every stream of a device with `admin` SHALL get `changed` for it. A snapshot SHALL hold every device
+for a device with `admin`, and none for any other.
 
 #### Scenario: A browser signs in
 - **WHEN** a dashboard has a stream, and another browser signs in
@@ -162,79 +165,26 @@ removed. A snapshot SHALL hold every device for a device with `admin`, and none 
 - **WHEN** a device with `status` and without `admin` gets a snapshot
 - **THEN** its list of devices is empty, and it gets no message when a device signs in
 
-### Requirement: A removed device loses its stream
-When a device is removed, the hub SHALL close every stream of that device with the code 4401, and SHALL send it
-nothing more.
-
-#### Scenario: Removed while connected
-- **WHEN** a device has a stream and is removed
-- **THEN** its stream is closed with 4401, and a new `hello` with its credential is closed with 4401 too
-
 ### Requirement: A stream has limits
-The hub SHALL close a stream whose first message is larger than 4 kB, with the code 1009. It SHALL accept a
-limited number of connections, and SHALL close one more with 1013. It SHALL cut a connection whose client reads so
-slowly that more than a megabyte waits for it, and one that does not answer for 40 seconds. None of these SHALL keep
-another client from getting its messages.
+The hub SHALL close a stream whose first message is larger than 4 kB, with the code 1009. It SHALL accept a limited
+number of connections to the stream, and SHALL close one more with 1013. It SHALL cut a connection whose client reads so
+slowly that more than a megabyte waits for it. None of these SHALL keep another client from getting its messages.
 
 #### Scenario: A client that does not read
 - **WHEN** one client stops reading while sessions change, and another client reads
 - **THEN** the first one is cut off, and the other one gets every change
 
-#### Scenario: A dead connection
-- **WHEN** a client disappears without closing its connection
-- **THEN** the hub ends that stream within 40 seconds
-
-### Requirement: An action that is sent again gets the first answer
-A request for an action with the key and the body of an earlier request of the same device SHALL get the answer
-of the first one, also when that was an error, and the action SHALL NOT run again. While the first one still runs, the
-second SHALL wait for it and get the same answer. The order of the fields in the body SHALL NOT matter. The hub SHALL
-remember a key for at least 24 hours.
-
-#### Scenario: Sent twice
-- **WHEN** a client sends the same action with the same key twice, one after the other
-- **THEN** both get the same answer, and the action ran once
-
-#### Scenario: Sent again while the first one runs
-- **WHEN** an action takes a second, and the same request arrives again meanwhile
-- **THEN** both get the same answer when the first one has finished, and the action ran once
-
-#### Scenario: The first answer was an error
-- **WHEN** an action fails, and the same request is sent again
-- **THEN** it gets the same error, and the action did not run again
-
-### Requirement: A key is for one request of one device
-A key that a device has used SHALL be refused with `IDEMPOTENCY_KEY_REUSED` when it comes again with another
-action or another body, and nothing SHALL run. A key SHALL belong to the device that sent it: the same key from another
-device SHALL be a new request. A request that was refused before it ran, because it was not signed in, not allowed or
-not valid, SHALL NOT use its key up.
-
-#### Scenario: Another body
-- **WHEN** a key comes again with a body that differs in one value
-- **THEN** the answer is 409 with `IDEMPOTENCY_KEY_REUSED`, and nothing ran
-
-#### Scenario: Another device
-- **WHEN** two devices send an action with the same key
-- **THEN** it runs once for each
-
-#### Scenario: Refused first
-- **WHEN** a request is refused because its body is not valid, and is sent again with the same key and a valid body
-- **THEN** the action runs
-
-### Requirement: After a stop in the middle the outcome is unknown
-When the hub stopped or was killed while an action ran, a request with the same key SHALL be answered with
-`OUTCOME_UNKNOWN` from then on. The hub SHALL NOT run that action again by itself.
-
-#### Scenario: Killed while it ran
-- **WHEN** the hub is killed while an action runs, is started again, and the same request arrives
-- **THEN** the answer is 409 with `OUTCOME_UNKNOWN`, and the action does not run
+#### Scenario: Too many
+- **WHEN** a client opens a stream while as many are open as the hub accepts
+- **THEN** its stream is closed with 1013, and the others go on
 
 ## MODIFIED Requirements
 
 ### Requirement: The stream says the whole state or that it is gone
 A message of the event stream SHALL be one of four: `start`, `snapshot` with every session and every device that the
 client may see, `changed` with the whole new state of one entity, or `gone` with the `hubId` and `id` of one. `changed`
-and `gone` SHALL name their `topic`, which is `sessions` or `devices`. No message SHALL carry only the fields that
-changed. The hub SHALL send one message for each change, and SHALL NOT put several changes of one entity into one.
+and `gone` SHALL name their `topic`. No message SHALL carry only the fields that changed. The hub SHALL send one message
+for each change, and SHALL NOT put several changes of one entity into one.
 
 #### Scenario: A status changes
 - **WHEN** a session goes from working to waiting
@@ -255,3 +205,22 @@ changed. The hub SHALL send one message for each change, and SHALL NOT put sever
 #### Scenario: A snapshot has both lists
 - **WHEN** a client gets a snapshot
 - **THEN** it has `sessions` and `devices`, and each is a list, also when it is empty
+
+### Requirement: A credential travels in the Authorization header
+A client SHALL send the credential of its device as `Authorization: Bearer <credential>`, exactly once, with every
+request. On the event stream it SHALL send it in its first message instead, and nowhere else. The hub SHALL accept a
+credential in no other place: not in the path, the query, the body of a request or a cookie. The hub SHALL set no
+cookie. A credential is a text that only the hub understands: a client SHALL send it back unchanged and read nothing
+from it.
+
+#### Scenario: In the query
+- **WHEN** a request has a valid credential in its query and none in `Authorization`
+- **THEN** the answer is 401 with `NOT_SIGNED_IN`
+
+#### Scenario: Two credentials
+- **WHEN** a request has two `Authorization` headers
+- **THEN** the answer is 401 with `NOT_SIGNED_IN`
+
+#### Scenario: A header on the stream
+- **WHEN** a client opens the stream with a valid `Authorization` header and sends no first message
+- **THEN** it gets no message, and the stream is closed with 4401
