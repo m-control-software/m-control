@@ -284,19 +284,26 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     await expectHubOf(box, A);
   });
 
-  it('leaves the hub of a checkout alone that has this state folder', async ({
-    onTestFinished,
-  }) => {
-    const box = newInstalledBox(onTestFinished, [A, B]);
-    const extra = { M_CONTROL_STATE_DIR: box.state };
-    const start = await box.mctl(['hub', 'start'], { copy: 'one', extra });
-    expect(start.status, start.stderr).toBe(0);
-    const before = await box.status();
-    expect(before?.kind).toBe('checkout');
-    const { stdout } = await rollback(box);
-    expect(stdout).toContain(box.rootOf('one'));
-    expect(await box.status()).toEqual(before);
-  });
+  it.for([
+    ['between two versions with a hub', B, ''],
+    ['to a version from before the hub', OLD, OLD],
+  ])(
+    'leaves the hub of a checkout alone that has this state folder, %s',
+    async ([, previous, withoutHub], { onTestFinished }) => {
+      const box = newInstalledBox(onTestFinished, [A, previous], {
+        withoutHub,
+      });
+      const extra = { M_CONTROL_STATE_DIR: box.state };
+      const start = await box.mctl(['hub', 'start'], { copy: 'one', extra });
+      expect(start.status, start.stderr).toBe(0);
+      const before = await box.status();
+      expect(before?.kind).toBe('checkout');
+      const { stdout } = await rollback(box);
+      expect(box.current()).toBe(previous);
+      expect(await box.status()).toEqual(before);
+      expect(stdout).toContain(box.rootOf('one'));
+    }
+  );
 
   describe('to a version from before the hub', { timeout: LIMIT }, () => {
     const newOldBox = (whenDone: Done) =>
@@ -319,6 +326,13 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
       await expectNoHub(box);
       await box.started();
       await expectHubOf(box, B);
+    });
+
+    it('says nothing when no hub runs', async ({ onTestFinished }) => {
+      const box = newOldBox(onTestFinished);
+      const { stdout, stderr } = await rollback(box);
+      expect(stdout + stderr).not.toMatch(/hub/i);
+      expect(fs.existsSync(box.state)).toBe(false);
     });
 
     it('ends one that hangs by force', async ({ onTestFinished }) => {

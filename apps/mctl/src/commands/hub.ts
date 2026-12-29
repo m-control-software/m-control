@@ -39,9 +39,6 @@ const USAGE = `Usage:
   mctl hub stop     Stop the hub
   mctl hub status   Show whether a hub runs, and which one`;
 
-/** For scripts/launcher/after-switch.js only, so people are not told. See afterSwitch(). */
-const AFTER_SWITCH = 'start --after-switch';
-
 interface Copy extends Installation {
   hubFile: string;
   stateDir: string;
@@ -75,17 +72,18 @@ const nameOf = ({ version, root }: Pick<HubStatus, 'version' | 'root'>) =>
   `${version} (${root})`;
 
 export async function runHub(args: string[]): Promise<number> {
-  const [command, ...more] = args;
+  const command = args.join(' ');
   const commands: Record<string, (copy: Copy) => Promise<number>> = {
     start,
     stop,
     status,
+    // For scripts/launcher/ only, so people are not told. The second is for a version from
+    // before there was a hub, which cannot do it itself.
+    'start --after-switch': (copy) => afterSwitch(copy, true),
+    'stop --after-switch': (copy) => afterSwitch(copy, false),
   };
-  const isSwitch = args.join(' ') === AFTER_SWITCH;
-  const run = Object.hasOwn(commands, command ?? '')
-    ? commands[command]
-    : undefined;
-  if (run === undefined || (more.length > 0 && !isSwitch)) return fail(USAGE);
+  const run = Object.hasOwn(commands, command) ? commands[command] : undefined;
+  if (run === undefined) return fail(USAGE);
 
   const root = findRoot();
   if (root === null) {
@@ -97,11 +95,7 @@ export async function runHub(args: string[]): Promise<number> {
   const stateDir = hubStateDir(copy.kind);
   const hubFile = path.join(root, 'apps/hub/dist/bundle/index.js');
   try {
-    return await (isSwitch ? afterSwitch : run)({
-      ...copy,
-      hubFile,
-      stateDir,
-    });
+    return await run({ ...copy, hubFile, stateDir });
   } catch (err) {
     return fail(
       `'mctl hub ${command}' failed: ${messageOf(err)}\n${useOfFolder(stateDir)}`
@@ -400,24 +394,27 @@ async function endHub(
 }
 
 /**
- * What an install and a rollback do with the hub, when the version of this `mctl` has become
- * the current one (ADR-0016): a hub of another version, or one that does not answer, makes way
- * for the one of this version. When none runs, none is started and nothing is said, whatever
- * ran before. Exits with 1 when the hub that should run now does not.
+ * What an install and a rollback do with the hub, when another version has become the current
+ * one (ADR-0016): a hub of another version, or one that does not answer, makes way for the one
+ * of this version. When none runs, none is started and nothing is said, whatever ran before.
+ * Exits with 1 when the hub that should run now does not.
+ *
+ * With `hasNext` false, the current version has no hub, and this is the `mctl` of the one before
+ * it. Then the hub only ends.
  */
-async function afterSwitch(copy: Copy): Promise<number> {
+async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
   const answer = await askHub(copy.stateDir, 'status');
   if (answer.outcome === 'nobody') return 0;
-  let isWanted = true;
+  let isWanted = hasNext;
   if (answer.outcome === 'answered') {
     const hub = answer.status;
-    if (isSameFolder(hub.root, copy.root)) return 0;
+    if (hasNext && isSameFolder(hub.root, copy.root)) return 0;
     if (hub.kind === 'checkout') {
       say(`The hub of a checkout runs and is left alone: ${nameOf(hub)}`);
       return 0;
     }
     // One that is stopping: the user has just said so.
-    isWanted = hub.phase !== 'stopping';
+    if (hub.phase === 'stopping') isWanted = false;
     if (isWanted)
       say(`The hub of ${hub.version} runs. It makes way for ${copy.version}.`);
   } else {

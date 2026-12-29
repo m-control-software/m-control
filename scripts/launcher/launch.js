@@ -201,10 +201,9 @@ function endHub(app, from, to) {
     fs.existsSync(path.join(app, version, 'apps', 'hub'));
   if (hasHub(to) || !hasHub(from)) return;
   const mctl = path.join(app, from, 'apps/mctl/dist/bundle/index.js');
+  const args = [mctl, 'hub', 'stop', '--after-switch'];
   const { spawnSync } = require('node:child_process');
-  const r = spawnSync(process.execPath, [mctl, 'hub', 'stop'], {
-    stdio: 'inherit',
-  });
+  const r = spawnSync(process.execPath, args, { stdio: 'inherit' });
   if (r.status !== 0) {
     console.error(
       `m-control: a hub of ${from} may still run, see above. The switch is done.`

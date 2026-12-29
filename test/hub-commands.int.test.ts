@@ -524,7 +524,8 @@ describe('mctl hub', { timeout: LIMIT }, () => {
     [['stat']],
     [['start', 'now']],
     [['constructor']],
-    [['stop', '--after-switch']],
+    [['stop', '--after-switch', 'x']],
+    [['status', '--after-switch']],
     [['start', '--after-switch', 'x']],
   ])('with %j shows how to use it, and exits with 1', async (args) => {
     const box = newBox();

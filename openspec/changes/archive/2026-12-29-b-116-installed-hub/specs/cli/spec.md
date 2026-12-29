@@ -39,8 +39,8 @@ when the hub of this copy runs.
 
 ### Requirement: hub refuses what it does not know
 `mctl hub` without one of its three commands, with another word or with a further argument SHALL change nothing, print
-how to use it on standard error and exit with 1. The one exception is an option of `start` that an install and a rollback
-use. It is not in the help, and people and scripts SHALL NOT rely on it.
+how to use it on standard error and exit with 1. The one exception is an option of `start` and `stop` that an install and
+a rollback use. It is not in the help, and people and scripts SHALL NOT rely on it.
 
 #### Scenario: A misspelled command
 - **WHEN** the user runs `mctl hub stat`

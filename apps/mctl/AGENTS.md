@@ -18,8 +18,9 @@ to people and scripts, exit codes and `--json` included, is in
 - The CLI never imports the hub: `mctl hub start` runs it as a process (ADR-0015), and the
   local channel in `packages/core/src/hub-channel.ts` is the way to talk to it. No command
   loads zod or Hono; `pnpm smoke` checks the bundle.
-- `mctl hub start --after-switch` is for `scripts/launcher/after-switch.js` of the same version and
-  not in the usage text. Nothing else may depend on it.
+- `mctl hub start --after-switch` and `mctl hub stop --after-switch` are for `scripts/launcher/` and
+  not in the usage text. Nothing else may depend on them. `launch.js` calls the second one of an
+  older version too, so it stays as long as `endHub()` there.
 - Every wait for the hub has a limit, and the message says what was waited for.
 - No command may depend on a checkout: the same bundle runs from an installed
   version (ADR-0016). `packages/core/src/installation.ts` tells the two apart.
