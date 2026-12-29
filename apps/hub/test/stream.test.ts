@@ -217,8 +217,8 @@ describe('the board', () => {
   it('takes a session whose sensitivity nobody set as local-only', () => {
     const [far, near] = [connect(elsewhere), connect(here)];
     board.putSession({ ...sessionOf(1), sensitivity: null });
-    const { sensitivity: _, ...without } = sessionOf(2);
-    board.putSession(without as never);
+    // And one that does not even say that it does not know.
+    board.putSession({ ...sessionOf(2), sensitivity: undefined as never });
     expect(far.got).toHaveLength(2);
     expect(
       near.got.slice(2).map((m) => m.type === 'changed' && m.entity)
@@ -272,7 +272,7 @@ describe('the board', () => {
 
 describe('a client with a fault', () => {
   it('hears of it alone, and the others get everything', () => {
-    const [before, after] = [connect(here), undefined];
+    const before = connect(here);
     const faults: unknown[] = [];
     let isBroken = false;
     const leave = stream.open(here, null, {
@@ -285,7 +285,7 @@ describe('a client with a fault', () => {
       },
     });
     isBroken = true;
-    const last = after ?? connect(here);
+    const last = connect(here);
     board.putSession(full(1));
     board.putSession(full(2));
     expect(faults).toHaveLength(1);

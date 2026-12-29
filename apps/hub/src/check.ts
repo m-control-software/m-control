@@ -1,9 +1,11 @@
-import type { Route } from '@m-control/contracts';
+import { type Route, STREAM } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
-import { type Handlers, createApi } from './adapters/api';
+import type { Handlers } from './adapters/api';
 import { secrets } from './adapters/secrets';
+import { Board } from './app/board';
 import { Devices } from './app/devices';
-import { addressOf } from './domain/gate';
+import { compose } from './compose';
+import { addressOf, factsOf } from './domain/gate';
 
 /**
  * `--check`: whether this hub could run. The installer asks before it switches to a version,
@@ -17,7 +19,7 @@ export async function checkHub<
   Routes extends Record<string, Route> & { health: Route },
 >(
   routes: Routes,
-  handlersOf: (devices: Devices) => Handlers<Routes>
+  handlersOf: (devices: Devices, board: Board) => Handlers<Routes>
 ): Promise<void> {
   const nothing = () => undefined;
   const devices = await Devices.open({
@@ -29,9 +31,14 @@ export async function checkHub<
     onNotSaved: nothing,
   });
   let fault: unknown;
-  const api = createApi(routes, handlersOf(devices), {
-    find: (credential) => devices.find(credential),
+  const board = new Board();
+  const { api, streams } = compose({
+    board,
+    devices,
+    routes,
+    handlers: handlersOf(devices, board),
     onFault: (_route, err) => (fault = err),
+    onNotResumed: nothing,
   });
 
   // No port is opened: the API gets the requests in memory. Any address does.
@@ -44,6 +51,27 @@ export async function checkHub<
     if (fault !== undefined) throw fault;
     return status;
   };
+  /** What the stream says to the command line, over a WebSocket that is none. */
+  const listen = () => {
+    const said: string[] = [];
+    const headers = new Headers({ host: address.host });
+    const facts = factsOf(headers, address.origin + STREAM.path);
+    const connection = streams.accept(address, facts);
+    const raw = {
+      readyState: 1,
+      bufferedAmount: 0,
+      send: (text: string) => said.push(JSON.parse(text).type),
+      close: (code: number) => said.push(`closed with ${code}`),
+    };
+    const credential = devices.cliCredential;
+    connection.onOpen(undefined, { raw });
+    connection.onMessage({
+      data: JSON.stringify({ type: 'hello', credential, cursor: null }),
+    });
+    connection.onClose();
+    if (fault !== undefined) throw fault;
+    return said.join(', ');
+  };
   const authorization = `Bearer ${devices.cliCredential}`;
   const { path } = routes.health;
   const expected = [
@@ -51,11 +79,13 @@ export async function checkHub<
     ['A page of another site', 403, await ask(path, { origin: 'http://x' })],
     ['A request without a credential', 401, await ask('/api/-')],
     ['One with a credential', 404, await ask('/api/-', { authorization })],
+    ['The stream without a WebSocket', 400, await ask(STREAM.path)],
+    ['The stream', 'start, snapshot', listen()],
   ] as const;
-  for (const [what, right, status] of expected) {
-    if (status === right) continue;
+  for (const [what, right, answer] of expected) {
+    if (answer === right) continue;
     throw new MControlError(
-      `${what} is answered with ${status} by this hub, and not with ${right}. Build it again.`,
+      `${what} is answered with ${answer} by this hub, and not with ${right}. Build it again.`,
       'HUB_CHECK'
     );
   }

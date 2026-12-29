@@ -3,16 +3,25 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { hubLogFile } from '@m-control/core';
 import { ROUTES } from '@m-control/contracts';
-import { createApi } from '../src/adapters/api';
 import { openDevicesFile } from '../src/adapters/devices-file';
 import { describeFault, openLog } from '../src/adapters/log';
 import { secrets } from '../src/adapters/secrets';
 import { type RunningServer, startServer } from '../src/adapters/server';
+import { Board } from '../src/app/board';
 import { type DeviceList, Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
+import { compose } from '../src/compose';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
 /** The API over a real port, as a client sends to it that does not keep to any rule. */
@@ -46,23 +55,20 @@ beforeEach(async () => {
     },
   });
   ({ credential } = await devices.signIn(devices.newCode()));
-  const api = createApi(
-    { ...ROUTES, ...TEST_ROUTES },
-    {
+  const { api, streams } = compose({
+    board: new Board(),
+    devices,
+    routes: { ...ROUTES, ...TEST_ROUTES },
+    handlers: {
       health,
       signIn: ({ code }) => devices.signIn(code),
       ...TEST_HANDLERS,
     },
-    {
-      find: (text) => devices.find(text),
-      onFault: (route, fault) =>
-        log.write('error', 'request-failed', {
-          route,
-          ...describeFault(fault),
-        }),
-    }
-  );
-  server = await startServer(api, 0);
+    onFault: (route, fault) =>
+      log.write('error', 'request-failed', { route, ...describeFault(fault) }),
+    onNotResumed: () => undefined,
+  });
+  server = await startServer(api, 0, streams);
   own = `127.0.0.1:${server.port}`;
 });
 
@@ -488,7 +494,7 @@ describe('the gate, over a real socket', () => {
     expect(answer).not.toMatch(/access-control|allow:/i);
   });
 
-  // Nobody speaks another protocol here yet. B-115 calls decide() when it does.
+  // The stream is the one path that makes a WebSocket of it: stream.int.test.ts.
   it.each<[string, string, string[], number]>([
     ['a page elsewhere', HEALTH, ['Origin: https://evil.test'], 403],
     ['nobody', SCOPED, [], 401],
@@ -507,34 +513,48 @@ describe('the gate, over a real socket', () => {
     }
   );
 
-  // As a browser and `ws` send it: nobody asks for the connection to be closed.
+  // As a browser and `ws` send it: nobody asks for the connection to be closed, and this client
+  // never closes its side. Before there was a stream, such a connection stayed open until the
+  // stop. Since B-115 the hub closes it with its answer.
   it('answers an upgrade that it refuses, and can stop while the client stays', async () => {
     const upgrade = (target: string, host: string) =>
-      new Promise<{ status: string; socket: net.Socket }>((resolve, reject) => {
-        const socket = net.connect(server.port, '127.0.0.1', () =>
-          socket.write(
-            [
-              `GET ${target} HTTP/1.1`,
-              `Host: ${host}`,
-              'Upgrade: websocket',
-              'Connection: Upgrade',
-              'Sec-WebSocket-Version: 13',
-              'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
-              '',
-              '',
-            ].join('\r\n')
-          )
-        );
-        socket.setTimeout(5000, () => {
-          socket.destroy();
-          reject(new Error(`no answer to an upgrade of ${target}`));
-        });
-        socket.on('error', reject);
-        socket.once('data', (data) => {
-          socket.setTimeout(0);
-          resolve({ status: String(data).slice(9, 12), socket });
-        });
-      });
+      new Promise<{ status: string; closed: Promise<unknown> }>(
+        (resolve, reject) => {
+          const socket = net.connect({
+            port: server.port,
+            host: '127.0.0.1',
+            allowHalfOpen: true,
+          });
+          onTestFinished(() => void socket.destroy());
+          const closed = new Promise((resolveClosed) => {
+            socket.once('end', resolveClosed);
+            socket.once('close', resolveClosed);
+          });
+          socket.once('connect', () =>
+            socket.write(
+              [
+                `GET ${target} HTTP/1.1`,
+                `Host: ${host}`,
+                'Upgrade: websocket',
+                'Connection: Upgrade',
+                'Sec-WebSocket-Version: 13',
+                'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+                '',
+                '',
+              ].join('\r\n')
+            )
+          );
+          socket.setTimeout(5000, () => {
+            socket.destroy();
+            reject(new Error(`no answer to an upgrade of ${target}`));
+          });
+          socket.on('error', reject);
+          socket.once('data', (data) => {
+            socket.setTimeout(0);
+            resolve({ status: String(data).slice(9, 12), closed });
+          });
+        }
+      );
     const all = await Promise.all([
       // The right Host, and another address in the first line.
       upgrade('http://evil.test/api/health', own),
@@ -550,12 +570,9 @@ describe('the gate, over a real socket', () => {
       '401',
       '200',
     ]);
-    const closed = all.map(
-      ({ socket }) => new Promise((resolve) => socket.once('close', resolve))
-    );
+    await Promise.all(all.map(({ closed }) => closed));
     const started = Date.now();
     await server.stop(3000);
-    await Promise.all(closed);
     expect(Date.now() - started).toBeLessThan(1000);
   });
 

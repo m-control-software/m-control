@@ -143,8 +143,11 @@ describe('the declared scopes', () => {
 
 describe('the stream', () => {
   it('has a list in the snapshot for every topic', () => {
-    const { type: _type, cursor: _cursor, ...lists } = StreamSnapshot.shape;
-    expect(Object.keys(lists)).toEqual(Object.keys(TOPICS));
+    expect(Object.keys(StreamSnapshot.shape)).toEqual([
+      'type',
+      'cursor',
+      ...Object.keys(TOPICS),
+    ]);
   });
 
   it('gives each kind of message as it is, without what nobody knows', () => {

@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ROUTES } from '@m-control/contracts';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
+import { EventStream } from '../src/app/stream';
 import { checkHub } from '../src/check';
 
 /** What the installer tries before it switches to a version (`--check`). */
@@ -10,6 +11,10 @@ import { checkHub } from '../src/check';
 const handlers = (devices: Devices) => ({
   health,
   signIn: ({ code }: { code: string }) => devices.signIn(code),
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('checkHub', () => {
@@ -55,5 +60,15 @@ describe('checkHub', () => {
       signIn: { ...ROUTES.signIn, scope: undefined as never },
     };
     await expect(checkHub(routes, handlers)).rejects.toThrow('signIn');
+  });
+
+  it('is not content with a stream that says nothing, or that fails', async () => {
+    const open = vi.spyOn(EventStream.prototype, 'open');
+    open.mockReturnValue(() => undefined);
+    await expect(checkHub(ROUTES, handlers)).rejects.toThrow('The stream');
+    open.mockImplementation(() => {
+      throw new Error('it has no water');
+    });
+    await expect(checkHub(ROUTES, handlers)).rejects.toThrow('no water');
   });
 });

@@ -75,7 +75,7 @@ export function useHubBuild(): void {
       fs.writeFileSync(path.join(dir, 'package.json'), '{"main":"index.js"}');
     }
     fs.mkdirSync(path.join(modules, '@hono'));
-    for (const name of ['hono', 'zod', '@hono/node-server']) {
+    for (const name of ['hono', 'zod', 'ws', '@hono/node-server']) {
       fs.symlinkSync(
         fs.realpathSync(path.join(REPO_ROOT, 'apps/hub/node_modules', name)),
         path.join(modules, name),
