@@ -1,8 +1,10 @@
+import { upgradeWebSocket } from '@hono/node-server';
 import {
   type Device,
   ERROR_STATUS,
   ErrorCode,
   Route,
+  STREAM,
   Scope,
 } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
@@ -11,6 +13,7 @@ import { matchedRoutes } from 'hono/route';
 import type { z } from 'zod';
 import { Refused } from '../app/refused';
 import { type Address, decide, factsOf } from '../domain/gate';
+import type { StreamSockets } from './stream-ws';
 
 /** What does the work of a route. It gets the body after it was checked. */
 type Handler<R extends Route> = (
@@ -26,6 +29,8 @@ export interface ApiOptions {
   find(credential: string): Device | undefined;
   /** Called for a fault while a request is answered, with the name of the route. */
   onFault(route: string, fault: unknown): void;
+  /** Without it, the event stream is a path that nobody has. */
+  streams?: StreamSockets;
 }
 
 const MAX_BODY_KB = 64;
@@ -52,6 +57,12 @@ const refuse = (code: ErrorCode, message: string) =>
     // How to sign in. A browser opens no window for this scheme.
     code === 'NOT_SIGNED_IN' ? { 'www-authenticate': 'Bearer' } : {}
   );
+
+/** The address and the origin are checked for it, and who it is with its first message. */
+const STREAM_ROUTE = { scope: 'public' } as const;
+
+const isForWebSocket = (headers: Headers) =>
+  headers.get('upgrade')?.toLowerCase() === 'websocket';
 
 const invalid = (message: string) => refuse('INVALID_REQUEST', message);
 
@@ -188,7 +199,7 @@ function checkRoutes(routes: Record<string, Route>): void {
 export function createApi<Routes extends Record<string, Route>>(
   routes: Routes,
   handlers: Handlers<Routes>,
-  { find, onFault }: ApiOptions
+  { find, onFault, streams }: ApiOptions
 ): Hono<{ Bindings: Address }> {
   checkRoutes(routes);
   const api = new Hono<{ Bindings: Address }>();
@@ -209,7 +220,7 @@ export function createApi<Routes extends Record<string, Route>>(
    * and two routes can fit the same request. Another answer to "which route" than the one of
    * Hono would be a way around the gate.
    */
-  const routeOf = new Map<unknown, Route>();
+  const routeOf = new Map<unknown, Pick<Route, 'scope'>>();
   api.use(async (context, next) => {
     // Hono runs what fits in this order, and none of ours passes on to the next.
     const route = matchedRoutes(context)
@@ -218,8 +229,30 @@ export function createApi<Routes extends Record<string, Route>>(
     const { headers, url } = context.req.raw;
     const verdict = decide(context.env, factsOf(headers, url), route, find);
     if (!verdict.passed) return refuse(verdict.code, verdict.message);
+    // The adapter makes a GET of every upgrade and throws the answer away, so the function of
+    // a route would run for nothing.
+    if (isForWebSocket(headers) && route !== STREAM_ROUTE)
+      return invalid(`Only ${STREAM.path} is a WebSocket.`);
     await next();
   });
+
+  if (streams) {
+    const openStream = async (context: Context<{ Bindings: Address }>) => {
+      const { headers, url } = context.req.raw;
+      if (isForWebSocket(headers)) {
+        // Not ok: Node has not made an upgrade of it, because a header was missing.
+        const answer = await upgradeWebSocket(
+          context,
+          streams.accept(context.env, factsOf(headers, url)),
+          { onError: (fault) => onFault('stream', fault) }
+        );
+        if (answer.ok) return answer;
+      }
+      return invalid('This is a WebSocket. Open it as one.');
+    };
+    routeOf.set(openStream, STREAM_ROUTE);
+    api.get(STREAM.path, openStream);
+  }
 
   for (const [name, route] of Object.entries<Route>(routes)) {
     const handler = handlers[name] as (body: unknown) => unknown;

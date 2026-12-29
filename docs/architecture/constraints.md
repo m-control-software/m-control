@@ -77,10 +77,13 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
   field, no path and no header. Its messages are written by hand, and of an error the log has the
   kind and the place, because messages quote data (`JSON.parse` does).
 - **The hub keeps no credential that it issues.** A digest of it is in `devices.json`, the one of `mctl` is
-  only in memory, and a one-time code too. A credential travels in `Authorization` and nowhere else:
-  never in a cookie, an address, a file, a log or an argument of a process.
+  only in memory, and a one-time code too. A credential travels in `Authorization`, or in
+  the first message of the event stream, and nowhere else: never in a cookie, an address, a file, a log or an argument of a process.
 - **No request to the hub gets past the gate** (`apps/hub/src/domain/gate.ts`), whatever its kind, and no
   answer has a header that lets another origin in.
+- **What a device sees of a session is decided in one place,** `viewOf()` in `apps/hub/src/domain/view.ts`. A
+  `local-only` session, and one whose sensitivity nobody set, never leaves this machine, and nothing tells another
+  device that it was left out (D-15).
 - **The hub never copies or syncs credentials.** This covers the
   credentials in the config and those that the hub reads from an agent's
   files, not the ones that the hub itself issues to its clients. The hub may

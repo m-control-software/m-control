@@ -1,13 +1,15 @@
 import type { Route } from '@m-control/contracts';
 import { HubStatus, Installation } from '@m-control/core';
 import * as fs from 'fs';
-import { Handlers, createApi } from './adapters/api';
+import type { Handlers } from './adapters/api';
 import { Channel, becomeTheHub } from './adapters/channel';
 import { openDevicesFile } from './adapters/devices-file';
 import { describeFault, openLog } from './adapters/log';
 import { secrets } from './adapters/secrets';
 import { RunningServer, startServer } from './adapters/server';
+import { Board } from './app/board';
 import { Devices } from './app/devices';
+import { compose } from './compose';
 
 /** How long a stop lets requests run, and how long it may take in all. */
 const REQUESTS_MS = 3000;
@@ -21,7 +23,7 @@ export interface HubOptions<Routes extends Record<string, Route>> {
   stateDir: string;
   port: number;
   routes: Routes;
-  handlersOf(devices: Devices): Handlers<Routes>;
+  handlersOf(devices: Devices, board: Board): Handlers<Routes>;
 }
 
 /**
@@ -42,6 +44,8 @@ export async function runHub<Routes extends Record<string, Route>>({
   let server: RunningServer | undefined;
   let channel: Channel | null = null;
   let devices: Devices | undefined;
+  /** Empty at every start. Whoever finds sessions puts them there. */
+  const board = new Board();
   /** What was wrong with the list of devices: see OpenDevicesFile. */
   let lostDevices: string | null = null;
   let devicesFault: string | null = null;
@@ -79,7 +83,10 @@ export async function runHub<Routes extends Record<string, Route>>({
       save,
       secrets,
       now: Date.now,
-      onSignIn: ({ id }) => log.write('info', 'signed-in', { device: id }),
+      onSignIn: (device) => {
+        log.write('info', 'signed-in', { device: device.id });
+        board.putDevice(device);
+      },
       onNotSaved: (err) =>
         log.write('error', 'devices-not-saved', describeFault(err)),
     });
@@ -127,15 +134,21 @@ export async function runHub<Routes extends Record<string, Route>>({
   }
   try {
     const known = (devices = await openDevices());
-    const api = createApi(routes, handlersOf(known), {
-      find: (credential) => known.find(credential),
+    const { api, streams } = compose({
+      board,
+      devices: known,
+      routes,
+      handlers: handlersOf(known, board),
       onFault: (route, fault) =>
         log.write('error', 'request-failed', {
           route,
           ...describeFault(fault),
         }),
+      // Only the hub can read a cursor, so whoever looks for a fault needs the number.
+      onNotResumed: (device, after) =>
+        log.write('info', 'stream-not-resumed', { device, after }),
     });
-    server = await startServer(api, port);
+    server = await startServer(api, port, streams);
   } catch (err) {
     // It did not run, so the next `status` must not call this a crash.
     log.write('error', 'not-started', describeFault(err));

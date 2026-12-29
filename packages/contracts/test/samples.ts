@@ -49,12 +49,31 @@ const start = {
   hubId: HUB,
   resumed: false,
 };
-const snapshot = { type: 'snapshot', cursor: CURSOR, sessions: [session] };
+const device = {
+  hubId: HUB,
+  id: ID,
+  place: 'this-machine',
+  scopes: ['status', 'content'],
+};
+const knownDevice = { ...device, client: 'browser', createdAt: TIME };
+const hello = { type: 'hello', credential: 'x', cursor: CURSOR };
+const snapshot = {
+  type: 'snapshot',
+  cursor: CURSOR,
+  sessions: [session],
+  devices: [knownDevice],
+};
 const changed = {
   type: 'changed',
   topic: 'sessions',
   cursor: CURSOR,
   entity: session,
+};
+const deviceChanged = {
+  type: 'changed',
+  topic: 'devices',
+  cursor: CURSOR,
+  entity: knownDevice,
 };
 const gone = {
   type: 'gone',
@@ -62,12 +81,6 @@ const gone = {
   cursor: CURSOR,
   hubId: HUB,
   id: ID,
-};
-const device = {
-  hubId: HUB,
-  id: ID,
-  place: 'this-machine',
-  scopes: ['status', 'content'],
 };
 const signedIn = { credential: 'x', device };
 const health = { status: 'ok', contractVersion: 1 };
@@ -134,6 +147,23 @@ export const SAMPLES: Record<string, Samples> = {
       'with null as its place': { ...device, place: null },
       'with the scope public': { ...device, scopes: ['public'] },
       'with one scope as a text': { ...device, scopes: 'status' },
+    },
+  },
+  KnownDevice: {
+    valid: {
+      'a browser': knownDevice,
+      'the command line': { ...knownDevice, client: 'cli' },
+      'something else': { ...knownDevice, client: 'other' },
+      'added at an unknown time': { ...knownDevice, createdAt: null },
+      'with a field more': { ...knownDevice, digest: 'x' },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(knownDevice),
+      'with an unknown client': { ...knownDevice, client: 'fridge' },
+      'with null as its client': { ...knownDevice, client: null },
+      'with a day as its time': { ...knownDevice, createdAt: '2026-12-28' },
+      'at an unknown place': { ...knownDevice, place: 'orbit' },
     },
   },
   SessionStatus: closedList(
@@ -206,6 +236,21 @@ export const SAMPLES: Record<string, Samples> = {
     valid: { 'any text': CURSOR },
     invalid: { empty: '', 'a number': 41, null: null },
   },
+  StreamHello: {
+    valid: {
+      'with a cursor': hello,
+      'without one': { ...hello, cursor: null },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(hello),
+      'with an empty credential': { ...hello, credential: '' },
+      'with an empty cursor': { ...hello, cursor: '' },
+      'with a number as its cursor': { ...hello, cursor: 41 },
+      'with a field that it does not know': { ...hello, resume: true },
+      'of another type': { ...hello, type: 'start' },
+    },
+  },
   StreamStart: {
     valid: {
       new: start,
@@ -222,14 +267,15 @@ export const SAMPLES: Record<string, Samples> = {
   },
   StreamSnapshot: {
     valid: {
-      'with a session': snapshot,
-      'with none': { ...snapshot, sessions: [] },
+      'with a session and a device': snapshot,
+      'with none': { ...snapshot, sessions: [], devices: [] },
       'with a field more': { ...snapshot, more: 1 },
     },
     invalid: {
       ...NOT_AN_OBJECT,
       ...eachMissing(snapshot),
       'with half a session': { ...snapshot, sessions: [{ id: ID }] },
+      'with half a device': { ...snapshot, devices: [device] },
     },
   },
   SessionChanged: {
@@ -248,14 +294,33 @@ export const SAMPLES: Record<string, Samples> = {
       'on an unknown topic': { ...changed, topic: 'x' },
     },
   },
+  DeviceChanged: {
+    valid: {
+      'with the whole device': deviceChanged,
+      'with a field more': { ...deviceChanged, more: 1 },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(deviceChanged),
+      'with a session': { ...deviceChanged, entity: session },
+      'on another topic': { ...deviceChanged, topic: 'sessions' },
+    },
+  },
   SessionGone: {
     valid: { complete: gone, 'with a field more': { ...gone, more: 1 } },
     invalid: { ...NOT_AN_OBJECT, ...eachMissing(gone) },
   },
   StreamMessage: {
-    valid: { start, snapshot, changed, gone },
+    valid: { start, snapshot, changed, deviceChanged, gone },
     invalid: {
       ...NOT_AN_OBJECT,
+      'of a client': hello,
+      'changed on an unknown topic': { ...changed, topic: 'x' },
+      'changed without a topic': without(changed, 'topic'),
+      'on one topic with the entity of another': {
+        ...changed,
+        topic: 'devices',
+      },
       'of an unknown type': { ...gone, type: 'x' },
       'without a type': without(gone, 'type'),
       'of one type with the fields of another': { ...start, type: 'gone' },

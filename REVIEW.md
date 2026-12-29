@@ -22,6 +22,8 @@ review on it. Flag these instead:
   each of them opens the hub to somebody. The reasons are in ADR-0015, note of B-114.
 - A connection to the hub that does not go through `decide()`, such as a WebSocket, or facts for it
   that do not have every `Host` line.
+- Something about a session or a device that reaches a client without `viewOf()`, also only a count of
+  what was left out.
 - A change of `devices.json` that an older hub cannot read, or that loses what a newer one wrote.
 - A cast such as `(globalThis as any)` in `packages/contracts` or `packages/tokens`: it
   gets past everything that keeps Node out of the browser.

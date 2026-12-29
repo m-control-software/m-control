@@ -1,3 +1,4 @@
+import { KnownDevice } from '@m-control/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { secrets } from '../src/adapters/secrets';
 import {
@@ -17,11 +18,13 @@ let now: number;
 let saved: DeviceList[];
 let save: (list: DeviceList) => Promise<void>;
 let signedIn: string[];
+let told: KnownDevice[];
 
 beforeEach(() => {
   now = Date.parse('2026-12-29T10:00:00Z');
   saved = [];
   signedIn = [];
+  told = [];
   save = async (list) => void saved.push(structuredClone(list));
 });
 
@@ -31,7 +34,10 @@ const open = (list?: DeviceList) =>
     save: (next) => save(next),
     secrets,
     now: () => now,
-    onSignIn: ({ id }) => signedIn.push(id),
+    onSignIn: (device) => {
+      signedIn.push(device.id);
+      told.push(device);
+    },
     onNotSaved: () => signedIn.push('NOT SAVED'),
   });
 /** What the next hub reads. */
@@ -246,6 +252,67 @@ describe('what a newer hub has written', () => {
     expect(after.devices.slice(0, 2)).toEqual(list.devices);
     // The command line and the browser.
     expect(after.devices).toHaveLength(4);
+  });
+});
+
+describe('the list of the devices', () => {
+  it('has the command line from the start, and each browser that signs in', async () => {
+    const devices = await open();
+    const cli = devices.find(devices.cliCredential);
+    expect(devices.known()).toEqual([
+      { ...cli, client: 'cli', createdAt: '2026-12-29T10:00:00.000Z' },
+    ]);
+    now += 1000;
+    const { credential, device } = await devices.signIn(devices.newCode());
+    const added = {
+      ...device,
+      client: 'browser',
+      createdAt: '2026-12-29T10:00:01.000Z',
+    };
+    // Whoever is told of a sign-in gets the same.
+    expect(told).toEqual([added]);
+    expect(devices.known()[1]).toEqual(added);
+    expect((await reopen()).known()).toEqual(devices.known());
+
+    expect(devices.hubId).toBe(cli?.hubId);
+    const text = JSON.stringify([devices.known(), told]);
+    for (const secret of [credential, devices.cliCredential]) {
+      expect(text).not.toContain(secret);
+      expect(text).not.toContain(secrets.digest(secret));
+    }
+  });
+
+  it('says of the words of a newer hub what it can', async () => {
+    const devices = await open(
+      listOf(
+        // What the file says about the scopes of the command line does not count.
+        stored({ id: HUB, client: 'cli', digest: null, scopes: ALL }),
+        stored({ client: 'fridge', scopes: ['status', 'teleport'] }),
+        stored({ place: 'elsewhere', createdAt: 'yesterday', label: 'Desk' }),
+        // Nobody can sign in from there, so it is no device for this hub.
+        stored({ place: 'orbit' })
+      )
+    );
+    const known = { hubId: HUB, id: ID, createdAt: '2026-12-29T09:00:00.000Z' };
+    expect(devices.known()).toEqual([
+      {
+        ...known,
+        id: HUB,
+        client: 'cli',
+        place: 'this-machine',
+        scopes: ['status', 'content'],
+      },
+      { ...known, client: 'other', place: 'this-machine', scopes: ['status'] },
+      {
+        ...known,
+        client: 'browser',
+        place: 'elsewhere',
+        scopes: ['status'],
+        createdAt: null,
+      },
+    ]);
+    for (const each of devices.known())
+      expect(KnownDevice.safeParse(each).success).toBe(true);
   });
 });
 

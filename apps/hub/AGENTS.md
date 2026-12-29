@@ -9,14 +9,15 @@ it are in `apps/mctl/src/commands/hub.ts`.
 
 | In `apps/hub/src/` | What it has | May import |
 |--------|-------------|------------|
-| `domain/` | Logic without files, network or agents: `gate.ts`, who gets in | `contracts` |
-| `app/` | Use cases, such as the health and the devices. What needs a Node built-in is handed in | the domain, `core`, `contracts`, `agents` |
+| `domain/` | Logic without files, network or agents: `gate.ts`, who gets in; `view.ts`, who sees what; `changes.ts`, what one change means for one device | `contracts` |
+| `app/` | Use cases, such as the health, the devices, the board and the stream. What needs a Node built-in is handed in | the domain, `core`, `contracts`, `agents` |
 | `adapters/` | HTTP, the local channel, the log: everything with a Node built-in or an npm package | everything but `mctl` |
 
 `pnpm boundaries` matches exactly these folders. In a `domain/` below another one it reports nothing.
 
 ## Rules
 
+- `apps/hub/src/compose.ts` puts together what serves clients, for the hub and for `--check`. The two cannot differ then.
 - **Hono is used in `apps/hub/src/adapters/api.ts` and nowhere else,** apart from its adapter
   for Node in `server.ts`. A route is a row in
   `ROUTES` of the contracts and a handler. What all routes have in common, such as the check
@@ -28,13 +29,22 @@ it are in `apps/mctl/src/commands/hub.ts`.
   unknown routes too: the address, the origin, the credential, the scope, in this order. In `api.ts` it is one
   middleware before all routes. It checks the route whose function Hono is about to run; do not look the path up
   again. A function of a route never calls `next()`.
-- **A connection that is no request of Hono, such as a WebSocket (B-115), has to call `decide()` itself.** Until then
-  Node treats an upgrade as a plain request, so it goes through the gate. Make the facts with `factsOf()` from a
-  `Headers` with every line of `rawHeaders`: `headers.host` of Node has only the first `Host`. The address is
-  `new URL(request.url, address.origin).href`, so that a whole foreign one in the first line is refused. With the
-  scope `public` it checks the address and the origin alone; when the credential comes in a message, call it again
-  with the same facts and `authorization`. `gate.test.ts` shows both. A listener for `upgrade` has to answer and
-  end every socket that it refuses: from then on Node does not do it.
+- **The event stream goes through the gate twice.** The request for it is one of Hono, because the adapter makes one of
+  every upgrade: as `public`, for the address and the origin. Then `decide()` again, with the credential of the first
+  message. A connection of another kind has to call it by itself, with `factsOf()` from a `Headers` with every line of
+  `rawHeaders`: `headers.host` of Node has only the first `Host`. `gate.test.ts` shows how.
+- An upgrade of any other route is refused right after the gate: the adapter would make a `GET` of it, and throw the
+  answer away.
+- **Nobody else may listen for `upgrade`.** The adapter answers and ends what it refuses only while it is alone. It makes
+  a WebSocket only when `fetch` gets its own environment object back: add to that one, never copy it.
+- **What goes to a client of the stream comes from `viewOf()`,** also a snapshot, and then through the schema of the
+  contract. A device gets no message, no count and no number for what it may not see. A cursor is sealed for that
+  reason, and good for one device in one run.
+- **On resume, nothing is told that may not be seen any more.** `wasPulledBack()` compares what was missed with the board,
+  and the client gets a snapshot then. A new topic needs an answer to that too.
+- **A session gets onto the board with `putSession()` and off it with `removeSession()`,** and in no other way. The first
+  makes one without a sensitivity `local-only`. A put that changes nothing sends nothing, so call it as often as you
+  like; but a new `readAt` is a change, for everybody who sees the session.
 - **A route without a scope of the contract keeps the hub from starting,** also in the trial of the installer.
 - **A credential is never in a cookie, an address, a file, a log or an error.** The hub keeps a digest. A credential
   that could not be saved is not handed out.
@@ -54,7 +64,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **Everything that a stop does fits into five seconds.** A new part, such as a store, closes
   after the server and before the log says `stopped`. The process ends last, with
   `process.exit`: that frees the names it holds.
-- A connection that outlives its request, such as a WebSocket, has to end in `stop` too.
+- **A stop ends the streams first,** with 1001, and cuts after half a second whoever does not answer. To the server a
+  stream is an idle connection, so without that it would end without a code.
 - The commands `status` and `stop` of the channel and their fields stay as they are: an older `mctl` has to
   stop a newer hub. New fields may come. `credential` and `code` hand out what a client begins with, because only
   this account can use the channel.
@@ -68,7 +79,10 @@ it are in `apps/mctl/src/commands/hub.ts`.
 
 - `pnpm build` makes one file, `apps/hub/dist/bundle/index.js`. Run it yourself to have the
   hub in the foreground: Ctrl+C stops it.
-- `test/hub-commands.int.test.ts` and `test/hub-lock.int.test.ts` run real processes, made from the
-  sources, with `apps/hub/test/trial-hub.ts` in place of `index.ts`. `pnpm smoke` runs the bundles.
+- The rules of the stream are tested without a port in `stream.test.ts`, and with random steps in `stream-model.test.ts`:
+  when that one fails, the seed and the step are in the message. The WebSocket is in `stream.int.test.ts`, with the
+  clients of `test-support/stream-client.ts`.
+- `test/hub-commands.int.test.ts`, `test/hub-lock.int.test.ts` and `test/hub-stream.int.test.ts` run real
+  processes, made from the sources, with `apps/hub/test/trial-hub.ts` in place of `index.ts`. `pnpm smoke` runs the bundles.
 - In a test, set `M_CONTROL_HUB_PORT=0` and a home of its own. Never use the fixed ports: a hub can
   be running there.

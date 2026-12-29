@@ -1112,7 +1112,7 @@ Found by the verifier of B-117; the details are in its verdict in #53.
 Done when: each of the first three has a test or a sentence that catches it, and the last ones are right.
 
 ### B-115 · Hub: event stream
-`doing` · M · deps: B-114, B-117 · branch: b-115-store-and-stream
+`done` · M · deps: B-114, B-117
 Part 4 of 4, without the store: the owner cut the item in two on 2026-12-29, see B-119.
 A WebSocket event stream: a snapshot, then changes, resumed from a cursor. A topic declares its scope, as a route does.
 The `sensitivity` of a session is enforced in the hub. The transport sits behind an interface.
@@ -1138,10 +1138,12 @@ normal for a client.
 - While `devices.json` cannot be opened, the hub has another `hubId` until it is started again.
 Done when: a client that lost the connection resumes from its cursor and misses nothing, or gets a new
 snapshot when the cursor is too old (with tests, on Windows and Linux).
+Merged on 2026-12-29 as 13a404c (#52), with both verdicts there. A client offers no subprotocol, or it cannot connect. What
+an observer has to call is in `apps/hub/AGENTS.md`, and for B-105 and B-109 in the description of #52.
 
 ### B-119 · Hub: store and actions
-`todo` · M · deps: B-115; decides D-09
-Cut from B-115 on 2026-12-29. Needed by B-111 and B-209, not by B-105. The proposal is #54.
+`doing` · M · deps: B-115; decides D-09 · branch: b-119-store-and-actions
+Cut from B-115 on 2026-12-29. Needed by B-111 and B-209, not by B-105. The owner approved the proposal (#54, ac4c50f) on 2026-12-29.
 A `node:sqlite` store behind repositories, with migrations. An action has an idempotency key and an audit record that
 names the device.
 - An action that is sent again, also while the first one runs, gets the first answer. The same key with another body is
@@ -1249,7 +1251,7 @@ in it, show up on the Xeneon within about two seconds.
 Sections on the left and one page on the right, as in `docs/design/`. The lane stays visible,
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
-This item brings the table, the shape and the topic of the shared settings too (#52, decision 2).
+This item brings the table, the shape and the topic of the shared settings too (#54, decision 2).
 Done when: the three sections work by touch, mouse and keyboard on all three screens; a
 shared setting reaches the other screens at once, and a screen's own setting does not.
 
@@ -1788,6 +1790,9 @@ Cover a stolen or shared device, a compromised relay, a malicious web page, a
 leaked credential, and injected text in a session that asks for approval.
 Choose the transport: a private network or an end-to-end encrypted relay,
 always outbound from the hub.
+From B-115, two questions that only a device elsewhere raises. A session was `full`, then `local-only`, and is `full` again
+when the device comes back: it still gets the title from before that (never the one from between). Is that enough? And such
+a connection can be dead without anybody noticing, so the stream needs a sign of life then.
 Done when: the ADR is Accepted, and each threat names its control and the test
 that proves it.
 
