@@ -74,7 +74,7 @@ node apps/mctl/dist/bundle/index.js run hello-world name=You
 # Check config, tools roots, runtimes, and required tool config
 node apps/mctl/dist/bundle/index.js doctor
 
-# Start the hub of this checkout, look at it, stop it. It answers only its health so far
+# Start the hub of this checkout, look at it, stop it. It answers its health, and nothing else without a sign-in
 node apps/mctl/dist/bundle/index.js hub start
 node apps/mctl/dist/bundle/index.js hub status
 node apps/mctl/dist/bundle/index.js hub stop

@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Nothing uses this yet: the first is the dashboard, with `mctl hub open`. The contract has version 2.
 
 - **The hub of a checkout, and `mctl hub start`, `stop` and `status`.** The hub is the process that will
-  run all day (ADR-0015). So far it answers only its health, on `127.0.0.1`, with a port and a state
+  run all day (ADR-0015). Without a sign-in it answers only its health, on `127.0.0.1`, with a port and a state
   folder of its own for a checkout: 29641 and `~/.m-control/state-dev`. `start` returns when it answers.
   `stop` lets running requests end, and ends a hub that hangs, or that nobody can reach, by force after 10 seconds. The log is
   `logs/hub.log` in the state folder. `M_CONTROL_HUB_PORT` changes the port. The specs are `openspec/specs/hub/spec.md`, `cli` and `hub-api`.
