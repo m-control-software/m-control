@@ -13,8 +13,8 @@ import { HUB, deviceOf, idOf, knownOf, sessionOf } from './entities';
 /**
  * A hub and its clients in random order, with what goes wrong in between: lost connections,
  * messages that never arrived, cursors that are damaged, old or of another device, restarts.
- * After every step each client that is connected has exactly what it may have, and got no
- * message that told it nothing.
+ * After every step each client that is connected has exactly what it may have. It got no
+ * message that told it nothing, and none with more than it may see at the moment of sending.
  *
  * What a client may have is written down here once more and in another way, so that a mistake
  * in viewOf() is found too.
@@ -50,7 +50,10 @@ function randomFrom(seed: number) {
 }
 
 /** The rules in the words of the spec. */
-function mayHave(device: Device, session: AgentSession): object | undefined {
+function mayHave(
+  device: Device,
+  session: AgentSession
+): AgentSession | undefined {
   const isElsewhere = device.place === 'elsewhere';
   if (isElsewhere && session.sensitivity === 'local-only') return undefined;
   if (
@@ -73,8 +76,21 @@ class Client {
   snapshots = 0;
   gone = 0;
   needless = 0;
+  tooMuch = 0;
 
-  constructor(readonly device: Device) {}
+  /** `now`: the session as it is true at this moment. */
+  constructor(
+    readonly device: Device,
+    private readonly now: (id: string) => AgentSession | undefined
+  ) {}
+
+  /** The branch is never null here, so it says whether there is content. */
+  private check(sent: AgentSession) {
+    const session = this.now(sent.id);
+    const visible = session && mayHave(this.device, session);
+    if (!visible || (visible.branch === null && sent.branch !== null))
+      this.tooMuch += 1;
+  }
 
   /** `limit`: the connection is lost after so many messages. */
   connect(stream: EventStream, cursor: string | null, limit: number) {
@@ -104,6 +120,10 @@ class Client {
       return;
     }
     this.cursor = message.cursor;
+    if (message.type === 'snapshot')
+      message.sessions.forEach((one) => this.check(one));
+    if (message.type === 'changed' && message.topic === 'sessions')
+      this.check(message.entity);
     if (message.type === 'snapshot') {
       this.snapshots += 1;
       const { sessions, devices } = message;
@@ -121,9 +141,11 @@ class Client {
 
 it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
   const { below, oneOf } = randomFrom(seed);
-  const clients = DEVICES.map((device) => new Client(device));
   /** What is true, kept apart from the board. */
   const sessions = new Map<string, AgentSession>();
+  const clients = DEVICES.map(
+    (device) => new Client(device, (id) => sessions.get(id))
+  );
   const devices = new Map<string, KnownDevice>();
   /** Cursors that a client may not go on from, each with whose it was and in which run. */
   const cursors = [
@@ -159,8 +181,9 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
       !known || below(4) === 0 ? oneOf(SENSITIVITIES) : next.sensitivity;
     if (below(2) === 0) next.status = oneOf(STATUSES);
     if (below(2) === 0) next.title = oneOf(['one', 'two', null]);
-    hub.board.putSession({ ...next, sensitivity });
+    // First, so that it is true when the messages come.
     sessions.set(id, { ...next, sensitivity: sensitivity ?? 'local-only' });
+    hub.board.putSession({ ...next, sensitivity });
   };
 
   for (let step = 0; step < STEPS; step += 1) {
@@ -206,8 +229,8 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
         expect(has, `step ${step}, device ${device.id}`).toEqual(right);
     }
   }
-  for (const { needless, resumed, snapshots, gone } of clients) {
-    expect(needless).toBe(0);
+  for (const { needless, tooMuch, resumed, snapshots, gone } of clients) {
+    expect({ needless, tooMuch }).toEqual({ needless: 0, tooMuch: 0 });
     // Or this would show nothing.
     expect(Math.min(resumed, snapshots, gone)).toBeGreaterThan(20);
   }

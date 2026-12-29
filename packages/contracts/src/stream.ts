@@ -18,6 +18,8 @@ export const TOPICS = {
  * Where the stream is, a WebSocket, and the codes with which the hub closes it. They say what
  * the client does next; above 4000 it is the HTTP status of the same error. After any other
  * code, or none, the connection was lost: connect again, with the last cursor.
+ *
+ * A client offers no subprotocol. The hub takes up none, and a browser breaks the connection then.
  */
 export const STREAM = {
   path: '/api/stream',
@@ -56,7 +58,9 @@ export const StreamHello = z
       'The last one that you got. null: you have none.'
     ),
   })
-  .describe('The first message of a client, and the only one.');
+  .describe(
+    'The first message of a client, and the only one. Open the WebSocket without a subprotocol: the hub takes up none.'
+  );
 export type StreamHello = z.infer<typeof StreamHello>;
 
 /**

@@ -4,9 +4,9 @@
 
 ### Requirement: The stream is a WebSocket that names no credential in its address
 The event stream SHALL be a WebSocket at `/api/stream`. The request that opens it SHALL pass the same checks of the
-address and of the origin as every other request, and one that fails them SHALL get a status without a body, and no
-connection. A request for that path that is for no WebSocket SHALL get `INVALID_REQUEST`. The hub SHALL NOT read a
-credential from the address, a cookie or a header of that request.
+address and of the origin as every other request, and one that fails them SHALL get a status and no connection. A
+request for that path that is for no WebSocket SHALL get `INVALID_REQUEST`. The hub SHALL NOT read a credential from the
+address, a cookie or a header of that request.
 
 #### Scenario: A page of another origin
 - **WHEN** a page of another origin, or of another port of this machine, opens a WebSocket to the hub
@@ -27,6 +27,20 @@ credential from the address, a cookie or a header of that request.
 #### Scenario: Refused, and the client stays
 - **WHEN** the hub refuses a request for a WebSocket, and the client does not hang up
 - **THEN** the client has its answer, and the hub has closed the connection
+
+### Requirement: Only the stream is a WebSocket
+A client SHALL offer no subprotocol: the hub takes up none, and browsers break the connection then. A request for a
+WebSocket at any other path SHALL go through the same checks as a plain one, and one that passes them SHALL get 400, and
+nothing SHALL be done. Whoever is refused a WebSocket SHALL go by the status: there may be no body, or one that is no
+error of the contract.
+
+#### Scenario: A WebSocket at another path
+- **WHEN** a device asks for a WebSocket at the path of a route that it may use
+- **THEN** the answer is 400, and the route has done nothing
+
+#### Scenario: A subprotocol
+- **WHEN** a browser offers a subprotocol when it opens the stream
+- **THEN** the hub takes up none, and the browser breaks the connection
 
 ### Requirement: A client says who it is in its first message
 The first message of a client SHALL be `hello` with its `credential` and its `cursor`, which is `null` when it has
@@ -90,11 +104,21 @@ both cases nothing that happens afterwards SHALL be missing or come twice.
 - **WHEN** a session changes at the moment in which a client gets its snapshot
 - **THEN** the change is in the snapshot or in a message after it, and the client ends with the state of the hub
 
+### Requirement: What was pulled back is not told again
+The hub SHALL NOT go on from a cursor when a message after it would show the device more of a session than the device
+may see at that moment, because the session was pulled back since or is not shown any more. It SHALL send a snapshot
+then.
+
+#### Scenario: Pulled back while the client was away
+- **WHEN** the title of a `full` session changes and the session then becomes `local-only` or `status-only`, while a
+  device elsewhere with `content` is not connected, and that device connects again with its cursor
+- **THEN** `start` says `resumed` false, and the snapshot does not have that title
+
 ### Requirement: A cursor is good for one device in one run of the hub
 A cursor SHALL be valid only for the run of the hub that made it, and only for the device that got it. For a cursor of
 another run or of another device, one that is older than what the hub still keeps, and one that it cannot read, the hub
-SHALL send a snapshot and SHALL NOT refuse the client. A client SHALL NOT be able to read a number or a count from a
-cursor.
+SHALL send a snapshot. It SHALL NOT refuse a client for a cursor with which its `hello` is valid. A client SHALL NOT be
+able to read a number or a count from a cursor.
 
 #### Scenario: After a restart of the hub
 - **WHEN** the hub is stopped and started, and a client connects with a cursor from before
@@ -107,6 +131,10 @@ cursor.
 #### Scenario: Too old
 - **WHEN** more has changed since the cursor of a client than the hub keeps
 - **THEN** `start` says `resumed` false, and a snapshot follows
+
+#### Scenario: A text that cannot be a cursor
+- **WHEN** the cursor in a `hello` is an empty text, or so long that the message is larger than 4 kB
+- **THEN** the stream is closed as for any such `hello`, with 4400 or with 1009
 
 #### Scenario: A cursor that somebody made up
 - **WHEN** a client sends a text as its cursor that no hub made
@@ -155,13 +183,13 @@ the changes that it did not get. A place in the stream without a message SHALL b
 #### Scenario: It became local-only while the client was away
 - **WHEN** a session becomes `local-only` while a device elsewhere is not connected, and that device connects again with
   its cursor
-- **THEN** it gets `gone` for that session, or a snapshot without it
+- **THEN** it gets `gone` for that session, or a snapshot without it, and nothing that the session had in between
 
 ### Requirement: A device that signs in shows up on every screen
 The stream SHALL have a topic `devices` with the scope `admin`. Its entity SHALL say of a device its `hubId`, `id`, kind
-of client, `place`, `scopes` and when it was added (`null` when that is not known), and SHALL NOT hold a credential or anything made from one. When a
-device is added, every stream of a device with `admin` SHALL get `changed` for it. A snapshot SHALL hold every device
-for a device with `admin`, and none for any other.
+of client, `place`, `scopes` and when it was added (`null` when that is not known), and SHALL NOT hold a credential or
+anything made from one. When a device is added, every stream of a device with `admin` SHALL get `changed` for it. A
+snapshot SHALL hold every device for a device with `admin`, and none for any other.
 
 #### Scenario: A browser signs in
 - **WHEN** a dashboard has a stream, and another browser signs in

@@ -58,6 +58,12 @@ const refuse = (code: ErrorCode, message: string) =>
     code === 'NOT_SIGNED_IN' ? { 'www-authenticate': 'Bearer' } : {}
   );
 
+/** The address and the origin are checked for it, and who it is with its first message. */
+const STREAM_ROUTE = { scope: 'public' } as const;
+
+const isForWebSocket = (headers: Headers) =>
+  headers.get('upgrade')?.toLowerCase() === 'websocket';
+
 const invalid = (message: string) => refuse('INVALID_REQUEST', message);
 
 /** What is wrong with a body, without a word of it. zod's own text has some. */
@@ -223,13 +229,17 @@ export function createApi<Routes extends Record<string, Route>>(
     const { headers, url } = context.req.raw;
     const verdict = decide(context.env, factsOf(headers, url), route, find);
     if (!verdict.passed) return refuse(verdict.code, verdict.message);
+    // The adapter makes a GET of every upgrade and throws the answer away, so the function of
+    // a route would run for nothing.
+    if (isForWebSocket(headers) && route !== STREAM_ROUTE)
+      return invalid(`Only ${STREAM.path} is a WebSocket.`);
     await next();
   });
 
   if (streams) {
     const openStream = async (context: Context<{ Bindings: Address }>) => {
       const { headers, url } = context.req.raw;
-      if (headers.get('upgrade')?.toLowerCase() === 'websocket') {
+      if (isForWebSocket(headers)) {
         // Not ok: Node has not made an upgrade of it, because a header was missing.
         const answer = await upgradeWebSocket(
           context,
@@ -240,8 +250,7 @@ export function createApi<Routes extends Record<string, Route>>(
       }
       return invalid('This is a WebSocket. Open it as one.');
     };
-    // The address and the origin are checked now, and who it is with its first message.
-    routeOf.set(openStream, { scope: 'public' });
+    routeOf.set(openStream, STREAM_ROUTE);
     api.get(STREAM.path, openStream);
   }
 

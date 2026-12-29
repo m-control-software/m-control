@@ -33,11 +33,15 @@ it are in `apps/mctl/src/commands/hub.ts`.
   every upgrade: as `public`, for the address and the origin. Then `decide()` again, with the credential of the first
   message. A connection of another kind has to call it by itself, with `factsOf()` from a `Headers` with every line of
   `rawHeaders`: `headers.host` of Node has only the first `Host`. `gate.test.ts` shows how.
+- An upgrade of any other route is refused right after the gate: the adapter would make a `GET` of it, and throw the
+  answer away.
 - **Nobody else may listen for `upgrade`.** The adapter answers and ends what it refuses only while it is alone. It makes
   a WebSocket only when `fetch` gets its own environment object back: add to that one, never copy it.
 - **What goes to a client of the stream comes from `viewOf()`,** also a snapshot, and then through the schema of the
   contract. A device gets no message, no count and no number for what it may not see. A cursor is sealed for that
   reason, and good for one device in one run.
+- **On resume, nothing is told that may not be seen any more.** `wasPulledBack()` compares what was missed with the board,
+  and the client gets a snapshot then. A new topic needs an answer to that too.
 - **A session gets onto the board with `putSession()` and off it with `removeSession()`,** and in no other way. The first
   makes one without a sensitivity `local-only`. A put that changes nothing sends nothing, so call it as often as you
   like; but a new `readAt` is a change, for everybody who sees the session.

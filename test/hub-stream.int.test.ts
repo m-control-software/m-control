@@ -135,6 +135,14 @@ describe('the stream of a hub', { timeout: LIMIT }, () => {
     const two = [connect(port), connect(port)];
     for (const stream of two) await stream.hello(credential);
     for (const stream of two) await stream.until(2);
+    // A browser that signs in shows up on both.
+    await signIn(box.state, port);
+    for (const stream of two)
+      expect((await stream.until(3))[2]).toMatchObject({
+        type: 'changed',
+        topic: 'devices',
+        entity: { client: 'browser', place: 'this-machine' },
+      });
     const silent = await deaf(port, credential);
 
     const stop = await box.mctl(['hub', 'stop']);

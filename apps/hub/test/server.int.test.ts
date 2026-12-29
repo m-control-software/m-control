@@ -495,21 +495,32 @@ describe('the gate, over a real socket', () => {
   });
 
   // The stream is the one path that makes a WebSocket of it: stream.int.test.ts.
+  // No other route gets as far as its function: 500 would say so. The gate is still first.
   it.each<[string, string, string[], number]>([
     ['a page elsewhere', HEALTH, ['Origin: https://evil.test'], 403],
     ['nobody', SCOPED, [], 401],
-    ['a client of the health', HEALTH, [], 200],
+    ['a client of the health', HEALTH, [], 400],
+    ['a device with the scope', SCOPED, ['ME'], 400],
+    [
+      'the same with POST, of which the adapter makes a GET',
+      SCOPED.replace('GET', 'POST'),
+      ['ME'],
+      400,
+    ],
+    ['a device, for no route', 'GET /api/none HTTP/1.1', ['ME'], 404],
   ])(
-    'treats an upgrade as any other request: %s',
+    'refuses an upgrade of a route: %s',
     async (_what, line, headers, status) => {
       const text = request(line, [
         'Upgrade: websocket',
         'Connection: Upgrade',
         'Sec-WebSocket-Version: 13',
         'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
-        ...headers,
+        ...headers.map((header) => header.replace('ME', signedIn())),
       ]);
       expect(await statusOf(text)).toBe(status);
+      const log = fs.readFileSync(hubLogFile(state), 'utf-8');
+      expect(log).not.toContain('request-failed');
     }
   );
 
@@ -568,7 +579,7 @@ describe('the gate, over a real socket', () => {
       '403',
       '401',
       '401',
-      '200',
+      '400',
     ]);
     await Promise.all(all.map(({ closed }) => closed));
     const started = Date.now();

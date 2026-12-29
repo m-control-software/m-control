@@ -105,7 +105,9 @@ The last row matters: a device without `content` gets no message when only a tit
 place without a message is normal for a client.
 
 **Resume** sends the changes after the cursor, one by one, through the same table. So a session that became `local-only`
-while the client was away arrives as `gone`. **Snapshot** sends everything the device may see, with the cursor of that
+while the client was away arrives as `gone`. **What was pulled back since is not told again:** when one of these messages
+would show the device more of a session than it may see now, it gets a snapshot. That is decided from the ring and the
+board alone. **Snapshot** sends everything the device may see, with the cursor of that
 moment. **The hub sends a snapshot whenever it is not sure:** no cursor, a cursor of another run, one that is older than
 the ring, one that is damaged.
 
@@ -159,6 +161,7 @@ has no default, so a session cannot leave the hub without one.
 |------|--------|---|
 | A message, a count, a number in the cursor | Nothing | Decisions 3 and 4 |
 | The moment of a hidden change | Nothing: no message is sent | |
+| `start` with `resumed: false` when something was pulled back | That something which it could have seen for a while, had it been connected, was pulled back or taken off the board. Not which, and nothing of its content. A session that it never could see is no reason for a snapshot | Accepted, after the verdict: the other way was to send it the content |
 | `start` with `resumed: false` after a short break | That more than 1,000 changes happened meanwhile, of all kinds together | Accepted. It needs a very busy hub, and says nothing about which sessions |
 | How fast the hub answers | In theory, that it is busy | Accepted |
 | `hubId` and `contractVersion` in `start` | Both | Any device that is signed in may know them |
@@ -395,6 +398,9 @@ None.
 | Found | What was built |
 |-------|----------------|
 | A cursor that another device got would have been a good one. A browser that signs in again is a new device, perhaps with other scopes, and it would have gone on from a board that it never had | A cursor is sealed for one device, with its place and scopes, as well as for one run. Any other one brings a snapshot. The item asks for that: "or the device may now see other things" |
+| **On resume, a device got content that had been pulled back since** (the verifier). A `full` session got a new title and then became `local-only`, while a device elsewhere was away. It got the title, and then `gone` | A snapshot, as decision 3 says now. The model checks each message against what the device may see at the moment of sending. Before the fix, it found this 17 to 23 times in 10,000 steps |
+| The adapter makes a bodiless `GET` of every upgrade, so an upgrade of a route would have run its function for nothing (the verifier) | After the gate, an upgrade of anything but the stream gets 400, before any function runs |
+| A client that offers a subprotocol cannot connect, because the hub takes up none | Kept, and in the contract: a client offers none |
 | `devices.json` takes any text as `createdAt`, and the contract only a time | `createdAt` can be `null`, for "not known". A hub never writes that |
 | From its first listener for upgrades on, Node hands over every one, also the offer of HTTP/2 that some programs send with each request. The adapter answers those with 400 | `shouldUpgradeCallback` of Node takes only a WebSocket. The others stay plain requests, as before |
 | The adapter makes a `GET` of every upgrade, and cannot make a request of a target with a user name | Such a target gets 500 and not 403, and another method 405. Neither gets a stream |

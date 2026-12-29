@@ -4,7 +4,7 @@ import {
   StreamMessage,
 } from '@m-control/contracts';
 import { type Numbered, newsFor } from '../domain/changes';
-import { type TopicName, viewOf } from '../domain/view';
+import { type TopicName, viewOf, wasPulledBack } from '../domain/view';
 import type { Board } from './board';
 
 /** What only an adapter can do: a place in the stream as a text that nobody can read. */
@@ -25,7 +25,10 @@ export interface StreamOptions {
   board: Board;
   hubId: string;
   cursors: Cursors;
-  /** `after`: the number in the cursor when it was too old. null: nobody can read it. */
+  /**
+   * `after`: the number in the cursor when it is too old, or when something that came after it
+   * was pulled back since. null: nobody can read it.
+   */
   onNotResumed(deviceId: string, after: number | null): void;
 }
 
@@ -55,7 +58,18 @@ export class EventStream {
       board.all(topic).flatMap((entity) => viewOf(device, topic, entity) ?? []);
 
     const after = cursor === null ? undefined : cursors.open(cursor, device);
-    const missed = after === undefined ? undefined : board.since(after);
+    let missed = after === undefined ? undefined : board.since(after);
+    // What it missed may be more than it may see by now, such as the title of a session that is
+    // local-only since. Then nothing is told again, and the snapshot has what is true now.
+    const isTooMuch = (change: Numbered) =>
+      newsFor(device, change)?.type === 'changed' &&
+      wasPulledBack(
+        device,
+        change.topic,
+        change.after!,
+        board.now(change.topic, change.after!)
+      );
+    if (missed?.some(isTooMuch)) missed = undefined;
     if (cursor !== null && missed === undefined)
       onNotResumed(device.id, after ?? null);
     say({

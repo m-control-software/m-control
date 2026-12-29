@@ -1,6 +1,6 @@
 import type { AgentSession, Device, StreamMessage } from '@m-control/contracts';
 import { CONTRACT_VERSION } from '@m-control/contracts';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newCursors } from '../src/adapters/cursor';
 import { Board, RING_SIZE } from '../src/app/board';
 import { EventStream } from '../src/app/stream';
@@ -183,6 +183,109 @@ describe('a client that comes back', () => {
   });
 });
 
+describe('what was pulled back while a client was away', () => {
+  /** What a client elsewhere, or another one, gets after these changes. */
+  const afterwards = (changes: () => void, device = elsewhere) => {
+    board.putSession(full(1, { title: 'before' }));
+    const first = connect(device);
+    first.leave();
+    changes();
+    return connect(device, first.cursor()).got;
+  };
+  const SECRET = { title: 'SECRET', branch: 'SECRET' };
+
+  it.each<[string, () => void]>([
+    [
+      'becomes local-only',
+      () => {
+        board.putSession(full(1, SECRET));
+        board.putSession(sessionOf(1, SECRET));
+      },
+    ],
+    [
+      'becomes status-only',
+      () => {
+        board.putSession(full(1, SECRET));
+        board.putSession(
+          sessionOf(1, { ...SECRET, sensitivity: 'status-only' })
+        );
+      },
+    ],
+    [
+      'is new, and becomes local-only',
+      () => {
+        board.putSession(full(2, SECRET));
+        board.putSession(sessionOf(2, SECRET));
+      },
+    ],
+    [
+      'is not shown any more',
+      () => {
+        board.putSession(full(1, SECRET));
+        board.removeSession(HUB, idOf(1));
+      },
+    ],
+  ])('is not sent later, when a session %s', (_what, changes) => {
+    const got = afterwards(changes);
+    expect(short(got)[0]).toBe('start, resumed false');
+    expect(got).toHaveLength(2);
+    expect(JSON.stringify(got)).not.toContain('SECRET');
+    // The number is a good one, so whoever looks for a fault sees that it was not that.
+    expect(notResumed).toEqual([[elsewhere.id, 1]]);
+  });
+
+  it.each<[string, () => void, string[]]>([
+    [
+      'only a status and a title have changed',
+      () => {
+        board.putSession(full(1, { status: 'idle' }));
+        board.putSession(full(1, { status: 'idle', title: 'x' }));
+      },
+      ['changed sessions 1', 'changed sessions 1'],
+    ],
+    [
+      'it became local-only and nothing else',
+      () => board.putSession(sessionOf(1)),
+      ['gone sessions 1'],
+    ],
+    [
+      'it may see more now',
+      () => {
+        board.putSession(
+          full(1, { title: 'before', sensitivity: 'status-only' })
+        );
+        board.putSession(full(1, { title: 'before' }));
+      },
+      ['changed sessions 1', 'changed sessions 1'],
+    ],
+    [
+      'something changed that it never could see',
+      () => {
+        board.putSession(sessionOf(2, SECRET));
+        board.putSession(sessionOf(2, { ...SECRET, status: 'idle' }));
+        board.removeSession(HUB, idOf(2));
+      },
+      [],
+    ],
+  ])('is no reason for a snapshot when %s', (_what, changes, news) => {
+    const got = afterwards(changes);
+    expect(short(got)).toEqual(['start, resumed true', ...news]);
+    expect(JSON.stringify(got)).not.toContain('SECRET');
+  });
+
+  it('is nothing to a device on this machine, which may see it still', () => {
+    const got = afterwards(() => {
+      board.putSession(full(1, SECRET));
+      board.putSession(sessionOf(1, SECRET));
+    }, here);
+    expect(short(got)).toEqual([
+      'start, resumed true',
+      'changed sessions 1',
+      'changed sessions 1',
+    ]);
+  });
+});
+
 describe('what a device may not see', () => {
   it('sends it nothing, neither then nor later', () => {
     board.putSession(sessionOf(1));
@@ -249,6 +352,15 @@ describe('the board', () => {
     board.putDevice({ ...knownOf(6), digest: 'MARKER' } as never);
     expect(client.got).toHaveLength(4);
     expect(JSON.stringify(client.got)).not.toContain('MARKER');
+  });
+
+  it('lets nothing out that the contract does not have, whoever added it', () => {
+    vi.spyOn(board, 'all').mockImplementation((topic) =>
+      topic === 'sessions' ? [{ ...full(1), token: 'MARKER' } as never] : []
+    );
+    const { got } = connect(here);
+    expect(got[1]).toMatchObject({ sessions: [full(1)] });
+    expect(JSON.stringify(got)).not.toContain('MARKER');
   });
 
   it('is not changed by whoever has put something there', () => {

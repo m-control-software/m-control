@@ -246,6 +246,26 @@ describe('the request for a stream', () => {
     expect(faults).toEqual([]);
   });
 
+  // Browsers and Node break the connection when nobody takes up what they offer.
+  it('cannot offer a protocol of its own', async () => {
+    const socket = new WebSocket(`ws://${own}/api/stream`, ['m-control']);
+    const outcome = await new Promise((resolve) => {
+      socket.addEventListener('open', () => resolve('open'));
+      socket.addEventListener('error', () => resolve('refused'));
+    });
+    expect(outcome).toBe('refused');
+    await expectClean();
+  });
+
+  it('cannot have an empty cursor, or one that is too long', async () => {
+    const [empty, long] = [
+      await signedIn(DASHBOARD, ''),
+      await signedIn(DASHBOARD, 'x'.repeat(4096)),
+    ];
+    expect((await empty.closed).code).toBe(4400);
+    expect((await long.closed).code).toBe(1009);
+  });
+
   // Some programs offer HTTP/2 with every request, and go on with what they get.
   it('leaves an offer of another protocol to the routes', async () => {
     const client = raw(

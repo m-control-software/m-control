@@ -20,26 +20,42 @@ export interface Entities {
   devices: KnownDevice;
 }
 
-type View<Entity> = (device: Device, entity: Entity) => Entity | undefined;
+/** How much of an entity a device may see. A higher one has all of a lower one. */
+const NOTHING = 0;
+const WITHOUT_CONTENT = 1;
+const ALL = 2;
+type Amount = typeof NOTHING | typeof WITHOUT_CONTENT | typeof ALL;
 
 const NO_CONTENT = Object.fromEntries(
   SESSION_CONTENT.map((field) => [field, null])
 ) as Record<(typeof SESSION_CONTENT)[number], null>;
 
 /** For a device that has the scope of the topic. */
-const VIEWS: { [Topic in TopicName]: View<Entities[Topic]> } = {
-  sessions(device, session) {
+const AMOUNTS: {
+  [Topic in TopicName]: (device: Device, entity: Entities[Topic]) => Amount;
+} = {
+  sessions(device, { sensitivity }) {
     const isHere = device.place === 'this-machine';
-    const { sensitivity } = session;
     // By what may leave, so that a word that this does not know stays here.
     const mayLeave = sensitivity === 'status-only' || sensitivity === 'full';
-    if (!isHere && !mayLeave) return undefined;
-    const hasContent =
-      device.scopes.includes('content') && (isHere || sensitivity === 'full');
-    return hasContent ? session : { ...session, ...NO_CONTENT };
+    if (!isHere && !mayLeave) return NOTHING;
+    return device.scopes.includes('content') &&
+      (isHere || sensitivity === 'full')
+      ? ALL
+      : WITHOUT_CONTENT;
   },
-  devices: (_device, known) => known,
+  devices: () => ALL,
 };
+
+function amountOf<Topic extends TopicName>(
+  device: Device,
+  topic: Topic,
+  entity: Entities[Topic] | undefined
+): Amount {
+  return entity && device.scopes.includes(TOPICS[topic].scope)
+    ? AMOUNTS[topic](device, entity)
+    : NOTHING;
+}
 
 /** The entity as this device may see it. undefined: it may not know that there is one. */
 export function viewOf<Topic extends TopicName>(
@@ -47,7 +63,21 @@ export function viewOf<Topic extends TopicName>(
   topic: Topic,
   entity: Entities[Topic]
 ): Entities[Topic] | undefined {
-  return device.scopes.includes(TOPICS[topic].scope)
-    ? VIEWS[topic](device, entity)
-    : undefined;
+  const amount = amountOf(device, topic, entity);
+  if (amount === NOTHING) return undefined;
+  // Only a session has content.
+  return amount === ALL ? entity : { ...entity, ...NO_CONTENT };
+}
+
+/**
+ * Whether a device may see less of an entity now than of the same one before. `now` is
+ * undefined when it is not there any more: then nothing of it may be seen.
+ */
+export function wasPulledBack<Topic extends TopicName>(
+  device: Device,
+  topic: Topic,
+  before: Entities[Topic],
+  now: Entities[Topic] | undefined
+): boolean {
+  return amountOf(device, topic, now) < amountOf(device, topic, before);
 }

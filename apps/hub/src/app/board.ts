@@ -49,6 +49,14 @@ export class Board {
     this.put('devices', KnownDevice.parse(device));
   }
 
+  /** The entity as it is now. undefined: it is not shown any more. */
+  now<Topic extends TopicName>(
+    topic: Topic,
+    { hubId, id }: { hubId: string; id: string }
+  ): Entities[Topic] | undefined {
+    return this.entities[topic].get(keyOf(hubId, id));
+  }
+
   all<Topic extends TopicName>(topic: Topic): Entities[Topic][] {
     return [...this.entities[topic].values()];
   }
