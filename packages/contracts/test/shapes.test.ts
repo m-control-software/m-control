@@ -11,6 +11,9 @@ import {
   ROUTES,
   Scope,
   SESSION_CONTENT,
+  STREAM,
+  StreamMessage,
+  StreamSnapshot,
   TOPICS,
 } from '@m-control/contracts';
 import { SAMPLES, session } from './samples.js';
@@ -130,8 +133,39 @@ describe('the declared scopes', () => {
 
   it('of the topics', () => {
     const list = Object.entries(TOPICS).map(([name, t]) => [name, t.scope]);
-    expect(Object.fromEntries(list)).toEqual({ sessions: 'status' });
+    expect(Object.fromEntries(list)).toEqual({
+      sessions: 'status',
+      devices: 'admin',
+    });
     for (const [, scope] of list) expect(Scope.options).toContain(scope);
+  });
+});
+
+describe('the stream', () => {
+  it('has a list in the snapshot for every topic', () => {
+    const { type: _type, cursor: _cursor, ...lists } = StreamSnapshot.shape;
+    expect(Object.keys(lists)).toEqual(Object.keys(TOPICS));
+  });
+
+  it('gives each kind of message as it is, without what nobody knows', () => {
+    const { valid } = SAMPLES.StreamMessage;
+    for (const [name, sample] of Object.entries(valid)) {
+      const sent = { ...(sample as object), digest: 'x' };
+      expect(StreamMessage.parse(sent), name).toEqual(sample);
+    }
+  });
+
+  it('is closed with a code for each thing that a client can do about it', () => {
+    expect(STREAM.path).toBe('/api/stream');
+    const { INVALID_REQUEST, NOT_SIGNED_IN, NOT_ALLOWED, ...others } =
+      STREAM.closeCodes;
+    // One rule and not two: the HTTP status of the same error, plus 4000.
+    expect({ INVALID_REQUEST, NOT_SIGNED_IN, NOT_ALLOWED }).toEqual({
+      INVALID_REQUEST: 4000 + ERROR_STATUS.INVALID_REQUEST,
+      NOT_SIGNED_IN: 4000 + ERROR_STATUS.NOT_SIGNED_IN,
+      NOT_ALLOWED: 4000 + ERROR_STATUS.NOT_ALLOWED,
+    });
+    expect(others).toEqual({ STOPPED: 1001, TOO_LARGE: 1009, TOO_MANY: 1013 });
   });
 });
 

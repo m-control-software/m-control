@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Scope } from './access.js';
+import { KnownDevice, type Scope } from './access.js';
 import { AgentSession } from './session.js';
 import { Id } from './values.js';
 
@@ -11,7 +11,31 @@ export interface Topic {
 
 export const TOPICS = {
   sessions: { scope: 'status', entity: AgentSession },
+  devices: { scope: 'admin', entity: KnownDevice },
 } as const satisfies Record<string, Topic>;
+
+/**
+ * Where the stream is, a WebSocket, and the codes with which the hub closes it. They say what
+ * the client does next; above 4000 it is the HTTP status of the same error. After any other
+ * code, or none, the connection was lost: connect again, with the last cursor.
+ */
+export const STREAM = {
+  path: '/api/stream',
+  closeCodes: {
+    /** `hello` was not valid, or a message came after it. Do not try again by yourself. */
+    INVALID_REQUEST: 4400,
+    /** No credential that the hub knows, or none in time. Get a new one. */
+    NOT_SIGNED_IN: 4401,
+    /** This device has the scope of no topic. Do not try again. */
+    NOT_ALLOWED: 4403,
+    /** The hub stops. Connect again with the last cursor, after a growing pause. */
+    STOPPED: 1001,
+    /** The message was too large. Do not try again. */
+    TOO_LARGE: 1009,
+    /** Too many streams are open. Connect again later. */
+    TOO_MANY: 1013,
+  },
+} as const;
 
 export const Cursor = z
   .string()
@@ -20,8 +44,23 @@ export const Cursor = z
     'Everything up to and including this message. Send it back unchanged to go on from there. Only the hub can read it.'
   );
 
+/** The first message of a client, and the only one. The hub sends nothing before it. */
+export const StreamHello = z
+  .strictObject({
+    type: z.literal('hello'),
+    credential: z
+      .string()
+      .min(1)
+      .describe('Of this device. Never send it in the address or in a header.'),
+    cursor: Cursor.nullable().describe(
+      'The last one that you got. null: you have none.'
+    ),
+  })
+  .describe('The first message of a client, and the only one.');
+export type StreamHello = z.infer<typeof StreamHello>;
+
 /**
- * The first message. A client of another version reads `contractVersion` in it and
+ * The first message of the hub. A client of another version reads `contractVersion` in it and
  * nothing else, so that field stays as it is in every version.
  */
 export const StreamStart = z.object({
@@ -41,6 +80,9 @@ export const StreamSnapshot = z
     type: z.literal('snapshot'),
     cursor: Cursor,
     sessions: z.array(AgentSession),
+    devices: z
+      .array(KnownDevice)
+      .describe('Empty for a client that may not see them.'),
   })
   .describe(
     'Everything that this client may see. It replaces all that the client has.'
@@ -59,6 +101,16 @@ export const SessionChanged = z
   );
 export type SessionChanged = z.infer<typeof SessionChanged>;
 
+export const DeviceChanged = z
+  .object({
+    type: z.literal('changed'),
+    topic: z.literal('devices'),
+    cursor: Cursor,
+    entity: KnownDevice,
+  })
+  .describe('The whole state of one device. A new one comes as this.');
+export type DeviceChanged = z.infer<typeof DeviceChanged>;
+
 export const SessionGone = z
   .object({
     type: z.literal('gone'),
@@ -72,10 +124,14 @@ export const SessionGone = z
   );
 export type SessionGone = z.infer<typeof SessionGone>;
 
+/**
+ * In two steps, by `type` and then by `topic`. With both kinds of `changed` in one list, zod
+ * throws when it checks the first message, and nothing before that notices.
+ */
 export const StreamMessage = z.discriminatedUnion('type', [
   StreamStart,
   StreamSnapshot,
-  SessionChanged,
+  z.discriminatedUnion('topic', [SessionChanged, DeviceChanged]),
   SessionGone,
 ]);
 export type StreamMessage = z.infer<typeof StreamMessage>;
