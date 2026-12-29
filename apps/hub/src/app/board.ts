@@ -1,0 +1,93 @@
+import { AgentSession, KnownDevice } from '@m-control/contracts';
+import { type Change, type Numbered, Ring } from '../domain/changes';
+import type { Entities, TopicName } from '../domain/view';
+
+/** How many changes a client can miss and still go on. A megabyte at most. */
+export const RING_SIZE = 1000;
+
+/** A session as somebody has seen it. null: nobody has said who may see it. */
+export type SeenSession = Omit<AgentSession, 'sensitivity'> & {
+  sensitivity: AgentSession['sensitivity'] | null;
+};
+
+const keyOf = (hubId: string, id: string) => `${hubId} ${id}`;
+
+/**
+ * What the hub shows right now, whole and for nobody in particular: who may see what of it is
+ * decided in viewOf(). In memory only. Every start of the hub begins with an empty one.
+ */
+export class Board {
+  private readonly entities: {
+    [Topic in TopicName]: Map<string, Entities[Topic]>;
+  } = { sessions: new Map(), devices: new Map() };
+  private readonly ring: Ring;
+  private readonly waiting = new Set<(change: Numbered) => void>();
+
+  constructor(ringSize = RING_SIZE) {
+    this.ring = new Ring(ringSize);
+  }
+
+  /**
+   * The one way for a session onto the board, with all that is known of it: a new one, and one
+   * that has changed. One whose sensitivity nobody set stays on this machine. It throws for
+   * what is no session, and a field that the contract does not have is left out.
+   */
+  putSession(session: SeenSession): void {
+    const sensitivity = session.sensitivity ?? 'local-only';
+    this.put('sessions', AgentSession.parse({ ...session, sensitivity }));
+  }
+
+  /** The hub does not show this session any more. One that has ended is still shown. */
+  removeSession(hubId: string, id: string): void {
+    const before = this.entities.sessions.get(keyOf(hubId, id));
+    if (before === undefined) return;
+    this.entities.sessions.delete(keyOf(hubId, id));
+    this.tell({ topic: 'sessions', before, after: undefined });
+  }
+
+  putDevice(device: KnownDevice): void {
+    this.put('devices', KnownDevice.parse(device));
+  }
+
+  all<Topic extends TopicName>(topic: Topic): Entities[Topic][] {
+    return [...this.entities[topic].values()];
+  }
+
+  /** The number of the latest change. */
+  get last(): number {
+    return this.ring.last;
+  }
+
+  /** Every change after this one. undefined: the board does not have all of them any more. */
+  since(number: number): Numbered[] | undefined {
+    return this.ring.since(number);
+  }
+
+  /** Calls for every change from now on, in order. Whoever listens must not throw. */
+  listen(listener: (change: Numbered) => void): () => void {
+    this.waiting.add(listener);
+    return () => this.waiting.delete(listener);
+  }
+
+  get listeners(): number {
+    return this.waiting.size;
+  }
+
+  private put<Topic extends TopicName>(
+    topic: Topic,
+    after: Entities[Topic]
+  ): void {
+    const entities = this.entities[topic];
+    const key = keyOf(after.hubId, after.id);
+    const before = entities.get(key);
+    // Both went through the schema, so their fields are in the same order.
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    entities.set(key, after);
+    this.tell({ topic, before, after } as Change);
+  }
+
+  private tell(change: Change): void {
+    const numbered = this.ring.push(change);
+    for (const listener of this.waiting) listener(numbered);
+  }
+}

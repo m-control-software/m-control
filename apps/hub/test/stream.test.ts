@@ -1,0 +1,303 @@
+import type { AgentSession, Device, StreamMessage } from '@m-control/contracts';
+import { CONTRACT_VERSION } from '@m-control/contracts';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { newCursors } from '../src/adapters/cursor';
+import { Board, RING_SIZE } from '../src/app/board';
+import { EventStream } from '../src/app/stream';
+import { HUB, deviceOf, idOf, knownOf, sessionOf } from './entities';
+
+/** The stream without a WebSocket: what a device gets, and when. */
+
+const here = deviceOf(1, 'this-machine', 'status', 'content', 'admin');
+const elsewhere = deviceOf(2, 'elsewhere', 'status', 'content');
+
+let board: Board;
+let stream: EventStream;
+let notResumed: unknown[];
+
+beforeEach(() => {
+  board = new Board();
+  notResumed = [];
+  stream = streamOf(board);
+});
+
+const streamOf = (of: Board) =>
+  new EventStream({
+    board: of,
+    hubId: HUB,
+    cursors: newCursors(),
+    onNotResumed: (...what) => notResumed.push(what),
+  });
+
+/** One connection of a client, and all that it got. */
+function connect(device: Device, cursor: string | null = null) {
+  const got: StreamMessage[] = [];
+  const faults: unknown[] = [];
+  const leave = stream.open(device, cursor, {
+    send: (message) => got.push(message),
+    fail: (fault) => faults.push(fault),
+  });
+  return {
+    got,
+    faults,
+    leave,
+    /** The last cursor that it got, or the one that it came with. */
+    cursor: () =>
+      got.reduce(
+        (last, message) => ('cursor' in message ? message.cursor : last),
+        cursor
+      ),
+  };
+}
+const short = (messages: StreamMessage[]) =>
+  messages.map((message) => {
+    switch (message.type) {
+      case 'start':
+        return `start, resumed ${message.resumed}`;
+      case 'snapshot':
+        return `snapshot of ${message.sessions.length} and ${message.devices.length}`;
+      case 'changed':
+        return `changed ${message.topic} ${Number(message.entity.id.slice(-12))}`;
+      case 'gone':
+        return `gone ${message.topic} ${Number(message.id.slice(-12))}`;
+    }
+  });
+const full = (n: number, more: Partial<AgentSession> = {}) =>
+  sessionOf(n, { sensitivity: 'full', ...more });
+
+describe('a client without a cursor', () => {
+  it('gets start, everything it may see, and then the changes', () => {
+    board.putSession(sessionOf(1));
+    board.putSession(full(2));
+    board.putDevice(knownOf(5));
+    const client = connect(here);
+    expect(client.got).toEqual([
+      {
+        type: 'start',
+        contractVersion: CONTRACT_VERSION,
+        hubId: HUB,
+        resumed: false,
+      },
+      {
+        type: 'snapshot',
+        cursor: expect.any(String),
+        sessions: [sessionOf(1), full(2)],
+        devices: [knownOf(5)],
+      },
+    ]);
+    board.putSession(full(2, { status: 'idle' }));
+    board.removeSession(HUB, idOf(2));
+    expect(short(client.got.slice(2))).toEqual([
+      'changed sessions 2',
+      'gone sessions 2',
+    ]);
+    expect(notResumed).toEqual([]);
+  });
+
+  it('gets no list of devices without admin, and no session without status', () => {
+    board.putSession(full(1));
+    board.putDevice(knownOf(5));
+    const admin = connect(deviceOf(3, 'this-machine', 'admin'));
+    expect(short(connect(elsewhere).got)[1]).toBe('snapshot of 1 and 0');
+    expect(short(admin.got)[1]).toBe('snapshot of 0 and 1');
+    board.putSession(full(1, { status: 'idle' }));
+    board.putDevice(knownOf(6));
+    expect(short(admin.got.slice(2))).toEqual(['changed devices 6']);
+  });
+});
+
+describe('a client that comes back', () => {
+  it('gets every change that it missed, one by one, and no snapshot', () => {
+    board.putSession(full(1));
+    const first = connect(here);
+    first.leave();
+    for (const status of ['idle', 'working', 'done'] as const)
+      board.putSession(full(1, { status }));
+    const second = connect(here, first.cursor());
+    expect(first.got).toHaveLength(2);
+    expect(short(second.got)).toEqual([
+      'start, resumed true',
+      ...Array(3).fill('changed sessions 1'),
+    ]);
+    board.putSession(full(2));
+    expect(short(second.got).at(-1)).toBe('changed sessions 2');
+  });
+
+  it('gets only start when nothing has changed', () => {
+    const first = connect(here);
+    first.leave();
+    expect(short(connect(here, first.cursor()).got)).toEqual([
+      'start, resumed true',
+    ]);
+  });
+
+  it('gets gone for what it may not see any more', () => {
+    board.putSession(full(1));
+    const first = connect(elsewhere);
+    first.leave();
+    board.putSession(sessionOf(1));
+    expect(short(connect(elsewhere, first.cursor()).got)).toEqual([
+      'start, resumed true',
+      'gone sessions 1',
+    ]);
+  });
+
+  it('gets a snapshot when more has changed than the hub keeps', () => {
+    const first = connect(here);
+    first.leave();
+    const change = (n: number) =>
+      board.putSession(full(1, { title: `title ${n}` }));
+    for (let n = 0; n < RING_SIZE; n += 1) change(n);
+    const second = connect(here, first.cursor());
+    expect(second.got).toHaveLength(1 + RING_SIZE);
+    second.leave();
+    change(RING_SIZE);
+    expect(short(connect(here, first.cursor()).got)).toEqual([
+      'start, resumed false',
+      'snapshot of 1 and 0',
+    ]);
+    // The number, for whoever looks for a fault. Nobody else can read it.
+    expect(notResumed).toEqual([[here.id, 0]]);
+  });
+
+  it.each([
+    [
+      'of another run',
+      () => {
+        const before = stream;
+        stream = streamOf(board);
+        const cursor = connect(here).cursor();
+        stream = before;
+        return cursor;
+      },
+    ],
+    ['of another device', () => connect(elsewhere).cursor()],
+    ['that somebody made up', () => 'x'.repeat(46)],
+  ])('gets a snapshot for a cursor %s', (_what, cursorOf) => {
+    board.putSession(full(1));
+    expect(short(connect(here, cursorOf()).got)).toEqual([
+      'start, resumed false',
+      'snapshot of 1 and 0',
+    ]);
+    expect(notResumed).toEqual([[here.id, null]]);
+  });
+});
+
+describe('what a device may not see', () => {
+  it('sends it nothing, neither then nor later', () => {
+    board.putSession(sessionOf(1));
+    const client = connect(elsewhere);
+    expect(short(client.got)[1]).toBe('snapshot of 0 and 0');
+    const statuses = ['idle', 'working'] as const;
+    for (let i = 0; i < 10; i += 1)
+      board.putSession(sessionOf(1, { status: statuses[i % 2] }));
+    board.removeSession(HUB, idOf(1));
+    board.putDevice(knownOf(5));
+    expect(client.got).toHaveLength(2);
+    client.leave();
+    expect(short(connect(elsewhere, client.cursor()).got)).toEqual([
+      'start, resumed true',
+    ]);
+  });
+
+  it('is gone when it could see it before, and comes when it may', () => {
+    board.putSession(full(1));
+    const [far, near] = [connect(elsewhere), connect(here)];
+    board.putSession(sessionOf(1));
+    expect(short(far.got).at(-1)).toBe('gone sessions 1');
+    expect(short(near.got).at(-1)).toBe('changed sessions 1');
+    board.putSession(sessionOf(1, { status: 'idle' }));
+    expect(far.got).toHaveLength(3);
+    board.putSession(full(1));
+    expect(short(far.got).at(-1)).toBe('changed sessions 1');
+  });
+});
+
+describe('the board', () => {
+  it('takes a session whose sensitivity nobody set as local-only', () => {
+    const [far, near] = [connect(elsewhere), connect(here)];
+    board.putSession({ ...sessionOf(1), sensitivity: null });
+    const { sensitivity: _, ...without } = sessionOf(2);
+    board.putSession(without as never);
+    expect(far.got).toHaveLength(2);
+    expect(
+      near.got.slice(2).map((m) => m.type === 'changed' && m.entity)
+    ).toEqual([sessionOf(1), sessionOf(2)]);
+  });
+
+  it('takes one that was full back when nobody says that any more', () => {
+    board.putSession(full(1));
+    const far = connect(elsewhere);
+    board.putSession({ ...full(1), sensitivity: null });
+    expect(short(far.got).at(-1)).toBe('gone sessions 1');
+  });
+
+  it('refuses what is no session, and tells nobody', () => {
+    const client = connect(here);
+    expect(() =>
+      board.putSession(sessionOf(1, { status: 'asleep' as never }))
+    ).toThrow();
+    expect(client.got).toHaveLength(2);
+    expect(short(connect(here).got)[1]).toBe('snapshot of 0 and 0');
+  });
+
+  it('keeps no field that the contract does not have', () => {
+    board.putSession({ ...full(1), token: 'MARKER' } as never);
+    board.putDevice({ ...knownOf(5), digest: 'MARKER' } as never);
+    const client = connect(here);
+    board.putSession({ ...full(1), status: 'idle', token: 'MARKER' } as never);
+    board.putDevice({ ...knownOf(6), digest: 'MARKER' } as never);
+    expect(client.got).toHaveLength(4);
+    expect(JSON.stringify(client.got)).not.toContain('MARKER');
+  });
+
+  it('is not changed by whoever has put something there', () => {
+    const session = full(1);
+    board.putSession(session);
+    session.title = 'later';
+    expect(connect(here).got[1]).toMatchObject({ sessions: [full(1)] });
+  });
+
+  it('counts nothing that is as it was', () => {
+    board.putSession(full(1));
+    const first = connect(here);
+    first.leave();
+    for (let i = 0; i <= RING_SIZE; i += 1) board.putSession(full(1));
+    board.removeSession(HUB, idOf(7));
+    expect(short(connect(here, first.cursor()).got)).toEqual([
+      'start, resumed true',
+    ]);
+  });
+});
+
+describe('a client with a fault', () => {
+  it('hears of it alone, and the others get everything', () => {
+    const [before, after] = [connect(here), undefined];
+    const faults: unknown[] = [];
+    let isBroken = false;
+    const leave = stream.open(here, null, {
+      send() {
+        if (isBroken) throw new Error('broken');
+      },
+      fail(fault) {
+        faults.push(fault);
+        leave();
+      },
+    });
+    isBroken = true;
+    const last = after ?? connect(here);
+    board.putSession(full(1));
+    board.putSession(full(2));
+    expect(faults).toHaveLength(1);
+    for (const { got } of [before, last]) expect(got).toHaveLength(4);
+  });
+
+  it('gets nothing any more when it has left', () => {
+    const client = connect(here);
+    client.leave();
+    client.leave();
+    board.putSession(full(1));
+    expect(client.got).toHaveLength(2);
+    expect(board.listeners).toBe(0);
+  });
+});
