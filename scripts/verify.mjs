@@ -4,6 +4,12 @@
 //   pnpm verify                   every step, in CI order
 //   pnpm verify --from=test-unit  resume at a step after fixing a failure
 //   pnpm verify --only=lint       a single step
+//   pnpm verify --skip=look       every step but one
+//   pnpm verify --shard=1/2       the first half of the files of test-integration
+//
+// `--only` and `--skip` can be there more than once. CI divides the Windows job with
+// them; test/agent-config.test.ts proves that its parts together leave nothing out.
+// The steps are in verify-steps.mjs.
 //
 // A step that needs something from outside of npm (ruff, pwsh + PSScriptAnalyzer, or
 // Google Chrome) is REQUIRED when CI=true and skipped with a loud warning otherwise,
@@ -14,11 +20,11 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { runPnpm } from './run-pnpm.mjs';
+import { plan, summary } from './verify-steps.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const inCI = process.env.CI === 'true';
 const inGitHub = process.env.GITHUB_ACTIONS === 'true';
-const isWindows = process.platform === 'win32';
 
 /** Runs an argv. No shell in between, except for pnpm on Windows. */
 function run([command, ...args], options) {
@@ -33,104 +39,21 @@ function probe(argv) {
   return !r.error && r.status === 0;
 }
 
-const python = isWindows ? 'python' : 'python3';
-
-/**
- * Steps in CI order. `run` is argv. `needs` describes an external tool the step
- * cannot run without: `probe` is argv that exits 0 when it is installed (see
- * the header comment for what happens when it is not), and `hint` says how to get
- * it when setup-linters.mjs does not install it.
- */
-const steps = [
-  { name: 'install', run: ['pnpm', 'install', '--frozen-lockfile'] },
-  {
-    name: 'build-core',
-    run: [
-      'pnpm',
-      '--filter',
-      '@m-control/core',
-      '--filter',
-      '@m-control/contracts',
-      'build',
-    ],
-  },
-  { name: 'typecheck', run: ['pnpm', 'typecheck'] },
-  { name: 'lint', run: ['pnpm', 'lint'] },
-  { name: 'boundaries', run: ['pnpm', 'boundaries'] },
-  { name: 'raw-values', run: ['pnpm', 'raw-values'] },
-  { name: 'specs', run: ['pnpm', 'specs'] },
-  {
-    name: 'lint-python',
-    run: [python, '-m', 'ruff', 'check', '.'],
-    needs: { what: 'ruff', probe: [python, '-m', 'ruff', '--version'] },
-  },
-  {
-    name: 'lint-powershell',
-    run: [
-      'pwsh',
-      '-NoProfile',
-      '-NonInteractive',
-      '-File',
-      'scripts/lint-powershell.ps1',
-    ],
-    needs: {
-      what: 'pwsh with PSScriptAnalyzer',
-      probe: [
-        'pwsh',
-        '-NoProfile',
-        '-Command',
-        'if (Get-Module -ListAvailable PSScriptAnalyzer) { exit 0 } else { exit 1 }',
-      ],
-    },
-  },
-  { name: 'test-unit', run: ['pnpm', 'test:unit'] },
-  { name: 'test-integration', run: ['pnpm', 'test:integration'] },
-  {
-    name: 'look',
-    run: ['pnpm', 'look'],
-    needs: {
-      what: 'Google Chrome',
-      probe: ['node', 'scripts/look.mjs', '--probe'],
-      hint: 'Install it from https://www.google.com/chrome/',
-    },
-  },
-  { name: 'build', run: ['pnpm', 'build'] },
-  { name: 'smoke', run: ['node', 'scripts/smoke.mjs'] },
-  { name: 'smoke-install', run: ['node', 'scripts/smoke-install.mjs'] },
-];
-
-function parseArgs(argv) {
-  const opts = {};
-  for (const arg of argv) {
-    const m = /^--(from|only)=(.+)$/.exec(arg);
-    if (!m) {
-      console.error(
-        `verify: unknown argument '${arg}'. Use --from=<step> or --only=<step>.`
-      );
-      process.exit(2);
-    }
-    if (!steps.some((s) => s.name === m[2])) {
-      console.error(
-        `verify: unknown step '${m[2]}'. Steps: ${steps.map((s) => s.name).join(', ')}`
-      );
-      process.exit(2);
-    }
-    opts[m[1]] = m[2];
+/** The plan for the arguments, or the end of this run when they are wrong. */
+function planOrExit(argv) {
+  try {
+    return plan(argv);
+  } catch (err) {
+    console.error(`verify: ${err.message}`);
+    process.exit(2);
   }
-  return opts;
 }
 
-function selectSteps({ from, only }) {
-  if (only) return steps.filter((s) => s.name === only);
-  if (from) return steps.slice(steps.findIndex((s) => s.name === from));
-  return steps;
-}
-
-const opts = parseArgs(process.argv.slice(2));
+const { run: chosen, leftOut } = planOrExit(process.argv.slice(2));
 const skipped = [];
 const started = Date.now();
 
-for (const step of selectSteps(opts)) {
+for (const step of chosen) {
   if (step.needs && !probe(step.needs.probe)) {
     const hint =
       step.needs.hint ?? 'Install it with: node scripts/setup-linters.mjs';
@@ -166,10 +89,6 @@ for (const step of selectSteps(opts)) {
 }
 
 const total = ((Date.now() - started) / 1000).toFixed(1);
-if (skipped.length > 0) {
-  console.warn(
-    `\nverify: passed in ${total} s, but SKIPPED: ${skipped.join(', ')}. CI will run them.`
-  );
-} else {
-  console.log(`\nverify: all steps passed in ${total} s`);
-}
+const last = `\n${summary(total, leftOut, skipped)}`;
+if (skipped.length > 0) console.warn(last);
+else console.log(last);

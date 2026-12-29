@@ -35,7 +35,7 @@ def with_hkl(v, hkl: int = HKL_PL):
 
 
 def global_profile() -> dict:
-    _, _, doc = ring.new_app(ring.GLOBAL_APP, "System plugin", dt.datetime(2026, 9, 28, tzinfo=dt.timezone.utc))
+    _, _, doc = ring.new_app(ring.GLOBAL_APP, "System plugin", dt.datetime(2026, 9, 28, tzinfo=dt.UTC))
     doc.update(name=GLOBAL_PROFILE, displayName="Default", nativePluginName="DefaultWin", hasNativePlugin=True,
                additionalNativePluginNames=[])
     mode = doc["layout"]["layoutModes"][0]

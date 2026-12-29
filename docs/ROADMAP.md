@@ -355,7 +355,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Level | Share | Tool | Covers | PR budget |
 |-------|-------|------|--------|-----------|
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
-| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min on Windows |
+| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min for each half on Windows |
 | E2E | few | Playwright on the dashboard plus a hub in **demo mode** | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; a full nightly run is decided with them (§7.5) |
 | Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`) | `core` without the runner; later `contracts`, `agents` parsers and state, `hub/domain` | < 3 min, when a PR changes one of them |
 
@@ -403,8 +403,13 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 
 - **The budget of a pull request is 10 minutes** for each job, and it is the
   `timeout-minutes` of the job. One that takes longer is stopped and its check does not
-  pass; GitHub shows it as cancelled. Both jobs, Ubuntu and Windows, run in full on
-  every pull request, whatever it changes, because Windows is the main platform.
+  pass; GitHub shows it as cancelled. Ubuntu and Windows run in full on every pull
+  request, whatever it changes, because Windows is the main platform.
+- **Windows is divided over three runners** (B-117): the integration tests in two
+  halves, and every other step. In one job it took 293 to 442 s, now the common result
+  is there after 180 to 193 s (the first three runs). When a test job passes
+  4 minutes, a third one is one more entry in `.github/workflows/ci.yml`. More workers
+  on one runner were no way out: not faster, and tests failed (measured in #51).
 - **There is no nightly run**: nobody would see it fail. This is decided again when the
   Playwright tests come.
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its

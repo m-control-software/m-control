@@ -4,7 +4,8 @@
 
 ### Requirement: The stream is a WebSocket that names no credential in its address
 The event stream SHALL be a WebSocket at `/api/stream`. The request that opens it SHALL pass the same checks of the
-address and of the origin as every other request, and one that fails them SHALL get a status and no connection. The hub
+address and of the origin as every other request, and one that fails them SHALL get a status without a body, and
+no connection. A request for that path that is for no WebSocket SHALL get `INVALID_REQUEST`. The hub
 SHALL NOT read a credential from the address, a cookie or a header of that request.
 
 #### Scenario: A page of another origin
@@ -18,6 +19,10 @@ SHALL NOT read a credential from the address, a cookie or a header of that reque
 #### Scenario: A credential in the address
 - **WHEN** a client opens the stream with a valid credential in the query, and sends no first message
 - **THEN** it gets no message, and the stream is closed
+
+#### Scenario: A plain request
+- **WHEN** a client asks for `/api/stream` with a plain `GET`
+- **THEN** the answer is 400 with `INVALID_REQUEST`
 
 #### Scenario: Refused, and the client stays
 - **WHEN** the hub refuses a request for a WebSocket, and the client does not hang up
@@ -85,13 +90,17 @@ both cases nothing that happens afterwards SHALL be missing or come twice.
 - **WHEN** a session changes at the moment in which a client gets its snapshot
 - **THEN** the change is in the snapshot or in a message after it, and the client ends with the state of the hub
 
-### Requirement: A cursor is good for one run of the hub
-A cursor SHALL be valid only for the run of the hub that made it. For a cursor of another run, one that is older than
-what the hub still keeps, and one that it cannot read, the hub SHALL send a snapshot and SHALL NOT refuse the client. A
+### Requirement: A cursor is good for one device in one run of the hub
+A cursor SHALL be valid only for the run of the hub that made it, and only for the device that got it. For a cursor of
+another run or of another device, one that is older than what the hub still keeps, and one that it cannot read, the hub SHALL send a snapshot and SHALL NOT refuse the client. A
 client SHALL NOT be able to read a number or a count from a cursor.
 
 #### Scenario: After a restart of the hub
 - **WHEN** the hub is stopped and started, and a client connects with a cursor from before
+- **THEN** `start` says `resumed` false, and a snapshot follows
+
+#### Scenario: Of another device
+- **WHEN** a client signs in again, as a new device, and sends the cursor that it got before
 - **THEN** `start` says `resumed` false, and a snapshot follows
 
 #### Scenario: Too old
@@ -149,7 +158,7 @@ the changes that it did not get. A place in the stream without a message SHALL b
 
 ### Requirement: A device that signs in shows up on every screen
 The stream SHALL have a topic `devices` with the scope `admin`. Its entity SHALL say of a device its `hubId`, `id`, kind
-of client, `place`, `scopes` and when it was added, and SHALL NOT hold a credential or anything made from one. When a
+of client, `place`, `scopes` and when it was added (`null` when that is not known), and SHALL NOT hold a credential or anything made from one. When a
 device is added, every stream of a device with `admin` SHALL get `changed` for it. A snapshot SHALL hold every device
 for a device with `admin`, and none for any other.
 

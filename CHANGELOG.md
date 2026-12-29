@@ -55,6 +55,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A request for a WebSocket that the hub refuses is closed at once,** with a status and without a body. Before, the
   connection stayed open until the client hung up.
 
+- **Python tools need Python 3.11 or newer**; before, it was 3.10, which gets no more security fixes.
+  `logi-options` and `hello-python` no longer start on an older one: the run ends with an `ImportError`.
+  `python --version` (on Linux `python3 --version`) shows yours. With several installed, name one under
+  `runtimes.python` in the config.
+
 ### Fixed
 
 - **An installer that waited for ever.** When the new `mctl` starts but never answers, the installer gives
