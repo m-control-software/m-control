@@ -289,7 +289,7 @@ describe('a route with a scope', () => {
 });
 
 describe('what the gate refuses', () => {
-  const WRONG = [
+  const WRONG: Record<string, string>[] = [
     { host: 'evil.test' },
     { origin: 'https://evil.test' },
     { 'sec-fetch-site': 'cross-site' },

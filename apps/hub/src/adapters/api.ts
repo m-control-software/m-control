@@ -108,13 +108,14 @@ async function readText(request: Request): Promise<string | Response> {
  * that now and then.
  */
 async function letItFinish(request: Request): Promise<void> {
-  if (!request.body || request.body.locked) return;
-  const reader = request.body.getReader();
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => resolve(undefined), REST_MS);
   });
   try {
+    // In here, because asking for the body throws when the address has a user name in it.
+    if (!request.body || request.body.locked) return;
+    const reader = request.body.getReader();
     for (let size = 0; size < MAX_REST_BYTES; ) {
       const next = await Promise.race([reader.read(), late]);
       if (next === undefined || next.done) break;

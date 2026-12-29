@@ -8,12 +8,15 @@ import { hubRecordFile } from '@m-control/core';
 import {
   type Box,
   WINDOWS,
+  approve,
   get,
   hubsIn,
   isAlive,
   isHubAlive,
   newBox,
   runNode,
+  secretOf,
+  signIn,
   until,
   useHubBuild,
 } from './hub-sandbox';
@@ -50,9 +53,16 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
       logFault: null,
     });
     expect(stdout).toContain(`http://127.0.0.1:${hub?.port}`);
-    const health = await get(hub?.port as number, '/api/health');
-    // The trial hub has only the routes of the tests.
-    expect(health.status).toBe(404);
+    const port = hub?.port as number;
+    expect((await get(port, '/api/health')).status).toBe(200);
+
+    // What mctl gets is the command line, and an agent that uses it approves nothing.
+    expect(await approve(port)).toBe(401);
+    const mine = await secretOf(box.state, 'credential');
+    expect(await approve(port, mine)).toBe(403);
+    const known = await get(port, '/api/none', { credential: mine });
+    expect(known.status).toBe(404);
+    expect(await approve(port, await signIn(box.state, port))).toBe(200);
     expect(isAlive(hub?.pid as number)).toBe(true);
     expect(box.logLines()).toMatchObject([
       {
@@ -61,6 +71,7 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
         version: '1.2.3-dev',
         port: hub?.port,
       },
+      { level: 'info', event: 'signed-in', device: expect.any(String) },
     ]);
   });
 
@@ -365,13 +376,13 @@ describe('the trial of the installer, --check', { timeout: LIMIT }, () => {
 });
 
 describe('mctl hub stop', { timeout: LIMIT }, () => {
-  it('returns when the process has ended, and leaves nothing', async () => {
+  it('returns when the process has ended, and leaves its log and its devices', async () => {
     const box = newBox();
     const { pid, port } = await box.started();
     const result = await box.mctl(['hub', 'stop']);
     expect(await isHubAlive(box.state, pid)).toBe(false);
     expect(result).toMatchObject({ status: 0, stderr: '' });
-    expect(fs.readdirSync(box.state)).toEqual(['logs']);
+    expect(fs.readdirSync(box.state).sort()).toEqual(['devices.json', 'logs']);
     expect(box.logLines().map((line) => line.event)).toEqual([
       'started',
       'stopping',
@@ -493,6 +504,7 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
       expect(stdout).toContain(part);
     }
     expect(stdout).not.toContain('not the hub of this mctl');
+    expect(stdout).not.toContain('sign in');
   });
 
   it('says that the last one crashed, and the log says where', async () => {
@@ -522,13 +534,16 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
     await box.started();
   });
 
-  it('shows that the log cannot be written', async () => {
+  it('shows that the log cannot be written, and that the devices are lost', async () => {
     const box = newBox();
     fs.mkdirSync(box.inState('logs', 'hub.log'), { recursive: true });
+    fs.writeFileSync(box.inState('devices.json'), '{ "formatVersion": 1, "hu');
     await box.started();
     const { status, stdout } = await box.mctl(['hub', 'status']);
     expect(status).toBe(0);
     expect(stdout).toMatch(/cannot be written: E[A-Z]+/);
+    expect(stdout).toContain('sign in again');
+    expect(stdout).toContain(box.inState('devices.unreadable.json'));
   });
 });
 

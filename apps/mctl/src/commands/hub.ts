@@ -539,6 +539,12 @@ async function status(copy: Copy): Promise<number> {
     `  Log:      ${hubLogFile(stateDir)}` +
       (hub.logFault ? ` (cannot be written: ${hub.logFault})` : '')
   );
+  if (hub.lostDevices) {
+    say(
+      `The list of devices could not be read when this hub started, so it began a new one.\n` +
+        `Every browser has to sign in again. The old file is ${hub.lostDevices}`
+    );
+  }
   if (!isSameFolder(hub.root, copy.root)) {
     say(
       `This is not the hub of this mctl, which is ${nameOf(copy)}.\n` +

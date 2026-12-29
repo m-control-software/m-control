@@ -24,24 +24,28 @@ export interface Facts {
   origin: string | null;
   fetchSite: string | null;
   authorization: string | null;
-  /** The origin of the address that it asks for. */
-  target: string;
+  /** The origin of the address that it asks for. null: it has a user name in it. */
+  target: string | null;
 }
 
 /**
  * `headers` has to give all lines of one name, joined by a comma, as `Headers` does. The
  * `headers` of a request of Node do not: they have only the first `Host`.
  */
-export const factsOf = (
+export function factsOf(
   headers: { get(name: string): string | null },
   url: string
-): Facts => ({
-  host: headers.get('host'),
-  origin: headers.get('origin'),
-  fetchSite: headers.get('sec-fetch-site'),
-  authorization: headers.get('authorization'),
-  target: new URL(url).origin,
-});
+): Facts {
+  const { origin, username, password } = new URL(url);
+  return {
+    host: headers.get('host'),
+    origin: headers.get('origin'),
+    fetchSite: headers.get('sec-fetch-site'),
+    authorization: headers.get('authorization'),
+    // Nobody sends one, and a request with it cannot be read any further.
+    target: username || password ? null : origin,
+  };
+}
 
 export type Verdict =
   /** `device` is null for a public route, also when there is a credential. */

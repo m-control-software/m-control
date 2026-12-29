@@ -1,3 +1,4 @@
+import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
@@ -6,8 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hubLogFile } from '@m-control/core';
 import { ROUTES } from '@m-control/contracts';
 import { createApi } from '../src/adapters/api';
+import { openDevicesFile } from '../src/adapters/devices-file';
 import { describeFault, openLog } from '../src/adapters/log';
+import { secrets } from '../src/adapters/secrets';
 import { type RunningServer, startServer } from '../src/adapters/server';
+import { type DeviceList, Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
@@ -18,18 +22,48 @@ const MARK = 'MARKER';
 
 let state: string;
 let server: RunningServer;
+let devices: Devices;
+/** A browser that is signed in, with every scope but `ingest`. */
+let credential: string;
+let save: (list: DeviceList) => Promise<void>;
+/** `127.0.0.1:<port>` */
+let own: string;
 
 beforeEach(async () => {
   state = fs.mkdtempSync(path.join(os.tmpdir(), 'hub server-'));
   const log = openLog(state);
   log.write('info', 'started');
+  const file = await openDevicesFile(state);
+  save = file.save;
+  devices = await Devices.open({
+    list: file.list,
+    save: (list) => save(list),
+    secrets,
+    now: Date.now,
+    onSignIn: ({ id }) => log.write('info', 'signed-in', { device: id }),
+    onNotSaved: (err) => {
+      throw err;
+    },
+  });
+  ({ credential } = await devices.signIn(devices.newCode()));
   const api = createApi(
     { ...ROUTES, ...TEST_ROUTES },
-    { health, ...TEST_HANDLERS },
-    (route, fault) =>
-      log.write('error', 'request-failed', { route, ...describeFault(fault) })
+    {
+      health,
+      signIn: ({ code }) => devices.signIn(code),
+      ...TEST_HANDLERS,
+    },
+    {
+      find: (text) => devices.find(text),
+      onFault: (route, fault) =>
+        log.write('error', 'request-failed', {
+          route,
+          ...describeFault(fault),
+        }),
+    }
   );
   server = await startServer(api, 0);
+  own = `127.0.0.1:${server.port}`;
 });
 
 afterEach(async () => {
@@ -62,8 +96,15 @@ function send(...parts: string[]): Promise<string> {
   });
 }
 
+/** As it is sent, with nothing that the test does not say. */
+const raw = (line: string, headers: string[], body = '') =>
+  [line, 'Connection: close', ...headers, '', body].join('\r\n');
+/** With what every client has to send. */
 const request = (line: string, headers: string[], body = '') =>
-  [line, 'Host: x', 'Connection: close', ...headers, '', body].join('\r\n');
+  raw(line, [`Host: ${own}`, ...headers], body);
+const signedIn = () => `Authorization: Bearer ${credential}`;
+const statusOf = async (text: string) =>
+  Number(/^HTTP\/1\.1 (\d+) /.exec(await send(text))?.[1]);
 const chunk = (text: string) =>
   `${Buffer.byteLength(text).toString(16)}\r\n${text}\r\n`;
 const JSON_TYPE = 'Content-Type: application/json';
@@ -80,25 +121,36 @@ describe('the server', () => {
     const answer = await send(request('HEAD /api/health HTTP/1.1', []));
     expect(answer).toMatch(/^HTTP\/1\.1 200 /);
     expect(answer).toMatch(/\r\n\r\n$/);
-    expect(await send(request('HEAD /api/none HTTP/1.1', []))).toMatch(
-      /^HTTP\/1\.1 404 /
-    );
+    const none = request('HEAD /api/none HTTP/1.1', [signedIn()]);
+    expect(await statusOf(none)).toBe(404);
   });
 
   // Node refuses these before a route is reached. The spec says so: no error of the contract.
-  it.each([
-    ['OPTIONS *', request('OPTIONS * HTTP/1.1', []), 400],
-    ['no Host', 'GET /api/health HTTP/1.1\r\nConnection: close\r\n\r\n', 400],
-    ['no HTTP', `${MARK}\r\n\r\n`, 400],
-    ['Expect', request('GET / HTTP/1.1', [`Expect: ${MARK}`]), 417],
+  // The same for an address that is none: there is nothing to compare then.
+  it.each<[string, string, string[], number | undefined]>([
+    ['OPTIONS *', 'OPTIONS * HTTP/1.1', ['OWN'], 400],
+    ['no Host', 'GET /api/health HTTP/1.1', [], 400],
+    ['no Host, as HTTP/1.0 allows', 'GET /api/health HTTP/1.0', [], 400],
+    ['an empty Host', 'GET /api/health HTTP/1.1', ['Host:'], 400],
     [
-      'long headers',
-      request('GET / HTTP/1.1', [`X: ${MARK.repeat(5e3)}`]),
-      431,
+      'a Host that is none',
+      'GET /api/health HTTP/1.1',
+      [`Host: ${MARK} x/y`],
+      400,
     ],
-    ['CONNECT', request(`CONNECT ${MARK}:80 HTTP/1.1`, []), undefined],
-  ])('gives %s at most a status', async (_what, text, status) => {
-    const answer = await send(text);
+    ['a target that is none', `GET ${MARK} HTTP/1.1`, ['OWN'], 400],
+    ['an encoded way up', 'GET /api/x/%2e%2e/health HTTP/1.1', ['OWN'], 400],
+    ['no HTTP', MARK, [], 400],
+    ['Expect', 'GET / HTTP/1.1', ['OWN', `Expect: ${MARK}`], 417],
+    ['long headers', 'GET / HTTP/1.1', ['OWN', `X: ${MARK.repeat(5e3)}`], 431],
+    ['CONNECT', `CONNECT ${MARK}:80 HTTP/1.1`, ['OWN'], undefined],
+  ])('gives %s at most a status', async (_what, line, headers, status) => {
+    const answer = await send(
+      raw(
+        line,
+        headers.map((header) => header.replace('OWN', `Host: ${own}`))
+      )
+    );
     if (status === undefined) expect(answer).toBe('');
     else expect(answer).toContain(`HTTP/1.1 ${status} `);
     expect(answer).not.toContain(MARK);
@@ -144,7 +196,7 @@ describe('the server', () => {
   it('reads a body that comes in parts, and without its length', async () => {
     const body = JSON.stringify({ idempotencyKey: ID, text: 'äöü €' });
     const answer = await send(
-      request('POST /api/test/echo HTTP/1.1', [JSON_TYPE, CHUNKED]),
+      request('POST /api/test/echo HTTP/1.1', [signedIn(), JSON_TYPE, CHUNKED]),
       chunk(body.slice(0, 60)),
       chunk(body.slice(60)),
       '0\r\n\r\n'
@@ -156,7 +208,7 @@ describe('the server', () => {
   it('stops reading a body without a length at its limit', async () => {
     const part = chunk('x'.repeat(16 * 1024));
     const answer = await send(
-      request('POST /api/test/echo HTTP/1.1', [JSON_TYPE, CHUNKED]),
+      request('POST /api/test/echo HTTP/1.1', [signedIn(), JSON_TYPE, CHUNKED]),
       // It never says that it is done.
       ...Array(8).fill(part)
     );
@@ -165,25 +217,44 @@ describe('the server', () => {
   });
 
   // Whoever is hung up on while still sending can lose the answer, seen on Windows.
-  it.each([
-    ['is too large', '/api/test/echo', JSON_TYPE, '64 kB'],
-    ['has another type', '/api/test/echo', 'Content-Type: text/plain', 'type'],
-    ['no route wants', '/api/none', JSON_TYPE, 'no such route'],
-  ])('answers a client whose long body %s', async (_what, to, type, says) => {
-    const size = 400 * 1024;
-    const answer = await send(
-      request(`POST ${to} HTTP/1.1`, [type, `Content-Length: ${size}`]),
-      ...Array(8).fill('x'.repeat(size / 8))
-    );
-    expect(answer).toMatch(/^HTTP\/1\.1 40[04] /);
-    expect(answer).toContain(says);
-  });
+  it.each<[string, string, string[], string]>([
+    ['is too large', '/api/test/echo', ['ME', JSON_TYPE], '64 kB'],
+    [
+      'has another type',
+      '/api/test/echo',
+      ['ME', 'Content-Type: text/plain'],
+      'type',
+    ],
+    ['no route wants', '/api/none', ['ME', JSON_TYPE], 'no such route'],
+    ['nobody may send', '/api/test/echo', [JSON_TYPE], 'NOT_SIGNED_IN'],
+    [
+      'a foreign page sends',
+      '/api/sign-in',
+      ['Origin: https://evil.test', 'Content-Type: text/plain'],
+      'NOT_ALLOWED',
+    ],
+  ])(
+    'answers a client whose long body %s',
+    async (_what, to, headers, says) => {
+      const size = 400 * 1024;
+      const answer = await send(
+        request(`POST ${to} HTTP/1.1`, [
+          ...headers.map((header) => header.replace('ME', signedIn())),
+          `Content-Length: ${size}`,
+        ]),
+        ...Array(8).fill('x'.repeat(size / 8))
+      );
+      expect(answer).toMatch(/^HTTP\/1\.1 40[0134] /);
+      expect(answer).toContain(says);
+    }
+  );
 
   it('goes on after a client that leaves in the middle of a body', async () => {
     await new Promise<void>((resolve) => {
       const socket = net.connect(server.port, '127.0.0.1', () => {
         socket.write(
           request('POST /api/test/echo HTTP/1.1', [
+            signedIn(),
             JSON_TYPE,
             'Content-Length: 1000',
           ]) + `{"${MARK}`
@@ -225,31 +296,41 @@ describe('what was sent', () => {
       JSON.stringify({ idempotencyKey: ID, text: 'x', [MARK]: MARK }),
     ];
     const types = [JSON_TYPE, `Content-Type: ${MARK}/x`];
-    let answers = 0;
-    for (const line of lines) {
-      for (const type of types) {
-        for (const body of line.startsWith('POST') ? bodies : ['']) {
-          const headers = [
-            type,
-            `X-${MARK}: ${MARK}`,
-            `Origin: https://${MARK}.test`,
-            `Authorization: Bearer ${MARK}`,
-            `Cookie: ${MARK}=${MARK}`,
-            `Content-Length: ${body.length}`,
-          ];
-          const answer = await send(request(line, headers, body));
-          expect(answer, `${line} ${type} ${body}`).toMatch(/^HTTP\/1\.1 [45]/);
-          expect(answer, `${line} ${type} ${body}`).not.toContain(MARK);
-          answers++;
-        }
-      }
-    }
-    expect(answers).toBeGreaterThan(20);
-    for (const host of [MARK, `${MARK}:99999`, `${MARK} x/y`, `@${MARK}`, '']) {
-      const line = 'GET /api/none HTTP/1.1';
-      const all = request(line, []).replace('Host: x', `Host: ${host}`);
-      expect(await send(all), host).toMatch(/^HTTP\/1\.1 4/);
-      expect(await send(all), host).not.toContain(MARK);
+    // The first gets as far as a route, and each of the others is stopped by another check.
+    const senders = [
+      [signedIn()],
+      [`Authorization: Bearer ${MARK}`],
+      [signedIn(), `Origin: https://${MARK}.test`],
+      [signedIn(), `Sec-Fetch-Site: ${MARK}`],
+    ];
+    const requests = lines.flatMap((line) =>
+      types.flatMap((type) =>
+        (line.startsWith('POST') ? bodies : ['']).flatMap((body) =>
+          senders.map((sender) =>
+            request(
+              line,
+              [
+                type,
+                `X-${MARK}: ${MARK}`,
+                `Cookie: ${MARK}=${MARK}`,
+                ...sender,
+                `Content-Length: ${body.length}`,
+              ],
+              body
+            )
+          )
+        )
+      )
+    );
+    for (const host of [MARK, `${MARK}:99999`, `${MARK} x/y`, `@${MARK}`, ''])
+      requests.push(raw('GET /api/none HTTP/1.1', [`Host: ${host}`]));
+    expect(requests.length).toBeGreaterThan(80);
+    // At once: they have nothing to do with each other.
+    const answers = await Promise.all(requests.map((text) => send(text)));
+    for (const [i, answer] of answers.entries()) {
+      expect(answer, requests[i]).toMatch(/^HTTP\/1\.1 [45]/);
+      expect(answer, requests[i]).not.toContain(MARK);
+      expect(answer, requests[i]).not.toContain(credential);
     }
     vi.restoreAllMocks();
     expect(String(printed)).not.toContain(MARK);
@@ -259,4 +340,306 @@ describe('what was sent', () => {
     expect(log).toContain('"route":"fault"');
     expect(log).toContain('"route":"wrong"');
   });
+});
+
+describe('the gate, over a real socket', () => {
+  const HEALTH = 'GET /api/health HTTP/1.1';
+  /** Needs the scope `content`. Its answer is a fault, so 500 says that it was reached. */
+  const SCOPED = 'GET /api/test/wrong HTTP/1.1';
+  const REACHED = 500;
+
+  it.each<[string, string, string[], number]>([
+    ['the right one', HEALTH, ['Host: OWN'], 200],
+    ['a name that leads here', HEALTH, ['Host: evil.test:PORT'], 403],
+    ['localhost', HEALTH, ['Host: localhost:PORT'], 403],
+    ['no port', HEALTH, ['Host: 127.0.0.1'], 403],
+    ['a second one', HEALTH, ['Host: OWN', 'Host: evil.test'], 403],
+    ['a second one before it', HEALTH, ['Host: evil.test', 'Host: OWN'], 403],
+    ['the same one twice', HEALTH, ['Host: OWN', 'host: OWN'], 403],
+    ['HTTP/1.0', 'GET /api/health HTTP/1.0', ['Host: OWN'], 200],
+    [
+      'HTTP/1.0 and another name',
+      'GET /api/health HTTP/1.0',
+      ['Host: evil.test'],
+      403,
+    ],
+    [
+      'the whole address in the first line',
+      'GET http://OWN/api/health HTTP/1.1',
+      ['Host: OWN'],
+      200,
+    ],
+    [
+      'another one in the first line',
+      'GET http://evil.test/api/health HTTP/1.1',
+      ['Host: OWN'],
+      403,
+    ],
+    [
+      'one in the first line that only begins like it',
+      'GET http://OWN@evil.test/api/health HTTP/1.1',
+      ['Host: OWN'],
+      403,
+    ],
+    [
+      'a user name in the first line',
+      'POST http://x@OWN/api/sign-in HTTP/1.1',
+      ['Host: OWN'],
+      403,
+    ],
+    [
+      'the right one only in the first line',
+      'GET http://OWN/api/health HTTP/1.1',
+      ['Host: evil.test'],
+      403,
+    ],
+  ])('looks at the address: %s', async (_what, line, headers, status) => {
+    const fill = (text: string) =>
+      text.replaceAll('OWN', own).replaceAll('PORT', String(server.port));
+    const text = raw(fill(line), headers.map(fill));
+    expect(await statusOf(text)).toBe(status);
+  });
+
+  it.each<[string, string[], number]>([
+    ['no page at all', [], 200],
+    ['a page of the hub', ['Origin: http://OWN'], 200],
+    ['another site', ['Origin: https://evil.test'], 403],
+    ['another site, on a plain GET', ['Sec-Fetch-Site: cross-site'], 403],
+    ['another port', ['Sec-Fetch-Site: same-site'], 403],
+    ['two', ['Origin: http://OWN', 'Origin: https://evil.test'], 403],
+    ['two, the other way', ['Origin: null', 'origin: http://OWN'], 403],
+    ['two sites', ['Sec-Fetch-Site: none', 'Sec-Fetch-Site: none'], 403],
+  ])('looks at the page that asks: %s', async (_what, headers, status) => {
+    const text = headers.map((header) => header.replace('OWN', own));
+    expect(await statusOf(request(HEALTH, text))).toBe(status);
+  });
+
+  it.each<[string, string, string[], number]>([
+    ['one that it knows', SCOPED, ['Authorization: Bearer ME'], REACHED],
+    ['none', SCOPED, [], 401],
+    ['another scheme', SCOPED, ['Authorization: Basic ME'], 401],
+    [
+      'two',
+      SCOPED,
+      ['Authorization: Bearer ME', 'Authorization: Bearer x'],
+      401,
+    ],
+    [
+      'two, the other way',
+      SCOPED,
+      ['authorization: Bearer x', 'AUTHORIZATION: Bearer ME'],
+      401,
+    ],
+    [
+      'one in the query',
+      SCOPED.replace(' HTTP', '?access_token=ME HTTP'),
+      [],
+      401,
+    ],
+    ['one in a cookie', SCOPED, ['Cookie: Authorization=Bearer%20ME'], 401],
+    ['none, for an encoded path', 'GET /api/test/%77rong HTTP/1.1', [], 401],
+    [
+      'one, for an encoded path',
+      'GET /api/test/%77rong HTTP/1.1',
+      ['Authorization: Bearer ME'],
+      REACHED,
+    ],
+    [
+      'none, for a path that goes up from a public one',
+      'GET /api/health/../test/wrong HTTP/1.1',
+      [],
+      401,
+    ],
+    [
+      'none, for a path with two slashes',
+      'GET //api/test/wrong HTTP/1.1',
+      [],
+      401,
+    ],
+    ['none, for a path that nobody has', 'GET /api/none HTTP/1.1', [], 401],
+    ['none, with another method', 'DELETE /api/test/wrong HTTP/1.1', [], 401],
+    ['none, with a method in small letters', 'get /api/none HTTP/1.1', [], 400],
+  ])('looks at the credential: %s', async (_what, line, headers, status) => {
+    const fill = (text: string) => text.replace('ME', credential);
+    expect(await statusOf(request(fill(line), headers.map(fill)))).toBe(status);
+  });
+
+  it('takes no credential that comes after the body', async () => {
+    const text =
+      request('POST /api/test/approve HTTP/1.1', [
+        JSON_TYPE,
+        CHUNKED,
+        'Trailer: Authorization',
+      ]) +
+      chunk(JSON.stringify({ idempotencyKey: ID })) +
+      `0\r\n${signedIn()}\r\n\r\n`;
+    expect(await statusOf(text)).toBe(401);
+  });
+
+  it('gives a page that asks first no header that allows anything', async () => {
+    const answer = await send(
+      request('OPTIONS /api/test/approve HTTP/1.1', [
+        'Origin: https://evil.test',
+        'Access-Control-Request-Method: POST',
+        'Access-Control-Request-Headers: authorization',
+      ])
+    );
+    expect(answer).toMatch(/^HTTP\/1\.1 403 /);
+    expect(answer).not.toMatch(/access-control|allow:/i);
+  });
+
+  // Nobody speaks another protocol here yet. B-115 calls decide() when it does.
+  it.each<[string, string, string[], number]>([
+    ['a page elsewhere', HEALTH, ['Origin: https://evil.test'], 403],
+    ['nobody', SCOPED, [], 401],
+    ['a client of the health', HEALTH, [], 200],
+  ])(
+    'treats an upgrade as any other request: %s',
+    async (_what, line, headers, status) => {
+      const text = request(line, [
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        'Sec-WebSocket-Version: 13',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+        ...headers,
+      ]);
+      expect(await statusOf(text)).toBe(status);
+    }
+  );
+
+  it('looks at each request of a connection', async () => {
+    const next = (host: string, ...headers: string[]) =>
+      [HEALTH, `Host: ${host}`, ...headers, '', ''].join('\r\n');
+    const good = next(own);
+    const bad = next('evil.test');
+    const last = next(own, 'Connection: close');
+    const statuses = async (...parts: string[]) =>
+      (await send(...parts)).match(/(?<=HTTP\/1\.1 )\d+/g);
+    // One after the other, and all in one piece.
+    expect(await statuses(good, bad, last)).toEqual(['200', '403', '200']);
+    expect(await statuses(good + bad + last)).toEqual(['200', '403', '200']);
+  });
+});
+
+describe('the sign-in', () => {
+  const signIn = (body: object, headers: string[] = []) => {
+    const text = JSON.stringify(body);
+    return send(
+      request(
+        'POST /api/sign-in HTTP/1.1',
+        [JSON_TYPE, `Content-Length: ${text.length}`, ...headers],
+        text
+      )
+    );
+  };
+  const bodyOf = (answer: string) =>
+    JSON.parse(answer.slice(answer.indexOf('\r\n\r\n')));
+  const saved = () =>
+    JSON.parse(fs.readFileSync(path.join(state, 'devices.json'), 'utf-8'))
+      .devices as { id: string }[];
+
+  it('gives a credential for a code, once', async () => {
+    const code = devices.newCode();
+    const answer = await signIn({ code }, [`Origin: http://${own}`]);
+    expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+    const { credential: mine, device, ...rest } = bodyOf(answer);
+    expect(rest).toEqual({});
+    expect(device).toEqual({
+      hubId: expect.any(String),
+      id: saved().at(-1)?.id,
+      place: 'this-machine',
+      scopes: ['status', 'content', 'approve', 'control', 'admin'],
+    });
+    const line = 'GET /api/test/wrong HTTP/1.1';
+    const headers = [`Authorization: Bearer ${mine}`];
+    expect(await statusOf(request(line, headers))).toBe(500);
+
+    const again = await signIn({ code });
+    expect(again).toMatch(/^HTTP\/1\.1 401 /);
+    expect(again.toLowerCase()).toContain('www-authenticate: bearer');
+    expect(bodyOf(again).code).toBe('NOT_SIGNED_IN');
+    expect(again).not.toContain(code);
+    expect(saved()).toHaveLength(3);
+  });
+
+  it('refuses a page of another origin, and the code still works', async () => {
+    const code = devices.newCode();
+    const foreign = ['Origin: http://127.0.0.1:4200'];
+    expect(await signIn({ code }, foreign)).toMatch(/^HTTP\/1\.1 403 /);
+    expect(await signIn({ code })).toMatch(/^HTTP\/1\.1 200 /);
+  });
+
+  it.each([{}, { code: 5 }, { code: '' }, { code: MARK, more: 1 }])(
+    'refuses the body %j',
+    async (body) => {
+      const answer = await signIn(body);
+      expect(answer).toMatch(/^HTTP\/1\.1 400 /);
+      expect(answer).not.toContain(MARK);
+    }
+  );
+
+  it('hands out nothing that is not saved, and the code still works', async () => {
+    const works = save;
+    const code = devices.newCode();
+    save = () =>
+      Promise.reject(Object.assign(new Error(MARK), { code: 'ENOSPC' }));
+    const answer = await signIn({ code });
+    expect(answer).toMatch(/^HTTP\/1\.1 500 /);
+    expect(Object.keys(bodyOf(answer))).toEqual(['code', 'message']);
+    expect(bodyOf(answer).code).toBe('INTERNAL');
+    expect(answer).not.toContain('mctl_');
+    const log = fs.readFileSync(hubLogFile(state), 'utf-8');
+    expect(log).toMatch(/"route":"signIn","error":"Error","code":"ENOSPC"/);
+
+    save = works;
+    expect(await signIn({ code })).toMatch(/^HTTP\/1\.1 200 /);
+    // The command line, the browser of these tests, and this one.
+    expect(saved()).toHaveLength(3);
+  });
+
+  it('leaves no credential and no code in any file', async () => {
+    const codes = [devices.newCode(), devices.newCode(), 'wrong-code'];
+    const answers = await Promise.all(codes.map((code) => signIn({ code })));
+    const given = answers.slice(0, 2).map((answer) => bodyOf(answer));
+    const files = fs
+      .readdirSync(state, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name));
+    expect(files.map((file) => path.basename(file)).sort()).toEqual([
+      'devices.json',
+      'hub.log',
+    ]);
+    const all = files.map((file) => fs.readFileSync(file, 'utf-8')).join('');
+    for (const { credential: secret, device } of given) {
+      expect(all).not.toContain(secret);
+      // Who signed in is in the log, and in the list.
+      expect(all.split(device.id)).toHaveLength(3);
+    }
+    for (const secret of [...codes, credential, devices.cliCredential])
+      expect(all).not.toContain(secret);
+  });
+
+  // The rename is refused for as long as somebody has the file, as a scanner does.
+  it.runIf(process.platform === 'win32')(
+    'waits for a program that has the file',
+    async () => {
+      const file = path.join(state, 'devices.json').replaceAll("'", "''");
+      const holder = spawn(
+        'powershell',
+        [
+          '-NoProfile',
+          '-Command',
+          `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); 'held'; Start-Sleep -Milliseconds 400; $f.Close()`,
+        ],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] }
+      );
+      const ended = new Promise((resolve) => holder.once('close', resolve));
+      await new Promise((resolve) => holder.stdout.once('data', resolve));
+      expect(() => fs.readFileSync(path.join(state, 'devices.json'))).toThrow();
+      const answer = await signIn({ code: devices.newCode() });
+      expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+      await ended;
+      expect(saved()).toHaveLength(3);
+    }
+  );
 });

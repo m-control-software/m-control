@@ -75,6 +75,9 @@ describe('the address', () => {
     'http://localhost:29641/api/x',
     'http://127.0.0.1/api/x',
     'https://127.0.0.1:29641/api/x',
+    'http://127.0.0.1:29641@evil.test/api/x',
+    'http://x@127.0.0.1:29641/api/x',
+    'http://:x@127.0.0.1:29641/api/x',
   ])('is refused when the first line asks %s', (target) => {
     expect(ask([HOST], { target })).toBe('NOT_ALLOWED');
   });

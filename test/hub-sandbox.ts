@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as os from 'os';
@@ -9,6 +10,7 @@ import {
   HubAnswer,
   HubStatus,
   askHub,
+  askHubForSecret,
   hubStderrFile,
   isHubProcess,
   readHubRecord,
@@ -406,15 +408,33 @@ export const hubsIn = (box: Box): number[] =>
     })
     .map(Number);
 
+interface Asked {
+  agent?: http.Agent;
+  limitMs?: number;
+  credential?: string;
+  /** Makes it a POST. */
+  body?: object;
+}
+
 /** One request. It says after `limitMs` that no answer came. */
 export function get(
   port: number | null,
   route: string,
-  { agent, limitMs = 10_000 }: { agent?: http.Agent; limitMs?: number } = {}
+  { agent, limitMs = 10_000, credential, body: content }: Asked = {}
 ): Promise<{ status: number | undefined; body: string }> {
   return new Promise((resolve, reject) => {
-    const request = http.get(
-      { host: '127.0.0.1', port, path: route, agent },
+    const request = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: route,
+        agent,
+        method: content ? 'POST' : 'GET',
+        headers: {
+          ...(credential && { authorization: `Bearer ${credential}` }),
+          ...(content && { 'content-type': 'application/json' }),
+        },
+      },
       (response) => {
         let body = '';
         response.on('data', (chunk) => (body += chunk));
@@ -433,7 +453,40 @@ export function get(
       clearTimeout(timer);
       reject(err);
     });
+    request.end(content && JSON.stringify(content));
   });
+}
+
+/** What the hub of a state folder hands out over its channel. */
+export async function secretOf(
+  stateDir: string,
+  what: 'credential' | 'code'
+): Promise<string> {
+  const answer = await askHubForSecret(stateDir, what);
+  if (answer.outcome !== 'answered')
+    throw new Error(`No ${what}: ${JSON.stringify(answer)}`);
+  return answer.secret[what];
+}
+
+/** The credential of a browser that has just signed in. */
+export async function signIn(
+  stateDir: string,
+  port: number | null
+): Promise<string> {
+  const code = await secretOf(stateDir, 'code');
+  const { status, body } = await get(port, '/api/sign-in', { body: { code } });
+  if (status !== 200) throw new Error(`The sign-in ended with ${status}`);
+  return JSON.parse(body).credential;
+}
+
+/** The status of a request that needs `approve`, which only a browser has. */
+export async function approve(
+  port: number | null,
+  credential?: string
+): Promise<number | undefined> {
+  const body = { idempotencyKey: randomUUID() };
+  const answer = await get(port, '/api/test/approve', { credential, body });
+  return answer.status;
 }
 
 /** Makes the hub run in circles. It accepts connections, and answers nothing. */
