@@ -32,7 +32,12 @@ export default defineConfig({
   test: {
     environment: 'node',
     // By default, Vitest leaves one core free. In CI, nobody else needs it.
-    maxWorkers: process.env.CI ? '100%' : undefined,
+    // EXPERIMENT for B-115: X_MAX_WORKERS sets the number.
+    maxWorkers: process.env.X_MAX_WORKERS
+      ? Number(process.env.X_MAX_WORKERS)
+      : process.env.CI
+        ? '100%'
+        : undefined,
     // Which test belongs where: docs/ai/CODING-GUIDELINES.md -> "Tests".
     // `extends: true` gives a project everything above; without it, it has nothing.
     projects: [

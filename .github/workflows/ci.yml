@@ -123,36 +123,6 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
 
-  x-w6:
-    name: x workers 6
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          install: false
-          node-version-file: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: 'pnpm'
-
-      - name: Install and build core
-        run: node scripts/verify.mjs --only=install && node scripts/verify.mjs --only=build-core
-        shell: bash
-
-      - name: Tests
-        run: pnpm test:integration --maxWorkers=6
-        env:
-          TEMP: ${{ runner.temp }}
-          TMP: ${{ runner.temp }}
-
   x-w8:
     name: x workers 8
     runs-on: windows-latest
@@ -178,8 +148,40 @@ jobs:
         shell: bash
 
       - name: Tests
-        run: pnpm test:integration --maxWorkers=8
+        run: pnpm test:integration
         env:
+          X_MAX_WORKERS: 8
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+
+  x-w12:
+    name: x workers 12
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          node-version-file: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+
+      - name: Install and build core
+        run: node scripts/verify.mjs --only=install && node scripts/verify.mjs --only=build-core
+        shell: bash
+
+      - name: Tests
+        run: pnpm test:integration
+        env:
+          X_MAX_WORKERS: 12
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
 
