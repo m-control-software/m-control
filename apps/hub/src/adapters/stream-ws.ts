@@ -70,6 +70,8 @@ export class StreamSockets {
       maxPayload,
       perMessageDeflate: false,
       closeTimeout,
+      // Nothing that was sent goes back, and somebody could put a credential there.
+      handleProtocols: () => false,
     };
     this.server = new WebSocketServer(settings);
   }

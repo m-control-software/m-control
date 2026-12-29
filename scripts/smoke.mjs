@@ -14,7 +14,7 @@
 //   4. doctor must PASS
 //   5. run the protocol reference tools
 //   6. a run that fails must say so in its exit code
-//   7. the hub: start, ask, sign in and stop it, from a folder without node_modules
+//   7. the hub: start, ask, sign in, open its stream and stop it, from a folder without node_modules
 //
 // A tool with requiredConfig must ship test/smoke-config.json that supplies
 // every required key (test/conformance.int.test.ts enforces it). The file holds a
@@ -157,6 +157,30 @@ async function smokeSignIn(address, stateDir) {
   const signedIn = { authorization: `Bearer ${body.credential}` };
   // Signed in, so it is told that there is no such route.
   assert.equal((await ask('/api/none', signedIn)).status, 404);
+  await smokeStream(address, body.credential);
+}
+
+/** A WebSocket to the bundle: only here does the packed `ws` speak. */
+async function smokeStream(address, credential) {
+  const socket = new WebSocket(`${address.replace('http', 'ws')}/api/stream`);
+  const types = [];
+  const code = await new Promise((resolve, reject) => {
+    const late = () => reject(new Error(`the stream said only: ${types}`));
+    const timer = setTimeout(late, 10_000);
+    socket.onopen = () =>
+      socket.send(JSON.stringify({ type: 'hello', credential, cursor: null }));
+    socket.onmessage = ({ data }) => {
+      types.push(JSON.parse(data).type);
+      // A second message is one too many.
+      if (types.length === 2) socket.send('{}');
+    };
+    socket.onclose = (event) => {
+      clearTimeout(timer);
+      resolve(event.code);
+    };
+  });
+  assert.deepEqual(types, ['start', 'snapshot']);
+  assert.equal(code, 4400, `the stream was closed with ${code}`);
 }
 
 /**

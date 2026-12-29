@@ -366,6 +366,20 @@ describe('hello', () => {
   });
 });
 
+describe('a stream that the hub has closed', () => {
+  it('still says why when more changes before the client has answered', async () => {
+    const client = raw(good(), frame(helloOf(DASHBOARD)));
+    await client.until('"devices"');
+    client.socket.write(frame(' '.repeat(5000)));
+    let n = 0;
+    const timer = setInterval(() => board.putSession(full((n += 1))), 2);
+    const all = await client.ended.finally(() => clearInterval(timer));
+    // 1009, in the last frame that it got.
+    expect(all.endsWith('\x88\x02\x03\xf1')).toBe(true);
+    await expectClean();
+  });
+});
+
 describe('a client that does not say hello', () => {
   // The one test that waits as long as the hub really does.
   it('is closed after two seconds, and got nothing', async () => {
@@ -391,6 +405,7 @@ describe('a client that does not say hello', () => {
     for (const client of [inHeader, half]) {
       const [head, frames] = (await client.ended).split('\r\n\r\n');
       expect(head).toMatch(/^HTTP\/1\.1 101 /);
+      expect(head).not.toContain(DASHBOARD);
       expect(frames).toBe('\x88\x02\x11\x31');
     }
     await expectClean();
@@ -421,6 +436,53 @@ describe('a cursor over the wire', () => {
       'snapshot',
     ]);
     expect(notResumed).toEqual([[idOf(2), null]]);
+  });
+});
+
+describe('a client that connects while sessions change', () => {
+  it('ends with the board of the hub, whatever it got first', async () => {
+    let isDone = false;
+    const changes = (async () => {
+      for (let n = 0; !isDone; n += 1) {
+        board.putSession(full(n % 9, { title: `${n}` }));
+        if (n % 4 === 0) board.removeSession(HUB, idOf(n % 5));
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    })();
+    const boards = await Promise.all(
+      Array.from({ length: 12 }, async (_, i) => {
+        const has = new Map<string, unknown>();
+        const take = (messages: Stream['got']) => {
+          for (const message of messages)
+            if (message.type === 'snapshot') {
+              has.clear();
+              for (const one of message.sessions) has.set(one.id, one);
+            } else if (message.type === 'changed')
+              has.set(message.entity.id, message.entity);
+            else if (message.type === 'gone') has.delete(message.id);
+        };
+        const first = await signedIn(DASHBOARD);
+        await first.until(3 + i);
+        first.leave();
+        await first.closed;
+        take(first.got);
+        const second = await signedIn(DASHBOARD, first.cursor());
+        await second.until(20);
+        return { has, take, second };
+      })
+    );
+    isDone = true;
+    await changes;
+    // Behind everything else, for each of them.
+    board.putSession(full(77));
+    for (const { has, take, second } of boards) {
+      await vi.waitFor(() =>
+        expect(JSON.stringify(second.got.at(-1))).toContain(idOf(77))
+      );
+      take(second.got);
+      const now = new Map(board.all('sessions').map((one) => [one.id, one]));
+      expect(has).toEqual(now);
+    }
   });
 });
 
@@ -479,6 +541,9 @@ describe('the limits', () => {
     await silent.opened;
     const over = open();
     expect(await over.closed).toEqual({ code: 1013, reason: '' });
+    // Its hello is on the way already, and brings nothing any more.
+    const eager = raw(good(), frame(helloOf(DASHBOARD)));
+    expect((await eager.ended).split('\r\n\r\n')[1]).toBe('\x88\x02\x03\xf5');
     board.putSession(full(1));
     for (const each of all) await each.until(3);
 
