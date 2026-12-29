@@ -18,7 +18,7 @@ processes, growing into a control center for one developer's working day
 | `packages/core` | `@m-control/core`, the runtime library. No CLI concerns. |
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
-| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. Only its health so far. |
+| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health and the sign-in of a browser. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
@@ -173,7 +173,8 @@ session without a role simply does what the user asks.
   component. What a status looks like is `STATUSES` there.
 - No hardcoded paths: `path.join`, config or env. Everything must work on Windows
   (primary) and Linux.
-- Credentials stay in the config file. Never print, log, copy or commit one
+- Credentials stay in the config file, and those that the hub issues stay with whoever got them.
+  Never print, log, copy or commit one
   (ADR-0009, rule 4; `docs/architecture/constraints.md` §3).
 - This repo is public. Personal and client data (packs, names, paths) lives in
   directories that the config points to, never here.

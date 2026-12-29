@@ -6,7 +6,7 @@
 The hub SHALL answer a request only when its `Host` header is there exactly once and is `127.0.0.1:<port>`, with the
 port that the hub listens on, and when its target is a path or names that same address. Any other request SHALL be
 refused with `NOT_ALLOWED`, whatever route it asks for and whatever credential it carries. The name `localhost` SHALL be
-refused too.
+refused too, and so SHALL a target with a user name in it. On port 80 the port is left out, as every HTTP client does.
 
 #### Scenario: A name that leads to this machine
 - **WHEN** a page under another name, which leads to `127.0.0.1`, asks the hub for its health
@@ -107,6 +107,21 @@ most 60 seconds, and not after the hub has stopped. Any other code SHALL be answ
 - **WHEN** a page of another origin sends a valid code
 - **THEN** the answer is 403 with `NOT_ALLOWED`, and the code still works for the page of the hub
 
+### Requirement: A credential is handed out only when it is saved
+When the hub cannot save the device of a new credential, it SHALL answer `INTERNAL` and SHALL NOT hand the credential
+out. The code SHALL stay good for the rest of its time.
+
+#### Scenario: A full disk
+- **WHEN** a page sends a valid code, and there is no room for the new device
+- **THEN** the answer is 500 with `INTERNAL` and has no credential, and the same code works when there is room again
+
+### Requirement: At most eight codes are open
+At most eight one-time codes SHALL be valid at the same time. A ninth SHALL take the place of the oldest.
+
+#### Scenario: One too many
+- **WHEN** the hub hands out nine codes within a minute, and none of them was traded
+- **THEN** the first one is answered with `NOT_SIGNED_IN`, and the other eight work
+
 ### Requirement: The command line gets no way to approve
 The credential that `mctl` gets SHALL have the scopes `status` and `content`, and the place `this-machine`. It SHALL
 NOT have `approve` or `control`.
@@ -157,12 +172,17 @@ of the request: it may say what was expected, such as the address of the hub.
 - **THEN** the answer is 404 with `NOT_FOUND`
 
 ### Requirement: What is refused before a route gets a status only
-What the hub refuses before it reads the headers of a request SHALL get at most a status, without a body: what is not
-valid HTTP, a request without any `Host`, `OPTIONS *`, an `Expect` other than `100-continue`, and headers that are too
-long. `CONNECT` SHALL get no answer at all: the connection is closed.
+What the hub refuses before it can compare the address of a request SHALL get at most a status, without a body: what is
+not valid HTTP, a request without any `Host`, a `Host` or a target that is no address at all, a target with an encoded
+way up (`%2e%2e`), `OPTIONS *`, an `Expect` other than `100-continue`, and headers that are too long. `CONNECT` SHALL
+get no answer at all: the connection is closed.
 
 #### Scenario: No Host
 - **WHEN** a client sends a request without `Host`
+- **THEN** the answer is 400, without a body
+
+#### Scenario: A Host that is none
+- **WHEN** a client sends a `Host` with a space in it
 - **THEN** the answer is 400, without a body
 
 ### Requirement: An action carries an idempotency key

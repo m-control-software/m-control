@@ -89,6 +89,14 @@ copies or syncs them, and never sends them to a client, another device or anothe
 > two: ask what runs, and stop it. Everything else goes through the API, with a credential.
 > D-06 is decided: Hono.
 
+> **Note, 2026-12-29 (B-114):** a credential travels in `Authorization: Bearer`, never in a cookie or an
+> address: a browser sends a cookie to every program on `127.0.0.1`, whatever its port. Whoever may use
+> the local channel gets a first credential without having one: the CLI its own, with `status` and
+> `content`, never `approve` or `control`; a browser a one-time code that it trades. The hub keeps
+> digests of the credentials in `devices.json`. Shared settings are in the store of the hub, a
+> screen's own in its browser, and the hub never writes `config.json`. The reasons are in the design
+> of the archived change `b-114-access-and-settings`.
+
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
 resumable event stream, idempotent and audited actions, and a transport behind an interface.

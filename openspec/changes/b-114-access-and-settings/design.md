@@ -8,7 +8,7 @@ scope includes another one, the CLI gets no `approve`, titles and branches need 
 before all routes.
 
 Much of this was tried outside of the repository, on Linux: see [What was tried](#what-was-tried). **What is said about
-Windows is reasoning.** [What only Windows can show](#what-only-windows-can-show) lists it.
+Windows was reasoning when this was written.** [What only Windows can show](#what-only-windows-can-show) lists it.
 
 A rule for everything below, as in B-113: **what no item up to B-115 needs is not built here.** This is a tool for one
 user on one machine today. The seams are for the devices of Phase 7; the walls are not built yet.
@@ -347,6 +347,8 @@ client keeps its credential.
 packages/contracts/src/sign-in.ts          SignIn, SignedIn; the route in routes.ts
 apps/hub/src/domain/gate.ts                decide(): the six checks, pure
 apps/hub/src/app/devices.ts                the list in memory, codes, credentials; what the channel and the route call
+apps/hub/src/app/refused.ts                how a use case says no with a code of the contract
+apps/hub/src/adapters/secrets.ts           random values and the digest: `app/` may not use a Node built-in
 apps/hub/src/adapters/devices-file.ts      reading and writing devices.json
 apps/hub/src/adapters/api.ts               the gate before all routes; the check of the scopes at the start
 apps/hub/src/adapters/channel.ts           the commands `credential` and `code`
@@ -408,11 +410,29 @@ owner wants the reasons outside of an archived change, decisions 1 and 2 are wha
   HTML and sets a content policy; B-703 replaces it for devices elsewhere.
 - **Another user who takes the port** gets what the browser kept. → Named in the README. Nothing on loopback prevents
   it.
-- **On Windows, another user can also create the pipe of the channel first,** since B-104. The hub then does not start
-  and says so, but `mctl` would ask that program for its credential and its port, and talk to it. Reasoning only. →
-  Told to the orchestrator as found on the way; a client can ask Windows which process owns a pipe, but Node cannot.
+- **On Windows, another user can also create the pipe of the channel first,** since B-104. Tried while this was built,
+  see "What was found while building". → Not solved here. It has to be before `mctl hub open` (B-105).
 - **A route with no caller.** → Tests through the real hub, and B-105 follows.
 - **`devices.json` grows** with every browser whose storage was cleared. → A few hundred bytes each. The list for
   people removes them.
-- **B-116 is not merged yet.** → This change is built after it; the deltas for `hub` and `cli` only add requirements,
-  so they do not depend on its wording.
+
+## What was found while building
+
+- **The adapter answers some requests before the gate sees them:** a `Host` or a target that is no address, and an
+  encoded way up in a path. They get 400 without a body, so the delta of `hub-api` says that too. Nothing of a route is
+  reached.
+- **A target with a user name in it** (`http://x@127.0.0.1:…/`) got past the comparison of the address, and then failed
+  as a fault of the hub, which anybody could have used to fill its log. The gate refuses it.
+- **The gate asks Hono which route it is about to run** (`matchedRoutes`) and does not look the path up again. Hono
+  decodes a path, and two answers to "which route" would be a way around.
+- **When a device cannot be saved,** the browser gets `INTERNAL` and no credential, and the code can be used again.
+- **A file that can be neither read nor moved away** is never written over: until it can be moved, no browser can sign in.
+- **The pipe on Windows,** tried with two throwaway users on a runner of CI:
+  - While the hub runs, another user can neither connect to its channel nor add an instance of the pipe, and cannot read
+    or write the default state folder.
+  - While no hub runs, another user can have the names first. With rights for everybody, `mctl hub status` and
+    `mctl hub start` say that a hub runs, with the address that the other program gives, and exit with 0. The two new
+    questions get what that program says. `mctl hub stop` ended a process of the victim that the program named, because
+    it also had the name that proves a process.
+  - A state folder outside of the home has the rights of the place where it is, so another user can change the list of
+    devices there.

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Who may do what in the hub.** Every request has to name the hub by its own address and may not come from a
+  page of another origin. Every route but the health and the sign-in needs the credential of a device, in
+  `Authorization: Bearer`, and that device needs the scope of the route. `mctl` gets its credential over the local
+  channel, without the right to approve or to control. A browser gets a one-time code there and trades it at
+  `POST /api/sign-in`. The hub remembers devices in `devices.json` in its state folder, without their credentials,
+  and keeps them over an update and a rollback. `mctl hub status` says when that file could not be read.
+  Nothing uses this yet: the first is the dashboard, with `mctl hub open`. The contract has version 2.
+
 - **The hub of a checkout, and `mctl hub start`, `stop` and `status`.** The hub is the process that will
   run all day (ADR-0015). So far it answers only its health, on `127.0.0.1`, with a port and a state
   folder of its own for a checkout: 29641 and `~/.m-control/state-dev`. `start` returns when it answers.

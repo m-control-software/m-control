@@ -20,6 +20,18 @@ checkout SHALL each have their own devices, and a credential of one SHALL NOT wo
 - **WHEN** a credential of the installed hub is sent to the hub of a checkout
 - **THEN** the answer is 401
 
+### Requirement: No device is lost while another one is saved
+A change of `devices.json` SHALL be whole or not there at all, also when the hub crashes meanwhile and when the disk is
+full. The devices from before SHALL stay known.
+
+#### Scenario: A crash while a device is saved
+- **WHEN** the hub is killed after it has written the new list, and before that took the place of the old one
+- **THEN** the next hub knows every device from before, and what was left over does no harm
+
+#### Scenario: Another program has the file for a moment
+- **WHEN** a scanner has `devices.json` open while the hub reads or replaces it, which Windows refuses then
+- **THEN** the hub tries again for a second or two, and no device is lost
+
 ### Requirement: Versions share the file of devices
 A hub SHALL keep in `devices.json` what it does not know: a field, a kind of client, a scope. A scope that it does not
 know SHALL allow nothing. A credential that one version issued SHALL work with every other version that reads the same
@@ -40,7 +52,8 @@ SHALL say so in its log. Every client then has to get a new credential.
 ### Requirement: The local channel hands out the first credential
 Over the channel that only the user's own account can use, the hub SHALL hand out the credential of `mctl` and a
 one-time code for a browser, and SHALL hand out neither in any other way. The credential of `mctl` SHALL be valid until
-that hub stops and SHALL be in no file. A hub that does not know these commands SHALL answer as for any unknown command.
+that hub stops and SHALL be in no file. A hub that starts or stops SHALL hand out neither. A hub that does not know these
+commands SHALL answer as for any unknown command.
 
 #### Scenario: mctl asks
 - **WHEN** `mctl` asks a running hub for its credential, and sends a request with it

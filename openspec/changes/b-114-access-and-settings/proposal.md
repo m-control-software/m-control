@@ -52,10 +52,8 @@ None.
 - **`packages/core`:** the client of the local channel learns two more questions. `mctl` gets no new command.
 - **A new file in the state folder,** `devices.json`. From now on an older and a newer hub read the same file after an
   update and a rollback, so its format is a contract (`design.md`, decision 5).
-- **B-116 (#48) changes some of the same files:** `apps/hub/src/index.ts`, `apps/hub/src/check.ts`,
-  `apps/hub/AGENTS.md`, `apps/hub/test/trial-hub.ts`, `test/hub-sandbox.ts`, `test/hub-commands.int.test.ts`,
-  `openspec/specs/hub/spec.md`, `openspec/specs/cli/spec.md`, `CHANGELOG.md`, `docs/ROADMAP.md` and
-  `docs/architecture/constraints.md`. This change is built on `main` after #48 is merged. Its trial before a switch,
-  `--check`, has to pass the gate without a file and without a port (decision 9).
+- **Built on `main` after B-116 (#48).** Its trial before a switch, `--check`, passes the gate without a file and
+  without a port (decision 9), and its tests of a switch now show that a browser stays signed in over an update and a
+  rollback.
 - **Documents:** a note in ADR-0015 that closes "how a client gets its credential, which scopes the CLI gets and where
   settings live". No new ADR: see `design.md`, "Documents".
