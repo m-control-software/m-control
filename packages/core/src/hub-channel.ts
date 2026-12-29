@@ -70,7 +70,7 @@ export interface HubStatus {
   store?: {
     /** Where the damaged store is that this hub replaced with an empty one. */
     replaced: string | null;
-    /** The version that added something to the store that this hub does not know. */
+    /** Who added something to the store that this hub does not know, such as "m-control 0.6.0". */
     newerBy: string | null;
   };
 }

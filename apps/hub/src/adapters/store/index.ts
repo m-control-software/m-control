@@ -11,6 +11,8 @@ import {
   cannotMake,
   cannotOpen,
   cannotReplace,
+  nameOf,
+  notAFile,
   notLocal,
   sqliteCode,
   tooNew,
@@ -25,8 +27,13 @@ import { type Layout, MIGRATIONS, type Migration, migrate } from './migrations';
  * So: small statements, an index for every table that grows, and old rows go in batches.
  */
 
-/** How long a start tries to open the store, and how long a write waits for another program. */
+/**
+ * How long a start tries to open the store, how long damage has to stay the same before it
+ * counts, and how long a write waits for another program.
+ */
 const WAIT_MS = 1000;
+/** After so many times of that, a store that goes on changing is left alone. */
+const MAX_WAITS = 5;
 
 export interface StoreOptions {
   stateDir: string;
@@ -44,7 +51,7 @@ export interface Store {
   actions: ActionLog;
   /** Where the damaged store is that an empty one has replaced. null: nothing was lost. */
   readonly replaced: string | null;
-  /** The version that has added something that this hub does not know. null: none. */
+  /** Who has added something that this hub does not know: "m-control 0.6.0". null: nobody. */
   readonly newerBy: string | null;
   /** The layout from before, when this start has changed it. */
   readonly changedFrom: number | null;
@@ -57,7 +64,8 @@ export interface Store {
 
 /** What the file has to say about itself. */
 interface Row extends Layout {
-  changedBy: string;
+  /** null: what is there is no version. */
+  changedBy: string | null;
   /** The name of the damaged file that this store has replaced. */
   replaced: string | null;
 }
@@ -70,16 +78,32 @@ class Damaged extends MControlError {
 }
 
 class TooNew extends MControlError {
-  constructor(readonly changedBy: string) {
-    super(`The store is of ${changedBy}`, 'STORE_TOO_NEW');
+  constructor(readonly changedBy: string | null) {
+    super(`The store is of ${nameOf(changedBy)}`, 'STORE_TOO_NEW');
   }
 }
 
 /** SQLITE_ERROR, SQLITE_CORRUPT and SQLITE_NOTADB, while the file is read for the first time. */
 const CONTENT_KINDS = [1, 11, 26];
 
-function readRow(db: DatabaseSync): Row {
+/** `0.5.0-1a2b3c4`, and nothing that a terminal could take for something else. */
+const VERSION = /^\d+\.\d+\.\d+(-[\w.-]{1,40})?$/;
+
+/** Every column of every table, as `table.column`. */
+const columnsOf = (db: DatabaseSync): string[] =>
+  db
+    .prepare(
+      `SELECT t.name || '.' || c.name AS name
+       FROM sqlite_schema AS t, pragma_table_info(t.name) AS c
+       WHERE t.type = 'table'`
+    )
+    .all()
+    .map(({ name }) => String(name));
+
+/** What the store says about itself. Throws `Damaged` when it is not what a hub has made. */
+function readRow(db: DatabaseSync, migrations: readonly Migration[]): Row {
   let row: Record<string, unknown> | undefined;
+  let columns: string[];
   try {
     // Reading alone does not notice every damage.
     const [found] = db.prepare('PRAGMA quick_check(1)').all();
@@ -88,6 +112,7 @@ function readRow(db: DatabaseSync): Row {
     row = db
       .prepare('SELECT layout, oldest_layout, changed_by, replaced FROM store')
       .get();
+    columns = columnsOf(db);
   } catch (err) {
     const code = sqliteCode(err);
     if (code === undefined || !CONTENT_KINDS.includes(code & 0xff)) throw err;
@@ -96,12 +121,23 @@ function readRow(db: DatabaseSync): Row {
   // No hub has written another number, and none could go on from it.
   if (row === undefined || Number(row.layout) < 1)
     throw new Damaged('it does not say what it is');
-  return {
+  const changedBy = String(row.changed_by);
+  const read: Row = {
     layout: Number(row.layout),
     oldest: Number(row.oldest_layout),
-    changedBy: String(row.changed_by),
+    changedBy: VERSION.test(changedBy) ? changedBy : null,
     replaced: row.replaced === null ? null : String(row.replaced),
   };
+  // Of a layout that this hub cannot use, it does not know what belongs to it.
+  if (canBeUsed(read, migrations.length)) {
+    const { db: whole, close } = openMemoryStore(
+      migrations.slice(0, read.layout)
+    );
+    const missing = columnsOf(whole).find((name) => !columns.includes(name));
+    close();
+    if (missing) throw new Damaged(`${missing} is missing`);
+  }
+  return read;
 }
 
 const canBeUsed = ({ layout, oldest }: Layout, newest: number) =>
@@ -160,7 +196,7 @@ export async function openStore({
       try {
         const db = new DatabaseSync(file, { readOnly: true });
         try {
-          if (canBeUsed(readRow(db), newest)) return file;
+          if (canBeUsed(readRow(db, migrations), newest)) return file;
         } finally {
           db.close();
         }
@@ -175,7 +211,7 @@ export async function openStore({
   function connect(): { db: DatabaseSync; row: Row } {
     const db = new DatabaseSync(files.db, { timeout: 0 });
     try {
-      const row = readRow(db);
+      const row = readRow(db, migrations);
       if (!canBeUsed(row, newest)) throw new TooNew(row.changedBy);
       const journal = db.prepare('PRAGMA journal_mode = WAL').get();
       if (journal?.journal_mode !== 'wal') throw notLocal(files.db);
@@ -189,38 +225,49 @@ export async function openStore({
     }
   }
 
-  /** undefined: it is damaged. Whatever keeps the hub from reading it is no damage. */
+  /**
+   * undefined: it is damaged. That is so when every look says it for as long as the hub waits for
+   * a lock too, and the files can be read in full and stay the same meanwhile. SQLite says the
+   * same of a page that it only could not read, and of a file that somebody is still writing.
+   */
   async function open(): Promise<ReturnType<typeof connect> | undefined> {
-    const end = Date.now() + waitMs;
-    let isSuspect = false;
+    const start = Date.now();
+    /** Since when it is damaged and nothing has changed. */
+    let still: { since: number; content: string } | undefined;
     for (;;) {
       let fault: unknown;
       try {
-        if (await files.isTooShort()) throw new Damaged('it is too short');
+        const what = await files.look();
+        if (what === 'folder' || what === 'no file')
+          throw notAFile(files.db, what === 'folder');
+        if (what === 'too short') throw new Damaged('it is too short');
         return connect();
       } catch (err) {
         if (err instanceof TooNew)
           throw tooNew(copy, files.db, err.changedBy, await findBackup());
+        if (err instanceof MControlError && !(err instanceof Damaged))
+          throw err;
         fault = err;
       }
+      let limit = waitMs;
       if (fault instanceof Damaged) {
-        // SQLite says the same of a page that it could not read just now. So the whole file has
-        // to be readable, and then the finding has to be there a second time.
         try {
-          await files.readAll();
-          if (isSuspect) return undefined;
-          isSuspect = true;
-          continue;
+          const content = await files.readAll();
+          const now = Date.now();
+          if (still?.content !== content) still = { since: now, content };
+          else if (now - still.since >= waitMs) return undefined;
+          fault = new MControlError(
+            'it changes all the time, so another program is writing it',
+            'STORE_CHANGES'
+          );
+          limit = waitMs * MAX_WAITS;
         } catch (err) {
           fault = err;
+          still = undefined;
         }
-      }
-      isSuspect = false;
-      if (Date.now() >= end)
-        throw fault instanceof MControlError
-          ? fault
-          : cannotOpen(files.db, fault);
-      await pause(50);
+      } else still = undefined;
+      if (Date.now() - start > limit) throw cannotOpen(files.db, fault);
+      await pause(waitMs / 20);
     }
   }
 
@@ -264,7 +311,7 @@ export async function openStore({
     return {
       ...partsOf(db),
       replaced: row.replaced && path.join(stateDir, row.replaced),
-      newerBy: row.layout > newest ? row.changedBy : null,
+      newerBy: row.layout > newest ? nameOf(row.changedBy) : null,
       changedFrom: isOld ? row.layout : null,
       started() {
         if (row.replaced) db.exec('UPDATE store SET replaced = NULL');

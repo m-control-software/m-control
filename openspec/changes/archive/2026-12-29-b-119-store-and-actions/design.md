@@ -421,7 +421,17 @@ power loss; everything about Windows; a virus scanner; a network share.
 Step 1, 2026-12-29. Nothing here changes an answer of the owner.
 
 - **SQLite reports a page that it could not read as a finding of `quick_check`,** in the same row as damage, and not as
-  an error. So a finding counts only when the whole file can be read right after it, and when the check says it again.
+  an error. It says the same of a file that another program is still copying. So a finding counts only when it stays for
+  as long as the hub waits for a lock (1 second), and the whole file can be read and has the same content all the time.
+  When it goes on changing for 5 seconds, the hub does not start. A copy that stands still for a second in its middle is
+  still taken for damage; the file is kept, as always.
+- **A store with a table or column of its layout missing is damaged too,** by the same rule. SQLite finds nothing wrong
+  with it. A `hub.db` that is a folder is not: it is left alone, and the message says what it is.
+- **The check does not cover `hub.db-wal`.** After a kill the latest rows are only there. SQLite takes a wrong checksum in
+  it for the end, so damage there loses what comes after it, and nobody can notice.
+- **The list of devices has the same gap as the store had:** it was told only by the hub that lost it. `devices.json` now
+  has a field `replaced` until a hub has run. An older hub keeps it and does not know it.
+- **`changed_by` is only used when it looks like a version,** because it is printed.
 - **An empty `hub.db` is damage, not a new store.** A new store is made as `hub.new.db` and renamed, so a `hub.db` that is
   empty has lost something. Otherwise that loss would be silent.
 - **A replaced store was told only by the hub that replaced it.** When that one then found its port in use, the next one

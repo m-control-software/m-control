@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
+import * as net from 'net';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
 import { describe, expect, it, type TestContext } from 'vitest';
@@ -139,6 +140,32 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
     expect(await told((await box.status())?.port ?? null)).toMatchObject({
       notices: [],
     });
+  });
+
+  it('and a list of devices are told by the hub that runs, when the one that lost them did not', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    fs.mkdirSync(box.state, { recursive: true });
+    fs.writeFileSync(box.inState('hub.db'), 'damaged'.repeat(1000));
+    fs.writeFileSync(box.inState('devices.json'), '{ "formatVersion": 1, "hu');
+    const server = net.createServer();
+    onTestFinished(() => void server.close());
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve)
+    );
+    const { port } = server.address() as net.AddressInfo;
+    const failed = await box.mctl(['hub', 'start'], {
+      extra: { M_CONTROL_HUB_PORT: String(port) },
+    });
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain(`Port ${port} is in use`);
+    const next = await box.mctl(['hub', 'start']);
+    expect(next.status, next.stderr).toBe(0);
+    expect(next.stdout).toMatch(/could be done a second time[^]*sign in again/);
+    await stop(box);
+    const last = await box.mctl(['hub', 'start']);
+    expect(last.stdout).not.toMatch(/damaged|sign in/);
   });
 
   it('that another program holds keeps the hub from starting, and nothing is changed', async ({

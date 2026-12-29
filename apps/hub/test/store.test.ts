@@ -46,7 +46,7 @@ const open = (version = OLD, more: Partial<StoreOptions> = {}) =>
   openStore({
     stateDir: state,
     copy: copyOf(version),
-    waitMs: 0,
+    waitMs: 20,
     waitsMs: [0, 0],
     onLeftOver: (err) => {
       throw err;
@@ -111,6 +111,19 @@ describe('the store', () => {
     expect(store).toMatchObject({ replaced: null, newerBy: null });
     store.close();
     expect(names()).toEqual(['hub.db']);
+  });
+
+  it('has every change on the disk before it goes on', async () => {
+    const exec = vi.spyOn(DatabaseSync.prototype, 'exec');
+    const store = await open();
+    const db = exec.mock.contexts.at(-1) as DatabaseSync;
+    const read = (pragma: string) =>
+      Object.values(db.prepare(`PRAGMA ${pragma}`).get()!)[0];
+    // 2 is FULL. Less than that can lose the key of an action that has run.
+    expect(read('synchronous')).toBe(2);
+    expect(read('journal_mode')).toBe('wal');
+    expect(read('busy_timeout')).toBe(1000);
+    store.close();
   });
 
   it('still has every record after a restart', async () => {
@@ -261,7 +274,10 @@ describe('an older hub', () => {
   it('goes on when the newer one only added something, and nothing is lost', async () => {
     await record(1, newer('adds'));
     const store = await open();
-    expect(store).toMatchObject({ newerBy: NEW, replaced: null });
+    expect(store).toMatchObject({
+      newerBy: `m-control ${NEW}`,
+      replaced: null,
+    });
     store.close();
     await record(2);
     await record(3, newer('adds'));
@@ -357,6 +373,34 @@ What you can do:
     const message = await messageOf(open());
     expect(message).toMatch(has);
     expect(message).not.toMatch(hasNot);
+  });
+
+  it.each([
+    '',
+    '1.2',
+    '9.9.9-x\nRun this: rm',
+    '\u001b[31m1.0.0',
+    'x'.repeat(99),
+  ])('prints no version that is none: %j', async (text) => {
+    const mark = (oldest: number) => {
+      const db = new DatabaseSync(at('hub.db'));
+      db.prepare(
+        'UPDATE store SET layout = 99, oldest_layout = ?, changed_by = ?'
+      ).run(oldest, text);
+      db.close();
+    };
+    await record(1);
+    mark(99);
+    const message = await messageOf(open());
+    expect(message).toContain(
+      'What happened: a newer version of m-control ran here before'
+    );
+    expect(message).toContain('Install the newest version of m-control');
+    if (text) expect(message).not.toContain(text);
+    mark(1);
+    const store = await open();
+    expect(store.newerBy).toBe('a newer version of m-control');
+    store.close();
   });
 
   it('says that the store of a checkout can be deleted', async () => {
@@ -456,6 +500,32 @@ describe('a damaged store', () => {
     }
   );
 
+  it.each<[string, (db: DatabaseSync) => void]>([
+    ['a table', (db) => db.exec('DROP TABLE audit')],
+    ['a column', (db) => db.exec('ALTER TABLE audit DROP COLUMN client')],
+  ])('is one without %s of its layout', async (_what, damage) => {
+    await record(1);
+    const db = new DatabaseSync(at('hub.db'));
+    damage(db);
+    db.close();
+    const store = await open();
+    expect(store.replaced).not.toBeNull();
+    store.close();
+    // Also when a newer hub has added to it, and when it is an older one.
+    for (const [first, next] of [
+      [newer('adds'), () => open()],
+      [open(), () => newer('adds')],
+    ] as const) {
+      (await first).close();
+      const again = new DatabaseSync(at('hub.db'));
+      damage(again);
+      again.close();
+      const { replaced, close } = await next();
+      close();
+      expect(replaced).not.toBeNull();
+    }
+  });
+
   it('is told until a hub has run, and not after that', async () => {
     fs.writeFileSync(at('hub.db'), 'x');
     // Such as one that finds its port in use.
@@ -517,6 +587,69 @@ describe('a damaged store', () => {
     expect(await messageOf(open())).toContain('disk is full');
     expect(names()).toEqual(['hub.db']);
     expect(bytes().toString()).toBe('precious');
+  });
+});
+
+describe('a store that another program is just writing', () => {
+  /** Writes the store like a slow copy: a page every 25 ms. */
+  function copySlowly(content: Buffer, more = () => {}) {
+    const handle = fs.openSync(at('hub.db'), 'r+');
+    let done = 0;
+    return new Promise<void>((resolve) => {
+      const timer = setInterval(() => {
+        fs.writeSync(handle, content, done, 4096, done);
+        done += 4096;
+        if (done < content.length) return;
+        clearInterval(timer);
+        fs.closeSync(handle);
+        more();
+        resolve();
+      }, 25);
+    });
+  }
+
+  it.each([
+    ['grows', () => Buffer.alloc(0)],
+    [
+      'has its size from the first moment',
+      (size: number) => Buffer.alloc(size),
+    ],
+  ])('is not taken for a damaged one: it %s', async (_what, begin) => {
+    await filled();
+    const good = bytes();
+    expect(good.length / 4096).toBeGreaterThan(8);
+    fs.writeFileSync(at('hub.db'), begin(good.length));
+    const copied = copySlowly(good);
+    const store = await open(OLD, { waitMs: 300 });
+    await copied;
+    expect(store.replaced).toBeNull();
+    store.close();
+    expect(recorded()).toHaveLength(200);
+  });
+
+  it('is left alone when that does not end', async () => {
+    fs.writeFileSync(at('hub.db'), 'x'.repeat(5000));
+    const timer = setInterval(
+      () => fs.appendFileSync(at('hub.db'), 'more'),
+      10
+    );
+    try {
+      const message = await messageOf(open(OLD, { waitMs: 100 }));
+      expect(message).toContain('another program is writing it');
+      expect(message).toContain('It was not changed');
+    } finally {
+      clearInterval(timer);
+    }
+    expect(names()).toEqual(['hub.db']);
+  });
+
+  it('is damaged when it stays so for as long as the hub waits', async () => {
+    fs.writeFileSync(at('hub.db'), 'x'.repeat(5000));
+    const from = Date.now();
+    const store = await open(OLD, { waitMs: 300 });
+    expect(Date.now() - from).toBeGreaterThanOrEqual(300);
+    expect(store.replaced).not.toBeNull();
+    store.close();
   });
 });
 
@@ -648,10 +781,17 @@ describe('a store that cannot be opened right now', () => {
     expect(recorded()).toEqual([idOf(1)]);
   });
 
-  it('can be a folder with that name', async () => {
+  it('can be a folder with that name, and that is what it says', async () => {
     fs.mkdirSync(at('hub.db'));
-    expect(await messageOf(open())).toContain('It was not changed');
+    fs.writeFileSync(at('hub.db', 'mine'), 'precious');
+    expect(await messageOf(open())).toBe(
+      `The hub cannot use its store: ${at('hub.db')} is a folder and not a file.
+The hub has not touched it, because it can hold anything. Give it another name or move it away.
+Then run: mctl hub start`
+    );
     expect(names()).toEqual(['hub.db']);
+    fs.renameSync(at('hub.db'), at('mine'));
+    (await open()).close();
   });
 
   it('is said when the state folder is on another computer', async () => {

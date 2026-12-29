@@ -59,6 +59,13 @@ export const notLocal = (file: string) =>
     'STORE_NOT_LOCAL'
   );
 
+export const notAFile = (file: string, isFolder: boolean) =>
+  new MControlError(
+    `The hub cannot use its store: ${file} is ${isFolder ? 'a folder and not a file' : 'not a file'}.\n` +
+      `The hub has not touched it, because it can hold anything. Give it another name or move it away.\nThen run: mctl hub start`,
+    'STORE_NOT_A_FILE'
+  );
+
 export const cannotOpen = (file: string, err: unknown) =>
   new MControlError(
     `The hub cannot open its store, ${file}: ${reasonOf(err)}\n` +
@@ -123,11 +130,15 @@ export function cannotChange(
   );
 }
 
+/** Who has changed the store. null: what it says is no version. */
+export const nameOf = (version: string | null) =>
+  version ? `m-control ${version}` : 'a newer version of m-control';
+
 /** `backup`: a copy of the store that this hub can use, if there is one. */
 export function tooNew(
   copy: Installation,
   file: string,
-  changedBy: string,
+  changedBy: string | null,
   backup: string | undefined
 ): MControlError {
   const { version, kind } = copy;
@@ -136,7 +147,7 @@ export function tooNew(
     ways.push(
       'go forward to the newer code again, build it, then: mctl hub start'
     );
-  else if (otherVersion(copy) === changedBy)
+  else if (changedBy && otherVersion(copy) === changedBy)
     ways.push(
       `go forward to ${changedBy} again:  mctl rollback, then mctl hub start`
     );
@@ -151,11 +162,13 @@ export function tooNew(
       `delete ${file}: it is only the store of a development hub. What it recorded is lost then`
     );
   if (ways.length === 0)
-    ways.push(`install ${changedBy} or a newer version, then: mctl hub start`);
+    ways.push(
+      `install ${changedBy ? `${changedBy} or a newer version` : 'the newest version of m-control'}, then: mctl hub start`
+    );
   return new MControlError(
     text(
       `The hub of m-control ${version} cannot use its store.`,
-      `m-control ${changedBy} ran here before and changed the store in a way that this older\n` +
+      `${nameOf(changedBy)} ran here before and changed the store in a way that this older\n` +
         'version does not understand. Nothing was changed now, and nothing is lost.',
       ways
     ),

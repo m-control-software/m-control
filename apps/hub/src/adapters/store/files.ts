@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import type { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
@@ -45,25 +46,40 @@ export class StoreFiles {
     return isThere(this.db);
   }
 
-  /**
-   * True for less than the smallest page of SQLite. SQLite takes that for a new store, and deletes
-   * the changes next to it.
-   */
-  async isTooShort(): Promise<boolean> {
-    return (await fs.promises.stat(this.db)).size < 512;
+  /** What `hub.db` is before SQLite looks at it. */
+  async look(): Promise<'no file' | 'folder' | 'too short' | 'file'> {
+    const found = await fs.promises.stat(this.db);
+    if (found.isDirectory()) return 'folder';
+    if (!found.isFile()) return 'no file';
+    // Less than the smallest page of SQLite. It takes that for a new store, and deletes the
+    // changes next to it.
+    return found.size < 512 ? 'too short' : 'file';
   }
 
-  /** Throws when a part of the store cannot be read. SQLite does not always say that. */
-  async readAll(): Promise<void> {
-    for (const file of await this.present(['', ...SIDES])) {
-      const handle = await fs.promises.open(this.db + file, 'r');
+  /**
+   * Reads the whole store, and gives a text that is another one when anything in it has changed.
+   * By the content too, because Windows shows a new time late while a file is still written.
+   * Throws when a part cannot be read. SQLite does not always say that.
+   */
+  async readAll(): Promise<string> {
+    const digest = createHash('sha256');
+    // Not the `-shm`, which SQLite writes when it only looks.
+    for (const side of await this.present(['', '-wal', '-journal'])) {
+      const handle = await fs.promises.open(this.db + side, 'r');
       try {
+        const { mtimeMs, size } = await handle.stat();
+        digest.update(`${side} ${mtimeMs} ${size} `);
         const buffer = Buffer.alloc(1024 * 1024);
-        while ((await handle.read(buffer)).bytesRead > 0);
+        for (;;) {
+          const { bytesRead } = await handle.read(buffer);
+          if (bytesRead === 0) break;
+          digest.update(buffer.subarray(0, bytesRead));
+        }
       } finally {
         await handle.close();
       }
     }
+    return digest.digest('hex');
   }
 
   /** An empty file for this user only. SQLite gives its side files the same rights. */

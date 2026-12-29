@@ -57,6 +57,7 @@ export async function runHub<Routes extends Record<string, Route>>({
   /** What was wrong with the list of devices: see OpenDevicesFile. */
   let lostDevices: string | null = null;
   let devicesFault: string | null = null;
+  let toldDevices = () => Promise.resolve();
 
   const status = (): HubStatus => ({
     phase,
@@ -113,7 +114,8 @@ export async function runHub<Routes extends Record<string, Route>>({
 
   /** Only the hub that has the lock may read and write the file. */
   async function openDevices(): Promise<Devices> {
-    const { list, lost, fault, save } = await openDevicesFile(stateDir);
+    const { list, lost, fault, save, told } = await openDevicesFile(stateDir);
+    toldDevices = told;
     lostDevices = lost;
     devicesFault = fault;
     if (fault !== null)
@@ -210,7 +212,11 @@ export async function runHub<Routes extends Record<string, Route>>({
         log.write('info', 'stream-not-resumed', { device, after }),
     });
     server = await startServer(api, port, streams);
+    // From now on somebody can hear what was lost. If this fails, the next hub says it again.
     attempt('store-not-written', opened.started);
+    await toldDevices().catch((err: unknown) =>
+      log.write('error', 'devices-not-saved', describeFault(err))
+    );
   } catch (err) {
     attempt('store-not-closed', () => store?.close());
     // It did not run, so the next `status` must not call this a crash.

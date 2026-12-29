@@ -175,8 +175,8 @@ function sayWhatWasWrong(hub: HubStatus, stateDir: string): void {
   if (hub.store?.replaced) {
     say(
       `The store of the hub was damaged when this hub started, so it began an empty one.\n` +
-        `Lost is the record of which devices were added and which actions ran. An action of the last day\n` +
-        `that is sent again now would run a second time. Nothing else was in it.\n` +
+        `Lost is the record of which devices were added and what they did, and nothing else. What a device\n` +
+        `had sent in the last day could be done a second time, if it sends that again.\n` +
         `The old file is ${hub.store.replaced}`
     );
   }
@@ -658,7 +658,7 @@ async function status(copy: Copy): Promise<number> {
   sayWhatWasWrong(hub, stateDir);
   if (hub.store?.newerBy) {
     say(
-      `The store of this hub was changed by m-control ${hub.store.newerBy}, which only added to it.\n` +
+      `The store of this hub was changed by ${hub.store.newerBy}, which only added to it.\n` +
         `This hub uses the rest, and what was added stays for that version.`
     );
   }

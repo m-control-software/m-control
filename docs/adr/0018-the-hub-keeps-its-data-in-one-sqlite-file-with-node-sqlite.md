@@ -31,7 +31,8 @@ What the choice has to fit:
   While it does, an older hub goes on with the store after a rollback. Otherwise that hub does not start, and names the
   ways on that exist.
 - **Only a wrong content is damage.** The hub sets that file aside, starts with an empty one, and tells the user in four
-  places without being asked. A file that cannot be opened or written is left alone, and the hub does not start.
+  places without being asked. It has to be wrong for a second without a change, so a file that is still being copied does
+  not count. A file that cannot be opened or written is left alone, and the hub does not start.
 - **Little goes in:** no title, no branch, no body, no credential. Devices stay in `devices.json`, so that a failed
   change of the store signs nobody out.
 
@@ -51,6 +52,9 @@ the design of the change `b-119-store-and-actions`.
   every table that grows, and old rows go in batches
 - ❌ It is a release candidate, so its interface can still change with a version of Node
 - ❌ A copy of `hub.db` alone, made while the hub runs, misses the latest changes. The README says how to copy it
+- ❌ Damage in `hub.db-wal` can go unnoticed. After a kill the latest changes are only there, and SQLite takes a wrong
+  checksum for the end of the file. So the hub goes on without the changes from there on, and does not know it. The check
+  at a start covers `hub.db`
 - ❌ The state folder has to be on a local disk
 - ❌ A full disk or another program that locks the file keeps the hub from starting
 
