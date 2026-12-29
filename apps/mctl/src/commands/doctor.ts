@@ -2,12 +2,16 @@ import * as fs from 'fs';
 import { spawnSync } from 'child_process';
 import {
   MControlConfig,
+  OLDEST_PYTHON,
   ToolRuntime,
   configExists,
+  describeOldPython,
   discoverTools,
   globalConfigPath,
+  isPythonTooOld,
   loadConfig,
   missingRequiredConfig,
+  parsePythonVersion,
   resolveSpawnCommand,
 } from '@m-control/core';
 import {
@@ -26,12 +30,12 @@ const emptyConfig: MControlConfig = { configVersion: 1, tools: {} };
  *   2. Config file present and valid
  *   3. Tools roots resolved and existing
  *   4. Tool discovery results (including manifest warnings)
- *   5. Required runtimes available on this machine
+ *   5. Required runtimes available on this machine, and Python new enough
  *   6. Config keys tools declare as required are actually set
  *
  * A config that is not valid fails 2. Then its roots in 3 and all of 6 are
  * reported as not checked, never as a finding, and 5 tries the default commands: one
- * that is not found is a warning, because the config may name another.
+ * that is not found or too old is a warning, because the config may name another.
  *
  * Exits 1 if any check fails — usable in scripts/CI.
  */
@@ -151,18 +155,37 @@ export function runDoctor(): void {
       fail(err instanceof Error ? err.message : String(err));
       continue;
     }
-    if (runtimeAvailable(runtime, command)) {
+    const output = probeRuntime(runtime, command);
+    // Only Python has a version to check: node tools run with the Node.js of mctl.
+    const python = parsePythonVersion(output ?? '');
+    const notFromConfig =
+      'but the commands from the config were not used: fix the config, then run ' +
+      'this again';
+    if (output === undefined) {
+      if (configInvalid) {
+        warn(`${runtime} -> "${command}" not found on PATH, ${notFromConfig}`);
+      } else {
+        fail(
+          `${runtime} -> "${command}" not found on PATH. ` +
+            `Install it or override via config.runtimes.${runtime}`
+        );
+      }
+    } else if (runtime !== 'python') {
       ok(`${runtime} -> ${command}`);
+    } else if (python === undefined) {
+      warn(
+        `python -> "${command}" did not say its version, and the tools need ` +
+          `Python ${OLDEST_PYTHON} or newer: look at what '${command} --version' says`
+      );
+    } else if (!isPythonTooOld(python)) {
+      ok(`python -> ${command} (Python ${python})`);
     } else if (configInvalid) {
       warn(
-        `${runtime} -> "${command}" not found on PATH, but the commands from the ` +
-          'config were not used: fix the config, then run this again'
+        `python -> "${command}" is Python ${python}, which is too old, ` +
+          notFromConfig
       );
     } else {
-      fail(
-        `${runtime} -> "${command}" not found on PATH. ` +
-          `Install it or override via config.runtimes.${runtime}`
-      );
+      fail(`python -> ${describeOldPython(command, python)}`);
     }
   }
 
@@ -207,8 +230,14 @@ export function runDoctor(): void {
   console.log('All checks passed.');
 }
 
-/** Probe availability by running the command with a harmless flag. */
-function runtimeAvailable(runtime: ToolRuntime, command: string): boolean {
+/**
+ * What the command prints when it is run with a harmless flag, on stdout and stderr
+ * together, or undefined when it cannot be run.
+ */
+function probeRuntime(
+  runtime: ToolRuntime,
+  command: string
+): string | undefined {
   const args =
     runtime === 'powershell'
       ? [
@@ -218,7 +247,7 @@ function runtimeAvailable(runtime: ToolRuntime, command: string): boolean {
           '$PSVersionTable.PSVersion.Major',
         ]
       : ['--version'];
-  const res = spawnSync(command, args, { stdio: 'ignore', timeout: 10_000 });
+  const res = spawnSync(command, args, { encoding: 'utf-8', timeout: 10_000 });
   // ENOENT -> res.error set. A non-zero exit still means the binary exists.
-  return res.error === undefined;
+  return res.error === undefined ? res.stdout + res.stderr : undefined;
 }
