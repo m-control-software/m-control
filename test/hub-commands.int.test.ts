@@ -4,7 +4,7 @@ import * as http from 'http';
 import * as net from 'net';
 import * as path from 'path';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { hubRecordFile } from '@m-control/core';
+import { askHubForSecret, hubRecordFile } from '@m-control/core';
 import {
   type Box,
   WINDOWS,
@@ -466,10 +466,22 @@ describe('a stop that takes long', { timeout: LIMIT }, () => {
     const { pid, port } = await box.started();
     const { failed } = await ask(box, port, '/api/test/forever');
     // Two at once: both wait, and both are right.
-    const results = await Promise.all([
+    const stops = Promise.all([
       box.mctl(['hub', 'stop']),
       box.mctl(['hub', 'stop']),
     ]);
+    // Three seconds in which it still answers, but gives nobody a way in.
+    await until(
+      'it stops',
+      async () => (await box.status())?.phase === 'stopping'
+    );
+    for (const what of ['credential', 'code'] as const) {
+      expect(await askHubForSecret(box.state, what)).toEqual({
+        outcome: 'refused',
+        reason: 'NOT_RUNNING',
+      });
+    }
+    const results = await stops;
     for (const { status, stderr, ms } of results) {
       expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
       expect(ms).toBeLessThan(5500);
@@ -550,6 +562,26 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
     expect(stdout).toMatch(/cannot be written: E[A-Z]+/);
     expect(stdout).toContain('sign in again');
     expect(stdout).toContain(box.inState('devices.unreadable.json'));
+  });
+
+  it('says that the list of devices could not be opened, and what helps', async () => {
+    const box = newBox();
+    // A folder, which no system reads as a file.
+    fs.mkdirSync(box.inState('devices.json'), { recursive: true });
+    const { port } = await box.started();
+    const { status, stdout } = await box.mctl(['hub', 'status']);
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/could not be opened.*E[A-Z]+/);
+    expect(stdout).toContain(box.inState('devices.json'));
+    expect(stdout).toContain('mctl hub start');
+    expect(stdout).not.toContain('sign in again');
+    // The board is there, and nobody gets a credential that would be lost.
+    expect((await get(port, '/api/health')).status).toBe(200);
+    await expect(signIn(box.state, port)).rejects.toThrow('500');
+    expect(fs.readdirSync(box.state)).not.toContain('devices.unreadable.json');
+    expect(box.logLines()).toContainEqual(
+      expect.objectContaining({ event: 'devices-not-opened' })
+    );
   });
 });
 

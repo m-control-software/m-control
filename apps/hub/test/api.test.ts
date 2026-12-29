@@ -359,6 +359,62 @@ describe('a use case that says no', () => {
   });
 });
 
+describe('two routes for one request', () => {
+  const GET = {
+    method: 'GET',
+    response: z.object({ ran: z.string() }),
+  } as const;
+  const two = (first: [string, Route['scope']], last: typeof first) =>
+    createApi(
+      {
+        first: { ...GET, path: first[0] as Route['path'], scope: first[1] },
+        last: { ...GET, path: last[0] as Route['path'], scope: last[1] },
+      },
+      { first: () => ({ ran: 'first' }), last: () => ({ ran: 'last' }) },
+      { find, onFault }
+    );
+
+  it('keep the hub from starting when they are the same, by both names', () => {
+    const start = () =>
+      two(['/api/test/x', 'admin'], ['/api/test/x', 'public']);
+    expect(start).toThrow(/first.*last|last.*first/);
+  });
+
+  // The text is not the same, but the request is. Whichever Hono runs, that one is checked.
+  it.each([
+    ['/api/test/:name', '/api/test/x'],
+    ['/api/test/x', '/api/test/:name'],
+    ['/api/test/*', '/api/test/x'],
+    ['/api/*', '/api/test/:name'],
+    ['/api/test/:a', '/api/test/:b'],
+    ['/api/test/:a?', '/api/test/x'],
+  ])('are checked as the one that runs: %s and %s', async (first, last) => {
+    for (const scopesOf of [
+      ['admin', 'public'],
+      ['public', 'admin'],
+    ] as const) {
+      const both = two([first, scopesOf[0]], [last, scopesOf[1]]);
+      const signedIn = await ask('/api/test/x', {}, both);
+      const { ran } = (await signedIn.json()) as { ran: 'first' | 'last' };
+      const needs = scopesOf[ran === 'first' ? 0 : 1];
+      for (const method of ['GET', 'HEAD']) {
+        const headers = { authorization: '' };
+        const { status } = await ask('/api/test/x', { method, headers }, both);
+        expect(status, `${method}: ${ran} ran, which needs ${needs}`).toBe(
+          needs === 'public' ? 200 : 401
+        );
+      }
+    }
+  });
+
+  it('are none when a slash at the end makes the difference', async () => {
+    const both = two(['/api/test/x', 'admin'], ['/api/test/x/', 'public']);
+    const nobody = { headers: { authorization: '' } };
+    expect((await ask('/api/test/x', nobody, both)).status).toBe(401);
+    expect((await ask('/api/test/x/', nobody, both)).status).toBe(200);
+  });
+});
+
 describe('a route without a scope of the contract', () => {
   it.each([undefined, null, '', 'everybody', 'PUBLIC', ['status']])(
     'keeps the hub from starting: %j',

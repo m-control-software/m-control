@@ -196,7 +196,7 @@ there is no device yet that a key could belong to. A lost answer costs one more 
 4. A change that breaks one of these needs another file name, so that neither version reads the wrong thing, and says
    in its proposal what a rollback does.
 
-**A file that cannot be read** (cut off, not JSON, another `formatVersion`, a device without a place): the hub moves it
+**A file with the wrong content** (cut off, not JSON, another `formatVersion`, a device without a place): the hub moves it
 to `devices.unreadable.json`, replacing an earlier one, starts with a new list, writes one line to its log, and
 `mctl hub status` says so until the next start. Every browser then signs in again, and the hooks are installed again. A
 hub that refuses to start was rejected: a file that only costs a sign-in must not take the status board away.
@@ -423,10 +423,15 @@ owner wants the reasons outside of an archived change, decisions 1 and 2 are wha
   reached.
 - **A target with a user name in it** (`http://x@127.0.0.1:…/`) got past the comparison of the address, and then failed
   as a fault of the hub, which anybody could have used to fill its log. The gate refuses it.
-- **The gate asks Hono which route it is about to run** (`matchedRoutes`) and does not look the path up again. Hono
-  decodes a path, and two answers to "which route" would be a way around.
+- **The gate asks Hono which function it is about to run** (`matchedRoutes`), and each of those belongs to one route.
+  It does not look the path up again: Hono decodes one, and two routes can fit one request. The first version compared
+  the text of the path, and with two equal rows it checked the last and ran the first. Equal rows now keep the hub from
+  starting, and rows that only overlap are checked as the one that runs.
 - **When a device cannot be saved,** the browser gets `INTERNAL` and no credential, and the code can be used again.
-- **A file that can be neither read nor moved away** is never written over: until it can be moved, no browser can sign in.
+- **Damaged and not to be opened are two things.** Only a file whose content was read and is wrong is moved away, and
+  while it cannot be moved it is not written over. One that cannot be opened can be a good one, held by another
+  program: it stays, and nobody signs in until the hub is started again. Picking it up while the hub runs was left out:
+  the hub would change its `hubId` and its list under clients that are connected.
 - **The pipe on Windows,** tried with two throwaway users on a runner of CI:
   - While the hub runs, another user can neither connect to its channel nor add an instance of the pipe, and cannot read
     or write the default state folder.

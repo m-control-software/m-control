@@ -5,6 +5,7 @@ import {
   askHub,
   describeInstallation,
   findHubProcess,
+  hubDevicesFile,
   hubLogFile,
   hubRecordFile,
   hubStateDir,
@@ -541,8 +542,15 @@ async function status(copy: Copy): Promise<number> {
   );
   if (hub.lostDevices) {
     say(
-      `The list of devices could not be read when this hub started, so it began a new one.\n` +
+      `The list of devices was damaged when this hub started, so it began a new one.\n` +
         `Every browser has to sign in again. The old file is ${hub.lostDevices}`
+    );
+  }
+  if (hub.devicesFault) {
+    say(
+      `The list of devices could not be opened when this hub started (${hub.devicesFault}): ${hubDevicesFile(stateDir)}\n` +
+        `It was not changed. Until the hub is started again, it knows no browser, and none can sign in.\n` +
+        `When no other program has the file: mctl hub stop, then mctl hub start`
     );
   }
   if (!isSameFolder(hub.root, copy.root)) {

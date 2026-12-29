@@ -171,7 +171,43 @@ describe('a file that another program holds, as on Windows', () => {
   });
 });
 
-describe('a file that cannot be read', () => {
+describe('a good file that cannot be opened', () => {
+  const failRead = (code: string) =>
+    vi
+      .spyOn(fs.promises, 'readFile')
+      .mockRejectedValue(Object.assign(new Error(code), { code }));
+
+  it.each(['EACCES', 'EPERM', 'EBUSY', 'EMFILE', 'EIO'])(
+    'stays where it is, and is never written over (%s)',
+    async (code) => {
+      await (await open()).save(LIST);
+      const before = text();
+      failRead(code);
+      const { list, lost, fault, save } = await open();
+      expect({ list, lost, fault }).toEqual({
+        list: undefined,
+        lost: null,
+        fault: code,
+      });
+      await expect(save(OTHER)).rejects.toMatchObject({
+        code: 'DEVICES_NOT_OPENED',
+      });
+      expect(fs.readdirSync(state)).toEqual(['devices.json']);
+      expect(text()).toBe(before);
+
+      // Also when it is free by now: this hub does not know what is in it. The next one does.
+      vi.restoreAllMocks();
+      await expect(save(OTHER)).rejects.toThrow('start the hub again');
+      expect(await open()).toMatchObject({
+        list: LIST,
+        lost: null,
+        fault: null,
+      });
+    }
+  );
+});
+
+describe('a file with the wrong content', () => {
   const device = LIST.devices[0];
   const without = (key: string) => ({
     ...LIST,

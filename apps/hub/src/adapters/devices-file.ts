@@ -1,4 +1,5 @@
 import { Id } from '@m-control/contracts';
+import { MControlError, hubDevicesFile } from '@m-control/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
@@ -39,10 +40,15 @@ const HELD = ['EPERM', 'EACCES', 'EBUSY'];
 const WAITS_MS = [10, 20, 50, 100, 200, 400, 800];
 
 export interface OpenDevicesFile {
-  /** undefined: there was no file, or none that can be read. */
+  /** undefined: there was no file, or it is one of the two below. */
   list: DeviceList | undefined;
-  /** Where the file is that could not be read. null: nothing was lost. */
+  /** Where the file is whose content is wrong. null: nothing was lost. */
   lost: string | null;
+  /**
+   * The code of the error when the file could not be opened. It can be a good one, so it stays
+   * as it is, and save() rejects for as long as this hub runs.
+   */
+  fault: string | null;
   /** Resolves when the list is on the disk. When it rejects, the old file is still there. */
   save(list: DeviceList): Promise<void>;
 }
@@ -52,11 +58,12 @@ export async function openDevicesFile(
   stateDir: string,
   waitsMs = WAITS_MS
 ): Promise<OpenDevicesFile> {
-  const file = path.join(stateDir, 'devices.json');
+  const file = hubDevicesFile(stateDir);
   const unreadable = path.join(stateDir, 'devices.unreadable.json');
   const next = path.join(stateDir, 'devices.new.json');
-  /** The file is there, could not be read, and nobody has a copy of it yet. */
+  /** The content of the file is wrong, and nobody has a copy of it yet. */
   let isInTheWay = false;
+  let fault: string | null = null;
 
   async function whenFree<T>(act: () => Promise<T>): Promise<T> {
     for (const wait of waitsMs) {
@@ -80,8 +87,7 @@ export async function openDevicesFile(
     try {
       content = await whenFree(() => fs.promises.readFile(file, 'utf-8'));
     } catch (err) {
-      if (codeOf(err) === 'ENOENT') return undefined;
-      isInTheWay = true;
+      if (codeOf(err) !== 'ENOENT') fault = codeOf(err);
       return undefined;
     }
     try {
@@ -108,7 +114,13 @@ export async function openDevicesFile(
   return {
     list,
     lost,
+    fault,
     async save(content) {
+      if (fault !== null)
+        throw new MControlError(
+          `${file} could not be opened when this hub started (${fault}). Nothing was changed. When it is free, stop the hub and start the hub again.`,
+          'DEVICES_NOT_OPENED'
+        );
       if (isInTheWay) await moveAway();
       try {
         // A crash can have left one, with rights of its own.

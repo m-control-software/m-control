@@ -135,7 +135,8 @@ NOT have `approve` or `control`.
 ### Requirement: Every route and every topic declares its scope
 Every route SHALL declare either one scope or that it is public, and every topic of the stream SHALL declare one
 scope. The public routes SHALL be the health route and the sign-in route, and no other. A hub with a route that
-declares neither a scope of the contract nor that it is public SHALL NOT start, and SHALL name that route.
+declares neither a scope of the contract nor that it is public SHALL NOT start, and SHALL name that route. Neither SHALL
+a hub with two routes of the same method and path; it SHALL name both.
 
 #### Scenario: The list of public routes
 - **WHEN** somebody lists the routes of the contract that need no scope
@@ -144,6 +145,10 @@ declares neither a scope of the contract nor that it is public SHALL NOT start, 
 #### Scenario: A route without a scope
 - **WHEN** a hub is started with a route whose scope is missing or is no scope of the contract
 - **THEN** it does not start, and the message names the route
+
+#### Scenario: Two routes for one request
+- **WHEN** a hub is started with two routes of the same method and path, one with a scope and one public
+- **THEN** it does not start, and the message names both
 
 ### Requirement: Health says that the hub works
 `GET /api/health` SHALL be answered without a credential, with `status` "ok" and `contractVersion`, and nothing else,

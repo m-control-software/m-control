@@ -26,7 +26,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
   `describeFault()` goes into the log: its message, code, name and stack can all hold data.
 - **Every request goes through `decide()` in `apps/hub/src/domain/gate.ts` before anything else looks at it,** the
   unknown routes too: the address, the origin, the credential, the scope, in this order. In `api.ts` it is one
-  middleware before all routes. It uses the route that Hono is about to run; do not look the path up again.
+  middleware before all routes. It checks the route whose function Hono is about to run; do not look the path up
+  again. A function of a route never calls `next()`.
 - **A connection that is no request of Hono, such as a WebSocket (B-115), has to call `decide()` itself.** Until then
   Node treats an upgrade as a plain request, so it goes through the gate. Make the facts with `factsOf()` from a
   `Headers` with every line of `rawHeaders`: `headers.host` of Node has only the first `Host`. The address is
@@ -39,7 +40,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
   that could not be saved is not handed out.
 - **`devices.json` is a contract between versions.** Its rules are at the top of
   `apps/hub/src/adapters/devices-file.ts`: only additions, keep what you do not know, SHA-256 of the whole credential.
-  Only the hub that has the lock reads and writes it.
+  Only the hub that has the lock reads and writes it. Only a file whose content is wrong is moved away. One that
+  cannot be opened can be a good one, so nobody writes over it.
 - A use case that says no throws `Refused`. Any other error is a fault, and the client gets no word of it.
 - **The order is: the name of the process, the lock, the record with the process id, the channel.**
   Whoever finds the channel can trust the record. On Linux the socket file is no lock. For a

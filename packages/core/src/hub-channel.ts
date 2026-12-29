@@ -51,10 +51,15 @@ export interface HubStatus {
   /** The code of the error when the log cannot be written. */
   logFault: string | null;
   /**
-   * Where the file with the devices is that this hub could not read when it started. Every
-   * browser has to sign in again then. An older hub does not have this field.
+   * Where the list of devices is that this hub found damaged when it started. Every browser has
+   * to sign in again then. An older hub does not have this field, nor the next one.
    */
   lostDevices?: string | null;
+  /**
+   * The code of the error when that list could not be opened at the start. It is as it was, and
+   * nobody can sign in until the hub is started again.
+   */
+  devicesFault?: string | null;
 }
 
 /** What a hub leaves in its state folder. A clean stop removes it. */
@@ -62,6 +67,9 @@ export type HubRecord = Pick<HubStatus, 'pid' | 'version' | 'root' | 'since'>;
 
 export const hubRecordFile = (stateDir: string) =>
   path.join(stateDir, 'hub.json');
+/** Who may use the hub, without a credential in it. */
+export const hubDevicesFile = (stateDir: string) =>
+  path.join(stateDir, 'devices.json');
 export const hubLogFile = (stateDir: string) =>
   path.join(stateDir, 'logs', 'hub.log');
 /** What Node itself says when the hub cannot start or dies. */

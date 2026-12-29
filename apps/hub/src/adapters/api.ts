@@ -6,7 +6,7 @@ import {
   Scope,
 } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import type { z } from 'zod';
 import { Refused } from '../app/refused';
@@ -151,14 +151,25 @@ async function readBody(
     : invalid(expectedInstead(checked.error.issues));
 }
 
-/** The compiler does not see a cast, or a table that was put together at run time. */
-function checkScopes(routes: Record<string, Route>): void {
-  for (const [name, { scope }] of Object.entries(routes)) {
-    if (scope === 'public' || Scope.safeParse(scope).success) continue;
-    throw new MControlError(
-      `The route ${name} does not say which scope it needs. Give it one of ${Scope.options.join(', ')}, or "public".`,
-      'ROUTE_WITHOUT_SCOPE'
-    );
+/**
+ * What the compiler does not see: a cast, a table that was put together at run time, and two
+ * routes for one request, of which only the first would ever run.
+ */
+function checkRoutes(routes: Record<string, Route>): void {
+  const names = new Map<string, string>();
+  for (const [name, { scope, method, path }] of Object.entries(routes)) {
+    if (scope !== 'public' && !Scope.safeParse(scope).success)
+      throw new MControlError(
+        `The route ${name} does not say which scope it needs. Give it one of ${Scope.options.join(', ')}, or "public".`,
+        'ROUTE_WITHOUT_SCOPE'
+      );
+    const other = names.get(`${method} ${path}`);
+    if (other !== undefined)
+      throw new MControlError(
+        `The routes ${other} and ${name} are both ${method} ${path}. Give one of them another path, or take it out.`,
+        'ROUTE_TWICE'
+      );
+    names.set(`${method} ${path}`, name);
   }
 }
 
@@ -179,7 +190,7 @@ export function createApi<Routes extends Record<string, Route>>(
   handlers: Handlers<Routes>,
   { find, onFault }: ApiOptions
 ): Hono<{ Bindings: Address }> {
-  checkScopes(routes);
+  checkRoutes(routes);
   const api = new Hono<{ Bindings: Address }>();
   // Only what is outside of the routes below, such as a fault of Hono.
   api.onError((err) => {
@@ -193,16 +204,16 @@ export function createApi<Routes extends Record<string, Route>>(
     await letItFinish(context.req.raw);
   });
 
-  const keyOf = ({ method, path }: { method: string; path: string }) =>
-    `${method} ${path}`;
-  const byKey = new Map(
-    Object.values<Route>(routes).map((route) => [keyOf(route), route])
-  );
+  /**
+   * The route of each function that Hono can run. Not looked up by the path: Hono decodes one,
+   * and two routes can fit the same request. Another answer to "which route" than the one of
+   * Hono would be a way around the gate.
+   */
+  const routeOf = new Map<unknown, Route>();
   api.use(async (context, next) => {
-    // The route that Hono is about to run, and not one that is looked up again: it decodes a
-    // path, and two answers to "which route" would be a way around the gate.
+    // Hono runs what fits in this order, and none of ours passes on to the next.
     const route = matchedRoutes(context)
-      .map((matched) => byKey.get(keyOf(matched)))
+      .map(({ handler }) => routeOf.get(handler))
       .find((found) => found !== undefined);
     const { headers, url } = context.req.raw;
     const verdict = decide(context.env, factsOf(headers, url), route, find);
@@ -212,7 +223,7 @@ export function createApi<Routes extends Record<string, Route>>(
 
   for (const [name, route] of Object.entries<Route>(routes)) {
     const handler = handlers[name] as (body: unknown) => unknown;
-    api.on(route.method, route.path, async (context) => {
+    const run = async (context: Context) => {
       try {
         const read = await readBody(route, context.req.raw);
         if (read instanceof Response) return read;
@@ -222,7 +233,9 @@ export function createApi<Routes extends Record<string, Route>>(
         onFault(name, err);
         return refuse('INTERNAL', FAULT);
       }
-    });
+    };
+    routeOf.set(run, route);
+    api.on(route.method, route.path, run);
   }
   return api;
 }

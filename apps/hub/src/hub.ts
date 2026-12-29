@@ -42,8 +42,9 @@ export async function runHub<Routes extends Record<string, Route>>({
   let server: RunningServer | undefined;
   let channel: Channel | null = null;
   let devices: Devices | undefined;
-  /** Where the file of the devices is that could not be read. */
+  /** What was wrong with the list of devices: see OpenDevicesFile. */
   let lostDevices: string | null = null;
+  let devicesFault: string | null = null;
 
   const status = (): HubStatus => ({
     phase,
@@ -55,6 +56,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     since,
     logFault: log.fault(),
     lostDevices,
+    devicesFault,
   });
 
   /** Only while it runs: nobody can use one before, and it is of no use after. */
@@ -65,8 +67,11 @@ export async function runHub<Routes extends Record<string, Route>>({
 
   /** Only the hub that has the lock may read and write the file. */
   async function openDevices(): Promise<Devices> {
-    const { list, lost, save } = await openDevicesFile(stateDir);
+    const { list, lost, fault, save } = await openDevicesFile(stateDir);
     lostDevices = lost;
+    devicesFault = fault;
+    if (fault !== null)
+      log.write('error', 'devices-not-opened', { code: fault });
     // Not where: the path is in the answer to `mctl hub status`, which asks for it.
     if (lost !== null) log.write('error', 'devices-lost');
     return Devices.open({
