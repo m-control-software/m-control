@@ -192,6 +192,27 @@ function afterSwitch(app, version) {
 }
 
 /**
+ * Ends the hub on the way to a version from before there was one (up to v0.4.0), which cannot
+ * do that. Every other version sees to it in its after-switch.js. This can go when no such
+ * version is on a disk any more, two installs after the first one with a hub.
+ */
+function endHub(app, from, to) {
+  const hasHub = (version) =>
+    fs.existsSync(path.join(app, version, 'apps', 'hub'));
+  if (hasHub(to) || !hasHub(from)) return;
+  const mctl = path.join(app, from, 'apps/mctl/dist/bundle/index.js');
+  const { spawnSync } = require('node:child_process');
+  const r = spawnSync(process.execPath, [mctl, 'hub', 'stop'], {
+    stdio: 'inherit',
+  });
+  if (r.status !== 0) {
+    console.error(
+      `m-control: a hub of ${from} may still run, see above. The switch is done.`
+    );
+  }
+}
+
+/**
  * Makes the previous version the current one. A second call goes back again. Not
  * while an install runs: that one deletes the versions it no longer needs, and this
  * could make one of them the current one.
@@ -240,6 +261,7 @@ async function rollback() {
   }
   console.log(`OK Rolled back from ${current} to ${previous}`);
   console.log(`   'mctl rollback' again returns to ${current}`);
+  endHub(__dirname, current, previous);
   afterSwitch(__dirname, previous);
 }
 

@@ -58,6 +58,7 @@ function compile(from: string, to: string): void {
 }
 
 const COPIES = ['one', 'two'];
+const RM = { recursive: true, force: true, maxRetries: 10 };
 
 /** Two checkouts in one folder, with what both need in a node_modules above them. */
 export function useHubBuild(): void {
@@ -91,6 +92,9 @@ export function useHubBuild(): void {
         path.join(bundle, 'index.js'),
         `require('../../test/trial-hub.js');`
       );
+      const mctl = path.join(root, 'apps/mctl/dist/bundle');
+      fs.mkdirSync(mctl);
+      fs.writeFileSync(path.join(mctl, 'index.js'), `require('../index.js');`);
     }
   }, 60_000);
 
@@ -207,12 +211,15 @@ export type Box = ReturnType<typeof newBox>;
  * give the `onTestFinished` of its own context: the global one can belong to another test.
  */
 export function newBox(
-  whenDone: TestContext['onTestFinished'] = onTestFinished
+  whenDone: TestContext['onTestFinished'] = onTestFinished,
+  { installed = false } = {}
 ) {
   const home = fs.mkdtempSync(path.join(base, 'home-'));
   const work = path.join(home, 'work');
   fs.mkdirSync(work);
-  const state = path.join(home, '.m-control', 'state-dev');
+  const inHome = (...parts: string[]) =>
+    path.join(home, '.m-control', ...parts);
+  const state = inHome(installed ? 'state' : 'state-dev');
   const env: NodeJS.ProcessEnv = {
     ...Object.fromEntries(
       Object.entries(process.env).filter(([key]) => !/^M_CONTROL_/i.test(key))
@@ -222,7 +229,7 @@ export function newBox(
     M_CONTROL_HUB_PORT: '0',
   };
   /** Every folder that a hub of this test can have. */
-  const states = new Set([state]);
+  const states = new Set([inHome('state'), inHome('state-dev')]);
   /** Hubs that a test has seen. It can delete what else would name them. */
   const known = new Set<number>();
 
@@ -239,20 +246,21 @@ export function newBox(
   };
   const rootOf = (copy: string) => path.join(base, copy);
 
+  /** Runs the mctl of a checkout. In a box with installed versions, `copy` has to name one. */
   const mctl = (
     args: string[],
-    { copy = 'one', extra = {} as NodeJS.ProcessEnv } = {}
+    {
+      copy = installed ? undefined : 'one',
+      extra = {} as NodeJS.ProcessEnv,
+    } = {}
   ) => {
     if (extra.M_CONTROL_STATE_DIR) {
       states.add(path.resolve(work, extra.M_CONTROL_STATE_DIR));
     }
-    return runNode(
-      [path.join(rootOf(copy), 'apps/mctl/dist/index.js'), ...args],
-      {
-        cwd: work,
-        env: { ...env, ...extra },
-      }
-    );
+    const script = copy
+      ? path.join(rootOf(copy), 'apps/mctl/dist/index.js')
+      : inHome('mctl.js');
+    return runNode([script, ...args], { cwd: work, env: { ...env, ...extra } });
   };
 
   async function status(): Promise<HubStatus | undefined> {
@@ -313,6 +321,7 @@ export function newBox(
   return {
     env,
     home,
+    inHome,
     inState,
     logLines,
     mctl,
@@ -321,6 +330,60 @@ export function newBox(
     state,
     status,
     work,
+  };
+}
+
+/**
+ * A home with installed versions, the first of them current and the second the previous one:
+ * what an install leaves, without the time that one takes. The launchers and after-switch.js are
+ * the real ones, and the hub is the one of the tests. A version named in `withoutHub` is one
+ * from before there was a hub, whose after-switch.js does nothing about it.
+ */
+export function newInstalledBox(
+  whenDone: TestContext['onTestFinished'],
+  versions: [current: string, previous: string],
+  { withoutHub = '' } = {}
+) {
+  const box = newBox(whenDone, { installed: true });
+  const launcher = path.join(REPO_ROOT, 'scripts', 'launcher');
+  for (const version of versions) {
+    const root = box.inHome('app', version);
+    fs.cpSync(box.rootOf('one'), root, { recursive: true });
+    fs.writeFileSync(
+      path.join(root, 'install.json'),
+      JSON.stringify({ version })
+    );
+    if (version === withoutHub) fs.rmSync(path.join(root, 'apps/hub'), RM);
+    else
+      fs.copyFileSync(
+        path.join(launcher, 'after-switch.js'),
+        path.join(root, 'after-switch.js')
+      );
+  }
+  fs.copyFileSync(
+    path.join(launcher, 'launch.js'),
+    box.inHome('app', 'launch.js')
+  );
+  fs.copyFileSync(path.join(launcher, 'mctl.js'), box.inHome('mctl.js'));
+  const file = box.inHome('app', 'current.json');
+  const [current, previous] = versions;
+  fs.writeFileSync(file, JSON.stringify({ current, previous }));
+
+  return {
+    ...box,
+    current: () => JSON.parse(fs.readFileSync(file, 'utf-8')).current,
+    /** What the installer does at its end, and a rollback too. */
+    afterSwitch: (extra: NodeJS.ProcessEnv = {}) =>
+      runNode(
+        [
+          box.inHome(
+            'app',
+            JSON.parse(fs.readFileSync(file, 'utf-8')).current,
+            'after-switch.js'
+          ),
+        ],
+        { cwd: box.work, env: { ...box.env, ...extra } }
+      ),
   };
 }
 
@@ -365,5 +428,15 @@ export function get(
       clearTimeout(timer);
       reject(err);
     });
+  });
+}
+
+/** Makes the hub run in circles. It accepts connections, and answers nothing. */
+export async function hang(box: Pick<Box, 'state' | 'status'>): Promise<void> {
+  const { port } = (await box.status()) ?? { port: null };
+  await get(port, '/api/test/hang');
+  await until('the hub hangs', async () => {
+    const answer = await askHub(box.state, 'status', { limitMs: 200 });
+    return answer.outcome === 'silent';
   });
 }

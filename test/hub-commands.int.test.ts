@@ -519,19 +519,24 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
 });
 
 describe('mctl hub', { timeout: LIMIT }, () => {
-  it.each([[[]], [['stat']], [['start', 'now']], [['constructor']]])(
-    'with %j shows how to use it, and exits with 1',
-    async (args) => {
-      const box = newBox();
-      const result = await box.mctl(['hub', ...args]);
-      expect(result.status).toBe(1);
-      expect(result.stdout).toBe('');
-      for (const word of ['start', 'stop', 'status']) {
-        expect(result.stderr).toContain(`mctl hub ${word}`);
-      }
-      expect(fs.existsSync(box.state)).toBe(false);
+  it.each([
+    [[]],
+    [['stat']],
+    [['start', 'now']],
+    [['constructor']],
+    [['stop', '--after-switch']],
+    [['start', '--after-switch', 'x']],
+  ])('with %j shows how to use it, and exits with 1', async (args) => {
+    const box = newBox();
+    const result = await box.mctl(['hub', ...args]);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    for (const word of ['start', 'stop', 'status']) {
+      expect(result.stderr).toContain(`mctl hub ${word}`);
     }
-  );
+    expect(result.stderr).not.toContain('--after-switch');
+    expect(fs.existsSync(box.state)).toBe(false);
+  });
 
   it('is in the help', async () => {
     expect((await newBox().mctl([])).stdout).toContain('mctl hub start');

@@ -39,6 +39,9 @@ const USAGE = `Usage:
   mctl hub stop     Stop the hub
   mctl hub status   Show whether a hub runs, and which one`;
 
+/** For scripts/launcher/after-switch.js only, so people are not told. See afterSwitch(). */
+const AFTER_SWITCH = 'start --after-switch';
+
 interface Copy extends Installation {
   hubFile: string;
   stateDir: string;
@@ -78,10 +81,11 @@ export async function runHub(args: string[]): Promise<number> {
     stop,
     status,
   };
+  const isSwitch = args.join(' ') === AFTER_SWITCH;
   const run = Object.hasOwn(commands, command ?? '')
     ? commands[command]
     : undefined;
-  if (run === undefined || more.length > 0) return fail(USAGE);
+  if (run === undefined || (more.length > 0 && !isSwitch)) return fail(USAGE);
 
   const root = findRoot();
   if (root === null) {
@@ -93,7 +97,11 @@ export async function runHub(args: string[]): Promise<number> {
   const stateDir = hubStateDir(copy.kind);
   const hubFile = path.join(root, 'apps/hub/dist/bundle/index.js');
   try {
-    return await run({ ...copy, hubFile, stateDir });
+    return await (isSwitch ? afterSwitch : run)({
+      ...copy,
+      hubFile,
+      stateDir,
+    });
   } catch (err) {
     return fail(
       `'mctl hub ${command}' failed: ${messageOf(err)}\n${useOfFolder(stateDir)}`
@@ -364,15 +372,21 @@ async function waitForProcess(pid: number): Promise<void> {
 }
 
 async function stop({ stateDir }: Copy): Promise<number> {
+  const ended = await endHub(stateDir);
+  if (ended === 'nobody') say('No hub runs.');
+  return ended === 'failed' ? 1 : 0;
+}
+
+/** Ends the hub of a state folder, and says how. "nobody": there was none. */
+async function endHub(
+  stateDir: string
+): Promise<'nobody' | 'ended' | 'failed'> {
   const end = Date.now() + STOP_MS;
   const answer = await askHub(stateDir, 'stop', {
     limitMs: STOP_MS,
     untilClosed: true,
   });
-  if (answer.outcome === 'nobody') {
-    say('No hub runs.');
-    return 0;
-  }
+  if (answer.outcome === 'nobody') return 'nobody';
   const pid =
     answer.outcome === 'answered'
       ? answer.status.pid
@@ -380,9 +394,39 @@ async function stop({ stateDir }: Copy): Promise<number> {
   if (await isGone(stateDir, pid, end - Date.now())) {
     if (answer.outcome === 'answered') await waitForProcess(answer.status.pid);
     say('OK The hub has stopped.');
-    return 0;
+    return 'ended';
   }
-  return endByForce(stateDir, pid);
+  return (await endByForce(stateDir, pid)) === 0 ? 'ended' : 'failed';
+}
+
+/**
+ * What an install and a rollback do with the hub, when the version of this `mctl` has become
+ * the current one (ADR-0016): a hub of another version, or one that does not answer, makes way
+ * for the one of this version. When none runs, none is started and nothing is said, whatever
+ * ran before. Exits with 1 when the hub that should run now does not.
+ */
+async function afterSwitch(copy: Copy): Promise<number> {
+  const answer = await askHub(copy.stateDir, 'status');
+  if (answer.outcome === 'nobody') return 0;
+  let isWanted = true;
+  if (answer.outcome === 'answered') {
+    const hub = answer.status;
+    if (isSameFolder(hub.root, copy.root)) return 0;
+    if (hub.kind === 'checkout') {
+      say(`The hub of a checkout runs and is left alone: ${nameOf(hub)}`);
+      return 0;
+    }
+    // Then the user has just said so.
+    isWanted = hub.phase !== 'stopping';
+    say(`The hub of ${hub.version} runs. It makes way for ${copy.version}.`);
+  } else {
+    say(
+      `A hub runs and does not answer. It gets ${STOP_MS / 1000} seconds to end, then it is ended by force.`
+    );
+  }
+  const ended = await endHub(copy.stateDir);
+  if (ended === 'failed') return 1;
+  return ended === 'ended' && isWanted ? start(copy) : 0;
 }
 
 /**

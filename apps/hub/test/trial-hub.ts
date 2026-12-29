@@ -68,6 +68,12 @@ async function main(): Promise<void> {
       hang();
     };
   }
+  if (fault === 'starting') {
+    // Its port never opens. Only its own: the local channel is no http.Server.
+    http.Server.prototype.listen = function () {
+      return this;
+    };
+  }
   if (fault === 'stuck') {
     // A part of the hub that never finishes closing.
     http.Server.prototype.close = function () {
