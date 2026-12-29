@@ -301,9 +301,9 @@ of a pipeline in PowerShell 7, can have to wait until the hub ends. This holds f
 
 ### Requirement: hub stop ends the hub
 `mctl hub stop` SHALL end the hub of its state folder, whatever its version since the one that brought the proof, and
-return when its process has ended. When the hub has not ended after 10 seconds, the command SHALL end the process by force and say on standard error that this
-was not a clean stop. It SHALL end no process of which it is not sure that it is this hub; then it SHALL say so and
-leave it. The exit code SHALL be 0 when no hub runs any more, also when none ran before, and 1 otherwise.
+return when its process has ended. When the hub has not ended after 10 seconds, the command SHALL end the process by
+force and say on standard error that this was not a clean stop. It SHALL end no process of which it is not sure that it
+is this hub; then it SHALL say so and leave it. The exit code SHALL be 0 when no hub runs any more, also when none ran before, and 1 otherwise.
 
 #### Scenario: Running
 - **WHEN** a hub runs and the user runs `mctl hub stop`
