@@ -4,9 +4,9 @@
 
 ### Requirement: The stream is a WebSocket that names no credential in its address
 The event stream SHALL be a WebSocket at `/api/stream`. The request that opens it SHALL pass the same checks of the
-address and of the origin as every other request, and one that fails them SHALL get a status without a body, and
-no connection. A request for that path that is for no WebSocket SHALL get `INVALID_REQUEST`. The hub
-SHALL NOT read a credential from the address, a cookie or a header of that request.
+address and of the origin as every other request, and one that fails them SHALL get a status without a body, and no
+connection. A request for that path that is for no WebSocket SHALL get `INVALID_REQUEST`. The hub SHALL NOT read a
+credential from the address, a cookie or a header of that request.
 
 #### Scenario: A page of another origin
 - **WHEN** a page of another origin, or of another port of this machine, opens a WebSocket to the hub
@@ -92,8 +92,9 @@ both cases nothing that happens afterwards SHALL be missing or come twice.
 
 ### Requirement: A cursor is good for one device in one run of the hub
 A cursor SHALL be valid only for the run of the hub that made it, and only for the device that got it. For a cursor of
-another run or of another device, one that is older than what the hub still keeps, and one that it cannot read, the hub SHALL send a snapshot and SHALL NOT refuse the client. A
-client SHALL NOT be able to read a number or a count from a cursor.
+another run or of another device, one that is older than what the hub still keeps, and one that it cannot read, the hub
+SHALL send a snapshot and SHALL NOT refuse the client. A client SHALL NOT be able to read a number or a count from a
+cursor.
 
 #### Scenario: After a restart of the hub
 - **WHEN** the hub is stopped and started, and a client connects with a cursor from before

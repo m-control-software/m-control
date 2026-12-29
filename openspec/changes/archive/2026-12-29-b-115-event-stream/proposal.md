@@ -1,7 +1,6 @@
 # Proposal
 
-**This is a proposal only.** No product code is written yet. The owner answered the questions of the first round on
-2026-12-29: the item is cut in two. This change is the event stream. The store and the actions are B-119, with a change
+The owner approved this on 2026-12-29, after his answers to the first round: the item is cut in two. This change is the event stream. The store and the actions are B-119, with a change
 of their own, `b-119-store-and-actions`.
 
 ## Why
