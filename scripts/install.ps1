@@ -21,7 +21,8 @@ Write-Host "Repo root: $RepoRoot"
 Write-Host ""
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    $nodeNeeded = Get-Content -LiteralPath (Join-Path $RepoRoot ".nvmrc") -TotalCount 1
+    $manifest = Get-Content -LiteralPath (Join-Path $RepoRoot "package.json") -Raw | ConvertFrom-Json
+    $nodeNeeded = $manifest.engines.node -replace '>=', ''
     Write-Host "FAIL Node.js not found. Install Node.js $nodeNeeded or newer first." -ForegroundColor Red
     exit 1
 }

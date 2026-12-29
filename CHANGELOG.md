@@ -52,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **m-control needs Node.js 24.15 or newer**; before, any 24 was enough. The hub keeps its data with `node:sqlite`, which
+  is experimental in older ones. **What to do:** when `node --version` shows an older one, install the newest Node.js 24. The
+  installers check it before they change anything.
+
 - **A request for a WebSocket that the hub refuses is closed at once,** with a status. Before, the connection stayed open
   until the client hung up. At the path of a route it is refused too, with 400; before, the route answered it.
 

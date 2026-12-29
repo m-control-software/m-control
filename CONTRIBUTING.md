@@ -14,7 +14,7 @@ This document describes how to work with the m-control project: branching, CI, c
 
 ### Prerequisites
 
-- Node.js 24+ (`.nvmrc`)
+- Node.js 24.15 or newer
 - pnpm 10 or newer. It switches to the version pinned in `package.json`
   (`packageManager`) by itself. If you have none, run `npx get-pnpm` in the
   checkout: it goes into a folder of its own, not into Node.js

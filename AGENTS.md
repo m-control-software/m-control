@@ -88,8 +88,8 @@ reasons.
 - Don't put `--` before the arguments of a script: pnpm passes it on, and the
   script refuses it.
 
-**Node:** when `node --version` is older than `.nvmrc`, put a matching one first in
-PATH in every command (cloud images have it in `/opt/node<major>/bin`). pnpm
+**Node:** when `node --version` is older than `engines` in `package.json` allows, put a
+matching one first in PATH in every command (cloud images have it in `/opt/node<major>/bin`). pnpm
 refuses to install on an older one.
 
 ## Installed is not checked out

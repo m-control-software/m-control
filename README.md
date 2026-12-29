@@ -11,7 +11,7 @@ Michał's personal CLI orchestrator — discovers and runs standalone tool proce
 
 ## Requirements
 
-- Node.js 24 or higher (`.nvmrc`)
+- Node.js 24.15 or newer
 - pnpm 10+, which switches to the pinned version by itself (none yet? run
   `npx get-pnpm` in the checkout)
 

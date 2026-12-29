@@ -23,7 +23,7 @@ The key architectural bet: tools are **separate processes** (any language), orch
 
 ## Prerequisites
 
-- Node.js 24+ (`.nvmrc`)
+- Node.js 24.15 or newer
 - pnpm 10+, which switches to the pinned version by itself (none yet? run
   `npx get-pnpm` in the checkout)
 - Git

@@ -16,7 +16,11 @@ echo "=== m-control Installer ==="
 echo "Repo root: $REPO_ROOT"
 echo ""
 
-command -v node >/dev/null 2>&1 || { echo "FAIL Node.js not found. Install Node.js $(cat "$REPO_ROOT/.nvmrc") or newer first."; exit 1; }
+if ! command -v node >/dev/null 2>&1; then
+  NODE_NEEDED="$(sed -n 's/.*"node": ">=\(.*\)".*/\1/p' "$REPO_ROOT/package.json")"
+  echo "FAIL Node.js not found. Install Node.js $NODE_NEEDED or newer first."
+  exit 1
+fi
 node "$SCRIPT_DIR/check-node.mjs"
 node "$SCRIPT_DIR/check-pnpm.mjs"
 
