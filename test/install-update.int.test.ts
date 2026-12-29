@@ -102,7 +102,12 @@ describe('an update', { timeout: 60_000 }, () => {
     const before = pointer();
     for (const [what, hub, message] of [
       ['fails', `throw new Error('it has no legs');`, 'it has no legs'],
-      ['says nothing', '', 'said nothing'],
+      [
+        'fails after its version',
+        `console.log('hub ' + require('../../../../install.json').version);
+         process.exit(1);`,
+        'exit code 1',
+      ],
       ['is another one', `console.log('hub 0.0.1-abc');`, 'hub 0.0.1-abc'],
       ['never ends', 'setInterval(() => {}, 1000);', 'gave no answer within'],
     ]) {
@@ -114,6 +119,9 @@ describe('an update', { timeout: 60_000 }, () => {
       expect(r.stderr, what).toContain(`The hub of version ${two}`);
       expect(r.stderr, what).toContain(message);
       expect(r.stderr, what).toContain('stays as it was');
+      expect(r.stderr.includes('It said nothing'), what).toBe(
+        what === 'never ends'
+      );
       expect(pointer(), what).toEqual(before);
     }
     expect(running()).toBe('one');

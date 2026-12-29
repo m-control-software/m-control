@@ -348,6 +348,20 @@ describe('the trial of the installer, --check', { timeout: LIMIT }, () => {
     expect(filesBelow(box.home)).toEqual(before);
     expect((await box.status())?.pid).toBe(pid);
   });
+
+  it('fails when the hub loads, but its health does not work', async () => {
+    const box = newBox();
+    const file = path.join(box.rootOf('one'), 'apps/hub/src/app/health.js');
+    const broken = path.join(box.work, 'broken.js').replaceAll('\\', '/');
+    fs.writeFileSync(
+      broken,
+      `require(${JSON.stringify(file)}).health = () => ({ status: 'odd' });`
+    );
+    const NODE_OPTIONS = `--require "${broken}"`;
+    const result = await check(box, { ...box.env, NODE_OPTIONS });
+    expect(result).toMatchObject({ status: 1, stdout: '' });
+    expect(result.stderr).toContain('status');
+  });
 });
 
 describe('mctl hub stop', { timeout: LIMIT }, () => {

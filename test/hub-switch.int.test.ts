@@ -352,13 +352,13 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
   });
 
   it.for([
-    ['between two versions with a hub', B, ''],
-    ['to a version from before the hub', OLD, OLD],
+    ['between two versions with a hub', B],
+    ['to a version from before the hub', OLD],
   ])(
     'leaves the hub of a checkout alone that has this state folder, %s',
-    async ([, previous, withoutHub], { onTestFinished }) => {
+    async ([, previous], { onTestFinished }) => {
       const box = newInstalledBox(onTestFinished, [A, previous], {
-        withoutHub,
+        withoutHub: [OLD],
       });
       const extra = { M_CONTROL_STATE_DIR: box.state };
       const start = await box.mctl(['hub', 'start'], { copy: 'one', extra });
@@ -374,7 +374,7 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
 
   describe('to a version from before the hub', { timeout: LIMIT }, () => {
     const newOldBox = (whenDone: Done) =>
-      newInstalledBox(whenDone, [B, OLD], { withoutHub: OLD });
+      newInstalledBox(whenDone, [B, OLD], { withoutHub: [OLD] });
 
     it('stops the hub that runs, and the way forward starts none', async ({
       onTestFinished,
@@ -414,6 +414,17 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
       expect(fs.existsSync(box.state)).toBe(false);
     });
 
+    it('from another one like it does not ask for a hub', async ({
+      onTestFinished,
+    }) => {
+      const older = '0.3.0-0000000';
+      const box = newInstalledBox(onTestFinished, [OLD, older], {
+        withoutHub: [OLD, older],
+      });
+      expect((await rollback(box)).stderr).toBe('');
+      expect(box.current()).toBe(older);
+    });
+
     it('ends one that hangs by force', async ({ onTestFinished }) => {
       const box = newOldBox(onTestFinished);
       const { pid } = await box.started();
@@ -442,21 +453,22 @@ describe(
   { timeout: LIMIT },
   () => {
     const THEN_START = 'mctl rollback, then mctl hub start';
-    it.each([
-      ['has a hub', A, '', (text: string) => text.includes(THEN_START)],
+    type IsRight = (text: string) => boolean;
+
+    it.each<[string, string | undefined, IsRight]>([
+      ['has a hub', A, (text) => text.includes(THEN_START)],
       [
         'has none',
         OLD,
-        OLD,
-        (text: string) =>
+        (text) =>
           !text.includes(THEN_START) && /mctl rollback.*has no hub/.test(text),
       ],
-      ['is not there', undefined, '', (text: string) => !/rollback/.test(text)],
+      ['is not there', undefined, (text) => !/rollback/.test(text)],
     ])(
       'is only named when it works: the version before %s',
-      async (_what, previous, withoutHub, isRight) => {
+      async (_what, previous, isRight) => {
         const box = newInstalledBox(onTestFinished, [B, previous ?? A], {
-          withoutHub,
+          withoutHub: [OLD],
         });
         fs.writeFileSync(
           box.inHome('app', 'current.json'),

@@ -336,13 +336,13 @@ export function newBox(
 /**
  * A home with installed versions, the first of them current and the second the previous one:
  * what an install leaves, without the time that one takes. The launchers and after-switch.js are
- * the real ones, and the hub is the one of the tests. A version named in `withoutHub` is one
- * from before there was a hub, whose after-switch.js does nothing about it.
+ * the real ones, and the hub is the one of the tests. The versions in `withoutHub` are
+ * from before there was a hub: after-switch.js does nothing about it, and mctl does not know it.
  */
 export function newInstalledBox(
   whenDone: TestContext['onTestFinished'],
   versions: [current: string, previous: string],
-  { withoutHub = '' } = {}
+  { withoutHub = [] as string[] } = {}
 ) {
   const box = newBox(whenDone, { installed: true });
   const launcher = path.join(REPO_ROOT, 'scripts', 'launcher');
@@ -353,8 +353,13 @@ export function newInstalledBox(
       path.join(root, 'install.json'),
       JSON.stringify({ version })
     );
-    if (version === withoutHub) fs.rmSync(path.join(root, 'apps/hub'), RM);
-    else
+    if (withoutHub.includes(version)) {
+      fs.rmSync(path.join(root, 'apps/hub'), RM);
+      fs.writeFileSync(
+        path.join(root, 'apps/mctl/dist/bundle/index.js'),
+        `console.error('Unknown command: ' + process.argv[2]); process.exit(1);`
+      );
+    } else
       fs.copyFileSync(
         path.join(launcher, 'after-switch.js'),
         path.join(root, 'after-switch.js')

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { ROUTES } from '@m-control/contracts';
 import { health } from '../src/app/health';
 import { checkHub } from '../src/check';
@@ -22,6 +23,14 @@ describe('checkHub', () => {
   it('is not content with an answer that the contract does not have', async () => {
     const odd = () => ({ status: 'fine' }) as never;
     await expect(checkHub(ROUTES, { health: odd })).rejects.toThrow();
+  });
+
+  it('is not content with a health that is not there', async () => {
+    // Asked with GET, it is no such route, and that is no fault of a handler.
+    const routes = {
+      health: { ...ROUTES.health, method: 'POST', body: z.object({}) },
+    } as const;
+    await expect(checkHub(routes, { health })).rejects.toThrow('404');
   });
 
   it('is not content with a route that the hub may not serve', async () => {
