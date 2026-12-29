@@ -19,30 +19,6 @@ verifyDepsBeforeRun: false
 # releases are mostly found and removed sooner.
 minimumReleaseAge: 10080
 
-# In use since before this rule, and younger than 7 days on 2026-12-24.
-# From 2026-12-30 on, all of these can go. No `*` in a name: pnpm 11 refuses it.
-minimumReleaseAgeExclude:
-  - 'typescript-eslint@8.77.0'
-  - '@typescript-eslint/eslint-plugin@8.77.0'
-  - '@typescript-eslint/parser@8.77.0'
-  - '@typescript-eslint/project-service@8.77.0'
-  - '@typescript-eslint/scope-manager@8.77.0'
-  - '@typescript-eslint/tsconfig-utils@8.77.0'
-  - '@typescript-eslint/type-utils@8.77.0'
-  - '@typescript-eslint/types@8.77.0'
-  - '@typescript-eslint/typescript-estree@8.77.0'
-  - '@typescript-eslint/utils@8.77.0'
-  - '@typescript-eslint/visitor-keys@8.77.0'
-  - '@cacheable/memory@2.2.2'
-  - '@cacheable/utils@2.5.2'
-  - '@isaacs/nonrecursive-glob-match@1.1.10'
-  - 'cacheable@2.6.0'
-  - 'file-entry-cache@11.1.7'
-  - 'flat-cache@6.1.25'
-  - 'hookified@3.3.1'
-  - 'minimatch@11.0.22'
-  - 'qified@0.13.4'
-
 # `tar` 7 has known vulnerabilities, fixed only in 8. OpenSpec brings it through
 # `skills`, whose 1.11.0 is the first that asks for `tar` 8 by itself. This can go
 # when OpenSpec brings that one or a newer one; 2.4.2 still has 1.10.1.
