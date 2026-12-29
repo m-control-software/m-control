@@ -54,6 +54,10 @@ answers SHALL go on as the same process.
 - **WHEN** the hub of version A does not answer any more, and the user installs version B
 - **THEN** the user is told what is waited for, the hub of A is ended by force, and the hub of B runs
 
+#### Scenario: A hub that hangs and ends by itself
+- **WHEN** the hub of version A does not answer, and its process ends while the installation of version B waits for it
+- **THEN** the user is told, and the hub of B runs
+
 #### Scenario: The same version again
 - **WHEN** the hub of the current version runs, and the user runs the installer again for the same commit
 - **THEN** that hub goes on as the same process
@@ -89,15 +93,16 @@ certain to be the hub. In the second case the user SHALL be told, and no second 
 
 ### Requirement: A hub that does not start after a switch is reported
 When the hub of the new current version does not start in the place of the one that ran, the installer or `mctl rollback`
-SHALL say so and why, how to try again and how to go back.
+SHALL say so and why, and how to try again. It SHALL say how to go back when there is a version to go back to, and
+SHALL name no step that this version does not have.
 
 #### Scenario: The new hub fails only when it runs
 - **WHEN** a hub ran, the new one passed the trial of the installer, and it fails when it is started after the switch
 - **THEN** the message has the reason and the two ways on, no hub runs, and the new version is the current one
 
 ### Requirement: No hub is left behind by a rollback to a version without one
-When a rollback makes a version the current one that has no hub, a hub that runs SHALL be stopped, also when it hangs.
-After the next rollback, forward again, the user starts it by hand.
+When a rollback makes a version the current one that has no hub, an installed hub that runs SHALL be stopped, also when
+it hangs. After the next rollback, forward again, the user starts it by hand.
 
 #### Scenario: Back to a version without a hub
 - **WHEN** a hub runs, and the user rolls back to v0.4.0, which has none

@@ -16,8 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `logs/hub.log` in the state folder. `M_CONTROL_HUB_PORT` changes the port. The specs are `openspec/specs/hub/spec.md`, `cli` and `hub-api`.
 
 - **An installed version has a hub**, with the port 29640 and the state folder `~/.m-control/state`. The
-  installer tries it before the switch, and a hub that does not start leaves everything as it was. After
-  an update and after `mctl rollback`, a hub that ran is replaced by the one of that version, also when it
+  installer tries it before the switch, and a hub that fails there leaves everything as it was. One that
+  passes and fails when it is started after the switch leaves the new version current; the message says why,
+  and how to try again or go back. After an update and after `mctl rollback`, a hub that ran is replaced by the one of that version, also when it
   hung: then the installer waits about 15 seconds. When none ran, none is started. A rollback to v0.4.0,
   which has no hub, stops the one that runs. The installer of v0.4.0 does not: run `mctl hub stop` before it.
   Known: a program that reads the output of Windows PowerShell 5.1, or of a pipeline in PowerShell 7, waits

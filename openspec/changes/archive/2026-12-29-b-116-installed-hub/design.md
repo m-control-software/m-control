@@ -87,21 +87,28 @@ costs little, but it is against "none of another version runs, also when one of 
 | The folder of A is deleted while its hub runs | It goes on and answers: it is one file, loaded at the start | yes |
 | A development hub next to it | Not touched | yes |
 
-### 3. Part 1: `mctl hub start --after-switch`
+### 3. Part 1: `--after-switch`
 
 `after-switch.js` runs the `mctl` of its own version, as it does for Chrome:
 
-1. Nobody has the lock → 0, no output.
+1. Nobody has the lock → 0, no output. If the hub had it a moment ago and its record is still there, it ended without a
+   clean stop while it was asked: it ran when the switch came, so go on with 4.
 2. A hub of a checkout answers → 0. It is there only when `M_CONTROL_STATE_DIR` says so, and an update must not end it.
 3. The hub of this version answers → 0.
 4. Otherwise say what is replaced and what is waited for. Then `stop`, as it is today. If the hub was not just stopping,
-   then `start`, as it is today.
+   then `start`, as it is today, also when the hub has ended by itself meanwhile. If it hung and somebody else types
+   `mctl hub stop` in these seconds, one is started too. The text says so.
+
+`mctl hub stop --after-switch` is the same decision for a version without a hub: 3 does not apply, and nothing is
+started. `launch.js` calls it, see decision 9.
 
 So everything that B-104 made safe is used as it is: the proof before a forced end, the limits, the messages. The option
-is not in the usage text. Only the `after-switch.js` of the same version calls it, so it can change with any version.
+is not in the usage text. Only the `after-switch.js` of the same version calls `start --after-switch`, so it can change with
+any version. `stop --after-switch` is called by `launch.js`, which can be newer than the version: it stays while `endHub()` does.
 
 Chrome and the hub are independent there: a fault of one does not keep the other from running. When the hub does not
-start, the text ends with "Try again with: mctl hub start. Or go back: mctl rollback, then mctl hub start".
+start, the text says how to try again, and how to go back if there is a version to go back to. "Then mctl hub start" is
+only there when that version has a hub.
 
 ### 4. Before the switch: `--check`
 
@@ -201,17 +208,18 @@ After the pointer is written and before `after-switch.js` runs, `rollback()` cal
 function endHub(app, from, to) {
   const has = (version) => fs.existsSync(path.join(app, version, 'apps', 'hub'));
   if (has(to) || !has(from)) return;
-  // Runs `mctl hub stop` of `from`; its text goes to the user.
+  // Runs `mctl hub stop --after-switch` of `from`; its text goes to the user.
 }
 ```
 
-It comes after the switch, because "nothing was changed" has to stay true when that fails. When it fails, the text of
-`mctl` says why, and the switch stays. Somebody who never used the hub reads "No hub runs" once, on a rollback to v0.4.0.
+It comes after the switch, because "nothing was changed" has to stay true when that fails. When it fails, or the `mctl` of
+`from` is missing, one line says that a hub may still run and when it ends, and the switch stays. When no hub runs,
+nothing is said. A plain `mctl hub stop` would also end the hub of a checkout that has this state folder.
 
 | Which `launch.js` | With which version | Result |
 |---|---|---|
 | New | v0.4.0 | It is only started, as today. The format of `current.json` and `--hook` do not change |
-| New | A later one | `endHub` does nothing when both have a hub. It needs `mctl hub stop` only of a version that has a hub |
+| New | A later one | `endHub` does nothing when both have a hub. It needs `mctl hub stop --after-switch` only of a version that has a hub, and each of them knows it |
 | That of v0.4.0, put back by its installer | A newer one | Works. The part in `after-switch.js` belongs to the version, so updates and rollbacks between versions with a hub are complete. Only a rollback to one without a hub leaves it running |
 | Any | The next installer | Puts its own copy there |
 
@@ -228,7 +236,10 @@ ran."* The others are in `tasks.md`, group 5.
 
 On 2026-12-29, all three as advised: **1a, 2a and 3a.** 3a is for now only. It may be wiser later that the installer
 undoes the switch and starts the old hub (3b), and B-115 looks at it again, because then a migration can fail. Nothing
-here stands in its way: `after-switch.js` ends with 1 when the hub does not run, so the installer can already tell.
+here stands in its way, but the installer cannot tell yet that the hub does not run. `after-switch.js` ends with 1 then,
+and also when Chrome was not refreshed, and `afterSwitch()` in `launch.js` keeps the result to itself. 3b needs an exit
+code of its own for the hub, and `afterSwitch()` has to return it. `mctl hub start --after-switch` alone is clear: 1 means
+that the hub that should run does not.
 
 **1. After a rollback to v0.4.0 and forward again, does the hub run again by itself?**
 
