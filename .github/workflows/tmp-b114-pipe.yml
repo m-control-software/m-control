@@ -35,6 +35,7 @@ jobs:
           }
           '{ "version": "1.2.3" }' | Set-Content "$exp\copy\package.json"
           Copy-Item (Get-Command node).Source "$exp\node.exe"
+          Copy-Item -Recurse "packages\core\dist" "$exp\core"
           New-Item -ItemType Directory "$exp\out" | Out-Null
 
           Set-Content "$exp\common.js" @'
@@ -59,9 +60,29 @@ jobs:
           # The mctl of the victim, with the home of that user.
           Set-Content "$exp\victim.js" @'
           const { spawnSync } = require('child_process');
-          const env = { ...process.env, USERPROFILE: 'C:\\Users\\mcvictim', HOME: 'C:\\Users\\mcvictim', M_CONTROL_HUB_PORT: '0' };
+          const env = { ...process.env, ...(process.argv[3] && { M_CONTROL_STATE_DIR: process.argv[3] }), USERPROFILE: 'C:\\Users\\mcvictim', HOME: 'C:\\Users\\mcvictim', M_CONTROL_HUB_PORT: '0' };
           const r = spawnSync(process.execPath, ['C:\\exp\\copy\\apps\\mctl\\dist\\bundle\\index.js', 'hub', process.argv[2]], { env, encoding: 'utf8' });
           console.log(`exit ${r.status}\n${r.stdout}${r.stderr}`);
+          '@
+
+          # What a later `mctl hub open` would do as the victim: ask for the two secrets.
+          Set-Content "$exp\victim-asks.js" @'
+          const { askHubForSecret } = require('C:/exp/core/index.js');
+          (async () => {
+            for (const what of ['credential', 'code']) {
+              const answer = await askHubForSecret('C:\\Users\\mcvictim\\.m-control\\state-dev', what);
+              // Only whether there is one: a real one goes nowhere.
+              const secret = answer.secret?.[what];
+              console.log(what, answer.outcome, answer.reason ?? '', secret === undefined ? '' : secret.includes('squatter') ? `THE ONE OF THE SQUATTER, for port ${answer.secret.port}` : 'a real one');
+            }
+          })();
+          '@
+
+          # The victim keeps the state in a folder outside of the home, and the other user looks.
+          Set-Content "$exp\shared.js" @'
+          const fs = require('fs'), f = 'C:\\mcstate\\devices.json';
+          for (const [what, act] of [['read', () => fs.readFileSync(f)], ['write', () => fs.appendFileSync(f, ' ')], ['replace', () => { fs.writeFileSync(f + '.x', '{}'); fs.renameSync(f + '.x', f); }]])
+            try { act(); console.log(what, 'DONE'); } catch (e) { console.log(what, e.code); }
           '@
 
           Set-Content "$exp\sleeper.js" "setTimeout(() => {}, 120000);"
@@ -139,6 +160,9 @@ jobs:
 
           "=== 1. the real hub runs, and another user knocks"
           Invoke-As mcvictim "victim.js start"
+          Invoke-As mcvictim "victim-asks.js"
+          Get-ChildItem C:\Users\mcvictim\.m-control\state-dev | Format-Table Name, Length
+          icacls C:\Users\mcvictim\.m-control\state-dev\devices.json
           Invoke-As mcother "knock.js"
           Invoke-As mcother "-NoProfile -ExecutionPolicy Bypass -File $exp\instance.ps1" "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
           Invoke-As mcvictim "victim.js status"
@@ -158,8 +182,15 @@ jobs:
           Start-Sleep 3
           Invoke-As mcvictim "victim.js status"
           Invoke-As mcvictim "victim.js start"
+          Invoke-As mcvictim "victim-asks.js"
           "a process of the victim, before stop: ended=$($sleeper.p.HasExited)"
           Invoke-As mcvictim "victim.js stop"
           "a process of the victim, after stop: ended=$($sleeper.p.HasExited)"
           if (-not $squat.p.HasExited) { $squat.p.Kill() }
           $squat.p.WaitForExit(); Show $squat
+
+          "=== 4. a state folder outside of the home of the victim"
+          Invoke-As mcvictim "victim.js start C:\mcstate"
+          icacls C:\mcstate\devices.json
+          Invoke-As mcother "shared.js"
+          Invoke-As mcvictim "victim.js stop C:\mcstate"

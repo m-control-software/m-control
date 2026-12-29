@@ -90,7 +90,7 @@ export class Devices {
   }
 
   static async open(options: DevicesOptions): Promise<Devices> {
-    const { secrets, now } = options;
+    const { secrets } = options;
     const list = options.list ?? {
       formatVersion: 1,
       hubId: secrets.id(),

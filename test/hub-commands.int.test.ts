@@ -156,6 +156,7 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
   it.each([
     ['cannot be loaded', 'loading', 'it cannot be loaded'],
     ['ends 100 ms after it began', 'early', 'exit code 7'],
+    ['has a route without a scope', 'scopeless', 'The route forgotten'],
   ])('gives the reason when the hub %s', async (_what, fault, reason) => {
     const box = newBox();
     const extra = { TRIAL_FAULT: fault };

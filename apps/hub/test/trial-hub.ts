@@ -95,7 +95,13 @@ async function main(): Promise<void> {
     copy,
     stateDir: hubStateDir(copy.kind),
     port: hubPort(copy.kind),
-    routes,
+    routes:
+      fault === 'scopeless'
+        ? {
+            ...routes,
+            forgotten: { ...routes.slow, scope: undefined as never },
+          }
+        : routes,
     handlersOf: (devices) => ({
       health,
       signIn: ({ code }) => devices.signIn(code),
