@@ -158,6 +158,20 @@ const TABLE_RULES = [
 /** Rules for all code. */
 const GENERAL_RULES = [
   {
+    name: 'hub-store',
+    why: 'Only apps/hub/src/adapters/store/ knows SQLite: everything else in the hub uses the interfaces of app/, so that the driver can be replaced and the file has one owner.',
+    source: TABLE,
+    rules: [
+      {
+        from: {
+          path: '^apps/hub/',
+          pathNot: ['^apps/hub/(src/)?adapters/store/', TESTS],
+        },
+        to: { path: '^(node:)?sqlite$' },
+      },
+    ],
+  },
+  {
     name: 'package-inside',
     why: 'A package is imported by its name, such as @m-control/core: what its src/index.ts does not export may change at any time.',
     source: CONSTRAINTS,

@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
 import type { DeviceList } from '../app/devices';
+import { WAITS_MS, codeOf, whenFree } from './when-free';
 
 /**
  * `devices.json` in the state folder. It belongs to no version: an older and a newer hub read
@@ -34,11 +35,6 @@ const DevicesFile = z.looseObject({
   ),
 });
 
-/** What Windows says while a scanner, an indexer or an editor has the file. It passes. */
-const HELD = ['EPERM', 'EACCES', 'EBUSY'];
-/** Together less than the time that a stop gives to a request. */
-const WAITS_MS = [10, 20, 50, 100, 200, 400, 800];
-
 export interface OpenDevicesFile {
   /** undefined: there was no file, or it is one of the two below. */
   list: DeviceList | undefined;
@@ -65,27 +61,18 @@ export async function openDevicesFile(
   let isInTheWay = false;
   let fault: string | null = null;
 
-  async function whenFree<T>(act: () => Promise<T>): Promise<T> {
-    for (const wait of waitsMs) {
-      try {
-        return await act();
-      } catch (err) {
-        if (!HELD.includes(codeOf(err))) throw err;
-      }
-      await new Promise((resolve) => setTimeout(resolve, wait));
-    }
-    return act();
-  }
-
   async function moveAway(): Promise<void> {
-    await whenFree(() => fs.promises.rename(file, unreadable));
+    await whenFree(() => fs.promises.rename(file, unreadable), waitsMs);
     isInTheWay = false;
   }
 
   async function read(): Promise<DeviceList | undefined> {
     let content: string;
     try {
-      content = await whenFree(() => fs.promises.readFile(file, 'utf-8'));
+      content = await whenFree(
+        () => fs.promises.readFile(file, 'utf-8'),
+        waitsMs
+      );
     } catch (err) {
       if (codeOf(err) !== 'ENOENT') fault = codeOf(err);
       return undefined;
@@ -133,7 +120,7 @@ export async function openDevicesFile(
         } finally {
           await handle.close();
         }
-        await whenFree(() => fs.promises.rename(next, file));
+        await whenFree(() => fs.promises.rename(next, file), waitsMs);
       } catch (err) {
         await fs.promises.rm(next, { force: true }).catch(() => undefined);
         throw err;
@@ -141,6 +128,3 @@ export async function openDevicesFile(
     },
   };
 }
-
-const codeOf = (err: unknown): string =>
-  String((err as NodeJS.ErrnoException | undefined)?.code);

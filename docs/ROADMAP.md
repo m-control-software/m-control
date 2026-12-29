@@ -155,7 +155,7 @@ built-ins.
 | `packages/core` | node built-ins only (as today) |
 | `packages/agents` | `contracts`, `core`, Node built-ins (also `node:sqlite`); no agent SDKs, no native addons |
 | `packages/tokens` | nothing, no Node built-ins either: it also runs in the browser |
-| `apps/hub` | `core`, `contracts`, `agents`. Only its adapters and entry point may also use Node built-ins and third-party packages, agent SDKs among them; `domain` and `app` may not. `domain` imports nothing outside `domain` and `contracts`. Of the hub, `app` imports only `domain`, never an adapter: the adapters use the use cases, not the other way round |
+| `apps/hub` | `core`, `contracts`, `agents`. Only its adapters and entry point may also use Node built-ins and third-party packages, agent SDKs among them; `domain` and `app` may not. `domain` imports nothing outside `domain` and `contracts`. Of the hub, `app` imports only `domain`, never an adapter: the adapters use the use cases, not the other way round. `node:sqlite` only in `adapters/store/` |
 | `apps/dashboard` | `contracts`, `tokens` and its UI packages, never `hub`, `agents` or `core` |
 | `apps/mctl` | `core`, `contracts`, `agents`, Node built-ins; never `hub`, which it starts as a process |
 | `apps/<client>` | `contracts`, `tokens` and what its platform needs, never `hub`, `agents` or `core` |
