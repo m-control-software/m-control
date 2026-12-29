@@ -7,7 +7,8 @@
 became. "A" is the version that is left, "B" the one that becomes current.
 
 Everything was tried on Linux with a prototype of 53 lines, the real installer, the real launcher and the real v0.4.0:
-see [What was tried](#what-was-tried). **Everything about Windows is reasoning** until CI has run it.
+see [What was tried](#what-was-tried). What it said about Windows was reasoning; CI has run it since, and decision 7 has
+what came out.
 
 ## Goals / Non-Goals
 
@@ -129,7 +130,7 @@ Measured on Linux. One second that this container adds to every end of a process
 | Hung | 14 s: 3 to be sure, 10 to end, and the start. The text says so before the wait |
 | The most that is possible | About 33 s: hung, slow to disappear, and a new one that never answers |
 
-On Windows I expect two to three times the small numbers. The 3 seconds could be saved by sending `stop` at once, but
+The 3 seconds could be saved by sending `stop` at once, but
 then the hub of the same version could not be spared.
 
 ### 6. State folder, port and environment
@@ -148,19 +149,30 @@ then the hub of the same version could not be spared.
 
 ### 7. Windows
 
-| Question | Why it should work | Shown by |
-|---|---|---|
-| The hub does not hold the output of the installer | The hub gets no handle of its caller (B-104). There are two more processes in between now, and each passes on only what is named | `smoke-install`: it reads the output until its end |
-| It does not end with the installer | It is detached. Node's job ends only direct children, and not detached ones | `smoke-install`: `status` after the installer has ended |
-| The folder of A can be deleted | No file of it is open, and the working directory is another one | `smoke-install` renames and deletes it |
-| Windows PowerShell 5.1 | `install.ps1` calls `node` and waits for that process alone | `installers.int.test.ts` for the script; the hub by hand |
-| No console window, also when the update is started from PowerShell 5.1 | `windowsHide` and detached, as in B-104 | **By hand** |
-| Ctrl+C while a hung hub is waited for | `mctl` handles it since B-104, and PowerShell passes it to all | **By hand,** optional |
+| Question | Shown by |
+|---|---|
+| The hub does not hold the output of the installer, and goes on when that has ended | CI: `smoke-install` reads the output of `install.mjs` to its end. Once, `install.ps1` in PowerShell 7. **Not in Windows PowerShell 5.1, see below** |
+| The folders of both versions can be moved while a hub runs, so they can be deleted | CI: `smoke-install` |
+| `install.ps1` in Windows PowerShell 5.1 with a hub that runs, then a rollback, a stop, and a rollback without a hub | CI, once: the right hub each time, exit 0 |
+| Hung, frozen, not certain, just starting, just stopping | CI: `hub-switch.int.test.ts`, also 30 times on a busy machine |
+| No console window stays, from a real PowerShell window | **By hand** (O-15) |
 
-**For O-15,** with an installed version of this branch and then one more commit: `mctl hub start`, close the terminal,
-run `install.ps1` in Windows PowerShell 5.1. The installer comes back by itself, no window stays, and `mctl hub status`
-shows the new version. `mctl rollback`, and it shows the old one. `mctl hub stop`, `mctl rollback`, and none runs. The
-pull request gets the exact commands.
+**A program that reads the output of Windows PowerShell 5.1 waits until the hub ends.** The installer itself ends in
+time. PowerShell 5.1 gives everything that it starts a second, unnamed handle of its own output. Windows passes such a
+handle on to every process below, and Node can neither see nor close it. So the hub has it. This is not new with the
+installer: `mctl hub start` does it too, since B-104.
+
+| Who reads the output | Waits |
+|---|---|
+| Nobody, or a terminal | no |
+| A program, of `node`, `cmd` or a script in PowerShell 7 | no |
+| A program, of Windows PowerShell 5.1 | **yes** |
+| A program, of PowerShell 7, when `mctl` is in a pipeline there | **yes** |
+
+Tried and useless: `cmd /c start` with and without `/b`; taking the right to inherit from the handle in `install.ps1`,
+which still waits and loses the text of the build. Only a start through `Start-Process` of a hidden PowerShell helps. That
+takes 0.4 s, and programs that watch for malware look for exactly this. It is a question for the owner, and B-108, which
+starts the hub at logon, may bring a better way.
 
 ### 8. Tests
 
@@ -169,16 +181,16 @@ pull request gets the exact commands.
   rollback; `hub stop`, then the last install starts none. About 6 more commands.
 - **`test/hub-switch.int.test.ts`,** new: the rows of the table that need a real hub, through the real `launch.js` and
   `after-switch.js` of a hand-made `app/` folder. A rollback runs the same function as an install and needs no git and no
-  build. Here are: runs, stopped, stopping, hung, a checkout's, the same version, one that fails to start, and a version
-  without a hub with one that runs. The hub is `trial-hub.ts`, and the helpers are those of `hub-sandbox.ts`. The hung one
-  has a real wait of 13 s; it runs next to the others.
+  build. The hub is `trial-hub.ts`, and the helpers are those of `hub-sandbox.ts`. Five tests have a real wait of 13 s,
+  the limits of `mctl`; they run next to the others.
 - **`install-update.int.test.ts`,** with a stand-in for the hub: `--check` fails, says nothing, names another version or
   never answers, and an `mctl` that never answers.
 - **`hub-commands.int.test.ts`:** the real `--check` next to a hub that runs, with settings that make no sense. Whatever
   listens, connects or writes there ends it with another exit code.
 - Homes are throwaway, the port is 0, and every wait is for a condition. The hub of a test ends with it.
-- **CI on Windows took 7:15 in the last run of `main`,** so 2:45 are left. I expect 3 to 6 s more for `smoke-install`
-  and 5 to 15 s for the tests. Both are estimates; the pull request will have the numbers.
+- **CI on Windows:** `hub-switch` takes 40 s of one of four workers. The integration tests with and without it, three
+  times each on one machine: 184, 204 and 183 s, and 175, 169 and 171 s. So it adds about 12 s, once 30. `smoke-install`
+  adds 2 s and the two new tests with installs about 3 s.
 
 ### 9. `launch.js`
 
@@ -259,9 +271,11 @@ stand-in. A hub that hangs was one that is stopped with `SIGSTOP`.
 | The installer of v0.4.0 over a running hub, then both ways with its `launch.js`, then an update | The hub goes on through all of it. The update replaces it and deletes its folder |
 | 25 starts at 0 to 288 ms before a rollback | At 0 and 12 ms the old hub stayed, then always the new one alone |
 | 25 stops at 0 to 144 ms before a rollback | Never a hub afterwards |
-| The installer killed, every 15 ms from 0 to 495 | Up to 165 ms as before. Then the old hub, or none for about a second, then the new one. The next install always ended with the current one |
+| The installer killed, every 15 ms from 0 to 495. Again with the finished code, every 18 ms to 522 | Up to 165 ms as before. Then the old hub, or none for about a second, then the new one. The next install always ended with the current one |
 | Ctrl+C while the hub is replaced, 11 times | No hub, and none after the next install |
 | `--check` with a hub that cannot be loaded | Exit 1, the same hub, the same version |
+| A disk that is really full during the copy, with the finished code | Exit 1, the same hub, the same version |
+| 41 starts of `launch.js` of v0.4.0 and of the new one, twice | 21.5 and 21.7 ms; 21.3 and 21.6 ms. `--hook` the same |
 
 ## Risks / Trade-offs
 
