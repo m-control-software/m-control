@@ -43,7 +43,7 @@ tools/<category>/<id>/  ── standalone processes in node | python |
 | `core/src/events.ts` | `EventSink` plus `ConsoleEventSink` (human) and `JsonEventSink` (`--json` passthrough) |
 | `core/src/errors.ts` | `MControlError` hierarchy |
 | `core/src/installation.ts`, `hub-place.ts` | Which copy of m-control runs, a checkout or an installed version, and where its hub lives |
-| `core/src/hub-channel.ts` | The local channel to the hub: how `mctl` asks and stops it |
+| `core/src/hub-channel.ts` | The local channel to the hub: how `mctl` asks and stops it, and gets its credential |
 | `mctl/src/commands/` | `init`, `list`, `run`, `doctor`, `hub`, `version`. `rollback` is in `scripts/launcher/` |
 | `mctl/src/paths.ts` | Tools-root resolution for the CLI |
 

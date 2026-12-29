@@ -20,11 +20,14 @@ behaviour, so it starts as an OpenSpec change.
 - **Every field is always present.** `null` says that something is not known. No default:
   it would hide that nobody set the value.
 - **What the hub sends is a `z.object`,** which drops a field that it does not know. **What
-  it receives is strict** and refuses it: an action extends `Action`.
+  it receives is strict** and refuses it: an action extends `Action`. The sign-in is the one body that
+  does not: nobody is signed in yet whom a key could belong to.
 - Only what JSON Schema can say. The generator refuses the rest, such as `refine` and
   `default`, and names the place. In `.meta()` only a description, a title and examples.
 - It imports only zod, and no Node built-in: it also runs in the browser. It throws nothing
   of its own.
+- **Every route has a scope, or the word `public`.** There are two public ones, and `packages/contracts/test/shapes.test.ts`
+  names them. Another one is a decision of the owner.
 - Add a shape when an item needs it, not before.
 
 ## What keeps Node out, and what does not

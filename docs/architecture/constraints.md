@@ -76,6 +76,11 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
 - **What was sent to the hub goes neither back nor into its log:** no value, no name of an unknown
   field, no path and no header. Its messages are written by hand, and of an error the log has the
   kind and the place, because messages quote data (`JSON.parse` does).
+- **The hub keeps no credential that it issues.** A digest of it is in `devices.json`, the one of `mctl` is
+  only in memory, and a one-time code too. A credential travels in `Authorization` and nowhere else:
+  never in a cookie, an address, a file, a log or an argument of a process.
+- **No request to the hub gets past the gate** (`apps/hub/src/domain/gate.ts`), whatever its kind, and no
+  answer has a header that lets another origin in.
 - **The hub never copies or syncs credentials.** This covers the
   credentials in the config and those that the hub reads from an agent's
   files, not the ones that the hub itself issues to its clients. The hub may
@@ -170,6 +175,8 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | `pnpm mutation` (StrykerJS), `.github/workflows/mutation.yml` | The unit tests notice enough of the changes made to `config.ts`, `discovery.ts` and `tools-roots.ts` of core; the threshold is in `stryker.config.mjs`. Runs for a pull request that changes core. `test/mutation.int.test.ts` checks that it cannot reach the real home folder |
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundles of `mctl` and the hub end to end, in a throwaway HOME |
+| `apps/hub/test/gate.test.ts`, `apps/hub/test/api.test.ts`, `apps/hub/test/server.int.test.ts` | Who gets in, also over a real socket: the address, the origin, the credential, the scope. A route without a scope keeps the hub from starting, and a new public one fails `packages/contracts/test/shapes.test.ts` |
+| `apps/hub/test/devices-file.test.ts` | `devices.json` after a crash, on a full disk and between two versions |
 | `test/hub-commands.int.test.ts`, `test/hub-lock.int.test.ts` | The hub as a process: start, stop, one per state folder, a crash, one that hangs, and that `mctl` ends no foreign process |
 | `test/tool-dependencies.int.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
 | `test/install.int.test.ts` and the `install-*.int.test.ts` next to it, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |

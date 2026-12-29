@@ -18,6 +18,11 @@ review on it. Flag these instead:
   number in its `$id` is the one that `main` has: somebody used `--same-version` wrongly.
 - A shape there that means something else than before, with the same version. No check
   can see that.
+- A new public route of the hub, a cookie, a credential in an address, or an `Access-Control-…` header:
+  each of them opens the hub to somebody. The reasons are in ADR-0015, note of B-114.
+- A connection to the hub that does not go through `decide()`, such as a WebSocket, or facts for it
+  that do not have every `Host` line.
+- A change of `devices.json` that an older hub cannot read, or that loses what a newer one wrote.
 - A cast such as `(globalThis as any)` in `packages/contracts` or `packages/tokens`: it
   gets past everything that keeps Node out of the browser.
 - A tool-specific type or key added to core (config is an open schema).

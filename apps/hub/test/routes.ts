@@ -3,14 +3,14 @@ import { z } from 'zod';
 import type { Handlers } from '../src/adapters/api';
 
 /**
- * Routes that exist only in tests, for all that the routes of today do not use: a body, a
- * fault, an answer that takes a while.
+ * Routes that exist only in tests, for all that the routes of today do not use: a scope, an
+ * action, a fault, an answer that takes a while.
  */
 export const TEST_ROUTES = {
   echo: {
     method: 'POST',
     path: '/api/test/echo',
-    scope: 'public',
+    scope: 'control',
     body: Action.extend({
       text: z.string(),
       list: z.array(z.object({ n: z.number() })).optional(),
@@ -20,15 +20,23 @@ export const TEST_ROUTES = {
   fault: {
     method: 'POST',
     path: '/api/test/fault',
-    scope: 'public',
+    scope: 'admin',
     body: z.object({ text: z.string() }),
     response: z.object({}),
   },
   wrong: {
     method: 'GET',
     path: '/api/test/wrong',
-    scope: 'public',
+    scope: 'content',
     response: z.object({ a: z.string() }),
+  },
+  /** What `mctl` may not do. */
+  approve: {
+    method: 'POST',
+    path: '/api/test/approve',
+    scope: 'approve',
+    body: Action,
+    response: z.object({ approved: z.boolean() }),
   },
   slow: {
     method: 'GET',
@@ -45,6 +53,7 @@ export const TEST_HANDLERS: Handlers<typeof TEST_ROUTES> = {
     throw new TypeError(`cannot use ${text}\n    at ${text} (${text}.js:1:1)`);
   },
   wrong: () => ({ a: 5 }),
+  approve: () => ({ approved: true }),
   slow: () =>
     new Promise((resolve) => setTimeout(() => resolve({ done: true }), 1000)),
 };

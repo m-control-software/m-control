@@ -14,7 +14,7 @@
 //   4. doctor must PASS
 //   5. run the protocol reference tools
 //   6. a run that fails must say so in its exit code
-//   7. the hub: start, ask and stop it, from a folder without node_modules
+//   7. the hub: start, ask, sign in and stop it, from a folder without node_modules
 //
 // A tool with requiredConfig must ship test/smoke-config.json that supplies
 // every required key (test/conformance.int.test.ts enforces it). The file holds a
@@ -33,6 +33,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +51,11 @@ if (!existsSync(bundle)) {
   console.error(`smoke: ${bundle} not found. Run 'pnpm build' first.`);
   process.exit(2);
 }
+
+// What `pnpm build` has made of the client of the local channel, as mctl has it.
+const { askHubForSecret } = createRequire(import.meta.url)(
+  '../packages/core/dist/index.js'
+);
 
 const sandbox = mkdtempSync(join(tmpdir(), 'mctl-smoke-'));
 const home = join(sandbox, 'home');
@@ -126,6 +132,33 @@ function applySmokeConfig() {
 /** Zod and Hono in a bundle. mctl may have neither: they cost time in every command. */
 const HEAVY = /ZodError|HonoRequest/;
 
+/** The gate of the bundle, and a code that the hub hands out over its local channel. */
+async function smokeSignIn(address, stateDir) {
+  const ask = async (path, headers = {}, body = undefined) => {
+    const answer = await fetch(address + path, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        ...(body && { 'content-type': 'application/json' }),
+        ...headers,
+      },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return { status: answer.status, body: await answer.json() };
+  };
+  assert.equal((await ask('/api/none')).status, 401);
+  const foreign = { origin: 'http://127.0.0.1:4200' };
+  assert.equal((await ask('/api/health', foreign)).status, 403);
+
+  const { outcome, secret } = await askHubForSecret(stateDir, 'code');
+  assert.equal(outcome, 'answered', 'the hub hands out no code');
+  const { status, body } = await ask('/api/sign-in', {}, { code: secret.code });
+  assert.equal(status, 200, `the sign-in ended with ${status}`);
+  const signedIn = { authorization: `Bearer ${body.credential}` };
+  // Signed in, so it is told that there is no such route.
+  assert.equal((await ask('/api/none', signedIn)).status, 404);
+}
+
 /**
  * Both bundles alone in a folder, as nobody has them who did not install the packages. The
  * output of `start` is read here to its end, which would never come if the hub held it.
@@ -169,6 +202,7 @@ async function smokeHub() {
     const health = await answer.json();
     assert.deepEqual(Object.keys(health), ['status', 'contractVersion']);
     assert.equal(health.status, 'ok');
+    await smokeSignIn(address, join(home, '.m-control', 'state-dev'));
     assert.ok(hub('status', 0).includes(address));
     assert.ok(hub('start', 0).includes(address));
   } finally {
