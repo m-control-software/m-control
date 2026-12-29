@@ -32,3 +32,7 @@ describe('scripts/verify.mjs', () => {
     );
   });
 });
+
+it.runIf(process.platform === 'win32')('EXPERIMENT: fails on purpose', () => {
+  expect('this shard').toBe('green');
+});
