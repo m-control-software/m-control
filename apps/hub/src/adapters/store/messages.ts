@@ -23,13 +23,27 @@ export function reasonOf(err: unknown): string {
   return code === undefined ? text : `${text} (SQLite ${code})`;
 }
 
-function hintFor(err: unknown): string {
-  const code = String(Object(err).code);
+const FULL = 'The disk is full. Make room on it.';
+const FULL_BYTES = 1024 * 1024;
+
+/** On a full disk, SQLite can also say only that reading or writing failed. */
+function isDiskFull(err: unknown, file: string): boolean {
+  if (((sqliteCode(err) ?? 0) & 0xff) === 13) return true;
+  if (Object(err).code === 'ENOSPC') return true;
+  try {
+    const { bavail, bsize } = fs.statfsSync(path.dirname(file));
+    return bavail * bsize < FULL_BYTES;
+  } catch {
+    // Then the reason itself has to be enough.
+    return false;
+  }
+}
+
+function hintFor(err: unknown, file: string): string {
   const kind = (sqliteCode(err) ?? 0) & 0xff;
   if (kind === 5 || kind === 6)
     return 'Another program has it open. Close that program.';
-  if (kind === 13 || code === 'ENOSPC')
-    return 'The disk is full. Make room on it.';
+  if (isDiskFull(err, file)) return FULL;
   if (kind === 3 || kind === 8 || kind === 23)
     return 'Your account may not write there. Correct the rights of the file and of its folder.';
   if (kind === 22) return NOT_LOCAL;
@@ -48,20 +62,20 @@ export const notLocal = (file: string) =>
 export const cannotOpen = (file: string, err: unknown) =>
   new MControlError(
     `The hub cannot open its store, ${file}: ${reasonOf(err)}\n` +
-      `It was not changed, and it can be a good one. ${hintFor(err)}\nThen run: mctl hub start`,
+      `It was not changed, and it can be a good one. ${hintFor(err, file)}\nThen run: mctl hub start`,
     'STORE_NOT_OPENED'
   );
 
 export const cannotMake = (file: string, err: unknown) =>
   new MControlError(
-    `The hub cannot make its store, ${file}: ${reasonOf(err)}\n${hintFor(err)}\nThen run: mctl hub start`,
+    `The hub cannot make its store, ${file}: ${reasonOf(err)}\n${hintFor(err, file)}\nThen run: mctl hub start`,
     'STORE_NOT_MADE'
   );
 
 export const cannotReplace = (file: string, err: unknown) =>
   new MControlError(
     `The store of the hub, ${file}, is damaged, and the hub cannot put an empty one in its place: ${reasonOf(err)}\n` +
-      `The damaged file is kept. ${hintFor(err)}\nThen run: mctl hub start`,
+      `The damaged file is kept. ${hintFor(err, file)}\nThen run: mctl hub start`,
     'STORE_NOT_REPLACED'
   );
 
@@ -88,7 +102,11 @@ const text = (title: string, happened: string, ways: string[]) =>
     })
     .join('\n');
 
-export function cannotChange(copy: Installation, err: unknown): MControlError {
+export function cannotChange(
+  copy: Installation,
+  file: string,
+  err: unknown
+): MControlError {
   const other = otherVersion(copy);
   const ways = ['try it again:  mctl hub start'];
   if (other)
@@ -97,6 +115,7 @@ export function cannotChange(copy: Installation, err: unknown): MControlError {
     text(
       `The hub of m-control ${copy.version} cannot change its store.`,
       `this version needs another layout of the store, and the change failed: ${reasonOf(err)}\n` +
+        (isDiskFull(err, file) ? `${FULL}\n` : '') +
         'The store is as it was: nothing was changed, and nothing is lost.',
       ways
     ),

@@ -17,6 +17,7 @@ import { ROUTES } from '@m-control/contracts';
 import { openDevicesFile } from '../src/adapters/devices-file';
 import { describeFault, openLog } from '../src/adapters/log';
 import { secrets } from '../src/adapters/secrets';
+import { openMemoryStore } from '../src/adapters/store';
 import { type RunningServer, startServer } from '../src/adapters/server';
 import { Board } from '../src/app/board';
 import { type DeviceList, Devices } from '../src/app/devices';
@@ -59,6 +60,10 @@ beforeEach(async () => {
     board: new Board(),
     devices,
     notices: [],
+    actionLog: openMemoryStore().actions,
+    onActionNotSaved: (route, fault) => {
+      throw new Error(`${route}: ${fault}`);
+    },
     routes: { ...ROUTES, ...TEST_ROUTES },
     handlers: {
       health,
@@ -302,6 +307,12 @@ describe('what was sent', () => {
       JSON.stringify({ idempotencyKey: MARK, text: MARK }),
       JSON.stringify({ idempotencyKey: ID, text: 'x', [MARK]: MARK }),
     ];
+    /** Good enough to get as far as the handler that fails. */
+    const good = JSON.stringify({ idempotencyKey: ID, text: MARK });
+    const bodiesOf = (line: string) => {
+      if (!line.startsWith('POST')) return [''];
+      return line.includes('fault') ? [...bodies, good] : bodies;
+    };
     const types = [JSON_TYPE, `Content-Type: ${MARK}/x`];
     // The first gets as far as a route, and each of the others is stopped by another check.
     const senders = [
@@ -312,7 +323,7 @@ describe('what was sent', () => {
     ];
     const requests = lines.flatMap((line) =>
       types.flatMap((type) =>
-        (line.startsWith('POST') ? bodies : ['']).flatMap((body) =>
+        bodiesOf(line).flatMap((body) =>
           senders.map((sender) =>
             request(
               line,

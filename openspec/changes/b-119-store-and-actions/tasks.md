@@ -49,18 +49,18 @@ each group, and is seen failing. The work has two steps, and a verifier looks at
 
 ### 6. The key of an action
 
-- [ ] 6.1 A migration that adds the table of keys, and passes the test for "adding only"
-- [ ] 6.2 In `adapters/api.ts`, after the gate and the check of the body: the five cases of decision 6, with routes of
+- [x] 6.1 A migration that adds the table of keys, and passes the test for "adding only"
+- [x] 6.2 In `adapters/api.ts`, after the gate and the check of the body: the five cases of decision 6, with routes of
   the tests. Two requests at the same moment
-- [ ] 6.3 A key belongs to a device; a refused request does not use it up; the order of fields does not matter; a
+- [x] 6.3 A key belongs to a device; a refused request does not use it up; the order of fields does not matter; a
   store that cannot be written answers `INTERNAL` and uses no key
-- [ ] 6.4 One record in the audit for each action that ran, none for a repeated or a refused one, and no content
-- [ ] 6.5 Keys older than 24 hours go, at the start and once an hour, with a clock of the test
-- [ ] 6.6 With a real hub: a stop in the middle of an action, a new start, and `OUTCOME_UNKNOWN`
+- [x] 6.4 One record in the audit for each action that ran, none for a repeated or a refused one, and no content
+- [x] 6.5 Keys older than 24 hours go, at the start and once an hour, with a clock of the test
+- [x] 6.6 With a real hub: a stop in the middle of an action, a new start, and `OUTCOME_UNKNOWN`
 
 ### 7. Documents and the handoff
 
-- [ ] 7.1 The ADR for D-09 and "Decided" in the register; a note in ADR-0016; the README on the files of the store;
+- [x] 7.1 The ADR for D-09 and "Decided" in the register; a note in ADR-0016; the README on the files of the store;
   `apps/hub/AGENTS.md` and `REVIEW.md`; ROADMAP §3; `CHANGELOG.md`
-- [ ] 7.2 `pnpm verify` step by step, three full runs of CI on the last commit, and the seconds that the new tests add
-  on Windows
+- [x] 7.2 `pnpm verify` step by step, one full run of CI on the last commit, and the seconds that the new tests
+  add on Windows. The three full attempts come after the merge of `main`, by decision of the orchestrator

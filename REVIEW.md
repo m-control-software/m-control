@@ -27,6 +27,7 @@ review on it. Flag these instead:
 - A change of `devices.json` that an older hub cannot read, or that loses what a newer one wrote.
 - A change of the layout of the store (`apps/hub/src/adapters/store/migrations.ts`) without `onlyAdds`: its proposal has to say
   what a user does after a rollback. Or one that is on `main` already and was edited.
+- An action whose answer, or the message of its `Refused`, has a title, a branch, a text or a credential: it is kept for a day.
 - Something new in the store that is a title, a branch, a text of the user, a credential or made from one.
 - A cast such as `(globalThis as any)` in `packages/contracts` or `packages/tokens`: it
   gets past everything that keeps Node out of the browser.

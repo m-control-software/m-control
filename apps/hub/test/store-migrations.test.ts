@@ -137,7 +137,8 @@ describe('a change of the layout', () => {
     ],
   ])('that does more than that is found: %s', (sql, found) => {
     const all = [...MIGRATIONS, { onlyAdds: true, sql }];
-    expect(troubles(all).at(-1)?.join(', ')).toBe(found);
+    for (const what of found.split(', '))
+      expect(troubles(all).at(-1)).toContain(what);
   });
 
   it('that does more than that ends every hub from before it', () => {

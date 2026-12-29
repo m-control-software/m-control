@@ -42,6 +42,26 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX audit_at ON audit (at);
     `,
   },
+  {
+    // The outcome is empty while an action runs, and stays empty when the hub ended meanwhile.
+    onlyAdds: true,
+    sql: `
+      ALTER TABLE audit ADD COLUMN action TEXT;
+      ALTER TABLE audit ADD COLUMN key TEXT;
+      ALTER TABLE audit ADD COLUMN outcome TEXT;
+      CREATE TABLE action_keys (
+        device_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        action TEXT NOT NULL,
+        digest TEXT NOT NULL,
+        at TEXT NOT NULL,
+        status INTEGER,
+        answer TEXT,
+        PRIMARY KEY (device_id, key)
+      ) STRICT;
+      CREATE INDEX action_keys_at ON action_keys (at);
+    `,
+  },
 ];
 
 /** What a store says about itself. */

@@ -62,6 +62,13 @@ it are in `apps/mctl/src/commands/hub.ts`.
     checked again before that counts.
   - `hub.db` is there in full or not at all, and never without its side files: `files.ts` moves them.
   - Try a new part of it in `tryStore()`, which `--check` runs in memory.
+- **Every `POST` with a scope is an action, and runs once for each key** (`app/actions.ts`). `api.ts` sees to that, so a
+  handler has nothing to do for it, and a route of that kind whose body does not extend `Action` keeps the hub from starting.
+  - **What an action answers is kept for a day, so it names ids and states:** never a title, a branch, a text or a
+    credential. The same goes for the message of a `Refused`. An answer above 16 kB is a fault.
+  - An action that fails has failed for that key. So a `Refused` is for what trying again with the same key cannot change.
+  - A record of the audit has no field for what an action was about. The first real action adds one, with a list of
+    what may be in it.
 - **What was wrong at a start, although the hub runs, is a notice** (`app/notices.ts`): the user is told without asking,
   in the log, in the first message of the stream, and by `sayWhatWasWrong()` of `mctl` for `start` and `status`. A new kind is a
   change of the contract.

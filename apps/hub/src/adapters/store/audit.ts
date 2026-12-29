@@ -1,4 +1,4 @@
-import type { DatabaseSync, StatementSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import type { Audit, AuditEntry } from '../../app/audit';
 
 /** At a hundred actions a day about 3 MB. */
@@ -6,26 +6,43 @@ const DAYS = 365;
 /** In one go. While it deletes, the hub answers nobody. */
 const BATCH = 10_000;
 
-export class SqliteAudit implements Audit {
-  private readonly insert: StatementSync;
+interface ActionEntry extends Pick<AuditEntry, 'at' | 'device'> {
+  kind: 'action';
+  action: string;
+  key: string;
+}
 
-  constructor(private readonly db: DatabaseSync) {
-    this.insert = db.prepare(
-      `INSERT INTO audit (at, kind, device_id, client, place, scopes)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    );
-  }
-
-  add({ at, kind, device }: AuditEntry): void {
-    const { id, client, place, scopes } = device;
-    this.insert.run(
-      at.toISOString(),
-      kind,
+/** Gives the number of the record. */
+export function insertRecord(
+  db: DatabaseSync,
+  entry: AuditEntry | ActionEntry
+): number {
+  const { id, client, place, scopes } = entry.device;
+  const [action, key] =
+    entry.kind === 'action' ? [entry.action, entry.key] : [null, null];
+  const { lastInsertRowid } = db
+    .prepare(
+      `INSERT INTO audit (at, kind, device_id, client, place, scopes, action, key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      entry.at.toISOString(),
+      entry.kind,
       id,
       client,
       place,
-      scopes.join(' ')
+      scopes.join(' '),
+      action,
+      key
     );
+  return Number(lastInsertRowid);
+}
+
+export class SqliteAudit implements Audit {
+  constructor(private readonly db: DatabaseSync) {}
+
+  add(entry: AuditEntry): void {
+    insertRecord(this.db, entry);
   }
 
   /** Deletes what is older than a year. */

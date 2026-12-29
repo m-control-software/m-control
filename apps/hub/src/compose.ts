@@ -1,7 +1,9 @@
 import type { Device, KnownDevice, Notice, Route } from '@m-control/contracts';
 import { type Handlers, createApi } from './adapters/api';
 import { newCursors } from './adapters/cursor';
+import { secrets } from './adapters/secrets';
 import { type StreamLimits, StreamSockets } from './adapters/stream-ws';
+import { type ActionLog, Actions } from './app/actions';
 import type { Board } from './app/board';
 import { EventStream, type StreamOptions } from './app/stream';
 
@@ -13,11 +15,14 @@ export interface Composition<Routes extends Record<string, Route>> {
     find(credential: string): Device | undefined;
   };
   notices: Notice[];
+  /** What the store knows of the actions that ran. */
+  actionLog: ActionLog;
   routes: Routes;
   handlers: Handlers<Routes>;
   /** With the name of the route, or `stream`. */
   onFault(route: string, fault: unknown): void;
   onNotResumed: StreamOptions['onNotResumed'];
+  onActionNotSaved(route: string, fault: unknown): void;
   limits?: Partial<StreamLimits>;
 }
 
@@ -29,10 +34,12 @@ export function compose<Routes extends Record<string, Route>>({
   board,
   devices,
   notices,
+  actionLog,
   routes,
   handlers,
   onFault,
   onNotResumed,
+  onActionNotSaved,
   limits,
 }: Composition<Routes>) {
   for (const device of devices.known()) board.putDevice(device);
@@ -50,6 +57,13 @@ export function compose<Routes extends Record<string, Route>>({
     onFault: (fault) => onFault('stream', fault),
     limits,
   });
-  const api = createApi(routes, handlers, { find, onFault, streams });
+  const actions = new Actions({
+    log: actionLog,
+    digest: secrets.digest,
+    clientOf: (id) =>
+      devices.known().find((device) => device.id === id)?.client ?? 'other',
+    onNotSaved: onActionNotSaved,
+  });
+  const api = createApi(routes, handlers, { find, onFault, actions, streams });
   return { api, streams };
 }

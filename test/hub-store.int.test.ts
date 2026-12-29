@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
@@ -12,6 +13,7 @@ import {
   newInstalledBox,
   secretOf,
   signIn,
+  until,
   useHubBuild,
 } from './hub-sandbox';
 
@@ -26,8 +28,10 @@ useHubBuild();
 const LIMIT = 120_000;
 const A = '1.0.0-aaaaaaa';
 const B = '1.1.0-bbbbbbb';
+/** The layout of this hub. A later one is made by apps/hub/test/layouts.ts. */
+const OWN = 2;
 
-/** The devices in the audit, when no hub has the store open. */
+/** The records of the audit, when no hub has the store open. */
 function recorded(box: Pick<Box, 'inState'>): Record<string, unknown>[] {
   const db = new DatabaseSync(box.inState('hub.db'));
   try {
@@ -81,6 +85,9 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
       client: 'browser',
       place: 'this-machine',
       scopes: device.scopes.join(' '),
+      action: null,
+      key: null,
+      outcome: null,
     });
     expect(rows.length).toBeGreaterThan(signedIn);
     expect(rows.length).toBeLessThanOrEqual(7);
@@ -172,6 +179,65 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
   });
 });
 
+describe.concurrent('an action of a hub that ends', { timeout: LIMIT }, () => {
+  it('runs once, over a kill and a stop, and nobody claims to know how it ended', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    const TEXT = 'a text that is in no file';
+    let { port, pid } = await box.started();
+    const credential = await signIn(box.state, port);
+    const newAction = (ends: boolean) => ({
+      idempotencyKey: randomUUID(),
+      text: TEXT,
+      ends,
+    });
+    const act = async (body: object) => {
+      const answer = await get(port, '/api/test/act', { credential, body });
+      return { status: answer.status, body: JSON.parse(answer.body) };
+    };
+    const runs = () => fs.readFileSync(box.inState('runs'), 'utf-8').length;
+    const done = newAction(true);
+    const killed = newAction(false);
+    const stopped = newAction(false);
+    const UNKNOWN = { status: 409, body: { code: 'OUTCOME_UNKNOWN' } };
+
+    const first = await act(done);
+    expect(first).toEqual({ status: 200, body: { runs: 1 } });
+    const lost = act(killed).catch(() => 'no answer');
+    await until('it runs', () => runs() === 2);
+    await end(box.state, pid);
+    expect(await lost).toBe('no answer');
+
+    ({ port, pid } = await box.started());
+    expect(await act(done)).toEqual(first);
+    expect(await act(killed)).toMatchObject(UNKNOWN);
+    const cut = act(stopped).catch(() => 'no answer');
+    await until('it runs', () => runs() === 3);
+    await stop(box);
+    expect(await cut).toBe('no answer');
+    expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
+
+    ({ port, pid } = await box.started());
+    expect(await act(done)).toEqual(first);
+    for (const action of [killed, stopped, killed])
+      expect(await act(action)).toMatchObject(UNKNOWN);
+    expect(runs()).toBe(3);
+    for (const file of allFiles(box.state))
+      expect(fs.readFileSync(file, 'latin1').includes(TEXT), file).toBe(false);
+    await stop(box);
+    expect(
+      recorded(box)
+        .filter(({ kind }) => kind === 'action')
+        .map(({ action, key, outcome }) => ({ action, key, outcome }))
+    ).toEqual([
+      { action: 'act', key: done.idempotencyKey, outcome: 'ok' },
+      { action: 'act', key: killed.idempotencyKey, outcome: null },
+      { action: 'act', key: stopped.idempotencyKey, outcome: null },
+    ]);
+  });
+});
+
 describe.concurrent(
   'another version over the store',
   { timeout: LIMIT },
@@ -242,7 +308,7 @@ describe.concurrent(
       expect(await askHub(box.state, 'status')).toEqual({ outcome: 'nobody' });
       expect(stderr).toContain(`m-control ${B} ran here before`);
       expect(stderr).toContain(`Go forward to ${B} again:  mctl rollback`);
-      const copy = box.inState('backups', 'hub.layout-1.db');
+      const copy = box.inState('backups', `hub.layout-${OWN}.db`);
       expect(stderr).toContain(copy);
       expect(recorded(box)).toHaveLength(1);
 

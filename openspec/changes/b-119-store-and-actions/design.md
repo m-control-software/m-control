@@ -434,6 +434,20 @@ Step 1, 2026-12-29. Nothing here changes an answer of the owner.
 - **The hub proves at each start that it can write.** So a full disk or a lock of another program ends the start, as the
   spec says, and not the first sign-in.
 
+Step 2, 2026-12-29:
+
+- **A record of an action says no `subject`.** No action exists that could name one, and a column can be added. The first
+  real action brings it, with its list of safe fields.
+- **The outcome in the audit stays empty when the hub ended meanwhile,** as the spec says. The word `unknown` of the table
+  in decision 7 is not used: that would look as if somebody had found out.
+- **When the answer cannot be written,** the client gets it all the same, and a request that comes again gets it for as long
+  as that hub runs. The next hub says `OUTCOME_UNKNOWN`.
+- **An answer above 16 kB is a fault,** and so is an action whose body has no key, which keeps the hub from starting. Both
+  are mistakes in the code that a rule alone would not catch.
+- **Keys and old records are cleaned by one timer,** once an hour, and not the audit once a day.
+- **A gap that stays:** when the hub is killed between saving a new device in `devices.json` and writing its record, that
+  device has no record. It is in the list of devices all the same.
+
 ## What only Windows can show
 
 | What | How |

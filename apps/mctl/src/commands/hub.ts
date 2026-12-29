@@ -120,7 +120,8 @@ function sayWhatWasWrong(hub: HubStatus, stateDir: string): void {
   if (hub.store?.replaced) {
     say(
       `The store of the hub was damaged when this hub started, so it began an empty one.\n` +
-        `Lost is the record of which devices were added. Nothing else was in it.\n` +
+        `Lost is the record of which devices were added and which actions ran. An action of the last day\n` +
+        `that is sent again now would run a second time. Nothing else was in it.\n` +
         `The old file is ${hub.store.replaced}`
     );
   }

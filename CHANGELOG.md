@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or the list of devices was damaged, or that list could not be opened. A dashboard gets the same as `notices` in the
   first message of the stream. The contract has version 4. While another program locks `hub.db`, or the disk is full, the hub does not start.
 
+- **An action of the hub runs once, however often its request comes.** A client makes an `idempotencyKey` for each intent
+  and sends it again when it repeats the request: it gets the first answer, also when that was an error, and also after a
+  restart. The same key with another body is refused. When the hub ended while the action ran, the answer is
+  `OUTCOME_UNKNOWN`, and it does not run again. A key belongs to one device and is kept for 24 hours. Every action that ran
+  is in the audit once, with the device that sent it and nothing of its body. No action exists yet.
+
 - **The event stream of the hub**, a WebSocket at `/api/stream`. A client sends its credential and its last cursor in
   the first message, and gets what it has missed, or a snapshot when the hub is not sure: after a restart, for a cursor
   that is too old, for one of another device, and when something that was missed may not be seen any more. The hub decides what each device sees. Nothing about a `local-only`

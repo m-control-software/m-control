@@ -1,11 +1,25 @@
-import * as fs from 'fs';
+import builtinFs, * as fs from 'fs';
+import { syncBuiltinESMExports } from 'module';
 import { DatabaseSync, StatementSync } from 'node:sqlite';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import type { Installation } from '@m-control/core';
-import { type StoreOptions, openStore, tryStore } from '../src/adapters/store';
-import { MIGRATIONS } from '../src/adapters/store/migrations';
+import {
+  type StoreOptions,
+  openMemoryStore,
+  openStore,
+  tryStore,
+} from '../src/adapters/store';
+import { MIGRATIONS, migrate } from '../src/adapters/store/migrations';
 import { type Next, layoutsWith } from './layouts';
 import { idOf } from './entities';
 
@@ -13,6 +27,8 @@ import { idOf } from './entities';
 
 const OLD = '1.0.0-aaaaaaa';
 const NEW = '1.1.0-bbbbbbb';
+/** The name of the copy of a store of this hub, or of one with so many layouts more. */
+const copyNo = (more: number) => `hub.layout-${MIGRATIONS.length + more}.db`;
 const HELD = { code: 'ERR_SQLITE_ERROR', errstr: 'x' };
 
 let home: string;
@@ -154,6 +170,24 @@ describe('a newer layout', () => {
     expect(recorded(at('backups', copy))).toEqual([idOf(1)]);
   });
 
+  // By hand, because the hub that wrote such a store is not here any more.
+  it.each(MIGRATIONS.slice(1).map((_, index) => index + 1))(
+    'is reached from layout %i, with the records that are there',
+    async (layout) => {
+      const db = new DatabaseSync(at('hub.db'));
+      migrate(db, { layout: 0, oldest: 1 }, MIGRATIONS.slice(0, layout), OLD);
+      db.exec(`INSERT INTO audit (at, kind, device_id, client, place, scopes)
+               VALUES ('2026-12-29', 'device-added', '${idOf(1)}', 'cli', 'x', '')`);
+      db.close();
+      const store = await open(NEW);
+      expect(store.changedFrom).toBe(layout);
+      store.close();
+      await record(2);
+      expect(recorded()).toEqual([idOf(1), idOf(2)]);
+      expect(names(at('backups'))).toEqual([`hub.layout-${layout}.db`]);
+    }
+  );
+
   it('is made in full or not at all, and the older hub goes on', async () => {
     await record(1);
     const message = await messageOf(newer('adds', 'fails'));
@@ -201,13 +235,13 @@ describe('a newer layout', () => {
     await record(2, newer('adds'));
     for (let i = 0; i < 3; i++) await messageOf(newer('adds', 'fails'));
     // The one from before the first change is still there.
-    expect(copies()).toEqual({ 'hub.layout-1.db': 1, 'hub.layout-2.db': 2 });
+    expect(copies()).toEqual({ [copyNo(0)]: 1, [copyNo(1)]: 2 });
 
     await record(3);
     await record(4, newer('adds', 'more'));
-    expect(copies()).toEqual({ 'hub.layout-1.db': 1, 'hub.layout-2.db': 3 });
+    expect(copies()).toEqual({ [copyNo(0)]: 1, [copyNo(1)]: 3 });
     await record(5, newer('adds', 'more', 'removes'));
-    expect(copies()).toEqual({ 'hub.layout-2.db': 3, 'hub.layout-3.db': 4 });
+    expect(copies()).toEqual({ [copyNo(1)]: 3, [copyNo(2)]: 4 });
   });
 });
 
@@ -244,7 +278,7 @@ describe('an older hub', () => {
     const message = await messageOf(open());
     expect(bytes().equals(before)).toBe(true);
     expect(names()).toEqual(['backups', 'hub.db']);
-    const copy = at('backups', 'hub.layout-1.db');
+    const copy = at('backups', copyNo(0));
     expect(message).toBe(
       `The hub of m-control ${OLD} cannot use its store.
 
@@ -293,7 +327,7 @@ What you can do:
       'the copy is damaged',
       () => {
         install(OLD, NEW);
-        fs.writeFileSync(at('backups', 'hub.layout-1.db'), 'x'.repeat(5000));
+        fs.writeFileSync(at('backups', copyNo(0)), 'x'.repeat(5000));
       },
       /mctl rollback, then mctl hub start$/,
       /backups|Rename/,
@@ -518,6 +552,27 @@ describe('a store that cannot be opened right now', () => {
     }
   );
 
+  it('names a full disk, also when SQLite only says that writing failed', async () => {
+    await record(1);
+    vi.spyOn(builtinFs, 'statfsSync').mockReturnValue({
+      bavail: 3,
+      bsize: 4096,
+    } as fs.StatsFs);
+    syncBuiltinESMExports();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      syncBuiltinESMExports();
+    });
+    const full =
+      /The disk is full. Make room on it.\nThen run: mctl hub start$/;
+    vi.spyOn(DatabaseSync.prototype, 'exec').mockImplementation(failing(4874));
+    expect(await messageOf(open())).toMatch(full);
+    vi.mocked(DatabaseSync.prototype.exec).mockRestore();
+    expect(await messageOf(newer('fails'))).toContain(
+      'The disk is full. Make room on it.\nThe store is as it was'
+    );
+  });
+
   it('is opened when it is free after a moment', async () => {
     await record(1);
     vi.spyOn(DatabaseSync.prototype, 'prepare').mockImplementationOnce(
@@ -697,8 +752,8 @@ describe('a kill at any moment', { timeout: 60_000 }, () => {
         idOf(3),
       ]);
       expect(names()).toEqual(['backups', 'hub.db']);
-      expect(names(at('backups'))).toEqual(['hub.layout-1.db']);
-      expect(recorded(at('backups', 'hub.layout-1.db'))[0]).toBe(idOf(1));
+      expect(names(at('backups'))).toEqual([copyNo(0)]);
+      expect(recorded(at('backups', copyNo(0)))[0]).toBe(idOf(1));
     }
     expect([...found].sort()).toEqual(['new', 'old']);
   });
@@ -763,11 +818,19 @@ describe('what a user leaves by deleting hub.db after a crash', () => {
 
 describe('the trial of a version', () => {
   it('tries every layout and every part, without a file', () => {
-    tryStore(MIGRATIONS, OLD);
-    tryStore(layoutsWith('adds'), NEW);
-    expect(() => tryStore(layoutsWith('fails'), NEW)).toThrow('nowhere');
+    const attempt = (...next: Next[]) => {
+      const store = openMemoryStore(layoutsWith(...next));
+      try {
+        tryStore(store);
+      } finally {
+        store.close();
+      }
+    };
+    attempt();
+    attempt('adds');
+    expect(() => attempt('fails')).toThrow('nowhere');
     // The audit does not fit this layout any more.
-    expect(() => tryStore(layoutsWith('breaks'), NEW)).toThrow('place');
+    expect(() => attempt('breaks')).toThrow('place');
     expect(names()).toEqual([]);
   });
 });

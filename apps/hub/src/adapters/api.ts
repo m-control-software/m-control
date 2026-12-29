@@ -1,5 +1,6 @@
 import { upgradeWebSocket } from '@hono/node-server';
 import {
+  type Action,
   type Device,
   ERROR_STATUS,
   ErrorCode,
@@ -10,10 +11,17 @@ import {
 import { MControlError } from '@m-control/core';
 import { type Context, Hono } from 'hono';
 import { matchedRoutes } from 'hono/route';
-import type { z } from 'zod';
+import { z } from 'zod';
+import { type Actions, type Answer, refusal } from '../app/actions';
 import { Refused } from '../app/refused';
 import { type Address, decide, factsOf } from '../domain/gate';
 import type { StreamSockets } from './stream-ws';
+
+export interface Env {
+  Bindings: Address;
+  /** Set by the gate. null for a public route. */
+  Variables: { device: Device | null };
+}
 
 /** What does the work of a route. It gets the body after it was checked. */
 type Handler<R extends Route> = (
@@ -29,6 +37,8 @@ export interface ApiOptions {
   find(credential: string): Device | undefined;
   /** Called for a fault while a request is answered, with the name of the route. */
   onFault(route: string, fault: unknown): void;
+  /** What runs each action once. */
+  actions: Pick<Actions, 'run'>;
   /** Without it, the event stream is a path that nobody has. */
   streams?: StreamSockets;
 }
@@ -40,10 +50,22 @@ const MAX_REST_BYTES = 1024 * 1024;
 const REST_MS = 500;
 const JSON_TYPE = /^application\/json[ \t]*(;|$)/i;
 
-const answer = (status: number, content: unknown, headers = {}) =>
-  new Response(JSON.stringify(content), {
+/**
+ * The most that an action may answer, in characters. It names ids and states, and is kept for a
+ * day, so more is a mistake in its code.
+ */
+const MAX_ACTION_ANSWER = 16 * 1024;
+
+const send = ({ status, content }: Pick<Answer, 'status' | 'content'>) =>
+  new Response(content, {
     status,
-    headers: { 'content-type': 'application/json', ...headers },
+    headers: {
+      'content-type': 'application/json',
+      // How to sign in. A browser opens no window for this scheme.
+      ...(status === ERROR_STATUS.NOT_SIGNED_IN && {
+        'www-authenticate': 'Bearer',
+      }),
+    },
   });
 
 /**
@@ -51,12 +73,7 @@ const answer = (status: number, content: unknown, headers = {}) =>
  * name of a field that is not known.
  */
 const refuse = (code: ErrorCode, message: string) =>
-  answer(
-    ERROR_STATUS[code],
-    { code, message },
-    // How to sign in. A browser opens no window for this scheme.
-    code === 'NOT_SIGNED_IN' ? { 'www-authenticate': 'Bearer' } : {}
-  );
+  send(refusal(code, message));
 
 /** The address and the origin are checked for it, and who it is with its first message. */
 const STREAM_ROUTE = { scope: 'public' } as const;
@@ -162,17 +179,33 @@ async function readBody(
     : invalid(expectedInstead(checked.error.issues));
 }
 
+/** Whoever is known and changes something. A public route has nobody whom a key could belong to. */
+const isAction = ({ method, scope }: Route) =>
+  method === 'POST' && scope !== 'public';
+
 /**
  * What the compiler does not see: a cast, a table that was put together at run time, and two
  * routes for one request, of which only the first would ever run.
  */
 function checkRoutes(routes: Record<string, Route>): void {
   const names = new Map<string, string>();
-  for (const [name, { scope, method, path }] of Object.entries(routes)) {
+  for (const [name, route] of Object.entries(routes)) {
+    const { scope, method, path } = route;
     if (scope !== 'public' && !Scope.safeParse(scope).success)
       throw new MControlError(
         `The route ${name} does not say which scope it needs. Give it one of ${Scope.options.join(', ')}, or "public".`,
         'ROUTE_WITHOUT_SCOPE'
+      );
+    if (
+      isAction(route) &&
+      !(
+        route.body instanceof z.ZodObject &&
+        'idempotencyKey' in route.body.shape
+      )
+    )
+      throw new MControlError(
+        `The route ${name} is an action, and its body has no key. Make it with Action.extend({ … }).`,
+        'ROUTE_WITHOUT_KEY'
       );
     const other = names.get(`${method} ${path}`);
     if (other !== undefined)
@@ -191,7 +224,9 @@ function checkRoutes(routes: Record<string, Route>): void {
  * - the gate stands before all of them, and before what no route has: see decide();
  * - a body is read only as `application/json`. Hono reads one whatever it says it is, and a
  *   website may send `text/plain` without asking first;
- * - an answer goes through its schema, which drops every field that is not in it.
+ * - an answer goes through its schema, which drops every field that is not in it;
+ * - an action runs once for each key, see Actions. That comes last, so a request that was refused
+ *   before does not use its key up.
  *
  * Every request comes with the address of the hub: `api.fetch(request, address)`. Without one,
  * nothing passes. Tests give it routes of their own, for what the routes of today do not use.
@@ -199,10 +234,10 @@ function checkRoutes(routes: Record<string, Route>): void {
 export function createApi<Routes extends Record<string, Route>>(
   routes: Routes,
   handlers: Handlers<Routes>,
-  { find, onFault, streams }: ApiOptions
-): Hono<{ Bindings: Address }> {
+  { find, onFault, actions, streams }: ApiOptions
+): Hono<Env> {
   checkRoutes(routes);
-  const api = new Hono<{ Bindings: Address }>();
+  const api = new Hono<Env>();
   // Only what is outside of the routes below, such as a fault of Hono.
   api.onError((err) => {
     onFault('-', err);
@@ -233,11 +268,12 @@ export function createApi<Routes extends Record<string, Route>>(
     // a route would run for nothing.
     if (isForWebSocket(headers) && route !== STREAM_ROUTE)
       return invalid(`Only ${STREAM.path} is a WebSocket.`);
+    context.set('device', verdict.device);
     await next();
   });
 
   if (streams) {
-    const openStream = async (context: Context<{ Bindings: Address }>) => {
+    const openStream = async (context: Context<Env>) => {
       const { headers, url } = context.req.raw;
       if (isForWebSocket(headers)) {
         // Not ok: Node has not made an upgrade of it, because a header was missing.
@@ -256,11 +292,35 @@ export function createApi<Routes extends Record<string, Route>>(
 
   for (const [name, route] of Object.entries<Route>(routes)) {
     const handler = handlers[name] as (body: unknown) => unknown;
-    const run = async (context: Context) => {
+    /** Never rejects: whatever goes wrong is an answer too. */
+    const answerTo = async (body: unknown): Promise<Answer> => {
+      try {
+        const content = JSON.stringify(
+          route.response.parse(await handler(body))
+        );
+        if (isAction(route) && content.length > MAX_ACTION_ANSWER)
+          throw new MControlError(
+            `The answer of the action ${name} is too large. Give only ids and states.`,
+            'ACTION_ANSWER_TOO_LARGE'
+          );
+        return { status: 200, content, outcome: 'ok' };
+      } catch (err) {
+        if (err instanceof Refused) return refusal(err.code, err.message);
+        onFault(name, err);
+        return refusal('INTERNAL', FAULT);
+      }
+    };
+    const run = async (context: Context<Env>) => {
       try {
         const read = await readBody(route, context.req.raw);
         if (read instanceof Response) return read;
-        return answer(200, route.response.parse(await handler(read.body)));
+        const { body } = read;
+        const device = context.get('device');
+        if (!isAction(route) || device === null)
+          return send(await answerTo(body));
+        return send(
+          await actions.run(device, name, body as Action, () => answerTo(body))
+        );
       } catch (err) {
         if (err instanceof Refused) return refuse(err.code, err.message);
         onFault(name, err);

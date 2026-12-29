@@ -1,6 +1,7 @@
 import { CONTRACT_VERSION, ROUTES, type Scope } from '@m-control/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { secrets } from '../src/adapters/secrets';
+import { openMemoryStore } from '../src/adapters/store';
 import { type RunningServer, startServer } from '../src/adapters/server';
 import type { StreamLimits } from '../src/adapters/stream-ws';
 import { Board } from '../src/app/board';
@@ -80,6 +81,10 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
       hubId: devices.hubId,
       known: () => devices.known(),
       find: (credential) => find(credential),
+    },
+    actionLog: openMemoryStore().actions,
+    onActionNotSaved: (route, fault) => {
+      throw new Error(`${route}: ${fault}`);
     },
     routes: ROUTES,
     notices: [],

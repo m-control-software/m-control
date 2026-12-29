@@ -12,12 +12,12 @@ import type { Migration } from './adapters/store/migrations';
 import { Board } from './app/board';
 import { Devices } from './app/devices';
 import { noticesOf } from './app/notices';
+import { cleanEveryHour } from './cleaning';
 import { compose } from './compose';
 
 /** How long a stop lets requests run, and how long it may take in all. */
 const REQUESTS_MS = 3000;
 const STOP_MS = 5000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Exit codes. `mctl hub start` reads the last one: it waits for the other hub then. */
 export const EXIT = { clean: 0, failed: 1, otherHub: 3 } as const;
@@ -105,10 +105,9 @@ export async function runHub<Routes extends Record<string, Route>>({
       log.write('info', 'store-is-newer', { changedBy: newerBy });
     if (changedFrom !== null)
       log.write('info', 'store-changed', { from: changedFrom });
-    const clean = () =>
-      attempt('store-not-cleaned', () => opened.clean(new Date()));
-    clean();
-    setInterval(clean, DAY_MS).unref();
+    cleanEveryHour((now) =>
+      attempt('store-not-cleaned', () => opened.clean(now))
+    );
     return opened;
   }
 
@@ -195,6 +194,12 @@ export async function runHub<Routes extends Record<string, Route>>({
       handlers: handlersOf(known, board),
       onFault: (route, fault) =>
         log.write('error', 'request-failed', {
+          route,
+          ...describeFault(fault),
+        }),
+      actionLog: opened.actions,
+      onActionNotSaved: (route, fault) =>
+        log.write('error', 'action-not-saved', {
           route,
           ...describeFault(fault),
         }),

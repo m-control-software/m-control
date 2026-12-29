@@ -85,7 +85,7 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
   `local-only` session, and one whose sensitivity nobody set, never leaves this machine, and nothing tells another
   device that it was left out (D-15).
 - **The store of the hub holds metadata only:** no title, no branch, no body of a request, no credential or code, and
-  nothing made from one. A notice for a client names a kind and never a path, which has the name of the user in it.
+  nothing made from one. That includes what an action answers, which is kept for a day; of its body there is a digest. A notice for a client names a kind and never a path, which has the name of the user in it.
 - **The hub never copies or syncs credentials.** This covers the
   credentials in the config and those that the hub reads from an agent's
   files, not the ones that the hub itself issues to its clients. The hub may
@@ -183,7 +183,8 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | `apps/hub/test/gate.test.ts`, `apps/hub/test/api.test.ts`, `apps/hub/test/server.int.test.ts` | Who gets in, also over a real socket: the address, the origin, the credential, the scope. A route without a scope keeps the hub from starting, and a new public one fails `packages/contracts/test/shapes.test.ts` |
 | `apps/hub/test/devices-file.test.ts` | `devices.json` after a crash, on a full disk and between two versions |
 | `apps/hub/test/store.test.ts`, `apps/hub/test/store-migrations.test.ts` | `hub.db` after a kill at any moment, damaged, held or on a full disk, and that a change of its layout with `onlyAdds` takes nothing away from an older hub |
-| `test/hub-store.int.test.ts` | The store with real hubs: a kill, no secret in any file, what the user is told, back and forward over a newer layout |
+| `apps/hub/test/actions.test.ts` | An action that is sent again: the first answer, one run, one record, nothing of its body |
+| `test/hub-store.int.test.ts` | The store with real hubs: a kill, also in the middle of an action, no secret in any file, what the user is told, back and forward over a newer layout |
 | `test/hub-commands.int.test.ts`, `test/hub-lock.int.test.ts` | The hub as a process: start, stop, one per state folder, a crash, one that hangs, and that `mctl` ends no foreign process |
 | `test/tool-dependencies.int.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
 | `test/install.int.test.ts` and the `install-*.int.test.ts` next to it, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |

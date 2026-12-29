@@ -1,7 +1,9 @@
 import { type Installation, MControlError } from '@m-control/core';
 import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
+import type { ActionLog } from '../../app/actions';
 import type { Audit } from '../../app/audit';
+import { SqliteActionLog } from './actions';
 import { SqliteAudit } from './audit';
 import { StoreFiles } from './files';
 import {
@@ -39,6 +41,7 @@ export interface StoreOptions {
 
 export interface Store {
   audit: Audit;
+  actions: ActionLog;
   /** Where the damaged store is that an empty one has replaced. null: nothing was lost. */
   readonly replaced: string | null;
   /** The version that has added something that this hub does not know. null: none. */
@@ -105,6 +108,21 @@ const canBeUsed = ({ layout, oldest }: Layout, newest: number) =>
   layout <= newest || oldest <= newest;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Everything that uses the store. */
+function partsOf(db: DatabaseSync) {
+  const audit = new SqliteAudit(db);
+  const actions = new SqliteActionLog(db);
+  return {
+    audit,
+    actions,
+    clean(now: Date) {
+      audit.clean(now);
+      actions.clean(now);
+    },
+    close: () => db.close(),
+  };
+}
 
 /** Only the hub that has the lock may call this. When it throws, no file is open. */
 export async function openStore({
@@ -242,49 +260,78 @@ export async function openStore({
       await files.copy(db, row.layout);
       migrate(db, row, migrations, copy.version);
     }
-    const audit = new SqliteAudit(db);
     if (isOld) await files.removeOldCopies().catch(onLeftOver);
     return {
-      audit,
+      ...partsOf(db),
       replaced: row.replaced && path.join(stateDir, row.replaced),
       newerBy: row.layout > newest ? row.changedBy : null,
       changedFrom: isOld ? row.layout : null,
       started() {
         if (row.replaced) db.exec('UPDATE store SET replaced = NULL');
       },
-      clean: (now) => audit.clean(now),
-      close: () => db.close(),
     };
   } catch (err) {
     db.close();
-    throw isOld ? cannotChange(copy, err) : cannotOpen(files.db, err);
+    throw isOld ? cannotChange(copy, files.db, err) : cannotOpen(files.db, err);
   }
 }
 
-/** Every layout from the first one, and every part that uses the store, in memory. */
-export function tryStore(
-  migrations: readonly Migration[],
-  version: string
-): void {
+/** A store that is gone when it is closed: for `--check`, and for tests. */
+export interface MemoryStore extends Pick<
+  Store,
+  'audit' | 'actions' | 'clean' | 'close'
+> {
+  db: DatabaseSync;
+}
+
+/** Makes every layout from the first one. */
+export function openMemoryStore(migrations = MIGRATIONS): MemoryStore {
   const db = new DatabaseSync(':memory:');
   try {
-    migrate(db, { layout: 0, oldest: 1 }, migrations, version);
-    const { layout } = readRow(db);
-    const audit = new SqliteAudit(db);
-    audit.add({
-      at: new Date(0),
-      kind: 'device-added',
-      device: { id: 'trial', client: 'other', place: 'elsewhere', scopes: [] },
-    });
-    const count = () => db.prepare('SELECT count(*) AS n FROM audit').get()?.n;
-    const before = count();
-    audit.clean(new Date());
-    if (layout !== migrations.length || before !== 1 || count() !== 0)
-      throw new MControlError(
-        'The store of this hub does not keep what it is given. Build it again.',
-        'HUB_CHECK'
-      );
-  } finally {
+    migrate(db, { layout: 0, oldest: 1 }, migrations, 'trial');
+    return { db, ...partsOf(db) };
+  } catch (err) {
     db.close();
+    throw err;
   }
+}
+
+/** Writes and reads through every part, with a store in memory. */
+export function tryStore({ db, audit, actions, clean }: MemoryStore): void {
+  const device = {
+    id: 'trial',
+    client: 'other',
+    place: 'elsewhere',
+    scopes: [],
+  } as const;
+  const request = {
+    device: { ...device, scopes: [] },
+    key: 'k',
+    action: 'a',
+    digest: 'd',
+  };
+  const count = () =>
+    ['audit', 'action_keys'].map(
+      (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n
+    );
+  audit.add({
+    at: new Date(0),
+    kind: 'device-added',
+    device: { ...device, scopes: [] },
+  });
+  const record = actions.begin(request, new Date(0));
+  actions.finish(request, record, {
+    status: 200,
+    content: '{}',
+    outcome: 'ok',
+  });
+  const known = actions.find(device.id, request.key);
+  const before = count();
+  clean(new Date());
+  const found = [known?.answer?.content, ...before, ...count()];
+  if (found.join() !== '{},2,1,0,0')
+    throw new MControlError(
+      'The store of this hub does not keep what it is given. Build it again.',
+      'HUB_CHECK'
+    );
 }
