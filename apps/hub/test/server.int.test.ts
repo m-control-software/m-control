@@ -507,6 +507,58 @@ describe('the gate, over a real socket', () => {
     }
   );
 
+  // As a browser and `ws` send it: nobody asks for the connection to be closed.
+  it('answers an upgrade that it refuses, and can stop while the client stays', async () => {
+    const upgrade = (target: string, host: string) =>
+      new Promise<{ status: string; socket: net.Socket }>((resolve, reject) => {
+        const socket = net.connect(server.port, '127.0.0.1', () =>
+          socket.write(
+            [
+              `GET ${target} HTTP/1.1`,
+              `Host: ${host}`,
+              'Upgrade: websocket',
+              'Connection: Upgrade',
+              'Sec-WebSocket-Version: 13',
+              'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+              '',
+              '',
+            ].join('\r\n')
+          )
+        );
+        socket.setTimeout(5000, () => {
+          socket.destroy();
+          reject(new Error(`no answer to an upgrade of ${target}`));
+        });
+        socket.on('error', reject);
+        socket.once('data', (data) => {
+          socket.setTimeout(0);
+          resolve({ status: String(data).slice(9, 12), socket });
+        });
+      });
+    const all = await Promise.all([
+      // The right Host, and another address in the first line.
+      upgrade('http://evil.test/api/health', own),
+      upgrade('/api/health', 'evil.test'),
+      upgrade('/api/test/wrong', own),
+      upgrade('/api/none', own),
+      upgrade('/api/health', own),
+    ]);
+    expect(all.map(({ status }) => status)).toEqual([
+      '403',
+      '403',
+      '401',
+      '401',
+      '200',
+    ]);
+    const closed = all.map(
+      ({ socket }) => new Promise((resolve) => socket.once('close', resolve))
+    );
+    const started = Date.now();
+    await server.stop(3000);
+    await Promise.all(closed);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('looks at each request of a connection', async () => {
     const next = (host: string, ...headers: string[]) =>
       [HEALTH, `Host: ${host}`, ...headers, '', ''].join('\r\n');

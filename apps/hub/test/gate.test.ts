@@ -179,6 +179,51 @@ describe('a credential', () => {
   });
 });
 
+// How B-115 can use it for a WebSocket: the request of Node, and the credential in a message.
+describe('a connection that sends its credential later', () => {
+  const open = (target: string, lines: string[]) => {
+    const headers = new Headers();
+    for (const line of lines) {
+      const [name, value] = line.split(': ');
+      headers.append(name, value);
+    }
+    const address = addressOf(PORT);
+    const facts = factsOf(headers, new URL(target, address.origin).href);
+    const find = (text: string) =>
+      text === CREDENTIAL ? device('status') : undefined;
+    return {
+      /** The address and the page, and nothing else. */
+      atFirst: decide(address, facts, { scope: 'public' }, find).passed,
+      then: (credential: string, scope: Scope) => {
+        const authorization = `Bearer ${credential}`;
+        const all = { ...facts, authorization };
+        const verdict = decide(address, all, { scope }, find);
+        return verdict.passed ? 'passed' : verdict.code;
+      },
+    };
+  };
+
+  it('is looked at twice, by the same function', () => {
+    const socket = open('/api/stream', [HOST, `Origin: ${HUB}`]);
+    expect(socket.atFirst).toBe(true);
+    expect(socket.then(CREDENTIAL, 'status')).toBe('passed');
+    expect(socket.then(CREDENTIAL, 'content')).toBe('NOT_ALLOWED');
+    expect(socket.then('mctl_other', 'status')).toBe('NOT_SIGNED_IN');
+    expect(socket.then(`x, Bearer ${CREDENTIAL}`, 'status')).toBe(
+      'NOT_SIGNED_IN'
+    );
+  });
+
+  it.each([
+    ['http://evil.test/api/stream', [HOST]],
+    ['//evil.test/api/stream', [HOST]],
+    ['/api/stream', [HOST, 'Host: evil.test']],
+    ['/api/stream', [HOST, 'Origin: https://evil.test']],
+  ])('is refused before that: %s %j', (target, lines) => {
+    expect(open(target, lines).atFirst).toBe(false);
+  });
+});
+
 describe('what a refusal says', () => {
   const MARK = 'MARKER';
   it.each([

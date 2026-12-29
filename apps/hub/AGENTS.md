@@ -29,8 +29,11 @@ it are in `apps/mctl/src/commands/hub.ts`.
   middleware before all routes. It uses the route that Hono is about to run; do not look the path up again.
 - **A connection that is no request of Hono, such as a WebSocket (B-115), has to call `decide()` itself.** Until then
   Node treats an upgrade as a plain request, so it goes through the gate. Make the facts with `factsOf()` from a
-  `Headers` with every line of `rawHeaders`: `headers.host` of Node has only the first `Host`. With the scope `public`
-  it checks the address and the origin alone, for the moment before the credential comes.
+  `Headers` with every line of `rawHeaders`: `headers.host` of Node has only the first `Host`. The address is
+  `new URL(request.url, address.origin).href`, so that a whole foreign one in the first line is refused. With the
+  scope `public` it checks the address and the origin alone; when the credential comes in a message, call it again
+  with the same facts and `authorization`. `gate.test.ts` shows both. A listener for `upgrade` has to answer and
+  end every socket that it refuses: from then on Node does not do it.
 - **A route without a scope of the contract keeps the hub from starting,** also in the trial of the installer.
 - **A credential is never in a cookie, an address, a file, a log or an error.** The hub keeps a digest. A credential
   that could not be saved is not handed out.
