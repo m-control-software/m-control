@@ -9,6 +9,7 @@ import {
   hubRecordFile,
   hubStateDir,
   hubStderrFile,
+  isHubLockHeld,
   isHubProcess,
   readHubRecord,
 } from '@m-control/core';
@@ -403,8 +404,9 @@ async function endHub(
  * it. Then the hub only ends.
  */
 async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
+  const last = readHubRecord(copy.stateDir);
+  const wasHeld = await isHubLockHeld(copy.stateDir, 250);
   const answer = await askHub(copy.stateDir, 'status');
-  if (answer.outcome === 'nobody') return 0;
   let isWanted = hasNext;
   if (answer.outcome === 'answered') {
     const hub = answer.status;
@@ -417,6 +419,11 @@ async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
     if (hub.phase === 'stopping') isWanted = false;
     if (isWanted)
       say(`The hub of ${hub.version} runs. It makes way for ${copy.version}.`);
+  } else if (answer.outcome === 'nobody') {
+    // One that ends while it is asked was running too. A clean stop takes the record away, so
+    // that one was stopped by the user.
+    const isLeft = isSameRecord(last, readHubRecord(copy.stateDir));
+    if (!wasHeld || last === undefined || !isLeft) return 0;
   } else {
     say(
       `A hub runs and does not answer. It gets ${STOP_MS / 1000} seconds to end, then it is ended by force.`
@@ -424,7 +431,8 @@ async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
   }
   const ended = await endHub(copy.stateDir);
   if (ended === 'failed') return 1;
-  return ended === 'ended' && isWanted ? start(copy) : 0;
+  if (ended === 'nobody') say('The hub that ran has ended by itself.');
+  return isWanted ? start(copy) : 0;
 }
 
 /**
@@ -483,6 +491,9 @@ async function endByForce(
 // status
 // ---------------------------------------------------------------------------
 
+const isSameRecord = (a: HubRecord | undefined, b: HubRecord | undefined) =>
+  a?.pid === b?.pid && a?.since === b?.since;
+
 function notRunning(stateDir: string, last: HubRecord | undefined): number {
   say('No hub runs.');
   if (last) {
@@ -504,8 +515,10 @@ async function status(copy: Copy): Promise<number> {
     // Only a record that was there all the time: a hub that starts right now writes a new one,
     // and one that stops cleanly takes its own away.
     const after = readHubRecord(stateDir);
-    const isSame = before?.pid === after?.pid && before?.since === after?.since;
-    return notRunning(stateDir, isSame ? after : undefined);
+    return notRunning(
+      stateDir,
+      isSameRecord(before, after) ? after : undefined
+    );
   }
   if (answer.outcome === 'silent') return fail(silentHub(answer.reason));
   if (answer.outcome === 'unreachable') return fail(unreachableHub(stateDir));

@@ -6,6 +6,7 @@ import { describe, expect, it, onTestFinished, type TestContext } from 'vitest';
 import {
   type HubStatus,
   askHub,
+  hubLockName,
   hubRecordFile,
   isHubLockHeld,
   openHubChannel,
@@ -80,6 +81,49 @@ async function faulty(
   whenDone(() => void child.kill('SIGKILL'));
   await until('it has the lock', () => isHubLockHeld(box.state));
   return child.pid as number;
+}
+
+/**
+ * This test plays a hub of version A that has the lock and never answers. When it is sent
+ * `command`, it is gone at once, as a process that ends: `leave` is what it does before that.
+ */
+async function hubThatEndsAt(
+  box: Box,
+  command: string,
+  whenDone: Done,
+  leave: () => void = () => undefined
+): Promise<void> {
+  fs.mkdirSync(box.state, { recursive: true });
+  fs.writeFileSync(
+    hubRecordFile(box.state),
+    JSON.stringify({ pid: 1, version: A, root: rootOf(box, A), since: 'x' })
+  );
+  const channel = openHubChannel(box.state);
+  const sockets = new Set<net.Socket>();
+  const servers: net.Server[] = [];
+  let isGone = false;
+  const go = () => {
+    if (isGone) return;
+    isGone = true;
+    leave();
+    for (const server of servers) server.close();
+    for (const socket of sockets) socket.destroy();
+    channel.close();
+  };
+  whenDone(go);
+  for (const name of [hubLockName(box.state) as string, channel.address]) {
+    const server = net.createServer((socket) => {
+      sockets.add(socket);
+      socket.on('error', () => undefined);
+      socket.on('data', (data) => {
+        if (String(data).includes(`"${command}"`)) go();
+      });
+    });
+    servers.push(server);
+    await new Promise<void>((resolve, reject) =>
+      server.once('error', reject).listen(name, resolve)
+    );
+  }
 }
 
 describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
@@ -184,6 +228,29 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     await expectHubOf(box, B);
     expect(stdout).toContain('10 seconds');
     expect(stderr).toContain(`process ${pid} was ended by force`);
+  });
+
+  it.for([['status'], ['stop']])(
+    'replaces one that hangs and ends by itself when it is sent `%s`',
+    async ([command], { onTestFinished }) => {
+      const box = newInstalledBox(onTestFinished, [A, B]);
+      await hubThatEndsAt(box, command, onTestFinished);
+      const { stdout } = await rollback(box);
+      expect(stdout).toContain('has ended by itself');
+      await expectHubOf(box, B);
+    }
+  );
+
+  it('starts none when the hub stops cleanly at the moment it is asked', async ({
+    onTestFinished,
+  }) => {
+    const box = newInstalledBox(onTestFinished, [A, B]);
+    await hubThatEndsAt(box, 'status', onTestFinished, () =>
+      fs.rmSync(hubRecordFile(box.state))
+    );
+    const { stdout, stderr } = await rollback(box);
+    expect(stdout + stderr).not.toMatch(/hub/i);
+    await expectNoHub(box);
   });
 
   it('replaces one that hangs and has the same version', async ({
@@ -344,6 +411,16 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
       expect(await isHubAlive(box.state, pid)).toBe(false);
       await expectNoHub(box);
       expect(box.current()).toBe(OLD);
+    });
+
+    it('starts none when one that hangs ends by itself', async ({
+      onTestFinished,
+    }) => {
+      const box = newOldBox(onTestFinished);
+      await hubThatEndsAt(box, 'stop', onTestFinished);
+      const { stdout } = await rollback(box);
+      expect(stdout).toContain('has ended by itself');
+      await expectNoHub(box);
     });
   });
 });
