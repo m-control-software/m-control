@@ -262,6 +262,11 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
       const pid = await until('its hub is loading', () => hubsIn(box)[0]);
       first.kill('SIGSTOP');
       fs.writeFileSync(gate, '');
+      // Or the hub of the second command can be faster, when this one is still loading.
+      await until(
+        'its hub runs',
+        async () => (await box.status())?.phase === 'running'
+      );
       const second = await box.mctl(['hub', 'start']);
       expect(second.status, second.stderr).toBe(0);
       expect(second.stdout).toContain('runs already');
