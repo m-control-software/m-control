@@ -1142,8 +1142,8 @@ Merged on 2026-12-29 as 13a404c (#52), with both verdicts there. A client offers
 an observer has to call is in `apps/hub/AGENTS.md`, and for B-105 and B-109 in the description of #52.
 
 ### B-119 · Hub: store and actions
-`todo` · M · deps: B-115; decides D-09
-Cut from B-115 on 2026-12-29. Needed by B-111 and B-209, not by B-105. The proposal is #54.
+`doing` · M · deps: B-115; decides D-09 · branch: b-119-store-and-actions
+Cut from B-115 on 2026-12-29. Needed by B-111 and B-209, not by B-105. The owner approved the proposal (#54, ac4c50f) on 2026-12-29.
 A `node:sqlite` store behind repositories, with migrations. An action has an idempotency key and an audit record that
 names the device.
 - An action that is sent again, also while the first one runs, gets the first answer. The same key with another body is
