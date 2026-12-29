@@ -41,14 +41,17 @@ m-control/
 
 ## Installation
 
-The installers build the commit that is checked out and copy it, with its tools,
-to a folder of its own in `~/.m-control/app/`. They put `mctl` (and the `mm`
+The installers build the commit that is checked out and copy it, with its tools
+and its hub, to a folder of its own in `~/.m-control/app/`. They put `mctl` (and the `mm`
 alias) on PATH and create `~/.m-control/config.json`. After that the installed
 `mctl` does not need the checkout: switching a branch changes nothing in it.
 
 - **Update:** `git pull`, then the same installer again. It refuses to run with
   uncommitted changes, because a version is named after its commit.
 - **Go back:** `mctl rollback` returns to the version installed before.
+- **The hub:** when one runs, an update and a rollback replace it by the one of that version. When none
+  runs, none is started. v0.4.0 and older have no hub, and their installers do not know one: run
+  `mctl hub stop` before you install such a version again.
 - **Which one runs:** `mctl --version`, or `mctl doctor` for more.
 
 ### Windows

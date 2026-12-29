@@ -3,8 +3,8 @@
 ## Purpose
 
 The life of the hub, the process of m-control that runs all day: how many run, where it keeps its files, how it ends,
-and what it leaves behind. The commands are in `cli`, and what it answers to its clients in `hub-api`. Only a checkout
-has a hub today; an installed version gets one with B-116.
+and what it leaves behind. The commands are in `cli`, and what it answers to its clients in `hub-api`. What
+happens to it when the version changes is in `installation`.
 
 ## Requirements
 

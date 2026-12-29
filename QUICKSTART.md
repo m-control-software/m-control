@@ -97,12 +97,13 @@ under `tools` — those tools are Windows-only.
 
 This:
 - Builds the commit that is checked out (it refuses uncommitted changes in what it installs)
-- Copies the CLI and the tools to `~/.m-control/app/<version>-<commit>/`, and makes that version the current one
+- Copies the CLI, the hub and the tools to `~/.m-control/app/<version>-<commit>/`, and makes that version the current one
 - Adds `mctl` (and alias `mm`) to your PATH
 - Creates `~/.m-control/config.json`, or takes checkouts of m-control out of `paths.toolsRoots` in an existing one
 
 The installed `mctl` does not use the checkout any more. To update it, `git pull` and
-run the installer again; `mctl rollback` goes back to the version before.
+run the installer again; `mctl rollback` goes back to the version before. Both replace a hub
+that runs (`mctl hub status`) by the one of the new version, and start none when none runs.
 
 **Windows: restart your terminal after installation.**
 

@@ -126,7 +126,7 @@ This section keeps the detail.
 | `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | yes, with the core of a session; `AttentionItem` comes with B-209, capabilities with B-401 |
 | `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | B-109 with the Claude observer; B-201 adds the session model |
 | `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
-| `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, from a checkout and with its health only (B-104); B-116 installs it, B-114 and B-115 add the rest |
+| `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health only (B-104), also in an installed version (B-116); B-114 and B-115 add the rest |
 | `apps/dashboard` | The web UI. | B-105 |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
 | `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601) or a native kiosk window, if B-108 needs one. Talks to the hub only through its API. | when needed |

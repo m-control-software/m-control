@@ -107,13 +107,15 @@ trusted devices is Phase 7 in [ROADMAP §4](../ROADMAP.md#4-phases).
 
 ## Distribution
 
-`pnpm build` produces a single self-contained file,
-`apps/mctl/dist/bundle/index.js` (ncc, ADR-0004). `scripts/install.ps1` /
-`scripts/install.sh` copy it, together with `tools/`, to a folder of its own:
+`pnpm build` produces two self-contained files, `apps/mctl/dist/bundle/index.js` and
+`apps/hub/dist/bundle/index.js` (ncc, ADR-0004). `scripts/install.ps1` /
+`scripts/install.sh` copy them, together with `tools/`, to a folder of its own:
 `~/.m-control/app/<version>-<commit>/`. `app/current.json` names the current
 version and the one before it. `mctl`, `mm`, the Claude hooks and the native
 messaging host start through launchers whose path never changes, so an update or
 `mctl rollback` only replaces that file
-([ADR-0016](../adr/0016-versioned-install-separate-from-the-checkout.md)).
+([ADR-0016](../adr/0016-versioned-install-separate-from-the-checkout.md)). Then `after-switch.js` of
+the new version does what is left: it refreshes the Chrome extension, and replaces a hub that runs by
+the one of its version.
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-29

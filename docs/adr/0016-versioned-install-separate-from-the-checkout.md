@@ -33,6 +33,15 @@ one. Everything outside points at launchers whose path never changes.**
     0.3.0-1a2b3c4/               install.json, after-switch.js, apps/mctl/dist/bundle/, tools/
 ```
 
+> **Note, 2026-12-29 (B-116):** a version has a hub too, in `apps/hub/dist/bundle/`. Before the switch
+> the installer tries it with `--check`, which opens no port and touches no file. After the switch,
+> `after-switch.js` replaces a hub of another version, also one that hangs, and starts none when none
+> runs. Only a rollback to a version without a hub (v0.4.0) is handled in `launch.js`: no other code
+> that runs then knows the hub. Nothing watches `current.json`, and nothing remembers that a hub ran.
+> A new hub that passes `--check` and still does not start leaves the new version current. That is
+> decided for now, and B-115 looks at it again. The reasons are in the archived change
+> `b-116-installed-hub`.
+
 1. **The pointer is a file**, replaced by a rename, in one step. It is written last: a version is copied
    in full, gets `install.json` as its last file, and has to start before it becomes current. Files of an
    installed version are never changed, so a running tool finishes with the files it started with.

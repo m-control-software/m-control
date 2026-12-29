@@ -13,8 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run all day (ADR-0015). So far it answers only its health, on `127.0.0.1`, with a port and a state
   folder of its own for a checkout: 29641 and `~/.m-control/state-dev`. `start` returns when it answers.
   `stop` lets running requests end, and ends a hub that hangs, or that nobody can reach, by force after 10 seconds. The log is
-  `logs/hub.log` in the state folder. `M_CONTROL_HUB_PORT` changes the port. An installed version has no
-  hub yet. The specs are `openspec/specs/hub/spec.md`, `cli` and `hub-api`.
+  `logs/hub.log` in the state folder. `M_CONTROL_HUB_PORT` changes the port. The specs are `openspec/specs/hub/spec.md`, `cli` and `hub-api`.
+
+- **An installed version has a hub**, with the port 29640 and the state folder `~/.m-control/state`. The
+  installer tries it before the switch, and a hub that does not start leaves everything as it was. After
+  an update and after `mctl rollback`, a hub that ran is replaced by the one of that version, also when it
+  hung: then the installer waits about 15 seconds. When none ran, none is started. A rollback to v0.4.0,
+  which has no hub, stops the one that runs. The installer of v0.4.0 does not: run `mctl hub stop` before it.
 
 - **`packages/contracts/schemas/openapi.json`**: the routes of the hub as OpenAPI 3.1, written by
   `pnpm contracts`.
@@ -26,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`packages/tokens`**: the approved dashboard design as data, and the CSS made from it.
   Nothing uses it yet. `pnpm verify` has two new steps for it, `raw-values` and `look`. The
   second one needs Google Chrome, and is skipped where there is none.
+
+### Fixed
+
+- **An installer that waited for ever.** When the new `mctl` starts but never answers, the installer gives
+  up after 30 seconds, says so, and the version in use stays.
 
 ---
 

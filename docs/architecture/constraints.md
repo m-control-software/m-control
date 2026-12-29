@@ -173,6 +173,7 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | `test/hub-commands.int.test.ts`, `test/hub-lock.int.test.ts` | The hub as a process: start, stop, one per state folder, a crash, one that hangs, and that `mctl` ends no foreign process |
 | `test/tool-dependencies.int.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
 | `test/install.int.test.ts` and the `install-*.int.test.ts` next to it, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |
+| `test/hub-switch.int.test.ts` | After a switch of the version, the hub of that version runs if one ran, and no other installed one, also when it hung (ADR-0016) |
 | Review (`REVIEW.md`) | Everything else in this document |
 
 ## Changing this document

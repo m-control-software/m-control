@@ -27,8 +27,8 @@ its version. After a second update those files can be gone.
 - **THEN** `mctl` runs the version from before, and the next run of the installer succeeds
 
 #### Scenario: The new version does not start
-- **WHEN** the new `mctl` fails when the installer tries it
-- **THEN** the installer exits with 1, and `mctl` runs the version from before
+- **WHEN** the new `mctl` fails or gives no answer when the installer tries it
+- **THEN** the installer exits with 1 and says why, and `mctl` runs the version from before
 
 #### Scenario: The new hub does not start
 - **WHEN** a hub runs, and the one of the new version fails or gives no answer when the installer tries it

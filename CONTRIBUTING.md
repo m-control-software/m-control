@@ -99,7 +99,7 @@ The steps, in order:
 | `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
 | `build` | The bundles of `mctl` and the hub |
 | `smoke` | The bundles end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python`, and starts, asks and stops the hub, whose bundle must run without `node_modules` |
-| `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back |
+| `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back. A hub that runs must follow both, next to one of the checkout, and must not hold the output of the installer |
 
 The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
 setup:linters` installs them. `look` needs Google Chrome and downloads no browser.

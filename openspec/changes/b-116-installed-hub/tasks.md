@@ -31,13 +31,13 @@ A test comes first in each group, and is seen failing.
 
 ## 5. Documents
 
-- [ ] 5.1 The note in ADR-0016; ROADMAP §3, the row of `apps/hub`
-- [ ] 5.2 The purpose of `openspec/specs/hub/spec.md`: an installed version has a hub
-- [ ] 5.3 `README.md` and `QUICKSTART.md`: a hub that runs is replaced; `mctl hub stop` before installing a version from
+- [x] 5.1 The note in ADR-0016; ROADMAP §3, the row of `apps/hub`
+- [x] 5.2 The purpose of `openspec/specs/hub/spec.md`: an installed version has a hub
+- [x] 5.3 `README.md` and `QUICKSTART.md`: a hub that runs is replaced; `mctl hub stop` before installing a version from
   before the hub
-- [ ] 5.4 `apps/hub/AGENTS.md`: `--check`, and what a new part of the hub does in it. `AGENTS.md` and `CONTRIBUTING.md`
+- [x] 5.4 `apps/hub/AGENTS.md`: `--check`, and what a new part of the hub does in it. `AGENTS.md` and `CONTRIBUTING.md`
   (`smoke-install`), `docs/architecture/OVERVIEW.md` and `constraints.md`
-- [ ] 5.5 `CHANGELOG.md`
+- [x] 5.5 `CHANGELOG.md`
 
 ## 6. Finish
 
