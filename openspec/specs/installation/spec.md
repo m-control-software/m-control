@@ -231,6 +231,23 @@ it hangs. After the next rollback, forward again, the user starts it by hand.
 - **WHEN** the user then runs `mctl rollback` again
 - **THEN** no hub runs, and `mctl hub start` starts the one of the newer version
 
+### Requirement: A switch leaves alone what is not the user's hub
+When another program has the place of the hub and cannot prove to be the hub of the user, an install and a rollback
+SHALL end nothing and start nothing, SHALL say so with what to do, and SHALL count as done. The same SHALL hold for a hub
+from before the proof: it is not replaced, and the message says how to end it by hand. A program on Windows that says
+nothing can count as a hub that hangs, with the consequences that `cli` names in "A silent program on Windows".
+
+#### Scenario: Another program has the names
+- **WHEN** no hub of the user runs, another program has the names of the hub and answers as a hub would, and the user
+  installs an update or runs `mctl rollback`
+- **THEN** the new version is the current one, no process is ended and none is started, and the output says that
+  another program has the place of the hub
+
+#### Scenario: A hub from before the proof
+- **WHEN** a hub of a version from before the proof runs, and the user installs a version with it
+- **THEN** the new version is the current one, the old hub goes on, and the output says that it can be a hub from before
+  this version and how to end it
+
 ### Requirement: An update that fails because of the store leaves the store alone
 When a hub ran, and the hub of the new version does not start after the switch because it cannot use or change the
 store, the store SHALL be as it was before, and the new version SHALL stay the current one. The installer SHALL undo

@@ -21,6 +21,9 @@ import {
 
 const LINUX = process.platform === 'linux';
 const STATUS = { phase: 'running', pid: 5, version: '1.2.3-dev' };
+const PROOF = 'the proof of this hub';
+/** What the system says about the end of this process: it is still there. */
+const ALIVE = process.pid;
 
 let base: string;
 let state: string;
@@ -47,7 +50,7 @@ afterEach(async () => {
 async function listen(
   name: string,
   onLine: (socket: net.Socket, line: string) => void
-): Promise<void> {
+): Promise<net.Server> {
   const server = net.createServer((socket) => {
     sockets.add(socket);
     socket.on('error', () => undefined);
@@ -57,6 +60,7 @@ async function listen(
   await new Promise<void>((resolve, reject) =>
     server.once('error', reject).listen(name, resolve)
   );
+  return server;
 }
 
 async function listenAsHub(
@@ -64,14 +68,22 @@ async function listenAsHub(
   folder = state
 ): Promise<void> {
   const channel = openHubChannel(folder);
-  await listen(channel.address, onLine);
-  servers.at(-1)?.once('close', channel.close);
+  const server = await listen(channel.address, onLine);
+  server.once('close', channel.close);
 }
 
+/** An answer as it is. */
 const answer = (value: unknown) => (socket: net.Socket) =>
   void socket.end(`${JSON.stringify(value)}\n`);
+/** An answer of the hub that has the record. */
+const proven = (value: object) => answer({ ...value, proof: PROOF });
+
+const writeRecord = (record: object, folder = state) =>
+  fs.writeFileSync(hubRecordFile(folder), JSON.stringify(record));
 
 describe('askHub', () => {
+  beforeEach(() => writeRecord({ pid: ALIVE, proof: PROOF }));
+
   it('says that nobody is there', async () => {
     const nobody = { outcome: 'nobody' };
     expect(await askHub(state, 'status')).toEqual(nobody);
@@ -82,7 +94,7 @@ describe('askHub', () => {
     const lines: string[] = [];
     await listenAsHub((socket, line) => {
       lines.push(line);
-      answer(STATUS)(socket);
+      proven(STATUS)(socket);
     });
     const got = await askHub(state, 'stop');
     expect(got).toEqual({ outcome: 'answered', status: STATUS });
@@ -90,13 +102,17 @@ describe('askHub', () => {
   });
 
   it('ignores a field of a newer hub', async () => {
-    await listenAsHub(answer({ ...STATUS, more: 1 }));
+    await listenAsHub(proven({ ...STATUS, more: 1 }));
     expect(await askHub(state, 'status')).toMatchObject({
       status: STATUS,
     });
   });
 
+  /** As every hub has it. On Linux it shows whose a program is that says nothing. */
+  const haveLock = () => listen(hubLockName(state) as string, () => undefined);
+
   it('gives up on a hub that does not answer, in time', async () => {
+    await haveLock();
     await listenAsHub(() => undefined);
     const started = Date.now();
     const got = await askHub(state, 'status', { limitMs: 300 });
@@ -105,26 +121,23 @@ describe('askHub', () => {
   });
 
   it('gives up on one that always hangs up, in time', async () => {
+    await haveLock();
     await listenAsHub((socket) => void socket.end());
     const got = await askHub(state, 'status', { limitMs: 300 });
     expect(got.outcome).toBe('silent');
   });
 
-  it.each(['no JSON', null, 5, { error: 'UNKNOWN_COMMAND' }, { phase: 'x' }])(
-    'takes %j for no answer of a hub',
+  it.each([{ error: 'UNKNOWN_COMMAND' }, { phase: 'x' }, {}])(
+    'takes %j of a hub for no answer',
     async (value) => {
-      await listenAsHub(
-        typeof value === 'string'
-          ? (socket) => void socket.end(`${value}\n`)
-          : answer(value)
-      );
+      await listenAsHub(proven(value));
       expect((await askHub(state, 'status')).outcome).toBe('silent');
     }
   );
 
   it('waits for the end of the connection when it is told to', async () => {
     await listenAsHub((socket) => {
-      socket.write(`${JSON.stringify(STATUS)}\n`);
+      socket.write(`${JSON.stringify({ ...STATUS, proof: PROOF })}\n`);
       setTimeout(() => socket.destroy(), 300);
     });
     const started = Date.now();
@@ -135,7 +148,8 @@ describe('askHub', () => {
 
   it('gives the answer also when the end does not come', async () => {
     await listenAsHub(
-      (socket) => void socket.write(`${JSON.stringify(STATUS)}\n`)
+      (socket) =>
+        void socket.write(`${JSON.stringify({ ...STATUS, proof: PROOF })}\n`)
     );
     const got = await askHub(state, 'stop', {
       limitMs: 300,
@@ -149,7 +163,8 @@ describe('askHub', () => {
     fs.mkdirSync(long, { recursive: true });
     const link = path.join(base, 'link');
     fs.symlinkSync(long, link, 'junction');
-    await listenAsHub(answer(STATUS), long);
+    writeRecord({ pid: ALIVE, proof: PROOF }, long);
+    await listenAsHub(proven(STATUS), long);
     for (const folder of [long, link]) {
       expect(await askHub(folder, 'status')).toMatchObject({ status: STATUS });
     }
@@ -174,26 +189,35 @@ describe('askHub', () => {
 });
 
 describe('askHubForSecret', () => {
+  beforeEach(() => writeRecord({ pid: ALIVE, proof: PROOF }));
+
+  /** A hub that has proven itself, and says `value` to the question for a secret. */
+  const hubThatSays = (value: object, lines: string[] = []) =>
+    listenAsHub((socket, line) => {
+      lines.push(line);
+      proven(line.includes('status') ? STATUS : value)(socket);
+    });
+
   it.each(['credential', 'code'] as const)(
     'gives the %s, and the port to use it at',
     async (what) => {
       const lines: string[] = [];
       const secret = { [what]: 'mctl_x', port: 29641 };
-      await listenAsHub((socket, line) => {
-        lines.push(line);
-        answer({ ...secret, more: 1 })(socket);
-      });
+      await hubThatSays({ ...secret, more: 1 }, lines);
       const got = await askHubForSecret(state, what);
       expect(got).toEqual({ outcome: 'answered', secret });
-      expect(lines).toEqual([`{"command":"${what}"}\n`]);
+      expect(lines).toEqual([
+        '{"command":"status"}\n',
+        `{"command":"${what}"}\n`,
+      ]);
     }
   );
 
-  // UNKNOWN_COMMAND: a hub from before there was a credential.
+  // UNKNOWN_COMMAND: a hub that hands out none.
   it.each(['UNKNOWN_COMMAND', 'NOT_RUNNING'])(
     'says that the hub gives none: %s',
     async (reason) => {
-      await listenAsHub(answer({ error: reason }));
+      await hubThatSays({ error: reason });
       expect(await askHubForSecret(state, 'code')).toEqual({
         outcome: 'refused',
         reason,
@@ -211,9 +235,8 @@ describe('askHubForSecret', () => {
     { credential: 'mctl_x', port: null },
     { code: 'mctl_x', port: 1 },
     STATUS,
-    null,
   ])('takes %j for no answer, and quotes nothing of it', async (value) => {
-    await listenAsHub(answer(value));
+    await hubThatSays(value);
     const got = await askHubForSecret(state, 'credential');
     expect(got.outcome).toBe('silent');
     expect(JSON.stringify(got)).not.toContain('mctl_x');
@@ -221,6 +244,132 @@ describe('askHubForSecret', () => {
 
   it('says that nobody is there', async () => {
     expect(await askHubForSecret(state, 'code')).toEqual({ outcome: 'nobody' });
+  });
+
+  it('does not believe one that proved itself only for the first question', async () => {
+    await listenAsHub((socket, line) =>
+      line.includes('status')
+        ? proven(STATUS)(socket)
+        : answer({ code: 'mctl_x', port: 1 })(socket)
+    );
+    const got = await askHubForSecret(state, 'code');
+    expect(got.outcome).toBe('foreign');
+    expect(JSON.stringify(got)).not.toContain('mctl_x');
+  });
+});
+
+describe('the proof', () => {
+  const GONE = 2 ** 30;
+  const other = 'of somebody else';
+  const older = (pid?: number) => ({ is: 'older', pid });
+  /** Only Linux shows that no process of this user has the lock. */
+  const wrong = LINUX ? null : { is: 'unwritten' };
+
+  // Each takes the second that a real hub gets, so they all do it at once.
+  it('is needed, and nothing stands in for it', async () => {
+    /** The record, what the answer has on top of a status, and what else it can be. */
+    const cases: [string, object | string | null, object, object | null][] = [
+      ['no record', null, { proof: PROOF }, wrong],
+      ['no record and no proof', null, {}, older()],
+      ['a record that is cut off', '{"pid":1,"pro', { proof: PROOF }, wrong],
+      ['another proof', { pid: ALIVE, proof: PROOF }, { proof: other }, wrong],
+      ['no proof', { pid: ALIVE, proof: PROOF }, {}, older()],
+      ['a list', { pid: ALIVE, proof: PROOF }, { proof: [PROOF] }, older()],
+      ['empty ones', { pid: ALIVE, proof: '' }, { proof: '' }, older(ALIVE)],
+      ['nulls', { pid: ALIVE, proof: null }, { proof: null }, older(ALIVE)],
+      ['numbers', { pid: ALIVE, proof: 5 }, { proof: 5 }, older(ALIVE)],
+      ['lists', { pid: ALIVE, proof: ['x'] }, { proof: ['x'] }, older(ALIVE)],
+      ['none on both sides', { pid: ALIVE }, {}, older(ALIVE)],
+      ['only the answer', { pid: ALIVE }, { proof: other }, older(ALIVE)],
+      ['an old record of a process that is gone', { pid: GONE }, {}, older()],
+    ];
+    const results = cases.map(async ([what, record, says, orHub], i) => {
+      const folder = path.join(base, `case ${i}`);
+      fs.mkdirSync(folder);
+      if (typeof record === 'string')
+        fs.writeFileSync(hubRecordFile(folder), record);
+      else if (record) writeRecord(record, folder);
+      await listenAsHub(answer({ ...STATUS, ...says }), folder);
+      const started = Date.now();
+      const got = await askHub(folder, 'status', { limitMs: 100 });
+      expect(got, what).toEqual({ outcome: 'foreign', orHub });
+      // A real hub that starts or ends gets this time, whatever the limit is.
+      expect(Date.now() - started, what).toBeGreaterThan(900);
+    });
+    await Promise.all(results);
+  });
+
+  it('is not in an answer that is no object', async () => {
+    const texts = ['no JSON', 'null', '5', '"text"', '[]'];
+    const results = texts.map(async (text, i) => {
+      const folder = path.join(base, `case ${i}`);
+      fs.mkdirSync(folder);
+      writeRecord({ pid: ALIVE, proof: PROOF }, folder);
+      await listenAsHub((socket) => void socket.end(`${text}\n`), folder);
+      const got = await askHub(folder, 'status', { limitMs: 100 });
+      expect(got.outcome, text).toBe('foreign');
+    });
+    await Promise.all(results);
+  });
+
+  it('is still missing when one that answered without it says nothing more', async () => {
+    // With the lock of this process, silence alone would look like a hub that hangs.
+    writeRecord({ pid: ALIVE, proof: PROOF });
+    await listen(hubLockName(state) as string, () => undefined);
+    let asked = 0;
+    await listenAsHub((socket) => {
+      if (asked++ === 0) answer({ ...STATUS, proof: other })(socket);
+    });
+    const got = await askHub(state, 'status', { limitMs: 300 });
+    // This process has the lock, so it can be the hub all the same. Windows cannot tell.
+    const pid = LINUX ? process.pid : undefined;
+    expect(got).toEqual({
+      outcome: 'foreign',
+      orHub: { is: 'unwritten', pid },
+    });
+  });
+
+  it('is not handed on', async () => {
+    writeRecord({ pid: 7, proof: PROOF });
+    await listenAsHub(proven(STATUS));
+    const got = [await askHub(state, 'status'), readHubRecord(state)];
+    expect(got).toEqual([{ outcome: 'answered', status: STATUS }, { pid: 7 }]);
+  });
+
+  it.each([
+    ['before it answers', 0],
+    ['only after some answers', 3],
+  ])(
+    'counts when a hub that starts has written its record %s',
+    async (_what, tries) => {
+      let asked = 0;
+      await listenAsHub((socket) => {
+        if (asked++ >= tries) writeRecord({ pid: ALIVE, proof: PROOF });
+        proven(STATUS)(socket);
+      });
+      expect((await askHub(state, 'status')).outcome).toBe('answered');
+    }
+  );
+
+  it('counts when the record is taken away with the answer', async () => {
+    writeRecord({ pid: ALIVE, proof: PROOF });
+    await listenAsHub((socket) => {
+      fs.rmSync(hubRecordFile(state));
+      proven(STATUS)(socket);
+    });
+    expect((await askHub(state, 'status')).outcome).toBe('answered');
+  });
+
+  it('is not expected from one that has nothing to say', async () => {
+    // Nobody but this process can have the name, and only Linux can see that.
+    writeRecord({ pid: GONE });
+    await listen(hubLockName(state) as string, () => undefined);
+    const got = await askHub(state, 'status', { limitMs: 200 });
+    expect(got).toEqual(
+      LINUX
+        ? { outcome: 'unreachable' }
+        : { outcome: 'foreign', orHub: { is: 'hanging' } }
+    );
   });
 });
 

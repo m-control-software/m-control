@@ -145,7 +145,7 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
     onTestFinished,
   }) => {
     const box = newBox(onTestFinished);
-    const { port } = await box.started();
+    const { port, pid } = await box.started();
     await signIn(box.state, port);
     const other = new DatabaseSync(box.inState('hub.db'));
     onTestFinished(() => {
@@ -159,11 +159,13 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
       device: expect.any(String),
       sqlite: 5,
     });
-    await stop(box);
+    // Its record stays, and must not make the next one look like a foreign program.
+    await end(box.state, pid);
     const { status, stderr } = await box.mctl(['hub', 'start']);
     expect(status).toBe(1);
     expect(stderr).toContain('database is locked');
     expect(stderr).toContain('Another program has it open');
+    expect(stderr).not.toContain('prove');
     // Nothing of it is left, and nobody calls that a crash.
     expect(await askHub(box.state, 'status')).toEqual({ outcome: 'nobody' });
     expect(await isHubLockHeld(box.state)).toBe(false);

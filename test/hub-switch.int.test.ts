@@ -14,6 +14,7 @@ import {
 } from '@m-control/core';
 import {
   approve,
+  bystander,
   get,
   hang,
   isAlive,
@@ -21,8 +22,10 @@ import {
   newInstalledBox,
   secretOf,
   signIn,
+  stranger,
   until,
   useHubBuild,
+  writeRecord,
 } from './hub-sandbox';
 
 /**
@@ -97,11 +100,8 @@ async function hubThatEndsAt(
   whenDone: Done,
   leave: () => void = () => undefined
 ): Promise<void> {
-  fs.mkdirSync(box.state, { recursive: true });
-  fs.writeFileSync(
-    hubRecordFile(box.state),
-    JSON.stringify({ pid: 1, version: A, root: rootOf(box, A), since: 'x' })
-  );
+  // The process of the record has to exist: on Windows nothing else tells it from a stranger.
+  writeRecord(box, { pid: process.pid });
   const channel = openHubChannel(box.state);
   const sockets = new Set<net.Socket>();
   const servers: net.Server[] = [];
@@ -300,31 +300,67 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     await expectHubOf(box, B);
   });
 
-  it('ends nothing and starts nothing when it is not certain what runs', async ({
+  /** What a program says that plays the hub of version A. */
+  const asTheHubOf = (box: Box, pid: number) => ({
+    phase: 'running',
+    version: A,
+    kind: 'installed',
+    root: rootOf(box, A),
+    pid,
+    port: 6666,
+    since: 'x',
+  });
+
+  it.for([
+    ['between two versions with a hub', B],
+    ['to a version from before the hub', OLD],
+  ])(
+    'ends nothing and starts nothing when another program has the place of the hub, %s',
+    async ([, previous], { onTestFinished }) => {
+      const box = newInstalledBox(onTestFinished, [A, previous], {
+        withoutHub: [OLD],
+      });
+      const { pid, lives } = bystander(onTestFinished);
+      // A hub was killed here, and its process id was given out again.
+      writeRecord(box, { pid, proof: 'P' });
+      const other = await stranger(box, onTestFinished, {
+        answer: { ...asTheHubOf(box, pid), proof: 'made up' },
+        has: ['channel', 'lock', `process-${pid}`],
+      });
+      const { stderr } = await rollback(box, other.foreign);
+      // Only Linux shows that it is no hub of the user.
+      expect(stderr).toContain(
+        process.platform === 'win32'
+          ? 'No hub was replaced. The switch is done.'
+          : 'So there was no hub to replace. The switch is done.'
+      );
+      expect(stderr).toContain('another user of this computer');
+      expect(stderr).not.toMatch(/WARN|could not be stopped/);
+      expect(box.current()).toBe(previous);
+      expect(lives()).toBe(true);
+      expect(new Set(other.asked())).toEqual(new Set(['status']));
+      expect(box.logLines()).toEqual([]);
+    }
+  );
+
+  it('leaves a hub from before the proof alone, and says how to end it', async ({
     onTestFinished,
   }) => {
-    const box = newInstalledBox(onTestFinished, [A, B]);
-    fs.mkdirSync(box.state, { recursive: true });
-    // Somebody has the channel, and nothing says who it is.
-    const channel = openHubChannel(box.state);
-    const sockets = new Set<net.Socket>();
-    const server = net.createServer((socket) => {
-      sockets.add(socket);
-      socket.on('error', () => undefined);
+    const box = newInstalledBox(onTestFinished, [B, A]);
+    const old = await stranger(box, onTestFinished, {
+      answer: asTheHubOf(box, 1),
     });
-    onTestFinished(async () => {
-      for (const socket of sockets) socket.destroy();
-      await new Promise((resolve) => server.close(resolve));
-      channel.close();
-    });
-    await new Promise<void>((resolve, reject) =>
-      server.once('error', reject).listen(channel.address, resolve)
-    );
-    const { stderr } = await rollback(box);
-    expect(stderr).toContain('Nothing was ended');
-    expect(stderr).toContain('WARN The hub');
-    expect(box.current()).toBe(B);
-    expect(box.logLines()).toEqual([]);
+    writeRecord(box, { pid: old.pid });
+    const { status, stderr } = await box.afterSwitch();
+    expect(status).toBe(0);
+    expect(stderr).toContain('from before this version');
+    expect(stderr).toContain(`process ${old.pid}`);
+    expect(stderr).toContain('No hub was replaced. The switch is done.');
+    expect(old.lives()).toBe(true);
+    // What the message says works.
+    await old.leave();
+    await box.started();
+    await expectHubOf(box, B);
   });
 
   it('replaces one that is just starting', async ({ onTestFinished }) => {
