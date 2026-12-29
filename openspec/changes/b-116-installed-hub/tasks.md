@@ -12,20 +12,20 @@ A test comes first in each group, and is seen failing.
 
 ## 2. A hub follows the version
 
-- [ ] 2.1 Installed copies in `test/hub-sandbox.ts`: an `app/` folder with the real `launch.js`, `mctl.js` and
+- [x] 2.1 Installed copies in `test/hub-sandbox.ts`: an `app/` folder with the real `launch.js`, `mctl.js` and
   `after-switch.js`
-- [ ] 2.2 `mctl hub start --after-switch`, and its call in `after-switch.js`. `test/hub-switch.int.test.ts`: runs,
+- [x] 2.2 `mctl hub start --after-switch`, and its call in `after-switch.js`. `test/hub-switch.int.test.ts`: runs,
   stopped, stopping, hung, the same version, a hub of a checkout, one that does not start
-- [ ] 2.3 A fault of the hub does not keep Chrome from being refreshed, and the other way round
-- [ ] 2.4 The usage text does not name the option, and any other argument is still refused
+- [x] 2.3 A fault of the hub does not keep Chrome from being refreshed, and the other way round
+- [x] 2.4 The usage text does not name the option, and any other argument is still refused
 
 ## 3. A rollback to a version without a hub
 
-- [ ] 3.1 `stopHub()` in `launch.js`, with a hub that runs, with none, and between two versions with a hub
+- [x] 3.1 `stopHub()` in `launch.js`, with a hub that runs, with none, and between two versions with a hub
 
 ## 4. End to end
 
-- [ ] 4.1 `smoke-install`: start without the checkout, a development hub next to it, an update, the old folder renamed, a
+- [x] 4.1 `smoke-install`: start without the checkout, a development hub next to it, an update, the old folder renamed, a
   rollback, none after a stop
 - [ ] 4.2 With the real v0.4.0 on Linux, by hand: back, forward, and its installer. The output goes into the pull request
 

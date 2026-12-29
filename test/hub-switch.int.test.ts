@@ -254,21 +254,16 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     onTestFinished,
   }) => {
     const box = newInstalledBox(onTestFinished, [A, B]);
-    const { port } = await box.started();
-    // Only the end of the hub ends this request, so the stop takes a while.
-    const request = get(port, '/api/test/forever').catch(() => undefined);
-    await until('the hub has the request', async () =>
-      box.logLines().some((line) => line.event === 'started')
-    );
+    // A part of it never closes, so its stop takes all of the 5 seconds that it may.
+    await box.started({ TRIAL_FAULT: 'stuck' });
     const stop = box.mctl(['hub', 'stop']);
-    await until('it stops', async () => {
-      const phase = (await box.status())?.phase;
-      return phase === 'stopping' || phase === undefined;
-    });
+    await until(
+      'it stops',
+      async () => (await box.status())?.phase === 'stopping'
+    );
     await rollback(box);
     await expectNoHub(box);
     expect((await stop).status).toBe(0);
-    await request;
   });
 
   it('says why the new hub does not start, how to try again and how to go back', async ({
