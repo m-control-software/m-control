@@ -12,8 +12,8 @@ is replaced at that moment SHALL NOT be taken for another program.
 
 ### Requirement: A program in the place of the hub is reported and left alone
 Of a program that has the channel, the lock or both and does not prove to be the hub, `mctl hub status`, `start` and
-`stop` SHALL say that it is not the hub of the user, that no hub can start while it runs, and what to do, and SHALL exit
-with 1. `mctl` SHALL NOT use an address, a credential or a code from it, start a hub next to it, or end a process that
+`stop` SHALL say that it did not prove to be the hub of the user, that no hub can start while it runs, and what to do,
+and SHALL exit with 1. `mctl` SHALL NOT use an address, a credential or a code from it, start a hub next to it, or end a process that
 it names.
 
 #### Scenario: A program that answers like a hub
@@ -63,29 +63,56 @@ SHALL never end a process because an answer without the proof names it.
   the lock and the name of that process, and the user runs `mctl hub stop` on Linux
 - **THEN** that process goes on, and the exit code is 1
 
-### Requirement: A hub from before the proof can be seen and stopped
-A hub whose record has no proof, and that answers without one and with the process id of that record, SHALL count as a
-hub of a version from before the proof, as long as a process with that id exists. `mctl hub status` SHALL show it and
-say how to replace it, and `mctl hub stop` SHALL end it. `mctl` SHALL NOT ask it for a credential or a code.
+### Requirement: No hub is believed without the proof
+A program that answers without a proof SHALL NOT count as the hub, whatever the record has. This holds for a hub of a
+version from before the proof too: `mctl` SHALL show nothing of its answer, ask it for no secret and not end it.
 
-#### Scenario: Seen and stopped
-- **WHEN** a hub of a version from before the proof runs, and the user runs `mctl hub status` and then `mctl hub stop`
-  with a newer `mctl`
-- **THEN** the first shows the hub with a note how to replace it and exits with 0, and the second ends it
+#### Scenario: No way around
+- **WHEN** the record has a proof, has none or an empty one, or there is no record, and a program with the names answers
+  without a proof, with an empty one or with one of another type
+- **THEN** it does not count as a hub of any version
+
+### Requirement: The message does not claim more than is known
+When an answer or the record has no proof, or when somebody says nothing and the system does not show whose it is, the
+message SHALL say that it can also be a hub of the user, and how to end that one by hand. It SHALL name a process only
+from the record of the state folder, never from the answer.
+
+#### Scenario: A hub of an older checkout
+- **WHEN** a hub from before the proof runs, and the user runs `mctl hub status`, `start` or `stop` of a newer `mctl`
+- **THEN** the message says that it can be a hub from before this version, names the process of the record and how to end
+  it, that hub goes on, and the exit code is 1
+
+### Requirement: An older mctl works with a hub that proves itself
+The proof SHALL be an addition that an older `mctl` ignores: its `status`, `start` and `stop` SHALL work with a newer hub
+as before.
 
 #### Scenario: An older mctl and a newer hub
 - **WHEN** a hub with a proof runs and the user runs `mctl hub status` and `mctl hub stop` of a version from before the
   proof
 - **THEN** both work as they did before
 
-#### Scenario: No secret
-- **WHEN** a hub from before the proof runs and a client of a newer `mctl` asks for a code
-- **THEN** the hub is not asked, and the client learns that the hub has to be started again
+## MODIFIED Requirements
 
-### Requirement: Having no proof is no way around the check
-An answer without a proof SHALL NOT count when the record has a proof, when there is no record, or when the answer names
-another process than the record.
+### Requirement: No hub runs is said only when it is certain
+On Windows and Linux, `mctl hub` SHALL say that no hub runs only when none has the state folder. A hub can have it and
+not be reached, because its files there were deleted or because it stands still before it can be asked. `start` and
+`status` SHALL then say so and how to end it, and exit with 1. `stop` SHALL treat it as a hub that hangs. All of this
+needs the system to show that it is a hub of this user, which Windows cannot do without a record.
 
-#### Scenario: No way around
-- **WHEN** the record has a proof, or there is no record, and a program with the names answers without a proof
-- **THEN** it does not count as a hub of any version
+#### Scenario: Asked for
+- **WHEN** a hub cannot be reached and the user runs `mctl hub status` or `mctl hub start`
+- **THEN** nothing is started, the message says that a hub runs and how to end it, and the exit code is 1
+
+#### Scenario: On Windows without a record
+- **WHEN** a hub on Windows stands still before it has written its record, and the user runs `mctl hub status`, `start`
+  or `stop`
+- **THEN** nothing is started and nothing is ended, the message says that it can be a hub that hangs or a program of
+  another user, and what to do in each case, and the exit code is 1
+
+#### Scenario: The state folder was deleted
+- **WHEN** a hub runs on Linux, its state folder is deleted, and the user runs `mctl hub stop`
+- **THEN** it is ended by force, standard error says so, and the exit code is 0
+
+#### Scenario: One that starts or ends
+- **WHEN** a healthy hub starts or ends at the moment in which `mctl hub status` is run
+- **THEN** the command waits for it for up to 3 seconds, and does not say that it cannot be reached

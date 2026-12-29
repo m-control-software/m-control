@@ -1,5 +1,9 @@
 # Design
 
+The owner's answers of 2026-12-29 are in here: no hub starts while somebody else has the names, **no exception for a hub
+without a proof**, and one trial with a second Windows user. What the building changed is in
+[What was found while building](#what-was-found-while-building).
+
 ## Summary
 
 - **The advice of the item is right, and a plain proof is enough.** The hub writes a random text into `hub.json` and
@@ -96,37 +100,26 @@ The fourth row is a part of the chosen one.
 
 ### 3. Between versions
 
-No version with a hub was released (v0.4.0 has none), but versions from `main` with a hub are installed since B-116.
+No version with a hub was released (v0.4.0 has none), and none was installed from `main`. So a hub without a proof can
+only come from an older checkout.
 
 | | What happens |
 |---|---|
 | Older `mctl`, newer hub | As today. The older `mctl` ignores the new field, and is not protected. Tried: `status`, `start`, `stop` |
-| Newer `mctl`, older hub | The rule below. Tried: `status` shows it with a note, `stop` ends it |
-| The install that brings this change | `after-switch.js` of the new version runs the new `mctl`, which stops the old hub by the rule below and starts the new one |
+| Newer `mctl`, older hub | It is not believed. The message says that it can be such a hub, and how to end it by hand |
+| The install that brings this change | As with no hub. If an older one runs all the same, it goes on, and the message is the one of the row above |
 | A rollback to a version without the proof | The older `mctl` stops the newer hub and starts its own, as today |
-| Forward again | As the install above |
+| Forward again | As the row before the last one: a hub that was started after that rollback has to be ended by hand, or with `mctl hub stop` before going forward |
 | A rollback to v0.4.0, which has no hub | `launch.js` asks the `mctl` of the version that is left to stop its hub. That one has the proof |
 | `launch.js` | Not changed. It talks to no hub itself |
 
-**A hub from before the proof.** It counts as the hub when all of this holds:
+**A hub from before the proof** is not believed, whatever its record says. The advice was an exception for it; the owner
+decided against one, because nobody has such a hub installed, and because the exception would be a door that has to be
+closed again. So nothing gets by without a proof: not with an old record, not with none, and not with an empty proof on
+both sides.
 
-1. the record in the state folder has no proof at all,
-2. the answer has none either, and names the process id of that record,
-3. a process with that id exists.
-
-The other user cannot write the record, so "I have no proof" works only where the user's own old hub has left such a
-record. A folder with a record that has a proof, or with none, never accepts an answer without one.
-
-- `status` shows such a hub, with a note how to replace it. `stop`, an install and a rollback end it.
-- **It is asked for no credential and no code,** and B-105 opens no browser for it.
-- **What is left open:** an old hub that was killed leaves a record without a proof. Until the next start of any hub,
-  a program with the names passes as that old hub if it also guesses the process id in a file that it cannot read, and
-  a process with that id exists. It then gets `status` believed, and no secret.
-- **What ends the exception.** It is needed for one moment: the install that brings this change, and each step forward
-  after a rollback behind it. An install keeps two versions, so two installs after this one no version without a proof
-  is on the disk. No version with a hub is released yet, so the rule can go with the first release that has one: about
-  15 lines and their tests. It is named in the handoff, so that the backlog can carry it. Question 2 of the proposal is
-  whether to have it at all.
+What is left is the message. An older hub looks the same as a program that does not know about the proof, so `mctl` may
+not say as if it were certain that another user is behind it: see decision 4.
 
 ### 4. What the user sees
 
@@ -144,21 +137,31 @@ Then run: mctl hub start
 - `start` adds: `Nothing was started.`
 - **An install and a rollback** print the same text, and then: `So there was no hub to replace. The switch is done.`
   The switch counts as done and gives no warning, because no hub of the user ran: one that runs keeps the names. So this
-  is the case "no hub runs" of B-116, in which nothing is started either.
-- **A hub from before the proof,** in `status`, after its details:
+  is the case "no hub runs" of B-116, in which nothing is started either. When it can also be a hub of the user, the last
+  line is `No hub was replaced. The switch is done.`
+- **When it can also be a hub of the user,** the text names both. This is so when the answer has no proof, when the record
+  has none, and when somebody says nothing and the system does not show whose it is:
 
   ```
-  This hub is from a version that could not yet prove to mctl that it is your hub.
-  To replace it with one that can: mctl hub stop, then mctl hub start
+  A program has the place of your hub, and it could not prove that it is your hub.
+  mctl has told it nothing and has ended nothing. While it runs, no other hub can start.
+  It is one of these:
+  - A hub of yours from before this version of m-control. That would be process 123. If this is a node
+    process with apps/hub in its command line, end it yourself: taskkill /F /PID 123
+  - A program of another user of this computer. Sign that user out, or restart the computer.
+  Then run: mctl hub start
   ```
 
+  The process comes only from the record of the state folder, never from the answer, and only when a process with that
+  id exists. With a record that has a proof, or with none, no process is named: the record is then not the one of an
+  older hub.
 - A foreign program is told apart from a hub of the user that hangs in this way:
 
   | What `mctl` finds | What it says |
   |---|---|
   | An answer without the proof, for a second | The text above |
   | Linux: somebody has the lock, nobody answers, and the system says that no process of this user has it | The text above |
-  | Windows: somebody has the names and says nothing, and there is no record, or no process with the id of the record exists | The text above |
+  | Windows: somebody has the names and says nothing, and there is no record, or no process with the id of the record exists | The text that names both: a hub that froze before its record looks the same |
   | Somebody has the names and says nothing, and the process of the record exists | As today: "A hub runs, but it does not answer", and `stop` ends it by the rule of decision 6 |
 
 **No hub can start then. Is that acceptable?** Yes, as the advice: the other user can do the same with the port today,
@@ -208,7 +211,7 @@ For `mctl hub open`, B-105 has to:
 2. build the address from the `port` **in that answer**, and never from the default port, from `M_CONTROL_HUB_PORT` or
    from a status;
 3. open no browser for anything else: for a foreign program print the text of decision 4, and for a hub from before
-   the proof say that it has to be started again.
+   the proof the other text there. Both are one function in `apps/mctl/src/commands/hub.ts`.
 
 A bookmark of the dashboard that is opened while the hub is down still reaches whoever has the port. That is the note in
 the README from B-114, and not a part of this.
@@ -226,15 +229,16 @@ the README from B-114, and not a part of this.
 |------|-------|
 | A program **of the same account** that takes the names and answers without a proof, with a made-up one, as an old hub with another process id, or not at all: `status`, `start`, `stop`, an install and a rollback, and a process that it names is alive afterwards | Integration tests, Windows and Linux, in every run. Once a program has a name, `mctl` cannot see whose it is, so the same account shows everything that `mctl` does |
 | The proof is in the record and in every answer, also a refusal, and in no log, no HTTP answer and no output | The same |
-| The questions for a credential and a code never reach such a program, nor a hub from before the proof | The same |
+| The questions for a credential and a code never reach such a program | The same |
 | A hub that starts and stops while `status` is asked many times is never called foreign | The same |
-| A hub from before the proof: shown, stopped, replaced by an install | The same, with a small program that behaves as the old hub does |
+| A hub from before the proof: not believed, not ended, and the message says what it can be | The same, with a small program that behaves as the old hub does |
+| An older `mctl` and a newer hub | The same, with the questions that an older one sends |
 | Another user cannot read the record and cannot reach a running hub | **Needs a second user.** Tried in #49 on Windows and here on Linux. It is a fact about the system, not about our code |
 | The whole case of #49 again, with the change | **Once, on a Windows runner,** in a temporary workflow as in B-114 (commits `be03fbb` and `af5dd83` of #49), removed on the same branch. "Done when" asks for it |
 
 **A permanent test with a second Windows user is not worth its seconds.** It would make two users in every run, about
 30 to 60 s, to show again that Windows guards a file and a pipe. The part that our code can break is in the first rows.
-Question 3 of the proposal.
+The owner agreed (question 3 of the proposal).
 
 No new test waits for the 10 seconds of a forced stop: a foreign program is known after one second.
 
@@ -246,7 +250,7 @@ No new test waits for the 10 seconds of a forced stop: a foreign program is know
   nothing in it, and the answer is thrown away. Closing that as well would need a question and an answer on one
   connection, which is a change of the protocol for no gain.
 - *"`stop` ends nothing that it names"*: decision 6, with the rest on Windows that is named there.
-- *"versions from before and after work together"*: decision 3.
+- *"an older `mctl` can still stop a newer hub"*: decision 3.
 
 ## What was tried
 
@@ -277,6 +281,24 @@ of it is in this change.
 - the rights of a new folder outside of the home on Windows;
 - the estimates of lines and of seconds in CI.
 
+## What was found while building
+
+- **The hub writes its record again until a clean stop has removed it,** also while it stops: until then it answers, and
+  somebody asks whether it has ended.
+- **`stop` asks `status` first,** within the same 10 seconds. A hub that hangs still gets the command.
+- **After an answer without the proof, silence is no sign of a hub that hangs.** Without this rule, a program on Windows
+  could answer once, say nothing at the last attempt, and be treated as a hub of the user.
+- **The last attempt in doubt gets at least a quarter of a second.** With what was left of the second, sometimes a
+  millisecond, any program looked silent.
+- **On Windows, silence without a usable record names both cases:** a hub that froze between the lock and its record looks
+  the same as a program of somebody else. Before this change the message there was that a hub runs.
+- **A hub that cannot write its record again,** because the disk is full or read-only, is called another program. It logs
+  `record-not-written`. It takes a deleted record and such a disk at once.
+- **An older hub that hangs** is ended by `stop` as before: its record names it, and it gives no answer to be believed.
+- Tried by hand on Linux: 46 starts and stops next to 1476 runs of `status`, with ten busy processes on two cores and the
+  record deleted every 0.7 s, without one false report. The four pairs of an older and a newer `mctl` and hub. Two user
+  ids, one with the lock and the name of a process of the other: reported, and that process lived on.
+
 ## Documents
 
 - `README.md`: a state folder outside of the home is only as private as its place, next to the note about the port.
@@ -289,8 +311,8 @@ of it is in this change.
 - **A real hub is called foreign.** This is worse than the hole, because nobody could stop that hub on Windows. → The
   record is written before the hub listens and written again when it is gone, `mctl` reads it before and after, and it
   asks again for a second. A test starts and stops a hub while `status` is asked.
-- **The exception for an old hub is forgotten.** → It is named in the handoff for the backlog, and it gives no secret
-  away while it is there.
+- **An older hub cannot be ended with the newer `mctl`.** → Only a developer can have one. The message names the process
+  and the command.
 - **The rest on Windows** of decision 6. → Named in the pull request. It needs four things at once and ends one
   process that nobody can choose.
 - **A state folder that others can write to.** → The README. Nothing in this design can help there.
