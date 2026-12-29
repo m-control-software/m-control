@@ -40,7 +40,7 @@ A test comes first in each group, and is seen failing. The owner has answered th
 
 ## 6. With a second Windows user, once
 
-- [ ] 6.1 A temporary workflow as in B-114, with the three cases of #49. Its output goes into the pull request, and the
+- [x] 6.1 A temporary workflow as in B-114, with the three cases of #49. Its output goes into the pull request, and the
   workflow is removed on the same branch
 
 ## 7. Documents

@@ -299,6 +299,18 @@ of it is in this change.
   record deleted every 0.7 s, without one false report. The four pairs of an older and a newer `mctl` and hub. Two user
   ids, one with the lock and the name of a process of the other: reported, and that process lived on.
 
+**With two users on a Windows runner** (Actions run 52605978704, the workflow is gone again):
+
+| Tried | Result |
+|-------|--------|
+| The hub runs, another user knocks | Cannot connect, add a pipe of the same name, or read `hub.json`. It can list the names |
+| No hub runs, the other user has the names and answers: without a proof, with a made-up one, with and without a record of a killed hub, with an older record whose process is one of the user | `status`, `start` and `stop` exit with 1 and say that a program has the place of the hub. It got only `status`, no question for a secret. The process that it named lived on |
+| The same, and it lets nobody write, or says nothing | The same. The text names a hub that hangs as the other case |
+| It ends | `start` works at once |
+| An older `mctl` and this hub | `status` and `stop` work |
+| This `mctl` and an older hub | Not believed and not ended, and the message names its process |
+| The rest of decision 6: a record whose id now belongs to a process of the user, and the other user has the names and says nothing | **`stop` ended that process,** as written there. The other user cannot choose which |
+
 ## Documents
 
 - `README.md`: a state folder outside of the home is only as private as its place, next to the note about the port.

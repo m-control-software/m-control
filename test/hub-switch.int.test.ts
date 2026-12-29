@@ -100,11 +100,8 @@ async function hubThatEndsAt(
   whenDone: Done,
   leave: () => void = () => undefined
 ): Promise<void> {
-  fs.mkdirSync(box.state, { recursive: true });
-  fs.writeFileSync(
-    hubRecordFile(box.state),
-    JSON.stringify({ pid: 1, version: A, root: rootOf(box, A), since: 'x' })
-  );
+  // The process of the record has to exist: on Windows nothing else tells it from a stranger.
+  writeRecord(box, { pid: process.pid });
   const channel = openHubChannel(box.state);
   const sockets = new Set<net.Socket>();
   const servers: net.Server[] = [];

@@ -93,6 +93,28 @@ as before.
 
 ## MODIFIED Requirements
 
+### Requirement: hub stop ends the hub
+`mctl hub stop` SHALL end the hub of its state folder, whatever its version since the one that brought the proof, and
+return when its process has ended. When the hub has not ended after 10 seconds, the command SHALL end the process by force and say on standard error that this
+was not a clean stop. It SHALL end no process of which it is not sure that it is this hub; then it SHALL say so and
+leave it. The exit code SHALL be 0 when no hub runs any more, also when none ran before, and 1 otherwise.
+
+#### Scenario: Running
+- **WHEN** a hub runs and the user runs `mctl hub stop`
+- **THEN** its process has ended when the command returns, and the exit code is 0
+
+#### Scenario: Nothing runs
+- **WHEN** no hub runs
+- **THEN** the message says so, and the exit code is 0
+
+#### Scenario: A hub that hangs
+- **WHEN** a hub runs but answers nothing
+- **THEN** it is ended by force, standard error says so, and the exit code is 0
+
+#### Scenario: The process cannot be told for sure
+- **WHEN** a hub does not answer, and neither its record nor the system says for sure which process it is
+- **THEN** no process is ended, the message says so, and the exit code is 1
+
 ### Requirement: No hub runs is said only when it is certain
 On Windows and Linux, `mctl hub` SHALL say that no hub runs only when none has the state folder. A hub can have it and
 not be reached, because its files there were deleted or because it stands still before it can be asked. `start` and
