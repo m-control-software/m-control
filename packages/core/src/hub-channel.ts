@@ -15,11 +15,28 @@ import * as path from 'path';
  *   on it then;
  * - its process: it proves that a process id from a file is still that hub.
  *
- * An older `mctl` has to stop a newer hub, and the other way round. So the two commands
- * and the fields of the answer stay. New fields may come, and a reader ignores them.
+ * An older `mctl` has to stop a newer hub, and the other way round. So the commands `status`
+ * and `stop` and the fields of their answer stay. New fields may come, and a reader ignores
+ * them.
+ *
+ * Only this account can use the channel, so the hub also hands out here what a client begins
+ * with: see HubSecret.
  */
 
 export type HubCommand = 'status' | 'stop';
+
+/**
+ * `credential`: that of `mctl`, for `Authorization: Bearer`. It is valid until the hub stops, so
+ * ask for it each time and keep it nowhere. `code`: a browser trades it once, within a minute,
+ * for a credential of its own. Never log or print either of them.
+ */
+export type HubSecret<What extends 'credential' | 'code'> = Record<
+  What,
+  string
+> & {
+  /** Of the hub that has handed it out. */
+  port: number;
+};
 
 export interface HubStatus {
   phase: 'starting' | 'running' | 'stopping';
@@ -33,6 +50,11 @@ export interface HubStatus {
   since: string;
   /** The code of the error when the log cannot be written. */
   logFault: string | null;
+  /**
+   * Where the file with the devices is that this hub could not read when it started. Every
+   * browser has to sign in again then. An older hub does not have this field.
+   */
+  lostDevices?: string | null;
 }
 
 /** What a hub leaves in its state folder. A clean stop removes it. */
@@ -166,13 +188,20 @@ function connectOnce(
   });
 }
 
-export type HubAnswer =
+type NoAnswer =
   | { outcome: 'nobody' }
   /** Somebody has the channel and does not answer. */
   | { outcome: 'silent'; reason: string }
   /** A hub has the lock, but nobody can reach it: it has no channel, or not any more. */
-  | { outcome: 'unreachable' }
-  | { outcome: 'answered'; status: HubStatus };
+  | { outcome: 'unreachable' };
+
+export type HubAnswer = NoAnswer | { outcome: 'answered'; status: HubStatus };
+
+export type HubSecretAnswer<What extends 'credential' | 'code'> =
+  | NoAnswer
+  /** NOT_RUNNING: it starts or stops. UNKNOWN_COMMAND: it is older than this command. */
+  | { outcome: 'refused'; reason: 'NOT_RUNNING' | 'UNKNOWN_COMMAND' }
+  | { outcome: 'answered'; secret: HubSecret<What> };
 
 /**
  * True unless it is certain that nobody has the lock. For a moment, a healthy hub has the
@@ -195,11 +224,26 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * waits for the channel until the limit. With `untilClosed` it waits for the end of the connection too, which is the end
  * of the process: a hub that stops never closes it itself.
  */
-export async function askHub(
+export const askHub = (
   stateDir: string,
   command: HubCommand,
-  { limitMs = 3000, untilClosed = false } = {}
-): Promise<HubAnswer> {
+  options: { limitMs?: number; untilClosed?: boolean } = {}
+): Promise<HubAnswer> => askChannel(stateDir, command, options, readStatus);
+
+/** Asks the hub of a state folder for what a client begins with. */
+export const askHubForSecret = <What extends 'credential' | 'code'>(
+  stateDir: string,
+  what: What,
+  options: { limitMs?: number } = {}
+): Promise<HubSecretAnswer<What>> =>
+  askChannel(stateDir, what, options, (answer) => readSecret(answer, what));
+
+async function askChannel<Answer>(
+  stateDir: string,
+  command: string,
+  { limitMs = 3000, untilClosed = false },
+  read: (answer: unknown) => Answer | undefined
+): Promise<Answer | NoAnswer> {
   const request = `${JSON.stringify({ command })}\n`;
   const end = Date.now() + limitMs;
   const left = () => Math.max(1, end - Date.now());
@@ -212,7 +256,14 @@ export async function askHub(
     );
     if (attempt.end === 'silent')
       return { outcome: 'silent', reason: attempt.reason };
-    if (attempt.end === 'line') return readAnswer(attempt.line);
+    if (attempt.end === 'line')
+      return (
+        read(parse(attempt.line)) ?? {
+          outcome: 'silent',
+          // Never what it was: it can hold a credential.
+          reason: 'an answer that is none of a hub',
+        }
+      );
     if (
       attempt.end === 'nobody' &&
       !(await isHubLockHeld(stateDir, Math.max(250, left())))
@@ -244,15 +295,35 @@ async function connectToChannel(
   }
 }
 
-function readAnswer(line: string): HubAnswer {
+function parse(line: string): unknown {
   try {
-    const status = JSON.parse(line) as HubStatus | null;
-    if (typeof status?.phase === 'string' && Number.isInteger(status.pid))
-      return { outcome: 'answered', status };
+    return JSON.parse(line);
   } catch {
     // The same as an answer that makes no sense.
+    return undefined;
   }
-  return { outcome: 'silent', reason: 'an answer that is none of a hub' };
+}
+
+function readStatus(answer: unknown): HubAnswer | undefined {
+  const status = answer as HubStatus | null | undefined;
+  return typeof status?.phase === 'string' && Number.isInteger(status.pid)
+    ? { outcome: 'answered', status }
+    : undefined;
+}
+
+function readSecret<What extends 'credential' | 'code'>(
+  answer: unknown,
+  what: What
+): HubSecretAnswer<What> | undefined {
+  const { [what]: secret, port, error } = Object(answer);
+  if (error === 'NOT_RUNNING' || error === 'UNKNOWN_COMMAND')
+    return { outcome: 'refused', reason: error };
+  if (typeof secret !== 'string' || secret === '') return undefined;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return undefined;
+  return {
+    outcome: 'answered',
+    secret: { [what]: secret, port } as HubSecret<What>,
+  };
 }
 
 /** The record in a state folder, or undefined when there is none that can be read. */

@@ -173,6 +173,7 @@ describe('openapi.json', () => {
       post: {
         operationId: 'act',
         description: 'Needs the scope "admin".',
+        security: [{ device: ['admin'] }],
         requestBody: { required: true, content: json('Body') },
         responses: {
           200: { description: 'It worked.', content: json('A') },
@@ -184,11 +185,24 @@ describe('openapi.json', () => {
     expect(paths['/api/health'].get).not.toHaveProperty('requestBody');
   });
 
+  it('says how a credential is sent, and which routes need none', () => {
+    const { paths, components } = made();
+    expect(components.securitySchemes.device).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+    });
+    expect(paths['/api/health'].get.security).toEqual([]);
+    expect(paths['/api/sign-in'].post.security).toEqual([]);
+  });
+
   it('has the shapes that the routes reach, and no others', () => {
     const file = made();
     const { schemas } = file.components;
     expect(Object.keys(schemas).sort()).toEqual(
-      ['A', 'ApiError', 'Body', 'ErrorCode', 'Health', 'Inner'].sort()
+      [
+        ...['A', 'ApiError', 'Body', 'ErrorCode', 'Health', 'Inner'],
+        ...['SignIn', 'SignedIn', 'Device', 'Scope', 'Id'],
+      ].sort()
     );
     const references = JSON.stringify(file).match(/"\$ref":"[^"]+"/g) ?? [];
     expect(references.length).toBeGreaterThan(6);

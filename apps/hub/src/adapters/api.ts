@@ -1,7 +1,16 @@
-import { ERROR_STATUS, ErrorCode, Route } from '@m-control/contracts';
+import {
+  type Device,
+  ERROR_STATUS,
+  ErrorCode,
+  Route,
+  Scope,
+} from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
 import { Hono } from 'hono';
+import { matchedRoutes } from 'hono/route';
 import type { z } from 'zod';
+import { Refused } from '../app/refused';
+import { type Address, decide, factsOf } from '../domain/gate';
 
 /** What does the work of a route. It gets the body after it was checked. */
 type Handler<R extends Route> = (
@@ -12,8 +21,12 @@ export type Handlers<Routes extends Record<string, Route>> = {
   [Name in keyof Routes]: Handler<Routes[Name]>;
 };
 
-/** Called for a fault while a request is answered, with the name of the route. */
-export type OnFault = (route: string, fault: unknown) => void;
+export interface ApiOptions {
+  /** The device that a credential belongs to. */
+  find(credential: string): Device | undefined;
+  /** Called for a fault while a request is answered, with the name of the route. */
+  onFault(route: string, fault: unknown): void;
+}
 
 const MAX_BODY_KB = 64;
 const FAULT = 'The hub has a fault. Its log says where.';
@@ -22,10 +35,10 @@ const MAX_REST_BYTES = 1024 * 1024;
 const REST_MS = 500;
 const JSON_TYPE = /^application\/json[ \t]*(;|$)/i;
 
-const answer = (status: number, content: unknown) =>
+const answer = (status: number, content: unknown, headers = {}) =>
   new Response(JSON.stringify(content), {
     status,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...headers },
   });
 
 /**
@@ -33,7 +46,12 @@ const answer = (status: number, content: unknown) =>
  * name of a field that is not known.
  */
 const refuse = (code: ErrorCode, message: string) =>
-  answer(ERROR_STATUS[code], { code, message });
+  answer(
+    ERROR_STATUS[code],
+    { code, message },
+    // How to sign in. A browser opens no window for this scheme.
+    code === 'NOT_SIGNED_IN' ? { 'www-authenticate': 'Bearer' } : {}
+  );
 
 const invalid = (message: string) => refuse('INVALID_REQUEST', message);
 
@@ -132,45 +150,66 @@ async function readBody(
     : invalid(expectedInstead(checked.error.issues));
 }
 
+/** The compiler does not see a cast, or a table that was put together at run time. */
+function checkScopes(routes: Record<string, Route>): void {
+  for (const [name, { scope }] of Object.entries(routes)) {
+    if (scope === 'public' || Scope.safeParse(scope).success) continue;
+    throw new MControlError(
+      `The route ${name} does not say which scope it needs. Give it one of ${Scope.options.join(', ')}, or "public".`,
+      'ROUTE_WITHOUT_SCOPE'
+    );
+  }
+}
+
 /**
  * The routes of the contract as an app of Hono, which is used in this file and nowhere
  * else (D-06). What every route has in common is here, so that a handler cannot forget it:
  *
+ * - the gate stands before all of them, and before what no route has: see decide();
  * - a body is read only as `application/json`. Hono reads one whatever it says it is, and a
  *   website may send `text/plain` without asking first;
  * - an answer goes through its schema, which drops every field that is not in it.
  *
- * Tests give it routes of their own, for what the routes of today do not use.
+ * Every request comes with the address of the hub: `api.fetch(request, address)`. Without one,
+ * nothing passes. Tests give it routes of their own, for what the routes of today do not use.
  */
 export function createApi<Routes extends Record<string, Route>>(
   routes: Routes,
   handlers: Handlers<Routes>,
-  onFault: OnFault
-): Hono {
-  const api = new Hono();
-  // Also for a wrong method: the contract has no code of its own for that.
-  api.notFound(() =>
-    refuse('NOT_FOUND', 'There is no such route. The list is in openapi.json.')
-  );
+  { find, onFault }: ApiOptions
+): Hono<{ Bindings: Address }> {
+  checkScopes(routes);
+  const api = new Hono<{ Bindings: Address }>();
   // Only what is outside of the routes below, such as a fault of Hono.
   api.onError((err) => {
     onFault('-', err);
     return refuse('INTERNAL', FAULT);
   });
 
+  // First, so that it is there for what the gate refuses too.
   api.use(async (context, next) => {
     await next();
     await letItFinish(context.req.raw);
   });
 
+  const keyOf = ({ method, path }: { method: string; path: string }) =>
+    `${method} ${path}`;
+  const byKey = new Map(
+    Object.values<Route>(routes).map((route) => [keyOf(route), route])
+  );
+  api.use(async (context, next) => {
+    // The route that Hono is about to run, and not one that is looked up again: it decodes a
+    // path, and two answers to "which route" would be a way around the gate.
+    const route = matchedRoutes(context)
+      .map((matched) => byKey.get(keyOf(matched)))
+      .find((found) => found !== undefined);
+    const { headers, url } = context.req.raw;
+    const verdict = decide(context.env, factsOf(headers, url), route, find);
+    if (!verdict.passed) return refuse(verdict.code, verdict.message);
+    await next();
+  });
+
   for (const [name, route] of Object.entries<Route>(routes)) {
-    // B-114 checks the scope of the device here. Until then nobody may serve one.
-    if (route.scope !== 'public') {
-      throw new MControlError(
-        `The route ${name} needs the scope "${route.scope}", and the hub cannot check scopes yet (B-114). Take it out.`,
-        'ROUTE_NOT_PUBLIC'
-      );
-    }
     const handler = handlers[name] as (body: unknown) => unknown;
     api.on(route.method, route.path, async (context) => {
       try {
@@ -178,6 +217,7 @@ export function createApi<Routes extends Record<string, Route>>(
         if (read instanceof Response) return read;
         return answer(200, route.response.parse(await handler(read.body)));
       } catch (err) {
+        if (err instanceof Refused) return refuse(err.code, err.message);
         onFault(name, err);
         return refuse('INTERNAL', FAULT);
       }

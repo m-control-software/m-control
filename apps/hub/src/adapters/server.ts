@@ -2,6 +2,7 @@ import { createAdaptorServer } from '@hono/node-server';
 import { MControlError } from '@m-control/core';
 import type { Server } from 'http';
 import type { AddressInfo, Socket } from 'net';
+import { type Address, addressOf } from '../domain/gate';
 
 /**
  * This machine only. Not `localhost`, which can also be `::1`: another program could listen
@@ -32,16 +33,29 @@ function cannotListen(port: number, err: NodeJS.ErrnoException): MControlError {
   );
 }
 
+/** What answers. It gets the address of the hub with every request, to compare with. */
+export interface Api {
+  fetch(request: Request, address: Address): Response | Promise<Response>;
+}
+
 export async function startServer(
-  api: { fetch(request: Request): Response | Promise<Response> },
+  api: Api,
   port: number
 ): Promise<RunningServer> {
+  /** Known only now when the system chooses the port, and before the first connection. */
+  let address: Address | undefined;
   const server = createAdaptorServer({
-    fetch: (request) => api.fetch(request),
+    fetch: (request) =>
+      address === undefined
+        ? new Response(null, { status: 503 })
+        : api.fetch(request, address),
   }) as Server;
   await new Promise<void>((resolve, reject) => {
     server.once('error', (err) => reject(cannotListen(port, err)));
-    server.listen(port, HOST, () => resolve());
+    server.listen(port, HOST, () => {
+      address = addressOf((server.address() as AddressInfo).port);
+      resolve();
+    });
   });
 
   // Node closes a connection that is idle after an answer, but not one that never had a

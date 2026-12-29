@@ -121,7 +121,11 @@ describe('the declared scopes', () => {
     const list = Object.values(ROUTES).map(
       (r) => `${r.method} ${r.path}: ${r.scope}`
     );
-    expect(list).toEqual(['GET /api/health: public']);
+    // A third public route is a decision of its own: everybody on this machine gets it.
+    expect(list).toEqual([
+      'GET /api/health: public',
+      'POST /api/sign-in: public',
+    ]);
   });
 
   it('of the topics', () => {

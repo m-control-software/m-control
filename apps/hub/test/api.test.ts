@@ -1,8 +1,16 @@
-import { ApiError, ROUTES, type Route } from '@m-control/contracts';
+import {
+  ApiError,
+  type Device,
+  ROUTES,
+  type Route,
+  Scope,
+} from '@m-control/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createApi } from '../src/adapters/api';
 import { health } from '../src/app/health';
+import { Refused } from '../src/app/refused';
+import { addressOf } from '../src/domain/gate';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
 /** What every route has in common, with routes that only the tests have. */
@@ -11,21 +19,49 @@ const ID = '3f0c1c52-7a5e-4a50-9d3a-5b1f0a7c9e11';
 const MARK = 'MARKER';
 const JSON_TYPE = { 'content-type': 'application/json' };
 
+const ADDRESS = addressOf(29641);
+const CREDENTIAL = 'mctl_of-the-tests';
+const BEARER = `Bearer ${CREDENTIAL}`;
+/** The scopes of the one device that there is. */
+let scopes: Scope[];
+
 let faults: { route: string; name: string }[];
 let api: ReturnType<typeof createApi>;
 
+const onFault = (route: string, fault: unknown) =>
+  void faults.push({ route, name: (fault as Error).name });
+const find = (credential: string): Device | undefined =>
+  credential === CREDENTIAL
+    ? { hubId: ID, id: ID, place: 'this-machine', scopes }
+    : undefined;
+
 beforeEach(() => {
   faults = [];
-  api = createApi(TEST_ROUTES, TEST_HANDLERS, (route, fault) =>
-    faults.push({ route, name: (fault as Error).name })
-  );
+  scopes = [...Scope.options];
+  api = createApi(TEST_ROUTES, TEST_HANDLERS, { find, onFault });
 });
 
+interface Asked {
+  method?: string;
+  body?: string | Uint8Array<ArrayBuffer>;
+  /** On top of the right address and a credential. '' takes one away. */
+  headers?: Record<string, string>;
+}
+/** Asks as a signed-in client does. */
+const ask = (path: string, { headers, ...init }: Asked = {}, to = api) => {
+  const all = new Headers({ host: ADDRESS.host, authorization: BEARER });
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (value === '') all.delete(name);
+    else all.set(name, value);
+  }
+  const request = new Request(ADDRESS.origin + path, { ...init, headers: all });
+  return Promise.resolve(to.fetch(request, ADDRESS));
+};
 const post = (
   body: string | Uint8Array<ArrayBuffer> | undefined,
   headers: Record<string, string> = JSON_TYPE,
   path = '/api/test/echo'
-) => api.request(path, { method: 'POST', body, headers });
+) => ask(path, { method: 'POST', body, headers });
 const good = JSON.stringify({ idempotencyKey: ID, text: 'x' });
 
 /** The error of an answer. It has the form of the contract and none of what was sent. */
@@ -45,8 +81,10 @@ const INVALID = { status: 400, code: 'INVALID_REQUEST' };
 
 describe('health', () => {
   it('is served, and has two fields', async () => {
-    const real = createApi(ROUTES, { health }, () => undefined);
-    const answer = await real.request('/api/health');
+    const { health: route } = ROUTES;
+    const real = createApi({ health: route }, { health }, { find, onFault });
+    const none = { authorization: '' };
+    const answer = await ask('/api/health', { headers: none }, real);
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual({
       status: 'ok',
@@ -63,7 +101,7 @@ describe('an answer', () => {
   });
 
   it('that does not fit its shape is a fault, without details', async () => {
-    const error = await errorOf(api.request('/api/test/wrong'));
+    const error = await errorOf(ask('/api/test/wrong'));
     expect(error).toMatchObject({ status: 500, code: 'INTERNAL' });
     expect(faults).toEqual([{ route: 'wrong', name: 'ZodError' }]);
   });
@@ -100,7 +138,6 @@ describe('the content type', () => {
     'text/json',
     'application/problem+json',
     `${MARK}/x`,
-    '',
   ])('%j is refused', async (type) => {
     const error = await errorOf(post(good, { 'content-type': type }));
     expect(error).toMatchObject(INVALID);
@@ -187,18 +224,149 @@ describe('what no route has', () => {
     ['the root', 'GET', '/'],
     ['a path that cannot be decoded', 'GET', `/api/%zz${MARK}`],
   ])('is not found: %s', async (_what, method, path) => {
-    const headers = { [`x-${MARK}`]: MARK, origin: `https://${MARK}.test` };
-    const error = await errorOf(api.request(path, { method, headers }));
+    const headers = { [`x-${MARK}`]: MARK };
+    const error = await errorOf(ask(path, { method, headers }));
     expect(error).toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    // Who is not signed in does not learn that it is not there.
+    const nobody = { ...headers, authorization: '' };
+    const { status } = await errorOf(ask(path, { method, headers: nobody }));
+    expect(status).toBe(401);
     expect(faults).toEqual([]);
   });
 });
 
-describe('a route that is not public', () => {
-  it('keeps the hub from starting', () => {
-    const secret: Route = { ...TEST_ROUTES.slow, scope: 'status' };
-    expect(() =>
-      createApi({ secret }, { secret: () => ({}) }, () => undefined)
-    ).toThrow(/route secret needs the scope "status".*B-114/);
+describe('a route with a scope', () => {
+  const ROUTES_WITH_ONE = Object.values<Route>(TEST_ROUTES).filter(
+    (route) => route.scope !== 'public'
+  );
+  const send = ({ method, path }: Route, headers = {}) =>
+    ask(path, {
+      method,
+      headers: { ...JSON_TYPE, ...headers },
+      ...(method === 'POST' && { body: good }),
+    });
+
+  it.each(ROUTES_WITH_ONE.map((route) => [route.path, route] as const))(
+    '%s is only for a device that has it',
+    async (_path, route) => {
+      const nobody = await send(route, { authorization: '' });
+      expect(nobody.headers.get('www-authenticate')).toBe('Bearer');
+      expect(await errorOf(nobody)).toMatchObject({
+        status: 401,
+        code: 'NOT_SIGNED_IN',
+      });
+      scopes = Scope.options.filter((scope) => scope !== route.scope);
+      expect(await errorOf(send(route))).toMatchObject({
+        status: 403,
+        code: 'NOT_ALLOWED',
+      });
+      expect(faults).toEqual([]);
+      scopes = [route.scope as Scope];
+      expect([200, 400, 500]).toContain((await send(route)).status);
+    }
+  );
+
+  it('is found under every spelling of its path that the hub takes', async () => {
+    // Hono decodes a path. The gate has to look at the same route as it does.
+    const path = '/api/test/%61pprove';
+    const body = JSON.stringify({ idempotencyKey: ID });
+    const headers = JSON_TYPE;
+    scopes = ['status'];
+    const without = ask(path, { method: 'POST', body, headers });
+    expect((await errorOf(without)).status).toBe(403);
+    scopes = ['approve'];
+    const allowed = await ask(path, { method: 'POST', body, headers });
+    expect(allowed.status).toBe(200);
   });
+
+  it('is refused for HEAD as for GET', async () => {
+    scopes = [];
+    const { path } = TEST_ROUTES.wrong;
+    const answer = await ask(path, { method: 'HEAD' });
+    expect(answer.status).toBe(403);
+    expect(await answer.text()).toBe('');
+  });
+});
+
+describe('what the gate refuses', () => {
+  const WRONG = [
+    { host: 'evil.test' },
+    { origin: 'https://evil.test' },
+    { 'sec-fetch-site': 'cross-site' },
+  ];
+
+  it.each(WRONG)('%j is refused on every route', async (headers) => {
+    for (const path of ['/api/test/slow', '/api/test/wrong', '/api/none']) {
+      const error = await errorOf(ask(path, { headers }));
+      expect(error).toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
+    }
+  });
+
+  it('is what a page of another origin asks first, too', async () => {
+    const answer = await ask('/api/test/echo', {
+      method: 'OPTIONS',
+      headers: {
+        authorization: '',
+        origin: 'https://evil.test',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization',
+      },
+    });
+    expect(answer.status).toBe(403);
+  });
+
+  it('never gets a header that lets another origin in', async () => {
+    const answers = [
+      await post(good),
+      await ask('/api/none'),
+      await ask('/api/test/wrong', { headers: { authorization: '' } }),
+      ...(await Promise.all(WRONG.map((headers) => ask('/', { headers })))),
+    ];
+    for (const { headers } of answers) {
+      const names = [...headers.keys()];
+      expect(names.filter((n) => n.startsWith('access-control'))).toEqual([]);
+      expect(names).not.toContain('set-cookie');
+    }
+  });
+
+  it('is everything while nobody knows the address of the hub', async () => {
+    const request = new Request(`${ADDRESS.origin}/api/test/slow`, {
+      headers: { host: ADDRESS.host },
+    });
+    const error = await errorOf(api.fetch(request, {} as typeof ADDRESS));
+    expect(error).toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
+  });
+});
+
+describe('a use case that says no', () => {
+  it('gives its code and its message, and is no fault', async () => {
+    const no = () => {
+      throw new Refused('NOT_SIGNED_IN', 'Get a new code.');
+    };
+    const strict = createApi(
+      { wrong: TEST_ROUTES.wrong },
+      { wrong: no },
+      { find, onFault }
+    );
+    const answer = await ask('/api/test/wrong', {}, strict);
+    expect(answer.headers.get('www-authenticate')).toBe('Bearer');
+    expect(await errorOf(answer)).toEqual({
+      status: 401,
+      code: 'NOT_SIGNED_IN',
+      message: 'Get a new code.',
+    });
+    expect(faults).toEqual([]);
+  });
+});
+
+describe('a route without a scope of the contract', () => {
+  it.each([undefined, null, '', 'everybody', 'PUBLIC', ['status']])(
+    'keeps the hub from starting: %j',
+    (scope) => {
+      const secret = { ...TEST_ROUTES.slow, scope } as unknown as Route;
+      const start = () =>
+        createApi({ secret }, { secret: () => ({}) }, { find, onFault });
+      expect(start).toThrow(/route secret/);
+    }
+  );
 });

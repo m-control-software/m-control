@@ -3,8 +3,11 @@ import { HubStatus, Installation } from '@m-control/core';
 import * as fs from 'fs';
 import { Handlers, createApi } from './adapters/api';
 import { Channel, becomeTheHub } from './adapters/channel';
+import { openDevicesFile } from './adapters/devices-file';
 import { describeFault, openLog } from './adapters/log';
+import { secrets } from './adapters/secrets';
 import { RunningServer, startServer } from './adapters/server';
+import { Devices } from './app/devices';
 
 /** How long a stop lets requests run, and how long it may take in all. */
 const REQUESTS_MS = 3000;
@@ -18,7 +21,7 @@ export interface HubOptions<Routes extends Record<string, Route>> {
   stateDir: string;
   port: number;
   routes: Routes;
-  handlers: Handlers<Routes>;
+  handlersOf(devices: Devices): Handlers<Routes>;
 }
 
 /**
@@ -30,7 +33,7 @@ export async function runHub<Routes extends Record<string, Route>>({
   stateDir,
   port,
   routes,
-  handlers,
+  handlersOf,
 }: HubOptions<Routes>): Promise<void> {
   const since = new Date().toISOString();
   const { root, version, kind } = copy;
@@ -38,6 +41,9 @@ export async function runHub<Routes extends Record<string, Route>>({
   let phase: HubStatus['phase'] = 'starting';
   let server: RunningServer | undefined;
   let channel: Channel | null = null;
+  let devices: Devices | undefined;
+  /** Where the file of the devices is that could not be read. */
+  let lostDevices: string | null = null;
 
   const status = (): HubStatus => ({
     phase,
@@ -48,7 +54,31 @@ export async function runHub<Routes extends Record<string, Route>>({
     port: server?.port ?? null,
     since,
     logFault: log.fault(),
+    lostDevices,
   });
+
+  /** Only while it runs: nobody can use one before, and it is of no use after. */
+  const whileRunning = <T extends object>(give: (from: Devices) => T) =>
+    phase === 'running' && devices && server
+      ? { ...give(devices), port: server.port }
+      : undefined;
+
+  /** Only the hub that has the lock may read and write the file. */
+  async function openDevices(): Promise<Devices> {
+    const { list, lost, save } = await openDevicesFile(stateDir);
+    lostDevices = lost;
+    // Not where: the path is in the answer to `mctl hub status`, which asks for it.
+    if (lost !== null) log.write('error', 'devices-lost');
+    return Devices.open({
+      list,
+      save,
+      secrets,
+      now: Date.now,
+      onSignIn: ({ id }) => log.write('info', 'signed-in', { device: id }),
+      onNotSaved: (err) =>
+        log.write('error', 'devices-not-saved', describeFault(err)),
+    });
+  }
 
   async function stop(reason: string): Promise<void> {
     if (phase === 'stopping') return;
@@ -73,19 +103,31 @@ export async function runHub<Routes extends Record<string, Route>>({
   };
 
   fs.mkdirSync(stateDir, { recursive: true });
-  const api = createApi(routes, handlers, (route, fault) =>
-    log.write('error', 'request-failed', { route, ...describeFault(fault) })
-  );
   channel = await becomeTheHub(
     stateDir,
     { pid: process.pid, version, root, since },
-    { status, stop: () => void stop('command').catch(crash) }
+    {
+      status,
+      stop: () => void stop('command').catch(crash),
+      credential: () =>
+        whileRunning(({ cliCredential }) => ({ credential: cliCredential })),
+      code: () => whileRunning((from) => ({ code: from.newCode() })),
+    }
   );
   if (channel === null) {
     process.stderr.write('Another hub has this state folder.\n');
     process.exit(EXIT.otherHub);
   }
   try {
+    const known = (devices = await openDevices());
+    const api = createApi(routes, handlersOf(known), {
+      find: (credential) => known.find(credential),
+      onFault: (route, fault) =>
+        log.write('error', 'request-failed', {
+          route,
+          ...describeFault(fault),
+        }),
+    });
     server = await startServer(api, port);
   } catch (err) {
     // It did not run, so the next `status` must not call this a crash.
