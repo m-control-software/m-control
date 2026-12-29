@@ -132,7 +132,7 @@ async function start(copy: Copy): Promise<number> {
   if (!fs.existsSync(copy.hubFile)) {
     return fail(
       copy.kind === 'installed'
-        ? `This version (${copy.version}) has no hub. Nothing was started.`
+        ? `This version (${copy.version}) is damaged: ${copy.hubFile} is missing. Nothing was started. Run the installer again.`
         : `The hub was not built yet: ${copy.hubFile} does not exist. Run 'pnpm build' in ${copy.root}.`
     );
   }

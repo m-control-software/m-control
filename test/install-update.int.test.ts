@@ -17,6 +17,7 @@ import {
   running,
   sandbox,
   SCRIPTS,
+  shortenTrial,
   snapshot,
   useSandbox,
   versions,
@@ -91,6 +92,44 @@ describe('an update', { timeout: 60_000 }, () => {
     const r = install();
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('does not start');
+    expect(pointer().current).toBe(one);
+    expect(running()).toBe('one');
+  });
+
+  it('is not switched to when its hub fails, lies or never answers', () => {
+    const one = commit('one');
+    installOk();
+    const before = pointer();
+    for (const [what, hub, message] of [
+      ['fails', `throw new Error('it has no legs');`, 'it has no legs'],
+      ['says nothing', '', 'said nothing'],
+      ['is another one', `console.log('hub 0.0.1-abc');`, 'hub 0.0.1-abc'],
+      ['never ends', 'setInterval(() => {}, 1000);', 'gave no answer within'],
+    ]) {
+      write('apps/hub/src/index.js', hub);
+      const two = commit(what);
+      if (what === 'never ends') shortenTrial('--check');
+      const r = install();
+      expect(r.status, what).toBe(1);
+      expect(r.stderr, what).toContain(`The hub of version ${two}`);
+      expect(r.stderr, what).toContain(message);
+      expect(r.stderr, what).toContain('stays as it was');
+      expect(pointer(), what).toEqual(before);
+    }
+    expect(running()).toBe('one');
+    expect(pointer().current).toBe(one);
+  });
+
+  it('is not switched to when its mctl never answers', () => {
+    const one = commit('one');
+    installOk();
+    write('apps/mctl/src/index.js', 'setInterval(() => {}, 1000);');
+    const two = commit('two');
+    shortenTrial('--version');
+    const r = install();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`mctl of version ${two} gave no answer within`);
+    expect(r.stderr).toContain('Run the installer again');
     expect(pointer().current).toBe(one);
     expect(running()).toBe('one');
   });

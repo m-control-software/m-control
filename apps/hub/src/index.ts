@@ -1,6 +1,7 @@
 /**
  * @m-control/hub - entry point. `mctl hub start` runs it as a process of its own; run it
- * yourself to have it in the foreground, where Ctrl+C stops it.
+ * yourself to have it in the foreground, where Ctrl+C stops it. With `--check` it only says
+ * whether it could run, see check.ts.
  */
 
 import { ROUTES } from '@m-control/contracts';
@@ -12,7 +13,11 @@ import {
   hubStateDir,
 } from '@m-control/core';
 import { health } from './app/health';
+import { checkHub } from './check';
 import { EXIT, runHub } from './hub';
+
+/** What the hub serves. Also what the installer tries, see checkHub(). */
+const PARTS = [ROUTES, { health }] as const;
 
 async function main(): Promise<void> {
   const root = findRoot('hub', __dirname);
@@ -22,12 +27,18 @@ async function main(): Promise<void> {
     );
   }
   const copy = describeInstallation(root);
+  if (process.argv[2] === '--check') {
+    await checkHub(...PARTS);
+    process.stdout.write(`hub ${copy.version}\n`);
+    return;
+  }
+  const [routes, handlers] = PARTS;
   await runHub({
     copy,
     stateDir: hubStateDir(copy.kind),
     port: hubPort(copy.kind),
-    routes: ROUTES,
-    handlers: { health },
+    routes,
+    handlers,
   });
 }
 

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect } from 'vitest';
  * What the install*.int.test.ts files share. They run scripts/install.mjs and the
  * launchers it installs (ADR-0016) for real: from a small git repo with a stand-in for
  * the mctl bundle, into a HOME of its own. pnpm is a stand-in too: its build copies
- * apps/mctl/src to the bundle folder. Nothing here touches the PATH;
+ * apps/mctl/src and apps/hub/src to the bundle folders. Nothing here touches the PATH;
  * scripts/smoke-install.mjs does the same with the real bundle and the real tools,
  * after the build.
  *
@@ -34,6 +34,14 @@ if (command === 'run' && args[0] === 'chrome-bridge') {
   fs.appendFileSync(path.join(home, 'refreshed'), path.basename(root) + '\\n');
   console.log(JSON.stringify({ type: 'result', payload: { extensionChanged: true } }));
 } else if (command === 'run') require(path.join(root, 'tools/misc/demo/index.js'));
+`;
+
+/** Knows `--check`, like the hub. A switch asks mctl about the hub, and FAKE_MCTL has none. */
+export const FAKE_HUB = `
+const fs = require('fs'), path = require('path');
+const root = path.resolve(__dirname, '../../../..');
+if (process.argv[2] !== '--check') process.exit(9);
+console.log('hub ' + JSON.parse(fs.readFileSync(path.join(root, 'install.json'))).version);
 `;
 
 /** Loads a file only when it is about to end, as a tool that runs for long can. */
@@ -107,6 +115,7 @@ function standInForPnpm(): string {
       `@echo off\r\n>>"${dir}\\calls" echo %*\r\n` +
         `if not "%~1"=="build" exit /b 0\r\n` +
         `xcopy /e /i /y /q apps\\mctl\\src apps\\mctl\\dist\\bundle >nul\r\n` +
+        `xcopy /e /i /y /q apps\\hub\\src apps\\hub\\dist\\bundle >nul\r\n` +
         `if exist "${during}" "${process.execPath}" "${during}"\r\n`
     );
   } else {
@@ -115,7 +124,9 @@ function standInForPnpm(): string {
       `#!/bin/sh
 echo "$*" >> '${dir}/calls'
 [ "$1" = build ] || exit 0
-mkdir -p apps/mctl/dist/bundle && cp -R apps/mctl/src/. apps/mctl/dist/bundle
+for app in mctl hub; do
+  mkdir -p apps/$app/dist/bundle && cp -R apps/$app/src/. apps/$app/dist/bundle
+done
 [ ! -f '${during}' ] || exec '${process.execPath}' '${during}'
 `,
       { mode: 0o755 }
@@ -151,6 +162,27 @@ export function node(script: string, args: string[] = [], input = '') {
 export const install = (...args: string[]) =>
   node(path.join(repo, 'scripts', 'install.mjs'), args);
 export const mctl = (...args: string[]) => node(inHome('mctl.js'), args, 'in');
+
+/**
+ * Gives a script of the version that is tried `ms` instead of its real limit. The process that
+ * it runs in has to be one that never answers, so that no slow machine can fail for it.
+ */
+export function shortenTrial(argument: '--check' | '--version', ms = 1000) {
+  const file = path.join(sandbox, 'short-trial.js').replaceAll('\\', '/');
+  fs.writeFileSync(
+    file,
+    `const child = require('child_process'), real = child.spawnSync;
+     if ((process.argv[1] ?? '').endsWith('install.mjs')) {
+       child.spawnSync = (command, args, options) => {
+         const isTrial = Array.isArray(args) && args.at(-1) === '${argument}';
+         if (isTrial && !options.timeout) throw new Error('a trial without a limit');
+         return real(command, args, isTrial ? { ...options, timeout: ${ms} } : options);
+       };
+       require('module').syncBuiltinESMExports();
+     }`
+  );
+  env.NODE_OPTIONS = `--require "${file}"`;
+}
 
 export function installOk(): string {
   const r = install();
@@ -203,6 +235,7 @@ export function useSandbox(): void {
     write('package.json', '{ "name": "m-control", "version": "1.2.3" }');
     write('apps/mctl/src/index.js', FAKE_MCTL);
     write('apps/mctl/src/37.index.js', '// a second chunk');
+    write('apps/hub/src/index.js', FAKE_HUB);
     write('tools/misc/demo/late.js', `module.exports = 'late';`);
     write('tools/misc/demo/test/demo.test.ts', '// not installed');
     // Without the sample hooks, which would be copied for every test.

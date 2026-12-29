@@ -4,11 +4,11 @@ A test comes first in each group, and is seen failing.
 
 ## 1. The hub in the version
 
-- [ ] 1.1 `--check` in `apps/hub`: it prints its version after one health request in memory, opens no port and writes
+- [x] 1.1 `--check` in `apps/hub`: it prints its version after one health request in memory, opens no port and writes
   nothing. A test runs it while a hub runs
-- [ ] 1.2 The installer copies the bundle of the hub and tries it after `mctl`, both with a limit. `install.int.test.ts`:
+- [x] 1.2 The installer copies the bundle of the hub and tries it after `mctl`, both with a limit. `install.int.test.ts`:
   a hub that fails, one that hangs, one of another version; nothing is changed then
-- [ ] 1.3 `mctl hub start` of an installed version whose hub is missing points to the installer
+- [x] 1.3 `mctl hub start` of an installed version whose hub is missing points to the installer
 
 ## 2. A hub follows the version
 

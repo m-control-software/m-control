@@ -77,7 +77,7 @@ earlier time.
 
 ### Requirement: A switch ends only the hub it is about
 An install and a rollback SHALL NOT end a hub of a checkout that answers, and SHALL NOT end a process that is not
-certain to be the hub. In the second case the user SHALL be told, no second hub is started, and the switch stays.
+certain to be the hub. In the second case the user SHALL be told, and no second hub is started.
 
 #### Scenario: A development hub next to it
 - **WHEN** an installed hub and the hub of a checkout run, and the user installs an update
@@ -89,7 +89,7 @@ certain to be the hub. In the second case the user SHALL be told, no second hub 
 
 ### Requirement: A hub that does not start after a switch is reported
 When the hub of the new current version does not start in the place of the one that ran, the installer or `mctl rollback`
-SHALL say so and why, and how to try again and how to go back. The switch SHALL stay.
+SHALL say so and why, how to try again and how to go back.
 
 #### Scenario: The new hub fails only when it runs
 - **WHEN** a hub ran, the new one passed the trial of the installer, and it fails when it is started after the switch

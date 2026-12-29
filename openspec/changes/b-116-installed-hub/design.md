@@ -46,7 +46,7 @@ was running. That is against the decision of 2026-12-28. Autostart (B-108) cover
 **The clearly simpler way: part 1 alone, and `launch.js` stays as it is.** It gives up exactly one thing: after a
 rollback to v0.4.0, the hub of the newer version goes on, and v0.4.0 has no command to end it. It serves its health (later
 its page) until the next switch or a restart of the computer. After going forward again it even is the right hub. That
-costs little, but it is against "none of another version runs, also when one of the two has no hub". This is question 2.
+costs little, but it is against "none of another version runs, also when one of the two has no hub". The owner decided against it (2a).
 
 *Other ways, rejected:*
 
@@ -74,10 +74,10 @@ costs little, but it is against "none of another version runs, also when one of 
 | … hub is just stopping, because the user said so | Waited for. None is started: 25 of 25 | yes |
 | The same version again | The hub goes on as the same process. One that hangs is replaced | yes / no |
 | Rollback to v0.4.0, hub runs or hangs | `launch.js` stops it | yes |
-| Forward again | No hub. `mctl hub start` (question 1) | yes |
+| Forward again | No hub. `mctl hub start` (1a) | yes |
 | The installer of an older commit without a hub | **The hub goes on.** The next update replaces it. Before such an install: `mctl hub stop` | yes |
 | The new hub does not load | The installer ends with 1 before the switch. Version and hub as before | yes |
-| The new hub loads, but does not start after the switch | The switch stays. The message has the reason and the two ways on (question 3) | yes |
+| The new hub loads, but does not start after the switch | The switch stays. The message has the reason and the two ways on (decided for now, 3a) | yes |
 | The switch fails and is undone | The hub was not touched: it comes after the switch | by its order |
 | Killed before the switch | As before | yes |
 | Killed after the switch, before the hub | The hub of A runs. The installer again replaces it | yes |
@@ -207,7 +207,11 @@ ADR-0016 gets this note: *"2026-12-29 (B-116): a version has a hub. The installe
 without a hub is the one case that `launch.js` handles. Nothing watches `current.json`, and nothing remembers that a hub
 ran."* The others are in `tasks.md`, group 5.
 
-## Questions for the owner
+## Decided by the owner
+
+On 2026-12-29, all three as advised: **1a, 2a and 3a.** 3a is for now only. It may be wiser later that the installer
+undoes the switch and starts the old hub (3b), and B-115 looks at it again, because then a migration can fail. Nothing
+here stands in its way: `after-switch.js` ends with 1 when the hub does not run, so the installer can already tell.
 
 **1. After a rollback to v0.4.0 and forward again, does the hub run again by itself?**
 
@@ -237,7 +241,7 @@ start keeps the version in use.
 | b. The installer undoes the switch and starts the old hub | "Nothing was changed", and the old hub runs | About 40 lines in the part of the installer that must not fail, and tests for each step |
 
 What is left for this case today is a port that somebody took in that second, or a machine that needs over 15 seconds.
-Another version does not help with either. B-115 can look at it again, because a migration can fail.
+Another version does not help with either.
 
 ## What was tried
 
@@ -258,8 +262,8 @@ stand-in. A hub that hangs was one that is stopped with `SIGSTOP`.
 ## Risks / Trade-offs
 
 - **`launch.js` is touched for a case that may never come.** → Ten lines with one condition, a test with a real hub, and
-  question 2 has the other choice.
-- **`--check` does not see what the real state does to a new hub.** → Question 3, and the note for B-115.
+  2b was the other choice.
+- **`--check` does not see what the real state does to a new hub.** → 3a is for now only, and B-115 has the note.
 - **A rollback after a change of the store.** The older hub then finds a store of a newer one. → B-115 decides. This
   change only makes sure that the older hub is started.
 - **Somebody cancels while a hung hub is waited for.** → The text says how long it takes. `mctl hub status` and
