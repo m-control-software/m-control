@@ -185,7 +185,8 @@ describe.concurrent('an action of a hub that ends', { timeout: LIMIT }, () => {
   }) => {
     const box = newBox(onTestFinished);
     const TEXT = 'a text that is in no file';
-    let { port, pid } = await box.started();
+    const { pid, ...first } = await box.started();
+    let { port } = first;
     const credential = await signIn(box.state, port);
     const newAction = (ends: boolean) => ({
       idempotencyKey: randomUUID(),
@@ -193,8 +194,8 @@ describe.concurrent('an action of a hub that ends', { timeout: LIMIT }, () => {
       ends,
     });
     const act = async (body: object) => {
-      const answer = await get(port, '/api/test/act', { credential, body });
-      return { status: answer.status, body: JSON.parse(answer.body) };
+      const got = await get(port, '/api/test/act', { credential, body });
+      return { status: got.status, body: JSON.parse(got.body) };
     };
     const runs = () => fs.readFileSync(box.inState('runs'), 'utf-8').length;
     const done = newAction(true);
@@ -202,15 +203,15 @@ describe.concurrent('an action of a hub that ends', { timeout: LIMIT }, () => {
     const stopped = newAction(false);
     const UNKNOWN = { status: 409, body: { code: 'OUTCOME_UNKNOWN' } };
 
-    const first = await act(done);
-    expect(first).toEqual({ status: 200, body: { runs: 1 } });
+    const answer = await act(done);
+    expect(answer).toEqual({ status: 200, body: { runs: 1 } });
     const lost = act(killed).catch(() => 'no answer');
     await until('it runs', () => runs() === 2);
     await end(box.state, pid);
     expect(await lost).toBe('no answer');
 
-    ({ port, pid } = await box.started());
-    expect(await act(done)).toEqual(first);
+    ({ port } = await box.started());
+    expect(await act(done)).toEqual(answer);
     expect(await act(killed)).toMatchObject(UNKNOWN);
     const cut = act(stopped).catch(() => 'no answer');
     await until('it runs', () => runs() === 3);
@@ -218,8 +219,8 @@ describe.concurrent('an action of a hub that ends', { timeout: LIMIT }, () => {
     expect(await cut).toBe('no answer');
     expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
 
-    ({ port, pid } = await box.started());
-    expect(await act(done)).toEqual(first);
+    ({ port } = await box.started());
+    expect(await act(done)).toEqual(answer);
     for (const action of [killed, stopped, killed])
       expect(await act(action)).toMatchObject(UNKNOWN);
     expect(runs()).toBe(3);
