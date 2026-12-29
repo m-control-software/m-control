@@ -4,7 +4,7 @@
  * apps/hub/src/index.ts, and never outlives its tests for long, whatever goes wrong.
  */
 
-import { ROUTES } from '@m-control/contracts';
+import { AgentSession, ROUTES } from '@m-control/contracts';
 import { describeInstallation, findRoot } from '@m-control/core';
 import { hubPort, hubStateDir } from '@m-control/core';
 import fs from 'fs';
@@ -42,6 +42,14 @@ const routes = {
     method: 'GET',
     path: '/api/test/forever',
     scope: 'public',
+    response: z.object({}),
+  },
+  /** Puts a session on the board. Nothing that is shipped does that before B-109. */
+  session: {
+    method: 'POST',
+    path: '/api/test/session',
+    scope: 'public',
+    body: AgentSession,
     response: z.object({}),
   },
 } as const;
@@ -102,7 +110,7 @@ async function main(): Promise<void> {
             forgotten: { ...routes.slow, scope: undefined as never },
           }
         : routes,
-    handlersOf: (devices) => ({
+    handlersOf: (devices, board) => ({
       health,
       signIn: ({ code }) => devices.signIn(code),
       ...TEST_HANDLERS,
@@ -118,6 +126,10 @@ async function main(): Promise<void> {
         return {};
       },
       forever: () => new Promise(() => undefined),
+      session: (session) => {
+        board.putSession(session);
+        return {};
+      },
     }),
   });
 }

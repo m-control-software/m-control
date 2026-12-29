@@ -57,6 +57,7 @@ it('the tables in the file are the ones that a client depends on', () => {
     'ERROR_STATUS',
     'ROUTES',
     'SESSION_CONTENT',
+    'STREAM',
     'TOPICS',
   ]);
 });
