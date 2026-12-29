@@ -1005,17 +1005,18 @@ Cut from B-104 on 2026-12-28 and built right after it, before B-114. The hub is 
 the installer copies it and tries it before the switch. No version is released before B-114.
 Decided by the owner on 2026-12-28: **a switch of the version starts a hub only when one was running,** and leaves none
 of another version running.
-Start from the proposal of B-104 (#47, commit `102ee66`): decision 7 of its `design.md`, the delta of `installation` and
-the task groups 8 and 9. It tried every kind of switch on Linux. `mctl rollback` runs the `after-switch.js` of the older
-version, and the one of v0.4.0 does not know the hub, so the proposal lets the hub also watch `current.json` itself.
-Open for the owner, with its proposal:
-- After a rollback to v0.4.0 and forward again, does a hub that ran before run again by itself? The owner first agreed to
-  start it by hand; the proposal of B-104 advises that it runs again, unless the user stopped it.
-- A hub that hangs and a switch to v0.4.0 together: accept that it stays until the next switch or a restart of the
-  computer, or add about ten lines to `launch.js`?
+The owner approved the proposal (#48) on 2026-12-29. It is simpler than the one of B-104: nothing watches, and no file
+remembers that a hub ran. The `after-switch.js` of the new version replaces a hub of another version. Also decided:
+- After a rollback to v0.4.0 and forward again, the user starts the hub by hand.
+- On a rollback to a version without a hub, `launch.js` stops the one that runs, also when it hangs. These lines can go
+  when v0.4.0 is on no disk any more, two installs later.
+- A new hub that passes the trial of the installer and still does not start after the switch: the new version stays, and
+  the message says how to try again and how to go back. **For now only:** the owner expects that it may be better later
+  that the installer undoes the switch and starts the old hub. B-115 looks at it again.
 Done when: the hub runs from an installed version without the checkout, and next to a development hub; after an update
 and a rollback it runs again if it ran before, and none of another version runs, also when it hung and when one of the
-two versions has no hub; a new hub that does not start keeps the version in use (all on Windows and Linux).
+two versions has no hub; a new hub that fails the trial of the installer keeps the version in use (all on Windows and
+Linux).
 
 ### B-114 · Hub: who may do what, and where settings live
 `todo` · M · deps: B-104
@@ -1051,6 +1052,9 @@ normal for a client.
 - `title` and `branch` go only to a device with the scope `content`, and only if it is on this machine or the session is
   `full`. Anyone else who may see the session gets `null` there. `project` goes with the status.
 - The topic `sessions` needs the scope `status`.
+- **An update can now fail because of the data** (a migration), after the switch. Then decide again what B-116 decided
+  only for now: does the installer undo the switch and start the old hub? Also what a rollback does with a store that a
+  newer version has changed, and what the trial of the installer (`--check`) has to try of the store.
 - An action that is sent again, also while the first one runs, gets the first answer. The same key with another body is
   refused. After a stop in the middle the answer is `OUTCOME_UNKNOWN`, and it never runs again by itself. A key belongs
   to one device, is kept for at least 24 hours, and is not used up by a request that was refused before it ran.
