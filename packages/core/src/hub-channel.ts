@@ -15,6 +15,12 @@ import * as path from 'path';
  *   on it then;
  * - its process: it proves that a process id from a file is still that hub.
  *
+ * Anybody can take these names while no hub runs, also another user of the computer. So a hub
+ * proves itself: it makes a new random text at each start, keeps it in its record, which only
+ * the user can read, and sends it with every answer. An answer without it is not believed. The
+ * proof is never sent to the hub, handed on, printed or logged: nothing outside of this file
+ * and the channel of the hub gets to see it.
+ *
  * An older `mctl` has to stop a newer hub, and the other way round. So the commands `status`
  * and `stop` and the fields of their answer stay. New fields may come, and a reader ignores
  * them.
@@ -62,7 +68,10 @@ export interface HubStatus {
   devicesFault?: string | null;
 }
 
-/** What a hub leaves in its state folder. A clean stop removes it. */
+/**
+ * What a hub leaves in its state folder. A clean stop removes it. The file also has the
+ * `proof`, which readHubRecord() does not give.
+ */
 export type HubRecord = Pick<HubStatus, 'pid' | 'version' | 'root' | 'since'>;
 
 export const hubRecordFile = (stateDir: string) =>
@@ -196,7 +205,22 @@ function connectOnce(
   });
 }
 
+/**
+ * Somebody has the names of the hub and did not prove to be it. Use nothing of it, ask it for
+ * nothing and end no process for it.
+ */
+export interface ForeignHub {
+  outcome: 'foreign';
+  /**
+   * Set when it can also be a hub of this user: an older one, which knows no proof, or one that
+   * hangs, when the system does not show whose it is. `pid` is the process that the record of
+   * an older hub names, if it exists. null: it is no hub of this user.
+   */
+  orHub: { is: 'older' | 'hanging'; pid?: number } | null;
+}
+
 type NoAnswer =
+  | ForeignHub
   | { outcome: 'nobody' }
   /** Somebody has the channel and does not answer. */
   | { outcome: 'silent'; reason: string }
@@ -224,6 +248,63 @@ export async function isHubLockHeld(
   return (await connectOnce(name, '', limitMs, true)).end !== 'nobody';
 }
 
+/** How long a program may fail to prove itself: a hub can start or end at this moment. */
+const DOUBT_MS = 1000;
+
+/** What a record or an answer has as its proof. Never an empty one: two of them are equal. */
+function proofOf(from: unknown): string | undefined {
+  const { proof } = Object(from) as { proof?: unknown };
+  return typeof proof === 'string' && proof !== '' ? proof : undefined;
+}
+
+const isProven = (answer: unknown, record: unknown) =>
+  proofOf(record) !== undefined && proofOf(record) === proofOf(answer);
+
+function withoutProof<T extends object>(from: T): Omit<T, 'proof'> {
+  const copy: T & { proof?: unknown } = { ...from };
+  delete copy.proof;
+  return copy;
+}
+
+/** True also for a process that this user may not end. */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return codeOf(err) !== 'ESRCH';
+  }
+}
+
+/**
+ * True when the program that has the names and says nothing is a hub of this user. Linux knows
+ * who has the lock. Elsewhere it has to be enough that the process of the record exists.
+ */
+function isOwnHub(stateDir: string): boolean {
+  if (process.platform === 'linux')
+    return findHubProcess(stateDir) !== undefined;
+  const pid = readHubRecord(stateDir)?.pid;
+  return pid !== undefined && isRunning(pid);
+}
+
+/** `answer` is undefined for a program that says nothing. */
+function foreign(stateDir: string, answer?: { value: unknown }): ForeignHub {
+  if (answer === undefined) {
+    // Linux knows that no process of this user has the lock. On Windows, a hub that froze
+    // before it had a record looks the same.
+    const orHub =
+      process.platform === 'linux' ? null : ({ is: 'hanging' } as const);
+    return { outcome: 'foreign', orHub };
+  }
+  const record = readRecord(stateDir);
+  // Any other record is not the one of an older hub, which writes its own.
+  const old = proofOf(record) === undefined ? record : undefined;
+  if (!old && proofOf(answer.value) !== undefined)
+    return { outcome: 'foreign', orHub: null };
+  const pid = old && isRunning(old.pid) ? old.pid : undefined;
+  return { outcome: 'foreign', orHub: { is: 'older', pid } };
+}
+
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -231,6 +312,10 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * came back. "Nobody" is certain: then nobody has the lock either. While somebody has it, this
  * waits for the channel until the limit. With `untilClosed` it waits for the end of the connection too, which is the end
  * of the process: a hub that stops never closes it itself.
+ *
+ * Whoever cannot prove to be the hub gets a second more, also after the limit, and is then
+ * "foreign". It has seen the command by then: so send `stop` only to a hub that has just
+ * answered `status`.
  */
 export const askHub = (
   stateDir: string,
@@ -238,51 +323,79 @@ export const askHub = (
   options: { limitMs?: number; untilClosed?: boolean } = {}
 ): Promise<HubAnswer> => askChannel(stateDir, command, options, readStatus);
 
-/** Asks the hub of a state folder for what a client begins with. */
-export const askHubForSecret = <What extends 'credential' | 'code'>(
+/**
+ * Asks the hub of a state folder for what a client begins with, once it has proven itself.
+ * Each of the two questions has the limit.
+ */
+export async function askHubForSecret<What extends 'credential' | 'code'>(
   stateDir: string,
   what: What,
   options: { limitMs?: number } = {}
-): Promise<HubSecretAnswer<What>> =>
-  askChannel(stateDir, what, options, (answer) => readSecret(answer, what));
+): Promise<HubSecretAnswer<What>> {
+  const first = await askHub(stateDir, 'status', options);
+  if (first.outcome !== 'answered') return first;
+  return askChannel(stateDir, what, options, (answer) =>
+    readSecret(answer, what)
+  );
+}
 
 async function askChannel<Answer>(
   stateDir: string,
   command: string,
   { limitMs = 3000, untilClosed = false },
-  read: (answer: unknown) => Answer | undefined
+  read: (answer: object) => Answer | undefined
 ): Promise<Answer | NoAnswer> {
   const request = `${JSON.stringify({ command })}\n`;
   const end = Date.now() + limitMs;
-  const left = () => Math.max(1, end - Date.now());
+  let doubtEnd = 0;
+  /** False when a second is over since the first doubt. */
+  const mayStillProve = () => {
+    doubtEnd ||= Date.now() + DOUBT_MS;
+    return Date.now() < doubtEnd;
+  };
+  /** The last answer without the proof. After one, silence shows no hub of this user. */
+  let unproven: { value: unknown } | undefined;
+  // In doubt never only a moment: a real hub needs time for the last answer that counts too.
+  const left = () =>
+    Math.max(doubtEnd ? 250 : 1, Math.max(end, doubtEnd) - Date.now());
   for (;;) {
+    const before = readRecord(stateDir);
     const attempt = await connectToChannel(
       stateDir,
       request,
       left(),
       untilClosed
     );
-    if (attempt.end === 'silent')
-      return { outcome: 'silent', reason: attempt.reason };
-    if (attempt.end === 'line')
-      return (
-        read(parse(attempt.line)) ?? {
-          outcome: 'silent',
-          // Never what it was: it can hold a credential.
-          reason: 'an answer that is none of a hub',
-        }
-      );
-    if (
+    if (attempt.end === 'line') {
+      const value = parse(attempt.line);
+      // A hub that has just started wrote its record before it could answer, and one that
+      // stops takes it away after its answer. So one of the two is the right one.
+      if (isProven(value, before) || isProven(value, readRecord(stateDir)))
+        return (
+          read(withoutProof(value as object)) ?? {
+            outcome: 'silent',
+            // Never what it was: it can hold a credential.
+            reason: 'an answer that is none of a hub',
+          }
+        );
+      unproven = { value };
+      if (!mayStillProve()) return foreign(stateDir, unproven);
+    } else if (
       attempt.end === 'nobody' &&
       !(await isHubLockHeld(stateDir, Math.max(250, left())))
-    )
+    ) {
       return { outcome: 'nobody' };
-    // It starts, or it ended between our two steps. The next look says which.
-    if (Date.now() >= end) {
-      return attempt.end === 'nobody'
-        ? { outcome: 'unreachable' }
-        : { outcome: 'silent', reason: 'the connection was closed' };
+    } else if (attempt.end === 'silent' || Date.now() >= end) {
+      if (!unproven && isOwnHub(stateDir)) {
+        if (attempt.end === 'silent')
+          return { outcome: 'silent', reason: attempt.reason };
+        return attempt.end === 'nobody'
+          ? { outcome: 'unreachable' }
+          : { outcome: 'silent', reason: 'the connection was closed' };
+      }
+      if (!mayStillProve()) return foreign(stateDir, unproven);
     }
+    // It starts, or it ended between our two steps. The next look says which.
     await pause(20);
   }
 }
@@ -312,9 +425,9 @@ function parse(line: string): unknown {
   }
 }
 
-function readStatus(answer: unknown): HubAnswer | undefined {
-  const status = answer as HubStatus | null | undefined;
-  return typeof status?.phase === 'string' && Number.isInteger(status.pid)
+function readStatus(answer: object): HubAnswer | undefined {
+  const status = answer as HubStatus;
+  return typeof status.phase === 'string' && Number.isInteger(status.pid)
     ? { outcome: 'answered', status }
     : undefined;
 }
@@ -336,6 +449,13 @@ function readSecret<What extends 'credential' | 'code'>(
 
 /** The record in a state folder, or undefined when there is none that can be read. */
 export function readHubRecord(stateDir: string): HubRecord | undefined {
+  const record = readRecord(stateDir);
+  return record && withoutProof(record);
+}
+
+function readRecord(
+  stateDir: string
+): (HubRecord & { proof?: unknown }) | undefined {
   try {
     const record = JSON.parse(
       fs.readFileSync(hubRecordFile(stateDir), 'utf-8')
@@ -344,7 +464,7 @@ export function readHubRecord(stateDir: string): HubRecord | undefined {
       ? (record as HubRecord)
       : undefined;
   } catch {
-    // Nothing depends on it alone: see isHubProcess().
+    // The same as a hub that has none: then nobody is believed, and nothing is ended.
     return undefined;
   }
 }

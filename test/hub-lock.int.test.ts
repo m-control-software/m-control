@@ -11,14 +11,17 @@ import {
 import {
   Box,
   WINDOWS,
+  bystander,
   end,
   hang,
   hubsIn,
   isAlive,
   isHubAlive,
   newBox,
+  stranger,
   until,
   useHubBuild,
+  writeRecord,
 } from './hub-sandbox';
 
 /**
@@ -155,12 +158,16 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
 
   describe('a hub that nobody can reach', { timeout: LIMIT }, () => {
     /** What status and start say, and that the hub is still there after it. */
-    async function isNamed(box: Box): Promise<void> {
+    async function isNamed(
+      box: Box,
+      as = 'cannot be reached',
+      help = 'mctl hub stop'
+    ): Promise<void> {
       for (const command of ['status', 'start']) {
         const { status, stdout, stderr, ms } = await box.mctl(['hub', command]);
         expect({ status, stdout }, command).toEqual({ status: 1, stdout: '' });
-        expect(stderr, command).toContain('cannot be reached');
-        expect(stderr, command).toContain('mctl hub stop');
+        expect(stderr, command).toContain(as);
+        expect(stderr, command).toContain(help);
         expect(ms, command).toBeLessThan(10_000);
       }
     }
@@ -214,12 +221,14 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
     }) => {
       const box = newBox(onTestFinished);
       const pid = await frozen(box, 'frozen-early', onTestFinished);
-      await isNamed(box);
+      // Without a record, Windows does not show whose program has the lock.
+      if (WINDOWS) await isNamed(box, 'A hub of yours that hangs', 'end it');
+      else await isNamed(box);
       const { status, stderr } = await box.mctl(['hub', 'stop']);
       // Linux says who has the lock. On Windows nothing says which process it is.
       if (WINDOWS) {
         expect(status).toBe(1);
-        expect(stderr).toContain('Nothing was ended');
+        expect(stderr).toContain('has ended nothing');
         expect(isAlive(pid)).toBe(true);
       } else {
         expect(stderr).toContain(`process ${pid} was ended by force`);
@@ -261,34 +270,12 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
   });
 
   describe('a process that is not the hub', { timeout: LIMIT }, () => {
-    /** A program of somebody else, which must live on. */
-    function stranger(onTestFinished: TestContext['onTestFinished']): {
-      pid: number;
-      lives: () => boolean;
-    } {
-      const child = spawn(
-        process.execPath,
-        ['-e', 'setTimeout(() => {}, 9e4)'],
-        {
-          stdio: 'ignore',
-        }
-      );
-      onTestFinished(() => void child.kill('SIGKILL'));
-      const pid = child.pid as number;
-      return { pid, lives: () => isAlive(pid) };
-    }
-    const record = (box: Box, pid: number) => {
-      fs.mkdirSync(box.state, { recursive: true });
-      const content = { pid, version: '1.2.3-dev', root: 'x', since: 'x' };
-      fs.writeFileSync(hubRecordFile(box.state), JSON.stringify(content));
-    };
-
     it('is left alone when it has the id of a hub that crashed', async ({
       onTestFinished,
     }) => {
       const box = newBox(onTestFinished);
-      const { pid, lives } = stranger(onTestFinished);
-      record(box, pid);
+      const { pid, lives } = bystander(onTestFinished);
+      writeRecord(box, { pid });
       const stop = await box.mctl(['hub', 'stop']);
       expect(stop.status).toBe(0);
       expect(stop.stdout).toContain('No hub runs');
@@ -307,8 +294,8 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       const box = newBox(onTestFinished);
       const hub = await box.started();
       await hang(box);
-      const { pid, lives } = stranger(onTestFinished);
-      record(box, pid);
+      const { pid, lives } = bystander(onTestFinished);
+      writeRecord(box, { pid });
       const { status, stderr } = await box.mctl(['hub', 'stop']);
       expect(lives()).toBe(true);
       // Only Linux can tell who the hub is then.
@@ -323,25 +310,15 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       onTestFinished,
     }) => {
       const box = newBox(onTestFinished);
-      const { pid, lives } = stranger(onTestFinished);
-      record(box, pid);
-      const channel = openHubChannel(box.state);
-      const sockets = new Set<net.Socket>();
-      const server = net.createServer((socket) => {
-        sockets.add(socket);
-        socket.on('error', () => undefined);
-      });
-      onTestFinished(async () => {
-        for (const socket of sockets) socket.destroy();
-        await new Promise((resolve) => server.close(resolve));
-        channel.close();
-      });
-      await new Promise<void>((resolve, reject) =>
-        server.once('error', reject).listen(channel.address, resolve)
-      );
+      const { pid, lives } = bystander(onTestFinished);
+      writeRecord(box, { pid });
+      await stranger(box, onTestFinished, { has: ['channel'] });
       const { status, stderr } = await box.mctl(['hub', 'stop']);
       expect(status).toBe(1);
-      expect(stderr).toContain('Nothing was ended');
+      // On Windows it can be a hub that hangs: a process with the id of its record exists.
+      expect(stderr).toContain(
+        WINDOWS ? 'Nothing was ended' : 'has ended nothing'
+      );
       expect(lives()).toBe(true);
     });
   });
@@ -386,7 +363,10 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
     }) => {
       const box = newBox(onTestFinished);
       const { pid } = await box.started();
-      const unknown = '{"error":"UNKNOWN_COMMAND"}';
+      const { proof } = JSON.parse(
+        fs.readFileSync(hubRecordFile(box.state), 'utf-8')
+      );
+      const unknown = JSON.stringify({ error: 'UNKNOWN_COMMAND', proof });
       const answers = Promise.all([
         send(box, 'half of a command'),
         send(box, ''),

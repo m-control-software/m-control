@@ -11,6 +11,7 @@ import {
   HubStatus,
   askHub,
   askHubForSecret,
+  hubRecordFile,
   hubStderrFile,
   isHubProcess,
   readHubRecord,
@@ -392,6 +393,101 @@ export function newInstalledBox(
         { cwd: box.work, env: { ...box.env, ...extra } }
       ),
   };
+}
+
+interface StrangerOptions {
+  /** What it says to every question, as JSON. undefined: nothing at all. */
+  answer?: unknown;
+  /** What it has: the channel, the lock, and the name of a process that it did not start. */
+  has?: ('channel' | 'lock' | `process-${number}`)[];
+}
+
+/**
+ * A program that takes the names of the hub while none runs. It has the same account as the
+ * test: once a program has a name, `mctl` cannot see whose it is. On Linux it can, by the
+ * open files of the processes: use `foreign` then, as the environment of `mctl`.
+ */
+export async function stranger(
+  box: Pick<Box, 'state' | 'work' | 'env'>,
+  whenDone: TestContext['onTestFinished'],
+  { answer, has = ['channel', 'lock'] }: StrangerOptions = {}
+) {
+  fs.mkdirSync(box.state, { recursive: true });
+  const script = `
+    const core = require('@m-control/core'), net = require('net');
+    const [state, has, answer] = process.argv.slice(1).map((text) => JSON.parse(text));
+    let open = has.length;
+    for (const what of has) {
+      const name = what === 'channel' ? core.openHubChannel(state).address
+        : what === 'lock' ? core.hubLockName(state)
+        : core.hubProcessName(state, Number(what.slice('process-'.length)));
+      net.createServer((socket) => {
+        socket.on('error', () => undefined);
+        socket.on('data', (data) => {
+          console.log(what + ' ' + String(data).trim());
+          if (what === 'channel' && answer) socket.end(JSON.stringify(answer.value) + '\\n');
+        });
+      }).listen(name, () => --open || console.log('ready'));
+    }
+    setTimeout(() => process.exit(), 90000);`;
+  const given = answer === undefined ? null : { value: answer };
+  const child = spawn(
+    process.execPath,
+    ['-e', script, ...[box.state, has, given].map((x) => JSON.stringify(x))],
+    { cwd: base, stdio: ['ignore', 'pipe', 'inherit'] }
+  );
+  const ended = new Promise((resolve) => child.once('exit', resolve));
+  /** As when its user signs out. */
+  const leave = async () => {
+    child.kill('SIGKILL');
+    await ended;
+  };
+  whenDone(leave);
+  let seen = '';
+  child.stdout.on('data', (chunk) => (seen += chunk));
+  await until('the stranger has the names', () => seen.includes('ready'));
+  const pid = child.pid as number;
+  // As for a process of another user, whose open files nobody can see.
+  const trap = path.join(box.work, `not-mine-${pid}.js`);
+  fs.writeFileSync(
+    trap,
+    `const fs = require('fs'), { readdirSync } = fs;
+     fs.readdirSync = (folder, ...rest) => {
+       if (folder === '/proc/${pid}/fd') throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+       return readdirSync(folder, ...rest);
+     };`
+  );
+  return {
+    pid,
+    foreign: { NODE_OPTIONS: `--require "${trap.replaceAll('\\', '/')}"` },
+    /** Each command that it was sent. */
+    asked: () => [...seen.matchAll(/"command":"([^"]+)"/g)].map(([, c]) => c),
+    lives: () => isAlive(pid),
+    leave,
+  };
+}
+
+/** A process of the user that is no hub, and has to live on. */
+export function bystander(whenDone: TestContext['onTestFinished']): {
+  pid: number;
+  lives: () => boolean;
+} {
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 9e4)'], {
+    stdio: 'ignore',
+  });
+  whenDone(() => void child.kill('SIGKILL'));
+  const pid = child.pid as number;
+  return { pid, lives: () => isAlive(pid) };
+}
+
+/** Writes the record of a hub, whether or not there ever was one. */
+export function writeRecord(
+  box: Pick<Box, 'state'>,
+  record: { pid: number; proof?: unknown }
+): void {
+  fs.mkdirSync(box.state, { recursive: true });
+  const content = { version: '1.2.3-dev', root: 'x', since: 'x', ...record };
+  fs.writeFileSync(hubRecordFile(box.state), JSON.stringify(content));
 }
 
 /** On Linux: every process that works in the state folder, as only a hub does. */

@@ -114,6 +114,8 @@ export async function runHub<Routes extends Record<string, Route>>({
     {
       status,
       stop: () => void stop('command').catch(crash),
+      recordFault: (err) =>
+        log.write('error', 'record-not-written', describeFault(err)),
       credential: () =>
         whileRunning(({ cliCredential }) => ({ credential: cliCredential })),
       code: () => whileRunning((from) => ({ code: from.newCode() })),

@@ -57,8 +57,10 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - A connection that outlives its request, such as a WebSocket, has to end in `stop` too.
 - The commands `status` and `stop` of the channel and their fields stay as they are: an older `mctl` has to
   stop a newer hub. New fields may come. `credential` and `code` hand out what a client begins with, because only
-  this account can use the channel. On Windows, `mctl` cannot tell yet whether the program that has the pipe is
-  the hub (design of B-114, "What was found while building").
+  this account can use the channel.
+- **Every answer on the channel carries the proof that is in `hub.json`, a refusal too:** `mctl` believes nothing
+  else, and on Windows nobody could stop a hub that is not believed. So the record is written before the channel
+  opens, written again when it is gone, and removed last. The proof is in no log, no HTTP answer and no error.
 - Start another process with `windowsHide: true`. The hub has no console on Windows, so
   a window would open.
 

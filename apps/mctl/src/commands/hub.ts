@@ -1,4 +1,5 @@
 import {
+  ForeignHub,
   HubRecord,
   HubStatus,
   Installation,
@@ -108,6 +109,34 @@ export async function runHub(args: string[]): Promise<number> {
 const useOfFolder = (stateDir: string) =>
   `The state folder is ${stateDir}. Correct it, or the variable M_CONTROL_STATE_DIR if you have set it.`;
 
+/** What to do about a program that has the place of the hub and did not prove to be it. */
+function foreignHub(stateDir: string, { orHub }: ForeignHub): string {
+  const ending = `Then run: mctl hub start\n(The state folder is ${stateDir}.)`;
+  if (orHub === null) {
+    return (
+      `Another program has taken the place of your hub. It is not your hub: it could not prove that it is.\n` +
+      `mctl has told it nothing and has ended nothing.\n` +
+      `No hub of yours runs, and none can start while that program runs.\n` +
+      `Most likely another user of this computer has started it. Sign that user out, or restart the computer.\n${ending}`
+    );
+  }
+  const { is, pid } = orHub;
+  const kill =
+    process.platform === 'win32' ? `taskkill /F /PID ${pid}` : `kill ${pid}`;
+  const which =
+    pid === undefined
+      ? 'Look for a node process with\n  apps/hub in its command line, and end it yourself.'
+      : `That would be process ${pid}. If this is a\n` +
+        `  node process with apps/hub in its command line, end it yourself: ${kill}`;
+  return (
+    `A program has the place of your hub, and it could not prove that it is your hub.\n` +
+    `mctl has told it nothing and has ended nothing. While it runs, no other hub can start.\n` +
+    `It is one of these:\n` +
+    `- A hub of yours ${is === 'older' ? 'from before this version of m-control' : 'that hangs'}. ${which}\n` +
+    `- A program of another user of this computer. Sign that user out, or restart the computer.\n${ending}`
+  );
+}
+
 // ---------------------------------------------------------------------------
 // start
 // ---------------------------------------------------------------------------
@@ -177,6 +206,9 @@ async function waitForHub(
         await attempt?.end();
         return fail('Cancelled. Nothing was started.');
       }
+    }
+    if (answer.outcome === 'foreign' && !attempt?.isRunning()) {
+      return fail(`${foreignHub(copy.stateDir, answer)}\nNothing was started.`);
     }
     // One that this command has started may take its time.
     if (answer.outcome === 'silent' && !attempt?.isRunning()) {
@@ -351,39 +383,52 @@ async function isGone(
     // Somebody has started the next one meanwhile.
     if (answer.outcome === 'answered' && pid && answer.status.pid !== pid)
       return true;
+    // Another program has the names now. A hub keeps them as long as its process lives.
+    if (answer.outcome === 'foreign' && pid && !isRunning(pid)) return true;
     if (left <= 0) return false;
     await pause(25);
   }
 }
 
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Until the process has ended, or a second at most: it holds nothing any more by then. */
 async function waitForProcess(pid: number): Promise<void> {
-  for (let i = 0; i < 40; i++) {
-    try {
-      process.kill(pid, 0);
-    } catch {
-      return;
-    }
-    await pause(25);
-  }
+  for (let i = 0; i < 40 && isRunning(pid); i++) await pause(25);
 }
 
 async function stop({ stateDir }: Copy): Promise<number> {
   const ended = await endHub(stateDir);
   if (ended === 'nobody') say('No hub runs.');
+  if (typeof ended === 'object') return fail(foreignHub(stateDir, ended));
   return ended === 'failed' ? 1 : 0;
 }
 
-/** Ends the hub of a state folder, and says how. "nobody": there was none. */
+/**
+ * Ends the hub of a state folder, and says how. "nobody": there was none. For a foreign one it
+ * says nothing: the caller knows what else to say.
+ */
 async function endHub(
   stateDir: string
-): Promise<'nobody' | 'ended' | 'failed'> {
+): Promise<'nobody' | 'ended' | 'failed' | ForeignHub> {
   const end = Date.now() + STOP_MS;
+  // Only a hub that has proven itself is told to stop, or one that hangs.
+  const first = await askHub(stateDir, 'status');
+  if (first.outcome === 'nobody') return 'nobody';
+  if (first.outcome === 'foreign') return first;
   const answer = await askHub(stateDir, 'stop', {
-    limitMs: STOP_MS,
+    limitMs: end - Date.now(),
     untilClosed: true,
   });
   if (answer.outcome === 'nobody') return 'nobody';
+  if (answer.outcome === 'foreign') return answer;
   const pid =
     answer.outcome === 'answered'
       ? answer.status.pid
@@ -393,7 +438,7 @@ async function endHub(
     say('OK The hub has stopped.');
     return 'ended';
   }
-  return (await endByForce(stateDir, pid)) === 0 ? 'ended' : 'failed';
+  return (await endByForce(stateDir)) === 0 ? 'ended' : 'failed';
 }
 
 /**
@@ -401,6 +446,9 @@ async function endHub(
  * one (ADR-0016): a hub of another version, or one that does not answer, makes way for the one
  * of this version. When none runs, none is started and nothing is said, whatever ran before.
  * Exits with 1 when the hub that should run now does not.
+ *
+ * A program that did not prove to be the hub is left alone, and is no fault of the switch: no
+ * hub that this version could have replaced ran.
  *
  * With `hasNext` false, the current version has no hub, and this is the `mctl` of the one before
  * it. Then the hub only ends.
@@ -410,6 +458,17 @@ async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
   const wasHeld = await isHubLockHeld(copy.stateDir, 250);
   const answer = await askHub(copy.stateDir, 'status');
   let isWanted = hasNext;
+  const leaveAlone = (other: ForeignHub): number => {
+    console.error(
+      `${foreignHub(copy.stateDir, other)}\n` +
+        (other.orHub
+          ? 'No hub was replaced.'
+          : 'So there was no hub to replace.') +
+        ' The switch is done.'
+    );
+    return 0;
+  };
+  if (answer.outcome === 'foreign') return leaveAlone(answer);
   if (answer.outcome === 'answered') {
     const hub = answer.status;
     if (hasNext && isSameFolder(hub.root, copy.root)) return 0;
@@ -432,31 +491,29 @@ async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
     );
   }
   const ended = await endHub(copy.stateDir);
+  if (typeof ended === 'object') return leaveAlone(ended);
   if (ended === 'failed') return 1;
   if (ended === 'nobody') say('The hub that ran has ended by itself.');
   return isWanted ? start(copy) : 0;
 }
 
 /**
- * The process of the hub that has the lock now, when it is certain. The id that it gave or wrote
- * down has to prove itself; it can be an old one, or gone with its file. Linux also knows by
- * itself who has the lock.
+ * The process of the hub that has the lock now, when it is certain. Linux knows by itself who
+ * has the lock. On Windows it is the process of the record, when it has the name of that process
+ * too: the record can be an old one. Never an id from somewhere else, and never the name alone,
+ * because another user can take that.
  */
-async function provenProcess(
-  stateDir: string,
-  pid: number | undefined
-): Promise<number | undefined> {
-  if (pid !== undefined && (await isHubProcess(stateDir, pid))) return pid;
-  return findHubProcess(stateDir);
+async function provenProcess(stateDir: string): Promise<number | undefined> {
+  if (process.platform === 'linux') return findHubProcess(stateDir);
+  const pid = readHubRecord(stateDir)?.pid;
+  return pid && (await isHubProcess(stateDir, pid)) ? pid : undefined;
 }
 
 /** For a hub that does not end by itself. It ends nothing of which it is not sure. */
-async function endByForce(
-  stateDir: string,
-  written: number | undefined
-): Promise<number> {
+async function endByForce(stateDir: string): Promise<number> {
   const seconds = STOP_MS / 1000;
-  const pid = await provenProcess(stateDir, written);
+  const written = readHubRecord(stateDir)?.pid;
+  const pid = await provenProcess(stateDir);
   if (pid === undefined) {
     return fail(
       `The hub has not stopped within ${seconds} seconds, and it is not certain which process it is` +
@@ -522,6 +579,7 @@ async function status(copy: Copy): Promise<number> {
       isSameRecord(before, after) ? after : undefined
     );
   }
+  if (answer.outcome === 'foreign') return fail(foreignHub(stateDir, answer));
   if (answer.outcome === 'silent') return fail(silentHub(answer.reason));
   if (answer.outcome === 'unreachable') return fail(unreachableHub(stateDir));
 
