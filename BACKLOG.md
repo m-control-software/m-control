@@ -1090,8 +1090,8 @@ cut (`docs/design/README.md`, "Names that do not fit"), a
 kitchen-sink route showing every component in every state, which `pnpm look` then checks
 instead of its specimen, or real components are not covered, and a PWA
 manifest. The logo and the version label, with `-dev` for a development build. The logo files
-come from the owner's brand kit, which is not in the repo. He gave it to the orchestrator on 2026-12-29: its web
-package goes in with this item.
+come from the owner's brand kit, which is not in the repo. Ask him to attach `m-control-web.zip` before starting: it
+has the marks, the favicons, the PWA icons and the manifest, and was looked through on 2026-12-29 (nothing private in it).
 From B-114: the page of the sign-in and `mctl hub open`, with the findings in the design there (decisions 4, 6 and 8).
 That makes this item large. Look at a cut in its proposal.
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
