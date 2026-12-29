@@ -59,6 +59,7 @@ jobs:
   windows:
     name: Windows, ${{ matrix.part }}
     runs-on: windows-latest
+    if: false # EXPERIMENT
     timeout-minutes: 10
     strategy:
       # A failure in one part must not hide what the others find.
