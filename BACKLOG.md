@@ -1047,12 +1047,21 @@ The owner approved the proposal (#49, dc7c371) on 2026-12-29:
 - **Shared settings live in the store of the hub** and are changed only through the dashboard or the API. The hub never
   writes `config.json`. An export can be added later.
 - An agent with a shell that goes around this on purpose is not stopped, only made visible: see B-115.
+For the implementer: the proposal is older than the merge of B-116. Merge `main` into the branch first, then check its
+deltas for `hub` and `cli` and its list of files again, above all `--check` and `test/hub-sandbox.ts`.
+Least sure, so look here first when verifying: any way around the gate over a real socket (two `Host`, `Origin` or
+`Authorization` lines, a whole address as the target, encoded paths, `OPTIONS`, an upgrade); a credential or a code in a
+file, a log or an error; `devices.json` after a crash, on a full disk and between two versions; its rename on Windows.
+Found with the proposal, since B-104 and by reasoning only: on Windows, another user could create the named pipe first,
+and `mctl` would then ask that program for its credential and its port. Find out whether that is true.
 Not here: the page of the sign-in and `mctl hub open` (B-105), the list of devices, the credential of the hooks (B-202).
 Done when: requests without a valid device credential, without the needed scope or from a foreign origin
 are rejected (with tests); a route without a declared scope fails at start and in a test.
 
 ### B-115 · Hub: store and event stream
 `todo` · M · deps: B-114; decides D-09
+Before the code of this item: propose to the owner how to shorten the CI on Windows. On 2026-12-29 its job took between
+5:00 and 7:15 of its 10 minutes, and this item adds tests with real hubs.
 Part 4 of 4. A `node:sqlite` store behind repositories, with migrations. A WebSocket event stream: a
 snapshot, then changes, resumed from a cursor. A topic declares its scope, as a route does. The
 `sensitivity` of a session is enforced in the hub. An action has an idempotency key and an audit record that
