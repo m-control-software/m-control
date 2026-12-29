@@ -42,6 +42,12 @@ one. Everything outside points at launchers whose path never changes.**
 > decided for now, and B-115 looks at it again. The reasons are in the archived change
 > `b-116-installed-hub`.
 
+> **Note, 2026-12-29 (B-119):** the question of B-116 is settled. The hub has a store now, `hub.db`, that belongs to no
+> version ([ADR-0018](0018-the-hub-keeps-its-data-in-one-sqlite-file-with-node-sqlite.md)). A new hub that cannot change its
+> layout leaves it as it was and does not start. The new version stays current, the message says why and how to go back,
+> and the installer undoes nothing. After a rollback the older hub goes on with the store as long as the newer one only
+> added to it, and what the newer one wrote stays. `--check` tries the store in memory, never the real one.
+
 1. **The pointer is a file**, replaced by a rename, in one step. It is written last: a version is copied
    in full, gets `install.json` as its last file, and has to start before it becomes current. Files of an
    installed version are never changed, so a running tool finishes with the files it started with.

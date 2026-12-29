@@ -416,6 +416,24 @@ channel got its two fields as optional ones, which an older `mctl` ignores.
 **Only read or reasoned:** that `node:sqlite` is a release candidate since 24.15.0; what Node 24.0 to 24.14 print; a
 power loss; everything about Windows; a virus scanner; a network share.
 
+## What was found while building
+
+Step 1, 2026-12-29. Nothing here changes an answer of the owner.
+
+- **SQLite reports a page that it could not read as a finding of `quick_check`,** in the same row as damage, and not as
+  an error. So a finding counts only when the whole file can be read right after it, and when the check says it again.
+- **An empty `hub.db` is damage, not a new store.** A new store is made as `hub.new.db` and renamed, so a `hub.db` that is
+  empty has lost something. Otherwise that loss would be silent.
+- **A replaced store was told only by the hub that replaced it.** When that one then found its port in use, the next one
+  started on a good, empty store and said nothing. So the new store has the name of the old file in it until a hub has
+  run (the column `replaced`).
+- **The side files matter.** A `hub.db-wal` next to another `hub.db` can be taken for its own. So the three files move
+  together, and a start without `hub.db` first moves away what lies next to it.
+- **A copy is named after its layout,** `hub.layout-<n>.db`. With a time in the name, a change that fails at each start
+  would have pushed out the two copies that are worth something.
+- **The hub proves at each start that it can write.** So a full disk or a lock of another program ends the start, as the
+  spec says, and not the first sign-in.
+
 ## What only Windows can show
 
 | What | How |

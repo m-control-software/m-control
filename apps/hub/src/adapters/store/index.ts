@@ -16,8 +16,8 @@ import {
 import { type Layout, MIGRATIONS, type Migration, migrate } from './migrations';
 
 /**
- * `hub.db` in the state folder: what the hub has to know again after a restart (the ADR about
- * the store says why it is this). This folder is the only place that knows SQLite.
+ * `hub.db` in the state folder: what the hub has to know again after a restart. ADR-0018 says why
+ * it is this. This folder is the only place that knows SQLite.
  *
  * Every write is on the disk when the call returns, and while it runs, the hub answers nobody.
  * So: small statements, an index for every table that grows, and old rows go in batches.

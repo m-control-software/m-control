@@ -52,6 +52,11 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
 - **The hub:** when one runs, an update and a rollback replace it by the one of that version. When none
   runs, none is started. v0.4.0 and older have no hub, and their installers do not know one: run
   `mctl hub stop` before you install such a version again.
+- **What the hub remembers** is in `~/.m-control/state/`: its devices in `devices.json`, and the rest in the store,
+  `hub.db`. To copy or replace the store, run `mctl hub stop` first: while the hub runs, the latest changes are in
+  `hub.db-wal` next to it, and a copy of `hub.db` alone misses them. When you put another file in its place, no
+  `hub.db-wal` may be left there. The hub makes a copy in `backups/` before a new version changes the store, and keeps
+  the two newest. A store that is damaged becomes `hub.damaged-<time>.db`, and `mctl hub start` says so.
 - **A computer that others use too:** the hub is for one user. Another user cannot command it or read its
   files, but can take its port, or on Windows its name, while it does not run, and play the hub. Nothing on
   one machine can prevent the first. Do not use the hub next to users that you do not trust, and leave

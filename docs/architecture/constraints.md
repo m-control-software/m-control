@@ -84,6 +84,8 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
 - **What a device sees of a session is decided in one place,** `viewOf()` in `apps/hub/src/domain/view.ts`. A
   `local-only` session, and one whose sensitivity nobody set, never leaves this machine, and nothing tells another
   device that it was left out (D-15).
+- **The store of the hub holds metadata only:** no title, no branch, no body of a request, no credential or code, and
+  nothing made from one. A notice for a client names a kind and never a path, which has the name of the user in it.
 - **The hub never copies or syncs credentials.** This covers the
   credentials in the config and those that the hub reads from an agent's
   files, not the ones that the hub itself issues to its clients. The hub may
@@ -180,6 +182,8 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | `scripts/smoke.mjs` | The built bundles of `mctl` and the hub end to end, in a throwaway HOME |
 | `apps/hub/test/gate.test.ts`, `apps/hub/test/api.test.ts`, `apps/hub/test/server.int.test.ts` | Who gets in, also over a real socket: the address, the origin, the credential, the scope. A route without a scope keeps the hub from starting, and a new public one fails `packages/contracts/test/shapes.test.ts` |
 | `apps/hub/test/devices-file.test.ts` | `devices.json` after a crash, on a full disk and between two versions |
+| `apps/hub/test/store.test.ts`, `apps/hub/test/store-migrations.test.ts` | `hub.db` after a kill at any moment, damaged, held or on a full disk, and that a change of its layout with `onlyAdds` takes nothing away from an older hub |
+| `test/hub-store.int.test.ts` | The store with real hubs: a kill, no secret in any file, what the user is told, back and forward over a newer layout |
 | `test/hub-commands.int.test.ts`, `test/hub-lock.int.test.ts` | The hub as a process: start, stop, one per state folder, a crash, one that hangs, and that `mctl` ends no foreign process |
 | `test/tool-dependencies.int.test.ts` | JavaScript and Python tools import only built-ins and their own files, so an installed copy is complete |
 | `test/install.int.test.ts` and the `install-*.int.test.ts` next to it, `scripts/smoke-install.mjs` | An install, an update and a rollback, also interrupted and while a tool runs; installed tools do not need the checkout (ADR-0016) |
@@ -193,4 +197,4 @@ the code. A rule that the codebase can't or won't follow is worse than no
 rule: agents will either obey it and break things, or learn to ignore the
 whole document.
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-29

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The hub has a store**, the file `hub.db` in its state folder, and keeps a record there of every device that is added. A
+  newer version changes its layout in one step, after a copy in `backups/`. When that fails, the store is as it was, and the
+  message says why and how to go back. After a rollback the older hub goes on with the store of the newer one, as long as
+  that one only added to it; otherwise it does not start and says what to do. A damaged store is kept under another name,
+  and the hub starts with an empty one. `mctl hub start`, and so the installer and `mctl rollback`, now say when the store
+  or the list of devices was damaged, or that list could not be opened. A dashboard gets the same as `notices` in the
+  first message of the stream. The contract has version 4. While another program locks `hub.db`, or the disk is full, the hub does not start.
+
 - **The event stream of the hub**, a WebSocket at `/api/stream`. A client sends its credential and its last cursor in
   the first message, and gets what it has missed, or a snapshot when the hub is not sure: after a restart, for a cursor
   that is too old, for one of another device, and when something that was missed may not be seen any more. The hub decides what each device sees. Nothing about a `local-only`
