@@ -228,6 +228,11 @@ holds that item back.
 - [x] **O-14** · Done 2026-12-28. Push the tag `v0.4.0`: a cloud session cannot. In the checkout, on any computer:
   `git switch main`, `git pull --ff-only`, `git tag -a v0.4.0 a11e4d0 -m "m-control v0.4.0"`,
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
+- [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
+  this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
+  1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
+     opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
+     ends a hub in the foreground cleanly. Possible now, and nothing waits for it.
 
 ---
 
@@ -949,7 +954,7 @@ when the statuses here and in `packages/tokens` differ, because neither may impo
 Merged on 2026-12-28 as 5b5f683 (#46). What the verifier left is in B-104.
 
 ### B-104 · Hub skeleton
-`doing` · M · deps: B-113; decides D-06 · branch: b-104-hub-skeleton
+`done` · M · deps: B-113; decides D-06
 Part 2 of 4. `apps/hub` with `mctl hub start|stop|status`: loopback bind, health endpoint, structured logs.
 Fastify or Hono (D-06), by the smaller amount of glue. Routes come from the contracts, and OpenAPI is
 generated from them. Until B-114 is merged the hub serves nothing but its health, and no version is released.
@@ -962,8 +967,8 @@ layout, or change the rules: in `src/sessions/domain/` nothing is reported.
 Decided by the owner on 2026-12-28:
 - **`stop` and `status` use a local channel of the system,** not HTTP: a named pipe on Windows, a socket file in
   the state folder on Linux. A website cannot reach it, and only the user's own account can send a command. One hub
-  runs per state folder. On Windows the pipe is the lock too. On Linux a second, abstract socket is: with the file alone,
-  several hubs started after a crash in 52 of 60 trials. Killing the process is no clean stop,
+  runs per state folder. The lock is a name of its own, which the system frees with the process: a second pipe on Windows,
+  an abstract socket on Linux. With the file alone, several hubs started after a crash in 52 of 60 trials. Killing the process is no clean stop,
   because on Windows it gets no signal. This is an exception to "every client has a credential", so ADR-0015
   gets a note.
 - **D-06 is Hono,** behind one adapter. A trial with the same routes in both needed about the same glue. Bundled,
@@ -991,9 +996,11 @@ An installed version has no `node_modules`, so the hub is bundled, as `mctl` is.
 Done when: the hub of a checkout starts and stops cleanly on Windows and Linux, also after a crash, when it hangs, and
 when two start at once; the caller of `start` does not wait for the hub to end; its bundle runs without `node_modules`;
 OpenAPI is generated from the contracts.
+Merged on 2026-12-29 as 5c9b21b (#47). The owner accepted what differs from the proposal ("What a user notices" there).
+What only Windows can show by hand is O-15.
 
 ### B-116 · The hub in an installed version
-`todo` · M · deps: B-104
+`doing` · M · deps: B-104 · branch: b-116-installed-hub
 Cut from B-104 on 2026-12-28 and built right after it, before B-114. The hub is part of an installed version (ADR-0016):
 the installer copies it and tries it before the switch. No version is released before B-114.
 Decided by the owner on 2026-12-28: **a switch of the version starts a hub only when one was running,** and leaves none
@@ -1018,6 +1025,9 @@ scopes (ADR-0015). Do not give the CLI `approve`: an agent with a shell could th
 with `mctl`. That only makes it harder, because a process of the same user can read what the user can read.
 Decide where settings live: some are shared by all screens (alerts, agents), some belong to one screen
 (theme, brightness, font, motion).
+One middleware before all routes in `createApi` (`apps/hub/src/adapters/api.ts`) covers every route, and the unknown ones
+too. Check the raw `Host` header and not the URL: a target such as `http://evil.test/api/health` and two `Host` headers
+are both accepted today (found by the verifier of B-104). Take out the rule that a route has to be public.
 Decided with B-113: a device is on this machine or on another one, and the hub sets that with the credential. No scope
 includes another one, not even `admin`. Without `content`, a device gets no titles and no branches, so decide whether the
 CLI needs it.
