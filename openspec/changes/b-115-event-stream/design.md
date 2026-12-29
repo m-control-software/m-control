@@ -7,8 +7,8 @@
   comes in the first message. This was tried against the code of B-114 as it was merged, in a copy of the repository.
 - **Who may see what is one small function in the hub,** tested as a table. A device gets no message, no count and no
   sign of timing for what it may not see.
-- **A new device shows up on every screen** through a second topic, `devices`. Whether one tap closes the note on all
-  screens is still open with you; the stream is the same either way.
+- **A new device shows up on every screen** through a second topic, `devices`. You decided: in the end one tap closes
+  the note on all screens. That comes with B-209; until then each screen keeps its own.
 - **A model with 1.6 million random steps** found a mistake in an earlier draft, and none in this design.
 - **Taken out since the first round,** because no item needs it yet: the ping every 20 seconds, the reaction to a
   removed device, and one of the two limits on connections.
@@ -184,10 +184,10 @@ each start of the hub (B-114).
 another, later a phone a third. A screen that was off at that moment gets the full list the next time it connects, each
 device with `createdAt`. What the page does with it is B-105's work: it shows a note for each device that is new to it.
 
-**Still open with the owner, and the same for the stream either way:** whether a tap on that note closes it on that
-screen only, or on all. The advice is "each screen for itself until B-209, then one tap for all": B-209 builds "needs
-me" and "got it" anyway, and a new device can become one of those items. For the first, the page remembers in its own
-browser which devices it has shown. For the second, the hub remembers, and that is B-209's contract, not this one.
+**Decided by the owner on 2026-12-29:** in the end, one tap on that note closes it on every screen. That comes with
+B-209, which builds "needs me" and "got it" anyway: the hub remembers it then, and that is B-209's contract, not this
+one. Until then each screen keeps its own: the page remembers in its browser which devices it has shown. The stream is
+the same either way.
 
 **Why `admin`.** The list says which devices exist and what each may do. A phone that only shows status (Phase 7) has
 no need for it. Every dashboard has `admin` today. The command line does not, and asks the local channel instead.
@@ -388,5 +388,16 @@ page (the standard says so); a real browser as the client, which B-105 brings.
 
 ## Open Questions
 
-None for this item. One answer of the first round is not final and changes nothing here: whether a tap closes the note
-about a new device on one screen or on all (decision 5).
+None.
+
+## What was found while building
+
+| Found | What was built |
+|-------|----------------|
+| A cursor that another device got would have been a good one. A browser that signs in again is a new device, perhaps with other scopes, and it would have gone on from a board that it never had | A cursor is sealed for one device, with its place and scopes, as well as for one run. Any other one brings a snapshot. The item asks for that: "or the device may now see other things" |
+| `devices.json` takes any text as `createdAt`, and the contract only a time | `createdAt` can be `null`, for "not known". A hub never writes that |
+| From its first listener for upgrades on, Node hands over every one, also the offer of HTTP/2 that some programs send with each request. The adapter answers those with 400 | `shouldUpgradeCallback` of Node takes only a WebSocket. The others stay plain requests, as before |
+| The adapter makes a `GET` of every upgrade, and cannot make a request of a target with a user name | Such a target gets 500 and not 403, and another method 405. Neither gets a stream |
+| `ws` sends back the first `Sec-WebSocket-Protocol` of a client, and somebody could put a credential there | None is sent back |
+| A client that hung up by half and does not read has no timer in `ws`, so a stop would have waited for it until its limit | The stop cuts by itself whoever is left after half a second |
+| `@types/ws` does not know `closeTimeout` yet | It is typed by hand. Three tests fail without it |

@@ -162,7 +162,8 @@ async function smokeSignIn(address, stateDir) {
 
 /** A WebSocket to the bundle: only here does the packed `ws` speak. */
 async function smokeStream(address, credential) {
-  const socket = new WebSocket(`${address.replace('http', 'ws')}/api/stream`);
+  const url = `${address.replace('http', 'ws')}/api/stream`;
+  const socket = new globalThis.WebSocket(url);
   const types = [];
   const code = await new Promise((resolve, reject) => {
     const late = () => reject(new Error(`the stream said only: ${types}`));

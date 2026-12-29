@@ -2,13 +2,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { AgentSession } from '@m-control/contracts';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { sessionOf } from '../apps/hub/test/entities';
 import {
   frame,
   openStream,
   rawSocket,
   upgradeRequest,
-} from '../apps/hub/test/stream-client';
+} from '@m-control/test-support';
 import {
   type Box,
   get,
@@ -27,10 +26,26 @@ useHubBuild();
 
 const LIMIT = 120_000;
 const TITLE = 'a title that is in no file';
+const session: AgentSession = {
+  hubId: '3f0c1c52-7a5e-4a50-9d3a-5b1f0a7c9e11',
+  id: '9b2d7f34-0c1e-4f7a-8a55-1f2e3d4c5b6a',
+  agent: 'claude',
+  surface: 'terminal',
+  project: null,
+  title: TITLE,
+  branch: null,
+  status: 'working',
+  statusSince: null,
+  statusSource: 'registry',
+  verified: true,
+  readAt: '2026-12-29T10:00:00.000Z',
+  lastStatus: null,
+  sensitivity: 'local-only',
+};
 const STATUSES = ['idle', 'awaiting-input', 'done'] as const;
 
-async function put(port: number | null, session: AgentSession): Promise<void> {
-  const answer = await get(port, '/api/test/session', { body: session });
+async function put(port: number | null, body: AgentSession): Promise<void> {
+  const answer = await get(port, '/api/test/session', { body });
   expect(answer.status).toBe(200);
 }
 const connect = (port: number | null) => {
@@ -61,7 +76,6 @@ describe('the stream of a hub', { timeout: LIMIT }, () => {
     const box = newBox();
     const { port, pid } = await box.started();
     const credential = await signIn(box.state, port);
-    const session = sessionOf(1, { title: TITLE });
     await put(port, session);
 
     const lost = await deaf(port, credential);

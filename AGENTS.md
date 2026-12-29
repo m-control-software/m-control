@@ -18,11 +18,11 @@ processes, growing into a control center for one developer's working day
 | `packages/core` | `@m-control/core`, the runtime library. No CLI concerns. |
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
-| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health and the sign-in of a browser. |
+| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser and the event stream. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
-| `test-support/` | Vitest helpers for tool tests, imported as `@m-control/test-support`: an alias, not a package. Also the guard of the unit tests. |
+| `test-support/` | Vitest helpers for the tests of tools and of the event stream, imported as `@m-control/test-support`: an alias, not a package. Also the guard of the unit tests. |
 | `test/` | Repo-wide tests: conformance of every tool, scripts, docs. |
 | `scripts/` | What the commands below run, the installers, and `launcher/`, which an install puts outside of a version. |
 | `openspec/` | `specs/`: what the system does today. `changes/`: proposals. |

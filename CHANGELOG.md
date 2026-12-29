@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The event stream of the hub**, a WebSocket at `/api/stream`. A client sends its credential and its last cursor in
+  the first message, and gets what it has missed, or a snapshot when the hub is not sure: after a restart, for a cursor
+  that is too old, and for one of another device. The hub decides what each device sees. Nothing about a `local-only`
+  session leaves this machine, not even that there is one, and a session whose sensitivity nobody set is `local-only`.
+  A browser that signs in shows up on every screen that is signed in. Nothing uses the stream yet: the page comes with
+  B-105, and the first sessions with B-109. One new package, `ws`. The contract has version 3.
+
 - **Who may do what in the hub.** Every request has to name the hub by its own address and may not come from a
   page of another origin. Every route but the health and the sign-in needs the credential of a device, in
   `Authorization: Bearer`, and that device needs the scope of the route. `mctl` gets its credential over the local
@@ -42,6 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`packages/tokens`**: the approved dashboard design as data, and the CSS made from it.
   Nothing uses it yet. `pnpm verify` has two new steps for it, `raw-values` and `look`. The
   second one needs Google Chrome, and is skipped where there is none.
+
+### Changed
+
+- **A request for a WebSocket that the hub refuses is closed at once,** with a status and without a body. Before, the
+  connection stayed open until the client hung up.
 
 ### Fixed
 

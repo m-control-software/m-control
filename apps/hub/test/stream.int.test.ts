@@ -14,7 +14,7 @@ import {
   rawSocket,
   type Stream,
   upgradeRequest,
-} from './stream-client';
+} from '@m-control/test-support';
 
 /** The stream over a real port. What it says to whom, without one, is in stream.test.ts. */
 
