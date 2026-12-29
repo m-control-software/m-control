@@ -97,6 +97,13 @@ copies or syncs them, and never sends them to a client, another device or anothe
 > screen's own in its browser, and the hub never writes `config.json`. The reasons are in the design
 > of the archived change `b-114-access-and-settings`.
 
+> **Note, 2026-12-29 (B-118):** while no hub runs, another user of the computer can take the names of its
+> channel. So the hub writes a random proof into its record `hub.json`, new at each start, and sends it with
+> every answer, and `mctl` believes nothing without it. There is no exception for a hub from before the proof.
+> While somebody else has the names, no hub starts. Names that nobody can work out would change that, but
+> an older `mctl` could then not stop a newer hub. The reasons are in the design of the archived change
+> `b-118-trusted-hub`.
+
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
 resumable event stream, idempotent and audited actions, and a transport behind an interface.

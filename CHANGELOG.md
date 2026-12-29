@@ -52,6 +52,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`mctl` believes only its own hub.** While no hub ran, another user of the computer could take its names and play
+  the hub: `mctl hub status` and `start` reported that program as the hub, and `mctl hub stop` ended a process that
+  it named. Now the hub writes a random proof into `hub.json`, which only you can read, and sends it with every
+  answer. For anything else, the three commands say that a program has the place of your hub and what to do, and
+  end nothing. No hub of yours can start while that program runs. `mctl hub stop` ends by force only the process
+  of that record, and on Linux only the one that has the lock.
+  **Migration:** none for an installed version. A hub that an older checkout has started is not believed either:
+  run `mctl hub stop` there first, or end the process that the message names.
+
 - **An installer that waited for ever.** When the new `mctl` starts but never answers, the installer gives
   up after 30 seconds, says so, and the version in use stays.
 
