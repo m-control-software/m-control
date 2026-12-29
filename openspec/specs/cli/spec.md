@@ -285,18 +285,19 @@ then: another command can have said so already.
 The hub that `mctl hub start` has started SHALL go on when the terminal, the script or the program that started it ends.
 It SHALL NOT show a console window on Windows. Its working directory SHALL NOT be in a version or in a checkout.
 
-The command SHALL end as soon as the hub answers, whoever reads its output. The hub SHALL NOT hold that output open
-afterwards, with one exception on Windows: a program that reads the output of Windows PowerShell 5.1, or of a pipeline
-in PowerShell 7, can have to wait until the hub ends. The same holds for a hub that an install or a rollback starts.
+#### Scenario: A person at a terminal
+- **WHEN** the user runs `mctl hub start` in a terminal, also in Windows PowerShell 5.1
+- **THEN** the prompt comes back as soon as the hub answers, and the hub goes on when the terminal is closed
+
+### Requirement: Nobody waits for the end of a started hub
+A command that has started a hub SHALL end as soon as that hub answers, whoever reads its output, and the hub SHALL NOT
+hold that output open. There is one exception, on Windows: a program that reads the output of Windows PowerShell 5.1, or
+of a pipeline in PowerShell 7, can have to wait until the hub ends. This holds for an install and a rollback too.
 
 #### Scenario: A script that reads the output
 - **WHEN** a script reads everything that `mctl hub start` prints until the end of the output, and no PowerShell of the
   exception is between the two
 - **THEN** the script goes on as soon as the command has ended, while the hub runs
-
-#### Scenario: A person at a terminal
-- **WHEN** the user runs `mctl hub start` in a terminal, also in Windows PowerShell 5.1
-- **THEN** the prompt comes back as soon as the hub answers
 
 ### Requirement: hub stop ends the hub
 `mctl hub stop` SHALL end the hub of its state folder, whatever its version, and return when its process has ended. When
