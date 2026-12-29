@@ -1,4 +1,9 @@
-import { type Device, type SignedIn, Scope } from '@m-control/contracts';
+import {
+  type Device,
+  KnownDevice,
+  Scope,
+  type SignedIn,
+} from '@m-control/contracts';
 import { Refused } from './refused';
 
 /**
@@ -43,7 +48,7 @@ export interface DevicesOptions {
   save(list: DeviceList): Promise<void>;
   secrets: Secrets;
   now(): number;
-  onSignIn(device: Device): void;
+  onSignIn(device: KnownDevice): void;
   /** The list of the first start could not be saved. The hub goes on without that. */
   onNotSaved(fault: unknown): void;
 }
@@ -111,6 +116,10 @@ export class Devices {
     return devices;
   }
 
+  get hubId(): string {
+    return this.list.hubId;
+  }
+
   /** The device that a credential belongs to. */
   find(credential: string): Device | undefined {
     const digest = this.options.secrets.digest(credential);
@@ -120,10 +129,19 @@ export class Devices {
       return cli && this.device(cli, CLI_SCOPES);
     }
     const found = this.list.devices.find((entry) => entry.digest === digest);
-    // Nobody is trusted at a place that only a newer hub knows.
-    return found?.place === HERE || found?.place === 'elsewhere'
-      ? this.device(found, found.scopes.filter(isScope))
-      : undefined;
+    return found && this.trusted(found);
+  }
+
+  /** Every device that can sign in, for who may see them. */
+  known(): KnownDevice[] {
+    return this.list.devices.flatMap((entry) => {
+      // The one of the command line has no digest, because its credential is in no file.
+      const device =
+        isCli(entry) && entry.digest === null
+          ? this.device(entry, CLI_SCOPES)
+          : this.trusted(entry);
+      return device ? this.describe(entry, device) : [];
+    });
   }
 
   /** A code for one sign-in, for whoever may use the local channel. */
@@ -162,7 +180,7 @@ export class Devices {
       throw err;
     }
     const device = this.device(entry, BROWSER_SCOPES);
-    this.options.onSignIn(device);
+    this.options.onSignIn(this.describe(entry, device));
     return { credential, device };
   }
 
@@ -187,6 +205,23 @@ export class Devices {
       id,
       place: place === 'elsewhere' ? place : HERE,
       scopes: [...scopes],
+    };
+  }
+
+  /** undefined: nobody is trusted at a place that only a newer hub knows. */
+  private trusted(entry: StoredDevice): Device | undefined {
+    return entry.place === HERE || entry.place === 'elsewhere'
+      ? this.device(entry, entry.scopes.filter(isScope))
+      : undefined;
+  }
+
+  private describe(entry: StoredDevice, device: Device): KnownDevice {
+    // The file takes any text for both. What is no word of the contract is not known.
+    const { client, createdAt } = KnownDevice.shape;
+    return {
+      ...device,
+      client: client.safeParse(entry.client).data ?? 'other',
+      createdAt: createdAt.safeParse(entry.createdAt).data ?? null,
     };
   }
 

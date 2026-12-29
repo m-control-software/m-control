@@ -19,7 +19,7 @@ This document describes how to work with the m-control project: branching, CI, c
   (`packageManager`) by itself. If you have none, run `npx get-pnpm` in the
   checkout: it goes into a folder of its own, not into Node.js
 - Git
-- Python 3.10+ (for Python tools and their tests)
+- Python 3.11+ (for Python tools and their tests)
 - Optional, for the full `pnpm verify`: PowerShell 7 (`pwsh`); then
   `pnpm setup:linters` installs ruff and PSScriptAnalyzer at the pinned versions
 
@@ -77,9 +77,12 @@ Reads PR diff from stdin, calls Claude, emits review as result event.
 
 GitHub Actions runs on every push and pull request targeting `main`. The
 workflow `.github/workflows/ci.yml` runs `scripts/verify.mjs` and nothing
-else, so `pnpm verify` locally is the same check. One job runs all steps on Ubuntu,
-another one on Windows. A job that takes longer than 10 minutes is stopped, and GitHub
-shows it as cancelled: that is the CI budget
+else, so `pnpm verify` locally is the same check. One job runs all steps on Ubuntu. On
+Windows, three jobs share them: `Windows, checks` runs every step but
+`test-integration`, and `Windows, tests 1 of 2` and `2 of 2` run half of its files each.
+`pnpm verify (Windows)` is their common result, and passes only when all three ran and
+passed. A new step needs no change there. A job that takes longer than 10 minutes is
+stopped, and GitHub shows it as cancelled: that is the CI budget
 ([ROADMAP §7.5](docs/ROADMAP.md#75-moderation-the-ci-budget)).
 The steps, in order:
 
@@ -114,7 +117,9 @@ write a config into the home folder, and only the script moves that away from yo
 
 ### Reading failures
 
-The failing step prints `pnpm verify --from=<step>`; fix and resume there.
+The failing step prints `pnpm verify --from=<step>`; fix and resume there. When
+`pnpm verify (Windows)` fails, look at the three `Windows, …` jobs: the reason is there.
+`pnpm verify --only=test-integration --shard=1/2` runs the files of one of them.
 
 **Typecheck fails:** the error names the file and line. Don't reach for `// @ts-ignore` unless the cause is an upstream type bug.
 

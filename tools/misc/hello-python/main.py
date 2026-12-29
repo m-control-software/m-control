@@ -12,7 +12,7 @@ Standard library only — tools should stay standalone.
 import json
 import platform
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 TOOL_ID = "hello-python"
 
@@ -20,7 +20,7 @@ TOOL_ID = "hello-python"
 def emit(event_type: str, payload: dict) -> None:
     event = {
         "type": event_type,
-        "ts": datetime.now(timezone.utc).isoformat(),
+        "ts": datetime.now(UTC).isoformat(),
         "toolId": TOOL_ID,
         "payload": payload,
     }

@@ -97,6 +97,13 @@ copies or syncs them, and never sends them to a client, another device or anothe
 > screen's own in its browser, and the hub never writes `config.json`. The reasons are in the design
 > of the archived change `b-114-access-and-settings`.
 
+> **Note, 2026-12-29 (B-115):** the event stream is a WebSocket, through `ws` and the adapter of Hono. A
+> browser cannot send `Authorization` there, so the credential is in the first message, and nothing is
+> sent before it. The hub decides for each device and each change what it sees, and sends no sign of
+> the rest. The changes are in memory only: every start begins a new history, and a client that the hub
+> is not sure about gets a snapshot. The transport is one adapter, `stream-ws.ts`; a remote one is a
+> second one. The reasons are in the design of the archived change `b-115-event-stream`.
+
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
 resumable event stream, idempotent and audited actions, and a transport behind an interface.

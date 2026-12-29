@@ -126,7 +126,7 @@ This section keeps the detail.
 | `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | yes, with the core of a session; `AttentionItem` comes with B-209, capabilities with B-401 |
 | `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | B-109 with the Claude observer; B-201 adds the session model |
 | `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
-| `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), and with devices and scopes (B-114); B-115 adds the sessions and events |
+| `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), with devices and scopes (B-114) and with the event stream (B-115); B-109 brings the first sessions, B-119 the store |
 | `apps/dashboard` | The web UI. | B-105 |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
 | `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601) or a native kiosk window, if B-108 needs one. Talks to the hub only through its API. | when needed |
@@ -194,8 +194,9 @@ and permissions is expensive, so the first version builds these seams and
 nothing more:
 
 The shapes that a client sees are in `packages/contracts` since B-113: device, scopes, sensitivity,
-cursor and idempotency key. The audit record and the interface of the transport are not among them:
-B-115 designs both. The hub keeps each seam from the item in the second column on. Since B-114, one gate
+cursor and idempotency key. The audit record and the interface of the transport are not among them.
+The second one is the line between `app/stream.ts` and `adapters/stream-ws.ts` of the hub since B-115; the
+first one comes with B-119. The hub keeps each seam from the item in the second column on. Since B-114, one gate
 stands before every route: the address, the origin, the credential of a device and its scope.
 
 | Seam | Built in | Why it matters later |
@@ -204,7 +205,7 @@ stands before every route: the address, the origin, the credential of a device a
 | Every route and event topic declares a **scope**: `status`, `content`, `approve`, `control`, `admin`, and `ingest` for agent hooks, which only report events and wait for the answer to their own request. A test fails when one is missing. | B-114 for routes, B-115 for topics | A phone can be given status without content or control. `control` is not a mild one: whoever controls an agent runs code as the user. |
 | Every session has a **sensitivity**: `local-only`, `status-only` or `full`, set by profile, enforced in the hub. | B-115 | Client sessions can stay on the machine while private ones travel. |
 | The event stream has **sequence numbers and a resume cursor**: a snapshot, then changes. The number is inside the cursor, which only the hub reads. | B-115 | Phones lose connections all the time. |
-| Every action has an **idempotency key and an audit record** naming the device. | B-115 | A retried approval must not run twice. |
+| Every action has an **idempotency key and an audit record** naming the device. | B-119 | A retried approval must not run twice. |
 | The transport sits **behind an interface**, and the dashboard never assumes `localhost`. | B-115 | A remote transport is an addition, not a rewrite. |
 
 Phase 7 adds pairing by QR code confirmed on the hub, a non-exportable key per
@@ -282,7 +283,7 @@ decided, and its row then starts with **Decided**, which `pnpm backlog` reads.
 | D-06 | Hub HTTP framework | **Decided 2026-12-28:** Hono, pinned, behind one adapter (`apps/hub/src/adapters/api.ts`). A trial with the same routes in both needed about the same glue. Bundled, Hono was 212 kB in one file with 3 packages, Fastify 896 kB in two files with 49. The routes and the OpenAPI file come from the contracts. | B-104 |
 | D-07 | Managed-session driver strategy | Native first for Codex (`app-server`) and Copilot (SDK), ACP for Grok Build; Claude through the Agent SDK once D-08 is settled. Changed on 2026-12-22: the projects that drive several agents use native drivers for Claude and Codex, and are split on Copilot. The agent's own CLI in a hub-owned terminal is the fallback that works for all of them. The spike still decides. | B-301 |
 | D-08 | Claude managed-session auth | Open. The [Agent SDK docs](https://code.claude.com/docs/en/agent-sdk/overview) do not allow third-party developers to offer claude.ai login or its rate limits in their products without prior approval, and point to API keys. They do not address a personal tool used only by its author, so check with Anthropic or use an API key. The ACP adapter uses the same SDK; the installed CLI in a terminal does not. At work the client's policy applies too. | B-303 |
-| D-09 | Hub storage | `node:sqlite` (no native build) behind repository interfaces | B-115 |
+| D-09 | Hub storage | `node:sqlite` (no native build) behind repository interfaces | B-119 |
 | D-10 | Provider execution model | Tool Protocol v1, one op per run (stateless, polyglot, reuses the runner and conformance tests). Long-running JSON-RPC providers only if a real case needs them. | B-401 |
 | D-11 | Notification channels | PWA Notification API for normal toasts; a native persistent toast (Windows "reminder" type, looping sound) plus a Xeneon takeover for critical items. No approve button in a toast. Spike. | B-210 |
 | D-12 | Installation | **Decided 2026-12-25:** one folder per version under `~/.m-control/app/`, named after the release and the commit. `current.json` names the current one, launchers with a fixed path run it, and `mctl rollback` goes back. A development hub keeps its state in `~/.m-control/state-dev` and has its own port ([ADR-0016](adr/0016-versioned-install-separate-from-the-checkout.md)). | B-104 |
@@ -309,7 +310,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Responsive; Xeneon strip shows status first; 16:9 and 21:9 too | B-101, B-105, B-107 |
 | Touch, drag and drop | B-103, B-212, B-403 |
 | Aesthetic, one visual convention from the start, light and dark | B-101, B-102 |
-| Mobile and other devices later, trusted devices, security first | Phase 7, D-14, D-15; seams in B-113 to B-115 |
+| Mobile and other devices later, trusted devices, security first | Phase 7, D-14, D-15; seams in B-113 to B-115 and B-119 |
 | Extras accepted 2026-12-21: Stream Deck, Actions Ring, dictation, phone push, limits, digest, palette | B-601 to B-606, B-701 |
 | Skills and commands catalog, clickable | B-310 |
 | Todo and reminders that cannot be missed | B-405, B-210 |
@@ -354,7 +355,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Level | Share | Tool | Covers | PR budget |
 |-------|-------|------|--------|-----------|
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
-| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min on Windows |
+| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min for each half on Windows |
 | E2E | few | Playwright on the dashboard plus a hub in **demo mode** | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; a full nightly run is decided with them (§7.5) |
 | Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`) | `core` without the runner; later `contracts`, `agents` parsers and state, `hub/domain` | < 3 min, when a PR changes one of them |
 
@@ -402,8 +403,13 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 
 - **The budget of a pull request is 10 minutes** for each job, and it is the
   `timeout-minutes` of the job. One that takes longer is stopped and its check does not
-  pass; GitHub shows it as cancelled. Both jobs, Ubuntu and Windows, run in full on
-  every pull request, whatever it changes, because Windows is the main platform.
+  pass; GitHub shows it as cancelled. Ubuntu and Windows run in full on every pull
+  request, whatever it changes, because Windows is the main platform.
+- **Windows is divided over three runners** (B-117): the integration tests in two
+  halves, and every other step. In one job it took 293 to 442 s, now the common result
+  is there after 180 to 193 s (the first three runs). When a test job passes
+  4 minutes, a third one is one more entry in `.github/workflows/ci.yml`. More workers
+  on one runner were no way out: not faster, and tests failed (measured in #51).
 - **There is no nightly run**: nobody would see it fail. This is decided again when the
   Playwright tests come.
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its

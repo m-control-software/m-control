@@ -31,7 +31,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'pnpm'
 
-      # Tools must run on the minimum supported Python (AGENTS.md: 3.10+).
+      # Tools must run on the minimum supported Python (tools/AGENTS.md).
       - name: Setup Python
         uses: actions/setup-python@v7
         with:
@@ -51,14 +51,26 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
 
-  # The Windows-only tool tests (stream-deck, chrome-bridge, logi-options) skip
-  # on Ubuntu; this job is where they run. It always runs, like the one above. A job of
-  # its own rather than a matrix entry, so that it can be filtered if it ever has to be.
-  # Its steps must equal the ones above: test/agent-config.test.ts compares them.
-  ci-windows:
-    name: pnpm verify (Windows)
+  # The Windows-only tool tests (stream-deck, chrome-bridge, logi-options) skip on Ubuntu;
+  # these jobs are where they run. They always run, like the one above. In one job it all
+  # took 5 to 7 minutes, so it is divided over three runners: `verify` holds the arguments
+  # of each. test/agent-config.test.ts fails when a step or a shard is in none of them, or
+  # in two, and when the steps below are not the ones above.
+  windows:
+    name: Windows, ${{ matrix.part }}
     runs-on: windows-latest
     timeout-minutes: 10
+    strategy:
+      # A failure in one part must not hide what the others find.
+      fail-fast: false
+      matrix:
+        include:
+          - part: checks
+            verify: --skip=test-integration
+          - part: tests 1 of 2
+            verify: --only=install --only=test-integration --shard=1/2
+          - part: tests 2 of 2
+            verify: --only=install --only=test-integration --shard=2/2
 
     steps:
       - name: Checkout
@@ -85,7 +97,25 @@ jobs:
         run: node scripts/setup-linters.mjs
 
       - name: Verify
-        run: node scripts/verify.mjs
+        run: node scripts/verify.mjs ${{ matrix.verify }}
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
+
+  # One result for the three, under the name that a merge looks for. `always()`, because
+  # GitHub skips a job whose `needs` failed, and a skipped check counts as passed. The
+  # result is `success` only when every part ran and passed.
+  ci-windows:
+    name: pnpm verify (Windows)
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Every part passed
+        run: |
+          echo "The Windows parts together: $RESULT"
+          test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.windows.result }}

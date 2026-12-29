@@ -6,7 +6,7 @@ stdout -> NDJSON ToolEvent lines ONLY (never bare print())
 stderr -> raw diagnostic output (allowed, not parsed)
 exit      0 = success, 1 = expected failure (after error event), >= 2 = crash
 
-Standard library only, Python 3.10+ — tools stay standalone.
+Standard library only, Python 3.11+ — tools stay standalone.
 
 The tool id and the required config keys come from manifest.json, so the
 manifest stays the single source of truth for both.
@@ -14,7 +14,7 @@ manifest stays the single source of truth for both.
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 MANIFEST = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8-sig"))
@@ -29,7 +29,7 @@ TOOL_ID = MANIFEST["id"]
 def emit(event_type: str, payload: dict) -> None:
     event = {
         "type": event_type,
-        "ts": datetime.now(timezone.utc).isoformat(),
+        "ts": datetime.now(UTC).isoformat(),
         "toolId": TOOL_ID,
         "payload": payload,
     }

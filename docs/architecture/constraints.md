@@ -77,10 +77,13 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
   field, no path and no header. Its messages are written by hand, and of an error the log has the
   kind and the place, because messages quote data (`JSON.parse` does).
 - **The hub keeps no credential that it issues.** A digest of it is in `devices.json`, the one of `mctl` is
-  only in memory, and a one-time code too. A credential travels in `Authorization` and nowhere else:
-  never in a cookie, an address, a file, a log or an argument of a process.
+  only in memory, and a one-time code too. A credential travels in `Authorization`, or in
+  the first message of the event stream, and nowhere else: never in a cookie, an address, a file, a log or an argument of a process.
 - **No request to the hub gets past the gate** (`apps/hub/src/domain/gate.ts`), whatever its kind, and no
   answer has a header that lets another origin in.
+- **What a device sees of a session is decided in one place,** `viewOf()` in `apps/hub/src/domain/view.ts`. A
+  `local-only` session, and one whose sensitivity nobody set, never leaves this machine, and nothing tells another
+  device that it was left out (D-15).
 - **The hub never copies or syncs credentials.** This covers the
   credentials in the config and those that the hub reads from an agent's
   files, not the ones that the hub itself issues to its clients. The hub may
@@ -166,7 +169,7 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | ESLint + Prettier | All TS/JS: workspaces, tests, scripts, hooks, tool and template JS. `no-explicit-any` warns; `no-console` is **off** (see §1) |
 | `pnpm boundaries` (dependency-cruiser) | All TS/JS: the import rules of §1; the rules are in `scripts/boundary-rules.mjs`. It cannot see a path put together at run time, `createRequire(…)('x')`, `process.getBuiltinModule` reached in a roundabout way (the header of `scripts/boundaries.mjs` has the forms), `importScripts()`, a script started as a process, or what Python and PowerShell tools import; review covers those |
 | `pnpm specs` (OpenSpec) | Every spec and open change in `openspec/` is well-formed (`openspec validate --all --strict`), and there is at least one. A test fails on an archived change with an open task. Neither compares a spec with the code: tests and review do |
-| ruff | All Python: py310 target, pyflakes, pycodestyle, bugbear, pyupgrade |
+| ruff | All Python: py311 target, pyflakes, pycodestyle, bugbear, pyupgrade |
 | PSScriptAnalyzer | All `.ps1`: syntax, commands and types checked against Windows PowerShell 5.1; no `Write-Host` in tools |
 | Discovery + schema | Manifest shape, runtime, kebab-case id, config-key shape, `timeoutMs`, `tags`; `manifest.v1.schema.json` must agree (`test/manifest-schema.test.ts`) |
 | `test/conformance.int.test.ts` | Per tool: layout, README documents every config key, listed in `AGENTS.md`, smoke config; a malformed request and missing required config both end in a well-formed `error` |

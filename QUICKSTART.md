@@ -27,7 +27,7 @@ m-control/
 - pnpm 10+, which switches to the pinned version by itself (none yet? run
   `npx get-pnpm` in the checkout)
 - Git
-- Python 3.10+ (for Python tools such as `hello-python`)
+- Python 3.11+ (for Python tools such as `hello-python`)
 
 ## 1. Install dependencies
 
