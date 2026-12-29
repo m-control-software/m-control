@@ -24,4 +24,4 @@ override it with `runtimes.python` in `~/.m-control/config.json`.
 
 ## External dependencies
 
-Python 3.10+ (standard library only).
+Python 3.11+ (standard library only).

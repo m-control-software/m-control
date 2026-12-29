@@ -27,7 +27,7 @@ The key architectural bet: tools are **separate processes** (any language), orch
 - pnpm 10+, which switches to the pinned version by itself (none yet? run
   `npx get-pnpm` in the checkout)
 - Git
-- Python 3.10+ (for Python tools)
+- Python 3.11+ (for Python tools)
 
 ---
 

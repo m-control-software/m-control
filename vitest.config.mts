@@ -49,7 +49,13 @@ export default defineConfig({
       },
       {
         extends: true,
-        test: { name: 'integration', include: testsNamed(INTEGRATION) },
+        test: {
+          name: 'integration',
+          include: testsNamed(INTEGRATION),
+          // Not the default of 5 s: the first PowerShell on a fresh Windows runner takes
+          // 4 to 5 s to start, and which test meets it depends on the shard.
+          testTimeout: 20_000,
+        },
       },
     ],
   },

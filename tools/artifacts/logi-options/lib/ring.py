@@ -526,7 +526,7 @@ def new_app(stem: str, display: str, now: dt.datetime | None = None) -> tuple[di
                        "name": "main", "parentModeName": None, "displayName": "Main"}],
             "defaultProfileName": None, "isEnabled": True}
     profile_name, workspace = _gid("profile", stem), _gid("workspace", stem)
-    stamp = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%S.%f") + "0Z"
+    stamp = (now or dt.datetime.now(dt.UTC)).strftime("%Y-%m-%dT%H:%M:%S.%f") + "0Z"
     profile = {
         "$type": "Loupedeck.Service.ApplicationProfile, LoupedeckService",
         "name": profile_name, "profileFlags": "None", "displayName": f"{display} Profile", "description": None,

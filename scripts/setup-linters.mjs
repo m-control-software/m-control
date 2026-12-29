@@ -6,7 +6,9 @@
 // ruff goes into the user site of the Python that runs the tools (python on
 // Windows, python3 elsewhere) and runs as `python -m ruff`, so PATH does not
 // matter. PSScriptAnalyzer is installed for the current user from the
-// PowerShell Gallery via pwsh.
+// PowerShell Gallery via pwsh. Install-PSResource does that in a third of the time of
+// Install-Module, and comes with PowerShell 7.4; an older one still gets the latter.
+// Both trust the gallery for this one call and change no setting.
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -37,14 +39,17 @@ run(python, [
   '--disable-pip-version-check',
   `ruff==${versions.ruff}`,
 ]);
+const analyzer = versions.PSScriptAnalyzer;
 run('pwsh', [
   '-NoProfile',
   '-NonInteractive',
   '-Command',
   `$ErrorActionPreference = 'Stop'; ` +
-    `if (-not (Get-Module -ListAvailable PSScriptAnalyzer | Where-Object { $_.Version -eq '${versions.PSScriptAnalyzer}' })) { ` +
-    `Install-Module PSScriptAnalyzer -RequiredVersion ${versions.PSScriptAnalyzer} -Scope CurrentUser -Force }`,
+    `if (Get-Module -ListAvailable PSScriptAnalyzer | Where-Object { $_.Version -eq '${analyzer}' }) { exit 0 } ` +
+    `if (Get-Command Install-PSResource -ErrorAction Ignore) { ` +
+    `Install-PSResource PSScriptAnalyzer -Version ${analyzer} -Scope CurrentUser -TrustRepository } ` +
+    `else { Install-Module PSScriptAnalyzer -RequiredVersion ${analyzer} -Scope CurrentUser -Force }`,
 ]);
 console.log(
-  `setup-linters: ruff ${versions.ruff}, PSScriptAnalyzer ${versions.PSScriptAnalyzer} ready.`
+  `setup-linters: ruff ${versions.ruff}, PSScriptAnalyzer ${analyzer} ready.`
 );
