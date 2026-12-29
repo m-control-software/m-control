@@ -7,6 +7,7 @@ import {
   hubRecordFile,
   openHubChannel,
 } from '@m-control/core';
+import { randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as net from 'net';
 
@@ -64,6 +65,51 @@ const isAnswered = (address: string) =>
     socket.once('error', () => finish(false));
   });
 
+/**
+ * The record with the proof of this hub (see hub-channel.ts in core). `mctl` believes only an
+ * answer with the proof that is in the file, and without one nobody can stop this hub on
+ * Windows. So it is written again when somebody has deleted or changed it.
+ */
+function keepRecord(stateDir: string, record: HubRecord) {
+  const file = hubRecordFile(stateDir);
+  const proof = randomBytes(32).toString('base64url');
+  const content = JSON.stringify({ ...record, proof });
+  let isCleared = false;
+  let isFaulty = false;
+  const isThere = (): boolean => {
+    try {
+      return fs.readFileSync(file, 'utf-8') === content;
+    } catch {
+      // Gone, or not readable. When it cannot be written either, that is said.
+      return false;
+    }
+  };
+  return {
+    proof,
+    write() {
+      // The mode counts only for a new file, and an old one can have any.
+      if (process.platform !== 'win32' && fs.existsSync(file))
+        fs.chmodSync(file, 0o600);
+      fs.writeFileSync(file, content, { mode: 0o600 });
+    },
+    /** Before each answer. A fault is told once, until the record is there again. */
+    keep(onFault: (err: unknown) => void) {
+      try {
+        if (!isCleared && !isThere()) this.write();
+        isFaulty = false;
+      } catch (err) {
+        if (!isFaulty) onFault(err);
+        isFaulty = true;
+      }
+    },
+    clear() {
+      isCleared = true;
+      fs.rmSync(file, { force: true });
+    },
+  };
+}
+type KeptRecord = ReturnType<typeof keepRecord>;
+
 /** What a client gets back, and what else has to happen. */
 export interface Commands {
   status(): HubStatus;
@@ -75,6 +121,8 @@ export interface Commands {
   code(): HubSecret<'code'> | undefined;
   /** Called when the answer is sent. The connection stays open until the process ends. */
   stop(): void;
+  /** Called when the record was gone and cannot be written again. */
+  recordFault(err: unknown): void;
 }
 
 function answerTo(command: unknown, commands: Commands): object {
@@ -89,14 +137,21 @@ function answerTo(command: unknown, commands: Commands): object {
   }
 }
 
-function serve(socket: net.Socket, commands: Commands): void {
+function serve(
+  socket: net.Socket,
+  commands: Commands,
+  record: KeptRecord
+): void {
   let received = '';
   // A client that leaves early is no fault of the hub.
   socket.on('error', () => socket.destroy());
   const timer = setTimeout(() => socket.destroy(), REQUEST_MS);
   socket.on('close', () => clearTimeout(timer));
-  const say = (content: object, then?: () => void) =>
-    socket.write(`${JSON.stringify(content)}\n`, then);
+  const say = (content: object, then?: () => void) => {
+    record.keep((err) => commands.recordFault(err));
+    const { proof } = record;
+    socket.write(`${JSON.stringify({ ...content, proof })}\n`, then);
+  };
   const onData = (chunk: Buffer) => {
     received += chunk;
     const end = received.indexOf('\n');
@@ -137,7 +192,8 @@ export interface Channel {
  * The name of the process comes first: whoever has the lock can then be told for sure. The
  * lock decides alone. On Linux it cannot be the file of the channel: a
  * killed hub leaves that, and when several start at once, one removes the new file of
- * another. Then the record, so that it is right for whoever finds the channel.
+ * another. Then the record, so that it is right for whoever finds the channel. Only the hub
+ * that gets the channel leaves one.
  */
 export async function becomeTheHub(
   stateDir: string,
@@ -146,27 +202,25 @@ export async function becomeTheHub(
 ): Promise<Channel | null> {
   await hold(hubProcessName(stateDir, record.pid));
   if (!(await hold(hubLockName(stateDir)))) return null;
-  fs.writeFileSync(hubRecordFile(stateDir), JSON.stringify(record), {
-    mode: 0o600,
-  });
 
   const { address } = openHubChannel(stateDir);
   const isFile = process.platform !== 'win32';
-  if (isFile) {
-    // Only where the lock is no lock: macOS, or a container that shares the folder.
-    if (await isAnswered(address)) return null;
-    fs.rmSync(address, { force: true });
-  }
+  // Only where the lock is no lock: macOS, or a container that shares the folder.
+  if (isFile && (await isAnswered(address))) return null;
+  const kept = keepRecord(stateDir, record);
   try {
-    await listen(address, (socket) => serve(socket, commands));
+    kept.write();
+    if (isFile) fs.rmSync(address, { force: true });
+    await listen(address, (socket) => serve(socket, commands, kept));
   } catch (err) {
+    kept.clear();
     if (isTaken(err)) return null;
     throw err;
   }
   return {
     clear() {
       if (isFile) fs.rmSync(address, { force: true });
-      fs.rmSync(hubRecordFile(stateDir), { force: true });
+      kept.clear();
     },
   };
 }

@@ -22,6 +22,9 @@ in `docs/architecture/OVERVIEW.md` → "Components".
 - `packages/core/src/installation.ts`, `packages/core/src/hub-place.ts` and
   `packages/core/src/hub-channel.ts` are here because `mctl` and the hub need the same rules and
   may not import each other. They load nothing but Node built-ins: `mctl` runs them often.
+- **Whoever answers on the local channel is the hub only with the `proof` of its record** (B-118). `askHub()` and
+  `askHubForSecret()` check it and take it out of what they give. Never print, log, send or return it, never compare
+  two missing ones, and use nothing of a `foreign` outcome, no process id either.
 
 ## Changing a contract
 

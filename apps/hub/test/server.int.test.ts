@@ -709,7 +709,8 @@ describe('the sign-in', () => {
         [
           '-NoProfile',
           '-Command',
-          `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); 'held'; Start-Sleep -Milliseconds 400; $f.Close()`,
+          // No cmdlet while the file is open: loading its module took longer than the hub waits.
+          `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); [Console]::WriteLine('held'); [Threading.Thread]::Sleep(400); $f.Close()`,
         ],
         { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] }
       );

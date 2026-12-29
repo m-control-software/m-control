@@ -53,9 +53,16 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
   runs, none is started. v0.4.0 and older have no hub, and their installers do not know one: run
   `mctl hub stop` before you install such a version again.
 - **A computer that others use too:** the hub is for one user. Another user cannot command it or read its
-  files, but can take its port, or on Windows its name, while it does not run, and play the hub. Nothing on
-  one machine can prevent the first. Do not use the hub next to users that you do not trust, and leave
-  `M_CONTROL_STATE_DIR` in a folder that only you can write to.
+  files, but can take its names or its port while it does not run. `mctl` believes a program with the names
+  only when it proves to be your hub, and says what to do when it does not; your hub starts when that program
+  has ended. One case is open on Windows: after a hub was killed, a program that takes the names and says
+  nothing can look like a hub that hangs. `mctl hub stop`, an install or a rollback can then end one other
+  process of yours, the one that has got the process id of the killed hub. Nothing on one machine can
+  protect the port: a page at the address of the hub can be a foreign one while the hub does not run. Do not
+  use the hub next to users that you do not trust.
+- **`M_CONTROL_STATE_DIR` outside of your home:** such a folder is only as private as its place. On Windows, a
+  new folder outside of your home often lets every user write into it, and then nothing protects the hub.
+  Choose one that only you can read and write.
 - **Which one runs:** `mctl --version`, or `mctl doctor` for more.
 
 ### Windows
