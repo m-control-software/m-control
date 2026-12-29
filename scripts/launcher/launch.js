@@ -203,10 +203,13 @@ function endHub(app, from, to) {
   const mctl = path.join(app, from, 'apps/mctl/dist/bundle/index.js');
   const args = [mctl, 'hub', 'stop', '--after-switch'];
   const { spawnSync } = require('node:child_process');
-  const r = spawnSync(process.execPath, args, { stdio: 'inherit' });
-  if (r.status !== 0) {
+  const isDone =
+    fs.existsSync(mctl) &&
+    spawnSync(process.execPath, args, { stdio: 'inherit' }).status === 0;
+  if (!isDone) {
     console.error(
-      `m-control: a hub of ${from} may still run, see above. The switch is done.`
+      `m-control: the hub of ${from} could not be stopped, if one runs. ` +
+        'It ends with the next update or a restart of the computer. The switch is done.'
     );
   }
 }

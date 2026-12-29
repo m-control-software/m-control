@@ -395,6 +395,18 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
       await expectHubOf(box, B);
     });
 
+    it('is done in one line when the mctl it leaves is missing', async ({
+      onTestFinished,
+    }) => {
+      const box = newOldBox(onTestFinished);
+      fs.rmSync(path.join(rootOf(box, B), 'apps/mctl/dist/bundle/index.js'));
+      const { stderr } = await rollback(box);
+      expect(box.current()).toBe(OLD);
+      expect(stderr.trim().split('\n')).toEqual([
+        expect.stringMatching(/hub of .* could not be stopped.*next update/),
+      ]);
+    });
+
     it('says nothing when no hub runs', async ({ onTestFinished }) => {
       const box = newOldBox(onTestFinished);
       const { stdout, stderr } = await rollback(box);
@@ -424,6 +436,44 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     });
   });
 });
+
+describe(
+  'the way back from a hub that does not start',
+  { timeout: LIMIT },
+  () => {
+    const THEN_START = 'mctl rollback, then mctl hub start';
+    it.each([
+      ['has a hub', A, '', (text: string) => text.includes(THEN_START)],
+      [
+        'has none',
+        OLD,
+        OLD,
+        (text: string) =>
+          !text.includes(THEN_START) && /mctl rollback.*has no hub/.test(text),
+      ],
+      ['is not there', undefined, '', (text: string) => !/rollback/.test(text)],
+    ])(
+      'is only named when it works: the version before %s',
+      async (_what, previous, withoutHub, isRight) => {
+        const box = newInstalledBox(onTestFinished, [B, previous ?? A], {
+          withoutHub,
+        });
+        fs.writeFileSync(
+          box.inHome('app', 'current.json'),
+          JSON.stringify({ current: B, previous })
+        );
+        await hubThatEndsAt(box, 'status', onTestFinished);
+        const { status, stderr } = await box.afterSwitch({
+          TRIAL_FAULT: 'loading',
+        });
+        expect(status).toBe(1);
+        expect(stderr).toContain('it cannot be loaded');
+        expect(stderr).toContain('mctl hub start');
+        expect(isRight(stderr), stderr).toBe(true);
+      }
+    );
+  }
+);
 
 describe('after-switch.js', { timeout: LIMIT }, () => {
   /** A stand-in for mctl that writes down its calls, and fails at one of them. */

@@ -57,13 +57,28 @@ try {
   );
 }
 
+/** How to go back when the new hub does not start. Only what works: v0.4.0 has no hub. */
+function wayBack() {
+  let previous;
+  try {
+    const pointer = path.join(home, 'app', 'current.json');
+    ({ previous } = JSON.parse(fs.readFileSync(pointer, 'utf8')));
+  } catch {
+    // Then nobody knows a way back, and `mctl` says what is wrong with the file.
+  }
+  if (!previous) return '';
+  return fs.existsSync(path.join(home, 'app', previous, 'apps', 'hub'))
+    ? '\n     Or go back:   mctl rollback, then mctl hub start'
+    : `\n     Or go back:   mctl rollback (${previous} has no hub)`;
+}
+
 // A hub of another version makes way for the one of this version. When none runs, this
 // starts none and says nothing. `mctl` has a limit for every wait.
 const hub = runMctl(['hub', 'start', '--after-switch'], { stdio: 'inherit' });
 if (hub.status !== 0) {
   warn(
     'The hub of this version does not run, see above.\n' +
-      '     Try it again: mctl hub start\n' +
-      '     Or go back:   mctl rollback, then mctl hub start'
+      '     Try it again: mctl hub start' +
+      wayBack()
   );
 }
