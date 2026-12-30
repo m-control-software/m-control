@@ -743,8 +743,11 @@ async function askForDemo({ kind }: Copy): Promise<HubStatus | undefined> {
   const stateDir = hubStateDir(kind, process.env, true);
   const answer = await Promise.race([
     askHub(stateDir, 'status', { limitMs: DEMO_MS }).catch(() => undefined),
-    // The limit alone is not enough: whoever does not prove to be a hub gets more time.
-    pause(DEMO_MS).then(() => undefined),
+    // The limit alone is not enough: whoever does not prove to be a hub gets more time. In two steps,
+    // because a timer that is over comes before an answer that arrived while this process stood still.
+    pause(DEMO_MS)
+      .then(() => pause(DEMO_MS / 2))
+      .then(() => undefined),
   ]);
   return answer?.outcome === 'answered' && answer.status.demo
     ? answer.status
