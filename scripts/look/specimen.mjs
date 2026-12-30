@@ -1,6 +1,6 @@
 // The specimen: the screens of the approved design (docs/design/) with every status
 // and every fixed text, for the checks of `pnpm look` and for a person to look at. It
-// is no product UI and no start of one: B-105 builds the components.
+// is no product UI and no start of one: B-125 builds the components.
 //
 // Text that comes from the user's work goes through `user()`. That is the only text
 // that may be cut. The texts use the longest value that can happen, such as a wait of

@@ -10,6 +10,11 @@ with 0 when the file was handed over.
 - **WHEN** a hub runs and the user runs `mctl hub open`
 - **THEN** the default browser shows the dashboard, that browser is signed in, and the exit code is 0
 
+#### Scenario: A folder with any name
+- **WHEN** the path of the state folder has spaces, or letters that the code page of Windows does not have, and the user
+  runs `mctl hub open`
+- **THEN** the default browser shows the dashboard all the same
+
 #### Scenario: The system has nothing to open it with
 - **WHEN** the system has no program that opens such a file, and the user runs `mctl hub open`
 - **THEN** the message names the file and says to open it in a browser within a minute, and the exit code is 1
@@ -39,7 +44,7 @@ most one such file in a state folder: the command writes over the one before, an
 ### Requirement: hub open opens nothing for a hub that it does not believe
 `mctl hub open` SHALL write no file and start no program when no hub runs, when the hub starts or stops at that
 moment and does not answer within the limit, when another program has the place of the hub, and when the hub is too old
-to hand out a code. It SHALL say which of these it is and what to do, and exit with 1.
+to hand out a code or to have a page. It SHALL say which of these it is and what to do, and exit with 1.
 
 #### Scenario: No hub runs
 - **WHEN** no hub runs and the user runs `mctl hub open`

@@ -1,4 +1,4 @@
-# Spec Delta
+# dashboard Specification
 
 ## Purpose
 
@@ -6,12 +6,15 @@ What the page of the dashboard does that its user can see: how a browser becomes
 keeps, and what it says. The page is served by the hub (`hub-api`) and opened by `mctl hub open` (`cli`). It has one
 screen so far; the layouts, the stream and the tiles come with B-123 to B-125.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The page signs in with the code of its address
 A page that is loaded with a code after `#` and is not signed in SHALL trade that code at the hub for a credential, and
 SHALL keep the credential in the storage of the browser for the origin of the page. Every later visit of that browser
 SHALL be signed in without a code.
+
+A browser that keeps nothing for the page SHALL be told that it is not signed in, and its code SHALL NOT be traded,
+because it would be another device at every visit.
 
 #### Scenario: The first visit
 - **WHEN** `mctl hub open` leads a browser that was never signed in to the page
@@ -24,6 +27,10 @@ SHALL be signed in without a code.
 #### Scenario: Another browser
 - **WHEN** the user opens the address of the hub in a browser that was never signed in, without a code
 - **THEN** the page says that it is not signed in, and names the command that signs it in
+
+#### Scenario: A browser that keeps nothing
+- **WHEN** the storage of a browser is turned off, and `mctl hub open` leads it to the page
+- **THEN** the page says that it is not signed in, and the hub has no more devices than before
 
 ### Requirement: The code leaves the address at once
 The page SHALL take the code out of the address bar before it does anything else, whether the code is used or not. The
@@ -59,7 +66,7 @@ when the hub does not know it, when a code is refused, when the hub signs nobody
 The page SHALL say exactly one of these: that it is signed in; that it is not, and how to sign in; that the code was
 refused; that the hub could not sign it in; or that the hub does not answer. It SHALL say that the hub does not answer
 at the latest five seconds after it was loaded, and SHALL NOT say that it is signed in unless the hub has confirmed the
-credential in this visit.
+credential in this visit. Until it knows, it SHALL show the logo and the version, and claim nothing.
 
 #### Scenario: The hub stops while the page loads
 - **WHEN** the hub has served the page and stops answering before the page has asked who it is

@@ -1,7 +1,7 @@
 /*
  * The look of the specimen page (scripts/look/specimen.mjs). It has the approved
  * layout (docs/design/) and takes every value from the tokens, which `pnpm raw-values`
- * checks. It is no product UI: B-105 builds the components.
+ * checks. It is no product UI: B-125 builds the components.
  */
 
 *,
