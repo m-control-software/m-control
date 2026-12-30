@@ -122,6 +122,16 @@ async function main(): Promise<void> {
     const later = path.join(process.cwd(), 'a-day-later');
     Date.now = () => now() + (fs.existsSync(later) ? 24 * 60 * 60 * 1000 : 0);
   }
+  if (fault === 'slow-disk') {
+    // As when a scanner has the file, from the moment when the test says so.
+    const rename = fs.promises.rename;
+    const slow = path.join(process.cwd(), 'slow');
+    fs.promises.rename = async (from, to) => {
+      if (fs.existsSync(slow))
+        await new Promise((resolve) => setTimeout(resolve, 2300));
+      return rename(from, to);
+    };
+  }
   // Until the test lets it go on.
   const gate = process.env['TRIAL_GATE'];
   while (gate && !fs.existsSync(gate)) {

@@ -392,6 +392,46 @@ describe('a removal at the same moment as', { timeout: LIMIT }, () => {
   });
 });
 
+describe(
+  'a removal that takes a while to be written',
+  { timeout: LIMIT },
+  () => {
+    async function slowly() {
+      const box = newBox();
+      const { port } = await box.started({ TRIAL_FAULT: 'slow-disk' });
+      const browser = await browserOf(box.state, port);
+      fs.writeFileSync(box.inState('slow'), '');
+      const started = Date.now();
+      const removal = box
+        .mctl(['hub', 'devices', 'remove', short(browser)])
+        .then((result) => ({ ...result, ms: Date.now() - started }));
+      // It is out long before that.
+      await until(
+        'it is out',
+        async () => (await approve(port, browser.credential)) === 401
+      );
+      expect(Date.now() - started).toBeLessThan(2000);
+      expect(await idsIn(box.state)).toContain(browser.id);
+      return { box, browser, removal };
+    }
+
+    it('is answered when it is written, and not before', async () => {
+      const { box, browser, removal } = await slowly();
+      expect(await removal).toMatchObject({ status: 0, stderr: '' });
+      expect((await removal).ms).toBeGreaterThan(2200);
+      expect(await idsIn(box.state)).not.toContain(browser.id);
+    });
+
+    it('is finished by a stop', async () => {
+      const { box, browser, removal } = await slowly();
+      const stop = await box.mctl(['hub', 'stop']);
+      expect(stop).toMatchObject({ status: 0, stderr: '' });
+      await removal;
+      expect(await idsIn(box.state)).not.toContain(browser.id);
+    });
+  }
+);
+
 describe('a removal that cannot be written', { timeout: LIMIT }, () => {
   /** A browser that is out, and is in the file all the same. */
   async function removed(extra: NodeJS.ProcessEnv = {}) {
