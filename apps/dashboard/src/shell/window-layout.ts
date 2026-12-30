@@ -1,6 +1,7 @@
 import {
   DestroyRef,
   DOCUMENT,
+  effect,
   Injectable,
   inject,
   signal,
@@ -16,6 +17,11 @@ export class WindowLayout {
   readonly current = this.now.asReadonly();
 
   constructor() {
+    // On the root: every size of the tokens comes from there. As an effect, so that it changes
+    // together with the parts of the shell, and no frame has the one without the other.
+    effect(() => {
+      this.document.documentElement.dataset['layout'] = this.now().id;
+    });
     const follow = () => this.now.set(this.choose(this.now()));
     this.window.addEventListener('resize', follow);
     inject(DestroyRef).onDestroy(() =>
@@ -25,9 +31,6 @@ export class WindowLayout {
 
   private choose(current?: ReturnType<typeof layoutFor>) {
     const { innerWidth, innerHeight } = this.window;
-    const layout = layoutFor(innerWidth, innerHeight, current);
-    // On the root: every size of the tokens comes from there.
-    this.document.documentElement.dataset['layout'] = layout.id;
-    return layout;
+    return layoutFor(innerWidth, innerHeight, current);
   }
 }
