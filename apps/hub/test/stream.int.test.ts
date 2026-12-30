@@ -829,6 +829,18 @@ describe('a device that is removed', () => {
     await vi.waitFor(() => expect(openOf(1)).toBe(0));
   });
 
+  it('does not count one that it has ended, while the client says nothing to that', async () => {
+    await restart({ closeMs: 1500 });
+    const client = raw(good(), frame(helloOf(DASHBOARD)));
+    await client.until('"devices"');
+    expect(openOf(1)).toBe(1);
+    // One message too many, so the hub closes the stream. This client does not answer.
+    client.socket.write(frame('{}'));
+    await vi.waitFor(() => expect(openOf(1)).toBe(0), { timeout: 1000 });
+    expect(streams.size).toBe(1);
+    expect(await remove(1)).toBe(0);
+  });
+
   it('notes when a device was here, when its stream begins', async () => {
     const lastSeen = (n: number) =>
       made.listDevices().find(({ id }) => id === idOf(n))?.lastSeenAt;
