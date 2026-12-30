@@ -19,8 +19,7 @@ that names it. Group 8 is question 2 and is built last, or not at all.
 
 ## 3. The tile and the board
 
-- [ ] 3.1 The tile with its styles as a file: large and compact, every look of `STATUSES`, the wait bar, the name in two
-  parts. No look of a control
+- [ ] 3.1 The tile with its styles as a file: large and compact, every look of `STATUSES`, the wait bar. No look of a control
 - [ ] 3.2 The board: measures itself, follows `boardPlan`, scrolls, joins tiles of one project, asks for short words
   after a render (question 1: A is what `boardPlan` does)
 - [ ] 3.3 One clock of a second; a tile changes the page only when a text changes, with a test that counts
@@ -34,7 +33,9 @@ that names it. Group 8 is question 2 and is built last, or not at all.
 
 ## 5. Names
 
-- [ ] 5.1 The tooltip: mouse and focus, only what is cut, never after a touch, inside of the board, Esc
+- [ ] 5.1 `fitName`: the middle of project and branch, only the start below 7 letters, and only when the name, its room
+  or the font changed
+- [ ] 5.2 The tooltip: mouse and focus, only what is cut, never after a touch, inside of the board, Esc
 
 ## 6. The kitchen sink and `pnpm look`
 

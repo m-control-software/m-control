@@ -33,7 +33,7 @@ fonts (B-111); real sessions (B-109); pictures as baselines (B-107); a look at i
 2. The two that wait are lit and have a wait bar that fills. Nothing else has the strongest colour.
 3. A window of 844 × 300 shows smaller tiles, three in a row, and the board scrolls. Every status and every time can be
    read.
-4. The mouse over "quillbase-doc… -service" shows the whole name. On the Xeneon, by touch, nothing pops up.
+4. The mouse over "quillbase-doc…r-service" shows the whole name. On the Xeneon, by touch, nothing pops up.
 5. `mctl hub stop --demo`: within two seconds every tile is hatched and says "No reading" and what it was last.
 6. A tap on a tile does nothing yet, and a tile does not look as if it did.
 
