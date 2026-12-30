@@ -19,8 +19,8 @@ change('packages/core/src/hub-channel.ts', [
   const t0 = Date.now();
   const said = await askChannelIn(stateDir, command, options, read, (step) => steps.push({ t: Date.now() - t0, ...step }));
   const { outcome } = said as NoAnswer;
-  if (!['answered', 'nobody', 'refused'].includes(outcome) && process.env.PROBE_FILE)
-    fs.appendFileSync(process.env.PROBE_FILE, JSON.stringify({ at: new Date().toISOString(), took: Date.now() - t0, said, last: steps.slice(-6), count: steps.length }) + '\\n');
+  if ((!['answered', 'nobody', 'refused'].includes(outcome) || Date.now() - t0 > 600) && process.env.PROBE_FILE)
+    fs.appendFileSync(process.env.PROBE_FILE, JSON.stringify({ at: new Date().toISOString(), pid: process.pid, command, box: path.basename(path.resolve(stateDir, '../..')), took: Date.now() - t0, said, first: steps.slice(0, 3), last: steps.slice(-6), count: steps.length }) + '\\n');
   return said;
 }
 
@@ -40,6 +40,36 @@ async function askChannelIn<Answer>(`],
       untilClosed
     );
     note({ gave, ...attempt, line: undefined, record: before?.pid ?? null });`],
+]);
+// How long the hub answers nobody, and what it did then.
+change('apps/hub/src/hub.ts', [
+  ['  channel = await becomeTheHub(', `  let doing = 'becoming';
+  let seenAt = Date.now();
+  const note = (what: string, ms: number) => {
+    if (process.env['PROBE_FILE'] && ms > 100)
+      fs.appendFileSync(process.env['PROBE_FILE'], JSON.stringify({ hub: process.pid, at: new Date().toISOString(), box: stateDir.split(/[\\\\/]/).slice(-3)[0], what, ms }) + '\\n');
+  };
+  const step = (next: string) => {
+    note(doing, Date.now() - seenAt);
+    seenAt = Date.now();
+    doing = next;
+  };
+  setInterval(() => { note('lag while ' + doing + ' ' + phase, Date.now() - seenAt); seenAt = Date.now(); }, 20).unref();
+  channel = await becomeTheHub(`],
+  ['    const opened = (store = await openTheStore());', "    step('store');\n    const opened = (store = await openTheStore());"],
+  ['    const known = (devices = await openDevices());', "    step('devices');\n    const known = (devices = await openDevices());\n    step('compose');"],
+  ['    server = await startServer(api, port, streams);', "    step('server');\n    server = await startServer(api, port, streams);\n    step('started');"],
+  ["  phase = 'running';", "  step('running');\n  phase = 'running';"],
+  ["    await server?.stop(REQUESTS_MS);", "    step('stopping server');\n    await server?.stop(REQUESTS_MS);\n    step('closing store');"],
+  ["    channel?.clear();\n    process.exit(EXIT.clean);", "    channel?.clear();\n    step('exit');\n    process.exit(EXIT.clean);"],
+]);
+// Which box belongs to the test.
+change('test/hub-trust.int.test.ts', [
+  ['        const seen = new Set<string>();', `        const seen = new Set<string>();
+        const mark = (what: string) => fs.appendFileSync(process.env.PROBE_FILE!, JSON.stringify({ mark: what, at: new Date().toISOString(), box: path.basename(box.home) }) + '\\n');
+        mark('begin');`],
+  ['          await box.started();\n          // Its record', "          mark('start');\n          await box.started();\n          mark('stop');\n          // Its record"],
+  ['        done = true;', "        mark('end');\n        done = true;"],
 ]);
 change('packages/core/src/runner/process-runner.ts', [
   ['        if (exit || stopped || finished) return;', `        if (process.env.PROBE_FILE) require('fs').appendFileSync(process.env.PROBE_FILE, 'PROBE timeout ' + Date.now() + JSON.stringify({ exit, stopped, finished }) + '\\n');

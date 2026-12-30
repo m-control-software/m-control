@@ -8,11 +8,11 @@ permissions:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3]
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -26,25 +26,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node probe/trace.mjs
       - run: pnpm build
-      - name: Codes of a pipe
-        shell: bash
-        run: |
-          node probe/pipe-codes.mjs 40
-          node probe/burn.mjs 8 60 &
-          node probe/pipe-codes.mjs 50
-      - name: The two tests, again and again
+      - name: The shard of CI that has both tests, again and again
         shell: bash
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
-          PROBE_FILE: ${{ runner.temp }}\probe.jsonl
         run: |
+          export PROBE_FILE="$RUNNER_TEMP\\probe.jsonl"
           touch "$PROBE_FILE"
-          for i in $(seq 1 9); do
+          for i in 1 2 3 4 5; do
             echo "== round $i"
-            node probe/burn.mjs $((i % 3 * 4)) 60 &
-            pnpm exec vitest run --project integration test/hub-trust.int.test.ts -t 'starts and stops while' 2>&1 | grep -E 'Tests |AssertionError|Error:' || true
-            for k in 1 2 3; do pnpm exec vitest run --project integration packages/core/test/runner-lifecycle.int.test.ts -t 'does not turn into a timeout' 2>&1 | grep -E "Tests |AssertionError" || true; done
+            echo "== round $i" >> "$PROBE_FILE"
+            pnpm exec vitest run --project=integration --shard=2/2 2>&1 | grep -E 'Tests |AssertionError|FAIL|Duration' || true
           done
           echo "== probe file"
           cat "$PROBE_FILE"
