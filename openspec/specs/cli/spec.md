@@ -490,6 +490,8 @@ or from the system, never from the answer.
   `start` or `stop`
 - **THEN** the hub goes on, and the message says that the hub cannot write `hub.json` into its state folder and what to
   do: on Linux as the most likely case, on Windows as one of two
+- **AND** when the user may not write into the state folder at all, `start` on Linux says only that, names the folder and
+  starts nothing
 - **AND** when the hub can write there again, the next `mctl hub status` shows it as running
 
 #### Scenario: A hub of an administrator on Linux

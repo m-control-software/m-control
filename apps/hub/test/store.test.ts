@@ -651,6 +651,56 @@ describe('a store that another program is just writing', () => {
     expect(names()).toEqual(['hub.db']);
   });
 
+  describe('and that the hub needs long to read', () => {
+    /** Longer than a store may go on changing, when the hub waits for 20 ms. */
+    const READ_MS = 150;
+    /** Each reading of the whole store takes that long. `then` gets how many there were. */
+    function readSlowly(then: (count: number) => void = () => {}) {
+      let count = 0;
+      const open = fs.promises.open;
+      vi.spyOn(fs.promises, 'open').mockImplementation(async (...args) => {
+        const handle = await open(...args);
+        if (args[0] !== at('hub.db')) return handle;
+        await new Promise((resolve) => setTimeout(resolve, READ_MS));
+        const close = handle.close.bind(handle);
+        handle.close = async () => {
+          await close();
+          then(++count);
+        };
+        return handle;
+      });
+    }
+    const change = () => fs.appendFileSync(at('hub.db'), 'more');
+
+    it('is set aside at the first start when nobody writes it', async () => {
+      await filled();
+      fs.truncateSync(at('hub.db'), 4096 * 3);
+      const before = bytes();
+      readSlowly();
+      const { replaced, close } = await open();
+      close();
+      expect(fs.readFileSync(replaced as string).equals(before)).toBe(true);
+    });
+
+    it('is left alone when it was seen to change', async () => {
+      fs.writeFileSync(at('hub.db'), 'x'.repeat(5000));
+      readSlowly(change);
+      expect(await messageOf(open())).toContain('another program is writing');
+      expect(names()).toEqual(['hub.db']);
+    });
+
+    it('is not said to change when it cannot be read any more', async () => {
+      fs.writeFileSync(at('hub.db'), 'x'.repeat(5000));
+      readSlowly(() => {
+        vi.mocked(fs.promises.open).mockRejectedValue(new Error('not now'));
+      });
+      const message = await messageOf(open());
+      expect(message).toContain('not now');
+      expect(message).not.toContain('is writing');
+      expect(names()).toEqual(['hub.db']);
+    });
+  });
+
   it('is damaged when it stays so for as long as the hub waits', async () => {
     fs.writeFileSync(at('hub.db'), 'x'.repeat(5000));
     const from = Date.now();

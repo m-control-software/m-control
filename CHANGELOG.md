@@ -92,6 +92,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Migration:** none for an installed version. A hub that an older checkout has started is not believed either:
   run `mctl hub stop` there first, or end the process that the message names.
 
+- **A very large damaged store of the hub is set aside at the first start.** Before, a start that needed more than 5 seconds
+  to read it ended and blamed another program that did not exist. `mctl hub start` still waits for 15 seconds at most.
 - **An installer that waited for ever.** When the new `mctl` starts but never answers, the installer gives
   up after 30 seconds, says so, and the version in use stays.
 

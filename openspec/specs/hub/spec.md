@@ -334,7 +334,10 @@ file as it is. The message SHALL say what is wrong and what to do.
 
 #### Scenario: A file that is still being written
 - **WHEN** another program copies a good store into the state folder, and the hub is started before the copy is complete
-- **THEN** the hub waits for the end of the copy and runs with that store, or it does not start; the file is not set aside
+- **THEN** the file is not set aside while it changes at least once a second: the hub waits for the end of the copy and
+  runs with that store, or it does not start
+- **AND** a copy that pauses for more than a second can be taken for damage: the hub then starts with an empty store, and
+  the file is kept under another name
 
 #### Scenario: A folder with that name
 - **WHEN** `hub.db` is a folder, and the hub is started
