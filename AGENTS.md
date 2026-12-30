@@ -19,6 +19,7 @@ processes, growing into a control center for one developer's working day
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
 | `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser and the event stream. |
+| `apps/dashboard` | `@m-control/dashboard`, the page that the hub serves, in Angular. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
@@ -31,7 +32,7 @@ processes, growing into a control center for one developer's working day
 
 **Some folders have a guide of their own. Read it before you change anything
 there:** `packages/core/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/tokens/AGENTS.md`,
-`apps/hub/AGENTS.md`, `apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
+`apps/dashboard/AGENTS.md`, `apps/hub/AGENTS.md`, `apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
 
 ### Tools today
 
@@ -50,7 +51,7 @@ Always from the repo root (never `pnpm install` inside a package):
 pnpm install
 pnpm verify                 # everything CI checks, in CI order: the definition of green
 pnpm verify --from=lint     # resume after fixing a failed step (--only=<step> runs one)
-pnpm build                  # core and contracts first, then mctl and the hub
+pnpm build                  # core, contracts, tokens and the page first, then mctl and the hub
 pnpm typecheck              # workspaces and all tests; needs core and contracts built first
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom

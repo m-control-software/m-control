@@ -146,7 +146,8 @@ Where agent code goes:
 
 ### Dependency rules (enforced by dependency-cruiser in `pnpm verify`, B-017)
 
-For product code. Tests may also import `test-support`, development packages and Node
+For product code. Tests, and the config files of tools at the top of a workspace
+(`eslint.config.mjs`), may also import `test-support`, development packages and Node
 built-ins.
 
 | Module | May import |

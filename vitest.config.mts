@@ -42,7 +42,12 @@ export default defineConfig({
           name: 'unit',
           include: testsNamed('.test.ts'),
           // Replaces the defaults, so they are repeated.
-          exclude: [...configDefaults.exclude, `**/*${INTEGRATION}`],
+          exclude: [
+            ...configDefaults.exclude,
+            `**/*${INTEGRATION}`,
+            // They need the compiler of Angular, so `ng test` runs them.
+            'apps/dashboard/test/**',
+          ],
           // Also in vitest.mutation.config.mts.
           setupFiles: [path.resolve(ROOT, 'test-support/unit-guard.ts')],
         },

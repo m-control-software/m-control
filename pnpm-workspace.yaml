@@ -12,8 +12,14 @@ engineStrict: true
 verifyDepsBeforeRun: false
 
 # Install scripts of dependencies are blocked, and an install fails on one that
-# is not named here. None of today's packages has any. To allow one, add
-# `allowBuilds` with its name and the reason.
+# is not named here. To allow one, set it to true and say why. The build of
+# Angular brings the four below. They come ready for every system we use, and
+# their scripts only build or check them again: it works without.
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
 
 # Minutes a version must be public before it is installed: 7 days. Malicious
 # releases are mostly found and removed sooner.

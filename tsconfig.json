@@ -27,5 +27,6 @@
     "test-support/**/*.ts",
     "vitest*.config.mts"
   ],
-  "exclude": ["**/node_modules", "**/dist"]
+  // The dashboard checks its own tests: they have the types of a browser.
+  "exclude": ["apps/dashboard", "**/node_modules", "**/dist"]
 }

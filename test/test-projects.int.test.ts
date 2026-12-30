@@ -58,12 +58,30 @@ describe('Vitest projects', () => {
       .filter((file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file))
       // They run in the tool that is made from the template.
       .filter((file) => !file.startsWith('templates/'))
+      // `ng test` runs these.
+      .filter((file) => !file.startsWith('apps/dashboard/test/'))
       // Playwright runs these.
       .filter((file) => !/^apps\/[^/]+\/e2e\/.*\.spec\.ts$/.test(file))
       .filter((file) => fs.existsSync(path.join(REPO_ROOT, file)));
     expect(inRepo).toContain('test/test-projects.int.test.ts');
     // Sorted lists and no sets: a file in both projects is there twice.
     expect(Object.values(files).flat().sort()).toEqual(inRepo.sort());
+  });
+
+  it('leave the tests of the dashboard to `pnpm test:unit`, which runs both', () => {
+    const { scripts } = JSON.parse(
+      fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')
+    );
+    for (const name of ['test', 'test:unit']) {
+      expect(scripts[name], name).toMatch(
+        / && pnpm --filter @m-control\/dashboard run test$/
+      );
+    }
+    // The root would not say so: `ng test` ignores a file with another name.
+    const others = fs
+      .readdirSync(path.join(REPO_ROOT, 'apps/dashboard/test'))
+      .filter((file) => !/(?<!\.int)\.test\.ts$/.test(file));
+    expect(others).toEqual([]);
   });
 
   // Without the aliases, a test would get the core in dist/, which can be old.
