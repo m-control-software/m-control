@@ -2,7 +2,7 @@ import {
   type WebSocketServerLike,
   createAdaptorServer,
 } from '@hono/node-server';
-import { MControlError } from '@m-control/core';
+import { MControlError, hubPortVariable } from '@m-control/core';
 import type { Server } from 'http';
 import type { AddressInfo, Socket } from 'net';
 import { type Address, addressOf } from '../domain/gate';
@@ -20,19 +20,23 @@ export interface RunningServer {
   stop(limitMs: number): Promise<void>;
 }
 
-function cannotListen(port: number, err: NodeJS.ErrnoException): MControlError {
+function cannotListen(
+  port: number,
+  variable: string,
+  err: NodeJS.ErrnoException
+): MControlError {
   const why: Record<string, string> = {
     EADDRINUSE:
       `Port ${port} is in use by another program. End that one, or set ` +
-      'M_CONTROL_HUB_PORT to another port, for all your terminals.',
+      `${variable} to another port, for all your terminals.`,
     EACCES:
       `The system does not allow port ${port}. On Windows it can be reserved: ` +
       '`netsh interface ipv4 show excludedportrange protocol=tcp` lists what is. ' +
-      'Set M_CONTROL_HUB_PORT to another port, for all your terminals.',
+      `Set ${variable} to another port, for all your terminals.`,
   };
   return new MControlError(
     why[err.code ?? ''] ??
-      `Cannot listen on port ${port} (${err.message}). Set M_CONTROL_HUB_PORT to another port.`,
+      `Cannot listen on port ${port} (${err.message}). Set ${variable} to another port.`,
     'HUB_PORT'
   );
 }
@@ -42,10 +46,12 @@ export interface Api {
   fetch(request: Request, address: Address): Response | Promise<Response>;
 }
 
+/** @param portVariable what the user can set to have another port */
 export async function startServer(
   api: Api,
   port: number,
-  streams: StreamSockets
+  streams: StreamSockets,
+  portVariable = hubPortVariable(false)
 ): Promise<RunningServer> {
   /** Known only now when the system chooses the port, and before the first connection. */
   let address: Address | undefined;
@@ -66,7 +72,9 @@ export async function startServer(
     },
   }) as Server;
   await new Promise<void>((resolve, reject) => {
-    server.once('error', (err) => reject(cannotListen(port, err)));
+    server.once('error', (err) =>
+      reject(cannotListen(port, portVariable, err))
+    );
     server.listen(port, HOST, () => {
       address = addressOf((server.address() as AddressInfo).port);
       resolve();

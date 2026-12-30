@@ -32,6 +32,7 @@ export function hubOf(state: HubState) {
     now: signal(Date.now()),
     sessions: signal([sessionOf(1)].slice(1)),
     devices: signal([deviceOf(1), deviceOf(2)]),
+    isDemo: signal(false),
     notices,
     close: vi.fn((kind: Notice['kind']) =>
       notices.update((all) => all.filter((one) => one !== kind))

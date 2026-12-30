@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HubState } from '../src/hub/hub';
-import { versionOf } from '../src/version';
+import { isDemoPage, versionOf } from '../src/version';
 import { sessionOf } from './fake-hub';
 import { openPage, resizeTo, SIGNED_IN } from './page';
 
@@ -215,5 +215,90 @@ describe('the version', () => {
       )
     ).toBe('dev server');
     expect(versionOf(pageWith(''))).toBe('dev server');
+  });
+});
+
+describe('the page of a demo', () => {
+  async function openDemo(state: HubState = SIGNED_IN, at = '/') {
+    const opened = await openPage({ state, at });
+    opened.hub.isDemo.set(true);
+    await opened.settle();
+    return opened;
+  }
+
+  it.each<[string, [number, number]]>([
+    ['.lane-foot', [2560, 720]],
+    ['.lane-foot', [844, 300]],
+    ['.bar', [1920, 1080]],
+    ['.bar', [3440, 1440]],
+    ['.bar', [640, 900]],
+  ])(
+    'says so once, after the version in the %s, at %j',
+    async (place, size) => {
+      const { page, settle } = await openDemo();
+      resizeTo(...size);
+      await settle();
+      expect(page.querySelectorAll('.demo-label')).toHaveLength(1);
+      const label = page.querySelector(`${place} .version + .demo-label`);
+      expect(label?.textContent).toBe('DEMO');
+      expect(page.querySelector('mc-shell')?.classList).toContain('is-demo');
+    }
+  );
+
+  it.each<HubState>([
+    { is: 'starting' },
+    { is: 'silent' },
+    { is: 'full' },
+    NOT_SIGNED_IN,
+    { is: 'not-signed-in', wasBefore: true },
+    { is: 'code-refused' },
+    { is: 'sign-in-failed' },
+    { is: 'not-allowed' },
+    { is: 'unfit' },
+  ])('says so, and names only its own commands, for %j', async (state) => {
+    const { page } = await openDemo(state);
+    expect(page.querySelector('.demo-label')).not.toBeNull();
+    for (const command of page.querySelectorAll('code'))
+      expect(command.textContent).toMatch(/^mctl hub \w+ --demo$/);
+    // And there is no command outside of those.
+    expect(page.textContent?.match(/mctl/g)?.length ?? 0).toBe(
+      page.querySelectorAll('code').length
+    );
+  });
+
+  it('says so over the settings, and with a notice', async () => {
+    const { page, hub, click, settle } = await openDemo(
+      SIGNED_IN,
+      '/#/settings/appearance'
+    );
+    hub.notices.set(['store-replaced']);
+    await settle();
+    await click('mc-notices button');
+    expect(page.querySelector('[role=dialog] code')?.textContent).toBe(
+      'mctl hub status --demo'
+    );
+    expect(page.querySelector('.demo-label')).not.toBeNull();
+  });
+
+  it('is not the page of a real hub', async () => {
+    const { page } = await openPage();
+    expect(page.querySelector('.demo-label')).toBeNull();
+    expect(page.querySelector('.is-demo')).toBeNull();
+  });
+});
+
+describe('isDemoPage', () => {
+  const pageWith = (content: string) => {
+    const page = document.implementation.createHTMLDocument();
+    page.head.innerHTML = content;
+    return page;
+  };
+  it('is true only for the word that a demo hub writes', () => {
+    const says = (word: string) =>
+      isDemoPage(pageWith(`<meta name="m-control-demo" content="${word}">`));
+    expect(says('yes')).toBe(true);
+    for (const word of ['no', '', '%M_CONTROL_DEMO%', 'YES'])
+      expect(says(word), word).toBe(false);
+    expect(isDemoPage(pageWith(''))).toBe(false);
   });
 });

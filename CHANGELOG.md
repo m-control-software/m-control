@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A demo hub with made-up sessions**: `mctl hub start --demo`, and `--demo` for `stop`, `status` and `open`. It runs next
+  to the real hub, with the folder `demo` in the state folder and the port 29642, 29643 for a checkout, or
+  `M_CONTROL_DEMO_PORT`. Each of the two refuses to start on the state of the other. Its page says DEMO next to the version
+  and has a frame around the screen, in every layout and all the time, and every command that it names is one of the demo.
+  `mctl hub status` says in one line when a demo runs too. It has six scenes (`--demo=twenty`, `every-status`, `long-names`, …),
+  the same in every run; in `day`, which is shown without a name, something changes every five seconds. A test sets the board to one frame at
+  one time, with `showDemo()` of core. The trial of a version makes every frame. Until there are tiles, the page only counts the
+  sessions. New in the first message of the stream is `demo`: the contract has version 6. The specs are `hub`, `hub-api`,
+  `cli` and `dashboard`.
+
 - **The dashboard follows its hub, and says when it is gone.** A page that is open shows what the hub knows as it changes,
   so far how many sessions and devices. When the hub stops, the page says within two seconds that it does not answer, when it
   hangs within ten, and since when; it goes on by itself, without a reload and without a new code. It asks again at the moment

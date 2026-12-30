@@ -32,6 +32,8 @@ export interface StreamOptions {
   hubId: string;
   /** When this hub was started, in UTC. */
   startedAt: string;
+  /** The sessions of this hub are made up. */
+  isDemo: boolean;
   /** What was wrong when this hub started. */
   notices: Notice[];
   cursors: Cursors;
@@ -57,7 +59,7 @@ export class EventStream {
    * and none comes twice.
    */
   open(device: Device, cursor: string | null, client: Client): () => void {
-    const { board, hubId, startedAt, notices, cursors, onNotResumed } =
+    const { board, hubId, startedAt, isDemo, notices, cursors, onNotResumed } =
       this.options;
     // Everything that leaves goes through the contract, which drops what is not in it.
     const say = (message: unknown) => client.send(StreamMessage.parse(message));
@@ -88,6 +90,7 @@ export class EventStream {
       contractVersion: CONTRACT_VERSION,
       hubId,
       startedAt,
+      demo: isDemo,
       resumed: missed !== undefined,
       notices: noticesFor(device, notices),
     });

@@ -124,6 +124,10 @@ mctl hub start             # the hub of the installed version, next to the one o
 mctl hub open              # its dashboard, in your browser
 ```
 
+**To see the dashboard without an agent:** `mctl hub start --demo`, then `mctl hub open --demo`. That is a second hub with
+made-up sessions, next to the real one and with an address of its own. Its page says DEMO and has a frame. `--demo=twenty`
+or `--demo=every-status` shows something else, and `mctl hub stop --demo` ends it. Until B-125 the page only counts the sessions.
+
 ## Development workflow
 
 ```bash

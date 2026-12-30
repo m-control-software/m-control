@@ -6,6 +6,8 @@ import { secrets } from './adapters/secrets';
 import { openMemoryStore, tryStore } from './adapters/store';
 import { MIGRATIONS } from './adapters/store/migrations';
 import { Board } from './app/board';
+import { frameOf, framesOf, show } from './app/demo';
+import { SCENES, type Scene } from './app/demo-scenes';
 import { Devices } from './app/devices';
 import { compose } from './compose';
 import { addressOf, factsOf } from './domain/gate';
@@ -24,7 +26,8 @@ export async function checkHub<
   routes: Routes,
   handlersOf: (devices: Devices, board: Board) => Handlers<Routes>,
   page: readonly PageFile[],
-  migrations = MIGRATIONS
+  migrations = MIGRATIONS,
+  scenes: Record<string, Scene> = SCENES
 ): Promise<void> {
   const store = openMemoryStore(migrations);
   tryStore(store);
@@ -43,6 +46,7 @@ export async function checkHub<
     board,
     devices,
     startedAt: new Date().toISOString(),
+    isDemo: false,
     notices: [],
     actionLog: store.actions,
     routes,
@@ -52,6 +56,18 @@ export async function checkHub<
     onNotResumed: nothing,
     onActionNotSaved: nothing,
   });
+
+  // Every frame of a demo, so that the contract refuses none later.
+  for (const [name, scene] of Object.entries(scenes))
+    for (let frame = 0; frame < framesOf(scene); frame++)
+      try {
+        show(board, frameOf(devices.hubId, scene, frame, new Date()));
+      } catch (err) {
+        throw new MControlError(
+          `The contract refuses frame ${frame} of "${name}", a scene of the demo. Correct it in apps/hub/src/app/demo-scenes.ts. ${String(err)}`,
+          'HUB_CHECK'
+        );
+      }
 
   // No port is opened: the API gets the requests in memory. Any address does.
   const address = addressOf(1);

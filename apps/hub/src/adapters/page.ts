@@ -41,6 +41,8 @@ const ROUTES_ONLY = /^api\//i;
 const PAGE = 'index.html';
 /** What the page has in the place of the version. */
 const VERSION = '%M_CONTROL_VERSION%';
+/** And in the place of `yes` or `no`: whether the sessions of its hub are made up. */
+const DEMO = '%M_CONTROL_DEMO%';
 
 /**
  * What a browser may do with the page: nothing that is not a file of this hub. No inline script and
@@ -138,8 +140,8 @@ function readFiles(copy: Copy): FoundFile[] {
 }
 
 /** Throws when the page of a copy is not there, or has a file that this hub cannot serve. */
-export const readPage = (copy: Copy): PageFile[] =>
-  asServed(readFiles(copy), copy);
+export const readPage = (copy: Copy, isDemo = false): PageFile[] =>
+  asServed(readFiles(copy), copy, isDemo);
 
 /**
  * The same for the trial of a version (`--check`), which wants the page as it was built: no file is
@@ -206,7 +208,7 @@ function differences(files: FoundFile[], list: Map<string, unknown>): string[] {
   ];
 }
 
-function asServed(files: FoundFile[], copy: Copy): PageFile[] {
+function asServed(files: FoundFile[], copy: Copy, isDemo = false): PageFile[] {
   if (!files.some(({ name }) => name === PAGE))
     // As any other file that is not there.
     fs.accessSync(path.join(bundleOf(copy), 'page', PAGE));
@@ -214,7 +216,10 @@ function asServed(files: FoundFile[], copy: Copy): PageFile[] {
     const isPage = name === PAGE;
     const body = isPage
       ? Buffer.from(
-          content.toString('utf-8').replaceAll(VERSION, () => copy.version)
+          content
+            .toString('utf-8')
+            .replaceAll(VERSION, () => copy.version)
+            .replaceAll(DEMO, isDemo ? 'yes' : 'no')
         )
       : content;
     return {

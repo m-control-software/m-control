@@ -1,5 +1,14 @@
 import type { Route } from '@m-control/contracts';
-import { HubStatus, Installation } from '@m-control/core';
+import {
+  ConfigError,
+  HubStatus,
+  Installation,
+  hubDemoMark,
+  hubPort,
+  hubPortVariable,
+  hubStateDir,
+  whyNotThisFolder,
+} from '@m-control/core';
 import * as fs from 'fs';
 import type { Handlers } from './adapters/api';
 import { Channel, becomeTheHub } from './adapters/channel';
@@ -11,6 +20,8 @@ import { RunningServer, startServer } from './adapters/server';
 import { type Store, openStore } from './adapters/store';
 import type { Migration } from './adapters/store/migrations';
 import { Board } from './app/board';
+import { Demo, sceneIn } from './app/demo';
+import { SCENES, type SceneName } from './app/demo-scenes';
 import { Devices } from './app/devices';
 import { noticesOf } from './app/notices';
 import { cleanEveryHour } from './cleaning';
@@ -27,11 +38,31 @@ export interface HubOptions<Routes extends Record<string, Route>> {
   copy: Installation;
   stateDir: string;
   port: number;
+  /** The scene of a demo hub, whose sessions are all made up. Without it, this is a real hub. */
+  demo?: SceneName;
   routes: Routes;
   handlersOf(devices: Devices, board: Board): Handlers<Routes>;
   /** The layouts of the store. Only a test has other ones. */
   migrations?: readonly Migration[];
 }
+
+/** Where the hub of a copy runs, and as what: from its arguments and its environment. */
+export function placeOf(
+  { kind }: Pick<Installation, 'kind'>,
+  args: readonly string[]
+) {
+  const demo = sceneIn(args);
+  const isDemo = demo !== undefined;
+  return {
+    demo,
+    stateDir: hubStateDir(kind, process.env, isDemo),
+    port: hubPort(kind, process.env, isDemo),
+  };
+}
+
+const MARK =
+  'This is the folder of a demo hub of m-control. Everything in it was made by a demo, and its sessions are made up.\n' +
+  'No other hub uses it as long as this file is here. When no demo runs, you can delete the whole folder.\n';
 
 /**
  * Runs the hub until somebody stops it. It ends the process itself, because the names that it
@@ -41,10 +72,18 @@ export async function runHub<Routes extends Record<string, Route>>({
   copy,
   stateDir,
   port,
+  demo: scene,
   routes,
   handlersOf,
   migrations,
 }: HubOptions<Routes>): Promise<void> {
+  const isDemo = scene !== undefined;
+  const refuseFolder = () => {
+    const why = whyNotThisFolder(stateDir, isDemo);
+    if (why !== undefined) throw new ConfigError(why);
+  };
+  // Before anything is written there, the log too.
+  refuseFolder();
   const since = new Date().toISOString();
   const { root, version, kind } = copy;
   const log = openLog(stateDir);
@@ -53,6 +92,7 @@ export async function runHub<Routes extends Record<string, Route>>({
   let channel: Channel | null = null;
   let store: Store | undefined;
   let devices: Devices | undefined;
+  let demo: Demo | undefined;
   /** Empty at every start. Whoever finds sessions puts them there. */
   const board = new Board();
   /** What was wrong with the list of devices: see OpenDevicesFile. */
@@ -64,6 +104,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     phase,
     version,
     kind,
+    ...(isDemo && { demo: true }),
     root,
     pid: process.pid,
     port: server?.port ?? null,
@@ -148,13 +189,14 @@ export async function runHub<Routes extends Record<string, Route>>({
    */
   function openPage(): PageFile[] | undefined {
     let page: PageFile[] | undefined;
-    attempt('page-not-read', () => (page = readPage(copy)));
+    attempt('page-not-read', () => (page = readPage(copy, isDemo)));
     return page;
   }
 
   async function stop(reason: string): Promise<void> {
     if (phase === 'stopping') return;
     phase = 'stopping';
+    demo?.stop();
     log.write('info', 'stopping', { reason });
     // Everything below has to be done by then.
     setTimeout(() => {
@@ -188,6 +230,10 @@ export async function runHub<Routes extends Record<string, Route>>({
       credential: () =>
         whileRunning(({ cliCredential }) => ({ credential: cliCredential })),
       code: () => whileRunning((from) => ({ code: from.newCode() })),
+      ...(isDemo && {
+        demo: (request) =>
+          phase === 'running' ? demo?.command(request) : undefined,
+      }),
     }
   );
   if (channel === null) {
@@ -195,12 +241,30 @@ export async function runHub<Routes extends Record<string, Route>>({
     process.exit(EXIT.otherHub);
   }
   try {
+    // Again, and this time nobody else can write there: two that start at once both came so far.
+    refuseFolder();
+    if (isDemo) fs.writeFileSync(hubDemoMark(stateDir), MARK);
     const opened = (store = await openTheStore());
     const known = (devices = await openDevices());
+    // The one place where sessions come from. A demo takes it instead of a real source, and never
+    // next to one. Before the server, so that nobody sees the board without them.
+    if (scene !== undefined) {
+      demo = new Demo({
+        board,
+        hubId: known.hubId,
+        now: Date.now,
+        later: (act, ms) => {
+          const timer = setTimeout(act, ms);
+          return () => clearTimeout(timer);
+        },
+      });
+      demo.play(SCENES[scene]);
+    }
     const { api, streams } = compose({
       board,
       devices: known,
       startedAt: since,
+      isDemo,
       notices: noticesOf({
         storeReplaced: opened.replaced,
         lostDevices,
@@ -224,13 +288,14 @@ export async function runHub<Routes extends Record<string, Route>>({
       onNotResumed: (device, after) =>
         log.write('info', 'stream-not-resumed', { device, after }),
     });
-    server = await startServer(api, port, streams);
+    server = await startServer(api, port, streams, hubPortVariable(isDemo));
     // From now on somebody can hear what was lost. If this fails, the next hub says it again.
     attempt('store-not-written', opened.started);
     await toldDevices().catch((err: unknown) =>
       log.write('error', 'devices-not-saved', describeFault(err))
     );
   } catch (err) {
+    demo?.stop();
     attempt('store-not-closed', () => store?.close());
     // It did not run, so the next `status` must not call this a crash.
     log.write('error', 'not-started', describeFault(err));
@@ -250,6 +315,7 @@ export async function runHub<Routes extends Record<string, Route>>({
   log.write('info', 'started', {
     version,
     kind,
+    ...(isDemo && { demo: true }),
     pid: process.pid,
     port: server.port,
   });

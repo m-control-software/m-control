@@ -17,6 +17,8 @@ export interface Composition<Routes extends Record<string, Route>> {
   };
   /** When this hub was started, in UTC. */
   startedAt: string;
+  /** The sessions of this hub are made up. */
+  isDemo: boolean;
   notices: Notice[];
   /** What the store knows of the actions that ran. */
   actionLog: ActionLog;
@@ -39,6 +41,7 @@ export function compose<Routes extends Record<string, Route>>({
   board,
   devices,
   startedAt,
+  isDemo,
   notices,
   actionLog,
   routes,
@@ -57,6 +60,7 @@ export function compose<Routes extends Record<string, Route>>({
       board,
       hubId,
       startedAt,
+      isDemo,
       notices,
       cursors: newCursors(),
       onNotResumed,
@@ -78,6 +82,7 @@ export function compose<Routes extends Record<string, Route>>({
     actions,
     streams,
     page,
+    isDemo,
   });
   return { api, streams };
 }

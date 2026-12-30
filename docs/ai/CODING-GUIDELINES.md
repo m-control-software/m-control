@@ -149,6 +149,9 @@ This section is the one place for the test convention; other docs link here.
 - **Golden fixtures**, which are recorded input with its expected output, go into
   `test/fixtures/golden/` of the package or tool. Remove personal data and secrets
   from a recording first. Fixtures from before this rule stay where they are.
+- **Sessions for a test of the page** come from a demo hub, `mctl hub start --demo`: `showDemo()` of core sets a scene, a
+  frame and a time, and the stream has it at once. A new state is a scene in `apps/hub/src/app/demo-scenes.ts`.
+  `apps/hub/test/trial-hub.ts` is for the tests of the process: a hub that hangs, crashes, or takes what no real hub would show.
 
 ### How to write one
 

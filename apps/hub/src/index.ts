@@ -1,22 +1,17 @@
 /**
  * @m-control/hub - entry point. `mctl hub start` runs it as a process of its own; run it
  * yourself to have it in the foreground, where Ctrl+C stops it. With `--check` it only says
- * whether it could run, see check.ts.
+ * whether it could run, see check.ts. With `--demo` or `--demo=<scene>` its sessions are made up, see
+ * app/demo.ts.
  */
 
 import { ROUTES, type SignIn } from '@m-control/contracts';
-import {
-  ConfigError,
-  describeInstallation,
-  findRoot,
-  hubPort,
-  hubStateDir,
-} from '@m-control/core';
+import { ConfigError, describeInstallation, findRoot } from '@m-control/core';
 import { readWholePage } from './adapters/page';
 import type { Devices } from './app/devices';
 import { health } from './app/health';
 import { checkHub } from './check';
-import { EXIT, runHub } from './hub';
+import { EXIT, placeOf, runHub } from './hub';
 
 /** What the hub serves. Also what the installer tries, see checkHub(). */
 const PARTS = [
@@ -43,8 +38,7 @@ async function main(): Promise<void> {
   const [routes, handlersOf] = PARTS;
   await runHub({
     copy,
-    stateDir: hubStateDir(copy.kind),
-    port: hubPort(copy.kind),
+    ...placeOf(copy, process.argv.slice(2)),
     routes,
     handlersOf,
   });

@@ -92,6 +92,7 @@ export class FakeHub {
   /** What the health says, when it is not the same as the stream. */
   healthVersion: number | null = null;
   notices: Notice['kind'][] = [];
+  isDemo = false;
   readonly known = new Set<string>();
   readonly codes = new Set<string>();
   sessions: AgentSession[] = [];
@@ -252,6 +253,7 @@ export class FakeHub {
       contractVersion: this.version,
       hubId: HUB,
       startedAt: this.startedAt,
+      demo: this.isDemo,
       resumed,
       notices: this.notices.map((kind) => ({ kind })),
     });

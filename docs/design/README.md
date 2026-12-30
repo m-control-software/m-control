@@ -147,6 +147,15 @@ Approved with B-123: what was wrong when the hub was started, such as a damaged 
 - **"Got it" and Esc close it**, in every window of that browser, until a hub that was started later says it again. "Got it" ignores
   the first second, as a takeover does.
 
+## A demo hub
+
+Approved with B-106. The sessions of `mctl hub start --demo` are made up, and nobody may take one for a real one.
+
+- **The label DEMO next to the version**, below it when there is no room, and **a frame around the whole screen**, in the gap
+  that is there anyway. Both have the colour of a button (`plate`), never the one for "needs you".
+- **Nothing moves and nothing is covered**, so a picture of the demo is a picture of the real layout.
+- Both are there in every layout and all the time: before the sign-in, over the settings, and while the hub does not answer.
+
 ## Layout per screen
 
 | Screen | Layout |

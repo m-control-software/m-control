@@ -1,7 +1,16 @@
+import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { describe, expect, it } from 'vitest';
-import { findRoot, hubPort, hubStateDir } from '@m-control/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  findRoot,
+  hubDemoMark,
+  hubPort,
+  hubPortVariable,
+  hubStateDir,
+  whyNotThisFolder,
+  withDemoCommands,
+} from '@m-control/core';
 
 /** The rest of installation.ts is tested through mctl: apps/mctl/test/installation.int.test.ts. */
 
@@ -51,4 +60,84 @@ describe('the place of a hub', () => {
       );
     }
   );
+});
+
+describe('the place of a demo hub', () => {
+  it('is inside of the state folder that the same copy has, wherever that is', () => {
+    for (const kind of ['installed', 'checkout'] as const)
+      for (const env of [{}, { M_CONTROL_STATE_DIR: 'here' }])
+        expect(hubStateDir(kind, env, true)).toBe(
+          path.join(hubStateDir(kind, env), 'demo')
+        );
+  });
+
+  it('has a port of its own, and never the one of the real hub', () => {
+    const real = { M_CONTROL_HUB_PORT: '1234' };
+    expect(hubPort('installed', real, true)).toBe(29642);
+    expect(hubPort('checkout', real, true)).toBe(29643);
+    const demo = { M_CONTROL_DEMO_PORT: '1234' };
+    expect(hubPort('checkout', demo, true)).toBe(1234);
+    expect(hubPort('checkout', demo)).toBe(29641);
+  });
+
+  it('names its own variable when the port is wrong', () => {
+    expect(hubPortVariable(true)).toBe('M_CONTROL_DEMO_PORT');
+    expect(hubPortVariable(false)).toBe('M_CONTROL_HUB_PORT');
+    expect(() =>
+      hubPort('installed', { M_CONTROL_DEMO_PORT: 'x' }, true)
+    ).toThrow(/^M_CONTROL_DEMO_PORT .* use port 29642\.$/);
+  });
+});
+
+describe('whyNotThisFolder', () => {
+  let state: string;
+  beforeEach(() => {
+    state = fs.mkdtempSync(path.join(os.tmpdir(), 'hub place-'));
+  });
+  afterEach(() => {
+    fs.rmSync(state, { recursive: true, force: true, maxRetries: 5 });
+  });
+  const has = (name: string) => fs.writeFileSync(path.join(state, name), '');
+
+  it('lets both into a folder without a state, or without a folder', () => {
+    has('hub.json');
+    for (const folder of [state, path.join(state, 'none')])
+      for (const isDemo of [true, false])
+        expect(whyNotThisFolder(folder, isDemo)).toBeUndefined();
+  });
+
+  it.each(['devices.json', 'hub.db'])(
+    'lets only a real hub into one with %s',
+    (name) => {
+      has(name);
+      expect(whyNotThisFolder(state, false)).toBeUndefined();
+      const why = whyNotThisFolder(state, true);
+      expect(why).toContain('no demo');
+      expect(why).toContain(name);
+      expect(why).toContain('M_CONTROL_STATE_DIR');
+    }
+  );
+
+  it('lets only a demo into one with its mark, whatever else is there', () => {
+    fs.writeFileSync(hubDemoMark(state), '');
+    has('devices.json');
+    has('hub.db');
+    expect(whyNotThisFolder(state, true)).toBeUndefined();
+    expect(whyNotThisFolder(state, false)).toContain('belongs to a demo hub');
+  });
+});
+
+describe('withDemoCommands', () => {
+  it('leads every command to the demo, and none of them twice', () => {
+    expect(
+      withDemoCommands(
+        "'mctl hub stop' ends it. Then: mctl hub start\nor mctl hub open --at=x, mctl hub status --demo"
+      )
+    ).toBe(
+      "'mctl hub stop --demo' ends it. Then: mctl hub start --demo\nor mctl hub open --demo --at=x, mctl hub status --demo"
+    );
+    expect(withDemoCommands('mctl rollback, the mctl hub')).toBe(
+      'mctl rollback, the mctl hub'
+    );
+  });
 });

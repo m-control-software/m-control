@@ -86,6 +86,7 @@ const LOUD = [
     type: 'start',
     hubId: HUB_ID,
     startedAt: '2026-12-01T10:00:00Z',
+    demo: false,
     resumed: false,
     notices: [
       { kind: 'store-replaced' },

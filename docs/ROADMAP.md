@@ -358,7 +358,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 |-------|-------|------|--------|-----------|
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
 | Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min for each half on Windows |
-| E2E | few | Playwright on the dashboard plus a hub in **demo mode** | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; a full nightly run is decided with them (§7.5) |
+| E2E | few | Playwright on the dashboard plus a **demo hub** (`mctl hub start --demo`), where a test sets each frame with `showDemo()` of core | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; a full nightly run is decided with them (§7.5) |
 | Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`) | `core` without the runner; later `contracts`, `agents` parsers and state, `hub/domain` | < 3 min, when a PR changes one of them |
 
 What makes a test unit or integration, and where each kind and the golden fixtures
@@ -384,9 +384,12 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 - **Context budget.** The root `AGENTS.md` stays short. Package-specific
   rules are in nested `AGENTS.md` files, which agents load only where they
   work. A new package brings its own.
-- **Demo mode and golden fixtures** (B-106). Agents can build and test the UI
-  and the drivers without real agents, accounts or network, so the results
-  are deterministic.
+- **Demo mode** (B-106). `mctl hub start --demo` is a second hub with made-up
+  sessions, the same in every run. So agents can build and test the UI
+  without real agents, accounts or network.
+- **Golden fixtures** do the same for the drivers and observers. The first item
+  that reads a recording makes it: B-202 the hook payloads, B-203 the registry,
+  B-302 the transcripts. Nobody writes one by hand and calls it recorded.
 - **`pnpm ui:shot`** (B-107) writes screenshots at the three viewports in
   both themes, so an agent can *see* what it built before saying it is done.
 - **Conformance kits** for capabilities. "Done" for a provider is a passing
