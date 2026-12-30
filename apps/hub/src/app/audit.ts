@@ -1,4 +1,4 @@
-import type { KnownDevice } from '@m-control/contracts';
+import type { RemovedDevice } from './devices';
 
 /**
  * What must not go unseen. Nothing gets in that is not a field here: no body, no title, no
@@ -6,9 +6,9 @@ import type { KnownDevice } from '@m-control/contracts';
  */
 export interface AuditEntry {
   at: Date;
-  kind: 'device-added';
-  /** Who did it, or the device that is new. */
-  device: Pick<KnownDevice, 'id' | 'client' | 'place' | 'scopes'>;
+  kind: 'device-added' | 'device-removed';
+  /** Who did it, or the device that is new or gone. */
+  device: Pick<RemovedDevice, 'id' | 'client' | 'place' | 'scopes'>;
 }
 
 export interface Audit {

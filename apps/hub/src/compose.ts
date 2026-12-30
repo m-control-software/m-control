@@ -1,4 +1,4 @@
-import type { Device, KnownDevice, Notice, Route } from '@m-control/contracts';
+import type { Notice, Route } from '@m-control/contracts';
 import { type Handlers, createApi } from './adapters/api';
 import { newCursors } from './adapters/cursor';
 import type { PageFile } from './adapters/page';
@@ -6,15 +6,17 @@ import { secrets } from './adapters/secrets';
 import { type StreamLimits, StreamSockets } from './adapters/stream-ws';
 import { type ActionLog, Actions } from './app/actions';
 import type { Board } from './app/board';
+import type { Devices, ListedDevice, RemovedDevice } from './app/devices';
 import { EventStream, type StreamOptions } from './app/stream';
 
 export interface Composition<Routes extends Record<string, Route>> {
   board: Board;
-  devices: {
-    hubId: string;
-    known(): KnownDevice[];
-    find(credential: string): Device | undefined;
-  };
+  devices: Pick<
+    Devices,
+    'hubId' | 'known' | 'find' | 'all' | 'remove' | 'seen'
+  >;
+  /** A device was taken out, and its streams have ended. */
+  onRemoved(device: RemovedDevice): void;
   /** When this hub was started, in UTC. */
   startedAt: string;
   /** The sessions of this hub are made up. */
@@ -40,6 +42,7 @@ export interface Composition<Routes extends Record<string, Route>> {
 export function compose<Routes extends Record<string, Route>>({
   board,
   devices,
+  onRemoved,
   startedAt,
   isDemo,
   notices,
@@ -66,6 +69,7 @@ export function compose<Routes extends Record<string, Route>>({
       onNotResumed,
     }),
     find,
+    onBegun: (id) => devices.seen([id]),
     onFault: (fault) => onFault('stream', fault),
     limits,
   });
@@ -84,5 +88,27 @@ export function compose<Routes extends Record<string, Route>>({
     page,
     isDemo,
   });
-  return { api, streams };
+  /**
+   * Signs a device out. All of it but the write happens in one step, so nothing can begin in between.
+   * The streams of the device end before the others are told: it learns no more than somebody whose
+   * credential nobody knows.
+   */
+  function removeDevice(id: string) {
+    const removal = devices.remove(id);
+    if (typeof removal === 'string') return removal;
+    const ended = streams.endDevice(id);
+    board.removeDevice(hubId, id);
+    onRemoved(removal.device);
+    return { ended, written: removal.written };
+  }
+
+  /** Who can sign in, and how many streams each of them has now. */
+  function listDevices(): (ListedDevice & { open: number })[] {
+    const open = streams.perDevice();
+    return devices
+      .all()
+      .map((device) => ({ ...device, open: open.get(device.id) ?? 0 }));
+  }
+
+  return { api, streams, removeDevice, listDevices };
 }

@@ -48,12 +48,18 @@ let faults: unknown[][];
 let notResumed: unknown[][];
 let find: (credential: string) => ReturnType<Devices['find']>;
 let own: string;
+let made: Pick<
+  ReturnType<typeof compose>,
+  'streams' | 'removeDevice' | 'listDevices'
+>;
 let streams: { readonly size: number };
+let removed: string[];
 
 async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
   board = new Board();
   faults = [];
   notResumed = [];
+  removed = [];
   devices = await Devices.open({
     list: {
       formatVersion: 1,
@@ -75,14 +81,18 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
     },
   });
   find = (credential) => devices.find(credential);
-  const made = compose({
+  const composed = compose({
     page: undefined,
     board,
     devices: {
       hubId: devices.hubId,
       known: () => devices.known(),
       find: (credential) => find(credential),
+      all: () => devices.all(),
+      remove: (id) => devices.remove(id),
+      seen: (ids) => devices.seen(ids),
     },
+    onRemoved: ({ id }) => removed.push(id),
     actionLog: openMemoryStore().actions,
     onActionNotSaved: (route, fault) => {
       throw new Error(`${route}: ${fault}`);
@@ -96,8 +106,9 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
     onNotResumed: (...what) => notResumed.push(what),
     limits: { closeMs: 200, ...limits },
   });
+  made = composed;
   streams = made.streams;
-  server = await startServer(made.api, 0, made.streams);
+  server = await startServer(composed.api, 0, made.streams);
   own = `127.0.0.1:${server.port}`;
 }
 async function restart(limits: Partial<StreamLimits>): Promise<void> {
@@ -743,5 +754,91 @@ describe('a stop', () => {
     const started = Date.now();
     await server.stop(3000);
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('a device that is removed', () => {
+  const openOf = (n: number) =>
+    made.listDevices().find(({ id }) => id === idOf(n))?.open;
+  const remove = async (n: number) => {
+    const removal = made.removeDevice(idOf(n));
+    if (typeof removal === 'string') throw new Error(removal);
+    expect(await removal.written).toBeNull();
+    return removal.ended;
+  };
+
+  it('loses every stream at once, and the others are told', async () => {
+    const own = [await signedIn(DASHBOARD), await signedIn(DASHBOARD)];
+    const [admin, plain] = [await signedIn(ADMIN), await signedIn(PLAIN)];
+    for (const stream of [...own, admin, plain]) await stream.until(2);
+    expect([1, 2, 4].map(openOf)).toEqual([2, 0, 1]);
+
+    expect(await remove(1)).toBe(2);
+    for (const stream of own) {
+      expect(await stream.closed).toEqual({ code: 4401, reason: '' });
+      // Not a word about itself: it learns no more than a stranger.
+      expect(stream.got).toHaveLength(2);
+    }
+    expect((await admin.until(3))[2]).toEqual({
+      type: 'gone',
+      topic: 'devices',
+      cursor: expect.any(String),
+      hubId: HUB,
+      id: idOf(1),
+    });
+    board.putSession(sessionOf(1));
+    await plain.until(3);
+    expect(plain.got[2]).toMatchObject({ topic: 'sessions' });
+    expect(removed).toEqual([idOf(1)]);
+    expect(openOf(1)).toBeUndefined();
+    expect(made.removeDevice(idOf(1))).toBe('NO_SUCH_DEVICE');
+
+    const again = await signedIn(DASHBOARD);
+    const stranger = await signedIn('mctl_nobody');
+    const answer = await again.closed;
+    expect(answer).toEqual({ code: 4401, reason: '' });
+    expect(answer).toEqual(await stranger.closed);
+    expect(again.got).toEqual([]);
+    expect(faults).toEqual([]);
+  });
+
+  it('has no stream left when many begin at that moment', async () => {
+    await restart({ streams: 200 });
+    for (let round = 0; round < 5; round += 1) {
+      const many = Array.from({ length: 40 }, () => open());
+      await Promise.all(many.map(({ opened }) => opened));
+      // Half of them before, and half of them while it is removed.
+      for (const stream of many) void stream.hello(DASHBOARD);
+      await new Promise((resolve) => setTimeout(resolve, round));
+      await remove(1);
+      for (const stream of many) expect((await stream.closed).code).toBe(4401);
+      expect(openOf(1)).toBeUndefined();
+      expect(board.listeners).toBe(0);
+      await restart({ streams: 200 });
+    }
+  });
+
+  it('counts a stream only from its hello to its end', async () => {
+    const stream = open();
+    await stream.opened;
+    expect(openOf(1)).toBe(0);
+    await stream.hello(DASHBOARD);
+    await stream.until(2);
+    expect(openOf(1)).toBe(1);
+    stream.leave();
+    await vi.waitFor(() => expect(openOf(1)).toBe(0));
+  });
+
+  it('notes when a device was here, when its stream begins', async () => {
+    const lastSeen = (n: number) =>
+      made.listDevices().find(({ id }) => id === idOf(n))?.lastSeenAt;
+    expect(lastSeen(1)).toBeUndefined();
+    const before = Date.now();
+    const refused = await signedIn(HOOK);
+    expect((await refused.closed).code).toBe(4403);
+    await (await signedIn(DASHBOARD)).until(2);
+    expect(Date.parse(String(lastSeen(1)))).toBeGreaterThanOrEqual(before);
+    // It may see nothing, so it never had one.
+    expect(lastSeen(3)).toBeUndefined();
   });
 });

@@ -63,6 +63,7 @@ beforeEach(async () => {
   const page = readPage({ root: state, version: '1.2.3' });
   fs.rmSync(path.join(state, 'apps'), { recursive: true, maxRetries: 5 });
   const { api, streams } = compose({
+    onRemoved: () => undefined,
     board: new Board(),
     devices,
     startedAt: '2026-12-30T08:00:00.000Z',

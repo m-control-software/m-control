@@ -24,7 +24,7 @@ import { Demo, sceneIn } from './app/demo';
 import { SCENES, type SceneName } from './app/demo-scenes';
 import { Devices } from './app/devices';
 import { noticesOf } from './app/notices';
-import { cleanEveryHour } from './cleaning';
+import { HOUR_MS, MINUTE_MS, cleanEveryHour, every } from './cleaning';
 import { compose } from './compose';
 
 /** How long a stop lets requests run, and how long it may take in all. */
@@ -92,6 +92,10 @@ export async function runHub<Routes extends Record<string, Route>>({
   let channel: Channel | null = null;
   let store: Store | undefined;
   let devices: Devices | undefined;
+  /** What serves the clients. */
+  let served:
+    | Pick<ReturnType<typeof compose>, 'removeDevice' | 'listDevices'>
+    | undefined;
   let demo: Demo | undefined;
   /** Empty at every start. Whoever finds sessions puts them there. */
   const board = new Board();
@@ -132,6 +136,23 @@ export async function runHub<Routes extends Record<string, Route>>({
       log.write('error', event, { ...fields, ...describeFault(err) });
     }
   };
+
+  /**
+   * For a removal over the local channel. Whoever asks has to know whether it lasts, so the answer
+   * comes after the write.
+   */
+  async function removeDevice(
+    { removeDevice: remove }: NonNullable<typeof served>,
+    id: unknown
+  ): Promise<object> {
+    const removal = remove(String(id));
+    if (typeof removal === 'string') return { error: removal };
+    const { ended: streams, written } = removal;
+    const fault = await written;
+    return fault === null
+      ? { removed: id, streams, written: true }
+      : { removed: id, streams, written: false, fault };
+  }
 
   /** Only the hub that has the lock may open the file. */
   async function openTheStore(): Promise<Store> {
@@ -203,7 +224,14 @@ export async function runHub<Routes extends Record<string, Route>>({
       log.write('error', 'stop-too-slow');
       process.exit(EXIT.failed);
     }, STOP_MS).unref();
-    await server?.stop(REQUESTS_MS);
+    await Promise.all([
+      server?.stop(REQUESTS_MS),
+      // Or somebody who was signed out would be back after the next start. It has as long as a request.
+      Promise.race([
+        devices?.writeAgain(),
+        new Promise((resolve) => setTimeout(resolve, REQUESTS_MS).unref()),
+      ]),
+    ]);
     // Whatever the requests wrote is in it by now.
     attempt('store-not-closed', () => store?.close());
     log.write('info', 'stopped');
@@ -230,6 +258,12 @@ export async function runHub<Routes extends Record<string, Route>>({
       credential: () =>
         whileRunning(({ cliCredential }) => ({ credential: cliCredential })),
       code: () => whileRunning((from) => ({ code: from.newCode() })),
+      devices: () =>
+        phase === 'running' && served && devices
+          ? { devices: served.listDevices(), notWritten: devices.notWritten }
+          : undefined,
+      removeDevice: (id) =>
+        phase === 'running' && served ? removeDevice(served, id) : undefined,
       ...(isDemo && {
         demo: (request) =>
           phase === 'running' ? demo?.command(request) : undefined,
@@ -260,9 +294,21 @@ export async function runHub<Routes extends Record<string, Route>>({
       });
       demo.play(SCENES[scene]);
     }
-    const { api, streams } = compose({
+    const { api, streams } = (served = compose({
       board,
       devices: known,
+      onRemoved: (device) => {
+        log.write('info', 'device-removed', { device: device.id });
+        // It is out also without this, as a sign-in stands without its record.
+        const entry = {
+          at: new Date(),
+          kind: 'device-removed',
+          device,
+        } as const;
+        attempt('audit-not-written', () => opened.audit.add(entry), {
+          device: device.id,
+        });
+      },
       startedAt: since,
       isDemo,
       notices: noticesOf({
@@ -287,7 +333,9 @@ export async function runHub<Routes extends Record<string, Route>>({
       // Only the hub can read a cursor, so whoever looks for a fault needs the number.
       onNotResumed: (device, after) =>
         log.write('info', 'stream-not-resumed', { device, after }),
-    });
+    }));
+    every(MINUTE_MS, () => void known.writeAgain());
+    every(HOUR_MS, () => known.seen(streams.perDevice().keys()));
     server = await startServer(api, port, streams, hubPortVariable(isDemo));
     // From now on somebody can hear what was lost. If this fails, the next hub says it again.
     attempt('store-not-written', opened.started);

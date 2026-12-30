@@ -32,6 +32,8 @@ export interface StreamSocketsOptions {
   stream: EventStream;
   /** The device that a credential belongs to. */
   find(credential: string): Device | undefined;
+  /** A stream of this device has begun. */
+  onBegun(deviceId: string): void;
   onFault(fault: unknown): void;
   limits?: Partial<StreamLimits>;
 }
@@ -81,6 +83,25 @@ export class StreamSockets {
     return this.connections.size;
   }
 
+  /** How many streams each device has. One that has none is not here. */
+  perDevice(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const { deviceId } of this.connections)
+      if (deviceId !== undefined)
+        counts.set(deviceId, (counts.get(deviceId) ?? 0) + 1);
+    return counts;
+  }
+
+  /**
+   * Ends every stream of a device whose credential works no more, and says how many. None can begin
+   * between the two: `hello` is one step, and so is this with the removal.
+   */
+  endDevice(id: string): number {
+    const own = [...this.connections].filter(({ deviceId }) => deviceId === id);
+    for (const connection of own) connection.end(closeCodes.NOT_SIGNED_IN);
+    return own.length;
+  }
+
   /** For one request that the gate has let in, with what it said about itself. */
   accept(address: Address, facts: Facts): Connection {
     return new Connection(this.options, this.limits, this.connections, {
@@ -111,6 +132,8 @@ class Connection {
   private socket: WebSocket | undefined;
   private timer: NodeJS.Timeout | undefined;
   private hasSaidHello = false;
+  /** Whose stream this is. undefined: it has not begun, or it is over. */
+  deviceId: string | undefined;
   /** Ends what stream.open() began. */
   private leave: (() => void) | undefined;
 
@@ -143,11 +166,13 @@ class Connection {
       if (!hello) return this.end(closeCodes.INVALID_REQUEST);
       const verdict = this.admit(hello.credential);
       if (!verdict.passed) return this.end(4000 + ERROR_STATUS[verdict.code]);
-      this.leave = this.options.stream.open(
-        verdict.device as Device,
-        hello.cursor,
-        { send: this.send, fail: this.fail }
-      );
+      const device = verdict.device as Device;
+      this.deviceId = device.id;
+      this.leave = this.options.stream.open(device, hello.cursor, {
+        send: this.send,
+        fail: this.fail,
+      });
+      this.options.onBegun(device.id);
     } catch (err) {
       this.fail(err);
     }
@@ -204,5 +229,6 @@ class Connection {
     clearTimeout(this.timer);
     this.leave?.();
     this.leave = undefined;
+    this.deviceId = undefined;
   }
 }
