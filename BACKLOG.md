@@ -1279,11 +1279,14 @@ Done when: `pnpm look` checks the real components in every theme and font, and i
 minutes) no status and no time is cut.
 
 ### B-126 · List and remove signed-in devices
-`todo` · S · deps: B-105
+`doing` · S · deps: B-105 · branch: b-126-list-and-remove-signed-in-devices
 Found with the proposal of B-105, accepted by the owner on 2026-12-30. `devices.json` only grows: every new browser adds an entry, and
 nothing removes one, so a credential that was copied cannot be taken back. `mctl hub devices` lists them and removes one, over the
 local channel, and the stream of a removed device ends. **It changes the contract:** the topic `devices` has no `gone`, so no screen
 could be told. So its proposal comes first.
+Proposal in #64, approved by the owner on 2026-12-30: 1 b, 2 a, 3 a, 4 a. "Last here" and the id on the page tell him which line is which. No
+`--unused`: `mctl hub devices remove` takes several ids at once instead. The removed browser is told no more than one that nobody knows. With a full
+disk it is out at once, and the hub tries the file again. A backup of `devices.json` that is put back brings a removed device back.
 Done when: a removed browser is signed out at once and cannot come back with its old credential, every other screen shows that it is
 gone, and the command line itself cannot be removed.
 
