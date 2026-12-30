@@ -1279,6 +1279,8 @@ tile of the design, and its status and time are never cut or covered.
 While the hub does not answer, every tile is "No reading", hatched, keeps its spot and says what it was last (B-123).
 `Hub.isOld()` and `Hub.heard()` give both. From then on the lane says "The board shows what it said last", as the approved picture has it; today
 the board is empty then.
+The owner on 2026-12-30: build it in the same night after its proposal (#66), following the advice there, but as a draft: **no merge before he has answered its questions** and seen
+pictures of the built page. The mockup and `docs/design/README.md` decide how a tile looks.
 Done when: `pnpm look` checks the real components in every theme and font, and in a low window (844 × 300, where the spike cut the
 minutes) no status and no time is cut.
 
