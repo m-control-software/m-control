@@ -65,7 +65,7 @@ credential once when it loads, and does not follow the stream.
 - **Dependencies:** Angular 22.3 with its build and lint packages, about 300 packages to build and test and five at run
   time (`@angular/core`, `common`, `platform-browser`, `rxjs`, `tslib`). `jsdom` for the component tests. No new one in
   the hub or in `mctl`. Four `allowBuilds` entries set to `false`. The implementer quotes `pnpm audit`.
-- **CI:** measured on the runners with a small Angular application (`design.md`, "The time of CI"): about 40 to 60 s
+- **CI:** measured on the runners with a small Angular application (`design.md`, "Least sure", point 3): about 40 to 60 s
   more on the Windows job "checks" and 30 to 40 s more on Ubuntu. No browser is downloaded: the page is opened in the
   Chrome of the runner, as `pnpm look` does.
 - **The contract** between the hub and its clients does not change: no route, no shape, no version.
