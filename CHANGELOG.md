@@ -129,6 +129,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   too old. With several installed, name one under `runtimes.python` in the config.
   For scripts: the `error` with the code `TOOL_CRASH` has `recoverable` true in this one case.
 
+- **The clock of the dashboard has 24 hours in every language of the browser,** as "Since 14:29" has when the hub does not
+  answer. Before, an English browser showed "2:29 PM" next to it. The spec is `dashboard`.
+
 ### Fixed
 
 - **`mctl` believes only its own hub.** While no hub ran, another user of the computer could take its names and play
@@ -153,6 +156,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`mctl` no longer calls a hub silent when it was `mctl` that stood still.** On a very busy machine, "A hub runs, but it
   does not answer" could come although the answer was there, and "it cannot be reached" for a hub that had just started.
   `mctl` now listens for another quarter of a second, and looks once more, before it says either.
+- **The dashboard missed two things that hardly ever happen.** A one-time code that came while the hub had too many pages open
+  was lost when the page had been signed in before. And when another tab emptied the storage of the browser, a page showed
+  the closed notices again only after a new connection.
 - **An installer that waited for ever.** When the new `mctl` starts but never answers, the installer gives
   up after 30 seconds, says so, and the version in use stays.
 

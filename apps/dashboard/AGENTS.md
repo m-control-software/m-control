@@ -37,6 +37,7 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - Every sentence about the hub is in `src/hub/words.ts`.
 - **A time on the page is the clock minus a time,** never a sum of ticks: the machine sleeps, and Chrome slows the timers of a
   hidden tab to one a minute.
+- A time of day is written with `timeOfDay()` of `src/time.ts`, never in the way of the browser's language.
 - **The page of a demo hub says so all the time** (`Hub.isDemo`): the label `DEMO` and the frame are in `mc-shell`, in every
   layout. Whatever is new on the page covers neither, and shows no session before the first message of the stream. A command
   is shown with `<mc-todo>` and in no other way: it adds `--demo`.

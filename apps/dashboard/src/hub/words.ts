@@ -1,5 +1,6 @@
 import type { Notice } from '@m-control/contracts';
 import type { HubState } from './hub';
+import { timeOfDay } from '../time';
 
 /** Every sentence that the page says about its hub, and nothing else has one. */
 
@@ -33,10 +34,7 @@ function dayOf(day: Date, now: Date): string {
 
 /** "14:29", and with its day when that is not today. */
 function timeOf(at: Date, now: Date): string {
-  const time = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(at);
+  const time = timeOfDay(at);
   return at.toDateString() === now.toDateString()
     ? time
     : `${time} on ${dayOf(at, now)}`;
