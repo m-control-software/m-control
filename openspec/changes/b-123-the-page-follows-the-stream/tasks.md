@@ -31,7 +31,7 @@ answers 1 B, 2 C and 3 B; "If the owner answers otherwise" there says what chang
 - [ ] 5.1 Closed notices in `localStorage` with `startedAt`; in memory when the storage is off
 - [ ] 5.2 `src/hub/words.ts` with every sentence of decision 8; `wordsFor` leaves `app.ts`
 - [ ] 5.3 `<mc-hub-gone>` and `<mc-notices>`, each with its CSS file; touch, mouse, keyboard; the focus
-- [ ] 5.4 `app.ts` and `main.ts` as "The seam" says for the order in which the two parts are merged
+- [ ] 5.4 `app.ts` and `main.ts` as decision 7 says for the order in which the two parts are merged
 
 ## 6. With a real hub and a real browser
 

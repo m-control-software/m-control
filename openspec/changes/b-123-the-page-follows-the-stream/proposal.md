@@ -76,7 +76,7 @@ the two to be merged takes the next number.
 - Notices use neither the strongest colour nor red. They are closed with "Got it", as a takeover is.
 - After a return to the tab the page waits a third of a second for the hub before it marks the board as old, so that a
   healthy page does not flicker at every return.
-- The words of every state and notice are in `design.md`, "Words".
+- The words of every state and notice are in `design.md`, "8. Words".
 
 ## Where the item is wrong, too large or too early
 
@@ -111,6 +111,6 @@ the two to be merged takes the next number.
 
 - **Code:** about 550 lines in `apps/dashboard/src/hub/`, 40 in `packages/contracts` and `apps/hub`, 150 in
   `scripts/`; tests about 800. `who-am-i.ts` and `visit.ts` go.
-- **Next to B-124:** `design.md`, "The seam". Either can be merged first.
+- **Next to B-124:** `design.md`, "7. The seam with B-124". Either can be merged first.
 - **Dependencies:** none.
 - **CI:** the step `smoke-page` gets about 40 s longer: it waits for a hub that hangs and for one that is replaced.
