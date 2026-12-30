@@ -13,6 +13,8 @@ import { WAITS_MS, codeOf, whenFree } from './when-free';
  * - `formatVersion` 1 is only ever extended. A new field is optional for whoever reads it.
  * - A hub keeps what it does not know: a field, a client, a place, a scope.
  * - `digest` stays what it is, see secrets.ts.
+ * - `lastSeenAt` is when a device last had a stream, or null when it never had one. An entry without
+ *   it is from an older hub, which keeps the field and does not update it.
  * - `replaced`, if it is there, is the name of the damaged file that this one has replaced. It
  *   goes when a hub has run, which has told the user. An older hub leaves it as it is.
  * - A change that breaks one of these needs a file with another name.
@@ -47,12 +49,12 @@ export interface OpenDevicesFile {
    * as it is, and save() rejects for as long as this hub runs.
    */
   fault: string | null;
-  /** Resolves when the list is on the disk. When it rejects, the old file is still there. */
-  save(list: DeviceList): Promise<void>;
   /**
-   * The hub runs, so it can tell now what was lost, and the next one has no need to. Not while
-   * save() runs.
+   * Resolves when the list is on the disk. When it rejects, the old file is still there. One write
+   * waits for the other, also for that of told().
    */
+  save(list: DeviceList): Promise<void>;
+  /** The hub runs, so it can tell now what was lost, and the next one has no need to. */
   told(): Promise<void>;
 }
 
@@ -118,7 +120,7 @@ export async function openDevicesFile(
       await moveAway();
       lost = unreadable;
     } catch {
-      // save() tries it again, and writes nothing before it is done.
+      // write() tries it again, and writes nothing before it is done.
       lost = file;
     }
   }
@@ -127,7 +129,15 @@ export async function openDevicesFile(
   let current = list;
   let isUntold = lost !== null;
 
-  async function save(content: DeviceList): Promise<void> {
+  let last: Promise<unknown> = Promise.resolve();
+  /** Two writes at once would share the file that is renamed at the end. */
+  function inTurn(act: () => Promise<void>): Promise<void> {
+    const turn = last.then(act);
+    last = turn.catch(() => undefined);
+    return turn;
+  }
+
+  async function write(content: DeviceList): Promise<void> {
     if (fault !== null)
       throw new MControlError(
         `${file} could not be opened when this hub started (${fault}). Nothing was changed. When it is free, stop the hub and start the hub again.`,
@@ -160,16 +170,17 @@ export async function openDevicesFile(
     list,
     lost,
     fault,
-    save,
-    async told() {
-      if (!isUntold || current === undefined) return;
-      isUntold = false;
-      try {
-        await save(current);
-      } catch (err) {
-        isUntold = true;
-        throw err;
-      }
-    },
+    save: (content) => inTurn(() => write(content)),
+    told: () =>
+      inTurn(async () => {
+        if (!isUntold || current === undefined) return;
+        isUntold = false;
+        try {
+          await write(current);
+        } catch (err) {
+          isUntold = true;
+          throw err;
+        }
+      }),
   };
 }

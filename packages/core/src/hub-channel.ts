@@ -427,6 +427,91 @@ export async function showDemo(
   return askChannel<ShowDemoAnswer>(stateDir, request, options, readShown);
 }
 
+/** One that can sign in to the hub. */
+export interface HubDevice {
+  id: string;
+  client: 'cli' | 'browser' | 'other';
+  createdAt: string | null;
+  /** When it last had a stream, to the hour. null: never. undefined: not known. */
+  lastSeenAt?: string | null;
+  /** How many streams it has now. */
+  open: number;
+  /** False for the command line. */
+  removable: boolean;
+}
+
+export type HubDevicesAnswer =
+  | NoAnswer
+  | { outcome: 'refused'; reason: 'NOT_RUNNING' | 'UNKNOWN_COMMAND' }
+  | {
+      outcome: 'answered';
+      status: HubStatus;
+      devices: HubDevice[];
+      /** How many removals are not in the file yet, and the code of the fault. */
+      notWritten: { count: number; fault: string } | null;
+    };
+
+/** Asks the hub of a state folder who can sign in, once it has proven itself. */
+export async function askHubForDevices(
+  stateDir: string,
+  options: { limitMs?: number } = {}
+): Promise<HubDevicesAnswer> {
+  const first = await askHub(stateDir, 'status', options);
+  if (first.outcome !== 'answered') return first;
+  const question = { command: 'devices' };
+  return askChannel<HubDevicesAnswer>(stateDir, question, options, (answer) =>
+    readDevices(answer, first.status)
+  );
+}
+
+export type RemoveDeviceAnswer =
+  | NoAnswer
+  | {
+      outcome: 'refused';
+      /**
+       * NO_SUCH_DEVICE also when the answer to an earlier try was lost: a question is sent again when
+       * the hub hangs up.
+       */
+      reason:
+        | 'NOT_RUNNING'
+        | 'UNKNOWN_COMMAND'
+        | 'NO_SUCH_DEVICE'
+        | 'IS_THE_COMMAND_LINE';
+    }
+  | {
+      outcome: 'removed';
+      /** How many streams it had, which have ended. */
+      streams: number;
+      /**
+       * null: it lasts. Otherwise the code of the fault: the device is out for as long as this hub
+       * runs, and in the file still.
+       */
+      fault: string | null;
+    };
+
+/**
+ * How long the hub may take for a removal: another program can have its file, and other changes can
+ * wait for it too.
+ */
+const REMOVE_MS = 10_000;
+
+/** Signs one device out, by its whole id. The answer comes when the file is written, or could not be. */
+export async function removeHubDevice(
+  stateDir: string,
+  id: string,
+  { limitMs = REMOVE_MS }: { limitMs?: number } = {}
+): Promise<RemoveDeviceAnswer> {
+  const first = await askHub(stateDir, 'status');
+  if (first.outcome !== 'answered') return first;
+  const question = { command: 'remove-device', id };
+  return askChannel<RemoveDeviceAnswer>(
+    stateDir,
+    question,
+    { limitMs },
+    readRemoved
+  );
+}
+
 async function askChannel<Answer>(
   stateDir: string,
   question: { command: string },
@@ -551,6 +636,46 @@ function readShown(answer: object): ShowDemoAnswer | undefined {
   return typeof error === 'string'
     ? { outcome: 'refused', reason: error, message }
     : undefined;
+}
+
+function readDevices(
+  answer: object,
+  status: HubStatus
+): HubDevicesAnswer | undefined {
+  const { devices, notWritten, error } = answer as {
+    devices?: HubDevice[];
+    notWritten?: { count: number; fault: string } | null;
+    error?: unknown;
+  };
+  if (error === 'NOT_RUNNING' || error === 'UNKNOWN_COMMAND')
+    return { outcome: 'refused', reason: error };
+  const isRight =
+    Array.isArray(devices) &&
+    devices.every(
+      (device) =>
+        typeof device?.id === 'string' && typeof device.removable === 'boolean'
+    );
+  return isRight
+    ? { outcome: 'answered', status, devices, notWritten: notWritten ?? null }
+    : undefined;
+}
+
+function readRemoved(answer: object): RemoveDeviceAnswer | undefined {
+  const { removed, streams, written, fault, error } = answer as {
+    removed?: unknown;
+    streams?: unknown;
+    written?: unknown;
+    fault?: unknown;
+    error?: 'NO_SUCH_DEVICE';
+  };
+  if (typeof error === 'string') return { outcome: 'refused', reason: error };
+  if (typeof removed !== 'string') return undefined;
+  return {
+    outcome: 'removed',
+    streams: Number(streams) || 0,
+    // Only a clear yes is one.
+    fault: written === true ? null : String(fault ?? 'unknown'),
+  };
 }
 
 /** The record in a state folder, or undefined when there is none that can be read. */

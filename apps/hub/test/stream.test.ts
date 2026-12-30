@@ -120,6 +120,48 @@ describe('a client without a cursor', () => {
   });
 });
 
+describe('a device that is removed', () => {
+  it('is gone for whoever sees the devices, and is in no snapshot after that', () => {
+    board.putDevice(knownOf(5));
+    board.putDevice(knownOf(6));
+    const admin = connect(here);
+    const other = connect(deviceOf(3, 'this-machine', 'status'));
+    board.removeDevice(HUB, idOf(5));
+    // Nobody is there with this id, so there is nothing to say.
+    board.removeDevice(HUB, idOf(5));
+    expect(admin.got.slice(2)).toEqual([
+      {
+        type: 'gone',
+        topic: 'devices',
+        cursor: expect.any(String),
+        hubId: HUB,
+        id: idOf(5),
+      },
+    ]);
+    expect(other.got).toHaveLength(2);
+    expect(admin.faults).toEqual([]);
+    expect(short(connect(here).got)[1]).toBe('snapshot of 0 and 1');
+  });
+
+  it('is told to a client that was not there, when it goes on from its cursor', () => {
+    board.putDevice(knownOf(5));
+    const before = connect(here);
+    before.leave();
+    board.removeDevice(HUB, idOf(5));
+    expect(short(connect(here, before.cursor()).got)).toEqual([
+      'start, resumed true',
+      'gone devices 5',
+    ]);
+    // Nobody hears of one that came and went meanwhile, as of a session.
+    board.putDevice(knownOf(6));
+    board.removeDevice(HUB, idOf(6));
+    expect(short(connect(here, before.cursor()).got)).toEqual([
+      'start, resumed false',
+      'snapshot of 0 and 0',
+    ]);
+  });
+});
+
 it('says to every device, each time, that the sessions are made up', () => {
   stream = streamOf(board, [], true);
   const first = connect(here);

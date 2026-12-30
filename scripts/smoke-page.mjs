@@ -13,6 +13,7 @@
 //   4. What is in smoke-page-shell.mjs: the layouts, the brightness, the places and the app.
 //   5. What is in smoke-page-stream.mjs: the page follows a hub that ends, hangs and comes back.
 //   6. What is in smoke-page-demo.mjs: the page of a demo hub, next to the real one, says that it is one.
+//   7. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
 //
 // --shots=<folder> writes a picture of each layout, for somebody to look at.
 //
@@ -31,6 +32,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LIMIT, launchChrome } from './chrome.mjs';
 import { checkDemo } from './smoke-page-demo.mjs';
+import { checkDevices } from './smoke-page-devices.mjs';
 import { checkShell } from './smoke-page-shell.mjs';
 import { checkStream } from './smoke-page-stream.mjs';
 
@@ -203,10 +205,12 @@ try {
     stateDir,
     shots,
   });
+  // The demo still runs.
+  await checkDevices({ hub, newContext, openTab, openFile });
 
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(
-    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, says when that one is a demo, and Chrome reports nothing. ${seconds} s.`
+    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, says when that one is a demo, is out when it is removed, and Chrome reports nothing. ${seconds} s.`
   );
 } catch (err) {
   console.error(`smoke-page: FAILED. ${err.stack}`);

@@ -40,9 +40,10 @@ export function hubOf(state: HubState) {
   };
 }
 
-export const SIGNED_IN: HubState = {
+export const SIGNED_IN: Extract<HubState, { is: 'live' }> = {
   is: 'live',
   since: '2026-12-30T10:00:00Z',
+  device: '3f9a1c2e-0c1e-4f7a-8a55-1f2e3d4c5b6a',
 };
 
 /** As it is read: a block ends a line, and here a space does. */
@@ -57,7 +58,7 @@ export const textOf = (element: Element | null | undefined) =>
 /** The whole page as main.ts starts it, with a hub that says what the test wants. */
 export async function openPage({
   at = '/',
-  state = SIGNED_IN,
+  state = SIGNED_IN as HubState,
   size = [1920, 1080] as [number, number],
 } = {}) {
   fakeSystem();

@@ -124,6 +124,10 @@ export interface Commands {
    * as to a word that it does not know. undefined: not now.
    */
   demo?(request: Record<string, unknown>): object | undefined;
+  /** Who can sign in. undefined: not now. */
+  devices(): object | undefined;
+  /** Signs one device out. The answer comes when the file is written, or could not be. */
+  removeDevice(id: unknown): Promise<object> | undefined;
   /** Called when the answer is sent. The connection stays open until the process ends. */
   stop(): void;
   /** Called when the record was gone and cannot be written again. */
@@ -132,7 +136,10 @@ export interface Commands {
 
 type Request = Record<string, unknown> & { command?: unknown };
 
-function answerTo(request: Request, commands: Commands): object {
+function answerTo(
+  request: Request,
+  commands: Commands
+): object | Promise<object> {
   switch (request.command) {
     case 'status':
       return commands.status();
@@ -142,6 +149,10 @@ function answerTo(request: Request, commands: Commands): object {
     case 'demo':
       if (!commands.demo) return { error: 'UNKNOWN_COMMAND' };
       return commands.demo(request) ?? { error: 'NOT_RUNNING' };
+    case 'devices':
+      return commands.devices() ?? { error: 'NOT_RUNNING' };
+    case 'remove-device':
+      return commands.removeDevice(request.id) ?? { error: 'NOT_RUNNING' };
     default:
       return { error: 'UNKNOWN_COMMAND' };
   }
@@ -184,8 +195,18 @@ function serve(
       say({ ...commands.status(), phase: 'stopping' }, () => commands.stop());
       return;
     }
-    say(answerTo(request, commands));
-    socket.end();
+    const answer = answerTo(request, commands);
+    if (!(answer instanceof Promise)) {
+      say(answer);
+      socket.end();
+      return;
+    }
+    // The request came in time. What it asks for takes as long as the disk does.
+    clearTimeout(timer);
+    void answer.then((content) => {
+      say(content);
+      socket.end();
+    });
   };
   socket.on('data', onData);
 }

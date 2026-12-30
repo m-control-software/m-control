@@ -20,14 +20,19 @@ const NOT_SIGNED_IN: HubState = { is: 'not-signed-in', wasBefore: false };
 describe('the place of the board', () => {
   it.each<[HubState, string]>([
     [
-      { is: 'live', since: '2025-03-01T10:00:00Z' },
-      'This browser is signed in since 1 March 2025.',
+      { ...SIGNED_IN, since: '2025-03-01T10:00:00Z' },
+      'This browser is signed in since 1 March 2025, as 3f9a1c2e.',
     ],
-    [{ is: 'live', since: 'x' }, 'This browser is signed in.'],
+    [{ ...SIGNED_IN, since: 'x' }, 'This browser is signed in as 3f9a1c2e.'],
+    [
+      { ...SIGNED_IN, device: 'x' },
+      'This browser is signed in since 30 December.',
+    ],
+    [{ ...SIGNED_IN, since: 'x', device: '' }, 'This browser is signed in.'],
     [NOT_SIGNED_IN, 'Not signed in. Run mctl hub open in a terminal.'],
     [
       { is: 'not-signed-in', wasBefore: true },
-      'Not signed in. This browser was signed in before, but the hub does not know it now. mctl hub status says whether its list of devices is the reason. To sign in, run mctl hub open in a terminal.',
+      'Not signed in. This browser was signed in before, but the hub does not know it now. It was removed with mctl hub devices, or the hub lost its list of devices: mctl hub status says whether it did. To sign in, run mctl hub open in a terminal.',
     ],
     [
       { is: 'code-refused' },
@@ -67,7 +72,7 @@ describe('the place of the board', () => {
   it('says on the first day that no agent can be read, and promises nothing', async () => {
     const { page, textOf } = await openPage();
     expect(textOf('.says')).toBe(
-      'No agents yet This version of m-control cannot read an agent session yet. When it can, each session gets its place here. The hub knows no session, and 2 devices. This browser is signed in since 30 December.'
+      'No agents yet This version of m-control cannot read an agent session yet. When it can, each session gets its place here. The hub knows no session, and 2 devices. This browser is signed in since 30 December, as 3f9a1c2e.'
     );
     expect(textOf('.lane h2')).toBe('No agents');
     expect(textOf('.lane-body p')).toBe('This version reads none yet.');
@@ -82,7 +87,7 @@ describe('the place of the board', () => {
       await settle();
       const sessions = n === 1 ? '1 session' : `${n} sessions`;
       expect(textOf('.says')).toBe(
-        `${sessions}, not shown yet This version of m-control cannot draw a session. The hub knows ${sessions}, and 2 devices. This browser is signed in since 30 December.`
+        `${sessions}, not shown yet This version of m-control cannot draw a session. The hub knows ${sessions}, and 2 devices. This browser is signed in since 30 December, as 3f9a1c2e.`
       );
       expect(page.textContent).not.toMatch(/no agents|no session/i);
       expect(textOf('.lane-body')).toBe('');

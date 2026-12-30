@@ -85,6 +85,7 @@ const gone = {
   hubId: HUB,
   id: ID,
 };
+const deviceGone = { ...gone, topic: 'devices' };
 const signedIn = { credential: 'x', device };
 const health = { status: 'ok', contractVersion: 1 };
 const error = {
@@ -341,8 +342,19 @@ export const SAMPLES: Record<string, Samples> = {
     valid: { complete: gone, 'with a field more': { ...gone, more: 1 } },
     invalid: { ...NOT_AN_OBJECT, ...eachMissing(gone) },
   },
+  DeviceGone: {
+    valid: {
+      complete: deviceGone,
+      'with a field more': { ...deviceGone, more: 1 },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(deviceGone),
+      'on another topic': { ...deviceGone, topic: 'sessions' },
+    },
+  },
   StreamMessage: {
-    valid: { start, snapshot, changed, deviceChanged, gone },
+    valid: { start, snapshot, changed, deviceChanged, gone, deviceGone },
     invalid: {
       ...NOT_AN_OBJECT,
       'of a client': hello,
@@ -352,6 +364,8 @@ export const SAMPLES: Record<string, Samples> = {
         ...changed,
         topic: 'devices',
       },
+      'gone on an unknown topic': { ...gone, topic: 'x' },
+      'gone without a topic': without(gone, 'topic'),
       'of an unknown type': { ...gone, type: 'x' },
       'without a type': without(gone, 'type'),
       'of one type with the fields of another': { ...start, type: 'gone' },

@@ -170,6 +170,16 @@ export class FakeHub {
     this.sessions = this.sessions.filter((one) => one.id !== id);
     this.tell({ type: 'gone', topic: 'sessions', hubId: HUB, id });
   }
+  /** With `mctl hub devices remove`. The browser that has the credential is not told. */
+  removeDevice(n: number, credential?: string) {
+    const id = idOf(n);
+    if (credential !== undefined) this.known.delete(credential);
+    for (const socket of this.open)
+      if (credential !== undefined && socket.sent[0]?.includes(credential))
+        socket.hangUp(4401);
+    this.devices = this.devices.filter((one) => one.id !== id);
+    this.tell({ type: 'gone', topic: 'devices', hubId: HUB, id });
+  }
   private tell(change: object) {
     this.changes.push(change);
     const message = { ...change, cursor: this.cursorAt(this.changes.length) };

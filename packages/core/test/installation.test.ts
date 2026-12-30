@@ -136,6 +136,11 @@ describe('withDemoCommands', () => {
     ).toBe(
       "'mctl hub stop --demo' ends it. Then: mctl hub start --demo\nor mctl hub open --demo --at=x, mctl hub status --demo"
     );
+    const devices =
+      'mctl hub devices, or mctl hub devices --demo\nmctl hub devices remove <id>, or mctl hub devices remove --demo <id>';
+    expect(withDemoCommands(devices)).toBe(
+      'mctl hub devices --demo, or mctl hub devices --demo\nmctl hub devices remove --demo <id>, or mctl hub devices remove --demo <id>'
+    );
     expect(withDemoCommands('mctl rollback, the mctl hub')).toBe(
       'mctl rollback, the mctl hub'
     );

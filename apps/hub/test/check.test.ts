@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ROUTES } from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
+import { StreamSockets } from '../src/adapters/stream-ws';
+import { Board } from '../src/app/board';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { SCENES } from '../src/app/demo-scenes';
@@ -108,6 +110,19 @@ describe('checkHub', () => {
     });
     await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
       'no water'
+    );
+  });
+
+  it('is not content when a device that is removed goes on, or nobody is told', async () => {
+    const end = vi.spyOn(StreamSockets.prototype, 'endDevice');
+    end.mockReturnValue(0);
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'a browser that is removed'
+    );
+    end.mockRestore();
+    vi.spyOn(Board.prototype, 'removeDevice').mockReturnValue(undefined);
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'another browser'
     );
   });
 
