@@ -1342,7 +1342,7 @@ Found by the verifiers of B-106 and B-126, none of it urgent; the details are in
 - `mctl hub status --demo` on a real hub that hangs, reached through a link, names a command that leaves that hub alone. A demo that cannot have its port says "The hub did not start".
 - `CHANGELOG.md` says that the label is next to the version. The dev server of the page always asks the hub of the checkout, so nobody can work on the page against a demo.
 - Two questions for the owner: shall the board of a demo say "8 made-up sessions", and shall the installed app of a demo be called "m-control demo"? Today both say the same as the real one, with
-  the label and the frame next to it. Two installed apps with one name and one icon can be mixed up in the taskbar.
+  the label and the frame next to it. Two installed apps with one name and one icon can be mixed up in the taskbar. The orchestrator's advice is yes to both.
 - An entry in `devices.json` that calls itself the command line and has a digest is a credential that works, and cannot be removed. Nobody gets one without writing into that file. Refuse only the
   entry without a digest. Two entries with one id cannot be removed by any input.
 - "Last here" is noted once an hour, so a browser that was here just after midnight can show the day before. A refusal of the hub in a race is told as "The hub stops", whatever it was.
@@ -1354,6 +1354,8 @@ answered and built.
 A smoke e2e set at the three viewports with touch emulation, plus a
 `ui:shot` script that writes screenshots in both themes for agents to look
 at. Screenshot baselines are Linux only.
+`node scripts/smoke-page.mjs --shots=<folder>` writes pictures of eleven windows already, dark and light, and measures what is cut: say what is left for `ui:shot`, and do not build it twice.
+`showDemo()` of `packages/core` sets a frame of the demo at a fixed time. Playwright hides and freezes no tab (B-123). Before B-125 there is nothing on the board, so no baseline of it.
 Done when: the PR smoke set stays within budget; `ui:shot` works locally and
 in CI, and its smoke set runs on `mctl hub start --demo`.
 
@@ -1425,6 +1427,8 @@ derived from them. `unknown` is a status, and nothing is guessed silently.
 Identity is PID plus start time. A failed read keeps the last state and marks it
 old. Each source runs isolated, with its own time limit, so one that hangs cannot
 blind the others (the lesson of B-023).
+B-109 says that it starts `packages/agents`. If this item comes first, it starts the package, and its proposal says what is left for B-109. The contract of a session is there
+already (`packages/contracts/src/session.ts`), and the demo makes every status of it (`apps/hub/src/app/demo-scenes.ts`).
 Done when: specified in OpenSpec, unit-tested, mutation threshold met; six
 situations are tested for every agent (working, waiting, idle, killed, reused PID,
 subagent), plus two requests open at once.
