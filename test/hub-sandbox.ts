@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -16,7 +16,6 @@ import {
   isHubProcess,
   readHubRecord,
 } from '@m-control/core';
-import { writeList, writePage } from '../apps/hub/test/page-folder';
 
 /**
  * What the hub-*.int.test.ts files share: real processes of `mctl` and of the hub, made from
@@ -62,10 +61,12 @@ function compile(from: string, to: string): void {
 }
 
 const COPIES = ['one', 'two'];
-const PAGE = {
-  'index.html':
+/** What the build of the dashboard leaves, in small. */
+const DASHBOARD = {
+  'browser/index.html':
     '<meta content="%M_CONTROL_VERSION%"><script src="main.js"></script>',
-  'main.js': 'the script',
+  'browser/main.js': 'the script',
+  '3rdpartylicenses.txt': 'MIT',
 };
 const RM = { recursive: true, force: true, maxRetries: 10 };
 
@@ -101,8 +102,18 @@ export function useHubBuild(): void {
         path.join(bundle, 'index.js'),
         `require('../../test/trial-hub.js');`
       );
-      writePage(root, PAGE);
-      writeList(root, PAGE);
+      for (const [name, content] of Object.entries(DASHBOARD)) {
+        const file = path.join(root, 'apps/dashboard/dist', name);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, content);
+      }
+      const copyPage = path.join(REPO_ROOT, 'scripts/copy-page.mjs');
+      const { status, stderr } = spawnSync(
+        process.execPath,
+        [copyPage, `--root=${root}`],
+        { encoding: 'utf-8' }
+      );
+      if (status !== 0) throw new Error(`copy-page.mjs failed: ${stderr}`);
       const mctl = path.join(root, 'apps/mctl/dist/bundle');
       fs.mkdirSync(mctl);
       fs.writeFileSync(path.join(mctl, 'index.js'), `require('../index.js');`);
@@ -326,7 +337,9 @@ export function newBox(
         await end(folder, pid);
       }
     }
-    fs.rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+    // Not rmSync: while that tries again, nothing else in this process runs, up to 6.6 s on
+    // Windows. The other tests of the file ask their hubs meanwhile.
+    await fs.promises.rm(home, RM);
   }, 60_000);
 
   return {

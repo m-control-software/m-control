@@ -276,14 +276,15 @@ describe('a consumer that leaves the stream', () => {
     const tool = makeTool(`
       ${EMIT}
       ${holdOutputOpen(20_000)}
-      ${writePid('tool')}
       emit('started', {});
       process.exit(0);
     `);
+    // What counts is that the runner has seen the exit. The system calls a process gone before it
+    // tells the one that started it, on a busy Windows machine more than 100 ms before.
+    const exit = nextExit();
     for await (const event of start(tool, seen)) {
       expect(event.type).toBe('started');
-      await waitFor(() => !isAlive(readPid('tool')));
-      await sleep(100); // let the runner notice it too
+      await exit;
       break;
     }
     await sleep(1_500);
