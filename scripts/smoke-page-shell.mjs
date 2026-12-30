@@ -98,7 +98,7 @@ const barOf = (tab) =>
  * As a browser that was signed in once, to another hub: the page has the most to say then. A
  * page of a file has a storage of its own.
  */
-function keepOldCredential() {
+export function keepOldCredential() {
   if (location.protocol === 'http:')
     localStorage['m-control.credential'] ??= JSON.stringify({
       credential: 'x',

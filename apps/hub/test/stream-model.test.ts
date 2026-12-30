@@ -162,6 +162,7 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
       board,
       hubId: HUB,
       startedAt: '2026-12-30T08:00:00.000Z',
+      isDemo: false,
       notices: [],
       cursors: newCursors(),
       onNotResumed: () => undefined,

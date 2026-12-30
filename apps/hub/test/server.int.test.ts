@@ -66,6 +66,7 @@ beforeEach(async () => {
     board: new Board(),
     devices,
     startedAt: '2026-12-30T08:00:00.000Z',
+    isDemo: false,
     notices: [],
     actionLog: openMemoryStore().actions,
     onActionNotSaved: (route, fault) => {

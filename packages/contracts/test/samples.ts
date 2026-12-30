@@ -48,6 +48,7 @@ const start = {
   contractVersion: 1,
   hubId: HUB,
   startedAt: TIME,
+  demo: false,
   resumed: false,
   notices: [],
 };
@@ -257,6 +258,7 @@ export const SAMPLES: Record<string, Samples> = {
     valid: {
       new: start,
       resumed: { ...start, resumed: true },
+      'of a demo': { ...start, demo: true },
       'with every notice': {
         ...start,
         notices: [

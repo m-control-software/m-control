@@ -38,6 +38,8 @@ const NAME = /^[\w.-]+(?:\/[\w.-]+)*$/;
 const PAGE = 'index.html';
 /** What the page has in the place of the version. */
 const VERSION = '%M_CONTROL_VERSION%';
+/** And in the place of `yes` or `no`: whether the sessions of its hub are made up. */
+const DEMO = '%M_CONTROL_DEMO%';
 
 /**
  * What a browser may do with the page: nothing that is not a file of this hub. No inline script and
@@ -78,10 +80,10 @@ export const NO_PAGE = {
 };
 
 /** Throws when the page of a copy is not there, or has a file that this hub cannot serve. */
-export function readPage({
-  root,
-  version,
-}: Pick<Installation, 'root' | 'version'>): PageFile[] {
+export function readPage(
+  { root, version }: Pick<Installation, 'root' | 'version'>,
+  isDemo = false
+): PageFile[] {
   const folder = path.join(root, 'apps', 'hub', 'dist', 'bundle', 'page');
   const files = fs
     .readdirSync(folder, { recursive: true, withFileTypes: true })
@@ -104,7 +106,10 @@ export function readPage({
     const isPage = name === PAGE;
     const body = isPage
       ? Buffer.from(
-          content.toString('utf-8').replaceAll(VERSION, () => version)
+          content
+            .toString('utf-8')
+            .replaceAll(VERSION, () => version)
+            .replaceAll(DEMO, isDemo ? 'yes' : 'no')
         )
       : content;
     return {

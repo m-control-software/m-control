@@ -48,6 +48,8 @@ export interface HubStatus {
   phase: 'starting' | 'running' | 'stopping';
   version: string;
   kind: 'installed' | 'checkout';
+  /** Its sessions are made up. Any other hub does not have this field. */
+  demo?: true;
   /** The folder of the copy that it belongs to. */
   root: string;
   pid: number;
@@ -349,7 +351,7 @@ export const askHub = (
   stateDir: string,
   command: HubCommand,
   options: { limitMs?: number; untilClosed?: boolean } = {}
-): Promise<HubAnswer> => askChannel(stateDir, command, options, readStatus);
+): Promise<HubAnswer> => askChannel(stateDir, { command }, options, readStatus);
 
 /**
  * Asks the hub of a state folder for what a client begins with, once it has proven itself.
@@ -362,18 +364,61 @@ export async function askHubForSecret<What extends 'credential' | 'code'>(
 ): Promise<HubSecretAnswer<What>> {
   const first = await askHub(stateDir, 'status', options);
   if (first.outcome !== 'answered') return first;
-  return askChannel(stateDir, what, options, (answer) =>
+  return askChannel(stateDir, { command: what }, options, (answer) =>
     readSecret(answer, what)
   );
 }
 
+/** What a demo hub should show. */
+export interface DemoFrame {
+  scene: string;
+  /** Without it, the first one. */
+  frame?: number;
+  /** The time of the frame, ISO 8601 in UTC. It may be in the future. Without it, now. */
+  at?: string;
+}
+
+export type ShowDemoAnswer =
+  | NoAnswer
+  | { outcome: 'shown' }
+  | {
+      outcome: 'refused';
+      /** NO_DEMO: this hub has real sessions, and was told nothing. */
+      reason:
+        | 'NO_DEMO'
+        | 'NOT_RUNNING'
+        | 'NO_SUCH_SCENE'
+        | 'NO_SUCH_FRAME'
+        | 'NO_SUCH_TIME';
+      /** For people. */
+      message?: string;
+    };
+
+/**
+ * Tells the demo hub of a state folder what to show. With a frame or a time it shows exactly that,
+ * and changes nothing by itself any more: so a test can say "now this session waits". With a scene
+ * alone it plays that scene.
+ */
+export async function showDemo(
+  stateDir: string,
+  what: DemoFrame,
+  options: { limitMs?: number } = {}
+): Promise<ShowDemoAnswer> {
+  const first = await askHub(stateDir, 'status', options);
+  if (first.outcome !== 'answered') return first;
+  if (!first.status.demo) return { outcome: 'refused', reason: 'NO_DEMO' };
+  const { scene, frame, at } = what;
+  const request = { command: 'demo', scene, frame, at };
+  return askChannel<ShowDemoAnswer>(stateDir, request, options, readShown);
+}
+
 async function askChannel<Answer>(
   stateDir: string,
-  command: string,
+  question: { command: string },
   { limitMs = 3000, untilClosed = false },
   read: (answer: object) => Answer | undefined
 ): Promise<Answer | NoAnswer> {
-  const request = `${JSON.stringify({ command })}\n`;
+  const request = `${JSON.stringify(question)}\n`;
   const end = Date.now() + limitMs;
   let doubtEnd = 0;
   /** False when a second is over since the first doubt. */
@@ -480,6 +525,18 @@ function readSecret<What extends 'credential' | 'code'>(
     outcome: 'answered',
     secret: { [what]: secret, port } as HubSecret<What>,
   };
+}
+
+function readShown(answer: object): ShowDemoAnswer | undefined {
+  const { shown, error, message } = answer as {
+    shown?: unknown;
+    error?: 'NO_SUCH_SCENE';
+    message?: string;
+  };
+  if (shown === true) return { outcome: 'shown' };
+  return typeof error === 'string'
+    ? { outcome: 'refused', reason: error, message }
+    : undefined;
 }
 
 /** The record in a state folder, or undefined when there is none that can be read. */

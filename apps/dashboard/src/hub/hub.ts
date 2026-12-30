@@ -18,6 +18,7 @@ import { askHealth } from './health';
 import { LoadedAgain, forInvalid, forVersion } from './loaded-again';
 import { signIn } from './sign-in';
 import { BEGIN_MS, type End, openStream } from './stream';
+import { DEMO_PAGE } from '../version';
 
 /** The hub has answered, and this is why the page shows nothing of it. */
 type Door =
@@ -109,6 +110,7 @@ export class Hub {
   private readonly closed = signal<readonly string[]>([]);
   private readonly lastHeard = signal<number | null>(null);
   private readonly clock = signal(Date.now());
+  private readonly isMadeUp = signal(inject(DEMO_PAGE));
 
   // ----- What the page shows -----
 
@@ -126,6 +128,11 @@ export class Hub {
   readonly now = this.clock.asReadonly();
   readonly sessions = computed(() => this.board().sessions);
   readonly devices = computed(() => this.board().devices);
+  /**
+   * The sessions are made up, and the page has to say so as long as this is true. It stays as the hub
+   * said it last, also while that one does not answer.
+   */
+  readonly isDemo = this.isMadeUp.asReadonly();
   /** What was wrong when the hub was started, without what the user has closed. */
   readonly notices = computed(
     () =>
@@ -302,7 +309,12 @@ export class Hub {
     this.hears();
     if (message.type !== 'start')
       return this.board.update((board) => apply(board, message));
-    const { startedAt, notices } = message;
+    const { startedAt, notices, demo } = message;
+    if (demo !== this.isMadeUp()) {
+      // Another kind of hub is at this address now. What is left of the one before it is not of this one.
+      this.board.set(EMPTY);
+      this.isMadeUp.set(demo);
+    }
     this.reported.set({ startedAt, kinds: notices.map(({ kind }) => kind) });
     this.readClosed();
   }

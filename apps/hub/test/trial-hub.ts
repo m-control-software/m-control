@@ -5,14 +5,13 @@
  */
 
 import { Action, AgentSession, ROUTES } from '@m-control/contracts';
-import { describeInstallation, findRoot } from '@m-control/core';
-import { hubPort, hubStateDir } from '@m-control/core';
+import { describeInstallation, findRoot, hubStateDir } from '@m-control/core';
 import fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
 import { z } from 'zod';
 import { health } from '../src/app/health';
-import { runHub } from '../src/hub';
+import { placeOf, runHub } from '../src/hub';
 import { type Next, layoutsWith } from './layouts';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
@@ -117,8 +116,7 @@ async function main(): Promise<void> {
   await runHub({
     copy,
     migrations: layoutsWith(...next),
-    stateDir: hubStateDir(copy.kind),
-    port: hubPort(copy.kind),
+    ...placeOf(copy, process.argv.slice(2)),
     routes:
       fault === 'scopeless'
         ? {

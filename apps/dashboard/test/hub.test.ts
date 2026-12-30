@@ -75,6 +75,7 @@ describe('a page that is signed in', () => {
       contractVersion: CONTRACT_VERSION,
       hubId: sessionOf(1).hubId,
       startedAt: new Date().toISOString(),
+      demo: false,
       resumed: false,
       notices: [],
     });
@@ -551,6 +552,7 @@ describe('a page that does not fit', () => {
       contractVersion: CONTRACT_VERSION,
       hubId: sessionOf(1).hubId,
       startedAt: new Date().toISOString(),
+      demo: false,
       resumed: true,
       notices: [],
     });

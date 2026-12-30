@@ -8,7 +8,7 @@ import {
   STREAM,
   Scope,
 } from '@m-control/contracts';
-import { MControlError } from '@m-control/core';
+import { MControlError, withDemoCommands } from '@m-control/core';
 import { type Context, Hono } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import { z } from 'zod';
@@ -44,6 +44,8 @@ export interface ApiOptions {
   streams?: StreamSockets;
   /** The page of the dashboard. Without it, `/` says that there is none. */
   page?: readonly PageFile[];
+  /** Then what is said in place of the page names the commands of the demo. */
+  isDemo?: boolean;
 }
 
 const MAX_BODY_KB = 64;
@@ -245,7 +247,7 @@ function checkRoutes(routes: Record<string, Route>): void {
 export function createApi<Routes extends Record<string, Route>>(
   routes: Routes,
   handlers: Handlers<Routes>,
-  { find, onFault, actions, streams, page }: ApiOptions
+  { find, onFault, actions, streams, page, isDemo = false }: ApiOptions
 ): Hono<Env> {
   checkRoutes(routes);
   const api = new Hono<Env>();
@@ -353,7 +355,8 @@ export function createApi<Routes extends Record<string, Route>>(
   }
   if (!page) {
     const { status, headers, text } = NO_PAGE;
-    const sayThereIsNone = () => new Response(text, { status, headers });
+    const words = isDemo ? withDemoCommands(text) : text;
+    const sayThereIsNone = () => new Response(words, { status, headers });
     routeOf.set(sayThereIsNone, { scope: 'page' });
     api.get('/', sayThereIsNone);
   }

@@ -1,5 +1,6 @@
 import {
   ForeignHub,
+  HubAnswer,
   HubRecord,
   HubStatus,
   Installation,
@@ -15,6 +16,9 @@ import {
   isHubLockHeld,
   isHubProcess,
   readHubRecord,
+  showDemo,
+  whyNotThisFolder,
+  withDemoCommands,
 } from '@m-control/core';
 import { ChildProcess, spawn } from 'child_process';
 import * as fs from 'fs';
@@ -39,6 +43,8 @@ const STOP_MS = 10_000;
 const CANCEL_MS = 500;
 /** After a forced end the system needs a moment. */
 const KILL_MS = 5_000;
+/** What `status` gives a demo hub to say that it runs too. One that hangs must not hold it up. */
+const DEMO_MS = 500;
 /** How long `open` waits for a hub that starts or stops at this moment. */
 const OPEN_MS = 3_000;
 /** The exit code of a hub that found another one in its place. */
@@ -53,17 +59,36 @@ const USAGE = `Usage:
   mctl hub open     Open the dashboard in your browser, and sign that browser in
 
   mctl hub open --at=<address>   The same, for the page of a dev server on this machine
-  mctl hub open --no-browser     Open nothing. Print the file that leads a browser there`;
+  mctl hub open --no-browser     Open nothing. Print the file that leads a browser there
+
+  mctl hub start --demo   A second hub, next to the real one, whose sessions are made up.
+                          Also with stop, status and open. Without --demo they mean the real one
+  mctl hub start --demo=<scene>   The same, and choose what it shows, such as twenty or every-status`;
 
 interface Copy extends Installation {
   hubFile: string;
+  /** Of the hub that the command is about: that of the demo with `--demo`. */
   stateDir: string;
+  /** Of the real hub, also with `--demo`. */
+  realStateDir: string;
+  /** What was given: `--demo` or `--demo=<scene>`. undefined: the command is about the real hub. */
+  demo: string | undefined;
 }
 
-const say = (message: string): void => console.log(message);
+/**
+ * With `--demo`, this command is about the demo hub. It is set once, before anything is printed, so
+ * that no message can lead somebody from the demo to a command that ends the real hub.
+ */
+let isDemo = false;
+const forThisHub = (message: string) =>
+  isDemo ? withDemoCommands(message) : message;
+/** For a sentence that has to say which of the two it means. */
+const hubName = () => (isDemo ? 'demo hub' : 'hub');
+
+const say = (message: string): void => console.log(forThisHub(message));
 /** Prints what went wrong, and gives the exit code. */
 function fail(message: string): number {
-  console.error(message);
+  console.error(forThisHub(message));
   return 1;
 }
 
@@ -87,7 +112,12 @@ const addressOf = ({ port }: HubStatus) =>
 const nameOf = ({ version, root }: Pick<HubStatus, 'version' | 'root'>) =>
   `${version} (${root})`;
 
-export async function runHub(args: string[]): Promise<number> {
+const IS_DEMO = /^--demo(?:=|$)/;
+
+export async function runHub(given: string[]): Promise<number> {
+  isDemo = false;
+  const [demo, ...more] = given.filter((arg) => IS_DEMO.test(arg));
+  const args = given.filter((arg) => !IS_DEMO.test(arg));
   const command = args.join(' ');
   const commands: Record<string, (copy: Copy) => Promise<number>> = {
     start,
@@ -101,7 +131,14 @@ export async function runHub(args: string[]): Promise<number> {
   const run = Object.hasOwn(commands, command)
     ? commands[command]
     : openWith(args);
-  if (run === undefined) return fail(USAGE);
+  // A scene is for `start` alone, and a switch of the version is never about the demo.
+  const isDemoRight =
+    demo === undefined ||
+    (more.length === 0 &&
+      !args.includes('--after-switch') &&
+      (demo === '--demo' || command === 'start'));
+  if (run === undefined || !isDemoRight) return fail(USAGE);
+  isDemo = demo !== undefined;
 
   const root = findRoot();
   if (root === null) {
@@ -110,10 +147,11 @@ export async function runHub(args: string[]): Promise<number> {
     );
   }
   const copy = describeInstallation(root);
-  const stateDir = hubStateDir(copy.kind);
+  const realStateDir = hubStateDir(copy.kind);
+  const stateDir = hubStateDir(copy.kind, process.env, isDemo);
   const hubFile = path.join(root, 'apps/hub/dist/bundle/index.js');
   try {
-    return await run({ ...copy, hubFile, stateDir });
+    return await run({ ...copy, hubFile, stateDir, realStateDir, demo });
   } catch (err) {
     return fail(
       `'mctl hub ${command}' failed: ${messageOf(err)}\n${useOfFolder(stateDir)}`
@@ -156,7 +194,7 @@ function foreignHub(stateDir: string, { orHub }: ForeignHub): string {
   if (is === 'administrator') {
     return (
       `${start}Your user may not talk to it, so most likely it is a hub that was started as administrator (root).\n` +
-      `End it as administrator too, with M_CONTROL_STATE_DIR set to the state folder: mctl hub stop\n${ending}`
+      `End it as administrator too, with M_CONTROL_STATE_DIR set to ${isDemo ? path.dirname(stateDir) : 'the state folder'}: mctl hub stop\n${ending}`
     );
   }
   const which =
@@ -211,9 +249,24 @@ function sayWhatWasWrong(hub: HubStatus, stateDir: string): void {
 }
 
 /** The hub that is there already: whether that is what the user wants. */
-function alreadyThere(copy: Copy, hub: HubStatus): number {
+async function alreadyThere(copy: Copy, hub: HubStatus): Promise<number> {
+  // One that has no state yet: with some, `start` has seen it before.
+  if (Boolean(hub.demo) !== isDemo) return fail(otherKind(copy.stateDir));
   if (isSameFolder(hub.root, copy.root)) {
-    say(`The hub runs already: ${addressOf(hub)} (${hub.version})`);
+    const [, scene] = /^--demo=(.*)$/s.exec(copy.demo ?? '') ?? [];
+    if (scene !== undefined) {
+      const answer = await showDemo(copy.stateDir, { scene });
+      if (answer.outcome !== 'shown')
+        return fail(
+          `The demo hub runs, and it shows what it did before. ` +
+            ('message' in answer && answer.message
+              ? answer.message
+              : `It did not take the scene (${'reason' in answer ? answer.reason : answer.outcome}). Look with: mctl hub status`)
+        );
+    }
+    say(
+      `The ${hubName()} runs already: ${addressOf(hub)} (${hub.version})${isDemo ? `. ${MADE_UP}` : ''}`
+    );
     sayWhatWasWrong(hub, copy.stateDir);
     return 0;
   }
@@ -222,6 +275,16 @@ function alreadyThere(copy: Copy, hub: HubStatus): number {
       `Nothing was started. Run 'mctl hub stop' first, then start this one.`
   );
 }
+
+const MADE_UP = 'Its sessions are made up.';
+
+/** A hub of the other kind runs in the place that this command is about. */
+const otherKind = (stateDir: string) =>
+  isDemo
+    ? `The hub that runs in ${stateDir} is no demo. It was left alone.\n` +
+      'Correct M_CONTROL_STATE_DIR if you have set it.'
+    : `The hub that runs in ${stateDir} is a demo, whose sessions are made up. It was left alone.\n` +
+      'Correct M_CONTROL_STATE_DIR if you have set it.';
 
 const silentHub = (reason: string) =>
   `A hub runs, but it does not answer (${reason}).\n` +
@@ -239,6 +302,9 @@ async function start(copy: Copy): Promise<number> {
         : `The hub was not built yet: ${copy.hubFile} does not exist. Run 'pnpm build' in ${copy.root}.`
     );
   }
+  // The hub looks by itself too. Here it is before anything is written into that folder.
+  const why = whyNotThisFolder(copy.stateDir, isDemo);
+  if (why !== undefined) return fail(`${why}\nNothing was started.`);
   removeOpenFile(copy.stateDir);
   const stderrFile = hubStderrFile(copy.stateDir);
   try {
@@ -294,9 +360,11 @@ async function waitForHub(
         // Not left alone while it loads: when the other hub is stopped right now, it would
         // become the hub after all, long after this command has ended.
         await attempt?.end();
-        return alreadyThere(copy, hub);
+        return await alreadyThere(copy, hub);
       }
-      say(`OK The hub runs: ${addressOf(hub)} (${hub.version})`);
+      say(
+        `OK The ${hubName()} runs: ${addressOf(hub)} (${hub.version})${isDemo ? `. ${MADE_UP}` : ''}`
+      );
       say(`   Log: ${hubLogFile(copy.stateDir)}`);
       sayWhatWasWrong(hub, copy.stateDir);
       return 0;
@@ -338,7 +406,7 @@ function noWords(copy: Copy): string {
   return (
     `It said nothing${why ? `, probably because nothing can be written there: ${why}` : ''}.\n` +
     `Its log: ${hubLogFile(copy.stateDir)}\n` +
-    `To see more, run it yourself: node "${copy.hubFile}"`
+    `To see more, run it yourself: node "${copy.hubFile}"${isDemo ? ' --demo' : ''}`
   );
 }
 
@@ -377,12 +445,13 @@ class Attempt {
       fs.statSync(stderrFile).size > MAX_STDERR_BYTES;
     const stderr = fs.openSync(stderrFile, tooLarge ? 'w' : 'a', 0o600);
     const before = fs.fstatSync(stderr).size;
-    this.child = spawn(process.execPath, [copy.hubFile], {
+    const args = copy.demo === undefined ? [] : [copy.demo];
+    this.child = spawn(process.execPath, [copy.hubFile, ...args], {
       // In no version and no checkout: Windows keeps a folder that somebody works in.
       cwd: copy.stateDir,
-      // Absolute, because of the other working directory.
+      // Absolute, because of the other working directory. A demo finds its own folder in it.
       env: process.env['M_CONTROL_STATE_DIR']
-        ? { ...process.env, M_CONTROL_STATE_DIR: copy.stateDir }
+        ? { ...process.env, M_CONTROL_STATE_DIR: copy.realStateDir }
         : process.env,
       // A session of its own, and no console window on Windows.
       detached: true,
@@ -479,10 +548,20 @@ async function waitForProcess(pid: number): Promise<void> {
 async function stop({ stateDir }: Copy): Promise<number> {
   removeOpenFile(stateDir);
   const ended = await endHub(stateDir);
-  if (ended === 'nobody') say('No hub runs.');
+  if (ended === 'nobody') say(`No ${hubName()} runs.`);
   if (typeof ended === 'object') return fail(foreignHub(stateDir, ended));
   return ended === 'failed' ? 1 : 0;
 }
+
+/**
+ * True when `--demo` leads to a hub that is no demo, as with a wrong M_CONTROL_STATE_DIR. A command
+ * with `--demo` never ends or opens that one. One that does not answer is told by its folder.
+ */
+const isNoDemo = (stateDir: string, answer: HubAnswer): boolean =>
+  isDemo &&
+  (answer.outcome === 'answered'
+    ? !answer.status.demo
+    : whyNotThisFolder(stateDir, true) !== undefined);
 
 /**
  * Ends the hub of a state folder, and says how. "nobody": there was none. For a foreign one it
@@ -496,6 +575,10 @@ async function endHub(
   const first = await askHub(stateDir, 'status');
   if (first.outcome === 'nobody') return 'nobody';
   if (first.outcome === 'foreign') return first;
+  if (isNoDemo(stateDir, first)) {
+    fail(otherKind(stateDir));
+    return 'failed';
+  }
   const answer = await askHub(stateDir, 'stop', {
     limitMs: end - Date.now(),
     untilClosed: true,
@@ -508,7 +591,7 @@ async function endHub(
       : readHubRecord(stateDir)?.pid;
   if (await isGone(stateDir, pid, end - Date.now())) {
     if (answer.outcome === 'answered') await waitForProcess(answer.status.pid);
-    say('OK The hub has stopped.');
+    say(`OK The ${hubName()} has stopped.`);
     return 'ended';
   }
   return (await endByForce(stateDir)) === 0 ? 'ended' : 'failed';
@@ -544,6 +627,7 @@ async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
   if (answer.outcome === 'foreign') return leaveAlone(answer);
   if (answer.outcome === 'answered') {
     const hub = answer.status;
+    if (hub.demo) return 0;
     if (hasNext && isSameFolder(hub.root, copy.root)) return 0;
     if (hub.kind === 'checkout') {
       say(`The hub of a checkout runs and is left alone: ${nameOf(hub)}`);
@@ -628,7 +712,7 @@ const isSameRecord = (a: HubRecord | undefined, b: HubRecord | undefined) =>
   a?.pid === b?.pid && a?.since === b?.since;
 
 function notRunning(stateDir: string, last: HubRecord | undefined): number {
-  say('No hub runs.');
+  say(`No ${hubName()} runs.`);
   if (last) {
     say(
       `The last one, ${nameOf(last)}, started at ${last.since} and did not stop cleanly:\n` +
@@ -640,7 +724,33 @@ function notRunning(stateDir: string, last: HubRecord | undefined): number {
   return 1;
 }
 
+/** The hub of this command, and in one line more a demo that somebody may have forgotten. */
 async function status(copy: Copy): Promise<number> {
+  const described = describe(copy);
+  // Both at once, so that a demo that hangs costs its limit at most.
+  const demo = isDemo ? undefined : await askForDemo(copy);
+  const code = await described;
+  if (demo)
+    say(
+      `A demo hub runs${code === 0 ? ' too' : ''}: ${addressOf(demo)} (mctl hub stop --demo)`
+    );
+  return code;
+}
+
+/** undefined: none runs, or it did not say so in time. Then nothing is said about it. */
+async function askForDemo({ kind }: Copy): Promise<HubStatus | undefined> {
+  const stateDir = hubStateDir(kind, process.env, true);
+  const answer = await Promise.race([
+    askHub(stateDir, 'status', { limitMs: DEMO_MS }).catch(() => undefined),
+    // The limit alone is not enough: whoever does not prove to be a hub gets more time.
+    pause(DEMO_MS).then(() => undefined),
+  ]);
+  return answer?.outcome === 'answered' && answer.status.demo
+    ? answer.status
+    : undefined;
+}
+
+async function describe(copy: Copy): Promise<number> {
   const { stateDir } = copy;
   const before = readHubRecord(stateDir);
   const answer = await askHub(stateDir, 'status');
@@ -658,12 +768,17 @@ async function status(copy: Copy): Promise<number> {
   if (answer.outcome === 'unreachable') return fail(unreachableHub(stateDir));
 
   const hub = answer.status;
+  // Whichever way it was found.
+  const name = hub.demo ? 'The demo hub' : 'The hub';
   const phases = {
-    running: 'The hub runs.',
-    starting: 'The hub is starting.',
-    stopping: 'The hub is stopping.',
+    running: `${name} runs.`,
+    starting: `${name} is starting.`,
+    stopping: `${name} is stopping.`,
   };
-  say(phases[hub.phase] ?? `The hub says: ${hub.phase}`);
+  say(
+    (phases[hub.phase] ?? `${name} says: ${hub.phase}`) +
+      (hub.demo ? ` ${MADE_UP}` : isDemo ? ' It is no demo.' : '')
+  );
   say(`  Address:  ${addressOf(hub)}`);
   say(`  Version:  ${hub.version}, ${hub.kind}: ${hub.root}`);
   say(`  Since:    ${hub.since}`);
@@ -723,6 +838,8 @@ async function open(
         'Nothing was opened.'
     );
   }
+  if (isDemo && isNoDemo(stateDir, await askHub(stateDir, 'status')))
+    return fail(`${otherKind(stateDir)} Nothing was opened.`);
   const end = Date.now() + OPEN_MS;
   let answer = await askHubForSecret(stateDir, 'code');
   while (
@@ -736,7 +853,7 @@ async function open(
   switch (answer.outcome) {
     case 'nobody':
       return fail(
-        'No hub runs, so there is no dashboard to open. Start it with: mctl hub start'
+        `No ${hubName()} runs, so there is no dashboard to open. Start it with: mctl hub start`
       );
     case 'foreign':
       return fail(`${foreignHub(stateDir, answer)}\nNothing was opened.`);

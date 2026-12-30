@@ -89,6 +89,7 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
     },
     routes: ROUTES,
     startedAt: STARTED,
+    isDemo: false,
     notices: [],
     handlers: { health, signIn: ({ code }) => devices.signIn(code) },
     onFault: (...what) => faults.push(what),
@@ -300,6 +301,7 @@ describe('hello', () => {
       contractVersion: CONTRACT_VERSION,
       hubId: HUB,
       startedAt: STARTED,
+      demo: false,
       resumed: false,
       notices: [],
     });
