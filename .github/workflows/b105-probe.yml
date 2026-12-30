@@ -1,0 +1,75 @@
+# TEMPORARY, for the proposal of B-105: how a command opens the default browser on Windows
+# with an address that has a part after "#". Removed again on this branch.
+name: B-105 probe (temporary)
+
+on:
+  push:
+    branches: [b-105-dashboard-shell-with-layout-modes]
+    paths: ['.github/workflows/b105-probe.yml']
+
+jobs:
+  open:
+    name: open a browser, windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: write the probe
+        run: |
+          cat > 'b105-open.mjs' <<'B105EOF'
+          import { spawn, execFileSync } from 'node:child_process';
+          import { createServer } from 'node:http';
+          import { writeFileSync, mkdtempSync } from 'node:fs';
+          import { tmpdir } from 'node:os';
+          import { join } from 'node:path';
+
+          const seen = [];
+          const server = createServer((req, res) => {
+            const url = new URL(req.url, 'http://x');
+            if (url.pathname === '/report') {
+              seen.push({ hash: url.searchParams.get('hash'), agent: (req.headers['user-agent'] ?? '').replace(/.*(Edg|Chrome)\/([\d.]+).*/, '$1 $2'), site: req.headers['sec-fetch-site'] });
+              console.log('OPEN report', JSON.stringify(seen.at(-1)));
+              res.writeHead(204); return res.end();
+            }
+            if (url.pathname === '/') console.log('OPEN document asked, sec-fetch-site:', req.headers['sec-fetch-site'], 'dest:', req.headers['sec-fetch-dest']);
+            res.writeHead(200, { 'content-type': 'text/html' });
+            res.end("<!doctype html><title>probe</title><script>fetch('/report?hash=' + encodeURIComponent(location.hash))</script>");
+          }).listen(0, '127.0.0.1');
+          await new Promise((r) => server.once('listening', r));
+          const origin = `http://127.0.0.1:${server.address().port}`;
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const folder = mkdtempSync(join(tmpdir(), 'open probe '));
+          const fileFor = (name) => {
+            const file = join(folder, `${name}.html`);
+            writeFileSync(file, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${origin}/#code=${name}_Ab-9">`);
+            return file;
+          };
+          const ways = {
+            'rundll32-address': () => spawn('rundll32.exe', ['url.dll,FileProtocolHandler', `${origin}/#code=rundll32-address_Ab-9`], { windowsHide: true, stdio: 'ignore' }),
+            'start-address': () => spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${origin}/#code=start-address_Ab-9"`], { windowsHide: true, stdio: 'ignore', windowsVerbatimArguments: true }),
+            'explorer-address': () => spawn('explorer.exe', [`${origin}/#code=explorer-address_Ab-9`], { windowsHide: true, stdio: 'ignore' }),
+            'rundll32-file': () => spawn('rundll32.exe', ['url.dll,FileProtocolHandler', fileFor('rundll32-file')], { windowsHide: true, stdio: 'ignore' }),
+            'start-file': () => spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${fileFor('start-file')}"`], { windowsHide: true, stdio: 'ignore', windowsVerbatimArguments: true }),
+          };
+          for (const [name, open] of Object.entries(ways)) {
+            const before = seen.length; const t = Date.now();
+            const child = open(); child.on('error', (e) => console.log('OPEN', name, 'spawn error', e.message));
+            child.on('exit', (code) => console.log('OPEN', name, 'launcher exit code', code, 'after', Date.now() - t, 'ms'));
+            for (let i = 0; i < 80 && !seen.slice(before).some((s) => s.hash?.includes(name)); i++) await sleep(500);
+            const got = seen.slice(before).find((s) => s.hash?.includes(name));
+            console.log('OPEN', name, got ? `arrived after ${Date.now() - t} ms with ${got.hash} in ${got.agent}` : 'DID NOT ARRIVE in 40 s');
+          }
+          try {
+            const lines = execFileSync('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'msedge|chrome|firefox' -and $_.CommandLine -match 'code=' } | ForEach-Object { $_.Name + ' ' + ($_.CommandLine -replace '.*(#code=[\\w-]+).*', '$1') } | Select-Object -First 6"], { encoding: 'utf8' });
+            console.log('OPEN command lines of browsers that still name a code (same user):\n' + lines);
+          } catch (e) { console.log('OPEN could not list processes', e.message.slice(0, 200)); }
+          try { console.log('OPEN default for .html:', execFileSync('cmd.exe', ['/c', 'assoc .html & ftype htmlfile'], { encoding: 'utf8' }).trim()); } catch (e) { console.log('OPEN assoc failed'); }
+          process.exit(0);
+          B105EOF
+      - name: open the default browser in five ways
+        run: node b105-open.mjs
