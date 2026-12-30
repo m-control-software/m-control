@@ -30,7 +30,7 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
   `lane-top`, `lane-list`, `lane-calm`, `over-board`. What takes Esc or an arrow key itself calls
   `preventDefault`.
 - `public/appearance.js` sets the brightness before the first frame, and `src/shell/appearance.ts`
-  does it afterwards. Change the two together; `test/appearance.test.ts` runs both.
+  does it afterwards. Change the two together; `apps/dashboard/test/appearance.test.ts` runs both.
 - In CSS, `url()` to a file of `public/` starts with `/`. Without it the build looks for the file and fails.
 - No service worker: it would show the page of an older hub.
 

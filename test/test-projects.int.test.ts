@@ -77,10 +77,17 @@ describe('Vitest projects', () => {
         / && pnpm --filter @m-control\/dashboard run test$/
       );
     }
-    // The root would not say so: `ng test` ignores a file with another name.
+    // The root would not say so: `ng test` ignores a file with another name. One that only helps
+    // the tests has no test in it.
+    const folder = path.join(REPO_ROOT, 'apps/dashboard/test');
     const others = fs
-      .readdirSync(path.join(REPO_ROOT, 'apps/dashboard/test'))
-      .filter((file) => !/(?<!\.int)\.test\.ts$/.test(file));
+      .readdirSync(folder)
+      .filter((file) => !/(?<!\.int)\.test\.ts$/.test(file))
+      .filter((file) =>
+        /^\s*(?:it|test|describe)\b.*\(/m.test(
+          fs.readFileSync(path.join(folder, file), 'utf-8')
+        )
+      );
     expect(others).toEqual([]);
   });
 
