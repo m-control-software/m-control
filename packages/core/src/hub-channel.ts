@@ -165,7 +165,14 @@ type End =
   | { end: 'line'; line: string };
 type Attempt = End & { connected: boolean };
 
-/** One connection. It always ends within `limitMs`. */
+/**
+ * How long an answer is waited for at the very least, and at the very end. A timer that is over
+ * comes before the answer that has arrived meanwhile. So when this process stood still, as on a
+ * busy machine, the limit alone would call a healthy hub silent.
+ */
+const LAST_MS = 250;
+
+/** One connection. It always ends within `limitMs`, or within LAST_MS when that is longer. */
 function connectOnce(
   address: string,
   request: string,
@@ -187,9 +194,16 @@ function connectOnce(
         ? undefined
         : { end: 'line', line: received.slice(0, end) };
     };
-    const timer = setTimeout(
-      () => finish(line() ?? { end: 'silent', reason: 'no answer' }),
-      limitMs
+    // The second one starts when this process runs again, whatever has kept it. Node warns of a
+    // negative delay, on the stderr of whoever asks.
+    let timer = setTimeout(
+      () => {
+        timer = setTimeout(
+          () => finish(line() ?? { end: 'silent', reason: 'no answer' }),
+          LAST_MS
+        );
+      },
+      Math.max(0, limitMs - LAST_MS)
     );
     socket.on('connect', () => {
       connected = true;
@@ -336,10 +350,11 @@ function foreign(
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Sends a command to the hub of a state folder, and says after `limitMs` at the latest what
- * came back. "Nobody" is certain: then nobody has the lock either. While somebody has it, this
- * waits for the channel until the limit. With `untilClosed` it waits for the end of the connection too, which is the end
- * of the process: a hub that stops never closes it itself.
+ * Sends a command to the hub of a state folder, and says after `limitMs` what came back, or a
+ * moment later: the last look begins when the limit is over, and gives the hub time to answer.
+ * "Nobody" is certain: then nobody has the lock either. While somebody has it, this waits for
+ * the channel until the limit. With `untilClosed` it waits for the end of the connection too,
+ * which is the end of the process: a hub that stops never closes it itself.
  *
  * Whoever cannot prove to be the hub gets a second more, also after the limit, and is then
  * "foreign". It has seen the command by then: so send `stop` only to a hub that has just
@@ -383,12 +398,11 @@ async function askChannel<Answer>(
   };
   /** The last answer without the proof. After one, silence shows no hub of this user. */
   let unproven: { value: unknown } | undefined;
-  // In doubt never only a moment: without the 250 ms, the last look had sometimes 1 ms, and then
-  // a hub that answers looked silent. No test: it would have to hit the last milliseconds of
-  // the second, and would fail on a slow machine.
-  const left = () =>
-    Math.max(doubtEnd ? 250 : 1, Math.max(end, doubtEnd) - Date.now());
+  const left = () => Math.max(end, doubtEnd) - Date.now();
   for (;;) {
+    // Not asked after the look: this process can have stood still meanwhile, and what the look
+    // has found is old then.
+    const isLast = Date.now() >= end;
     const before = readRecord(stateDir);
     const attempt = await connectToChannel(
       stateDir,
@@ -412,10 +426,10 @@ async function askChannel<Answer>(
       if (!mayStillProve()) return foreign(stateDir, unproven);
     } else if (
       attempt.end === 'nobody' &&
-      !(await isHubLockHeld(stateDir, Math.max(250, left())))
+      !(await isHubLockHeld(stateDir, left()))
     ) {
       return { outcome: 'nobody' };
-    } else if (attempt.end === 'silent' || Date.now() >= end) {
+    } else if (attempt.end === 'silent' || isLast) {
       if (!unproven && isOwnHub(stateDir)) {
         if (attempt.end === 'silent')
           return { outcome: 'silent', reason: attempt.reason };

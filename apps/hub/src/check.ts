@@ -1,7 +1,7 @@
 import { type Route, STREAM } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
 import type { Handlers } from './adapters/api';
-import type { PageFile } from './adapters/page';
+import { BUILD_AGAIN, type PageFile } from './adapters/page';
 import { secrets } from './adapters/secrets';
 import { openMemoryStore, tryStore } from './adapters/store';
 import { MIGRATIONS } from './adapters/store/migrations';
@@ -108,14 +108,14 @@ export async function checkHub<
   for (const [what, right, answer] of expected) {
     if (answer === right) continue;
     throw new MControlError(
-      `${what} is answered with ${answer} by this hub, and not with ${right}. Build it again.`,
+      `${what} is answered with ${answer} by this hub, and not with ${right}. ${BUILD_AGAIN}`,
       'HUB_CHECK'
     );
   }
   for (const name of named) {
     if ((await ask(name)) === 200) continue;
     throw new MControlError(
-      `The page names ${name}, and this version does not have that file. Build it again.`,
+      `The page names ${name}, and this version does not have that file. ${BUILD_AGAIN}`,
       'HUB_CHECK'
     );
   }
@@ -124,7 +124,7 @@ export async function checkHub<
     !start.headers.has('content-security-policy')
   )
     throw new MControlError(
-      'The page has no script, or nothing says what a browser may do with it. Build it again.',
+      `The page has no script, or nothing says what a browser may do with it. ${BUILD_AGAIN}`,
       'HUB_CHECK'
     );
 }

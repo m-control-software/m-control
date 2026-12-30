@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -28,4 +29,20 @@ export function writePage(root: string, files = PAGE_FILES): string {
     fs.writeFileSync(file, content);
   }
   return folder;
+}
+
+/** Next to the page, what scripts/copy-page.mjs writes there: the list of its files. */
+export function writeList(root: string, files = PAGE_FILES): string {
+  const list = path.join(root, 'apps/hub/dist/bundle/page-files.json');
+  const digest = (content: string) =>
+    createHash('sha256').update(content).digest('hex');
+  fs.writeFileSync(
+    list,
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(files).map(([name, content]) => [name, digest(content)])
+      )
+    )
+  );
+  return list;
 }
