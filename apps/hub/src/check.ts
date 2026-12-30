@@ -2,6 +2,8 @@ import { type Route, STREAM } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
 import type { Handlers } from './adapters/api';
 import { secrets } from './adapters/secrets';
+import { openMemoryStore, tryStore } from './adapters/store';
+import { MIGRATIONS } from './adapters/store/migrations';
 import { Board } from './app/board';
 import { Devices } from './app/devices';
 import { compose } from './compose';
@@ -19,8 +21,11 @@ export async function checkHub<
   Routes extends Record<string, Route> & { health: Route },
 >(
   routes: Routes,
-  handlersOf: (devices: Devices, board: Board) => Handlers<Routes>
+  handlersOf: (devices: Devices, board: Board) => Handlers<Routes>,
+  migrations = MIGRATIONS
 ): Promise<void> {
+  const store = openMemoryStore(migrations);
+  tryStore(store);
   const nothing = () => undefined;
   const devices = await Devices.open({
     list: undefined,
@@ -35,10 +40,13 @@ export async function checkHub<
   const { api, streams } = compose({
     board,
     devices,
+    notices: [],
+    actionLog: store.actions,
     routes,
     handlers: handlersOf(devices, board),
     onFault: (_route, err) => (fault = err),
     onNotResumed: nothing,
+    onActionNotSaved: nothing,
   });
 
   // No port is opened: the API gets the requests in memory. Any address does.

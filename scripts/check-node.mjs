@@ -9,12 +9,13 @@
 
 import { readFileSync } from 'fs';
 
-const needed = Number(
-  readFileSync(new URL('../.nvmrc', import.meta.url), 'utf-8')
-);
-const found = Number(process.versions.node.split('.')[0]);
+const manifest = readFileSync(new URL('../package.json', import.meta.url));
+// `>=24.15`, which test/agent-config.test.ts checks.
+const needed = JSON.parse(String(manifest)).engines.node.replace('>=', '');
+const [major, minor = 0] = needed.split('.').map(Number);
+const [foundMajor, foundMinor] = process.versions.node.split('.').map(Number);
 
-if (found >= needed) {
+if (foundMajor > major || (foundMajor === major && foundMinor >= minor)) {
   console.log(`OK Node.js detected: ${process.version}`);
 } else {
   console.error(

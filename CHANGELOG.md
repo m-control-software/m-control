@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The hub has a store**, the file `hub.db` in its state folder, and keeps a record there of every device that is added. A
+  newer version changes its layout in one step, after a copy in `backups/`. When that fails, the store is as it was, and the
+  message says why and how to go back. After a rollback the older hub goes on with the store of the newer one, as long as
+  that one only added to it; otherwise it does not start and says what to do. A damaged store is kept under another name,
+  and the hub starts with an empty one. `mctl hub start`, and so the installer and `mctl rollback`, now say when the store
+  or the list of devices was damaged, or that list could not be opened. A dashboard gets the same as `notices` in the
+  first message of the stream. The contract has version 4. While another program locks `hub.db`, or the disk is full, the hub does not start.
+
+- **An action of the hub runs once, however often its request comes.** A client makes an `idempotencyKey` for each intent
+  and sends it again when it repeats the request: it gets the first answer, also when that was an error, and also after a
+  restart. The same key with another body is refused. When the hub ended while the action ran, the answer is
+  `OUTCOME_UNKNOWN`, and it does not run again. A key belongs to one device and is kept for 24 hours. Every action that ran
+  is in the audit once, with the device that sent it and nothing of its body. No action exists yet.
+
 - **The event stream of the hub**, a WebSocket at `/api/stream`. A client sends its credential and its last cursor in
   the first message, and gets what it has missed, or a snapshot when the hub is not sure: after a restart, for a cursor
   that is too old, for one of another device, and when something that was missed may not be seen any more. The hub decides what each device sees. Nothing about a `local-only`
@@ -51,6 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second one needs Google Chrome, and is skipped where there is none.
 
 ### Changed
+
+- **m-control needs Node.js 24.15 or newer**; before, any 24 was enough. The hub keeps its data with `node:sqlite`, which
+  is experimental in older ones. **What to do:** when `node --version` shows an older one, install the newest Node.js 24. The
+  installers check it before they change anything.
 
 - **A request for a WebSocket that the hub refuses is closed at once,** with a status. Before, the connection stayed open
   until the client hung up. At the path of a route it is refused too, with 400; before, the route answered it.

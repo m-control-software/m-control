@@ -1,10 +1,16 @@
 import {
   CONTRACT_VERSION,
   type Device,
+  type Notice,
   StreamMessage,
 } from '@m-control/contracts';
 import { type Numbered, newsFor } from '../domain/changes';
-import { type TopicName, viewOf, wasPulledBack } from '../domain/view';
+import {
+  type TopicName,
+  noticesFor,
+  viewOf,
+  wasPulledBack,
+} from '../domain/view';
 import type { Board } from './board';
 
 /** What only an adapter can do: a place in the stream as a text that nobody can read. */
@@ -24,6 +30,8 @@ export interface Client {
 export interface StreamOptions {
   board: Board;
   hubId: string;
+  /** What was wrong when this hub started. */
+  notices: Notice[];
   cursors: Cursors;
   /**
    * `after`: the number in the cursor when it is too old, or when something that came after it
@@ -47,7 +55,7 @@ export class EventStream {
    * and none comes twice.
    */
   open(device: Device, cursor: string | null, client: Client): () => void {
-    const { board, hubId, cursors, onNotResumed } = this.options;
+    const { board, hubId, notices, cursors, onNotResumed } = this.options;
     // Everything that leaves goes through the contract, which drops what is not in it.
     const say = (message: unknown) => client.send(StreamMessage.parse(message));
     const tell = (change: Numbered) => {
@@ -77,6 +85,7 @@ export class EventStream {
       contractVersion: CONTRACT_VERSION,
       hubId,
       resumed: missed !== undefined,
+      notices: noticesFor(device, notices),
     });
     if (missed) missed.forEach(tell);
     else

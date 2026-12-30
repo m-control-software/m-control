@@ -128,6 +128,25 @@ describe('an update', { timeout: 60_000 }, () => {
     expect(pointer().current).toBe(one);
   });
 
+  it('stays when its hub does not start after the switch, and undoes nothing', () => {
+    // What the hub says about its store is in hub-store.int.test.ts. This is the way to the user.
+    const one = commit('one');
+    installOk();
+    const mctlFile = path.join(repo, 'apps/mctl/src/index.js');
+    write(
+      'apps/mctl/src/index.js',
+      `${read(mctlFile)}
+       if (command === 'hub') { console.error('cannot change its store'); process.exit(1); }`
+    );
+    const two = commit('two');
+    const r = install();
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('cannot change its store');
+    expect(r.stderr).toContain('Try it again: mctl hub start');
+    expect(r.stderr).toContain('Or go back:   mctl rollback');
+    expect(pointer()).toMatchObject({ current: two, previous: one });
+  });
+
   it('is not switched to when its mctl never answers', () => {
     const one = commit('one');
     installOk();

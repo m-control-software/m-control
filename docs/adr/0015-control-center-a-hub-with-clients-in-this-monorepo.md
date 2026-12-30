@@ -112,6 +112,11 @@ copies or syncs them, and never sends them to a client, another device or anothe
 > that, but an older `mctl` could then not stop a newer hub. The reasons are in the design of the archived
 > change `b-118-trusted-hub`.
 
+> **Note, 2026-12-29 (B-119):** D-09 is decided: the hub keeps its data in one SQLite file, `hub.db`, with
+> `node:sqlite` ([ADR-0018](0018-the-hub-keeps-its-data-in-one-sqlite-file-with-node-sqlite.md)). A device that is added is
+> in its audit. What was wrong at a start of the hub is in the first message of the event stream, for a device with
+> `admin`, so that nobody has to ask for it.
+
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
 resumable event stream, idempotent and audited actions, and a transport behind an interface.

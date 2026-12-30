@@ -12,7 +12,8 @@ import { PathKey } from './user-path';
 
 const SCRIPTS = path.resolve(__dirname, '..', 'scripts');
 
-const running = Number(process.versions.node.split('.')[0]);
+const [major, minor] = process.versions.node.split('.').map(Number);
+const running = `${major}.${minor}`;
 
 describe('check-node', () => {
   let root: string;
@@ -30,9 +31,12 @@ describe('check-node', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  /** Runs the check in a repo whose .nvmrc asks for `major`. */
-  function check(major: number) {
-    fs.writeFileSync(path.join(root, '.nvmrc'), `${major}\n`);
+  /** Runs the check in a repo whose package.json asks for `needed`. */
+  function check(needed: string) {
+    fs.writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({ engines: { node: `>=${needed}` } })
+    );
     return spawnSync(
       process.execPath,
       [path.join(root, 'scripts', 'check-node.mjs')],
@@ -41,20 +45,27 @@ describe('check-node', () => {
   }
 
   it.each([
-    ['the same major version', running],
-    ['a newer one than needed', running - 1],
+    ['the same version', running],
+    ['a newer major version than needed', `${major - 1}.999`],
+    ['any of that major version when no more is asked', `${major}`],
   ])('accepts %s', (_label, needed) => {
     const r = check(needed);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain(process.version);
   });
 
-  it('refuses an older one, and says what is needed and what was found', () => {
-    const r = check(running + 1);
-    expect(r.status).toBe(1);
-    expect(r.stderr).toContain(`Node.js ${running + 1} or newer`);
-    expect(r.stderr).toContain(process.version);
-  });
+  it.each([
+    ['major', `${major + 1}`],
+    ['minor', `${major}.${minor + 1}`],
+  ])(
+    'refuses an older %s version, and says what is needed',
+    (_what, needed) => {
+      const r = check(needed);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`Node.js ${needed} or newer`);
+      expect(r.stderr).toContain(process.version);
+    }
+  );
 });
 
 /**
@@ -83,15 +94,7 @@ describe('the installer', () => {
     log = path.join(sandbox, 'pnpm.log');
     for (const dir of [home, bin]) fs.mkdirSync(dir);
     fs.cpSync(SCRIPTS, path.join(repo, 'scripts'), { recursive: true });
-    fs.writeFileSync(path.join(repo, '.nvmrc'), `${running}\n`);
-    fs.writeFileSync(
-      path.join(repo, 'package.json'),
-      JSON.stringify({
-        name: 'm-control',
-        version: '1.2.3',
-        packageManager: `pnpm@${PINNED}`,
-      })
-    );
+    writeManifest(running);
     fs.writeFileSync(path.join(repo, '.gitignore'), 'dist/\n');
     const identity = [
       '-c',
@@ -115,6 +118,18 @@ describe('the installer', () => {
     if (WINDOWS) pathKey.remove();
     fs.rmSync(sandbox, { recursive: true, force: true });
   });
+
+  function writeManifest(node: string) {
+    fs.writeFileSync(
+      path.join(repo, 'package.json'),
+      JSON.stringify({
+        name: 'm-control',
+        version: '1.2.3',
+        engines: { node: `>=${node}` },
+        packageManager: `pnpm@${PINNED}`,
+      })
+    );
+  }
 
   /**
    * A pnpm that logs its arguments, knows its version and fails at one command.
@@ -293,8 +308,8 @@ describe('the installer', () => {
   it('changes nothing when Node is too old', () => {
     standIn(PINNED, 'install');
     // Makes the Node that runs this test an old one.
-    fs.writeFileSync(path.join(repo, '.nvmrc'), '999\n');
-    expect(expectStop()).toContain('Node.js 999 or newer');
+    writeManifest('999.1');
+    expect(expectStop()).toContain('Node.js 999.1 or newer');
     expect(calls()).toEqual([]);
   }, 60_000);
 

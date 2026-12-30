@@ -4,14 +4,16 @@
  * apps/hub/src/index.ts, and never outlives its tests for long, whatever goes wrong.
  */
 
-import { AgentSession, ROUTES } from '@m-control/contracts';
+import { Action, AgentSession, ROUTES } from '@m-control/contracts';
 import { describeInstallation, findRoot } from '@m-control/core';
 import { hubPort, hubStateDir } from '@m-control/core';
 import fs from 'fs';
 import * as http from 'http';
+import * as path from 'path';
 import { z } from 'zod';
 import { health } from '../src/app/health';
 import { runHub } from '../src/hub';
+import { type Next, layoutsWith } from './layouts';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
 const LIFE_MS = 90_000;
@@ -43,6 +45,14 @@ const routes = {
     path: '/api/test/forever',
     scope: 'public',
     response: z.object({}),
+  },
+  /** An action that leaves a line in a file for each run, and ends only when it is told to. */
+  act: {
+    method: 'POST',
+    path: '/api/test/act',
+    scope: 'control',
+    body: Action.extend({ text: z.string(), ends: z.boolean() }),
+    response: z.object({ runs: z.number() }),
   },
   /** Puts a session on the board. Nothing that is shipped does that before B-109. */
   session: {
@@ -99,8 +109,14 @@ async function main(): Promise<void> {
   // Several of them go on at the same millisecond, when everything is loaded.
   const at = Number(process.env['TRIAL_AT'] ?? 0);
   while (Date.now() < at);
+  // What this version does with the layout of the store: every version has a folder of its own.
+  const layouts = path.join(copy.root, 'layouts');
+  const next = fs.existsSync(layouts)
+    ? (fs.readFileSync(layouts, 'utf-8').split(' ') as Next[])
+    : [];
   await runHub({
     copy,
+    migrations: layoutsWith(...next),
     stateDir: hubStateDir(copy.kind),
     port: hubPort(copy.kind),
     routes:
@@ -126,6 +142,14 @@ async function main(): Promise<void> {
         return {};
       },
       forever: () => new Promise(() => undefined),
+      act: ({ ends }) => {
+        // The hub works in its state folder, and Windows deletes that only when it is empty.
+        fs.appendFileSync(path.join(hubStateDir(copy.kind), 'runs'), 'x');
+        const runs = fs.readFileSync(
+          path.join(hubStateDir(copy.kind), 'runs')
+        ).length;
+        return ends ? { runs } : new Promise(() => undefined);
+      },
       session: (session) => {
         board.putSession(session);
         return {};

@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
 import type { DeviceList } from '../app/devices';
+import { WAITS_MS, codeOf, whenFree } from './when-free';
 
 /**
  * `devices.json` in the state folder. It belongs to no version: an older and a newer hub read
@@ -12,6 +13,8 @@ import type { DeviceList } from '../app/devices';
  * - `formatVersion` 1 is only ever extended. A new field is optional for whoever reads it.
  * - A hub keeps what it does not know: a field, a client, a place, a scope.
  * - `digest` stays what it is, see secrets.ts.
+ * - `replaced`, if it is there, is the name of the damaged file that this one has replaced. It
+ *   goes when a hub has run, which has told the user. An older hub leaves it as it is.
  * - A change that breaks one of these needs a file with another name.
  *
  * The file has no credential in it, but whoever can write it can add a device.
@@ -34,15 +37,10 @@ const DevicesFile = z.looseObject({
   ),
 });
 
-/** What Windows says while a scanner, an indexer or an editor has the file. It passes. */
-const HELD = ['EPERM', 'EACCES', 'EBUSY'];
-/** Together less than the time that a stop gives to a request. */
-const WAITS_MS = [10, 20, 50, 100, 200, 400, 800];
-
 export interface OpenDevicesFile {
   /** undefined: there was no file, or it is one of the two below. */
   list: DeviceList | undefined;
-  /** Where the file is whose content is wrong. null: nothing was lost. */
+  /** Where the file is whose content was wrong, until a hub has run. null: nothing was lost. */
   lost: string | null;
   /**
    * The code of the error when the file could not be opened. It can be a good one, so it stays
@@ -51,6 +49,21 @@ export interface OpenDevicesFile {
   fault: string | null;
   /** Resolves when the list is on the disk. When it rejects, the old file is still there. */
   save(list: DeviceList): Promise<void>;
+  /**
+   * The hub runs, so it can tell now what was lost, and the next one has no need to. Not while
+   * save() runs.
+   */
+  told(): Promise<void>;
+}
+
+async function isThere(file: string): Promise<boolean> {
+  try {
+    await fs.promises.stat(file);
+    return true;
+  } catch {
+    // Whatever it is, nothing depends on it but a notice.
+    return false;
+  }
 }
 
 /** Only the hub that has the lock may call this: it is the only one that writes. */
@@ -65,27 +78,18 @@ export async function openDevicesFile(
   let isInTheWay = false;
   let fault: string | null = null;
 
-  async function whenFree<T>(act: () => Promise<T>): Promise<T> {
-    for (const wait of waitsMs) {
-      try {
-        return await act();
-      } catch (err) {
-        if (!HELD.includes(codeOf(err))) throw err;
-      }
-      await new Promise((resolve) => setTimeout(resolve, wait));
-    }
-    return act();
-  }
-
   async function moveAway(): Promise<void> {
-    await whenFree(() => fs.promises.rename(file, unreadable));
+    await whenFree(() => fs.promises.rename(file, unreadable), waitsMs);
     isInTheWay = false;
   }
 
   async function read(): Promise<DeviceList | undefined> {
     let content: string;
     try {
-      content = await whenFree(() => fs.promises.readFile(file, 'utf-8'));
+      content = await whenFree(
+        () => fs.promises.readFile(file, 'utf-8'),
+        waitsMs
+      );
     } catch (err) {
       if (codeOf(err) !== 'ENOENT') fault = codeOf(err);
       return undefined;
@@ -99,8 +103,16 @@ export async function openDevicesFile(
     }
   }
 
-  const list = await read();
+  let list = await read();
   let lost: string | null = null;
+  if (list?.replaced !== undefined) {
+    const { replaced, ...rest } = list;
+    if (typeof replaced === 'string') lost = unreadable;
+    list = rest as DeviceList;
+  } else if (!list && !fault && !isInTheWay && (await isThere(unreadable))) {
+    // Moved away by a hub that could not save a new list. Nobody can have told that.
+    lost = unreadable;
+  }
   if (isInTheWay) {
     try {
       await moveAway();
@@ -111,36 +123,53 @@ export async function openDevicesFile(
     }
   }
 
+  /** What is in the file, as far as this hub knows. */
+  let current = list;
+  let isUntold = lost !== null;
+
+  async function save(content: DeviceList): Promise<void> {
+    if (fault !== null)
+      throw new MControlError(
+        `${file} could not be opened when this hub started (${fault}). Nothing was changed. When it is free, stop the hub and start the hub again.`,
+        'DEVICES_NOT_OPENED'
+      );
+    if (isInTheWay) await moveAway();
+    const written = isUntold
+      ? { ...content, replaced: path.basename(unreadable) }
+      : content;
+    try {
+      // A crash can have left one, with rights of its own.
+      await fs.promises.rm(next, { force: true });
+      const handle = await fs.promises.open(next, 'wx', 0o600);
+      try {
+        await handle.writeFile(`${JSON.stringify(written, null, 2)}\n`);
+        // Or a power cut could leave the new name with nothing behind it.
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await whenFree(() => fs.promises.rename(next, file), waitsMs);
+      current = content;
+    } catch (err) {
+      await fs.promises.rm(next, { force: true }).catch(() => undefined);
+      throw err;
+    }
+  }
+
   return {
     list,
     lost,
     fault,
-    async save(content) {
-      if (fault !== null)
-        throw new MControlError(
-          `${file} could not be opened when this hub started (${fault}). Nothing was changed. When it is free, stop the hub and start the hub again.`,
-          'DEVICES_NOT_OPENED'
-        );
-      if (isInTheWay) await moveAway();
+    save,
+    async told() {
+      if (!isUntold || current === undefined) return;
+      isUntold = false;
       try {
-        // A crash can have left one, with rights of its own.
-        await fs.promises.rm(next, { force: true });
-        const handle = await fs.promises.open(next, 'wx', 0o600);
-        try {
-          await handle.writeFile(`${JSON.stringify(content, null, 2)}\n`);
-          // Or a power cut could leave the new name with nothing behind it.
-          await handle.sync();
-        } finally {
-          await handle.close();
-        }
-        await whenFree(() => fs.promises.rename(next, file));
+        await save(current);
       } catch (err) {
-        await fs.promises.rm(next, { force: true }).catch(() => undefined);
+        isUntold = true;
         throw err;
       }
     },
   };
 }
-
-const codeOf = (err: unknown): string =>
-  String((err as NodeJS.ErrnoException | undefined)?.code);

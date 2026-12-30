@@ -309,13 +309,17 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
 describe('Node version', () => {
   const nvmrc = read('.nvmrc').trim();
 
-  // The installers and the session-start hook compare it as a number.
+  // The session-start hook compares it as a number, and CI takes the newest of it.
   it('is a bare major version in .nvmrc', () => {
     expect(nvmrc).toMatch(/^\d+$/);
   });
 
-  it('is the minimum in "engines"', () => {
-    expect(JSON.parse(read('package.json')).engines.node).toBe(`>=${nvmrc}`);
+  // The oldest that the hub was tried with, and that the installers accept: node:sqlite is a
+  // release candidate from 24.15 on.
+  it('is the major version of the minimum in "engines"', () => {
+    const { node } = JSON.parse(read('package.json')).engines;
+    expect(node).toMatch(/^>=\d+\.\d+$/);
+    expect(/\d+/.exec(node)?.[0]).toBe(nvmrc);
   });
 
   // Newer types would offer an API that the runtime does not have.

@@ -7,7 +7,7 @@ import {
 } from '@m-control/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { createApi } from '../src/adapters/api';
+import { type ApiOptions, createApi } from '../src/adapters/api';
 import { health } from '../src/app/health';
 import { Refused } from '../src/app/refused';
 import { addressOf } from '../src/domain/gate';
@@ -35,10 +35,17 @@ const find = (credential: string): Device | undefined =>
     ? { hubId: ID, id: ID, place: 'this-machine', scopes }
     : undefined;
 
+/** Each action runs: what a key does is in actions.test.ts. */
+const options: ApiOptions = {
+  find,
+  onFault,
+  actions: { run: (_device, _action, _body, act) => act() },
+};
+
 beforeEach(() => {
   faults = [];
   scopes = [...Scope.options];
-  api = createApi(TEST_ROUTES, TEST_HANDLERS, { find, onFault });
+  api = createApi(TEST_ROUTES, TEST_HANDLERS, options);
 });
 
 interface Asked {
@@ -82,7 +89,7 @@ const INVALID = { status: 400, code: 'INVALID_REQUEST' };
 describe('health', () => {
   it('is served, and has two fields', async () => {
     const { health: route } = ROUTES;
-    const real = createApi({ health: route }, { health }, { find, onFault });
+    const real = createApi({ health: route }, { health }, options);
     const none = { authorization: '' };
     const answer = await ask('/api/health', { headers: none }, real);
     expect(answer.status).toBe(200);
@@ -109,7 +116,7 @@ describe('an answer', () => {
 
 describe('a fault of a route', () => {
   it('is reported with the route, and quotes nothing', async () => {
-    const body = JSON.stringify({ text: MARK });
+    const body = JSON.stringify({ idempotencyKey: ID, text: MARK });
     const error = await errorOf(post(body, JSON_TYPE, '/api/test/fault'));
     expect(error).toMatchObject({ status: 500, code: 'INTERNAL' });
     expect(faults).toEqual([{ route: 'fault', name: 'TypeError' }]);
@@ -203,9 +210,8 @@ describe('a body', () => {
   });
 
   it('can have 64 kB, and not a byte more', async () => {
-    const empty = JSON.stringify({ idempotencyKey: ID, text: '' }).length;
-    const sized = (size: number) =>
-      JSON.stringify({ idempotencyKey: ID, text: 'x'.repeat(size - empty) });
+    // Spaces count too, and nothing of them comes back.
+    const sized = (size: number) => good.padEnd(size);
     expect((await post(sized(65536))).status).toBe(200);
     const error = await errorOf(post(sized(65537)));
     expect(error).toMatchObject(INVALID);
@@ -346,7 +352,7 @@ describe('a use case that says no', () => {
     const strict = createApi(
       { wrong: TEST_ROUTES.wrong },
       { wrong: no },
-      { find, onFault }
+      options
     );
     const answer = await ask('/api/test/wrong', {}, strict);
     expect(answer.headers.get('www-authenticate')).toBe('Bearer');
@@ -371,7 +377,7 @@ describe('two routes for one request', () => {
         last: { ...GET, path: last[0] as Route['path'], scope: last[1] },
       },
       { first: () => ({ ran: 'first' }), last: () => ({ ran: 'last' }) },
-      { find, onFault }
+      options
     );
 
   it('keep the hub from starting when they are the same, by both names', () => {
@@ -421,7 +427,7 @@ describe('a route without a scope of the contract', () => {
     (scope) => {
       const secret = { ...TEST_ROUTES.slow, scope } as unknown as Route;
       const start = () =>
-        createApi({ secret }, { secret: () => ({}) }, { find, onFault });
+        createApi({ secret }, { secret: () => ({}) }, options);
       expect(start).toThrow(/route secret/);
     }
   );

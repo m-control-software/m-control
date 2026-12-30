@@ -7,8 +7,12 @@ import { openDevicesFile } from './adapters/devices-file';
 import { describeFault, openLog } from './adapters/log';
 import { secrets } from './adapters/secrets';
 import { RunningServer, startServer } from './adapters/server';
+import { type Store, openStore } from './adapters/store';
+import type { Migration } from './adapters/store/migrations';
 import { Board } from './app/board';
 import { Devices } from './app/devices';
+import { noticesOf } from './app/notices';
+import { cleanEveryHour } from './cleaning';
 import { compose } from './compose';
 
 /** How long a stop lets requests run, and how long it may take in all. */
@@ -24,6 +28,8 @@ export interface HubOptions<Routes extends Record<string, Route>> {
   port: number;
   routes: Routes;
   handlersOf(devices: Devices, board: Board): Handlers<Routes>;
+  /** The layouts of the store. Only a test has other ones. */
+  migrations?: readonly Migration[];
 }
 
 /**
@@ -36,6 +42,7 @@ export async function runHub<Routes extends Record<string, Route>>({
   port,
   routes,
   handlersOf,
+  migrations,
 }: HubOptions<Routes>): Promise<void> {
   const since = new Date().toISOString();
   const { root, version, kind } = copy;
@@ -43,12 +50,14 @@ export async function runHub<Routes extends Record<string, Route>>({
   let phase: HubStatus['phase'] = 'starting';
   let server: RunningServer | undefined;
   let channel: Channel | null = null;
+  let store: Store | undefined;
   let devices: Devices | undefined;
   /** Empty at every start. Whoever finds sessions puts them there. */
   const board = new Board();
   /** What was wrong with the list of devices: see OpenDevicesFile. */
   let lostDevices: string | null = null;
   let devicesFault: string | null = null;
+  let toldDevices = () => Promise.resolve();
 
   const status = (): HubStatus => ({
     phase,
@@ -61,6 +70,10 @@ export async function runHub<Routes extends Record<string, Route>>({
     logFault: log.fault(),
     lostDevices,
     devicesFault,
+    store: {
+      replaced: store?.replaced ?? null,
+      newerBy: store?.newerBy ?? null,
+    },
   });
 
   /** Only while it runs: nobody can use one before, and it is of no use after. */
@@ -69,9 +82,40 @@ export async function runHub<Routes extends Record<string, Route>>({
       ? { ...give(devices), port: server.port }
       : undefined;
 
+  /** Does what the hub can go on without, and logs why when it fails. */
+  const attempt = (event: string, act: () => void, fields = {}) => {
+    try {
+      act();
+    } catch (err) {
+      log.write('error', event, { ...fields, ...describeFault(err) });
+    }
+  };
+
+  /** Only the hub that has the lock may open the file. */
+  async function openTheStore(): Promise<Store> {
+    const opened = await openStore({
+      stateDir,
+      copy,
+      migrations,
+      onLeftOver: (err) =>
+        log.write('warn', 'store-left-over', describeFault(err)),
+    });
+    const { replaced, newerBy, changedFrom } = opened;
+    if (replaced !== null) log.write('error', 'store-replaced');
+    if (newerBy !== null)
+      log.write('info', 'store-is-newer', { changedBy: newerBy });
+    if (changedFrom !== null)
+      log.write('info', 'store-changed', { from: changedFrom });
+    cleanEveryHour((now) =>
+      attempt('store-not-cleaned', () => opened.clean(now))
+    );
+    return opened;
+  }
+
   /** Only the hub that has the lock may read and write the file. */
   async function openDevices(): Promise<Devices> {
-    const { list, lost, fault, save } = await openDevicesFile(stateDir);
+    const { list, lost, fault, save, told } = await openDevicesFile(stateDir);
+    toldDevices = told;
     lostDevices = lost;
     devicesFault = fault;
     if (fault !== null)
@@ -85,6 +129,11 @@ export async function runHub<Routes extends Record<string, Route>>({
       now: Date.now,
       onSignIn: (device) => {
         log.write('info', 'signed-in', { device: device.id });
+        // The sign-in stands also without it: a full disk must not lock the owner out.
+        const entry = { at: new Date(), kind: 'device-added', device } as const;
+        attempt('audit-not-written', () => store?.audit.add(entry), {
+          device: device.id,
+        });
         board.putDevice(device);
       },
       onNotSaved: (err) =>
@@ -102,6 +151,8 @@ export async function runHub<Routes extends Record<string, Route>>({
       process.exit(EXIT.failed);
     }, STOP_MS).unref();
     await server?.stop(REQUESTS_MS);
+    // Whatever the requests wrote is in it by now.
+    attempt('store-not-closed', () => store?.close());
     log.write('info', 'stopped');
     channel?.clear();
     process.exit(EXIT.clean);
@@ -133,14 +184,26 @@ export async function runHub<Routes extends Record<string, Route>>({
     process.exit(EXIT.otherHub);
   }
   try {
+    const opened = (store = await openTheStore());
     const known = (devices = await openDevices());
     const { api, streams } = compose({
       board,
       devices: known,
+      notices: noticesOf({
+        storeReplaced: opened.replaced,
+        lostDevices,
+        devicesFault,
+      }),
       routes,
       handlers: handlersOf(known, board),
       onFault: (route, fault) =>
         log.write('error', 'request-failed', {
+          route,
+          ...describeFault(fault),
+        }),
+      actionLog: opened.actions,
+      onActionNotSaved: (route, fault) =>
+        log.write('error', 'action-not-saved', {
           route,
           ...describeFault(fault),
         }),
@@ -149,7 +212,13 @@ export async function runHub<Routes extends Record<string, Route>>({
         log.write('info', 'stream-not-resumed', { device, after }),
     });
     server = await startServer(api, port, streams);
+    // From now on somebody can hear what was lost. If this fails, the next hub says it again.
+    attempt('store-not-written', opened.started);
+    await toldDevices().catch((err: unknown) =>
+      log.write('error', 'devices-not-saved', describeFault(err))
+    );
   } catch (err) {
+    attempt('store-not-closed', () => store?.close());
     // It did not run, so the next `status` must not call this a crash.
     log.write('error', 'not-started', describeFault(err));
     channel.clear();

@@ -21,7 +21,7 @@ export const TEST_ROUTES = {
     method: 'POST',
     path: '/api/test/fault',
     scope: 'admin',
-    body: z.object({ text: z.string() }),
+    body: Action.extend({ text: z.string() }),
     response: z.object({}),
   },
   wrong: {

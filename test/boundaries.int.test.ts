@@ -355,6 +355,20 @@ describe('the table "Dependency rules"', () => {
     expect(r.status).toBe(1);
   });
 
+  it('leaves SQLite to the store of the hub', () => {
+    const line = "import 'node:sqlite';";
+    write({
+      'apps/hub/src/adapters/store/index.ts': line,
+      'apps/hub/src/adapters/api.ts': line,
+      'apps/hub/src/hub.ts': line,
+      'apps/hub/test/store.test.ts': line,
+    });
+    expect(boundaries(root).found.map((it) => it.split(' → ')[0])).toEqual([
+      'hub-store: apps/hub/src/adapters/api.ts',
+      'hub-store: apps/hub/src/hub.ts',
+    ]);
+  });
+
   it('covers a file next to the tools', () => {
     write({
       'tools/shared.js': "require('@m-control/core');",

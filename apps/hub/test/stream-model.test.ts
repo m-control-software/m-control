@@ -161,6 +161,7 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
     const stream = new EventStream({
       board,
       hubId: HUB,
+      notices: [],
       cursors: newCursors(),
       onNotResumed: () => undefined,
     });

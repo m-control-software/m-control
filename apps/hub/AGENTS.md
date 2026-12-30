@@ -11,7 +11,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
 |--------|-------------|------------|
 | `domain/` | Logic without files, network or agents: `gate.ts`, who gets in; `view.ts`, who sees what; `changes.ts`, what one change means for one device | `contracts` |
 | `app/` | Use cases, such as the health, the devices, the board and the stream. What needs a Node built-in is handed in | the domain, `core`, `contracts`, `agents` |
-| `adapters/` | HTTP, the local channel, the log: everything with a Node built-in or an npm package | everything but `mctl` |
+| `adapters/` | HTTP, the local channel, the log, and in `store/` SQLite: everything with a Node built-in or an npm package | everything but `mctl` |
 
 `pnpm boundaries` matches exactly these folders. In a `domain/` below another one it reports nothing.
 
@@ -52,17 +52,39 @@ it are in `apps/mctl/src/commands/hub.ts`.
   `apps/hub/src/adapters/devices-file.ts`: only additions, keep what you do not know, SHA-256 of the whole credential.
   Only the hub that has the lock reads and writes it. Only a file whose content is wrong is moved away. One that
   cannot be opened can be a good one, so nobody writes over it.
+- **What a start has replaced is told by the next hub that runs,** also when this one fails after that. So it is written
+  down in the new file (`replaced`), and taken out when the hub runs.
+- **The store, `hub.db`, is a contract between versions too** (ADR-0018). Only `adapters/store/` knows SQLite.
+  - A new table or column is one more entry in `migrations.ts`; the rules are at its top. `onlyAdds` is the normal case:
+    without it, a rollback ends the older hub, and the proposal of the item has to say what the user does then.
+  - Name the columns in every statement. An older hub meets the columns of a newer one.
+  - While a statement runs, the hub answers nobody: an index for every table that grows, and old rows go in batches.
+  - **Only a wrong content is damage.** An error of any other kind can hit a good file, so nobody moves, deletes or
+    replaces it then. SQLite also calls a page damaged that it only could not read, and a file that is still being
+    written. So the finding has to stay for a second, with a file that can be read in full and does not change.
+  - `hub.db` is there in full or not at all, and never without its side files: `files.ts` moves them.
+  - Try a new part of it in `tryStore()`, which `--check` runs in memory.
+- **Every `POST` with a scope is an action, and runs once for each key** (`app/actions.ts`). `api.ts` sees to that, so a
+  handler has nothing to do for it, and a route of that kind whose body does not have the key of `Action` keeps the hub from starting.
+  - **What an action answers is kept for a day, so it names ids and states:** never a title, a branch, a text or a
+    credential. The same goes for the message of a `Refused`. An answer above 16 kB is a fault.
+  - An action that fails has failed for that key. So a `Refused` is for what trying again with the same key cannot change.
+  - A record of the audit has no field for what an action was about. The first real action adds one, with a list of
+    what may be in it.
+- **What was wrong at a start, although the hub runs, is a notice** (`app/notices.ts`): the user is told without asking,
+  in the log, in the first message of the stream, and by `sayWhatWasWrong()` of `mctl` for `start` and `status`. A new kind is a
+  change of the contract.
 - A use case that says no throws `Refused`. Any other error is a fault, and the client gets no word of it.
 - **The order is: the name of the process, the lock, the record with the process id, the channel.**
-  Whoever finds the channel can trust the record. On Linux the socket file is no lock. For a
-  moment, a healthy hub has the lock and no channel; keep that moment short.
+  Then the store, the devices and the port. Whoever finds the channel can trust the record. On Linux the
+  socket file is no lock. For a moment, a healthy hub has the lock and no channel; keep that moment short.
 - **A new part of the hub is tried in `apps/hub/src/check.ts` too.** The installer runs it with
   `--check` before it switches to a version, while the hub of another one runs. So it opens no
   port, takes no lock, reads no setting and touches no file: a store is tried in memory.
 - **The hub has to run without its version folder.** It is one file, loaded at the start. An
   update replaces a hub that runs, but one that nobody can end outlives its folder.
-- **Everything that a stop does fits into five seconds.** A new part, such as a store, closes
-  after the server and before the log says `stopped`. The process ends last, with
+- **Everything that a stop does fits into five seconds.** The store closes after the server, because requests write to
+  it, and before the log says `stopped`. The process ends last, with
   `process.exit`: that frees the names it holds.
 - **A stop ends the streams first,** with 1001, and cuts after half a second whoever does not answer. To the server a
   stream is an idle connection, so without that it would end without a code.
@@ -82,7 +104,9 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - The rules of the stream are tested without a port in `stream.test.ts`, and with random steps in `stream-model.test.ts`:
   when that one fails, the seed and the step are in the message. The WebSocket is in `stream.int.test.ts`, with the
   clients of `test-support/stream-client.ts`.
-- `test/hub-commands.int.test.ts`, `test/hub-lock.int.test.ts` and `test/hub-stream.int.test.ts` run real
+- The store is tested with files and without a process in `store.test.ts`, also as a kill at any moment leaves it.
+  `layouts.ts` there has what a later version could do with it.
+- `test/hub-commands.int.test.ts`, `test/hub-lock.int.test.ts`, `test/hub-store.int.test.ts` and `test/hub-stream.int.test.ts` run real
   processes, made from the sources, with `apps/hub/test/trial-hub.ts` in place of `index.ts`. `pnpm smoke` runs the bundles.
 - In a test, set `M_CONTROL_HUB_PORT=0` and a home of its own. Never use the fixed ports: a hub can
   be running there.

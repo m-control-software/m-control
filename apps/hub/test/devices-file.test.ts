@@ -237,11 +237,47 @@ describe('a file with the wrong content', () => {
     expect(fs.readdirSync(state)).toEqual(['devices.unreadable.json']);
     expect(text('devices.unreadable.json')).toBe(content);
     await save(LIST);
-    // The next start has nothing to say about it.
+    // That hub has perhaps never run, for example because its port was in use.
+    const next = await open();
+    expect(next).toMatchObject({
+      list: LIST,
+      lost: at('devices.unreadable.json'),
+    });
+    await next.save(OTHER);
+    await next.told();
+    // The one after a hub that ran has nothing to say about it.
+    expect(await open()).toMatchObject({ list: OTHER, lost: null });
+    expect(JSON.parse(text())).toEqual(OTHER);
+  });
+
+  it('is told also when the new list was never saved', async () => {
+    fs.writeFileSync(at('devices.json'), 'x');
+    await open();
+    expect(fs.readdirSync(state)).toEqual(['devices.unreadable.json']);
+    expect(await open()).toMatchObject({
+      list: undefined,
+      lost: at('devices.unreadable.json'),
+    });
+  });
+
+  it('is told once more when that could not be written down', async () => {
+    fs.writeFileSync(at('devices.json'), 'x');
+    const { save, told } = await open();
+    await save(LIST);
+    failRename('ENOSPC', 1);
+    await expect(told()).rejects.toMatchObject({ code: 'ENOSPC' });
     expect(await open()).toMatchObject({
       list: LIST,
-      lost: null,
+      lost: at('devices.unreadable.json'),
     });
+  });
+
+  it('writes nothing when there is nothing to tell', async () => {
+    const { save, told } = await open();
+    await save(LIST);
+    const rename = failRename('EPERM', 0);
+    await told();
+    expect(rename).not.toHaveBeenCalled();
   });
 
   it('replaces an earlier one', async () => {
@@ -266,6 +302,6 @@ describe('a file with the wrong content', () => {
     vi.restoreAllMocks();
     await save(LIST);
     expect(text('devices.unreadable.json')).toBe('precious');
-    expect(JSON.parse(text())).toEqual(LIST);
+    expect(JSON.parse(text())).toMatchObject(LIST);
   });
 });
