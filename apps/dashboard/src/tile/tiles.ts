@@ -3,6 +3,7 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -30,6 +31,10 @@ interface Room {
   height: number;
 }
 const NO_ROOM: Room = { layout: 'desktop', whole: 0, inside: 0, height: 0 };
+
+/** Two of them with the same values are one. */
+const isSame = <T extends object>(a: T, b: T) =>
+  (Object.keys(a) as (keyof T)[]).every((key) => a[key] === b[key]);
 
 /** How wide the ruler of the board is, in units. */
 const RULER = 40;
@@ -98,25 +103,22 @@ export class Tiles {
   private readonly lettersOf =
     viewChild.required<ElementRef<HTMLElement>>('letters');
 
-  private readonly room = signal(NO_ROOM, {
-    equal: (a, b) =>
-      a.layout === b.layout &&
-      a.whole === b.whole &&
-      a.inside === b.inside &&
-      a.height === b.height,
-  });
+  private readonly room = signal(NO_ROOM, { equal: isSame });
   /** Whether it is a board for more than 8. */
   private readonly isMany = signal(false);
 
-  protected readonly plan = computed(() => {
-    const { layout, whole, inside, height } = this.room();
-    const count = Math.min(this.sessions().length, SPOTS.many);
-    const planFor = (width: number) =>
-      boardPlan(layout, count, width, height, this.isMany());
-    // By the whole width first, or a board that got a scroll bar would never lose it again.
-    const plan = planFor(whole);
-    return plan.scrolls ? planFor(inside) : plan;
-  });
+  protected readonly plan = computed(
+    () => {
+      const { layout, whole, inside, height } = this.room();
+      const count = Math.min(this.sessions().length, SPOTS.many);
+      const planFor = (width: number) =>
+        boardPlan(layout, count, width, height, this.isMany());
+      // By the whole width first, or a board that got a scroll bar would never lose it again.
+      const plan = planFor(whole);
+      return plan.scrolls ? planFor(inside) : plan;
+    },
+    { equal: isSame }
+  );
   /** The last spot is for those that have none. */
   protected readonly shown = computed(() => {
     const all = this.sessions();
@@ -147,6 +149,11 @@ export class Tiles {
   constructor() {
     this.followNumber();
     afterNextRender(() => this.followRoom());
+    // At once, and not only when the browser tells the new widths: nobody finds a text that is cut.
+    afterRenderEffect(() => {
+      this.plan();
+      this.fitter.fitAll();
+    });
   }
 
   protected isJoined(i: number): boolean {
