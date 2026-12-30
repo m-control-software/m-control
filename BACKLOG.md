@@ -1106,7 +1106,7 @@ nothing. Then `mctl hub stop`, an install and a rollback end that process. An id
 a folder of its own, and Windows lets nobody remove the working folder of a living process.
 
 ### B-120 · Leftovers of the CI split
-`doing` · S · deps: B-117 · branch: b-120-ci-leftovers
+`done` · S · deps: B-117
 Found by the verifier of B-117; the details are in its verdict in #53.
 - A Python that is too old looks like a bug of the tool (`TOOL_CRASH`), and `mctl doctor` says that it is fine. Say what
   is wrong and what to do. Look first where the oldest version of a runtime belongs: a tool may need another one.
@@ -1116,6 +1116,7 @@ Found by the verifier of B-117; the details are in its verdict in #53.
 - Two comments in the tests of stream-deck name the file from before the split, and ROADMAP §7.5 has the times of an
   earlier commit.
 Done when: each of the first three has a test or a sentence that catches it, and the last ones are right.
+Merged on 2026-12-30 as dadb2e6 (#57). A Python that is too old has never been tried for real, only imitated.
 
 ### B-115 · Hub: event stream
 `done` · M · deps: B-114, B-117
