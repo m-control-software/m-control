@@ -56,9 +56,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   until the client hung up. At the path of a route it is refused too, with 400; before, the route answered it.
 
 - **Python tools need Python 3.11 or newer**; before, it was 3.10, which gets no more security fixes.
-  `logi-options` and `hello-python` no longer start on an older one: the run ends with an `ImportError`.
-  `python --version` (on Linux `python3 --version`) shows yours. With several installed, name one under
-  `runtimes.python` in the config.
+  `logi-options` and `hello-python` no longer start on an older one. `mctl run` then says which Python it is and
+  what to do, in place of "This looks like a bug", and `mctl doctor` shows the version and fails on one that is
+  too old. With several installed, name one under `runtimes.python` in the config.
+  For scripts: the `error` with the code `TOOL_CRASH` has `recoverable` true in this one case.
 
 ### Fixed
 

@@ -6,6 +6,7 @@ import {
   RunContext,
   ToolInput,
   ToolEvent,
+  ErrorEvent,
   ToolRequest,
   ToolRuntime,
   RunnerOptions,
@@ -17,6 +18,11 @@ import { DEFAULT_TIMEOUT_MS } from '../config';
 import { describeType } from '../describe-type';
 import { createDiagnosticsOutput } from './diagnostics';
 import { killProcessTree } from './kill-tree';
+import {
+  askPythonVersion,
+  describeOldPython,
+  isPythonTooOld,
+} from './python-version';
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -184,7 +190,15 @@ export class ProcessRunner implements Runner {
       this.overrides
     );
 
-    yield* spawnAndStream(spawnCommand, requestJson, tool.manifest.id, opts);
+    yield* spawnAndStream(
+      spawnCommand,
+      requestJson,
+      tool.manifest.id,
+      opts,
+      tool.manifest.runtime === 'python'
+        ? (crash) => blameOldPython(crash, spawnCommand.command)
+        : async (crash) => crash
+    );
   }
 }
 
@@ -196,12 +210,15 @@ async function* spawnAndStream(
   spawnCommand: SpawnCommand,
   requestJson: string,
   toolId: string,
-  opts: ResolvedOptions
+  opts: ResolvedOptions,
+  /** Gets the event for a tool that exited badly, and returns the one to send. */
+  explainCrash: (crash: ErrorEvent) => Promise<ErrorEvent>
 ): AsyncIterable<ToolEvent> {
   // Bridge between event-based child process API and async generator:
   // child process pushes items into queue, generator pulls them.
   type QueueItem =
     | { kind: 'event'; event: ToolEvent }
+    | { kind: 'crash'; event: ErrorEvent }
     | { kind: 'done' }
     | { kind: 'error'; err: Error };
 
@@ -230,10 +247,13 @@ async function* spawnAndStream(
     push({ kind: 'event', event: makeWarnEvent(toolId, heldWarning) });
     heldWarning = null;
   };
-  const sendEvent = (event: ToolEvent): void => {
+  const sendEvent = (
+    event: ToolEvent,
+    item: QueueItem = { kind: 'event', event }
+  ): void => {
     const isOutcome = event.type === 'result' || event.type === 'error';
     if (isOutcome) releaseHeldWarning();
-    push({ kind: 'event', event });
+    push(item);
     anyEventSent = true;
     if (isOutcome) outcomeSent = true;
     else releaseHeldWarning();
@@ -366,21 +386,24 @@ async function* spawnAndStream(
       const crashed = code === null || code >= EXIT_CODES.CRASH_MIN;
       const silentFailure = code !== EXIT_CODES.SUCCESS && !errorReported;
       if (crashed || silentFailure) {
-        sendEvent(
-          makeErrorEvent(
-            toolId,
-            code === null
-              ? `Tool was killed by ${signal ?? 'a signal'}`
-              : crashed
-                ? `Tool crashed with exit code ${code}`
-                : stopped
-                  ? `Tool exited with code ${code}, and the end of its output ` +
-                    `was not read. Its stderr may say why.`
-                  : `Tool exited with code ${code} without reporting an error. ` +
-                    `Its stderr should say why.`,
-            RUNNER_ERROR_CODES.CRASH
-          )
+        const crash = makeErrorEvent(
+          toolId,
+          code === null
+            ? `Tool was killed by ${signal ?? 'a signal'}`
+            : crashed
+              ? `Tool crashed with exit code ${code}`
+              : stopped
+                ? `Tool exited with code ${code}, and the end of its output ` +
+                  `was not read. Its stderr may say why.`
+                : `Tool exited with code ${code} without reporting an error. ` +
+                  `Its stderr should say why.`,
+          RUNNER_ERROR_CODES.CRASH
         );
+        // A signal comes from outside, so the runtime is not to blame for it.
+        sendEvent(crash, {
+          kind: code === null ? 'event' : 'crash',
+          event: crash,
+        });
       }
     }
 
@@ -532,6 +555,9 @@ async function* spawnAndStream(
           case 'event':
             yield item.event;
             break;
+          case 'crash':
+            yield await explainCrash(item.event);
+            break;
           case 'done':
             return;
           case 'error':
@@ -562,6 +588,28 @@ async function* spawnAndStream(
  */
 function afterPendingIo(fn: () => void): void {
   setImmediate(fn);
+}
+
+/**
+ * A tool that a Python is too old for ends in an exception while it loads, which
+ * looks like a bug of the tool. So after a crash, and only then because it costs a
+ * process, look at the version, and say that instead when it explains the crash.
+ */
+async function blameOldPython(
+  crash: ErrorEvent,
+  command: string
+): Promise<ErrorEvent> {
+  const version = await askPythonVersion(command);
+  if (version === undefined || !isPythonTooOld(version)) return crash;
+  const { message } = crash.payload;
+  return {
+    ...crash,
+    payload: {
+      ...crash.payload,
+      message: `${describeOldPython(command, version)} ${message}`,
+      recoverable: true,
+    },
+  };
 }
 
 function parseLine(
@@ -607,7 +655,7 @@ function makeErrorEvent(
   toolId: string,
   message: string,
   code: string
-): ToolEvent {
+): ErrorEvent {
   return {
     type: 'error',
     ts: new Date().toISOString(),

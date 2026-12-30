@@ -18,6 +18,7 @@ import {
   isHubAlive,
   newBox,
   stranger,
+  until,
   useHubBuild,
   writeRecord,
 } from './hub-sandbox';
@@ -172,7 +173,14 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
         ...hub,
         phase: 'stopping',
       });
-      expect(await isHubAlive(box.state, pid)).toBe(false);
+      // The system closes this connection before it takes the last name and the process away:
+      // 9 ms apart, seen once in nine runs under load. Every mctl waits for both, 10 s at most.
+      await until(
+        `hub ${pid} has ended`,
+        async () => !(await isHubAlive(box.state, pid)),
+        10_000
+      );
+      expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
     });
   });
 
