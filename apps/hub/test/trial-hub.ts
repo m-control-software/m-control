@@ -112,6 +112,16 @@ async function main(): Promise<void> {
       return this;
     };
   }
+  if (fault === 'fast') {
+    // What it does every minute and every hour it does ten times a second, and when the test says so
+    // a day has gone by. Nothing else of it has another clock.
+    const set = setInterval;
+    globalThis.setInterval = ((act: () => void, ms: number) =>
+      set(act, ms >= 60_000 ? 100 : ms)) as typeof setInterval;
+    const now = Date.now;
+    const later = path.join(process.cwd(), 'a-day-later');
+    Date.now = () => now() + (fs.existsSync(later) ? 24 * 60 * 60 * 1000 : 0);
+  }
   // Until the test lets it go on.
   const gate = process.env['TRIAL_GATE'];
   while (gate && !fs.existsSync(gate)) {
