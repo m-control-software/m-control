@@ -88,6 +88,7 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
       throw new Error(`${route}: ${fault}`);
     },
     routes: ROUTES,
+    startedAt: STARTED,
     notices: [],
     handlers: { health, signIn: ({ code }) => devices.signIn(code) },
     onFault: (...what) => faults.push(what),
@@ -120,6 +121,7 @@ const signedIn = async (credential: string, cursor: string | null = null) => {
   await stream.hello(credential, cursor);
   return stream;
 };
+const STARTED = '2026-12-30T08:00:00.000Z';
 const STREAM_LINE = 'GET /api/stream HTTP/1.1';
 /** The request of a good client, for whoever goes on by hand. */
 const good = () => upgradeRequest(STREAM_LINE, `Host: ${own}`);
@@ -297,6 +299,7 @@ describe('hello', () => {
       type: 'start',
       contractVersion: CONTRACT_VERSION,
       hubId: HUB,
+      startedAt: STARTED,
       resumed: false,
       notices: [],
     });

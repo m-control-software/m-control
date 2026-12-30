@@ -2,39 +2,35 @@
 import './no-eval';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { App, VERSION, VISIT } from './app';
-import { takeCode } from './hub/code';
-import { CredentialStore } from './hub/credential';
-import { signIn } from './hub/sign-in';
-import { visit } from './hub/visit';
-import { whoAmI } from './hub/who-am-i';
-import { versionOf } from './version';
+import { provideRouter, Router, withHashLocation } from '@angular/router';
+import { App } from './app';
+import { CODE } from './hub/browser';
+import { onLaterCode, takeCode } from './hub/code';
+import { Hub } from './hub/hub';
+import { ROUTES } from './shell/routes';
+import { VERSION, versionOf } from './version';
 
-/**
- * After this, a hub that has said nothing does not answer. The page has to say so within five
- * seconds after it was loaded, and Angular needs a part of them.
- */
-const LIMIT_MS = 4500;
-
-// Before the application starts, so that nothing else sees it in the address.
-const code = takeCode(window);
-
-/** One limit for all that is asked, from the moment when the page was loaded. */
-function visitHub() {
-  const limit = AbortSignal.timeout(LIMIT_MS);
-  return visit({
-    code,
-    store: new CredentialStore(window),
-    whoAmI: (credential) => whoAmI(credential, limit, location.href),
-    signIn: (one) => signIn(one, limit, location.href),
-    now: () => new Date(),
-  });
-}
+// Both before the application starts, so that nothing else sees a code in the address.
+let code = takeCode(window);
+const loadedAt = location.hash;
+let router: Router | undefined;
+let hub: Hub | undefined;
+onLaterCode(
+  window,
+  () => (router?.navigated ? `#${router.url}` : loadedAt),
+  (later) => (hub ? hub.offerCode(later) : (code = later))
+);
 
 bootstrapApplication(App, {
   providers: [
     provideZonelessChangeDetection(),
+    provideRouter(ROUTES, withHashLocation()),
     { provide: VERSION, useValue: versionOf(document) },
-    { provide: VISIT, useValue: visitHub },
+    { provide: CODE, useFactory: () => code },
   ],
-}).catch((err: unknown) => console.error(err));
+})
+  .then(({ injector }) => {
+    router = injector.get(Router);
+    hub = injector.get(Hub);
+  })
+  .catch((err: unknown) => console.error(err));

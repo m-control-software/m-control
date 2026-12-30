@@ -15,8 +15,7 @@ const ANSWER = {
 
 const trade = (answer: () => Promise<Response>) => {
   const ask = vi.fn<typeof fetch>(answer);
-  const { signal } = new AbortController();
-  const result = signIn('a-code', signal, 'http://127.0.0.1:1/#x', ask);
+  const result = signIn('a-code', 'http://127.0.0.1:1/#x', ask);
   return { ask, result };
 };
 const say = (status: number, body: string) => async () =>
@@ -44,11 +43,6 @@ describe('signIn', () => {
     [
       'nobody there',
       () => Promise.reject(new TypeError('Failed to fetch')),
-      'no-answer',
-    ],
-    [
-      'no answer in time',
-      () => Promise.reject(new DOMException('x', 'AbortError')),
       'no-answer',
     ],
   ])('says of %s: %s', async (_what, answer, is) => {

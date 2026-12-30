@@ -231,7 +231,7 @@ holds that item back.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
   **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Parts 2 and 5 are left,** before B-108.
+  **Parts 2, 5, 6 and 7 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -245,6 +245,13 @@ holds that item back.
      deleted `hub.json` again, and `mctl` still knows and stops it. **Done.**
   5. **B-105:** the seven steps under "Check by hand on Windows" in #59, the last ones with the installs of part 2. Your own browser shows
      the dashboard, signed in, without a console window, and a second time adds no device.
+  6. **B-124:** with the installed hub of part 2, `mctl hub open` in Chrome or Edge. Install the page with the button in the address bar. The app has
+     the m-control icon, also in the taskbar, no address bar, and is signed in. Settings → Dark, then Light: the bar on top follows. Drag its window slowly
+     from wide to narrow and back: the layout changes once at each border and does not flicker. Then `mctl hub stop`, close the app and open it again: it shows the
+     browser's own "can't be reached" page. `mctl hub start` and Reload bring it back.
+  7. **B-123:** with the page open in the browser, `mctl hub stop`: within two seconds the lane says "Can't tell", since when. `mctl hub start`:
+     the page is back within ten seconds, without a reload. Then close the lid for a minute and open it: the page is signed in within seconds, or
+     says since when the hub does not answer. It never looks as before while the hub is gone.
 
 ---
 
@@ -1221,7 +1228,10 @@ nothing when the folder of the user had a letter such as "ł". Vitest of the who
 `@angular/build` pins it. What the verifier left is in B-123, B-124, B-126 and B-127. What only a real computer can show is O-15.
 
 ### B-123 · The page follows the stream
-`doing` · M · deps: B-105 · branch: b-123-the-page-follows-the-stream
+`done` · M · deps: B-105
+Proposal in #62, approved by the owner on 2026-12-30 with its advice: 1 B, 2 C, 3 B. So every tile becomes "No reading" while the hub does not
+answer (a rule for B-125), a notice is a row in the lane that opens over the board, and `start` gets the time when the hub was
+started. Merged after B-124. No page can get the notice of a list that could not be opened: such a hub knows no browser.
 Part 2 of 4, cut from B-105 on 2026-12-30. Can run next to B-124. The page keeps the stream open and connects again by itself. How to
 use it is in the description of #52, and what the first part found is in its `design.md` ("What the first part forces on the later
 ones" and "A laptop that sleeps").
@@ -1233,25 +1243,28 @@ ones" and "A laptop that sleeps").
   while both are on one machine; Phase 7 needs one, and that is a change of the contract (B-702).
 - **The page shows each kind in `start.notices`** (B-119): a new store, a new list of devices, a list that could not be opened. The
   owner asked for that: he wants to be told without asking.
-- How a lost connection and a notice look is in no design yet: ask the owner in the proposal.
 - Left by B-105, in the sign-in that this part changes: a hub that answers later than the page waits still trades the code, so it has a
   device that no browser holds; and of two tabs that open at once in a new browser, one says that the code is used up although the
   browser is signed in by then, or each makes a device.
 Done when: a page whose hub is frozen, killed, stopped and replaced says so in time and goes on by itself afterwards (with a real hub
 and a real browser); every notice is shown until it is closed. By hand, for O-15: close the lid for a minute.
+Merged on 2026-12-30 as ff6e924 (#62), verified there. The contract has version 5. By hand: O-15 part 7. What the verifier found is B-128.
 
 ### B-124 · The shell with its layout modes
-`doing` · M · deps: B-105 · branch: b-124-the-shell-with-its-layout-modes
+`done` · M · deps: B-105
+Proposal in #60, approved by the owner on 2026-12-30: 1 B, 2 B, 3 B, 4 A, 5 A. For the first one he chose against the advice: the row of tabs
+is there from the first day, with "Agents" alone, because more will come. Each other tab comes with the item that makes its place.
+Merged before B-123: it brings the lane and the places that B-123 fills.
 Part 3 of 4, cut from B-105 on 2026-12-30. Can run next to B-123. Layout modes chosen by aspect ratio and height (strip, desktop,
 ultrawide; mobile reserved), navigation, theme switch (system, light, dark), the logo of each layout (`docs/design/README.md`, "Logo
 and version") and a PWA manifest. Places inside of the page come after `#`, and the theme is set by a script file in the head.
 Approved by the owner for this part, from the kit: `brand/mark-on-dark.svg`, `brand/mark-on-light.svg`, the four images in `icons/`, and
-`site.webmanifest`. Ask him for `m-control-web.zip`. Its manifest has two fixed colours, the ground of the theme Signal and not of the
-default one: ask which it shall be. The kit has no one-colour logo. How the navigation looks is a question for him too.
+`site.webmanifest`. Ask him for `m-control-web.zip`. Its two colours stay as they are.
 Left by B-105: the page takes a code out of its address only when it loads. One that comes after `#` into a tab that is open already stays
 there, and from here on that is also where the places are. The plain page has a colour and a smallest unit of its own; they go with it.
 Done when: the shell renders correctly at all three viewports, in a low window (844 × 300) and in both themes, and the page can be
 installed as an app.
+Merged on 2026-12-30 as 3832b76 (#60), verified there. By hand: O-15 part 6. Whether the 5 % at the border of a layout feels right, only a hand can say.
 
 ### B-125 · Tiles and the kitchen sink
 `todo` · M · deps: B-124
@@ -1259,6 +1272,9 @@ Part 4 of 4, cut from B-105 on 2026-12-30. The tile, large and compact, in every
 (`docs/design/README.md`, "Names that do not fit"); a kitchen-sink place that shows every component in every state, which `pnpm look`
 then checks instead of its specimen, or real components are not covered. A tile that is too low for all its lines becomes the compact
 tile of the design, and its status and time are never cut or covered.
+While the hub does not answer, every tile is "No reading", hatched, keeps its spot and says what it was last (B-123).
+`Hub.isOld()` and `Hub.heard()` give both. From then on the lane says "The board shows what it said last", as the approved picture has it; today
+the board is empty then.
 Done when: `pnpm look` checks the real components in every theme and font, and in a low window (844 × 300, where the spike cut the
 minutes) no status and no time is cut.
 
@@ -1272,25 +1288,40 @@ Done when: a removed browser is signed out at once and cannot come back with its
 gone, and the command line itself cannot be removed.
 
 ### B-127 · Leftovers of the page from the hub
-`todo` · S · deps: B-105
+`doing` · S · deps: B-105 · branch: b-127-leftovers-of-the-page-from-the-hub
 Found by the verifier of B-105, none of it urgent; the details are in its verdict in #59.
 - `--check` of a version without a page, or without `index.html`, says only "ENOENT" and not what to do. It passes when fonts or the
   folder `brand/` are missing, and it reads a link that leads out of the version. A file under `page/api/` would be served under `/api/`.
 - `test/hub-trust.int.test.ts`, "when it starts and stops while mctl asks again and again", failed once on Windows with the outcome
   "silent" (run 52739310020). It was green in every run since, and 12 times on Linux. Find out whether `mctl` can really call a hub silent
   that starts or stops, or whether the test is wrong.
+- Found with B-124: `packages/core/test/runner-lifecycle.int.test.ts`, "does not turn into a timeout that passes after the exit", failed once on
+  Windows (on c48afd6, where nothing in core had changed). The same question.
+- `--check` also passes when an icon is missing that only `site.webmanifest` names (B-124).
 Done when: a version whose page is not complete never passes the trial, and its message says what to do; the cause of the second is known
 and repaired, or written down here.
 
-### B-106 · Demo mode and golden fixtures
+### B-128 · Leftovers of the page that follows the stream
+`todo` · S · deps: B-123
+Found by the verifier of B-123, none of it urgent; the details are in its verdict in #62.
+- `scripts/smoke-page-stream.mjs`: the step with the frozen tab passes without a freeze, and the one with the hidden tab stops the hub, which a
+  hidden tab hears anyway. Nothing in CI covers a tab that is shown again while the hub hangs. It works: tried by hand.
+- "Since 14:29" has 24 hours always, and the clock of the shell follows the language of the browser. Both the same way.
+- `hub-model.test.ts` fails with seed 14 on its count of the states that it has seen, and not on a rule. Its guide says to try other seeds.
+- Two gaps that no hub of today can reach: after a stream that ends with 1013 a code that comes meanwhile is dropped, and an emptied storage in
+  another tab is not read again for the closed notices.
+Done when: undoing the wake-up of the page fails a test in CI; the times look the same in every language; the other two have a test.
+
+### B-106 · Demo mode
 `doing` · M · deps: B-115 · branch: b-106-demo-mode-and-golden-fixtures
-`mctl hub start --demo` generates deterministic synthetic sessions, attention
-items and providers. A fixtures folder holds recorded, scrubbed hook payloads
-and protocol transcripts, with a recorder script. The UI and the drivers can
-then be built and tested without real agents.
-Since B-113 the contracts have only the core of a session. So this starts with sessions; the attention items follow
-with B-209 and the providers with B-401.
-Done when: e2e and integration tests run entirely on demo mode and fixtures.
+Proposal in #61, approved by the owner on 2026-12-30: 1 C, and a, a, a, c for the others. `mctl hub start --demo` starts a second hub next to the
+real one, with made-up sessions, the same in every run. It has a folder and a port of its own, and each refuses the folder of the other. The
+page says DEMO and has a light frame around the screen. Its page part waits for B-124 and B-123, and it is merged only with that part.
+The attention items follow with B-209 and the providers with B-401. The recorded fixtures left this item on 2026-12-30: nothing reads one yet,
+and nobody may invent a recording. B-202, B-203 and B-302 record what they read.
+Done when: `mctl hub start --demo` shows the same sessions in every run; a test sets a frame and reads it from the stream without waiting; a
+real hub and a demo of one copy run side by side, and afterwards the folder of the real one has nothing of the demo; each refuses the folder of
+the other; the page from a demo hub says so in a real browser, and the page from a real hub does not.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
 `todo` · S · deps: B-106, B-124; better after B-125, with something on the page
@@ -1298,7 +1329,7 @@ A smoke e2e set at the three viewports with touch emulation, plus a
 `ui:shot` script that writes screenshots in both themes for agents to look
 at. Screenshot baselines are Linux only.
 Done when: the PR smoke set stays within budget; `ui:shot` works locally and
-in CI.
+in CI, and its smoke set runs on `mctl hub start --demo`.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
 `todo` · S · deps: B-116, B-123, O-6; O-15 part 2 first
@@ -1313,6 +1344,7 @@ Decide with it what becomes of the exception in the `cli` spec: a program that r
 5.1, or of a pipeline in PowerShell 7, waits until a hub started there ends. A hidden PowerShell in between solves it in
 0.4 s and about 40 lines, but looks like malware (#48). A hub that the system starts may not need it. O-15 says whether
 Git Bash has the same fault.
+The autostart never starts a demo hub (B-106).
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
@@ -1327,6 +1359,7 @@ B-213 (ADR-0015).
 Two times to decide here (B-113). How long may the hub hold back a new `readAt`? Sent at once, 20 sessions are 10 full
 messages a second, all day; "read 2 s ago" may be a little too old, but never too fresh. And how long does the hub show
 an ended session? It is `changed` to `ended` first, and `gone` only when the hub stops showing it.
+A demo hub reads no real session: the reader starts in the one place that the demo takes instead (B-106).
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
@@ -1336,6 +1369,8 @@ Sections on the left and one page on the right, as in `docs/design/`. The lane s
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
 This item brings the table, the shape and the topic of the shared settings too (#54, decision 2).
+Left by B-124: in Inter, Atkinson and Sofia Sans the heading "Appearance" is cut in a window of 640 px, which can be seen as soon as this item lets
+one choose a font. After Esc or "Close" the focus is nowhere, and belongs back on the button "Settings".
 Done when: the three sections work by touch, mouse and keyboard on all three screens; a
 shared setting reaches the other screens at once, and a screen's own setting does not.
 
@@ -1388,6 +1423,9 @@ is already open, and never closes the request of another hook. Otherwise the own
 text and another command runs.
 A hook script imports nothing from the monorepo (ROADMAP §3), but `pnpm boundaries` checks that only
 in `.claude/hooks`. Add a rule for the folder where these scripts live.
+Its proposal says what is recorded as a golden fixture, on which machine, how it is scrubbed, and who proves that nothing
+personal is left (from B-106). The first item that records brings a check for personal paths, addresses and tokens in fixtures.
+A demo hub refuses the ingest route.
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
@@ -1406,6 +1444,8 @@ Compare start times through one helper process that stays open, not a new PowerS
 each time. Where hooks are allowed (B-202) they add detail:
 `PermissionRequest`, `Notification`, `Stop`, `StopFailure`, `Interrupt`. Note that
 `Stop` does not fire on an interrupt. Preview from the transcript tail.
+Its proposal says what is recorded as a golden fixture, on which machine, how it is scrubbed, and who proves that nothing
+personal is left (from B-106). A demo hub starts no observer.
 Done when: golden-fixture tests cover each transition, it works with hooks
 blocked, and it matches reality on the real machine, including a VS Code session
 at a permission prompt (not seen yet).
@@ -1585,6 +1625,8 @@ flags the UI reads; an ACP client driver; one writer per session enforced. Clear
 `CLAUDE_CODE_CHILD_SESSION` and `CLAUDECODE` when starting an agent, or its
 sessions can be hidden from every list. Drivers and agent SDKs live in `apps/hub`, not in
 `packages/agents` (ADR-0015). That holds for B-303 to B-306 too.
+Its proposal says what is recorded as a golden fixture, on which machine, how it is scrubbed, and who proves that nothing
+personal is left (from B-106). A demo hub starts no driver.
 Done when: an agent running over ACP can be driven end to end against
 fixtures and against the real agent.
 

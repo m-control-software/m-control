@@ -122,6 +122,31 @@ tile stays lit, the lane still counts it, and its bar keeps filling and then sta
 | [No sources set up](images/strip-empty-no-sources.png) | "No agents connected", with the list of agents and a button that opens Settings → Agents |
 | [A source has failed](images/strip-empty-source-failed.png) | "Can't tell", which source is not read since when, and the same names |
 
+## When the hub does not answer
+
+Approved with B-123. The page asks the hub every five seconds and whenever it is shown again.
+
+![The strip while the hub does not answer](images/strip-hub-gone.png)
+
+- **The top of the lane says "Can't tell"**, that the hub does not answer, since when, and for how long. Both times come from the
+  clock, never from counting. The page goes on by itself.
+- **Every tile becomes "No reading"**, hatched, keeps its spot and says what it was last. The time on it is how long ago the hub was
+  heard. So no tile is lit: the strongest colour is not for something that nobody knows. A tile that cannot say its status stays as it
+  is. This is a rule for B-125; `Hub.isOld()` and `Hub.heard()` in `apps/dashboard/src/hub/hub.ts` say when it applies.
+- Until there are tiles, the place of the board is empty then.
+
+## Notices of the hub
+
+Approved with B-123: what was wrong when the hub was started, such as a damaged store.
+
+![A notice, opened over the board](images/strip-hub-notice.png)
+
+- **One row in the list of the lane** names it, and nothing moves. Its colour is that of the text, never the one for "needs you" or
+  "failed". With more than one the row says how many.
+- **A tap, a click or Enter opens the whole text** over the board. The lane stays readable, and nobody gets to what is below.
+- **"Got it" and Esc close it**, in every window of that browser, until a hub that was started later says it again. "Got it" ignores
+  the first second, as a takeover does.
+
 ## Layout per screen
 
 | Screen | Layout |
@@ -129,6 +154,21 @@ tile stays lit, the lane still counts it, and its bar keeps filling and then sta
 | **Strip** | Lane, then the board: up to 8 large tiles, up to 20 compact ones |
 | **[Desktop 16:9](images/desktop-two-waiting.png)** | The same lane and tiles, with one open session below the board |
 | **[Ultrawide 21:9](images/ultrawide-two-waiting.png)** | The board in one row, or two rows with 20 sessions, and two open sessions side by side |
+
+**Which one a window gets** (`packages/tokens/src/layout.ts`, B-124), by its width divided by its height:
+
+| Width / height | Layout |
+|----------------|--------|
+| 3 or more | Strip |
+| 2 to 3, and lower than 480 px | Strip: a bar on top would take a sixth of the window |
+| 2 to 3 | Ultrawide |
+| Below 2 | Desktop. Below 1 the lane is above the board |
+
+- **A layout that is shown holds 5 % beyond a border,** and 24 px beyond the 480, so a window that is dragged does not flip.
+- **A unit is never smaller than 4 px,** so the smallest text is 14 px in every window. Below 640 × 240 px the page scrolls.
+  There is no layout for a phone yet (Phase 7).
+- **The bar has one tab for each place that exists.** It starts with "Agents" alone; Today, Reviews and Tools come with
+  the items that make them. The strip has no tabs.
 
 - **Tiles never sort themselves.** They sit by project and keep their spot. Only the
   lane sorts, oldest wait first.
@@ -266,6 +306,10 @@ Chromium used for these checks (159); check it in any other browser.
 The full logo is on the desktop, the symbol on the strip, a one-colour version on alert
 colours and everywhere in the Signal theme. The version is next to it. A development build
 should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
+
+The page draws the logo with the colours of the theme (`--c-brand-ink`, `--c-brand-spot`), so it follows the brightness and
+has one colour in Signal and on an alert by itself. The files in `apps/dashboard/public/brand/` are the reference, and a
+test compares the two.
 
 ## Not confirmed yet
 

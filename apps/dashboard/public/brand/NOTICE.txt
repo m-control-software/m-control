@@ -1,8 +1,10 @@
 The name m-control and its logo belong to Michał Migdałek.
 
 The code of m-control is under the MIT licence. The name and the logo are not part of that
-licence. This is about logo-on-dark.svg and logo-on-light.svg in this folder, about favicon.ico
-and favicon.svg one folder up, and about every other place where the logo is shown, such as
-docs/design/mockup.html in the repository.
+licence. This is about the four files in this folder: logo-on-dark.svg, logo-on-light.svg,
+mark-on-dark.svg and mark-on-light.svg; about favicon.ico, favicon.svg and the four images in
+icons/ one folder up; and about every other place where the logo is shown, such as the page
+itself, which draws it from the shapes of these files, and docs/design/mockup.html in the
+repository.
 
 If you make something of your own from this code, give it a name and a logo of your own.

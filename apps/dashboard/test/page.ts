@@ -1,0 +1,104 @@
+import { BrowserPlatformLocation, PlatformLocation } from '@angular/common';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, withHashLocation } from '@angular/router';
+import type { Notice } from '@m-control/contracts';
+import { vi } from 'vitest';
+import { App } from '../src/app';
+import { Hub, type HubState } from '../src/hub/hub';
+import { ROUTES } from '../src/shell/routes';
+import { VERSION } from '../src/version';
+import { deviceOf, sessionOf } from './fake-hub';
+
+/** What jsdom does not have. The page only wants to know when the system changes. */
+export function fakeSystem() {
+  const system = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', () => system);
+  return system;
+}
+
+export function resizeTo(width: number, height: number) {
+  vi.stubGlobal('innerWidth', width);
+  vi.stubGlobal('innerHeight', height);
+  window.dispatchEvent(new Event('resize'));
+}
+
+/** A hub that is as the test says. */
+export function hubOf(state: HubState) {
+  const notices = signal<Notice['kind'][]>([]);
+  return {
+    state: signal(state),
+    heard: signal<number | null>(null),
+    now: signal(Date.now()),
+    sessions: signal([sessionOf(1)].slice(1)),
+    devices: signal([deviceOf(1), deviceOf(2)]),
+    notices,
+    close: vi.fn((kind: Notice['kind']) =>
+      notices.update((all) => all.filter((one) => one !== kind))
+    ),
+  };
+}
+
+export const SIGNED_IN: HubState = {
+  is: 'live',
+  since: '2026-12-30T10:00:00Z',
+};
+
+/** As it is read: a block ends a line, and here a space does. */
+export const textOf = (element: Element | null | undefined) =>
+  element?.innerHTML
+    .replace(/<!--[^]*?-->/g, '')
+    .replace(/<\/(?:p|h2|div|section|button)>/g, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** The whole page as main.ts starts it, with a hub that says what the test wants. */
+export async function openPage({
+  at = '/',
+  state = SIGNED_IN,
+  size = [1920, 1080] as [number, number],
+} = {}) {
+  fakeSystem();
+  resizeTo(...size);
+  history.replaceState(null, '', at);
+  const hub = hubOf(state);
+  TestBed.configureTestingModule({
+    providers: [
+      provideZonelessChangeDetection(),
+      provideRouter(ROUTES, withHashLocation()),
+      // The address of jsdom, and not one that Angular makes up for tests.
+      { provide: PlatformLocation, useClass: BrowserPlatformLocation },
+      { provide: VERSION, useValue: 'v1.2.3-dev' },
+      { provide: Hub, useValue: hub },
+    ],
+  });
+  const fixture = TestBed.createComponent(App);
+  const router = TestBed.inject(Router);
+  router.initialNavigation();
+  await fixture.whenStable();
+  const page = fixture.nativeElement as HTMLElement;
+  document.body.append(page);
+  return {
+    page,
+    hub,
+    router,
+    settle: () => fixture.whenStable(),
+    textOf: (selector: string) => textOf(page.querySelector(selector)),
+    async click(selector: string) {
+      page.querySelector<HTMLElement>(selector)!.click();
+      await fixture.whenStable();
+    },
+    async press(key: string, more: KeyboardEventInit = {}) {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...more,
+      });
+      (document.activeElement ?? document.body).dispatchEvent(event);
+      await fixture.whenStable();
+      return event;
+    },
+  };
+}

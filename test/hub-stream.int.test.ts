@@ -80,13 +80,15 @@ describe('the stream of a hub', { timeout: LIMIT }, () => {
 
     const lost = await deaf(port, credential);
     const [, cursor] = /"cursor":"([\w-]+)"/.exec(lost.received()) ?? [];
+    const [, startedAt = ''] =
+      /"startedAt":"([^"]+)"/.exec(lost.received()) ?? [];
     lost.socket.resetAndDestroy();
     for (const status of STATUSES) await put(port, { ...session, status });
 
     const back = connect(port);
     await back.hello(credential, cursor);
     const [start, ...changes] = await back.until(4);
-    expect(start).toMatchObject({ type: 'start', resumed: true });
+    expect(start).toMatchObject({ type: 'start', resumed: true, startedAt });
     expect(changes).toEqual(
       STATUSES.map((status) => ({
         type: 'changed',
@@ -104,6 +106,8 @@ describe('the stream of a hub', { timeout: LIMIT }, () => {
     await again.hello(credential, back.cursor());
     const [first, snapshot] = await again.until(2);
     expect(first).toMatchObject({ type: 'start', resumed: false });
+    // So whoever closed a notice of the first hub knows that this one is another.
+    expect(first.type === 'start' && first.startedAt > startedAt).toBe(true);
     // What the hub has found out before is not true any more, and the devices are the same.
     expect(snapshot).toMatchObject({ type: 'snapshot', sessions: [] });
     expect(snapshot.type === 'snapshot' && snapshot.devices).toMatchObject([

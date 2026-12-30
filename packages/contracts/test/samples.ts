@@ -47,6 +47,7 @@ const start = {
   type: 'start',
   contractVersion: 1,
   hubId: HUB,
+  startedAt: TIME,
   resumed: false,
   notices: [],
 };
@@ -272,6 +273,10 @@ export const SAMPLES: Record<string, Samples> = {
       'with version 0': { ...start, contractVersion: 0 },
       'with version 1.5': { ...start, contractVersion: 1.5 },
       'with the version as a text': { ...start, contractVersion: '1' },
+      'with a day as the time of its start': {
+        ...start,
+        startedAt: '2026-12-28',
+      },
       'with a notice of another kind': {
         ...start,
         notices: [{ kind: 'disk-full' }],

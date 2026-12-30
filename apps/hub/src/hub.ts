@@ -200,6 +200,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     const { api, streams } = compose({
       board,
       devices: known,
+      startedAt: since,
       notices: noticesOf({
         storeReplaced: opened.replaced,
         lostDevices,

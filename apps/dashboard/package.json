@@ -7,16 +7,17 @@
   "scripts": {
     "build": "ng build",
     "start": "ng serve",
-    "test": "ng test",
+    "test": "pnpm --filter @m-control/tokens run build && ng test",
     "lint": "eslint .",
-    "format": "prettier --write \"{src,test}/**/*.{ts,html,css}\" \"*.config.mjs\"",
-    "typecheck": "ngc -p tsconfig.json --noEmit",
+    "format": "prettier --write \"{src,test}/**/*.{ts,html,css}\" \"public/*.js\" \"*.config.mjs\"",
+    "typecheck": "pnpm --filter @m-control/tokens run build && ngc -p tsconfig.json --noEmit",
     "openspec": "node ../../scripts/openspec.mjs"
   },
   "dependencies": {
     "@angular/common": "22.3.4",
     "@angular/core": "22.3.4",
     "@angular/platform-browser": "22.3.4",
+    "@angular/router": "22.3.4",
     "@m-control/contracts": "workspace:*",
     "@m-control/tokens": "workspace:*",
     "rxjs": "^7.8.2",

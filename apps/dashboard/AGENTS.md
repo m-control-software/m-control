@@ -21,13 +21,34 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - No path alias: relative imports. It may import `contracts`, `tokens` and its npm packages.
 - The page sends every request to the address that it came from. No port and no host in the code.
 - Sizes of the tokens exist only inside of an element with `data-layout`.
-- When a router comes, it keeps its place after `#` (`withHashLocation`): the hub answers `/` and
-  the files of the page, and no other path.
+- The places are after `#` (`withHashLocation`), in `src/shell/routes.ts`: the hub answers `/` and
+  the files of the page, and no other path. A tab in the bar is one line in `src/shell/shell.ts`.
+- **A one-time code can arrive after `#` at any time.** `onLaterCode` is registered in `main.ts`
+  before the application starts, and for `popstate`. Later, or for `hashchange`, the router has read
+  the code and writes it back into the address.
+- What fills the lane or lies over the board goes into a place of `mc-shell`, by its attribute:
+  `lane-top`, `lane-list`, `lane-calm`, `over-board`. What takes Esc or an arrow key itself calls
+  `preventDefault`.
+- `public/appearance.js` sets the brightness before the first frame, and `src/shell/appearance.ts`
+  does it afterwards. Change the two together; `apps/dashboard/test/appearance.test.ts` runs both.
+- In CSS, `url()` to a file of `public/` starts with `/`. Without it the build looks for the file and fails.
+- **Only `Hub` (`src/hub/hub.ts`) touches the stream, the health, and what the browser keeps of the sign-in and of closed notices.** Everything else reads its signals.
+  Never show what `sessions()` or `devices()` have as current while `isOld()`.
+- Every sentence about the hub is in `src/hub/words.ts`.
+- **A time on the page is the clock minus a time,** never a sum of ticks: the machine sleeps, and Chrome slows the timers of a
+  hidden tab to one a minute.
+- A view over the board sets `inert` on what is below it (`src/app.ts`).
 - No service worker: it would show the page of an older hub.
 
 ## Building and testing
 
 - `pnpm build` at the root builds the tokens, then this page, then the hub, which takes a copy of
   `apps/dashboard/dist/browser/`. To see a change in the hub, build both and start the hub again.
+- A change in `hub.ts` can break where two things happen at once. `hub-model.test.ts` runs a page and a made-up hub in random order:
+  try other seeds there, and keep `fake-hub.ts` as slow and as unfair as the real ones.
+- **Playwright keeps every tab visible and awake.** A test of a hidden or a frozen tab passes there for the wrong reason: use the
+  bare connection in `scripts/smoke-page-stream.mjs`.
 - Tests are in `apps/dashboard/test/`, named `*.test.ts`, and run in jsdom with `pnpm --filter @m-control/dashboard test`.
-  `pnpm test:unit` runs them too. They get no styles, so what something looks like is not tested here.
+  `pnpm test:unit` runs them too. That script and `typecheck` build the tokens first, because the page compiles
+  against their `dist/`. They get no styles, so what something looks like is not tested here:
+  `node scripts/smoke-page.mjs --shots=<folder>` measures every layout and writes a picture of each.

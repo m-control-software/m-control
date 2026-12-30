@@ -5,12 +5,16 @@ export type SignInResult =
   | { is: 'signed-in'; answer: SignedIn }
   | { is: 'refused' | 'failed' | 'no-answer' };
 
-/** Trades the one-time code for a credential of this browser. Nothing of it is ever logged. */
+/**
+ * Trades the one-time code for a credential of this browser. Nothing of it is ever logged.
+ *
+ * It has no limit. A hub that hangs trades the code when it goes on, also when nobody waits for the
+ * answer any more, and then it has a device that no browser holds.
+ */
 export async function signIn(
   code: string,
-  signal: AbortSignal,
   pageAddress: string,
-  ask: typeof fetch = (...request) => fetch(...request)
+  ask: typeof fetch
 ): Promise<SignInResult> {
   const { path, method } = ROUTES.signIn;
   let status: number;
@@ -20,12 +24,11 @@ export async function signIn(
       method,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ code }),
-      signal,
     });
     status = answer.status;
     content = answer.ok ? await answer.json() : undefined;
   } catch (err) {
-    // An answer that is no JSON came from somebody. Everything else: nobody is there, or too late.
+    // An answer that is no JSON came from somebody. Everything else: nobody is there.
     return { is: err instanceof SyntaxError ? 'failed' : 'no-answer' };
   }
   if (status === ERROR_STATUS.NOT_SIGNED_IN) return { is: 'refused' };

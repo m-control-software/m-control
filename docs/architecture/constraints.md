@@ -180,7 +180,7 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | `pnpm mutation` (StrykerJS), `.github/workflows/mutation.yml` | The unit tests notice enough of the changes made to `config.ts`, `discovery.ts` and `tools-roots.ts` of core; the threshold is in `stryker.config.mjs`. Runs for a pull request that changes core. `test/mutation.int.test.ts` checks that it cannot reach the real home folder |
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundles of `mctl` and the hub end to end, in a throwaway HOME |
-| `scripts/smoke-page.mjs` | The built page of the dashboard in the installed Chrome, from the built hub: the sign-in, and that the browser reports nothing |
+| `scripts/smoke-page.mjs` | The built page of the dashboard in the installed Chrome, from the built hub: the sign-in, the layouts, the brightness, the places, the app, and that the browser reports nothing |
 | `apps/hub/test/page.test.ts`, `test/hub-page.int.test.ts` | What the hub answers outside of `/api`: the page and its files, their headers, and nothing else. It goes on without its version folder |
 | `apps/hub/test/gate.test.ts`, `apps/hub/test/api.test.ts`, `apps/hub/test/server.int.test.ts` | Who gets in, also over a real socket: the address, the origin, the credential, the scope. A route without a scope keeps the hub from starting, and a new public one fails `packages/contracts/test/shapes.test.ts` |
 | `apps/hub/test/devices-file.test.ts` | `devices.json` after a crash, on a full disk and between two versions |

@@ -717,8 +717,9 @@ When the hub stopped or was killed while an action ran, a request with the same 
 
 ### Requirement: The hub serves the page of the dashboard
 The hub SHALL answer `GET` and `HEAD` for `/` with the page of the dashboard, and for the path of every file of that
-page with that file, each with the content type of its kind. It SHALL answer nothing else outside of `/api`: any other
-path there is treated as a route that does not exist. The page SHALL be the one of the version of the hub.
+page with that file, each with the content type of its kind: a script, a style, a font, an image as SVG, PNG or icon,
+a text, and the manifest of the app as `application/manifest+json`. It SHALL answer nothing else outside of `/api`:
+any other path there is treated as a route that does not exist. The page SHALL be the one of the version of the hub.
 
 #### Scenario: The page
 - **WHEN** a browser asks the hub for `/`
@@ -727,6 +728,10 @@ path there is treated as a route that does not exist. The page SHALL be the one 
 #### Scenario: A file of the page
 - **WHEN** the page asks for a script, a style, a font or an image that it names
 - **THEN** the answer is 200 with that file and its content type
+
+#### Scenario: The manifest and its icons
+- **WHEN** a browser asks for the manifest that the page names, and for an icon that the manifest names
+- **THEN** each answer is 200, the first as `application/manifest+json` and the second as `image/png`
 
 #### Scenario: A path that is no file of the page
 - **WHEN** a request without a credential asks for a path outside of `/api` that the page does not have
@@ -810,3 +815,16 @@ SHALL be the one answer of the hub that is neither a shape nor an error of the c
 #### Scenario: No page
 - **WHEN** a browser asks a hub without a page for `/`
 - **THEN** the status is 503, and the text says how to get a page
+
+### Requirement: The first message of the stream says when the hub was started
+`start` SHALL have a time `startedAt`: when this hub was started. It SHALL be the same in every `start` for as long as
+that hub runs, and a hub that is started later SHALL have a later one. A client can tell by it whether a notice comes
+from the start that it knows.
+
+#### Scenario: Two streams of one hub
+- **WHEN** a device opens a stream, loses it and opens another one
+- **THEN** both `start` messages have the same `startedAt`
+
+#### Scenario: After a new start
+- **WHEN** the hub is stopped and started again, and that device sends `hello`
+- **THEN** `startedAt` is later than before

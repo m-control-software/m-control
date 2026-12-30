@@ -65,6 +65,7 @@ beforeEach(async () => {
   const { api, streams } = compose({
     board: new Board(),
     devices,
+    startedAt: '2026-12-30T08:00:00.000Z',
     notices: [],
     actionLog: openMemoryStore().actions,
     onActionNotSaved: (route, fault) => {
