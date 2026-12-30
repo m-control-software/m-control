@@ -1288,7 +1288,7 @@ Done when: a removed browser is signed out at once and cannot come back with its
 gone, and the command line itself cannot be removed.
 
 ### B-127 · Leftovers of the page from the hub
-`doing` · S · deps: B-105 · branch: b-127-leftovers-of-the-page-from-the-hub
+`done` · S · deps: B-105
 Found by the verifier of B-105, none of it urgent; the details are in its verdict in #59.
 - `--check` of a version without a page, or without `index.html`, says only "ENOENT" and not what to do. It passes when fonts or the
   folder `brand/` are missing, and it reads a link that leads out of the version. A file under `page/api/` would be served under `/api/`.
@@ -1300,6 +1300,8 @@ Found by the verifier of B-105, none of it urgent; the details are in its verdic
 - `--check` also passes when an icon is missing that only `site.webmanifest` names (B-124).
 Done when: a version whose page is not complete never passes the trial, and its message says what to do; the cause of the second is known
 and repaired, or written down here.
+Merged on 2026-12-30 as c82588a (#63), verified there. The build writes a list of the files of the page, and the trial compares. `mctl` could call a hub
+silent when `mctl` itself had stood still: repaired. The other flaky tests were wrong, each with its measured cause in #63.
 
 ### B-128 · Leftovers of the page that follows the stream
 `todo` · S · deps: B-123
