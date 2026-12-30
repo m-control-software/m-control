@@ -1395,7 +1395,7 @@ Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
 ### B-111 · Settings page
-`todo` · M · deps: B-119, B-123, B-124
+`doing` · M · deps: B-119, B-123, B-124 · branch: b-111-settings-page
 Sections on the left and one page on the right, as in `docs/design/`. The lane stays visible,
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
