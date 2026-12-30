@@ -1,0 +1,144 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: The page chooses its layout by its window
+The page SHALL show one of three layouts, by the width and the height of its window in CSS pixels: the strip for a
+window that is at least three times as wide as high, and for one that is at least twice as wide as high and lower than
+480 pixels; the ultrawide for any other window that is at least twice as wide as high; the desktop for every other
+window. It SHALL choose again whenever the window changes its size.
+
+#### Scenario: The three screens
+- **WHEN** the page is shown in a window of 2560 × 720, of 1920 × 1080 and of 3440 × 1440
+- **THEN** it shows the strip, the desktop and the ultrawide
+
+#### Scenario: The Xeneon with scaling
+- **WHEN** the page is shown in a window of 2048 × 576 or of 1707 × 480
+- **THEN** it shows the strip, with everything in the same place as at 2560 × 720
+
+#### Scenario: A low window
+- **WHEN** the page is shown in a window of 844 × 300
+- **THEN** it shows the strip
+
+#### Scenario: Higher than wide
+- **WHEN** the page is shown in a window of 960 × 1040
+- **THEN** it shows the desktop
+
+### Requirement: A layout holds at its border
+A layout that is shown SHALL change only when the ratio of the window is beyond a border by 5 % of it, or its height
+beyond 480 pixels by 24, so that a window whose size moves around a border does not change its layout with every
+movement. A page that is loaded has no layout to hold, and the borders decide.
+
+#### Scenario: Dragged across a border and a little back
+- **WHEN** a window of 1920 × 1080 is made lower until the page shows the ultrawide, and then 10 pixels higher again
+- **THEN** the page still shows the ultrawide
+
+### Requirement: Nothing of the shell is too small, cut or covered
+In every window of at least 640 × 240 pixels the page SHALL show no text smaller than 14 pixels, SHALL NOT cut or
+cover a text of its own, and SHALL NOT scroll as a whole. In a smaller window it SHALL scroll, and SHALL NOT make
+anything smaller.
+
+#### Scenario: A laptop with scaling
+- **WHEN** the page is shown in a window of 1536 × 864
+- **THEN** its smallest text is 14 pixels high, and nothing is cut
+
+#### Scenario: A very small window
+- **WHEN** the page is shown in a window of 500 × 400
+- **THEN** the window scrolls, and the text is as large as in a window of 640 × 400
+
+### Requirement: The shell shows the logo, the version and the time in every layout
+The desktop and the ultrawide SHALL have a bar on top with the full logo, the version of the hub, a way to the
+settings and the time of day. The strip SHALL have these in the foot of its lane, with the symbol in place of the full
+logo. A browser that is not signed in SHALL see the same shell, and in the place of the board what the page says about
+its sign-in.
+
+#### Scenario: Not signed in
+- **WHEN** a browser that was never signed in opens the page
+- **THEN** it sees the shell with the version, and in the place of the board that it is not signed in and the command
+  that signs it in
+
+### Requirement: The logo follows its ground
+The logo SHALL be light on a dark ground and dark on a light one, by the brightness that the page shows and not by
+the one of the system.
+
+#### Scenario: Dark in a light system
+- **WHEN** the system is light and the user has chosen Dark
+- **THEN** the logo is the light one
+
+### Requirement: A screen has its own brightness
+The user SHALL be able to choose between the brightness of the system, dark and light. The choice SHALL apply at once
+and to this browser only, SHALL be kept in the storage of the browser, and SHALL apply to every window of that browser
+without a reload. A page that is loaded SHALL show the chosen brightness from its first frame. A browser that keeps
+nothing SHALL follow the system.
+
+#### Scenario: Chosen and loaded again
+- **WHEN** the user chooses Dark in a light system and loads the page again
+- **THEN** the page is dark, and was never light on the way
+
+#### Scenario: Two windows
+- **WHEN** the page is open in two windows of one browser and the user chooses Light in one
+- **THEN** the other one is light too, without a reload
+
+#### Scenario: Another browser
+- **WHEN** the user chooses Dark in one browser
+- **THEN** the page in another browser is as it was
+
+#### Scenario: A storage with something else in it
+- **WHEN** the entry of the page in the storage is not what the page wrote
+- **THEN** the page follows the system, and the browser reports nothing
+
+### Requirement: A place of the page has an address
+Every place of the page SHALL have an address of its own, which differs from the address of the page only after `#`.
+Opening that address SHALL lead to the place, and the back button of the browser SHALL lead to the place before. An
+address that names no place SHALL lead to a statement that says so and offers the board.
+
+#### Scenario: The settings by their address
+- **WHEN** the user opens the address of the page with `#/settings` at its end
+- **THEN** the page shows the settings
+
+#### Scenario: Back
+- **WHEN** the user goes from the board to the settings and presses the back button of the browser
+- **THEN** the page shows the board
+
+#### Scenario: No such place
+- **WHEN** the user opens an address of the page that names no place
+- **THEN** the page says that there is no such place, and one tap leads to the board
+
+### Requirement: The page can be installed as an app
+The page SHALL name a manifest with the name m-control and its icons, so that a browser which installs pages offers to
+install it. No worker SHALL be registered for that. The installed app SHALL open the page of its hub in a window of its
+own, and the colour that the page names for that window SHALL follow the brightness.
+
+#### Scenario: Chrome is asked
+- **WHEN** Chrome has loaded the page of a hub and is asked whether it can be installed
+- **THEN** it names nothing that is in the way
+
+#### Scenario: The window of the app
+- **WHEN** the installed app runs and the user changes the brightness
+- **THEN** the bar of its window changes with the page
+
+### Requirement: The page claims nothing about agents that it cannot read
+While m-control reads no agent, the place of the board SHALL say so. It SHALL NOT say that nothing needs the user, and
+SHALL NOT offer a setting that does not exist.
+
+#### Scenario: The first day
+- **WHEN** a browser that is signed in opens the page
+- **THEN** the board says that no agent can be read yet, and that this browser is signed in
+
+## MODIFIED Requirements
+
+### Requirement: The code leaves the address at once
+The page SHALL take the code out of the address bar before it does anything else, whether the code is used or not:
+when it is loaded with one, and when one arrives after `#` in a page that is open already. In the second case the
+address SHALL show the place that the page showed before, and the code SHALL NOT be reachable with the back or the
+forward button. The page SHALL NOT show, log or keep the code or the credential anywhere but the credential in its
+storage.
+
+#### Scenario: After the sign-in
+- **WHEN** the page was opened with a code
+- **THEN** the address bar shows the address without it
+
+#### Scenario: Into an open page
+- **WHEN** the page shows the settings, and its address is changed to one with a code after `#`
+- **THEN** the page still shows the settings, the address bar shows their address, and no step back or forward
+  shows the code
