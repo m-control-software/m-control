@@ -154,16 +154,23 @@ As the orchestrator suggested: `src/hub/` is of this part, `src/shell/` of B-124
 |---|---|---|
 | State | `Hub`, decision 1 | Nothing |
 | Words | `src/hub/words.ts`: every sentence below. `wordsFor` leaves `app.ts` | The look of the page of somebody who is not signed in |
-| Components | `<mc-hub-gone>` (the hatched box: what, since when, the command) and `<mc-notices>` (the row, and the opened notice), each with a CSS file in `src/hub/`, reached by one `@import` line in `styles.css` | Two named places: the top of the lane for the first, and the lane's list with the area of the board for the second |
+| Components | `<mc-hub-gone>` (the hatched box: what, since when, the command), `<mc-notices>` (the row, and the opened notice) and `<mc-board-says>`, each with a CSS file in `src/hub/`, reached by one `@import` line in `styles.css` | Three named places: the top of the lane, the list of the lane, the area of the board |
 | A code after `#` in an open tab | `offerCode()` | Notices it, takes it out of the address, hands it over |
 | `main.ts` | Removes `VISIT` and `visitHub`; `takeCode` stays, and its code goes to `Hub` by a token | The router |
 | `smoke-page.mjs` | `scripts/smoke-page-stream.mjs`, called by one line | The same for its part |
 
-**If this part is merged first:** the one column of B-105 stays. Under the logo: the sentence of the state, the plain
-line with the two counts, `<mc-hub-gone>` and `<mc-notices>` with the opened notice below the column. B-124 then moves
-the two components into its places and deletes the line of counts when B-125 has tiles.
-**If B-124 is first:** this part swaps `VISIT` for `Hub` where the shell shows the state, and puts the components into
-the two places. Where they are missing, it adds them to the shell and says so in the handoff.
+**B-124 is merged first; this part follows.** Its shell has the lane on every layout, and three places for this
+part: the top of the lane, the list of the lane, and the area of the board.
+
+- The top of the lane gets `<mc-hub-gone>`; the list of the lane gets the row of `<mc-notices>`, which opens over the
+  area of the board. Where the shell shows the state of the sign-in, `VISIT` is swapped for `Hub`.
+- **The area of the board gets its sentence from `words.ts`,** by the count of sessions that only `Hub` knows, until
+  B-125 draws tiles there. The fixed sentence of B-124, "No agents yet. …", is right only with no session: a demo hub
+  of B-106 has some before any tile exists. So this part replaces that sentence by `<mc-board-says>`, a third small
+  component of `src/hub/`, and the texts are in decision 8. B-125 removes the component with its first tile.
+- The plain line with the counts of B-105's column has no place of its own in the shell: it is that sentence.
+
+In the other order the one column of B-105 would carry the same three components, and B-124 would move them.
 
 **Where the seam does not hold:** `app.ts`, `main.ts` and `styles.css` are changed by both, by a few lines each. And
 answer 1 B is a rule for the tiles of B-125, which this part only writes into `docs/design/README.md`.
@@ -174,7 +181,10 @@ In `words.ts`, and nowhere else. `{time}` is "14:29", with the day when it is no
 
 | State | Says | Command |
 |---|---|---|
-| `live` | "Signed in since {day}." and "The hub knows {n} sessions and {m} devices." | |
+| `live` | "Signed in since {day}." | |
+| The area of the board, `live`, no session | "No agents yet." "The hub knows no session, and {m} devices." | |
+| The area of the board, `live`, some | "{n} sessions, not shown yet." "This version of m-control cannot draw a session. The hub knows {n} of them, and {m} devices." | |
+| The area of the board, not `live` | Nothing: the lane says why, and a count that may be old is not shown | |
 | `silent` | "The hub does not answer." "Since {time}, for {age}." Without `heard`: only the first | "`mctl hub status` says more. This page goes on by itself." |
 | `not-signed-in`, `code-refused`, `sign-in-failed` | As today. With `wasBefore`: "…the hub does not know it now. `mctl hub status` says whether its list of devices is the reason." | As today |
 | `not-allowed` | "The hub lets this browser see nothing." | "Run `mctl hub open` to sign it in anew." |
@@ -186,7 +196,7 @@ In `words.ts`, and nowhere else. `{time}` is "14:29", with the day when it is no
 
 With two or three notices the row says "Hub: 2 notices", and the opened view lists them, each with its "Got it".
 
-### 9. The two components
+### 9. The components
 
 Styles are files and use tokens only (`pnpm raw-values`). Neither changes the size or the place of anything else.
 

@@ -12,7 +12,8 @@ says within seconds when the hub is gone, goes on by itself when it is back, and
 The owner's yes is also the go for the merge, when the result is what this list says.
 
 1. **The page stays connected.** A second browser that signs in shows up on the page that is open already, without a
-   reload. Until the tiles of B-125 there is one plain line for it: how many sessions and devices the hub knows.
+   reload. Until the tiles of B-125 the board says it in words: "No agents yet" with no session, and how many sessions and
+   devices the hub knows otherwise.
 2. **A hub that is gone is said within seconds, with the time:** "The hub does not answer. Since 14:29, for 3 min."
    Within two seconds when it was stopped or killed, within ten when it hangs. What the page still shows is marked as
    old (question 1).
@@ -88,7 +89,7 @@ the two to be merged takes the next number.
 - **A frozen hub cannot be made on Windows in CI** (there is no `SIGSTOP`). That row is tested on Linux, the other three
   on both, and the lid of O-15 covers Windows.
 - **Size:** three sessions, the upper end of an M. If it runs over, the cut is after the service and its tests with a
-  real hub, before the two components.
+  real hub, before the components.
 
 ## What Changes
 
@@ -111,6 +112,6 @@ the two to be merged takes the next number.
 
 - **Code:** about 550 lines in `apps/dashboard/src/hub/`, 40 in `packages/contracts` and `apps/hub`, 150 in
   `scripts/`; tests about 800. `who-am-i.ts` and `visit.ts` go.
-- **Next to B-124:** `design.md`, "7. The seam with B-124". Either can be merged first.
+- **After B-124:** `design.md`, "7. The seam with B-124". B-124 is merged first, and this part fills its three places.
 - **Dependencies:** none.
 - **CI:** the step `smoke-page` gets about 40 s longer: it waits for a hub that hangs and for one that is replaced.

@@ -16,11 +16,16 @@ signed in only when the hub has confirmed the credential in this visit, and SHAL
 
 ### Requirement: The page follows the hub without a reload
 A page that is signed in SHALL show what the hub knows as the hub changes it, without being loaded again. Until the
-page has tiles, it SHALL say how many sessions and devices the hub knows.
+page has tiles, it SHALL say how many sessions and devices the hub knows, and SHALL NOT say that there are no agents
+while the hub has a session.
 
 #### Scenario: Another browser signs in
 - **WHEN** a page is signed in, and a second browser signs in at the same hub
 - **THEN** the first page counts one device more within two seconds
+
+#### Scenario: A hub with sessions, before there are tiles
+- **WHEN** a signed-in page is open at a hub that has three sessions
+- **THEN** the page says that the hub knows three sessions which it cannot show yet
 
 ### Requirement: The page says when the hub does not answer, and since when
 A page that is shown SHALL say that the hub does not answer within two seconds after the hub has stopped or its process

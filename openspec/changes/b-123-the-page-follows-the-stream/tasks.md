@@ -26,12 +26,13 @@ answers 1 B, 2 C and 3 B; "If the owner answers otherwise" there says what chang
 - [ ] 4.2 The sign-in inside the lock; no limit on the trade; the `storage` event; the retry of an old credential.
   `visit.ts` and its test go
 
-## 5. Notices, words and the two components
+## 5. Notices, words and the components
 
 - [ ] 5.1 Closed notices in `localStorage` with `startedAt`; in memory when the storage is off
 - [ ] 5.2 `src/hub/words.ts` with every sentence of decision 8; `wordsFor` leaves `app.ts`
-- [ ] 5.3 `<mc-hub-gone>` and `<mc-notices>`, each with its CSS file; touch, mouse, keyboard; the focus
-- [ ] 5.4 `app.ts` and `main.ts` as decision 7 says for the order in which the two parts are merged
+- [ ] 5.3 `<mc-hub-gone>`, `<mc-notices>` and `<mc-board-says>`, each with its CSS file; touch, mouse, keyboard; the
+  focus
+- [ ] 5.4 The three components in the places of the shell of B-124, and `Hub` in place of `VISIT`, as decision 7 says
 
 ## 6. With a real hub and a real browser
 
