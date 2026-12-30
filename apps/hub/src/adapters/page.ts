@@ -173,7 +173,11 @@ export function readWholePage(copy: Copy): PageFile[] {
 function readList(copy: Copy): Map<string, unknown> {
   const name = 'page-files.json';
   try {
-    const list = fs.readFileSync(path.join(bundleOf(copy), name), 'utf-8');
+    const file = path.join(bundleOf(copy), name);
+    // Not through a link, as with the page. null is no list either, see below.
+    const list = fs.lstatSync(file).isFile()
+      ? fs.readFileSync(file, 'utf-8')
+      : 'null';
     return new Map(Object.entries(JSON.parse(list) as object));
   } catch (err) {
     throw new MControlError(

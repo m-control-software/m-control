@@ -67,18 +67,20 @@ describe('the page of a hub', { timeout: 120_000 }, () => {
     expect(JSON.stringify(about)).not.toContain(path.basename(box.home));
   });
 
-  it('is none when something in it leads out of the version', async ({
-    onTestFinished,
-  }) => {
+  it.for([
+    ['something in it leads out of the version', '/more/notes.txt'],
+    ['a file of it is where the routes are', '/api/notes.txt'],
+  ])('is none when %s', async ([, target], { onTestFinished }) => {
     const box = newInstalledBox(onTestFinished, [VERSION, '1.2.3-bbbbbbb']);
-    const outside = box.inHome('private');
-    fs.mkdirSync(outside);
-    fs.writeFileSync(path.join(outside, 'notes.txt'), 'MARKER');
     const page = box.inHome('app', VERSION, 'apps/hub/dist/bundle/page');
-    fs.symlinkSync(outside, path.join(page, 'more'), 'junction');
+    const isLink = target.startsWith('/more/');
+    const folder = isLink ? box.inHome('private') : path.join(page, 'api');
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'notes.txt'), 'MARKER');
+    if (isLink) fs.symlinkSync(folder, path.join(page, 'more'), 'junction');
     const { port } = await box.started();
     expect((await get(port, '/')).status).toBe(503);
-    const answer = await get(port, '/more/notes.txt');
+    const answer = await get(port, target);
     expect(answer.status).toBe(401);
     expect(answer.body).not.toContain('MARKER');
     expect((await get(port, '/api/health')).status).toBe(200);

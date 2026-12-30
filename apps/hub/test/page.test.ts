@@ -220,6 +220,19 @@ describe('readWholePage', () => {
     expect(read()).toHaveLength(Object.keys(PAGE_FILES).length);
   });
 
+  it('does not read the list through a link', () => {
+    const elsewhere = path.join(root, 'list.json');
+    fs.renameSync(list, elsewhere);
+    try {
+      fs.symlinkSync(elsewhere, list, 'file');
+    } catch (err) {
+      // Windows, for a user who may not.
+      if ((err as NodeJS.ErrnoException).code === 'EPERM') return;
+      throw err;
+    }
+    expect(fault()).toContain('missing or damaged (no list)');
+  });
+
   it('is not content with an empty list for an empty folder', () => {
     fs.rmSync(folder, { recursive: true });
     fs.mkdirSync(folder);
