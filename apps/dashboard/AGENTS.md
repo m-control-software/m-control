@@ -39,7 +39,7 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
   hidden tab to one a minute.
 - **The page of a demo hub says so all the time** (`Hub.isDemo`): the label `DEMO` and the frame are in `mc-shell`, in every
   layout. Whatever is new on the page covers neither, and shows no session before the first message of the stream. A command
-  is shown with `<mc-todo>` and in no other way: it adds `--demo`.
+  is shown with `<mc-todo>` and in no other way: it adds `--demo`. A number of sessions there is one of "made-up sessions".
 - A view over the board sets `inert` on what is below it (`src/app.ts`).
 - No service worker: it would show the page of an older hub.
 
@@ -47,6 +47,9 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 
 - `pnpm build` at the root builds the tokens, then this page, then the hub, which takes a copy of
   `apps/dashboard/dist/browser/`. To see a change in the hub, build both and start the hub again.
+- The dev server: `pnpm --filter @m-control/dashboard start`, and in another terminal `mctl hub open --at=http://127.0.0.1:4200`,
+  with the `mctl` of this checkout. It asks the hub of the checkout on its usual port. For its demo hub, add `--configuration=demo`
+  to the first and `--demo` to the second.
 - A change in `hub.ts` can break where two things happen at once. `hub-model.test.ts` runs a page and a made-up hub in random order:
   try other seeds there, and keep `fake-hub.ts` as slow and as unfair as the real ones.
 - **Playwright keeps every tab visible and awake.** A test of a hidden or a frozen tab passes there for the wrong reason: use the

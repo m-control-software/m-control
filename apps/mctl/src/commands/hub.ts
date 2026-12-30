@@ -316,22 +316,17 @@ const isOfOtherKind = (stateDir: string, answer?: HubAnswer): boolean =>
     ? Boolean(answer.status.demo) !== isDemo
     : whyNotThisFolder(stateDir, isDemo) !== undefined;
 
-/** What to say then. */
-const otherKind = (stateDir: string) =>
-  isDemo
-    ? `The hub that runs in ${stateDir} is no demo. It was left alone.\n` +
-      'Correct M_CONTROL_STATE_DIR if you have set it.'
-    : `${stateDir} belongs to a demo hub, whose sessions are made up. It was left alone.\n` +
-      'Correct M_CONTROL_STATE_DIR if you have set it. For the demo, unset it or let it name the folder above, and use --demo.';
-
-/**
- * With `--demo`: a hub that is no demo has the folder, and does not say anything itself. No command is
- * named: each of them would have `--demo`, and leave that hub alone.
- */
-function noDemoThere(
-  stateDir: string,
-  answer: Exclude<HubAnswer, { outcome: 'answered' }>
-): string {
+/** What to say then. `answer`: what it said, if it was asked. */
+function otherKind(stateDir: string, answer?: HubAnswer): string {
+  const correct = 'Correct M_CONTROL_STATE_DIR if you have set it.';
+  if (!isDemo)
+    return (
+      `${stateDir} belongs to a demo hub, whose sessions are made up. It was left alone.\n` +
+      `${correct} For the demo, unset it or let it name the folder above, and use --demo.`
+    );
+  if (answer === undefined || answer.outcome === 'answered')
+    return `The hub that runs in ${stateDir} is no demo. It was left alone.\n${correct}`;
+  // It says nothing itself. No command is named: each would get `--demo`, and leave that hub alone.
   const is = {
     nobody: 'No hub runs there',
     silent: `A hub runs there, and it does not answer${'reason' in answer ? ` (${answer.reason})` : ''}`,
@@ -339,11 +334,7 @@ function noDemoThere(
     foreign:
       'A program has the place of that hub, and it could not prove that it is that hub',
   }[answer.outcome];
-  return (
-    `${stateDir} has the state of a hub that is no demo.\n` +
-    `${is}. Nothing with --demo changes that.\n` +
-    'Correct M_CONTROL_STATE_DIR if you have set it.'
-  );
+  return `${stateDir} has the state of a hub that is no demo.\n${is}. It was left alone.\n${correct}`;
 }
 
 const silentHub = (reason: string) =>
@@ -624,11 +615,11 @@ async function endHub(
   // Only a hub that has proven itself is told to stop, or one that hangs.
   const first = await askHub(stateDir, 'status');
   if (first.outcome === 'nobody') return 'nobody';
-  if (first.outcome === 'foreign') return first;
   if (isOfOtherKind(stateDir, first)) {
-    fail(otherKind(stateDir));
+    fail(otherKind(stateDir, first));
     return 'failed';
   }
+  if (first.outcome === 'foreign') return first;
   const answer = await askHub(stateDir, 'stop', {
     limitMs: end - Date.now(),
     untilClosed: true,
@@ -810,8 +801,10 @@ async function describe(copy: Copy): Promise<number> {
   const { stateDir } = copy;
   const before = readHubRecord(stateDir);
   const answer = await askHub(stateDir, 'status');
-  if (isDemo && answer.outcome !== 'answered' && isOfOtherKind(stateDir))
-    return fail(noDemoThere(stateDir, answer));
+  // `--demo` describes also a hub that is no demo, when that one answers.
+  const isDescribed = isDemo && answer.outcome === 'answered';
+  if (isOfOtherKind(stateDir, answer) && !isDescribed)
+    return fail(otherKind(stateDir, answer));
   if (answer.outcome === 'nobody') {
     // Only a record that was there all the time: a hub that starts right now writes a new one,
     // and one that stops cleanly takes its own away.
@@ -826,8 +819,6 @@ async function describe(copy: Copy): Promise<number> {
   if (answer.outcome === 'unreachable') return fail(unreachableHub(stateDir));
 
   const hub = answer.status;
-  // One whose mark is gone: it was not told by its folder.
-  if (hub.demo && !isDemo) return fail(otherKind(stateDir));
   const name = hub.demo ? 'The demo hub' : 'The hub';
   const phases = {
     running: `${name} runs.`,
@@ -902,7 +893,7 @@ async function open(
   }
   const first = await askHub(stateDir, 'status');
   if (isOfOtherKind(stateDir, first))
-    return fail(`${otherKind(stateDir)} Nothing was opened.`);
+    return fail(`${otherKind(stateDir, first)} Nothing was opened.`);
   const answer =
     first.outcome === 'answered'
       ? await whenRunning(() => askHubForSecret(stateDir, 'code'))
@@ -1011,7 +1002,7 @@ function devicesWith([command, action, ...ids]: string[]):
 async function askForDevices({ stateDir }: Copy, nothing: string) {
   const first = await askHub(stateDir, 'status');
   if (isOfOtherKind(stateDir, first)) {
-    fail(`${otherKind(stateDir)} ${nothing}`.trimEnd());
+    fail(`${otherKind(stateDir, first)} ${nothing}`.trimEnd());
     return undefined;
   }
   const answer =

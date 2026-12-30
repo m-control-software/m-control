@@ -140,8 +140,9 @@ export function goneWords(heard: number | null, now: number): Words {
   };
 }
 
-/** What stands where the board will be, until there are tiles (B-125). */
-export function boardWords(sessions: number, devices: number) {
+/** What stands where the board will be, until there are tiles (B-125). In a demo, no session is real. */
+export function boardWords(sessions: number, devices: number, isDemo: boolean) {
+  const known = count(sessions, isDemo ? 'made-up session' : 'session');
   return sessions === 0
     ? {
         is: 'No agents yet',
@@ -149,9 +150,9 @@ export function boardWords(sessions: number, devices: number) {
         count: `The hub knows no session, and ${count(devices, 'device')}.`,
       }
     : {
-        is: `${count(sessions, 'session')}, not shown yet`,
+        is: `${known}, not shown yet`,
         more: 'This version of m-control cannot draw a session.',
-        count: `The hub knows ${count(sessions, 'session')}, and ${count(devices, 'device')}.`,
+        count: `The hub knows ${known}, and ${count(devices, 'device')}.`,
       };
 }
 

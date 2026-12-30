@@ -99,8 +99,33 @@ describe('with --demo, a hub that is no demo', () => {
       expect(errors).toContain(is);
       expect(errors).toContain('Correct M_CONTROL_STATE_DIR');
       expect(errors).not.toContain('mctl hub');
+      if (answer.outcome === 'nobody') return;
+      // The other commands say the same, and do nothing.
+      vi.mocked(askHub).mockClear();
+      for (const command of ['stop', 'open', 'devices']) {
+        errors = '';
+        expect(await runHub([command, '--demo'])).toBe(1);
+        expect(errors, command).toContain(is);
+        expect(errors, command).not.toContain('mctl hub');
+      }
+      expect(vi.mocked(askHub).mock.calls.map(([, what]) => what)).toEqual(
+        Array(3).fill('status')
+      );
     }
   );
+
+  it('has a counterpart: a demo that has lost its mark is left alone without --demo', async () => {
+    const status = { port: 5, phase: 'running', pid: 1, demo: true };
+    const answer = { outcome: 'answered', status } as never;
+    vi.mocked(askHub).mockReset().mockResolvedValue(answer);
+    for (const command of ['stop', 'status', 'devices', 'open']) {
+      errors = '';
+      expect(await runHub([command])).toBe(1);
+      expect(errors, command).toContain('belongs to a demo hub');
+    }
+    const asked = vi.mocked(askHub).mock.calls.map(([, what]) => what);
+    expect(new Set(asked)).toEqual(new Set(['status']));
+  });
 
   it('is described when it answers, and also without such a command', async () => {
     const status = {
