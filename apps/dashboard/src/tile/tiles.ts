@@ -1,4 +1,5 @@
 import {
+  ApplicationRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -93,6 +94,7 @@ export class Tiles {
 
   private readonly here =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly app = inject(ApplicationRef);
   private readonly fitter = inject(Fitter);
   private readonly destroyed = inject(DestroyRef);
   protected readonly rulerUnits = RULER;
@@ -212,6 +214,8 @@ export class Tiles {
     let font = widthOf(letters);
     const watch = new ResizeObserver(() => {
       measure();
+      // Now, and not in the next frame: this one would show the board of the window before.
+      this.app.tick();
       if (font !== widthOf(letters)) this.fitter.fitAll();
       font = widthOf(letters);
     });

@@ -122,9 +122,16 @@ export async function checkWindow(
   // The layout of a new page: none of these windows is close enough to a border for the layout
   // before it to hold.
   await tab.locator(`html[data-layout=${layout}]`).waitFor();
+  await tab.waitForFunction(
+    (size) => `${innerWidth}×${innerHeight}` === size,
+    `${width}×${height}`
+  );
   await tab.evaluate(() => {
     document.querySelector('.under').style.display = '';
-    return new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    // The board measures itself in the frame that has the new size, before that one is painted.
+    return new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done)))
+    );
   });
   if (shots)
     await tab.screenshot({
