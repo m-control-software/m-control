@@ -489,6 +489,7 @@ does, with these differences that were read and not tried:
 | Storage | A host program gives WebView2 a folder for its data. It shares nothing with Edge or Chrome ([Microsoft](https://learn.microsoft.com/microsoft-edge/webview2/concepts/user-data-folder)). The default place is next to the program, and often not writable | B-108: the kiosk is a browser of its own, so it signs in once, with `mctl hub open --no-browser` and its own window. Its data folder has to be in the state folder or the profile of the user |
 | The default browser | `mctl hub open` never reaches a WebView2 window | B-108 uses `--no-browser` |
 | CSS of `packages/tokens` | `light-dark()`, `@property`, `cqh`, `size-adjust`, `text-box: trim-both`: all in Chrome 159 (tried on the runners) | — |
+| An install as an app (the manifest of B-124) | A matter of a browser. A window of WebView2 is made by its host program and reads no manifest | — |
 | A WebSocket to `127.0.0.1` from a page of `127.0.0.1` | Allowed: the newer check of Chromium is about a page that is *less* local than what it asks ([Chrome](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)). Tried in Chrome, not in WebView2 | B-108 has to load the page from the hub, never from a file or a string |
 
 **Safari** matters from Phase 7 on, for a device elsewhere. What was done now: the whole flow of this part ran in the
@@ -516,6 +517,9 @@ health every five seconds, limited to two seconds.
 | **`mctl hub stop`** | Closed with 1001, clean | Closed | | | |
 | **Both frozen for 20 s,** as a machine that sleeps | Open | | | | Open. A timer of one second saw one jump of 20 s; the first question was answered at once |
 
+- **What the hub does** (`apps/hub/src/adapters/stream-ws.ts`): it sends no ping. It closes a stream when the first
+  message is missing after 2 s, when more than 1 MB waits for a reader, and when it stops; it allows 64 streams. None of
+  this notices a page that is gone without a word, until the hub next writes to it.
 - **The hub sends nothing by itself** on a quiet stream, and a page cannot send after `hello` (the hub closes it for
   that). So a stream that hangs looks exactly like a quiet one, for as long as it hangs. **Only the page can find
   out,** by asking over a second connection.
@@ -524,6 +528,9 @@ health every five seconds, limited to two seconds.
   shown again (`visibilitychange`), when the browser says `online`, and when a timer comes much later than it should;
   after two seconds without an answer, the page says that the hub does not answer, and since when. That is "never lie by
   looking calm" within seven seconds, without a change of the hub.
+- **What the page of B-123 then shows,** for the first two rows of the table: after 1 s what it showed before, because
+  nothing can be known yet; after 10 s and after 60 s that the hub does not answer, and since when, with everything
+  that it still shows marked as old. How that looks is a question for the owner in B-123.
 - **Sleep itself is harmless here,** because the hub sleeps with the browser. What matters after it: every age on the
   page is counted from the clock (`Date.now()` against the time in the message), never by adding up ticks.
 - **Reasoning, not tried:** `visibilitychange` and `online` on a real machine that wakes up; a tab that Chrome has put

@@ -25,3 +25,18 @@ version, and SHALL open no port.
 #### Scenario: A version with half a page
 - **WHEN** a version lacks a file that its page names, and the installer tries it
 - **THEN** the trial fails, and the version in use and its hub stay as they are
+
+## MODIFIED Requirements
+
+### Requirement: The trial of a version tries the store without a file
+The trial of a hub before a switch (`--check`) SHALL make a store in memory with every change of the layout from the
+first one, and SHALL write and read through every part of the hub that uses the store. It SHALL fail when that fails.
+It SHALL NOT open, read or change the store of the state folder or any other file outside of its own version.
+
+#### Scenario: A version whose layout cannot be built
+- **WHEN** a version has a change of the layout that fails on an empty store, and the installer tries it
+- **THEN** the trial fails, and the version in use and its hub stay as they are
+
+#### Scenario: Next to a hub that runs
+- **WHEN** the trial runs while a hub of another version uses the store
+- **THEN** no file in the state folder was opened or changed by the trial
