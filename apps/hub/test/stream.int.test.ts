@@ -76,6 +76,7 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
   });
   find = (credential) => devices.find(credential);
   const made = compose({
+    page: undefined,
     board,
     devices: {
       hubId: devices.hubId,

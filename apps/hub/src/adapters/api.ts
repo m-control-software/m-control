@@ -14,12 +14,13 @@ import { matchedRoutes } from 'hono/route';
 import { z } from 'zod';
 import { type Actions, type Answer, refusal } from '../app/actions';
 import { Refused } from '../app/refused';
-import { type Address, decide, factsOf } from '../domain/gate';
+import { type Address, type RouteScope, decide, factsOf } from '../domain/gate';
+import { NO_PAGE, type PageFile, isKept } from './page';
 import type { StreamSockets } from './stream-ws';
 
 export interface Env {
   Bindings: Address;
-  /** Set by the gate. null for a public route. */
+  /** Set by the gate. null for a route without a scope. */
   Variables: { device: Device | null };
 }
 
@@ -41,6 +42,8 @@ export interface ApiOptions {
   actions: Pick<Actions, 'run'>;
   /** Without it, the event stream is a path that nobody has. */
   streams?: StreamSockets;
+  /** The page of the dashboard. Without it, `/` says that there is none. */
+  page?: readonly PageFile[];
 }
 
 const MAX_BODY_KB = 64;
@@ -233,13 +236,16 @@ function checkRoutes(routes: Record<string, Route>): void {
  * - an action runs once for each key, see Actions. That comes last, so a request that was refused
  *   before does not use its key up.
  *
+ * The files of the page are no routes of the contract. They are registered as routes are, one
+ * function each, and so the gate stands before them too.
+ *
  * Every request comes with the address of the hub: `api.fetch(request, address)`. Without one,
  * nothing passes. Tests give it routes of their own, for what the routes of today do not use.
  */
 export function createApi<Routes extends Record<string, Route>>(
   routes: Routes,
   handlers: Handlers<Routes>,
-  { find, onFault, actions, streams }: ApiOptions
+  { find, onFault, actions, streams, page }: ApiOptions
 ): Hono<Env> {
   checkRoutes(routes);
   const api = new Hono<Env>();
@@ -260,7 +266,7 @@ export function createApi<Routes extends Record<string, Route>>(
    * and two routes can fit the same request. Another answer to "which route" than the one of
    * Hono would be a way around the gate.
    */
-  const routeOf = new Map<unknown, Pick<Route, 'scope'>>();
+  const routeOf = new Map<unknown, { scope: RouteScope }>();
   api.use(async (context, next) => {
     // Hono runs what fits in this order, and none of ours passes on to the next.
     const route = matchedRoutes(context)
@@ -334,6 +340,22 @@ export function createApi<Routes extends Record<string, Route>>(
     };
     routeOf.set(run, route);
     api.on(route.method, route.path, run);
+  }
+
+  for (const file of page ?? []) {
+    const { headers, body } = file;
+    const sendFile = ({ req }: Context<Env>) =>
+      isKept(req.raw.headers.get('if-none-match'), file)
+        ? new Response(null, { status: 304, headers })
+        : new Response(body, { headers });
+    routeOf.set(sendFile, file);
+    api.get(file.path, sendFile);
+  }
+  if (!page) {
+    const { status, headers, text } = NO_PAGE;
+    const sayThereIsNone = () => new Response(text, { status, headers });
+    routeOf.set(sayThereIsNone, { scope: 'page' });
+    api.get('/', sayThereIsNone);
   }
   return api;
 }

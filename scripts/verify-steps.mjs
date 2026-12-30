@@ -1,6 +1,13 @@
 // The steps of `pnpm verify`, and which of them a run does. Without side effects, so
 // that a unit test can ask what the parts of a CI job do (test/agent-config.test.ts).
 
+/** Its probe answers before anything is built. */
+const CHROME = {
+  what: 'Google Chrome',
+  probe: ['node', 'scripts/look.mjs', '--probe'],
+  hint: 'Install it from https://www.google.com/chrome/',
+};
+
 const python = process.platform === 'win32' ? 'python' : 'python3';
 
 /**
@@ -56,14 +63,15 @@ export const steps = [
   {
     name: 'look',
     run: ['pnpm', 'look'],
-    needs: {
-      what: 'Google Chrome',
-      probe: ['node', 'scripts/look.mjs', '--probe'],
-      hint: 'Install it from https://www.google.com/chrome/',
-    },
+    needs: CHROME,
   },
   { name: 'build', run: ['pnpm', 'build'] },
   { name: 'smoke', run: ['node', 'scripts/smoke.mjs'] },
+  {
+    name: 'smoke-page',
+    run: ['node', 'scripts/smoke-page.mjs'],
+    needs: CHROME,
+  },
   { name: 'smoke-install', run: ['node', 'scripts/smoke-install.mjs'] },
 ];
 

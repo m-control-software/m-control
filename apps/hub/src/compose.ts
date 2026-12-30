@@ -1,6 +1,7 @@
 import type { Device, KnownDevice, Notice, Route } from '@m-control/contracts';
 import { type Handlers, createApi } from './adapters/api';
 import { newCursors } from './adapters/cursor';
+import type { PageFile } from './adapters/page';
 import { secrets } from './adapters/secrets';
 import { type StreamLimits, StreamSockets } from './adapters/stream-ws';
 import { type ActionLog, Actions } from './app/actions';
@@ -19,6 +20,8 @@ export interface Composition<Routes extends Record<string, Route>> {
   actionLog: ActionLog;
   routes: Routes;
   handlers: Handlers<Routes>;
+  /** undefined: this hub has no page. */
+  page: readonly PageFile[] | undefined;
   /** With the name of the route, or `stream`. */
   onFault(route: string, fault: unknown): void;
   onNotResumed: StreamOptions['onNotResumed'];
@@ -37,6 +40,7 @@ export function compose<Routes extends Record<string, Route>>({
   actionLog,
   routes,
   handlers,
+  page,
   onFault,
   onNotResumed,
   onActionNotSaved,
@@ -64,6 +68,12 @@ export function compose<Routes extends Record<string, Route>>({
       devices.known().find((device) => device.id === id)?.client ?? 'other',
     onNotSaved: onActionNotSaved,
   });
-  const api = createApi(routes, handlers, { find, onFault, actions, streams });
+  const api = createApi(routes, handlers, {
+    find,
+    onFault,
+    actions,
+    streams,
+    page,
+  });
   return { api, streams };
 }

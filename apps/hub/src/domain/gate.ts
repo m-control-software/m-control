@@ -47,8 +47,15 @@ export function factsOf(
   };
 }
 
+/**
+ * What a request needs. `public`: no credential, but no page of another origin either. `page`: only
+ * the address. That is the page of the dashboard itself, which a browser reaches by a link or
+ * from a file, and nothing else: whatever is `page` can be opened by every website.
+ */
+export type RouteScope = Scope | 'public' | 'page';
+
 export type Verdict =
-  /** `device` is null for a public route, also when there is a credential. */
+  /** `device` is null for a route without a scope, also when there is a credential. */
   | { passed: true; device: Device | null }
   | { passed: false; code: ErrorCode; message: string };
 
@@ -71,7 +78,7 @@ const BEARER = /^Bearer +([\w.~+/-]+=*)$/i;
 export function decide(
   address: Address,
   facts: Facts,
-  route: { scope: Scope | 'public' } | undefined,
+  route: { scope: RouteScope } | undefined,
   deviceOf: (credential: string) => Device | undefined
 ): Verdict {
   if (facts.host !== address.host || facts.target !== address.origin)
@@ -79,6 +86,7 @@ export function decide(
       'NOT_ALLOWED',
       `The hub answers only under its own address. Use ${address.origin}.`
     );
+  if (route?.scope === 'page') return { passed: true, device: null };
   const isForeign =
     (facts.origin !== null && facts.origin !== address.origin) ||
     (facts.fetchSite !== null &&

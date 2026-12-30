@@ -95,6 +95,13 @@ export function useHubBuild(): void {
         path.join(bundle, 'index.js'),
         `require('../../test/trial-hub.js');`
       );
+      const page = path.join(bundle, 'page');
+      fs.mkdirSync(page);
+      fs.writeFileSync(
+        path.join(page, 'index.html'),
+        '<meta content="%M_CONTROL_VERSION%"><script src="main.js"></script>'
+      );
+      fs.writeFileSync(path.join(page, 'main.js'), 'the script');
       const mctl = path.join(root, 'apps/mctl/dist/bundle');
       fs.mkdirSync(mctl);
       fs.writeFileSync(path.join(mctl, 'index.js'), `require('../index.js');`);

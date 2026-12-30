@@ -1,0 +1,29 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
+/** What the build of the dashboard leaves, in small. The page names all but the font. */
+export const PAGE_FILES: Record<string, string> = {
+  'index.html':
+    '<!doctype html><html><head>' +
+    '<meta name="m-control-version" content="%M_CONTROL_VERSION%">' +
+    '<link rel="icon" href="favicon.ico"><link rel="stylesheet" href="styles-1.css">' +
+    '</head><body><img src="brand/logo.svg"><a href="https://example.org/">x</a>' +
+    '<script src="main-1.js" type="module"></script></body></html>',
+  'main-1.js': 'console.log(1);',
+  'styles-1.css': 'a{}',
+  'favicon.ico': 'icon',
+  'brand/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  'media/font-1.woff2': 'font',
+  '3rdpartylicenses.txt': 'MIT',
+};
+
+/** Writes a page into the place where the hub of the copy in `root` looks for it. */
+export function writePage(root: string, files = PAGE_FILES): string {
+  const folder = path.join(root, 'apps/hub/dist/bundle/page');
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(folder, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  }
+  return folder;
+}

@@ -169,4 +169,7 @@ See `openspec/specs/tool-protocol/spec.md` for the protocol, and
 
 ## License
 
-MIT
+The code is under the MIT licence (`LICENSE`). The name m-control and the logo, also where
+`docs/design/mockup.html` shows it, belong to Michał Migdałek and are not part of that licence: a
+fork uses its own. The same is written next to the images, in
+`apps/dashboard/public/brand/NOTICE.txt`.

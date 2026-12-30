@@ -1,11 +1,16 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ROUTES } from '@m-control/contracts';
+import { readPage } from '../src/adapters/page';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { EventStream } from '../src/app/stream';
 import { checkHub } from '../src/check';
 import { layoutsWith } from './layouts';
+import { PAGE_FILES, writePage } from './page-folder';
 
 /** What the installer tries before it switches to a version (`--check`). */
 
@@ -14,21 +19,29 @@ const handlers = (devices: Devices) => ({
   signIn: ({ code }: { code: string }) => devices.signIn(code),
 });
 
+let root: string;
+const page = () => readPage({ root, version: '1.2.3' });
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'hub check-'));
+  writePage(root);
+});
 afterEach(() => {
   vi.restoreAllMocks();
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe('checkHub', () => {
   it('is content with a hub whose health answers', async () => {
-    await expect(checkHub(ROUTES, handlers)).resolves.toBeUndefined();
+    await expect(checkHub(ROUTES, handlers, page())).resolves.toBeUndefined();
   });
 
   it('is not content with a layout of the store that cannot be made', async () => {
     await expect(
-      checkHub(ROUTES, handlers, layoutsWith('fails'))
+      checkHub(ROUTES, handlers, page(), layoutsWith('fails'))
     ).rejects.toThrow('nowhere');
     await expect(
-      checkHub(ROUTES, handlers, layoutsWith('breaks'))
+      checkHub(ROUTES, handlers, page(), layoutsWith('breaks'))
     ).rejects.toThrow('place');
   });
 
@@ -37,14 +50,22 @@ describe('checkHub', () => {
       throw new Error('it has no legs');
     };
     await expect(
-      checkHub(ROUTES, (devices) => ({ ...handlers(devices), health: broken }))
+      checkHub(
+        ROUTES,
+        (devices) => ({ ...handlers(devices), health: broken }),
+        page()
+      )
     ).rejects.toThrow('it has no legs');
   });
 
   it('is not content with an answer that the contract does not have', async () => {
     const odd = () => ({ status: 'fine' }) as never;
     await expect(
-      checkHub(ROUTES, (devices) => ({ ...handlers(devices), health: odd }))
+      checkHub(
+        ROUTES,
+        (devices) => ({ ...handlers(devices), health: odd }),
+        page()
+      )
     ).rejects.toThrow();
   });
 
@@ -53,7 +74,9 @@ describe('checkHub', () => {
     const routes = {
       health: { ...ROUTES.health, method: 'POST', body: z.object({}) },
     } as const;
-    await expect(checkHub(routes, () => ({ health }))).rejects.toThrow('401');
+    await expect(checkHub(routes, () => ({ health }), page())).rejects.toThrow(
+      '401'
+    );
   });
 
   it('is not content with a health that needs a credential', async () => {
@@ -61,7 +84,7 @@ describe('checkHub', () => {
       ...ROUTES,
       health: { ...ROUTES.health, scope: 'admin' as const },
     };
-    await expect(checkHub(routes, handlers)).rejects.toThrow('401');
+    await expect(checkHub(routes, handlers, page())).rejects.toThrow('401');
   });
 
   it('is not content with a route that does not say what it needs', async () => {
@@ -69,16 +92,61 @@ describe('checkHub', () => {
       ...ROUTES,
       signIn: { ...ROUTES.signIn, scope: undefined as never },
     };
-    await expect(checkHub(routes, handlers)).rejects.toThrow('signIn');
+    await expect(checkHub(routes, handlers, page())).rejects.toThrow('signIn');
   });
 
   it('is not content with a stream that says nothing, or that fails', async () => {
     const open = vi.spyOn(EventStream.prototype, 'open');
     open.mockReturnValue(() => undefined);
-    await expect(checkHub(ROUTES, handlers)).rejects.toThrow('The stream');
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'The stream'
+    );
     open.mockImplementation(() => {
       throw new Error('it has no water');
     });
-    await expect(checkHub(ROUTES, handlers)).rejects.toThrow('no water');
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'no water'
+    );
+  });
+
+  describe('and the page', () => {
+    it.each(['main-1.js', 'styles-1.css', 'favicon.ico', 'brand/logo.svg'])(
+      'is not content when the page names %s and it is not there',
+      async (name) => {
+        fs.rmSync(path.join(writePage(root), name));
+        await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+          `names /${name}`
+        );
+      }
+    );
+
+    it('is not content with a page that has no script', async () => {
+      const html = PAGE_FILES['index.html'].replace(/<script.*<.script>/, '');
+      writePage(root, { 'index.html': html });
+      await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+        'no script'
+      );
+    });
+
+    it('is not content without one', async () => {
+      await expect(checkHub(ROUTES, handlers, [])).rejects.toThrow('The page');
+    });
+
+    it('is not content when nothing protects it', async () => {
+      const open = page().map((file) => ({
+        ...file,
+        headers: { etag: file.headers.etag },
+      }));
+      await expect(checkHub(ROUTES, handlers, open)).rejects.toThrow(
+        'what a browser may do'
+      );
+    });
+
+    it('is not content when another site gets a file of it', async () => {
+      const open = page().map((file) => ({ ...file, scope: 'page' as const }));
+      await expect(checkHub(ROUTES, handlers, open)).rejects.toThrow(
+        'for another site'
+      );
+    });
   });
 });
