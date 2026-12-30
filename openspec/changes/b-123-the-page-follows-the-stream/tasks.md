@@ -5,7 +5,7 @@ answers 1 B, 2 C and 3 B; "If the owner answers otherwise" there says what chang
 
 ## 1. The contract (answer 3 B)
 
-- [ ] 1.1 `StreamStart.startedAt`, `CONTRACT_VERSION` 5, `pnpm contracts`, a sample; the hub hands its start time to
+- [x] 1.1 `StreamStart.startedAt`, `CONTRACT_VERSION` 5, `pnpm contracts`, a sample; the hub hands its start time to
   `EventStream`. Tests: the same in two connections, later after a new start
 
 ## 2. The stream and the board

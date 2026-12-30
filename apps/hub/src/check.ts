@@ -42,6 +42,7 @@ export async function checkHub<
   const { api, streams } = compose({
     board,
     devices,
+    startedAt: new Date().toISOString(),
     notices: [],
     actionLog: store.actions,
     routes,
