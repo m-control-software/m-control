@@ -245,7 +245,7 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       const { status, stderr } = await box.mctl(['hub', 'stop']);
       expect(stderr).toContain(`process ${pid} was ended by force`);
       expect(status).toBe(0);
-      expect(isAlive(pid)).toBe(false);
+      expect(await isHubAlive(box.state, pid)).toBe(false);
     });
 
     it('is never what a healthy one looks like that starts or ends', async ({

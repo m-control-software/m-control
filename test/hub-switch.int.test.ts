@@ -17,7 +17,6 @@ import {
   bystander,
   crash,
   hang,
-  isAlive,
   isHubAlive,
   newInstalledBox,
   secretOf,
@@ -291,7 +290,7 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
     const pid = await faulty(box, A, 'frozen', onTestFinished);
     await until('it is known', () => fs.existsSync(hubRecordFile(box.state)));
     await rollback(box);
-    expect(isAlive(pid)).toBe(false);
+    expect(await isHubAlive(box.state, pid)).toBe(false);
     await expectHubOf(box, B);
   });
 
