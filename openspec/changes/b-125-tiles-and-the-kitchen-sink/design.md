@@ -135,7 +135,7 @@ Decided before, and no choice here: `apps/dashboard/AGENTS.md` (styles are files
 is the clock minus a time), `packages/tokens/AGENTS.md`, `STATUSES`, `DENSITY`, the README of the design.
 
 **"Measured" means: run in the spike,** on Linux, Chrome 159, Angular 22.3.4 zoneless, the built page. The spike is in
-`/tmp/night/b125/spike` with a README: what to take over and what not.
+a folder outside of the repository, with a README: what to take over and what not. The orchestrator has its path.
 
 ### 1. The plan of the board, in the tokens
 
