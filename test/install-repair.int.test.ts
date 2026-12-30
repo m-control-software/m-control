@@ -85,6 +85,25 @@ describe('an update', { timeout: 60_000 }, () => {
     expect(fs.statSync(late).mtimeMs).toBe(old.getTime());
   });
 
+  // The trial of the hub refuses both, so the version could not be installed again otherwise.
+  it.each(['file', 'link'])(
+    'installs a version again that has a %s too many in its page',
+    (what) => {
+      const one = commit('one');
+      installOk();
+      const page = inHome('app', one, 'apps', 'hub', 'dist', 'bundle', 'page');
+      if (what === 'file') {
+        fs.mkdirSync(page);
+        fs.writeFileSync(path.join(page, 'more.txt'), 'x');
+      } else fs.symlinkSync(inHome(), page, 'junction');
+
+      expect(installOk()).toMatch(/^WARN .*damaged/m);
+
+      expect(pointer()).toEqual({ formatVersion: 1, current: `${one}-2` });
+      expect(installOk()).toContain(`Version ${one}-2 is already installed`);
+    }
+  );
+
   it('has no previous version when the only other one is damaged', () => {
     const one = commit('one');
     installOk();

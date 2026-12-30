@@ -34,7 +34,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import launcher from './launcher/launch.js';
 import { runPnpm } from './run-pnpm.mjs';
@@ -54,6 +54,7 @@ const configPath = join(home, 'config.json');
 
 const MCTL = 'apps/mctl/dist/bundle';
 const HUB = 'apps/hub/dist/bundle';
+const BUNDLES = [MCTL, HUB];
 const LAUNCHER = 'scripts/launcher';
 
 /** What a version is made from. Changes here must be committed first. */
@@ -147,12 +148,21 @@ function build() {
   console.log('');
 }
 
+/** Everything below a folder that is no folder itself. It does not follow a link. */
+const entriesOf = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => ({
+      name: relative(dir, join(entry.parentPath, entry.name)),
+      isFile: entry.isFile(),
+    }));
+
 /** Every file of the new version: its path there -> where it comes from. */
 function versionFiles() {
   const files = new Map([
     ['after-switch.js', join(repoRoot, LAUNCHER, 'after-switch.js')],
   ]);
-  for (const folder of [MCTL, HUB]) {
+  for (const folder of BUNDLES) {
     const bundle = join(repoRoot, folder);
     if (!existsSync(join(bundle, 'index.js'))) {
       throw new InstallError(
@@ -160,14 +170,8 @@ function versionFiles() {
       );
     }
     // The whole folder: ncc can write more than index.js.
-    for (const entry of readdirSync(bundle, {
-      recursive: true,
-      withFileTypes: true,
-    })) {
-      if (!entry.isFile()) continue;
-      const from = join(entry.parentPath, entry.name);
-      files.set(join(folder, from.slice(bundle.length)), from);
-    }
+    for (const { name, isFile } of entriesOf(bundle))
+      if (isFile) files.set(join(folder, name), join(bundle, name));
   }
   for (const file of git('ls-files', '-z', '--', 'tools').split('\0')) {
     // tools/<category>/<id>/test/
@@ -181,8 +185,9 @@ const sha256 = (file) =>
   createHash('sha256').update(readFileSync(file)).digest('hex');
 
 /**
- * True when every file is as it was installed. install.json has their hashes, so
- * this also works for a version of another commit.
+ * True when every file is as it was installed, and the bundles have none too many: the trial of
+ * the hub refuses such a page. install.json has the hashes, so this also works for a version of
+ * another commit.
  */
 function isWhole(dir) {
   try {
@@ -193,6 +198,13 @@ function isWhole(dir) {
       version === basename(dir) &&
       Object.entries(files).every(
         ([file, hash]) => sha256(join(dir, file)) === hash
+      ) &&
+      // One from before the hub has no bundle of it.
+      BUNDLES.filter((folder) => existsSync(join(dir, folder))).every(
+        (folder) =>
+          entriesOf(join(dir, folder)).every(({ name }) =>
+            Object.hasOwn(files, `${folder}/${name.replaceAll('\\', '/')}`)
+          )
       )
     );
   } catch {

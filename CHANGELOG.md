@@ -119,7 +119,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the page itself names, so a version without its fonts, its notices or the icons of the app passed. Now the build writes
   down which files the page has, and one that is missing, changed or added ends the trial with a message that names it and
   says what to do. Before, a version without any page said only "ENOENT". A hub also no longer serves a page with a link in
-  it, or with a file below `api/`: it runs without a page then. The spec is `hub`.
+  it, or with a file below `api/`: it runs without a page then. The installer repairs a version with a file too many, too.
+  The specs are `hub` and `installation`.
 - **`mctl` no longer calls a hub silent when it was `mctl` that stood still.** On a very busy machine, "A hub runs, but it
   does not answer" could come although the answer was there, and "it cannot be reached" for a hub that had just started.
   `mctl` now listens for another quarter of a second, and looks once more, before it says either.
