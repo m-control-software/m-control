@@ -9,10 +9,14 @@ section 5. When a point is no longer true, delete it.
 - **A clone for each agent.** `isolation: worktree` was denied, and that is no reason to
   put two agents into one checkout. Clone next to the main checkout, set the remote to
   GitHub, and use a clone of your own for commits to `BACKLOG.md` while an agent works in
-  the main one.
+  the main one. A clone of your local one takes a second, and GitHub allows only two at once.
+- **A folder in `/tmp` for each agent, too.** Two agents had a script with the same name there:
+  one ran the other's, and changed files in the wrong clone for six minutes.
 - **They run in the background,** also when told not to. Look at their branch, their notes
   and CI with commands of at most 10 minutes each, and keep your turn open: after your
   reply, nobody hears of their result until the owner writes again.
+- **Look at the page yourself,** in pictures of the built one, next to what the owner said yes
+  to. A verifier finds what is wrong, and only the owner knows what looks different.
 - **Sessions get cut off,** by a usage limit or a restart. Tell every agent to push often.
   A verifier does not push, so it keeps notes in a file outside the repository, after each
   point. A new agent can go on from there.
