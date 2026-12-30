@@ -10,8 +10,11 @@ import { visit } from './hub/visit';
 import { whoAmI } from './hub/who-am-i';
 import { versionOf } from './version';
 
-/** After this, a hub that has said nothing does not answer. */
-const LIMIT_MS = 5000;
+/**
+ * After this, a hub that has said nothing does not answer. The page has to say so within five
+ * seconds after it was loaded, and Angular needs a part of them.
+ */
+const LIMIT_MS = 4500;
 
 // Before the application starts, so that nothing else sees it in the address.
 const code = takeCode(window);

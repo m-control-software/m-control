@@ -1,0 +1,73 @@
+# TEMPORARY, for B-105: `mctl hub open` with the real default browser of Windows. Removed again
+# on this branch.
+name: B-105 probe (temporary)
+
+on:
+  push:
+    branches: [b-105-dashboard-shell-with-layout-modes]
+    paths: ['.github/workflows/b105-probe.yml']
+
+jobs:
+  open:
+    name: mctl hub open, windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          node-version-file: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: write the probe
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/probe.mjs" <<'B105EOF'
+          import { spawnSync } from 'node:child_process';
+          import { existsSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const [script, state, ...rest] = process.argv.slice(2);
+          const env = { ...process.env, M_CONTROL_HUB_PORT: '0' };
+          if (rest[0] !== 'default') env.M_CONTROL_STATE_DIR = state;
+          const mctl = (...a) => {
+            const t = Date.now();
+            const r = spawnSync(process.execPath, [script, 'hub', ...a], { env, encoding: 'utf8', timeout: 60000 });
+            console.log(`$ mctl hub ${a.join(' ')} -> ${r.status} in ${Date.now() - t} ms\n${r.stdout}${r.stderr}`);
+            return r;
+          };
+          const browsers = () => JSON.parse(readFileSync(join(state, 'devices.json'), 'utf8')).devices.filter((d) => d.client === 'browser').length;
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          mctl('start');
+          let ok = true;
+          for (const round of ['first', 'second', 'third']) {
+            mctl('open');
+            const t = Date.now();
+            for (let i = 0; i < 90 && browsers() === 0; i++) await sleep(500);
+            console.log(`PROBE ${round}: ${browsers()} browser(s) signed in, ${Date.now() - t} ms after open`);
+            await sleep(6000);
+            if (browsers() !== 1) ok = false;
+          }
+          console.log('PROBE after all:', browsers(), 'browser(s)');
+          console.log(readFileSync(join(state, 'logs', 'hub.log'), 'utf8'));
+          mctl('stop');
+          console.log('PROBE file left:', existsSync(join(state, 'open.html')));
+          process.exit(ok ? 0 : 1);
+          B105EOF
+      - name: from the checkout, in a folder with a space
+        shell: bash
+        run: node "$RUNNER_TEMP/probe.mjs" apps/mctl/dist/bundle/index.js "$RUNNER_TEMP/state one"
+      - name: from the checkout, in a folder with a letter that the code page does not have
+        if: always()
+        shell: pwsh
+        run: node "$env:RUNNER_TEMP/probe.mjs" apps/mctl/dist/bundle/index.js "$env:RUNNER_TEMP\Micha$([char]0x142) two"
+      - name: from an installed version
+        if: always()
+        shell: pwsh
+        run: |
+          node scripts/install.mjs
+          node "$env:RUNNER_TEMP/probe.mjs" "$HOME\.m-control\mctl.js" "$HOME\.m-control\state" default
