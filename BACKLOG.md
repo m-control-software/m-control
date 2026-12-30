@@ -231,18 +231,20 @@ holds that item back.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
   **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Part 2 is left,** before B-108.
+  **Parts 2 and 5 are left,** before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
   2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
      end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
-     now that B-118 is merged. Do it before B-108. Advised on 2026-12-30: wait for the merge of B-105, then the same installs show
-     `mctl hub open` too.
+     now that B-118 is merged. Do it before B-108. B-105 is merged, so do part 5 with the same
+     installs.
   3. **B-114:** the steps under "Check by hand on Windows" in #49, from a checkout of `main`. The hub refuses a foreign
      address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. **Done.**
   4. **B-118:** the four commands under "Check by hand on Windows" in #55, from a checkout of `main`. A hub writes a
      deleted `hub.json` again, and `mctl` still knows and stops it. **Done.**
+  5. **B-105:** the seven steps under "Check by hand on Windows" in #59, the last ones with the installs of part 2. Your own browser shows
+     the dashboard, signed in, without a console window, and a second time adds no device.
 
 ---
 
@@ -1196,10 +1198,11 @@ Raise the lower limits under `overrides` in `pnpm-workspace.yaml` where they are
 Done when: `pnpm audit` finds nothing, and `pnpm verify` is green on Ubuntu and Windows.
 
 ### B-105 · The dashboard's page from the hub, and its sign-in
-`doing` · M · deps: B-102, B-103, B-115, B-118 · branch: b-105-dashboard-shell-with-layout-modes
+`done` · M · deps: B-102, B-103, B-115, B-118
 Was "Dashboard shell with layout modes" and had grown to 9 to 11 sessions. The owner agreed on 2026-12-30 to cut it into four:
 B-105, B-123, B-124, B-125. Where an ADR, the ROADMAP, the design or a done item says B-105, it can mean any of them; the
-`design.md` of the change `b-105-page-from-the-hub` says for every sentence of the old item where it lands ("The cut").
+`openspec/changes/archive/2026-12-30-b-105-page-from-the-hub/design.md`
+says for every sentence of the old item where it lands ("The cut").
 This part: the workspace `apps/dashboard` in Angular (ADR-0017) with every check of the repo, the hub serves the built page, also
 from an installed version, `mctl hub open`, and the sign-in, on one plain page with the logo and the version.
 The owner approved the proposal (#59, f8aa0d7) on 2026-12-30, with these answers:
@@ -1212,6 +1215,10 @@ The owner approved the proposal (#59, f8aa0d7) on 2026-12-30, with these answers
 Done when: `mctl hub open` leads the default browser to the page of a hub from a checkout and of an installed one, and it is
 signed in; a second time adds no device; the browser reports nothing that the content policy refused; a real browser loads
 `packages/contracts` in the built page.
+Merged on 2026-12-30 as 267a915 (#59), with the verdict there. The owner accepted what differs from the proposal ("Differs from the
+proposal" there). On Windows the file is opened with `shell32.dll,ShellExec_RunDLL`: the way of the proposal did nothing and said
+nothing when the folder of the user had a letter such as "ł". Vitest of the whole repo runs on Vite 8.3.8 now, because
+`@angular/build` pins it. What the verifier left is in B-123, B-124, B-126 and B-127. What only a real computer can show is O-15.
 
 ### B-123 · The page follows the stream
 `todo` · M · deps: B-105
@@ -1227,6 +1234,9 @@ ones" and "A laptop that sleeps").
 - **The page shows each kind in `start.notices`** (B-119): a new store, a new list of devices, a list that could not be opened. The
   owner asked for that: he wants to be told without asking.
 - How a lost connection and a notice look is in no design yet: ask the owner in the proposal.
+- Left by B-105, in the sign-in that this part changes: a hub that answers later than the page waits still trades the code, so it has a
+  device that no browser holds; and of two tabs that open at once in a new browser, one says that the code is used up although the
+  browser is signed in by then, or each makes a device.
 Done when: a page whose hub is frozen, killed, stopped and replaced says so in time and goes on by itself afterwards (with a real hub
 and a real browser); every notice is shown until it is closed. By hand, for O-15: close the lid for a minute.
 
@@ -1238,6 +1248,8 @@ and version") and a PWA manifest. Places inside of the page come after `#`, and 
 Approved by the owner for this part, from the kit: `brand/mark-on-dark.svg`, `brand/mark-on-light.svg`, the four images in `icons/`, and
 `site.webmanifest`. Ask him for `m-control-web.zip`. Its manifest has two fixed colours, the ground of the theme Signal and not of the
 default one: ask which it shall be. The kit has no one-colour logo. How the navigation looks is a question for him too.
+Left by B-105: the page takes a code out of its address only when it loads. One that comes after `#` into a tab that is open already stays
+there, and from here on that is also where the places are. The plain page has a colour and a smallest unit of its own; they go with it.
 Done when: the shell renders correctly at all three viewports, in a low window (844 × 300) and in both themes, and the page can be
 installed as an app.
 
@@ -1258,6 +1270,17 @@ local channel, and the stream of a removed device ends. **It changes the contrac
 could be told. So its proposal comes first.
 Done when: a removed browser is signed out at once and cannot come back with its old credential, every other screen shows that it is
 gone, and the command line itself cannot be removed.
+
+### B-127 · Leftovers of the page from the hub
+`todo` · S · deps: B-105
+Found by the verifier of B-105, none of it urgent; the details are in its verdict in #59.
+- `--check` of a version without a page, or without `index.html`, says only "ENOENT" and not what to do. It passes when fonts or the
+  folder `brand/` are missing, and it reads a link that leads out of the version. A file under `page/api/` would be served under `/api/`.
+- `test/hub-trust.int.test.ts`, "when it starts and stops while mctl asks again and again", failed once on Windows with the outcome
+  "silent" (run 52739310020). It was green in every run since, and 12 times on Linux. Find out whether `mctl` can really call a hub silent
+  that starts or stops, or whether the test is wrong.
+Done when: a version whose page is not complete never passes the trial, and its message says what to do; the cause of the second is known
+and repaired, or written down here.
 
 ### B-106 · Demo mode and golden fixtures
 `todo` · M · deps: B-115
@@ -1324,7 +1347,7 @@ Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-126
+`todo` · S · deps: B-101 to B-109, B-111 to B-127
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
