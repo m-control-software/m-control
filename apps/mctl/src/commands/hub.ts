@@ -29,11 +29,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { findRoot } from '../installation';
 import {
-  describeDevice,
   find,
   pagesWere,
+  removedWith,
+  sameIds,
   shortId,
   tableOf,
+  wasSignedOut,
 } from './hub-devices';
 import {
   isAddressHere,
@@ -166,6 +168,11 @@ export async function runHub(given: string[]): Promise<number> {
   const stateDir = hubStateDir(copy.kind, process.env, isDemo);
   const hubFile = path.join(root, 'apps/hub/dist/bundle/index.js');
   try {
+    // Before a demo there is asked, changed or shown. `start` and a switch of the version look by
+    // themselves: the one has more to say, and the other says nothing.
+    const looksItself = command === 'start' || args.includes('--after-switch');
+    if (!isDemo && !looksItself && isOfOtherKind(stateDir))
+      return fail(otherKind(stateDir));
     return await run({ ...copy, hubFile, stateDir, realStateDir, demo });
   } catch (err) {
     return fail(
@@ -271,7 +278,8 @@ function sayDevicesFault(hub: HubStatus, stateDir: string): void {
 /** The hub that is there already: whether that is what the user wants. */
 async function alreadyThere(copy: Copy, hub: HubStatus): Promise<number> {
   // One that has no state yet: with some, `start` has seen it before.
-  if (Boolean(hub.demo) !== isDemo) return fail(otherKind(copy.stateDir));
+  if (isOfOtherKind(copy.stateDir, { outcome: 'answered', status: hub }))
+    return fail(otherKind(copy.stateDir));
   if (isSameFolder(hub.root, copy.root)) {
     const [, scene] = /^--demo=(.*)$/s.exec(copy.demo ?? '') ?? [];
     if (scene !== undefined) {
@@ -298,13 +306,45 @@ async function alreadyThere(copy: Copy, hub: HubStatus): Promise<number> {
 
 const MADE_UP = 'Its sessions are made up.';
 
-/** A hub of the other kind runs in the place that this command is about. */
+/**
+ * True when the place that this command is about has a hub of the other kind, or the state of one, as
+ * with a wrong M_CONTROL_STATE_DIR. No command ends or opens that one. One that does not answer is told
+ * by its folder.
+ */
+const isOfOtherKind = (stateDir: string, answer?: HubAnswer): boolean =>
+  answer?.outcome === 'answered'
+    ? Boolean(answer.status.demo) !== isDemo
+    : whyNotThisFolder(stateDir, isDemo) !== undefined;
+
+/** What to say then. */
 const otherKind = (stateDir: string) =>
   isDemo
     ? `The hub that runs in ${stateDir} is no demo. It was left alone.\n` +
       'Correct M_CONTROL_STATE_DIR if you have set it.'
-    : `The hub that runs in ${stateDir} is a demo, whose sessions are made up. It was left alone.\n` +
-      'Correct M_CONTROL_STATE_DIR if you have set it.';
+    : `${stateDir} belongs to a demo hub, whose sessions are made up. It was left alone.\n` +
+      'Correct M_CONTROL_STATE_DIR if you have set it. For the demo, unset it or let it name the folder above, and use --demo.';
+
+/**
+ * With `--demo`: a hub that is no demo has the folder, and does not say anything itself. No command is
+ * named: each of them would have `--demo`, and leave that hub alone.
+ */
+function noDemoThere(
+  stateDir: string,
+  answer: Exclude<HubAnswer, { outcome: 'answered' }>
+): string {
+  const is = {
+    nobody: 'No hub runs there',
+    silent: `A hub runs there, and it does not answer${'reason' in answer ? ` (${answer.reason})` : ''}`,
+    unreachable: 'A hub runs there, and it cannot be reached',
+    foreign:
+      'A program has the place of that hub, and it could not prove that it is that hub',
+  }[answer.outcome];
+  return (
+    `${stateDir} has the state of a hub that is no demo.\n` +
+    `${is}. Nothing with --demo changes that.\n` +
+    'Correct M_CONTROL_STATE_DIR if you have set it.'
+  );
+}
 
 const silentHub = (reason: string) =>
   `A hub runs, but it does not answer (${reason}).\n` +
@@ -393,7 +433,7 @@ async function waitForHub(
     if (Date.now() > end) {
       await attempt?.end();
       return fail(
-        `The hub did not start within ${START_MS / 1000} seconds, and nothing of it was left running.\n` +
+        `The ${hubName()} did not start within ${START_MS / 1000} seconds, and nothing of it was left running.\n` +
           `Its log may say why: ${hubLogFile(copy.stateDir)}`
       );
     }
@@ -484,7 +524,7 @@ class Attempt {
     this.child.unref();
     this.child.once('error', (err) => {
       this.ended = true;
-      this.failure = `The hub cannot be started: ${err.message}. Is ${process.execPath} still there?`;
+      this.failure = `The ${hubName()} cannot be started: ${err.message}. Is ${process.execPath} still there?`;
     });
     this.child.once('exit', (code, signal) => {
       this.ended = true;
@@ -495,7 +535,7 @@ class Attempt {
         .toString('utf-8')
         .trim();
       this.failure =
-        `The hub did not start (${signal ?? `exit code ${code}`}).\n` +
+        `The ${hubName()} did not start (${signal ?? `exit code ${code}`}).\n` +
         (words || noWords(copy));
     });
   }
@@ -574,16 +614,6 @@ async function stop({ stateDir }: Copy): Promise<number> {
 }
 
 /**
- * True when `--demo` leads to a hub that is no demo, as with a wrong M_CONTROL_STATE_DIR. A command
- * with `--demo` never ends or opens that one. One that does not answer is told by its folder.
- */
-const isNoDemo = (stateDir: string, answer: HubAnswer): boolean =>
-  isDemo &&
-  (answer.outcome === 'answered'
-    ? !answer.status.demo
-    : whyNotThisFolder(stateDir, true) !== undefined);
-
-/**
  * Ends the hub of a state folder, and says how. "nobody": there was none. For a foreign one it
  * says nothing: the caller knows what else to say.
  */
@@ -595,7 +625,7 @@ async function endHub(
   const first = await askHub(stateDir, 'status');
   if (first.outcome === 'nobody') return 'nobody';
   if (first.outcome === 'foreign') return first;
-  if (isNoDemo(stateDir, first)) {
+  if (isOfOtherKind(stateDir, first)) {
     fail(otherKind(stateDir));
     return 'failed';
   }
@@ -630,6 +660,8 @@ async function endHub(
  * it. Then the hub only ends.
  */
 async function afterSwitch(copy: Copy, hasNext: boolean): Promise<number> {
+  // Also one that hangs, which could not say that it is a demo and would be ended by force.
+  if (isOfOtherKind(copy.stateDir)) return 0;
   const last = readHubRecord(copy.stateDir);
   const wasHeld = await isHubLockHeld(copy.stateDir, 250);
   const answer = await askHub(copy.stateDir, 'status');
@@ -778,6 +810,8 @@ async function describe(copy: Copy): Promise<number> {
   const { stateDir } = copy;
   const before = readHubRecord(stateDir);
   const answer = await askHub(stateDir, 'status');
+  if (isDemo && answer.outcome !== 'answered' && isOfOtherKind(stateDir))
+    return fail(noDemoThere(stateDir, answer));
   if (answer.outcome === 'nobody') {
     // Only a record that was there all the time: a hub that starts right now writes a new one,
     // and one that stops cleanly takes its own away.
@@ -792,7 +826,8 @@ async function describe(copy: Copy): Promise<number> {
   if (answer.outcome === 'unreachable') return fail(unreachableHub(stateDir));
 
   const hub = answer.status;
-  // Whichever way it was found.
+  // One whose mark is gone: it was not told by its folder.
+  if (hub.demo && !isDemo) return fail(otherKind(stateDir));
   const name = hub.demo ? 'The demo hub' : 'The hub';
   const phases = {
     running: `${name} runs.`,
@@ -811,6 +846,9 @@ async function describe(copy: Copy): Promise<number> {
     `  Log:      ${hubLogFile(stateDir)}` +
       (hub.logFault ? ` (cannot be written: ${hub.logFault})` : '')
   );
+  const code = hub.phase === 'running' ? 0 : 1;
+  // What follows names commands, and with --demo they would leave this hub alone.
+  if (isDemo && !hub.demo) return code;
   sayWhatWasWrong(hub, stateDir);
   if (hub.store?.newerBy) {
     say(
@@ -824,7 +862,7 @@ async function describe(copy: Copy): Promise<number> {
         `To change that: mctl hub stop, then mctl hub start`
     );
   }
-  return hub.phase === 'running' ? 0 : 1;
+  return code;
 }
 
 // ---------------------------------------------------------------------------
@@ -862,9 +900,13 @@ async function open(
         'Nothing was opened.'
     );
   }
-  if (isDemo && isNoDemo(stateDir, await askHub(stateDir, 'status')))
+  const first = await askHub(stateDir, 'status');
+  if (isOfOtherKind(stateDir, first))
     return fail(`${otherKind(stateDir)} Nothing was opened.`);
-  const answer = await whenRunning(() => askHubForSecret(stateDir, 'code'));
+  const answer =
+    first.outcome === 'answered'
+      ? await whenRunning(() => askHubForSecret(stateDir, 'code'))
+      : first;
   if (answer.outcome !== 'answered')
     return fail(
       whyNoAnswer(stateDir, answer, {
@@ -967,11 +1009,15 @@ function devicesWith([command, action, ...ids]: string[]):
 
 /** The devices of the hub that this command is about. undefined: it has said why there are none. */
 async function askForDevices({ stateDir }: Copy, nothing: string) {
-  if (isDemo && isNoDemo(stateDir, await askHub(stateDir, 'status'))) {
+  const first = await askHub(stateDir, 'status');
+  if (isOfOtherKind(stateDir, first)) {
     fail(`${otherKind(stateDir)} ${nothing}`.trimEnd());
     return undefined;
   }
-  const answer = await whenRunning(() => askHubForDevices(stateDir));
+  const answer =
+    first.outcome === 'answered'
+      ? await whenRunning(() => askHubForDevices(stateDir))
+      : first;
   if (answer.outcome === 'answered') return answer;
   fail(
     whyNoAnswer(stateDir, answer, {
@@ -989,6 +1035,8 @@ async function listDevices(copy: Copy): Promise<number> {
   const { status, devices, notWritten } = answer;
   say(`Signed in to the ${hubName()} at ${addressOf(status)}\n`);
   for (const line of tableOf(devices, new Date())) say(line);
+  const same = sameIds(devices);
+  if (same.length > 0) say(['', ...same].join('\n'));
   say(
     devices.some(({ removable }) => removable)
       ? '\nTo sign out one or more of them: mctl hub devices remove <id> [<id> ...]'
@@ -1015,7 +1063,8 @@ async function removeDevices(copy: Copy, names: string[]): Promise<number> {
   const left = [...result.found];
   let code = 0;
   for (let device = left.shift(); device; device = left.shift()) {
-    const outcome = await removeOne(copy, device);
+    const all = removedWith(answer.devices, device.id);
+    const outcome = await removeOne(copy, all);
     if (outcome !== 'removed') code = 1;
     if (outcome === 'no-answer' && left.length > 0)
       return fail(`Not tried: ${left.map(shortId).join(', ')}`);
@@ -1023,18 +1072,20 @@ async function removeDevices(copy: Copy, names: string[]): Promise<number> {
   return code;
 }
 
-/** `no-answer`: the hub is not there any more, so the next one needs no try. */
+/**
+ * Takes out one id, with the devices that have it. `no-answer`: the hub is not there any more, or
+ * cannot do this, so the next one needs no try.
+ */
 async function removeOne(
   { stateDir }: Copy,
-  device: HubDevice
+  devices: HubDevice[]
 ): Promise<'removed' | 'not-for-sure' | 'no-answer'> {
+  const [device] = devices;
   const id = shortId(device);
   const answer = await removeHubDevice(stateDir, device.id);
   if (answer.outcome === 'removed') {
     if (answer.fault === null) {
-      say(
-        `OK ${id} is signed out (${describeDevice(device)}).${pagesWere(answer.streams)}`
-      );
+      say(`OK ${id} ${wasSignedOut(devices)}${pagesWere(answer.streams)}`);
       return 'removed';
     }
     fail(
@@ -1050,10 +1101,24 @@ async function removeOne(
     return 'not-for-sure';
   }
   if (answer.outcome === 'refused') {
+    const { reason } = answer;
+    if (reason === 'NOT_RUNNING') {
+      fail(
+        `The hub is starting or stopping, so ${id} was not removed.\n${LOOK}`
+      );
+      return 'no-answer';
+    }
+    if (reason === 'UNKNOWN_COMMAND') {
+      fail(olderHub('cannot remove devices', `${id} was not removed.`));
+      return 'no-answer';
+    }
     fail(
-      `The hub stops, so ${id} was not removed (${answer.reason}).\n${LOOK}`
+      (reason === 'IS_THE_COMMAND_LINE'
+        ? `The hub says that ${id} is the command line itself, so it was not removed.`
+        : // A newer hub can have a reason that this version does not know.
+          `The hub refused to remove ${id} (${String(reason)}).`) + `\n${LOOK}`
     );
-    return 'no-answer';
+    return 'not-for-sure';
   }
   fail(
     `The hub did not answer, so it is not known whether ${id} was removed.\n${LOOK}`

@@ -74,6 +74,84 @@ describe('the hub before', () => {
   });
 });
 
+describe('with --demo, a hub that is no demo', () => {
+  let errors: string;
+  beforeEach(() => {
+    errors = '';
+    vi.spyOn(console, 'error').mockImplementation((t) => (errors += `${t}\n`));
+    fs.mkdirSync(path.join(state, 'demo'));
+    fs.writeFileSync(path.join(state, 'demo', 'devices.json'), '{}');
+  });
+
+  it.each([
+    [{ outcome: 'silent', reason: 'no answer' }, 'does not answer (no answer)'],
+    [{ outcome: 'unreachable' }, 'cannot be reached'],
+    [{ outcome: 'foreign', orHub: { is: 'hanging' } }, 'could not prove'],
+    [{ outcome: 'foreign', orHub: { is: 'older', pid: 5 } }, 'could not prove'],
+    [{ outcome: 'nobody' }, 'No hub runs there'],
+  ] as const)(
+    'gets no command that leaves it alone: %j',
+    async (answer, is) => {
+      vi.mocked(askHub).mockResolvedValue(answer);
+      expect(await runHub(['status', '--demo'])).toBe(1);
+      expect(output).toBe('');
+      expect(errors).toContain('has the state of a hub that is no demo.');
+      expect(errors).toContain(is);
+      expect(errors).toContain('Correct M_CONTROL_STATE_DIR');
+      expect(errors).not.toContain('mctl hub');
+    }
+  );
+
+  it('is described when it answers, and also without such a command', async () => {
+    const status = {
+      ...{ port: 5, phase: 'running', pid: 1, root: 'elsewhere' },
+      devicesFault: 'EACCES',
+    };
+    vi.mocked(askHub).mockResolvedValue({
+      outcome: 'answered',
+      status,
+    } as never);
+    expect(await runHub(['status', '--demo'])).toBe(0);
+    expect(output).toContain('The hub runs. It is no demo.');
+    expect(output).toContain('http://127.0.0.1:5');
+    expect(output + errors).not.toContain('mctl hub');
+  });
+});
+
+describe('without --demo, the folder of a demo', () => {
+  it.each([
+    [['status']],
+    [['stop']],
+    [['open', '--no-browser']],
+    [['devices']],
+    [['devices', 'remove', '3f9a']],
+  ])('is refused by %j, and nobody is asked', async (args) => {
+    let errors = '';
+    vi.spyOn(console, 'error').mockImplementation((t) => (errors += `${t}\n`));
+    vi.mocked(askHub).mockClear();
+    fs.writeFileSync(path.join(state, 'demo.txt'), '');
+    expect(await runHub(args)).toBe(1);
+    expect(errors).toContain(`${state} belongs to a demo hub`);
+    expect(errors).toContain('--demo');
+    expect(output).toBe('');
+    expect(askHub).not.toHaveBeenCalled();
+    expect(fs.readdirSync(state)).toEqual(['demo.txt']);
+  });
+
+  it('is left alone without a word when the version is switched', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(askHub)
+      .mockReset()
+      .mockResolvedValue({ outcome: 'silent', reason: 'no answer' });
+    fs.writeFileSync(path.join(state, 'demo.txt'), '');
+    for (const command of ['start', 'stop'])
+      expect(await runHub([command, '--after-switch'])).toBe(0);
+    expect(askHub).not.toHaveBeenCalled();
+    expect(output).toBe('');
+    expect(said).not.toHaveBeenCalled();
+  });
+});
+
 describe('a demo hub next to it', () => {
   const isDemo = (folder: string) => path.basename(folder) === 'demo';
 

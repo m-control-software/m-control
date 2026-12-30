@@ -43,6 +43,10 @@ const PAGE = 'index.html';
 const VERSION = '%M_CONTROL_VERSION%';
 /** And in the place of `yes` or `no`: whether the sessions of its hub are made up. */
 const DEMO = '%M_CONTROL_DEMO%';
+/** What a browser reads when it installs the page as an app. */
+const MANIFEST = 'site.webmanifest';
+/** The app of a demo and that of a real hub are next to each other in the taskbar, with one icon. */
+const DEMO_APP = 'm-control demo';
 
 /**
  * What a browser may do with the page: nothing that is not a file of this hub. No inline script and
@@ -212,16 +216,25 @@ function asServed(files: FoundFile[], copy: Copy, isDemo = false): PageFile[] {
   if (!files.some(({ name }) => name === PAGE))
     // As any other file that is not there.
     fs.accessSync(path.join(bundleOf(copy), 'page', PAGE));
-  return files.map(({ name, content }) => {
+  const bodyOf = ({ name, content }: FoundFile): Buffer => {
+    if (name === PAGE)
+      return Buffer.from(
+        content
+          .toString('utf-8')
+          .replaceAll(VERSION, () => copy.version)
+          .replaceAll(DEMO, isDemo ? 'yes' : 'no')
+      );
+    if (name === MANIFEST && isDemo) {
+      const manifest = JSON.parse(content.toString('utf-8')) as object;
+      const names = { name: DEMO_APP, short_name: DEMO_APP };
+      return Buffer.from(JSON.stringify({ ...manifest, ...names }));
+    }
+    return content;
+  };
+  return files.map((file) => {
+    const { name } = file;
     const isPage = name === PAGE;
-    const body = isPage
-      ? Buffer.from(
-          content
-            .toString('utf-8')
-            .replaceAll(VERSION, () => copy.version)
-            .replaceAll(DEMO, isDemo ? 'yes' : 'no')
-        )
-      : content;
+    const body = bodyOf(file);
     return {
       path: isPage ? '/' : `/${name}`,
       scope: isPage ? 'page' : 'public',
