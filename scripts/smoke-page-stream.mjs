@@ -6,10 +6,10 @@
 //   3. What was wrong at the start of the hub is told, by keyboard and by mouse, and stays closed.
 //   4. Two tabs that open at once are one device, and so is a sign-in at a hub that hangs meanwhile.
 //   5. A page that does not fit its hub loads itself again once.
-//   6. A tab that was frozen, and one that was hidden.
+//   6. A tab that was frozen, and one that was hidden while the hub hangs: each asks when it wakes up.
 //   7. The longest that it can say, in every window of smoke-page-shell.mjs.
 //
-// Windows cannot freeze a process, so what needs that is left out there.
+// Windows cannot freeze a process, so what needs that is left out there. The hidden tab is only seen to ask.
 
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +20,13 @@ const GONE = 'The hub does not answer.';
 const CAN_FREEZE = process.platform !== 'win32';
 /** What the browser says by itself while nobody is at the port of the hub. */
 const NOBODY_THERE = /ERR_|Failed to load resource|WebSocket connection to/;
+
+/** When a page asks its hub for the second time by itself, counted from when it was loaded. */
+const NEXT_QUESTION_MS = 5000;
+/** The questions of a page to its hub that were answered: when each was asked, counted the same way. */
+const QUESTIONS = `performance.getEntriesByType('resource')
+  .filter(({ name }) => name.endsWith('/api/health'))
+  .map(({ startTime }) => startTime)`;
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -55,15 +62,32 @@ async function bareBrowser(port) {
       flatten: true,
     });
     const evaluate = async (expression) => {
-      const params = { expression };
+      const params = { expression, returnByValue: true };
       const { result } = await send('Runtime.evaluate', params, sessionId);
       return result.value;
+    };
+    /** Waits until this is true on the page. */
+    const until = async (expression, ms, what) => {
+      const end = Date.now() + ms;
+      while (!(await evaluate(expression))) {
+        assert.ok(Date.now() < end, `not in ${ms} ms: ${what}`);
+        await pause(20);
+      }
     };
     return {
       show: () => send('Target.activateTarget', { targetId }),
       setState: (state) =>
         send('Page.setWebLifecycleState', { state }, sessionId),
       evaluate,
+      until,
+      startReload: () => evaluate('window.isBefore = true; location.reload()'),
+      /** The new page is there, and its first question has an answer. */
+      isReloaded: () =>
+        until(
+          `!window.isBefore && ${QUESTIONS}.length > 0`,
+          5000,
+          'a page that was loaded again'
+        ),
       /** Waits until the page says this, or does not say it any more. */
       async says(text, ms, isThere = true) {
         const end = Date.now() + ms;
@@ -321,25 +345,58 @@ export async function checkStream({
   // ----- 6. A tab that sleeps, and one that nobody sees -----
   const bare = await bareBrowser(debugPort);
   try {
-    const asleep = await bare.open(openFile());
-    await asleep.says('No agents yet', 5000);
-    known += 1;
-    await asleep.setState('frozen');
-    await signedIn(await newContext());
-    known += 1;
-    await asleep.setState('active');
-    await asleep.says(devices(known), 10_000);
-    await asleep.says(GONE, 0, false);
+    const frozen = await bare.open(openFile());
+    await frozen.says('No agents yet', 5000);
+    const unseen = await bare.open(address);
+    await unseen.says(devices((known += 1)), 5000);
 
-    const above = await bare.open('about:blank');
-    await above.show();
-    assert.equal(await asleep.evaluate('document.visibilityState'), 'hidden');
-    hub('stop');
-    await asleep.show();
-    await asleep.says(GONE, 1000);
-    assert.equal(await asleep.evaluate('document.visibilityState'), 'visible');
-    hub('start');
-    await asleep.says(devices(known), 10_000);
+    await frozen.setState('frozen');
+    await signedIn(await newContext());
+    await unseen.says(devices((known += 1)), 2000);
+    await pause(500);
+    // Or it does not sleep, and all that follows would show nothing.
+    await frozen.says(devices(known - 1), 0);
+    await frozen.setState('active');
+    await frozen.says(devices(known), 10_000);
+
+    // A page asks every five seconds anyway, and finds out in the end. So both are loaded again, and
+    // what happens before their next question is due comes from the waking up.
+    for (const one of [frozen, unseen]) await one.startReload();
+    for (const one of [frozen, unseen]) await one.isReloaded();
+    const asksAtOnce = async (one, what) => {
+      await one.until(
+        `${QUESTIONS}.length > 1`,
+        10_000,
+        `a question of ${what}`
+      );
+      const [, at] = await one.evaluate(QUESTIONS);
+      assert.ok(at < NEXT_QUESTION_MS, `${what} asked only after ${at} ms`);
+    };
+    await (await bare.open('about:blank')).show();
+    await unseen.until('document.hidden', 1000, 'a tab that is hidden');
+    await frozen.setState('frozen');
+    await frozen.setState('active');
+    // It loses its stream too, so with a hub that hangs it would say so without a question.
+    await asksAtOnce(frozen, 'a tab that was frozen');
+    if (CAN_FREEZE) {
+      process.kill(pid(), 'SIGSTOP');
+      try {
+        await unseen.show();
+        await unseen.says(GONE, 10_000);
+        // Two seconds after its next question it would say so in any case.
+        const at = await unseen.evaluate('performance.now()');
+        const limit = NEXT_QUESTION_MS + 1500;
+        assert.ok(at < limit, `a tab that was hidden said it after ${at} ms`);
+      } finally {
+        process.kill(pid(), 'SIGCONT');
+      }
+      await unseen.says(GONE, 10_000, false);
+      await unseen.says(devices(known), 1000);
+    } else {
+      await unseen.show();
+      await asksAtOnce(unseen, 'a tab that was hidden');
+    }
+    assert.equal(await unseen.evaluate('document.visibilityState'), 'visible');
   } finally {
     bare.close();
   }
