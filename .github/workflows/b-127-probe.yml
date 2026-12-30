@@ -26,6 +26,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node probe/trace.mjs
       - run: pnpm build
+      - run: node probe/lock.mjs
       - name: The shard of CI that has both tests, again and again
         shell: bash
         env:
@@ -37,7 +38,7 @@ jobs:
           for i in 1 2 3 4 5; do
             echo "== round $i"
             echo "== round $i" >> "$PROBE_FILE"
-            pnpm exec vitest run --project=integration --shard=2/2 2>&1 | grep -E 'Tests |AssertionError|FAIL|Duration' || true
+            pnpm exec vitest run --project=integration --shard=2/2 2>&1 | grep -E 'Tests |AssertionError|silent' || true
           done
           echo "== probe file"
           cat "$PROBE_FILE"

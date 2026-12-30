@@ -41,33 +41,31 @@ async function askChannelIn<Answer>(`],
     );
     note({ gave, ...attempt, line: undefined, record: before?.pid ?? null });`],
 ]);
-// How long the hub answers nobody, and what it did then.
-change('apps/hub/src/hub.ts', [
-  ['  channel = await becomeTheHub(', `  let doing = 'becoming';
-  let seenAt = Date.now();
-  const note = (what: string, ms: number) => {
-    if (process.env['PROBE_FILE'] && ms > 100)
-      fs.appendFileSync(process.env['PROBE_FILE'], JSON.stringify({ hub: process.pid, at: new Date().toISOString(), box: stateDir.split(/[\\\\/]/).slice(-3)[0], what, ms }) + '\\n');
-  };
-  const step = (next: string) => {
-    note(doing, Date.now() - seenAt);
-    seenAt = Date.now();
-    doing = next;
-  };
-  setInterval(() => { note('lag while ' + doing + ' ' + phase, Date.now() - seenAt); seenAt = Date.now(); }, 20).unref();
-  channel = await becomeTheHub(`],
-  ['    const opened = (store = await openTheStore());', "    step('store');\n    const opened = (store = await openTheStore());"],
-  ['    const known = (devices = await openDevices());', "    step('devices');\n    const known = (devices = await openDevices());\n    step('compose');"],
-  ['    server = await startServer(api, port, streams);', "    step('server');\n    server = await startServer(api, port, streams);\n    step('started');"],
-  ["  phase = 'running';", "  step('running');\n  phase = 'running';"],
-  ["    await server?.stop(REQUESTS_MS);", "    step('stopping server');\n    await server?.stop(REQUESTS_MS);\n    step('closing store');"],
-  ["    channel?.clear();\n    process.exit(EXIT.clean);", "    channel?.clear();\n    step('exit');\n    process.exit(EXIT.clean);"],
-]);
+// How long a clean-up of another test takes, in the process that asks.
+{
+  const file = 'test/hub-sandbox.ts';
+  const text = readFileSync(file, 'utf-8').replaceAll('\r\n', '\n');
+  const head = `const rmSync: typeof fs.rmSync = (target, options) => {
+  const t = Date.now();
+  let code = null;
+  try { fs.rmSync(target, options); } catch (err) { code = (err as NodeJS.ErrnoException).code; throw err; }
+  finally { if (Date.now() - t > 150) fs.appendFileSync(process.env.PROBE_FILE!, JSON.stringify({ rm: Date.now() - t, code, at: new Date().toISOString(), pid: process.pid, what: path.basename(String(target)) }) + '\\n'); }
+};
+`;
+  writeFileSync(file, text.replaceAll('fs.rmSync(', 'rmSync(').replace('const REPO_ROOT', () => head + 'const REPO_ROOT'));
+}
 // Which box belongs to the test.
 change('test/hub-trust.int.test.ts', [
   ['        const seen = new Set<string>();', `        const seen = new Set<string>();
         const mark = (what: string) => fs.appendFileSync(process.env.PROBE_FILE!, JSON.stringify({ mark: what, at: new Date().toISOString(), box: path.basename(box.home) }) + '\\n');
-        mark('begin');`],
+        mark('begin');
+        let ticked = Date.now();
+        const ticks = setInterval(() => {
+          const lag = Date.now() - ticked;
+          ticked = Date.now();
+          if (lag > 200) fs.appendFileSync(process.env.PROBE_FILE!, JSON.stringify({ stall: lag, at: new Date().toISOString(), pid: process.pid }) + '\\n');
+        }, 20);
+        onTestFinished(() => clearInterval(ticks));`],
   ['          await box.started();\n          // Its record', "          mark('start');\n          await box.started();\n          mark('stop');\n          // Its record"],
   ['        done = true;', "        mark('end');\n        done = true;"],
 ]);
