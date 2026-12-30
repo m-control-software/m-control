@@ -3,7 +3,13 @@
 // the app have no content policy, so what that policy refuses is missing nowhere but here.
 //
 // It fails when the browser reports anything at all: an error or a warning on the console, a
-// broken policy, a file that does not come.
+// broken policy, a file that does not come. That the page has the contracts is shown by the sign-in:
+// it reads the answer of the hub with them.
+//
+//   1. `mctl hub open --no-browser` writes the file, and Chrome opens it as a user's browser does.
+//      The page is signed in, the address has no code, and the hub has one more device.
+//   2. The same again: still one. Then without a code, and the page is still signed in.
+//   3. A browser that was never signed in is not, and nobody sees the page in a frame.
 //
 // Isolation: as in smoke.mjs, a throwaway HOME, and a port that the system chooses.
 //
@@ -11,10 +17,11 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LIMIT, launchChrome } from './chrome.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -78,19 +85,79 @@ const tellViolations = () =>
     )
   );
 
+/** The browsers that this hub knows. */
+const browsers = () =>
+  JSON.parse(
+    readFileSync(join(sandbox, '.m-control', 'state-dev', 'devices.json'))
+  ).devices.filter(({ client }) => client === 'browser').length;
+
+/** The page of the hub, once it says how things are. */
+async function expectPage(tab, address, words) {
+  await tab.waitForURL(`${address}/**`);
+  const state = tab.getByRole('status');
+  await state.getByText(words).waitFor();
+  assert.equal(await tab.evaluate('location.href'), `${address}/`);
+  // Before it is signed in too. The logo has a size only when it was loaded.
+  assert.match(await tab.locator('main').innerText(), /v\d+\.\d+\.\d+-dev/);
+  assert.ok(await tab.evaluate('document.images[0].naturalWidth > 0'));
+}
+
+/** A page of another origin that shows the dashboard in a frame. */
+async function frameOf(address) {
+  const server = createServer((_request, response) => {
+    response.setHeader('content-type', 'text/html');
+    response.end(`<iframe src="${address}/"></iframe>`);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: `http://127.0.0.1:${server.address().port}/`,
+    close: () => server.close(),
+  };
+}
+
 const started = Date.now();
 const browser = await launchChrome().catch((err) => cannotRun(err.message));
 let exitCode = 0;
 try {
   const [address] = /http:\/\/127\.0\.0\.1:\d+/.exec(hub('start'));
-  const context = await browser.newContext();
-  await context.addInitScript(tellViolations);
-  const { tab, reports } = await openTab(context);
-  await tab.goto(address);
-  await tab.getByText('m-control').first().waitFor();
-  assert.deepEqual(reports, [], 'the browser reports something');
+  const newContext = async () => {
+    const context = await browser.newContext();
+    await context.addInitScript(tellViolations);
+    return context;
+  };
+  const openFile = () => pathToFileURL(hub('open', '--no-browser').trim()).href;
+
+  const mine = await newContext();
+  for (const visit of ['first', 'second']) {
+    const { tab, reports } = await openTab(mine);
+    await tab.goto(openFile());
+    await expectPage(tab, address, 'Signed in since');
+    assert.deepEqual(reports, [], `the ${visit} visit: the browser reports`);
+    assert.equal(browsers(), 1, `devices after the ${visit} visit`);
+  }
+  const later = await openTab(mine);
+  await later.tab.goto(address);
+  await expectPage(later.tab, address, 'Signed in since');
+  assert.deepEqual(later.reports, [], 'a later visit: the browser reports');
+
+  const other = await openTab(await newContext());
+  await other.tab.goto(address);
+  await expectPage(other.tab, address, 'Not signed in.');
+  assert.deepEqual(other.reports, [], 'another browser: the browser reports');
+  assert.equal(browsers(), 1, 'devices after a visit without a code');
+
+  // Here the browser has to say something.
+  const frame = await frameOf(address);
+  const framed = await openTab(mine);
+  await framed.tab.goto(frame.url);
+  frame.close();
+  assert.match(framed.reports.join(), /frame-ancestors/);
+  assert.doesNotMatch(await framed.tab.frames()[1].content(), /mc-app/);
+
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  console.log(`smoke-page: all checks passed in ${seconds} s.`);
+  console.log(
+    `smoke-page: the built page signs in with a code, stays signed in, and Chrome reports nothing. ${seconds} s.`
+  );
 } catch (err) {
   console.error(`smoke-page: FAILED. ${err.stack}`);
   exitCode = 1;
