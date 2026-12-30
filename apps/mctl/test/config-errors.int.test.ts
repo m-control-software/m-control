@@ -1,7 +1,8 @@
+import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { discoverTools } from '@m-control/core';
+import { discoverTools, isPythonTooOld, OLDEST_PYTHON } from '@m-control/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runDoctor } from '../src/commands/doctor';
 import { runList } from '../src/commands/list';
@@ -16,10 +17,15 @@ import { runRun } from '../src/commands/run';
  * tests never read the machine's own config.
  */
 
-// Real code, but a test can see which roots would be scanned.
+// Real code, but a test can see which roots would be scanned, and declare the Python of
+// this machine too old.
 vi.mock('@m-control/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@m-control/core')>();
-  return { ...core, discoverTools: vi.fn(core.discoverTools) };
+  return {
+    ...core,
+    discoverTools: vi.fn(core.discoverTools),
+    isPythonTooOld: vi.fn(core.isPythonTooOld),
+  };
 });
 
 const FAKE_TOKEN = 'fake-token-1234567890';
@@ -170,6 +176,63 @@ describe('a runtime that is not found', () => {
     expect(failures).toEqual([expect.stringContaining('Invalid JSON')]);
     expect(process.exit).toHaveBeenCalledWith(1);
   });
+});
+
+const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
+const hasPython = spawnSync(PYTHON, ['--version']).status === 0;
+
+describe.skipIf(!hasPython)('the version of Python', () => {
+  beforeEach(() => setUp({}, { runtime: 'python' }));
+
+  it('is shown by mctl doctor', () => {
+    runDoctor();
+    expect(output).toMatch(/\[ ok \] python -> python3? \(Python 3\.\d+\.\d+/);
+    expect(process.exit).not.toHaveBeenCalled();
+  });
+
+  it('is a failure of mctl doctor when it is too old', () => {
+    vi.mocked(isPythonTooOld).mockReturnValueOnce(true);
+    runDoctor();
+    expect(output).toMatch(
+      /\[FAIL\] python -> "python3?" is Python 3\.\d+\.\d+/
+    );
+    expect(output).toContain(OLDEST_PYTHON);
+    expect(output).toContain('runtimes.python');
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
+
+  it('is a warning when the config could not say which command to use', () => {
+    vi.mocked(isPythonTooOld).mockReturnValueOnce(true);
+    fs.writeFileSync(configPath, '{ "runtimes": { "python": "py", } }');
+    runDoctor();
+    expect(output).toMatch(
+      /\[warn\] python -> .* is Python 3.*commands from the config were not used/
+    );
+    const failures = output.split('\n').filter((l) => l.startsWith('  [FAIL]'));
+    expect(failures).toEqual([expect.stringContaining('Invalid JSON')]);
+  });
+});
+
+// A script without an extension is no program on Windows.
+it.skipIf(process.platform === 'win32')(
+  'mctl doctor reads the version of Python 2, which is on stderr',
+  () => {
+    const command = path.join(sandbox, 'python2');
+    fs.writeFileSync(command, '#!/bin/sh\necho Python 2.7.18 >&2\n', {
+      mode: 0o755,
+    });
+    setUp({ runtimes: { python: command } }, { runtime: 'python' });
+    runDoctor();
+    expect(output).toMatch(/\[FAIL\] python -> ".*" is Python 2\.7\.18/);
+  }
+);
+
+it('mctl doctor warns when the command for Python is none', () => {
+  // `node --version` answers too, but not as a Python.
+  setUp({ runtimes: { python: process.execPath } }, { runtime: 'python' });
+  runDoctor();
+  expect(output).toMatch(/\[warn\] python -> ".*" did not say its version/);
+  expect(process.exit).not.toHaveBeenCalled();
 });
 
 it('without a config, mctl doctor still names a missing key', () => {

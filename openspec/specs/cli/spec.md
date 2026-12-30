@@ -215,8 +215,8 @@ string. It SHALL NOT report optional keys.
 ### Requirement: doctor says what a broken config kept it from checking
 When the config is not valid, `mctl doctor` SHALL report that as a failure and go on with the other checks. It
 SHALL say that the tools roots from the config are not included and that the required config keys were not
-checked. It SHALL NOT report a key as missing. A runtime whose default command does not exist SHALL be a warning
-then, not a failure, which says that the commands from the config were not used.
+checked. It SHALL NOT report a key as missing. A runtime whose default command does not exist, or is a Python
+that is too old, SHALL be a warning then, not a failure, which says that the commands from the config were not used.
 
 #### Scenario: A comma too many
 - **WHEN** the config is not valid JSON, and a tool requires a key that is set in it
@@ -504,6 +504,23 @@ as before.
 - **WHEN** a hub with a proof runs and the user runs `mctl hub status` and `mctl hub stop` of a version from before the
   proof
 - **THEN** both work as they did before
+
+### Requirement: doctor checks the version of Python
+When a tool uses Python, `mctl doctor` SHALL show the version of the command that starts it. One that is too old for the
+tools (`tool-protocol`) SHALL be a failure that says what to do. A command that exists but does not say its version SHALL
+be a warning.
+
+#### Scenario: A Python that is too old
+- **WHEN** a tool uses Python, and its command, the default or the one in `runtimes.python`, is Python 3.10
+- **THEN** a failure names the command, its version and the oldest one that works, and the exit code is 1
+
+#### Scenario: A Python that is new enough
+- **WHEN** a tool uses Python, and its command is Python 3.11 or newer
+- **THEN** the command is shown with its version, and this is not a failure
+
+#### Scenario: A command that does not say its version
+- **WHEN** a tool uses Python, and its command exists and does not answer with the version of a Python
+- **THEN** a warning says so, and this is not a failure
 
 ### Requirement: hub start says what was wrong at the start
 When the hub that `mctl hub start` has started, or found running, replaced a damaged store or a damaged file of devices

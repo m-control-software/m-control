@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
+import { OLDEST_PYTHON } from '@m-control/core';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -115,40 +116,111 @@ describe('Copilot setup steps', () => {
 });
 
 describe('CI jobs (.github/workflows/ci.yml)', () => {
-  /** Job id -> its text without comments and blank lines. */
+  /** The workflow without comments and blank lines. */
+  const text = read('.github/workflows/ci.yml')
+    .replace(/^\s*(#.*)?\n/gm, '')
+    .replace(/ +#.*$/gm, '');
+  const [head, body] = text.split(/^jobs:\n/m);
+  /** Job id -> its text. */
   const jobs = Object.fromEntries(
-    read('.github/workflows/ci.yml')
-      .replace(/^\s*(#.*)?\n/gm, '')
-      .split(/^jobs:\n/m)[1]
+    body
       .split(/^(?= {2}\S)/m)
-      .map((job) => [/^ {2}([\w-]+):/.exec(job)![1], job])
+      .map((job) => [/^ {2}([\w-]+):/.exec(job)?.[1] ?? job, job])
   );
+  const settings = (job: string) => job.split(/^ {4}steps:\n/m)[0];
   const steps = (job: string) => job.split(/^ {4}steps:\n/m)[1];
+  const VERIFY = 'run: node scripts/verify.mjs';
 
-  it('runs on Ubuntu and on Windows', () => {
+  // To the letter, because there are many ways to weaken a check and YAML has several
+  // spellings for each: a filter for paths, `env`, `defaults`, 'if', "continue-on-error".
+  // What is needed is added here.
+  it('has no setting that this test does not know, for all jobs or for one', () => {
+    expect(head).toBe(
+      [
+        'name: CI',
+        'on:',
+        '  push:',
+        '    branches: [main]',
+        '  pull_request:',
+        '    branches: [main]',
+        '',
+      ].join('\n')
+    );
     expect(Object.keys(jobs)).toEqual(['ci', 'windows', 'ci-windows']);
-    expect(jobs.ci).toContain('runs-on: ubuntu-latest');
-    expect(jobs.windows).toContain('runs-on: windows-latest');
-  });
-
-  // The CI budget (docs/ROADMAP.md §7.5). GitHub's own limit is six hours.
-  it.each(Object.keys(jobs))('stops %s after 10 minutes', (job) => {
-    expect(jobs[job]).toMatch(/^ {4}timeout-minutes: 10$/m);
+    // The CI budget is 10 minutes (docs/ROADMAP.md §7.5). GitHub's own is six hours.
+    expect(settings(jobs.ci)).toBe(
+      [
+        '  ci:',
+        '    name: pnpm verify',
+        '    runs-on: ubuntu-latest',
+        '    timeout-minutes: 10',
+        '',
+      ].join('\n')
+    );
+    const parts = /^ {10}- part: .+\n {12}verify: .+\n/gm;
+    expect(settings(jobs.windows).replace(parts, '')).toBe(
+      [
+        '  windows:',
+        '    name: Windows, ${{ matrix.part }}',
+        '    runs-on: windows-latest',
+        '    timeout-minutes: 10',
+        '    strategy:',
+        '      fail-fast: false', // a failure in one part must not end the others
+        '      matrix:',
+        '        include:',
+        '',
+      ].join('\n')
+    );
   });
 
   // The price of two jobs is two copies of the steps; this keeps them the same.
   it('runs the same steps on both, and on Windows a part of `verify`', () => {
-    const verify = 'run: node scripts/verify.mjs';
-    expect(steps(jobs.ci)).toContain(`${verify}\n`);
+    expect(steps(jobs.ci)).toContain(`${VERIFY}\n`);
     expect(steps(jobs.windows)).toBe(
-      steps(jobs.ci).replace(`${verify}\n`, `${verify} \${{ matrix.verify }}\n`)
+      steps(jobs.ci).replace(`${VERIFY}\n`, `${VERIFY} \${{ matrix.verify }}\n`)
     );
   });
 
-  it('lets no job or step be left out, or fail without a word', () => {
-    expect(jobs.ci + jobs.windows).not.toMatch(
-      /^[\s-]*(if|continue-on-error|exclude):/m
+  it('has no step that can be left out, or that can fail without a word', () => {
+    // Without the versions of the actions, which change often.
+    expect(steps(jobs.ci).replace(/(uses: \S+)@\S+$/gm, '$1')).toBe(
+      [
+        '      - name: Checkout',
+        '        uses: actions/checkout',
+        '      - name: Setup pnpm',
+        '        uses: pnpm/setup',
+        '        with:',
+        '          install: false',
+        '          node-version-file: false',
+        '      - name: Setup Node.js',
+        '        uses: actions/setup-node',
+        '        with:',
+        '          node-version-file: .nvmrc',
+        "          cache: 'pnpm'",
+        '      - name: Setup Python',
+        '        uses: actions/setup-python',
+        '        with:',
+        '          python-version-file: .python-version',
+        '      - name: Setup linters',
+        '        run: node scripts/setup-linters.mjs',
+        '      - name: Verify',
+        `        ${VERIFY}`,
+        '        env:',
+        '          TEMP: ${{ runner.temp }}',
+        '          TMP: ${{ runner.temp }}',
+        '',
+      ].join('\n')
     );
+  });
+
+  // A merge looks for the checks by name, and cannot tell two workflows apart.
+  it('is the only workflow with a job of these names', () => {
+    const named = fs
+      .readdirSync(path.join(REPO_ROOT, '.github/workflows'))
+      .filter((file) =>
+        /name: .?pnpm verify/.test(read(`.github/workflows/${file}`))
+      );
+    expect(named).toEqual(['ci.yml']);
   });
 
   describe('the parts of Windows', async () => {
@@ -208,10 +280,6 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
         expect(name).toBe(`tests ${shardOf(run)?.replace('/', ' of ')}`);
       }
     });
-
-    it('all run to their end, also when one fails', () => {
-      expect(jobs.windows).toMatch(/^ {6}fail-fast: false$/m);
-    });
   });
 
   // GitHub skips a job when one that it needs did not pass, and a skipped check counts
@@ -262,6 +330,22 @@ describe('Node version', () => {
       expect(/^\^(\d+)\./.exec(range)?.[1]).toBe(nvmrc);
     }
   );
+});
+
+describe('Python version', () => {
+  // `mctl` tells the user that an older one is too old, so CI has to test with this one,
+  // and nothing may promise another.
+  it.each([
+    ['.python-version', `${OLDEST_PYTHON}\n`],
+    ['tools/AGENTS.md', `Python ${OLDEST_PYTHON} or newer.`],
+    ['ruff.toml', `target-version = "py${OLDEST_PYTHON.replace('.', '')}"`],
+    [
+      'openspec/specs/tool-protocol/spec.md',
+      `can count on Python ${OLDEST_PYTHON} or newer.`,
+    ],
+  ])('is the oldest one of `mctl` in %s', (file, text) => {
+    expect(read(file)).toContain(text);
+  });
 });
 
 describe('TypeScript version', () => {

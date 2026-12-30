@@ -408,7 +408,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   request, whatever it changes, because Windows is the main platform.
 - **Windows is divided over three runners** (B-117): the integration tests in two
   halves, and every other step. In one job it took 293 to 442 s, now the common result
-  is there after 180 to 193 s (the first three runs). When a test job passes
+  is there after 165 to 181 s (three runs of the commit that was merged). When a test job passes
   4 minutes, a third one is one more entry in `.github/workflows/ci.yml`. More workers
   on one runner were no way out: not faster, and tests failed (measured in #51).
 - **There is no nightly run**: nobody would see it fail. This is decided again when the
