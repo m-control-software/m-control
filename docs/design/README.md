@@ -154,7 +154,9 @@ Approved with B-106. The sessions of `mctl hub start --demo` are made up, and no
 - **The label DEMO next to the version**, below it when there is no room, and **a frame around the whole screen**, in the gap
   that is there anyway. Both have the colour of a button (`plate`), never the one for "needs you".
 - **Nothing moves and nothing is covered**, so a picture of the demo is a picture of the real layout.
-- Both are there in every layout and all the time: before the sign-in, over the settings, and while the hub does not answer.
+- **Where the page counts sessions, it calls them made up:** "8 made-up sessions". The installed app of a demo is called
+  "m-control demo", with the same icon. Both approved with B-129.
+- The label and the frame are there in every layout and all the time: before the sign-in, over the settings, and while the hub does not answer.
 
 ## Layout per screen
 

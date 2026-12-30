@@ -1,5 +1,13 @@
 import { CONTRACT_VERSION, ROUTES, type Scope } from '@m-control/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { secrets } from '../src/adapters/secrets';
 import { openMemoryStore } from '../src/adapters/store';
 import { type RunningServer, startServer } from '../src/adapters/server';
@@ -74,7 +82,7 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
     },
     save: () => Promise.resolve(),
     secrets,
-    now: Date.now,
+    now: () => Date.now(),
     onSignIn: (device) => board.putDevice(device),
     onNotSaved: (err) => {
       throw err;
@@ -827,6 +835,20 @@ describe('a device that is removed', () => {
     expect(openOf(1)).toBe(1);
     stream.leave();
     await vi.waitFor(() => expect(openOf(1)).toBe(0));
+  });
+
+  it('was here until its last stream has ended', async () => {
+    const lastSeen = () => Date.parse(String(made.listDevices()[0].lastSeenAt));
+    const began = Date.now();
+    const stream = await signedIn(DASHBOARD);
+    await stream.until(2);
+    expect(lastSeen()).toBeGreaterThanOrEqual(began);
+    // Long enough for a new note. That it takes less on a new day: devices.test.ts.
+    const later = began + 2 * 60 * 60 * 1000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+    onTestFinished(() => clock.mockRestore());
+    stream.leave();
+    await vi.waitFor(() => expect(lastSeen()).toBe(later));
   });
 
   it('does not count one that it has ended, while the client says nothing to that', async () => {

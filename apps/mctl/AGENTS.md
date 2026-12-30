@@ -28,7 +28,8 @@ to people and scripts, exit codes and `--json` included, is in
   words and the look for an id are in `apps/mctl/src/commands/hub-devices.ts`, and `hub.ts` asks and prints.
 - `--demo` is taken out of the arguments before `apps/mctl/src/commands/hub.ts` looks the command up, and decides the state
   folder. Print only with `say()` and `fail()` there: they write `--demo` behind every `mctl hub …` of a message, so no
-  message leads from the demo to a command that ends the real hub. A new command of `mctl hub` goes into
+  message leads from the demo to a command that ends the real hub. `isOfOtherKind()` there keeps both apart the other way too:
+  no command without `--demo` touches the folder of a demo, and a new one asks it before it does anything. A new command of `mctl hub` goes into
   `withDemoCommands()` of core too.
 - Every wait for the hub has a limit, and the message says what was waited for.
 - No command may depend on a checkout: the same bundle runs from an installed

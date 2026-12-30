@@ -21,8 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A demo hub with made-up sessions**: `mctl hub start --demo`, and `--demo` for `stop`, `status` and `open`. It runs next
   to the real hub, with the folder `demo` in the state folder and the port 29642, 29643 for a checkout, or
-  `M_CONTROL_DEMO_PORT`. Each of the two refuses to start on the state of the other. Its page says DEMO next to the version
-  and has a frame around the screen, in every layout and all the time, and every command that it names is one of the demo.
+  `M_CONTROL_DEMO_PORT`. Each of the two refuses to start on the state of the other. Its page says DEMO below the
+  version, or next to it where there is room, and has a frame around the screen, in every layout and all the time, and every
+  command that it names is one of the demo. It calls its sessions made up, and its installed app is called "m-control demo".
   `mctl hub status` says in one line when a demo runs too. It has six scenes (`--demo=twenty`, `every-status`, `long-names`, …),
   the same in every run; in `day`, which is shown without a name, something changes every five seconds. A test sets the board to one frame at
   one time, with `showDemo()` of core. The trial of a version makes every frame. Until there are tiles, the page only counts the
@@ -133,6 +134,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer. Before, an English browser showed "2:29 PM" next to it. The spec is `dashboard`.
 
 ### Fixed
+
+- **No command without `--demo` touches a demo,** also with `M_CONTROL_STATE_DIR` on the folder of one: `mctl hub stop`,
+  `status`, `open` and `devices` refuse it as `start` does and say what to do, and an install leaves such a demo alone also when it
+  hangs. `mctl hub status --demo` names no command that would do nothing when a hub that is no demo is in its place, and a demo that does
+  not start is called one.
+
+- **Every credential in `devices.json` can be removed.** An entry that somebody has written there, that calls itself the command
+  line and has a digest, was listed as the command line and refused. Now `mctl hub devices` tells the two apart. Two entries
+  with one id are removed together, with the whole id, and the list says so before. The command line itself still
+  cannot be removed. "Last here" shows the right day also around midnight, and a removal that the hub refuses is told with
+  its reason. The specs are `hub` and `cli`.
 
 - **`mctl` believes only its own hub.** While no hub ran, another user of the computer could take its names and play
   the hub: `mctl hub status` and `start` reported that program as the hub, and `mctl hub stop` ended a process that

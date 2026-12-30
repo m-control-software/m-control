@@ -24,7 +24,7 @@ import { Demo, sceneIn } from './app/demo';
 import { SCENES, type SceneName } from './app/demo-scenes';
 import { Devices } from './app/devices';
 import { noticesOf } from './app/notices';
-import { HOUR_MS, MINUTE_MS, cleanEveryHour, every } from './cleaning';
+import { MINUTE_MS, cleanEveryHour, every } from './cleaning';
 import { compose } from './compose';
 
 /** How long a stop lets requests run, and how long it may take in all. */
@@ -335,7 +335,8 @@ export async function runHub<Routes extends Record<string, Route>>({
         log.write('info', 'stream-not-resumed', { device, after }),
     }));
     every(MINUTE_MS, () => void known.writeAgain());
-    every(HOUR_MS, () => known.seen(streams.perDevice().keys()));
+    // Not every hour: a computer that is turned off after midnight ends no stream.
+    every(MINUTE_MS, () => known.seen(streams.perDevice().keys()));
     server = await startServer(api, port, streams, hubPortVariable(isDemo));
     // From now on somebody can hear what was lost. If this fails, the next hub says it again.
     attempt('store-not-written', opened.started);

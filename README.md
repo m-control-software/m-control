@@ -64,8 +64,7 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
 - **A demo:** `mctl hub start --demo` starts a second hub with made-up sessions, and `stop`, `status` and `open` take
   `--demo` too. Its page says DEMO and has a frame around it. It keeps everything in the folder `demo` of the state folder,
   which you can delete when it does not run, and an update leaves it alone. Its port is 29642 (29643 for a checkout), or
-  `M_CONTROL_DEMO_PORT`. If you install its page as an app too, you have two apps with the same name and icon: the frame
-  tells them apart.
+  `M_CONTROL_DEMO_PORT`. If you install its page as an app too, that one is called "m-control demo" and has the same icon.
 - **What the hub remembers** is in `~/.m-control/state/`: its devices in `devices.json`, and the rest in the store,
   `hub.db`. To copy or replace the store, run `mctl hub stop` first: while the hub runs, the latest changes are in
   `hub.db-wal` next to it, and a copy of `hub.db` alone misses them. When you put another file in its place, no

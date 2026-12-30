@@ -357,14 +357,67 @@ describe('a removal', () => {
   });
 
   it.each<[string, Partial<StoredDevice>]>([
-    ['as it should be', { digest: null }],
-    ['with a digest', {}],
-    ['at a place that nobody knows', { digest: null, place: 'orbit' }],
+    ['as it should be', {}],
+    ['at a place that nobody knows', { place: 'orbit' }],
   ])('refuses the command line, %s', async (_what, more) => {
-    const devices = await open(listOf(stored({ client: 'cli', ...more })));
+    const devices = await open(
+      listOf(stored({ client: 'cli', digest: null, ...more }))
+    );
     expect(devices.remove(ID)).toBe('IS_THE_COMMAND_LINE');
     expect(devices.find(devices.cliCredential)?.id).toBe(ID);
     expect(saved).toEqual([]);
+  });
+
+  it.each([
+    ['alone', []],
+    ['before the real one', [stored({ id: HUB, client: 'cli', digest: null })]],
+  ])(
+    'takes out what only calls itself the command line, %s, and mctl works on',
+    async (_what, more) => {
+      const devices = await open(listOf(stored({ client: 'cli' }), ...more));
+      const cli = devices.find(devices.cliCredential)?.id;
+      expect(cli).toEqual(expect.any(String));
+      expect(cli).not.toBe(ID);
+      expect(devices.find('mctl_known')?.id).toBe(ID);
+      expect(devices.all().map(({ id, removable }) => [id, removable])).toEqual(
+        [
+          [ID, true],
+          [cli, false],
+        ]
+      );
+
+      expect(await removeFrom(devices, ID).written).toBeNull();
+      expect(devices.find('mctl_known')).toBeUndefined();
+      expect(devices.find(devices.cliCredential)?.id).toBe(cli);
+      expect(devices.remove(cli as string)).toBe('IS_THE_COMMAND_LINE');
+      expect(saved.at(-1)?.devices.map(({ id }) => id)).toEqual([cli]);
+    }
+  );
+
+  it('takes out every entry with that id, and no other', async () => {
+    const devices = await open(
+      listOf(
+        stored(),
+        stored({ id: HUB, digest: secrets.digest('mctl_other') }),
+        stored({ digest: secrets.digest('mctl_twin') })
+      )
+    );
+    expect(await removeFrom(devices, ID).written).toBeNull();
+    for (const credential of ['mctl_known', 'mctl_twin'])
+      expect(devices.find(credential)).toBeUndefined();
+    expect(devices.find('mctl_other')?.id).toBe(HUB);
+  });
+
+  it('takes out a browser with the id of the command line, and leaves that one', async () => {
+    const cli = stored({ client: 'cli', digest: null });
+    const devices = await open(listOf(cli, stored()));
+    const { device, written } = removeFrom(devices, ID);
+    expect(device.client).toBe('browser');
+    expect(await written).toBeNull();
+    expect(devices.find('mctl_known')).toBeUndefined();
+    expect(devices.find(devices.cliCredential)?.id).toBe(ID);
+    expect(saved.at(-1)?.devices).toEqual([cli]);
+    expect(devices.remove(ID)).toBe('IS_THE_COMMAND_LINE');
   });
 
   it('takes out what this hub does not trust, and keeps all else that it does not know', async () => {
@@ -485,6 +538,27 @@ describe('when a device was last here', () => {
     for (const id of ids)
       expect(lastSeen(devices, id)).toBe(new Date(now).toISOString());
     expect(lastSeen(await reopen(), ids[0])).toBe(new Date(now).toISOString());
+  });
+
+  it('is noted again when a new day has begun here, and once', async () => {
+    const devices = await open(listOf(stored()));
+    now = new Date(2026, 11, 29, 23, 30).getTime();
+    devices.seen([ID]);
+    await settle();
+    const before = saved.length;
+    now = new Date(2026, 11, 29, 23, 59, 59).getTime();
+    devices.seen([ID]);
+    await settle();
+    expect(saved).toHaveLength(before);
+
+    now = new Date(2026, 11, 30, 0, 10).getTime();
+    const here = new Date(now).toISOString();
+    devices.seen([ID]);
+    now += 60_000;
+    devices.seen([ID]);
+    await settle();
+    expect(lastSeen(devices)).toBe(here);
+    expect(saved).toHaveLength(before + 1);
   });
 
   it('does not wait for a clock that was set back', async () => {
