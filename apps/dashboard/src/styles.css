@@ -3,6 +3,7 @@
 @import './shell/controls.css';
 @import './shell/shell.css';
 @import './shell/places.css';
+@import './hub/hub.css';
 
 html {
   height: 100%;

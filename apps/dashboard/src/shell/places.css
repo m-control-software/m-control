@@ -30,7 +30,7 @@ mc-no-such-place {
   background: var(--c-panel);
 }
 
-mc-no-agents {
+mc-board-says {
   display: contents;
 }
 
@@ -69,7 +69,7 @@ mc-no-agents {
 }
 
 .says code {
-  padding: var(--sp-1) var(--sp-2);
+  padding: 0 var(--sp-2);
   border-radius: var(--r-button);
   background: var(--c-field);
   color: var(--c-ink);

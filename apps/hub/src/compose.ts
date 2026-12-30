@@ -15,6 +15,8 @@ export interface Composition<Routes extends Record<string, Route>> {
     known(): KnownDevice[];
     find(credential: string): Device | undefined;
   };
+  /** When this hub was started, in UTC. */
+  startedAt: string;
   notices: Notice[];
   /** What the store knows of the actions that ran. */
   actionLog: ActionLog;
@@ -36,6 +38,7 @@ export interface Composition<Routes extends Record<string, Route>> {
 export function compose<Routes extends Record<string, Route>>({
   board,
   devices,
+  startedAt,
   notices,
   actionLog,
   routes,
@@ -53,6 +56,7 @@ export function compose<Routes extends Record<string, Route>>({
     stream: new EventStream({
       board,
       hubId,
+      startedAt,
       notices,
       cursors: newCursors(),
       onNotResumed,

@@ -1,17 +1,14 @@
 import { BrowserPlatformLocation, PlatformLocation } from '@angular/common';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type WritableSignal,
-} from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withHashLocation } from '@angular/router';
+import type { Notice } from '@m-control/contracts';
 import { vi } from 'vitest';
 import { App } from '../src/app';
-import type { SignInState } from '../src/hub/visit';
-import { Visits } from '../src/hub/visits';
+import { Hub, type HubState } from '../src/hub/hub';
 import { ROUTES } from '../src/shell/routes';
 import { VERSION } from '../src/version';
+import { deviceOf, sessionOf } from './fake-hub';
 
 /** What jsdom does not have. The page only wants to know when the system changes. */
 export function fakeSystem() {
@@ -26,21 +23,46 @@ export function resizeTo(width: number, height: number) {
   window.dispatchEvent(new Event('resize'));
 }
 
-export const SIGNED_IN: SignInState = {
-  is: 'signed-in',
+/** A hub that is as the test says. */
+export function hubOf(state: HubState) {
+  const notices = signal<Notice['kind'][]>([]);
+  return {
+    state: signal(state),
+    heard: signal<number | null>(null),
+    now: signal(Date.now()),
+    sessions: signal([sessionOf(1)].slice(1)),
+    devices: signal([deviceOf(1), deviceOf(2)]),
+    notices,
+    close: vi.fn((kind: Notice['kind']) =>
+      notices.update((all) => all.filter((one) => one !== kind))
+    ),
+  };
+}
+
+export const SIGNED_IN: HubState = {
+  is: 'live',
   since: '2026-12-30T10:00:00Z',
 };
+
+/** As it is read: a block ends a line, and here a space does. */
+export const textOf = (element: Element | null | undefined) =>
+  element?.innerHTML
+    .replace(/<!--[^]*?-->/g, '')
+    .replace(/<\/(?:p|h2|div|section|button)>/g, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** The whole page as main.ts starts it, with a hub that says what the test wants. */
 export async function openPage({
   at = '/',
-  state = SIGNED_IN as SignInState | null,
+  state = SIGNED_IN,
   size = [1920, 1080] as [number, number],
 } = {}) {
   fakeSystem();
   resizeTo(...size);
   history.replaceState(null, '', at);
-  const known: WritableSignal<SignInState | null> = signal(state);
+  const hub = hubOf(state);
   TestBed.configureTestingModule({
     providers: [
       provideZonelessChangeDetection(),
@@ -48,7 +70,7 @@ export async function openPage({
       // The address of jsdom, and not one that Angular makes up for tests.
       { provide: PlatformLocation, useClass: BrowserPlatformLocation },
       { provide: VERSION, useValue: 'v1.2.3-dev' },
-      { provide: Visits, useValue: { state: known } },
+      { provide: Hub, useValue: hub },
     ],
   });
   const fixture = TestBed.createComponent(App);
@@ -59,11 +81,10 @@ export async function openPage({
   document.body.append(page);
   return {
     page,
-    known,
+    hub,
     router,
     settle: () => fixture.whenStable(),
-    textOf: (selector: string) =>
-      page.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim(),
+    textOf: (selector: string) => textOf(page.querySelector(selector)),
     async click(selector: string) {
       page.querySelector<HTMLElement>(selector)!.click();
       await fixture.whenStable();

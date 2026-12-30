@@ -1,0 +1,162 @@
+/* What the page says about its hub: hub-gone.ts and notices.ts. */
+
+mc-hub-gone {
+  display: contents;
+}
+
+/* With nothing to say they leave no gap, and are still there: for a screen reader, and for the focus. */
+.gone:empty,
+mc-notices:empty {
+  position: absolute;
+}
+
+/* ── the hub does not answer ── */
+.gone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  text-align: start;
+  line-height: var(--lh-read);
+}
+
+.gone :is(h2, p) {
+  margin: 0;
+}
+
+.gone-head {
+  font-size: var(--fs-head);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-label);
+}
+
+/* Hatched means not known. */
+.gone-box {
+  padding: var(--sp-3);
+  outline: var(--line-control) dashed var(--c-edge);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-panel) 0 calc(var(--u) * 1.6),
+    var(--c-hatch) calc(var(--u) * 1.6) calc(var(--u) * 3.2)
+  );
+}
+
+.gone-is {
+  font-size: var(--fs-item);
+  font-weight: var(--fw-strong);
+}
+
+.gone-todo {
+  color: var(--c-mute);
+}
+
+/* A command is one thing, so it is never on two lines. */
+mc-todo code {
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-button);
+  background: var(--c-field);
+  color: var(--c-ink);
+  font-family: var(--mono);
+  font-size: var(--fs-code);
+  white-space: nowrap;
+}
+
+/* ── the notices ── */
+mc-notices {
+  display: block;
+  /* The focus is here only when the row is gone, and there is nothing to draw it around. */
+  outline: none;
+}
+
+/* It is never cut. In a very narrow lane it takes two lines. */
+.btn.notice-row {
+  justify-content: flex-start;
+  width: 100%;
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--c-field);
+  text-align: start;
+  white-space: normal;
+}
+
+.notice-row-is {
+  flex: 1;
+}
+
+.notice-row span:last-child {
+  font-weight: var(--fw-text);
+}
+
+.notice-text:focus-visible {
+  outline: var(--line-focus) solid var(--c-focus);
+  outline-offset: var(--line-focus-halo);
+}
+
+.notice .btn {
+  align-self: end;
+}
+
+/* Over the area of the board, which steps back behind it. */
+.notices {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  line-height: var(--lh-read);
+  text-align: start;
+}
+
+/* It scrolls when it has no room, and what is behind it does not. */
+.notices-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-4);
+}
+
+/* Centred when there is room, and never cut above when there is none. */
+.notice:first-child {
+  margin-top: auto;
+}
+.notice:last-child {
+  margin-bottom: auto;
+}
+
+.notices::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--c-grout);
+  opacity: 0.8;
+}
+
+.notice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  box-sizing: border-box;
+  width: min(100%, calc(var(--u) * 130));
+  padding: var(--sp-4);
+  background: var(--c-field);
+  outline: var(--line-control) solid var(--c-ink);
+}
+
+/* Air for the ring of the focus, which it has when the notice opens. */
+.notice-text {
+  padding: var(--sp-1);
+}
+
+.notice :is(h2, p) {
+  margin: 0;
+}
+
+.notice-is {
+  font-size: var(--fs-action);
+  font-weight: var(--fw-strong);
+}
+
+.notice code {
+  background: var(--c-panel);
+}

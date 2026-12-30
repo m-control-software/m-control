@@ -122,6 +122,31 @@ tile stays lit, the lane still counts it, and its bar keeps filling and then sta
 | [No sources set up](images/strip-empty-no-sources.png) | "No agents connected", with the list of agents and a button that opens Settings → Agents |
 | [A source has failed](images/strip-empty-source-failed.png) | "Can't tell", which source is not read since when, and the same names |
 
+## When the hub does not answer
+
+Approved with B-123. The page asks the hub every five seconds and whenever it is shown again.
+
+![The strip while the hub does not answer](images/strip-hub-gone.png)
+
+- **The top of the lane says "Can't tell"**, that the hub does not answer, since when, and for how long. Both times come from the
+  clock, never from counting. The page goes on by itself.
+- **Every tile becomes "No reading"**, hatched, keeps its spot and says what it was last. The time on it is how long ago the hub was
+  heard. So no tile is lit: the strongest colour is not for something that nobody knows. A tile that cannot say its status stays as it
+  is. This is a rule for B-125; `Hub.isOld()` and `Hub.heard()` in `apps/dashboard/src/hub/hub.ts` say when it applies.
+- Until there are tiles, the place of the board is empty then.
+
+## Notices of the hub
+
+Approved with B-123: what was wrong when the hub was started, such as a damaged store.
+
+![A notice, opened over the board](images/strip-hub-notice.png)
+
+- **One row in the list of the lane** names it, and nothing moves. Its colour is that of the text, never the one for "needs you" or
+  "failed". With more than one the row says how many.
+- **A tap, a click or Enter opens the whole text** over the board. The lane stays readable, and nobody gets to what is below.
+- **"Got it" and Esc close it**, in every window of that browser, until a hub that was started later says it again. "Got it" ignores
+  the first second, as a takeover does.
+
 ## Layout per screen
 
 | Screen | Layout |

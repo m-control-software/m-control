@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { findProblems } from './look/measure.mjs';
 
 /** `roomy`: everything has its place there, and no part of the page scrolls. */
-const WINDOWS = [
+export const WINDOWS = [
   [2560, 720, 'strip', 'roomy'],
   [1707, 480, 'strip', 'roomy'],
   [844, 300, 'strip', 'roomy'],
@@ -54,6 +54,8 @@ function measure(textMin) {
       (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
   );
   for (const el of shell.querySelectorAll('a, button')) {
+    // Below an opened view, where nobody gets to it.
+    if (el.closest('[inert]')) continue;
     // Its left and its right end are what somebody hits there.
     const { left, right, top, height } = el.getBoundingClientRect();
     const isHit = (x) =>
@@ -105,6 +107,54 @@ function keepOldCredential() {
     });
 }
 
+/**
+ * What the page shows now, in this window: the right layout, and nothing cut, covered or too small.
+ *
+ * @param isOver a view lies over the board, so what is below it does not count
+ */
+export async function checkWindow(
+  tab,
+  [width, height, layout, roomy],
+  what,
+  { shots, name, isOver = false }
+) {
+  await tab.setViewportSize({ width, height });
+  // The layout of a new page: none of these windows is close enough to a border for the layout
+  // before it to hold.
+  await tab.locator(`html[data-layout=${layout}]`).waitFor();
+  await tab.evaluate(() => {
+    document.querySelector('.under').style.display = '';
+    return new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+  });
+  if (shots)
+    await tab.screenshot({
+      path: join(shots, `${name.replaceAll(' ', '-')}.png`),
+    });
+  const found = await tab.evaluate(measure, TEXT_MIN_PX);
+  assert.deepEqual(found.faults, [], what);
+  assert.equal(found.pageScrolls, false, `${what}: the page scrolls`);
+  if (roomy) assert.deepEqual(found.scrolls, [], `${what}: scrolls`);
+  await tab.evaluate((hides) => {
+    document.querySelector('mc-shell').classList.add('stage');
+    if (hides) document.querySelector('.under').style.display = 'none';
+  }, isOver);
+  const { problems, words } = await tab.evaluate(findProblems, {
+    touch: 0,
+    onTile: 0,
+    decide: 0,
+    textMin: 3.5,
+    minTouchPx: 0,
+  });
+  assert.ok(words >= 4, what);
+  // A text that is scrolled away has a place below what covers it.
+  const isScrolled = found.scrolls.length > 0;
+  assert.deepEqual(
+    problems.filter(({ kind }) => !(isScrolled && kind === 'covered')),
+    [],
+    what
+  );
+}
+
 async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
   if (shots) mkdirSync(shots, { recursive: true });
   // Both ways to use it, and both have the longest time of day that the clock can show.
@@ -125,43 +175,16 @@ async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
       await tab.goto(state === 'signed in' ? openFile() : address);
       await tab.getByRole('status').getByText(WORDS[state]).waitFor();
       await tab.evaluate(() => document.fonts.ready);
-      for (const [width, height, layout, roomy] of WINDOWS) {
+      for (const one of WINDOWS) {
+        const [width, height] = one;
         for (const [place, component] of Object.entries(PLACES)) {
           const what = `${width} × ${height}, ${colorScheme}, ${state}, #/${place}`;
-          await tab.setViewportSize({ width, height });
           await tab.evaluate((to) => (location.hash = `#/${to}`), place);
           await tab.locator(component).waitFor();
-          // The layout of a new page: none of these windows is close enough to a border for the
-          // layout before it to hold.
-          await tab.locator(`html[data-layout=${layout}]`).waitFor();
-          await tab.evaluate(
-            () =>
-              new Promise((done) =>
-                requestAnimationFrame(() => setTimeout(done))
-              )
-          );
-          const found = await tab.evaluate(measure, TEXT_MIN_PX);
-          assert.deepEqual(found.faults, [], what);
-          assert.equal(found.pageScrolls, false, `${what}: the page scrolls`);
-          if (roomy) assert.deepEqual(found.scrolls, [], `${what}: scrolls`);
-          await tab.evaluate(() =>
-            document.querySelector('mc-shell').classList.add('stage')
-          );
-          const { problems, words } = await tab.evaluate(findProblems, {
-            touch: 0,
-            onTile: 0,
-            decide: 0,
-            textMin: 3.5,
-            minTouchPx: 0,
+          await checkWindow(tab, one, what, {
+            shots,
+            name: `${width}x${height}-${colorScheme}-${state}-${component}`,
           });
-          assert.ok(words >= 4, what);
-          assert.deepEqual(problems, [], what);
-          if (shots) {
-            const name = `${width}x${height}-${colorScheme}-${state}-${component}`;
-            await tab.screenshot({
-              path: join(shots, `${name.replaceAll(' ', '-')}.png`),
-            });
-          }
         }
       }
     }

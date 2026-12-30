@@ -17,6 +17,8 @@ import { HUB, deviceOf, idOf, knownOf, sessionOf } from './entities';
 const here = deviceOf(1, 'this-machine', 'status', 'content', 'admin');
 const elsewhere = deviceOf(2, 'elsewhere', 'status', 'content');
 
+const STARTED = '2026-12-30T08:00:00.000Z';
+
 let board: Board;
 let stream: EventStream;
 let notResumed: unknown[];
@@ -31,6 +33,7 @@ const streamOf = (of: Board, notices: Notice[] = []) =>
   new EventStream({
     board: of,
     hubId: HUB,
+    startedAt: STARTED,
     notices,
     cursors: newCursors(),
     onNotResumed: (...what) => notResumed.push(what),
@@ -83,6 +86,7 @@ describe('a client without a cursor', () => {
         type: 'start',
         contractVersion: CONTRACT_VERSION,
         hubId: HUB,
+        startedAt: STARTED,
         resumed: false,
         notices: [],
       },
@@ -129,6 +133,8 @@ describe('what was wrong when the hub started', () => {
     const again = connect(here, first.cursor());
     expect(short(again.got)).toEqual(['start, resumed true']);
     expect(told(again)).toEqual(notices);
+    // By this a client knows that it is still the start that it has told about.
+    expect(again.got[0]).toMatchObject({ startedAt: STARTED });
   });
 
   it('is one notice for each thing, without a path', () => {

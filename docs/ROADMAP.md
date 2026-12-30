@@ -127,7 +127,7 @@ This section keeps the detail.
 | `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | B-109 with the Claude observer; B-201 adds the session model |
 | `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), with devices and scopes (B-114), with the event stream (B-115) and with the page of the dashboard (B-105); B-109 brings the first sessions. Its store came with B-119 |
-| `apps/dashboard` | The web UI. | yes, with one page that signs a browser in (B-105). B-123 makes it follow the stream, B-124 brings the shell, B-125 the tiles |
+| `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124) and follows the stream (B-123). B-125 brings the tiles |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
 | `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601) or a native kiosk window, if B-108 needs one. Talks to the hub only through its API. | when needed |
 | `tools/**` | Tool processes. Providers are tools that declare `provides`. | yes |
