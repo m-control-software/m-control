@@ -231,7 +231,7 @@ holds that item back.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
   **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Parts 2, 5 and 6 are left,** best with one set of installs, before B-108.
+  **Parts 2, 5, 6 and 7 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -249,6 +249,9 @@ holds that item back.
      the m-control icon, also in the taskbar, no address bar, and is signed in. Settings → Dark, then Light: the bar on top follows. Drag its window slowly
      from wide to narrow and back: the layout changes once at each border and does not flicker. Then `mctl hub stop`, close the app and open it again: it shows the
      browser's own "can't be reached" page. `mctl hub start` and Reload bring it back.
+  7. **B-123:** with the page open in the browser, `mctl hub stop`: within two seconds the lane says "Can't tell", since when. `mctl hub start`:
+     the page is back within ten seconds, without a reload. Then close the lid for a minute and open it: the page is signed in within seconds, or
+     says since when the hub does not answer. It never looks as before while the hub is gone.
 
 ---
 
@@ -1225,7 +1228,7 @@ nothing when the folder of the user had a letter such as "ł". Vitest of the who
 `@angular/build` pins it. What the verifier left is in B-123, B-124, B-126 and B-127. What only a real computer can show is O-15.
 
 ### B-123 · The page follows the stream
-`doing` · M · deps: B-105 · branch: b-123-the-page-follows-the-stream
+`done` · M · deps: B-105
 Proposal in #62, approved by the owner on 2026-12-30 with its advice: 1 B, 2 C, 3 B. So every tile becomes "No reading" while the hub does not
 answer (a rule for B-125), a notice is a row in the lane that opens over the board, and `start` gets the time when the hub was
 started. Merged after B-124. No page can get the notice of a list that could not be opened: such a hub knows no browser.
@@ -1245,6 +1248,7 @@ ones" and "A laptop that sleeps").
   browser is signed in by then, or each makes a device.
 Done when: a page whose hub is frozen, killed, stopped and replaced says so in time and goes on by itself afterwards (with a real hub
 and a real browser); every notice is shown until it is closed. By hand, for O-15: close the lid for a minute.
+Merged on 2026-12-30 as ff6e924 (#62), verified there. The contract has version 5. By hand: O-15 part 7. What the verifier found is B-128.
 
 ### B-124 · The shell with its layout modes
 `done` · M · deps: B-105
@@ -1269,6 +1273,8 @@ Part 4 of 4, cut from B-105 on 2026-12-30. The tile, large and compact, in every
 then checks instead of its specimen, or real components are not covered. A tile that is too low for all its lines becomes the compact
 tile of the design, and its status and time are never cut or covered.
 While the hub does not answer, every tile is "No reading", hatched, keeps its spot and says what it was last (B-123).
+`Hub.isOld()` and `Hub.heard()` give both. From then on the lane says "The board shows what it said last", as the approved picture has it; today
+the board is empty then.
 Done when: `pnpm look` checks the real components in every theme and font, and in a low window (844 × 300, where the spike cut the
 minutes) no status and no time is cut.
 
@@ -1294,6 +1300,17 @@ Found by the verifier of B-105, none of it urgent; the details are in its verdic
 - `--check` also passes when an icon is missing that only `site.webmanifest` names (B-124).
 Done when: a version whose page is not complete never passes the trial, and its message says what to do; the cause of the second is known
 and repaired, or written down here.
+
+### B-128 · Leftovers of the page that follows the stream
+`todo` · S · deps: B-123
+Found by the verifier of B-123, none of it urgent; the details are in its verdict in #62.
+- `scripts/smoke-page-stream.mjs`: the step with the frozen tab passes without a freeze, and the one with the hidden tab stops the hub, which a
+  hidden tab hears anyway. Nothing in CI covers a tab that is shown again while the hub hangs. It works: tried by hand.
+- "Since 14:29" has 24 hours always, and the clock of the shell follows the language of the browser. Both the same way.
+- `hub-model.test.ts` fails with seed 14 on its count of the states that it has seen, and not on a rule. Its guide says to try other seeds.
+- Two gaps that no hub of today can reach: after a stream that ends with 1013 a code that comes meanwhile is dropped, and an emptied storage in
+  another tab is not read again for the closed notices.
+Done when: undoing the wake-up of the page fails a test in CI; the times look the same in every language; the other two have a test.
 
 ### B-106 · Demo mode
 `doing` · M · deps: B-115 · branch: b-106-demo-mode-and-golden-fixtures
