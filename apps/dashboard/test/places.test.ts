@@ -28,8 +28,9 @@ describe('a place', () => {
     ['/#board', 'mc-no-such-place'],
   ])('%s is %s', async (at, place) => {
     const { page } = await openPage({ at });
-    const main = page.querySelector('main')!;
-    const places = [...main.children].map((one) => one.localName);
+    const places = [...page.querySelector('main .under')!.children].map(
+      (one) => one.localName
+    );
     expect(places.filter((name) => name !== 'router-outlet')).toEqual([place]);
   });
 
@@ -87,7 +88,7 @@ describe('the settings', () => {
   it('change the brightness at once, without a hub', async () => {
     const { page, click } = await openPage({
       at: '/#/settings',
-      state: { is: 'no-answer' },
+      state: { is: 'silent' },
     });
     expect(checked(page)).toEqual(['System']);
     await click('[role=radio]:nth-of-type(2)');

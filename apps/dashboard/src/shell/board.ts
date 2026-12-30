@@ -1,25 +1,26 @@
 import { Component, computed, inject } from '@angular/core';
-import { Visits } from '../hub/visits';
+import { BoardSays } from '../hub/board-says';
+import { Hub } from '../hub/hub';
+import { TodoText } from '../hub/todo';
 import { wordsFor } from '../hub/words';
-import { NoAgents } from './no-agents';
 
-/** The place of the board. Until B-125 brings the tiles, it says why there are none. */
+/**
+ * The place of the board. Until B-125 brings the tiles, it says why there are none. While the hub does
+ * not answer it says nothing: the lane does.
+ */
 @Component({
   selector: 'mc-board',
-  imports: [NoAgents],
+  imports: [BoardSays, TodoText],
   template: `
     <div class="says" role="status">
       @if (words(); as says) {
         @if (isSignedIn()) {
-          <mc-no-agents />
+          <mc-board-says />
           <p class="says-small">{{ says.is }}</p>
         } @else {
           <p class="says-title">{{ says.is }}</p>
           @if (says.todo; as todo) {
-            <p>
-              {{ todo[0] }}<code>{{ todo[1] }}</code
-              >{{ todo[2] }}
-            </p>
+            <p><mc-todo [parts]="todo" /></p>
           }
         }
       }
@@ -27,12 +28,7 @@ import { NoAgents } from './no-agents';
   `,
 })
 export class Board {
-  private readonly state = inject(Visits).state;
-  protected readonly isSignedIn = computed(
-    () => this.state()?.is === 'signed-in'
-  );
-  protected readonly words = computed(() => {
-    const state = this.state();
-    return state && wordsFor(state);
-  });
+  private readonly state = inject(Hub).state;
+  protected readonly isSignedIn = computed(() => this.state().is === 'live');
+  protected readonly words = computed(() => wordsFor(this.state()));
 }

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { KnownDevice, type Scope } from './access.js';
 import { AgentSession } from './session.js';
-import { Id } from './values.js';
+import { Id, Time } from './values.js';
 
 /** What the event stream reports on. Each topic declares who may read it. */
 export interface Topic {
@@ -88,6 +88,9 @@ export const StreamStart = z.object({
   type: z.literal('start'),
   contractVersion: z.int().positive(),
   hubId: Id,
+  startedAt: Time.describe(
+    'When this hub was started. The same for as long as it runs, so it says whether a notice is the one that you have shown.'
+  ),
   resumed: z
     .boolean()
     .describe(

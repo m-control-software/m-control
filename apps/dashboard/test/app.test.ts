@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SignInState } from '../src/hub/visit';
+import type { HubState } from '../src/hub/hub';
 import { versionOf } from '../src/version';
+import { sessionOf } from './fake-hub';
 import { openPage, resizeTo, SIGNED_IN } from './page';
 
 /** What a person reads, and where. */
@@ -14,19 +15,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const NOT_SIGNED_IN: SignInState = { is: 'not-signed-in', wasBefore: false };
+const NOT_SIGNED_IN: HubState = { is: 'not-signed-in', wasBefore: false };
 
 describe('the place of the board', () => {
-  it.each<[SignInState, string]>([
+  it.each<[HubState, string]>([
     [
-      { is: 'signed-in', since: '2025-03-01T10:00:00Z' },
+      { is: 'live', since: '2025-03-01T10:00:00Z' },
       'This browser is signed in since 1 March 2025.',
     ],
-    [{ is: 'signed-in', since: 'x' }, 'This browser is signed in.'],
+    [{ is: 'live', since: 'x' }, 'This browser is signed in.'],
     [NOT_SIGNED_IN, 'Not signed in. Run mctl hub open in a terminal.'],
     [
       { is: 'not-signed-in', wasBefore: true },
-      'Not signed in. This browser was signed in before, but the hub does not know it now. Run mctl hub open in a terminal.',
+      'Not signed in. This browser was signed in before, but the hub does not know it now. mctl hub status says whether its list of devices is the reason. To sign in, run mctl hub open in a terminal.',
     ],
     [
       { is: 'code-refused' },
@@ -36,35 +37,78 @@ describe('the place of the board', () => {
       { is: 'sign-in-failed' },
       'The hub could not sign this browser in. mctl hub status says why.',
     ],
-    [{ is: 'no-answer' }, 'The hub does not answer. Start it: mctl hub start'],
+    [
+      { is: 'not-allowed' },
+      'The hub lets this browser see nothing. Run mctl hub open to sign it in anew.',
+    ],
+    [{ is: 'full' }, 'The hub has too many pages open. This one tries again.'],
+    [
+      { is: 'unfit' },
+      'This page and the hub do not fit together. Start the hub again: mctl hub stop, then mctl hub start.',
+    ],
+    // The lane says it.
+    [{ is: 'silent' }, ''],
+    [{ is: 'starting' }, ''],
   ])('says for %j: %s', async (state, text) => {
-    const { textOf } = await openPage({ state });
-    if (state.is === 'signed-in')
-      expect(textOf('[role=status] .says-small')).toBe(text);
-    else expect(textOf('[role=status]')).toBe(text);
+    const { page, textOf } = await openPage({ state });
+    if (state.is === 'live') expect(textOf('.says > .says-small')).toBe(text);
+    else {
+      expect(textOf('.says')).toBe(text);
+      expect(page.textContent).not.toContain('No agents');
+    }
+    // Exactly one thing at a time.
+    expect(textOf('.gone')).toBe(
+      state.is === 'silent'
+        ? 'Can’t tell The hub does not answer. mctl hub status says more. This page goes on by itself.'
+        : ''
+    );
   });
 
   it('says on the first day that no agent can be read, and promises nothing', async () => {
     const { page, textOf } = await openPage();
-    expect(textOf('[role=status]')).toBe(
-      'No agents yet This version of m-control cannot read an agent session yet. When it can, each session gets its place here. This browser is signed in since 30 December.'
+    expect(textOf('.says')).toBe(
+      'No agents yet This version of m-control cannot read an agent session yet. When it can, each session gets its place here. The hub knows no session, and 2 devices. This browser is signed in since 30 December.'
     );
     expect(textOf('.lane h2')).toBe('No agents');
-    expect(textOf('.lane p')).toBe('This version reads none yet.');
+    expect(textOf('.lane-body p')).toBe('This version reads none yet.');
     expect(page.textContent).not.toContain('Nothing needs you');
   });
 
+  it.each([1, 3])(
+    'never says that there are no agents while the hub has %d',
+    async (n) => {
+      const { page, hub, settle, textOf } = await openPage();
+      hub.sessions.set(Array.from({ length: n }, (_, i) => sessionOf(i)));
+      await settle();
+      const sessions = n === 1 ? '1 session' : `${n} sessions`;
+      expect(textOf('.says')).toBe(
+        `${sessions}, not shown yet This version of m-control cannot draw a session. The hub knows ${sessions}, and 2 devices. This browser is signed in since 30 December.`
+      );
+      expect(page.textContent).not.toMatch(/no agents|no session/i);
+      expect(textOf('.lane-body')).toBe('');
+      hub.sessions.set([]);
+      await settle();
+      expect(textOf('.lane h2')).toBe('No agents');
+    }
+  );
+
   it('claims nothing about agents while the browser is not signed in, or nobody knows', async () => {
-    const { page, known, settle, textOf } = await openPage({ state: null });
-    expect(textOf('[role=status]')).toBe('');
+    const { page, hub, settle, textOf } = await openPage({
+      state: { is: 'starting' },
+    });
+    expect(textOf('.says')).toBe('');
     expect(page.textContent).toContain('v1.2.3-dev');
     expect(page.textContent).not.toContain('No agents');
-    known.set(NOT_SIGNED_IN);
+    hub.state.set(NOT_SIGNED_IN);
     await settle();
     expect(page.textContent).not.toContain('No agents');
-    known.set(SIGNED_IN);
+    hub.state.set(SIGNED_IN);
     await settle();
     expect(textOf('.lane')).toContain('No agents');
+    // What it had is old then.
+    hub.state.set({ is: 'silent' });
+    await settle();
+    expect(page.textContent).not.toMatch(/No agents|devices/);
   });
 });
 

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The dashboard follows its hub, and says when it is gone.** A page that is open shows what the hub knows as it changes,
+  so far how many sessions and devices. When the hub stops, the page says within two seconds that it does not answer, when it
+  hangs within ten, and since when; it goes on by itself, without a reload and without a new code. It asks again at the moment
+  when its tab is shown or the machine wakes up, so it never looks calm with old data. After an update of the hub the page loads itself
+  again, once. What was wrong at the start of the hub, a damaged store or list of devices, is a row in the lane that opens over
+  the board, until it is closed. Tabs that open at the same time are one device, and a hub that answers late still signs the browser
+  in. A new field in the first message of the stream says when the hub was started: the contract has version 5. The specs are
+  `dashboard` and `hub-api`.
+
 - **The dashboard has its frame, and can be installed as an app.** The page chooses one of three layouts by its window: the
   strip for the Xeneon and for a low window, the desktop, or the ultrawide. Each has the lane, the place of the board, the
   logo, the version, the time and the way to the settings; the desktop and the ultrawide have a bar with a tab for each

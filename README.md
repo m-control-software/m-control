@@ -55,7 +55,8 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
   `mctl hub stop` before you install such a version again.
 - **The dashboard:** `mctl hub start`, then `mctl hub open`. The second command opens the page in your default
   browser and signs that browser in; after that, the address alone is enough. So far the page has
-  its frame and its brightness (Settings, Appearance), and shows no agent yet. Chrome and Edge can install it as an app,
+  its frame and its brightness (Settings, Appearance), and shows no agent yet. It stays connected by itself: when the hub stops or
+  hangs, the page says so and since when, and it goes on when the hub is back. Chrome and Edge can install it as an app,
   with the button in the address bar. When no browser opens, open the file that the command names, within a
   minute: a `.html` file can be bound to another program on your computer. Each browser is signed in by itself, and
   the installed hub and the one of a checkout are two addresses.

@@ -125,7 +125,10 @@ export class Shell {
         'a[href], button:not(:disabled)'
       ),
     ].filter(
-      (one) => one !== activeElement && one.checkVisibility?.() !== false
+      (one) =>
+        one !== activeElement &&
+        !one.closest('[inert]') &&
+        one.checkVisibility?.() !== false
     );
     let to = 0;
     if (activeElement && activeElement !== body)

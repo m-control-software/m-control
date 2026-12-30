@@ -29,6 +29,16 @@ mc-shell.is-stacked {
     );
 }
 
+/* With nothing to say it is not even a band. What it says is a heading or a control. */
+mc-shell.is-stacked .lane:not(:has(h2, button)) {
+  margin-top: calc(var(--sp-1) * -1);
+}
+
+mc-shell.is-stacked .lane:not(:has(h2, button)),
+mc-shell.is-stacked .lane:not(:has(h2, button)) .lane-body {
+  padding: 0;
+}
+
 /* ── the bar ── */
 .bar {
   grid-column: 1 / -1;
@@ -166,7 +176,11 @@ mc-shell.is-stacked {
   min-height: 0;
 }
 
-.place > router-outlet {
+.under {
+  display: contents;
+}
+
+.under > router-outlet {
   display: none;
 }
 
