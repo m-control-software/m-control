@@ -48,7 +48,21 @@ function measure(textMin) {
   shell.append(probe);
   const touch = parseFloat(getComputedStyle(probe).height);
   probe.remove();
+  const scrolls = [...shell.querySelectorAll('*')].filter(
+    (el) =>
+      /auto|scroll/.test(getComputedStyle(el).overflowY) &&
+      (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
+  );
   for (const el of shell.querySelectorAll('a, button')) {
+    // Its left and its right end are what somebody hits there.
+    const { left, right, top, height } = el.getBoundingClientRect();
+    const isHit = (x) =>
+      el.contains(document.elementFromPoint(x, top + height / 2));
+    if (
+      !scrolls.some((one) => one.contains(el)) &&
+      !(isHit(left + 2) && isHit(right - 2))
+    )
+      faults.push(`${el.ariaLabel ?? el.innerText}: covered, or outside`);
     const { offsetWidth, offsetHeight } = el;
     if (Math.min(offsetWidth, offsetHeight) < touch - 0.5)
       faults.push(
@@ -67,13 +81,7 @@ function measure(textMin) {
     pageScrolls:
       root.scrollHeight > root.clientHeight ||
       root.scrollWidth > root.clientWidth,
-    scrolls: [...shell.querySelectorAll('*')]
-      .filter(
-        (el) =>
-          /auto|scroll/.test(getComputedStyle(el).overflowY) &&
-          (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
-      )
-      .map((el) => el.className),
+    scrolls: scrolls.map((el) => el.className),
   };
 }
 
@@ -172,7 +180,12 @@ async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
     // Below the smallest size the window scrolls, and the text is as large as above it.
     await tab.setViewportSize({ width: 500, height: 200 });
     const small = await tab.evaluate(measure, TEXT_MIN_PX);
-    assert.deepEqual([small.pageScrolls, small.faults], [true, []]);
+    assert.equal(small.pageScrolls, true);
+    // What is outside can be scrolled to.
+    assert.deepEqual(
+      small.faults.filter((fault) => !fault.endsWith('outside')),
+      []
+    );
     assert.deepEqual(reports, [], 'the layouts: the browser reports');
     await tab.context().close();
   }
@@ -247,10 +260,12 @@ async function checkPlaces({
   const { tab, reports } = await openTab(await newContext());
   const hash = () => tab.evaluate(() => location.hash);
   const goTo = (to) => tab.evaluate((one) => (location.hash = one), to);
-  await tab.goto(`${address}/#/settings`);
+  await tab.goto(`${address}/#/nowhere`);
+  await tab.getByText('No such place').waitFor();
+  await goTo('#/settings');
   await tab.getByRole('heading', { name: 'Appearance' }).waitFor();
   assert.equal(await hash(), '#/settings/appearance');
-  await goTo('#/nowhere');
+  await tab.goBack();
   await tab.getByText('No such place').waitFor();
   await tab.getByRole('link', { name: 'Go to the board' }).click();
   await tab.getByText('Not signed in.').waitFor();

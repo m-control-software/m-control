@@ -7,8 +7,8 @@ the code and knows only the repository. The owner answered 1 B, 2 B, 3 B, 4 A, 5
 [Other answers](#other-answers) says what was not chosen.
 
 Decided before, and no choice here: the content policy, places after `#`, a script file for the theme, no service
-worker ([design of B-105](../archive/2026-12-30-b-105-page-from-the-hub/design.md), decisions 1, 4 and 5, and its
-"Traps"); the look ([docs/design/README.md](../../../docs/design/README.md), `mockup.html`: `.top`, `.lane`,
+worker ([design of B-105](../2026-12-30-b-105-page-from-the-hub/design.md), decisions 1, 4 and 5, and its
+"Traps"); the look ([docs/design/README.md](../../../../docs/design/README.md), `mockup.html`: `.top`, `.lane`,
 `.lanefoot`, `.none`, Settings → Appearance); that a screen keeps its brightness in its browser (README, "Where
 settings are stored"); the rules of `apps/dashboard/AGENTS.md` and `packages/tokens/AGENTS.md`.
 
@@ -63,9 +63,10 @@ width / height in CSS px:
 
 - **The smallest shell is 160 × 60 units** (640 × 240 px at the floor). Below it the document scrolls; nothing is
   squeezed. That is the whole answer to "a very small window" and to a phone until Phase 7.
-- **Who sets it.** `src/index.html` keeps `data-layout="desktop"`. `main.ts` sets the attribute from the window before
-  the application starts: nothing is drawn before Angular draws, so no script in the head is needed for it. A service
-  of the shell sets it again on `resize`, with the current one. The tokens do the rest.
+- **Who sets it.** `src/index.html` keeps `data-layout="desktop"`. The service `WindowLayout` of the shell sets the
+  attribute with its first render, before anything is drawn, and again on `resize` with the current layout. It does so in
+  an effect, so the attribute and the parts of the shell change in one frame: set in the listener itself, a picture showed
+  the bar of the desktop with the sizes of the strip (tried). The tokens do the rest.
 - The lane is `min(80 units, 40 %)` wide, so a narrow window keeps a board.
 
 ### 2. The shell
@@ -81,17 +82,24 @@ The grid, in the words of the mockup (the classes there are the reference for si
   so "Agents" stays marked while they are open; `aria-current="page"` is there only on the board itself. An address
   that names no place marks none.
 - **strip:** no bar. The lane has the foot (`.lanefoot`): the symbol, the version, the clock, and Settings as a square
-  button with the icon `settings` of the tokens.
+  button with the icon `settings` of the tokens. In the narrowest windows the foot has two lines: the clock with "PM" does
+  not fit next to the version there. "PM" is small in both, so that 844 px still have one line.
 - **A window that is higher than wide** (`r` < 1, with the 5 % of decision 1): the bar, then the lane over the whole
   width and as high as its content, then the main place. `layoutFor` says so with a second value, `stacked`.
 - **Three named places** for whoever uses the shell, by content projection, each taking no room while it is empty:
   `lane-top`, the first thing in the lane; `lane-list`, below it; and `over-board`, a layer over the main place
-  and over nothing else, so the lane stays readable under an opened view. The shell gives the places and no look.
+  and over nothing else, so the lane stays readable under an opened view. An element there that is empty is not shown. The
+  shell gives the places and no look. A fourth, `lane-calm`, is for what the lane says when there is nothing to list.
   See [decision 9](#9-the-seam-with-b-123).
-- **Until B-209 the lane says "No agents" and one line** below `lane-list` (question 3), as the mockup's lane without
-  sources does, and not when [decision 9](#9-the-seam-with-b-123) says that the hub has a session.
+- **Until B-209 the lane says "No agents" and one line** in `lane-calm` (question 3), as the mockup's lane without
+  sources does. Only for a browser that is signed in: before that nobody knows what the hub has, and the page claims
+  nothing. It is the component `mc-lane-no-agents`, and `app.ts` decides whether it is there.
+- **What has no room scrolls in its own part,** the lane, the board or the settings, and never the page. That happens
+  only close to the smallest size: `smoke-page` names the windows in which nothing scrolls.
 - **The clock** shows hours and minutes in the form of the browser's language, from `Date.now()` at each tick, never
   by counting ticks (B-105, "A laptop that sleeps").
+- **The arrow keys** move between the controls of the whole page (`src/shell/arrows.ts`, with the rule of the mockup), and
+  leave a window alone that scrolls. Enter is the browser's own.
 - Buttons are at least `--touch` high. Text of m-control is never cut: the version and the clock do not shrink.
 
 ### 3. Brightness
@@ -111,8 +119,8 @@ The grid, in the words of the mockup (the classes there are the reference for si
   `background: var(--c-panel)` in `styles.css`, and the content is `getComputedStyle(document.documentElement)
   .backgroundColor`. A custom property is not resolved by `getComputedStyle`, a background is (tried). It is set again
   when the brightness changes and when the system changes (`matchMedia('(prefers-color-scheme: dark)')`). Tried in an
-  installed app: its bar follows a changed tag at once. Tried with a colour written as hex; that Chrome takes the
-  `rgb(…)` form there is read.
+  installed app: its bar follows a changed tag at once. Tried in an installed app with the `rgb(…)` form too, which is
+  what the browser gives.
 - **Not in the head script:** Angular's build puts the style sheet at the end of the head, behind any script there, so
   that script cannot ask for a colour. Until the service runs, the bar has the colour of the manifest: question 4.
 
@@ -129,25 +137,33 @@ back and forward, an unknown place, each without a report.
 | ADR-0017's note of B-105 | Names it | |
 
 - **The board decides what it shows:** not signed in → what `.door` says today (the words of `wordsFor`), in the main
-  place; signed in → the statement of question 3 with "This browser is signed in since …". The settings need no hub.
+  place; signed in → the statement of question 3, the component `mc-no-agents`, and below it "This browser is signed in
+  since …". The settings need no hub.
+- **Icons:** the tokens have them as text, and the page takes no text as HTML. `<svg mcIcon="settings">` makes their
+  elements one by one; a test compares every one with its text.
 - **Settings** (`src/shell/settings.ts`): the layout of the design, `.settings` with `.snav` (the one section
   Appearance, and Close, which leads to the board) and the page with the row Brightness: three `.pick`, the chosen one
-  marked, "This screen only". Arrow keys and Enter work as in the design. On the strip the lane stays next to it.
+  marked, "This screen only". Arrow keys and Enter work as in the design: an arrow moves, Enter chooses,
+  Esc closes. Something that lies over the settings and takes Esc itself has to call `preventDefault`. On the strip the lane stays next to it.
 
 ### 5. A code that arrives in an open tab
 
-`takeCode` of today runs once, at the load. For later ones `main.ts` registers a listener **for `popstate`, before the
-application starts**:
+`takeCode` of today runs once, at the load. For later ones `onLaterCode` in `src/hub/code.ts` registers a listener **for
+`popstate`, before the application starts** and in the capture phase, so that it runs before the one of the router. When
+the hash starts with `#code=`, it calls `history.replaceState` with the place where the page is, and hands the code on.
 
-- it remembers the last hash that was no code;
-- when the hash starts with `#code=`, it calls `history.replaceState` with that remembered place, and hands the code
-  on ([decision 9](#9-the-seam-with-b-123)).
+**The place comes from the router** (`router.url`), and from the address of the load until the router has started. The
+listener cannot remember it by itself, as this design said at first: a tap on a link moves the page with `pushState`, and
+that fires no `popstate`. The page would have gone back to the place of the load.
+
+**One visit at a time.** `Visits` in `src/hub/visits.ts` runs the visit of the load and one for each later code, one after
+the other. A code waits while a visit runs, and of two that wait the newer one counts. Two trades at once would leave the
+hub with a device that nobody has. Tried with two codes in one tick and a third by a navigation: one device.
 
 Tried, with a hash set by a script and with a navigation of the tab to `/#code=…`: the address shows the place as
 before, the router does not move, back and forward never show the code, and one more entry of the same place is left
 in the history. **A listener for `hashchange` is too late** (tried): the router has read the address by then, opens
-"no such place" and writes the code back into the address, encoded. The router listens to `popstate`, which comes
-first, and a listener that was registered earlier runs earlier.
+"no such place" and writes the code back into the address, encoded.
 
 ### 6. The logo
 
@@ -209,42 +225,37 @@ owner), and its proposal is pushed: its decisions 7 to 9 name what it expects he
 
 | File | This change | B-123, afterwards |
 |---|---|---|
-| `src/app.ts` | The template: `mc-shell` with its three places empty, and `<router-outlet />`. `wordsFor`, `VERSION` and `VISIT` stay where they are | `<mc-hub-gone>` into `lane-top`; the row of `<mc-notices>` into `lane-list` and its opened view into `over-board`; `wordsFor` moves to `src/hub/words.ts` |
-| `src/main.ts` | The layout before the start, the listener of decision 5, the router | `Hub` in place of `VISIT` and `visitHub`; the listener calls `offerCode()` |
-| `src/styles.css` | Loses `.door` and `:root`; gains the `@import` of `shell/*.css` and `html` | One `@import` line |
-| `scripts/smoke-page.mjs` | The steps of [the check](#the-check); `expectPage` asks the shell | One line that calls its own script |
+| `src/app.ts` | `mc-shell`, with `mc-lane-no-agents` in `lane-calm` and `<router-outlet />` | `<mc-hub-gone>` with `lane-top`; the row of `<mc-notices>` with `lane-list` and its opened view with `over-board`; the condition of `mc-lane-no-agents` |
+| `src/shell/board.ts` | The words of the sign-in, or `<mc-no-agents />` | `<mc-board-says />` in the place of `<mc-no-agents />`, `Hub` in the place of `Visits`; `no-agents.ts` loses its first component |
+| `src/hub/visits.ts` | New: the state of the sign-in, and one visit at a time | Goes, with `visit.ts` and `who-am-i.ts`: `Hub` has `state()` and `offerCode()` |
+| `src/hub/words.ts` | New: `wordsFor`, moved from `app.ts` | Its own words |
+| `src/main.ts` | The listener of decision 5, the router | `Hub` in the place of `Visits` |
+| `src/styles.css` | Three `@import`s and `html` | One `@import` line |
+| `scripts/smoke-page.mjs` | `expectPage` asks the shell; one line calls `smoke-page-shell.mjs` | One line that calls its own script |
 
-- **What `main` has after this change:** the shell with the lane and three empty places, and a sign-in that still
-  asks once: `VISIT` becomes `(code: string | null) => Promise<SignInState>`, called at the start with the code of
-  the address and again by the listener for a later one.
-- **What the shell needs from B-123, and gets by two inputs of the board and the lane, not by the stream:** the state
-  of the sign-in, and **how many sessions the hub has.** Until B-123 the second is always zero. From B-123 on it is the
-  count of its `Hub`, and with one session or more the board and the lane stop saying "No agents": the board says
-  that the hub knows that many sessions and that this version cannot draw them yet, and the lane says nothing. A demo
-  hub of B-106 has sessions before B-125 has tiles, and the page must not deny them. B-125 replaces that sentence by
-  the board.
-- **"The hub does not answer" leaves the board:** it is one of the states that the main place shows after this
-  change, and `<mc-hub-gone>` of B-123 says it in the lane. B-123 removes it from the board when it adds its
-  component.
-- **The other order** works too: B-123 keeps the one column of B-105, and this change then moves its two components
-  into the three places untouched.
+- **How many sessions the hub has is not asked here.** The orchestrator's advice of 2026-12-30: `<mc-board-says>` knows it
+  and takes the place of the statement, so an input that is always zero until then would only be taken out again. The
+  statement is a component of its own for that reason. The spec says what has to be true.
+- **"The hub does not answer" leaves the board** with B-123, whose `<mc-hub-gone>` says it in the lane.
 
 ## The check
 
-`scripts/smoke-page.mjs`, in the built page from the built hub, each step failing on any report of the browser:
+`scripts/smoke-page-shell.mjs`, called by `smoke-page.mjs`, in the built page from the built hub. Each step fails on any
+report of the browser:
 
-1. For each bold row of the table in decision 1, dark and light (`colorScheme`): the layout is the one of the table;
-   the document does not scroll; no text of the shell is cut or covered (`scripts/look/measure.mjs` has that
-   measure); no text is smaller than 14 px and no button lower than `--touch`. `--shots=<folder>` writes a picture of
-   each for the verifier, who looks at them.
-2. Brightness: choose Dark with a light system; the ground is dark, after a reload from the first frame
-   (`data-mode` is there before the application), and in a second tab without a reload.
-3. Places: `#/settings`, back, an unknown place, and a code after `#` in the open tab, which leaves the address and
-   the history.
+1. Eleven windows, from 640 × 240 to 3440 × 1440, with the three places in each: the layout is the one of the table; the
+   document does not scroll, and in ten of them no part of it either; no text is cut or covered
+   (`scripts/look/measure.mjs`) or smaller than 14 px; no control is lower than `--touch`, covered or outside. Once
+   dark with a mouse, signed in and with the longest words of somebody who is not, and once light with a touch screen. The
+   clock says "12:48 PM", the longest it can. `--shots=<folder>` writes a picture of each for the verifier.
+2. Brightness: Dark in a light system, chosen with the keyboard; the ground of every frame after a reload is dark; a second
+   tab follows within a second; the logo and the colour for the bar follow.
+3. Places: `#/settings`, back, an unknown place, and three codes in an open tab, which leave the address and the history
+   and make one device.
 4. The app: decision 8, and the content type of the manifest and of an icon.
 
 Unit tests in `apps/dashboard/test/` and `packages/tokens/test/`: `layoutFor` over the whole table and both sides of
-every band; the board and the lane with no session and with three; the service of the brightness; the head script; the listener of decision 5; the logo and the manifest
+every band; the board and the lane in every state of the sign-in; the service of the brightness; the head script; the listener of decision 5; the logo and the manifest
 against the files. By hand, one line for O-15: install the page from Chrome or Edge on Windows, look at the bar and
 the icon in the taskbar, and start the app once while the hub is stopped.
 
@@ -266,8 +277,12 @@ the icon in the taskbar, and start the app once while the hub is stopped.
 | `import { ICONS } from '@m-control/tokens'` in the page | Builds |
 | The shell as a static page with `tokens.css` at five window sizes, dark and light, with the lane in each | The pictures of the proposal |
 
+**Tried while it was built:** the installed app in a window, under Xvfb: the bar has the colour of the page in light and
+follows a tap on Dark. Two places in 260 windows between 640 × 240 and 1540 × 1040 in American English, and in 65 of them
+in Polish, Korean, Arabic and Bulgarian, for the form of the clock: nothing is cut or covered, and the page never scrolls.
+
 **Only read or reasoning:** the bar of an installed app on Windows, and Edge; an install by a click; the feel of the
-5 % while dragging; the shell as Angular components (the styles are the same global files); `rgb(…)` in the tag.
+5 % while a hand drags.
 
 ## Other answers
 
@@ -300,7 +315,7 @@ the icon in the taskbar, and start the app once while the hub is stopped.
   shell tells them apart.
 - **For a moment at the start the bar has the manifest's colour,** which is dark also in a light system. → Question 4.
   Two static tags with `media` would close it for the default theme and add raw colours to `index.html`; not done.
-- **The page is 20 % larger.** → Read from memory on the same machine; Phase 7 decides on compression (B-105).
+- **The page is a quarter larger:** 714 kB of script in place of 564, by the router, the shell and the tokens. → Read from memory on the same machine; Phase 7 decides on compression (B-105).
 - **A third of the size is question 2.** → With A, this item is 2 sessions.
 
 ## Documents

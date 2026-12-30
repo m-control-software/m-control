@@ -140,28 +140,40 @@ own, and the colour that the page names for that window SHALL follow the brightn
 - **THEN** the bar of its window changes with the page
 
 ### Requirement: The page claims nothing about agents that it cannot read
-While the hub has no session, the lane and the place of the board SHALL say that no agent can be read yet. They SHALL
-NOT say so about a hub that has a session. The page SHALL NOT say that nothing needs the user, and SHALL NOT offer a
+To a browser that is signed in, while the hub has no session, the lane and the place of the board SHALL say that no agent
+can be read yet. They SHALL NOT say so about a hub that has a session, and SHALL NOT say anything about agents to a
+browser that is not signed in. The page SHALL NOT say that nothing needs the user, and SHALL NOT offer a
 setting that does not exist.
 
 #### Scenario: The first day
 - **WHEN** a browser that is signed in opens the page
 - **THEN** the board says that no agent can be read yet, and that this browser is signed in
 
-## MODIFIED Requirements
+#### Scenario: Before the sign-in
+- **WHEN** a browser that is not signed in opens the page
+- **THEN** neither the lane nor the board says anything about agents
 
-### Requirement: The code leaves the address at once
-The page SHALL take the code out of the address bar before it does anything else, whether the code is used or not:
-when it is loaded with one, and when one arrives after `#` in a page that is open already. In the second case the
-address SHALL show the place that the page showed before, and the code SHALL NOT be reachable with the back or the
-forward button. The page SHALL NOT show, log or keep the code or the credential anywhere but the credential in its
-storage.
-
-#### Scenario: After the sign-in
-- **WHEN** the page was opened with a code
-- **THEN** the address bar shows the address without it
+### Requirement: A code that comes into an open page is used there
+A page that is open already SHALL take a code that arrives after `#` out of its address, and the address SHALL show the
+place that the page showed before. The code SHALL NOT be reachable with the back or the forward button. A page that is
+not signed in SHALL trade it as at its load. Codes that arrive one right after the other SHALL NOT make more than one
+device.
 
 #### Scenario: Into an open page
 - **WHEN** the page shows the settings, and its address is changed to one with a code after `#`
 - **THEN** the page still shows the settings, the address bar shows their address, and no step back or forward
   shows the code
+
+#### Scenario: Two codes at once
+- **WHEN** two codes come into a page that is not signed in, the second one before the first one was answered
+- **THEN** the page is signed in, and the hub has one more device
+
+## MODIFIED Requirements
+
+### Requirement: The code leaves the address at once
+The page SHALL take the code out of the address bar before it does anything else, whether the code is used or not. The
+page SHALL NOT show, log or keep the code or the credential anywhere but the credential in its storage.
+
+#### Scenario: After the sign-in
+- **WHEN** the page was opened with a code
+- **THEN** the address bar shows the address without it, and the place of the board

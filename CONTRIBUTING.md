@@ -102,7 +102,7 @@ The steps, in order:
 | `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
 | `build` | The page of the dashboard, and the bundles of `mctl` and the hub |
 | `smoke` | The bundles end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python`, and starts, asks and stops the hub, whose bundle must run without `node_modules` |
-| `smoke-page` | The built page from the built hub, in the installed Chrome: the file of `mctl hub open` signs the browser in, a second time adds no device, and another page cannot show it in a frame. It fails when the browser reports anything at all. The hub sends a content policy with the page, and the dev server does not, so only this step sees what that policy refuses |
+| `smoke-page` | The built page from the built hub, in the installed Chrome: the file of `mctl hub open` signs the browser in, a second time adds no device, and another page cannot show it in a frame. Nothing is cut, covered or too small in eleven windows, a brightness holds from the first frame on, and Chrome can install the page. It fails when the browser reports anything at all. The hub sends a content policy with the page, and the dev server does not, so only this step sees what that policy refuses |
 | `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back. A hub that runs must follow both, with the page of its version, next to one of the checkout, and must not hold the output of `install.mjs` |
 
 The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
@@ -134,7 +134,7 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there. When
 
 **Build fails:** usually a missing import or build order; `packages/core/dist/` and `packages/contracts/dist/` must exist before `mctl` and the hub build, and the page of the dashboard before the hub.
 
-**Smoke-page fails:** the message has what the browser said. `node scripts/smoke-page.mjs` repeats it after `pnpm build`. A style in a component, or an import that moved above `./no-eval`, works on the dev server and fails here: `apps/dashboard/AGENTS.md`.
+**Smoke-page fails:** the message has what the browser said. `node scripts/smoke-page.mjs` repeats it after `pnpm build`, and with `--shots=<folder>` it writes a picture of every window. A style in a component, or an import that moved above `./no-eval`, works on the dev server and fails here: `apps/dashboard/AGENTS.md`.
 
 **Mutation fails:** a survivor in the report is a change that no test noticed. Write that test, or leave it when the change makes no difference. When the score rises for good, raise `break`; never lower it.
 

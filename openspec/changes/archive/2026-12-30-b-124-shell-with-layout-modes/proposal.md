@@ -116,10 +116,10 @@ Pictures: `q1-navigation.png` to `q5-portrait.png`, and `shell-*.png` for the sh
 
 ## Impact
 
-- `apps/dashboard`: `src/shell/` (new), `src/app.ts`, `src/main.ts`, `src/styles.css`, `src/index.html`, `public/`,
+- `apps/dashboard`: `src/shell/` (new), `src/hub/` (a code in an open tab, one visit at a time), `src/app.ts`, `src/main.ts`, `src/styles.css`, `src/index.html`, `public/`,
   `package.json` (new: `@angular/router` 22.3.4, the release of the Angular that is there), `AGENTS.md`.
 - `packages/tokens`: the smallest unit, and the rule that chooses a layout, as data with one function.
 - `apps/hub/src/adapters/page.ts`: two file types.
 - `scripts/smoke-page.mjs`: the table of windows in both modes, the places, the app. A few seconds more in `verify`.
-- The page grows from 564 kB to about 690 kB (tried), all of it the router.
+- The script of the page grows from 564 kB to 714 kB: the router is 111 kB of it, the shell and the tokens are the rest.
 - B-123 changes the same four files, and is merged after this change: [the seam](design.md#9-the-seam-with-b-123).
