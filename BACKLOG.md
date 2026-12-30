@@ -1271,7 +1271,7 @@ installed as an app.
 Merged on 2026-12-30 as 3832b76 (#60), verified there. By hand: O-15 part 6. Whether the 5 % at the border of a layout feels right, only a hand can say.
 
 ### B-125 · Tiles and the kitchen sink
-`todo` · M · deps: B-124
+`doing` · M · deps: B-124 · branch: b-125-tiles-and-the-kitchen-sink
 Part 4 of 4, cut from B-105 on 2026-12-30. The tile, large and compact, in every status; tooltips for names that are cut
 (`docs/design/README.md`, "Names that do not fit"); a kitchen-sink place that shows every component in every state, which `pnpm look`
 then checks instead of its specimen, or real components are not covered. A tile that is too low for all its lines becomes the compact
@@ -1312,7 +1312,7 @@ Merged on 2026-12-30 as c82588a (#63), verified there. The build writes a list o
 silent when `mctl` itself had stood still: repaired. The other flaky tests were wrong, each with its measured cause in #63.
 
 ### B-128 · Leftovers of the page that follows the stream
-`todo` · S · deps: B-123
+`doing` · S · deps: B-123 · branch: b-128-leftovers-of-the-page-that-follows-the-str
 Found by the verifier of B-123, none of it urgent; the details are in its verdict in #62.
 - `scripts/smoke-page-stream.mjs`: the step with the frozen tab passes without a freeze, and the one with the hidden tab stops the hub, which a
   hidden tab hears anyway. Nothing in CI covers a tab that is shown again while the hub hangs. It works: tried by hand.
@@ -1336,13 +1336,14 @@ Merged on 2026-12-30 as b641381 (#61), verified there. The label stands below th
 The contract has version 6. By hand: O-15 part 8. What the verifier found is B-129.
 
 ### B-129 · Leftovers of the demo and of the list of devices
-`todo` · S · deps: B-106, B-126
+`doing` · S · deps: B-106, B-126 · branch: b-129-leftovers-of-the-demo-and-of-the-list-of-d
 Found by the verifiers of B-106 and B-126, none of it urgent; the details are in their verdicts in #61 and #64.
 - With `M_CONTROL_STATE_DIR` on the folder of a demo, `mctl hub stop` and `open` without `--demo` mean the demo, and `start` refuses it. All three the same way.
 - `mctl hub status --demo` on a real hub that hangs, reached through a link, names a command that leaves that hub alone. A demo that cannot have its port says "The hub did not start".
 - `CHANGELOG.md` says that the label is next to the version. The dev server of the page always asks the hub of the checkout, so nobody can work on the page against a demo.
 - Two questions for the owner: shall the board of a demo say "8 made-up sessions", and shall the installed app of a demo be called "m-control demo"? Today both say the same as the real one, with
   the label and the frame next to it. Two installed apps with one name and one icon can be mixed up in the taskbar. The orchestrator's advice is yes to both.
+  **Answered by the owner on 2026-12-30:** yes to both. The board of a demo says "8 made-up sessions", and the installed app of a demo is called "m-control demo".
 - An entry in `devices.json` that calls itself the command line and has a digest is a credential that works, and cannot be removed. Nobody gets one without writing into that file. Refuse only the
   entry without a digest. Two entries with one id cannot be removed by any input.
 - "Last here" is noted once an hour, so a browser that was here just after midnight can show the day before. A refusal of the hub in a race is told as "The hub stops", whatever it was.
