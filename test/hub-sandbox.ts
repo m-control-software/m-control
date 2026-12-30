@@ -99,7 +99,7 @@ export function useHubBuild(): void {
       fs.mkdirSync(page);
       fs.writeFileSync(
         path.join(page, 'index.html'),
-        '<meta content="%M_CONTROL_VERSION%"><script src="main.js"></script>'
+        '<meta content="%M_CONTROL_VERSION%"><meta name="m-control-demo" content="%M_CONTROL_DEMO%"><script src="main.js"></script>'
       );
       fs.writeFileSync(path.join(page, 'main.js'), 'the script');
       const mctl = path.join(root, 'apps/mctl/dist/bundle');
@@ -237,9 +237,14 @@ export function newBox(
     HOME: home,
     USERPROFILE: home,
     M_CONTROL_HUB_PORT: '0',
+    M_CONTROL_DEMO_PORT: '0',
   };
   /** Every folder that a hub of this test can have. */
-  const states = new Set([inHome('state'), inHome('state-dev')]);
+  const states = new Set<string>();
+  const demoOf = (folder: string) => path.join(folder, 'demo');
+  const mayHaveHub = (folder: string) => states.add(folder).add(demoOf(folder));
+  mayHaveHub(inHome('state'));
+  mayHaveHub(inHome('state-dev'));
   /** Hubs that a test has seen. It can delete what else would name them. */
   const known = new Set<number>();
 
@@ -265,7 +270,7 @@ export function newBox(
     } = {}
   ) => {
     if (extra.M_CONTROL_STATE_DIR) {
-      states.add(path.resolve(work, extra.M_CONTROL_STATE_DIR));
+      mayHaveHub(path.resolve(work, extra.M_CONTROL_STATE_DIR));
     }
     const script = copy
       ? path.join(rootOf(copy), 'apps/mctl/dist/index.js')
@@ -329,6 +334,8 @@ export function newBox(
   }, 60_000);
 
   return {
+    /** The state folder of its demo hub. */
+    demo: demoOf(state),
     env,
     home,
     inHome,

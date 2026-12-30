@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { CONTRACT_VERSION, type Notice, STREAM } from '@m-control/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -111,6 +112,68 @@ describe('a page that is signed in', () => {
   it('asks the health every five seconds', async () => {
     await live(20_100);
     expect(hub.asked).toBe(5);
+  });
+});
+
+describe('a demo', () => {
+  it('is known from the first message of the stream, and stays while the hub is gone', async () => {
+    hub.isDemo = true;
+    hub.put(sessionOf(1));
+    const tab = browser.signedIn().open();
+    // As behind a dev server, where nobody has written it into the page.
+    expect(tab.page.isDemo()).toBe(false);
+    await pass(1000);
+    expect(tab.page.isDemo()).toBe(true);
+    expect(tab.page.sessions()).toHaveLength(1);
+    hub.stop();
+    await pass(60_000);
+    expect(tab.is).toBe('silent');
+    expect(tab.page.isDemo()).toBe(true);
+  });
+
+  it('is known before that from the page', async () => {
+    document.head.innerHTML = '<meta name="m-control-demo" content="yes">';
+    TestBed.resetTestingModule();
+    try {
+      hub.isDemo = true;
+      const tab = browser.open();
+      expect(tab.page.isDemo()).toBe(true);
+      await pass(1000);
+      expect(tab.is).toBe('not-signed-in');
+      expect(tab.page.isDemo()).toBe(true);
+    } finally {
+      document.head.innerHTML = '';
+    }
+  });
+
+  it('is over with the first message of a real hub, and so are its sessions', async () => {
+    hub.isDemo = true;
+    hub.put(sessionOf(1));
+    const tab = await live();
+    expect(tab.page.sessions()).toHaveLength(1);
+    hub.stop();
+    hub.isDemo = false;
+    hub.sessions = [];
+    // It says only the first of its two messages, as one that hangs in between.
+    hub.isMute = true;
+    hub.start();
+    await pass(1000);
+    expect(tab.page.isDemo()).toBe(true);
+    hub.open[0].say({
+      type: 'start',
+      contractVersion: CONTRACT_VERSION,
+      hubId: sessionOf(1).hubId,
+      startedAt: new Date().toISOString(),
+      demo: false,
+      resumed: false,
+      notices: [],
+    });
+    expect(tab.page.isDemo()).toBe(false);
+    expect(tab.page.sessions()).toEqual([]);
+    hub.isMute = false;
+    await pass(20_000);
+    expect(tab.is).toBe('live');
+    expect(tab.page.isDemo()).toBe(false);
   });
 });
 

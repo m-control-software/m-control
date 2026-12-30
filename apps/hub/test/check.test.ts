@@ -7,7 +7,9 @@ import { ROUTES } from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
+import { SCENES } from '../src/app/demo-scenes';
 import { EventStream } from '../src/app/stream';
+import { MIGRATIONS } from '../src/adapters/store/migrations';
 import { checkHub } from '../src/check';
 import { layoutsWith } from './layouts';
 import { PAGE_FILES, writePage } from './page-folder';
@@ -106,6 +108,19 @@ describe('checkHub', () => {
     });
     await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
       'no water'
+    );
+  });
+
+  it('is not content with a scene of the demo that the contract refuses', async () => {
+    const [good] = SCENES.day.first;
+    const check = (change: object) =>
+      checkHub(ROUTES, handlers, page(), MIGRATIONS, {
+        day: SCENES.day,
+        odd: { first: [good], then: [{}, { 1: change }] },
+      });
+    await expect(check({ status: 'idle' })).resolves.toBeUndefined();
+    await expect(check({ status: 'sleeping' })).rejects.toThrow(
+      /frame 2 of "odd"/
     );
   });
 

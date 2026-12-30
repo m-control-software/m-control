@@ -12,6 +12,7 @@ import {
   isHubProcess,
   openHubChannel,
   readHubRecord,
+  showDemo,
 } from '@m-control/core';
 
 /**
@@ -406,5 +407,65 @@ describe('readHubRecord', () => {
   it('gives what a hub has written', () => {
     fs.writeFileSync(hubRecordFile(state), JSON.stringify({ pid: 7 }));
     expect(readHubRecord(state)).toEqual({ pid: 7 });
+  });
+});
+
+describe('showDemo', () => {
+  beforeEach(() => writeRecord({ pid: ALIVE, proof: PROOF }));
+  const demoThatSays = async (
+    value: object,
+    status: object = { demo: true }
+  ) => {
+    const lines: string[] = [];
+    await listenAsHub((socket, line) => {
+      lines.push(line);
+      const isStatus = line.includes('"status"');
+      proven(isStatus ? { ...STATUS, ...status } : value)(socket);
+    });
+    return lines;
+  };
+
+  it('sends what to show, after the hub has said that it is a demo', async () => {
+    const lines = await demoThatSays({ shown: true });
+    const at = '2027-01-01T12:00:00.000Z';
+    expect(await showDemo(state, { scene: 'day', frame: 2, at })).toEqual({
+      outcome: 'shown',
+    });
+    expect(await showDemo(state, { scene: 'one' })).toEqual({
+      outcome: 'shown',
+    });
+    expect(lines).toEqual([
+      '{"command":"status"}\n',
+      `{"command":"demo","scene":"day","frame":2,"at":"${at}"}\n`,
+      '{"command":"status"}\n',
+      '{"command":"demo","scene":"one"}\n',
+    ]);
+  });
+
+  it('tells a hub with real sessions nothing', async () => {
+    const lines = await demoThatSays({ shown: true }, {});
+    expect(await showDemo(state, { scene: 'day' })).toEqual({
+      outcome: 'refused',
+      reason: 'NO_DEMO',
+    });
+    expect(lines).toEqual(['{"command":"status"}\n']);
+  });
+
+  it('passes on why the demo does not show it', async () => {
+    await demoThatSays({ error: 'NO_SUCH_SCENE', message: 'It has: day.' });
+    expect(await showDemo(state, { scene: 'x' })).toEqual({
+      outcome: 'refused',
+      reason: 'NO_SUCH_SCENE',
+      message: 'It has: day.',
+    });
+  });
+
+  it('takes anything else for no answer, and says when nobody is there', async () => {
+    expect(await showDemo(state, { scene: 'day' })).toEqual({
+      outcome: 'nobody',
+    });
+    await demoThatSays({ shown: 'yes' });
+    const got = await showDemo(state, { scene: 'day' });
+    expect(got.outcome).toBe('silent');
   });
 });
