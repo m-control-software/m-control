@@ -342,6 +342,8 @@ export class Hub {
       case 'lost':
         return this.lose(why);
       case 'full':
+        // Or a code that comes before the next try would be taken for one that nobody needs.
+        this.begunAt = null;
         this.settle();
         this.signedIn.set(null);
         this.door.set({ is: 'full' });
@@ -546,7 +548,8 @@ export class Hub {
 
   /** Another tab of this browser has written something. */
   private onStorage(key: string | null): void {
-    if (key === CLOSED_KEY) this.readClosed();
+    // No key: it has emptied the storage.
+    if (key === CLOSED_KEY || key === null) this.readClosed();
     if (key !== CREDENTIAL_KEY || this.begunAt !== null) return;
     if (this.unfitVersion !== null) return;
     const kept = this.store.read();

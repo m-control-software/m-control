@@ -501,6 +501,22 @@ describe('what the end of a stream means', () => {
     expect(tab.is).toBe('live');
   });
 
+  it('too many are open, also after it was live: a code that comes meanwhile is kept', async () => {
+    const tab = await live();
+    // The hub goes on without this browser, and is full. No hub of today ends a stream like this.
+    hub.known.clear();
+    hub.closesWith = closeCodes.TOO_MANY;
+    hub.open[0].hangUp(closeCodes.TOO_MANY);
+    await pass(100);
+    expect(tab.is).toBe('full');
+    hub.codes.add('a-code');
+    tab.page.offerCode('a-code');
+    hub.closesWith = null;
+    await pass(1000);
+    expect(tab.is).toBe('live');
+    expect(hub.traded).toEqual(['a-code']);
+  });
+
   it('is nothing when the page has closed it', async () => {
     const tab = await live();
     const [socket] = hub.sockets;
@@ -925,6 +941,20 @@ describe('the notices of the hub', () => {
     hub.open[0].hangUp(1006);
     await pass(1000);
     expect(tab.page.notices()).toEqual(['devices-lost']);
+  });
+
+  it('are back when another tab has emptied the storage, as after a reload', async () => {
+    const tab = await live();
+    const other = browser.open();
+    await pass(1000);
+    other.page.close('store-replaced');
+    await pass(50);
+    expect(tab.page.notices()).toEqual(['devices-lost']);
+    browser.storage.clear();
+    // The browser names no key then.
+    tab.window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    expect(tab.page.notices()).toEqual(KINDS);
+    expect(tab.is).toBe('live');
   });
 
   it('stay while the hub does not answer, and go when nobody is signed in', async () => {
