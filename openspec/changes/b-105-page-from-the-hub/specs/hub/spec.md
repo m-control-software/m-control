@@ -9,8 +9,8 @@ from then on. A hub whose version folder is removed while it runs SHALL go on se
 - **THEN** a browser still gets the page and its files from that hub
 
 ### Requirement: A hub without a page still runs
-A hub that finds no page of its version at its start SHALL start all the same, SHALL write that to its log, and SHALL
-answer `/` with 503 and a text that says how to get a page. Everything under `/api` SHALL work as with a page.
+A hub that finds no page of its version at its start SHALL start all the same, SHALL write that to its log without a
+path, and SHALL answer `/` as `hub-api` says for a hub without a page. Everything under `/api` SHALL work as with a page.
 
 #### Scenario: The page folder was deleted
 - **WHEN** the page of a version is missing and its hub is started

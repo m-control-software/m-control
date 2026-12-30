@@ -74,6 +74,28 @@ in. The health SHALL NOT name the version, as before.
 - **WHEN** a browser loads the page from the hub of a checkout
 - **THEN** the version in the page ends with `-dev`
 
+### Requirement: The page and its files are no routes of the contract
+The page of the dashboard and its files SHALL NOT be routes: they have no scope and no shape, they are not in the
+OpenAPI file, and a client is not written against them. What this specification says of a route, of its scope and of
+the shape of its answer SHALL NOT apply to them. What it says of a request SHALL apply: the address of the hub, and for
+the files the origin. A request for them that the hub refuses SHALL get an error of the contract, as any other.
+
+#### Scenario: The list of public routes
+- **WHEN** somebody lists the routes of the contract that need no scope, while the hub serves a page
+- **THEN** the list is the health route and the sign-in route, as before
+
+#### Scenario: A file of the page, refused
+- **WHEN** a page of another origin asks for a file of the page
+- **THEN** the answer is the error `NOT_ALLOWED` of the contract, as JSON
+
+### Requirement: A hub without a page says so in place of the page
+A hub that has no page SHALL answer `/` with the status 503 and a text for a person that says how to get a page. This
+SHALL be the one answer of the hub that is neither a shape nor an error of the contract.
+
+#### Scenario: No page
+- **WHEN** a browser asks a hub without a page for `/`
+- **THEN** the status is 503, and the text says how to get a page
+
 ## MODIFIED Requirements
 
 ### Requirement: A page of another origin gets nothing
@@ -123,3 +145,12 @@ page has too, so that only a signed-in device learns which routes exist. The ans
 #### Scenario: The page, not signed in
 - **WHEN** a browser without a credential asks for `/`
 - **THEN** the page is answered
+
+### Requirement: The hub sends only what the contract has
+Every answer of a route SHALL be valid for the shape that the route declares, without any other field. When the hub
+cannot make such an answer, it SHALL send the error `INTERNAL`. The page of the dashboard and its files are no routes:
+they are sent as they were built.
+
+#### Scenario: A field too many
+- **WHEN** the hub has more data for an answer than the shape has fields
+- **THEN** the client does not get the other fields

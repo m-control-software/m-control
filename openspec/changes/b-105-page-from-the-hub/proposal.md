@@ -90,12 +90,21 @@ credential once when it loads, and does not follow the stream.
    says today that the logo is anything else than MIT. The list of files, with a yes or a no for each, is in
    [design.md](design.md#the-brand-kit).
    - a) As everything else: MIT. Anybody may use the logo, also for something that is not m-control.
-   - **b) In the repository, with one sentence in `LICENSE` and in `README.md` (advice):** the code is MIT, the name
-     and the logo are yours and not part of that licence. A fork then has to use its own. This is what most projects
-     with a logo do.
+   - **b) In the repository, with one sentence in `README.md` and a short text next to the images (advice):** the
+     code is MIT, the name and the logo are yours and not part of that licence. A fork then has to use its own. This is
+     what most projects with a logo do. **`LICENSE` itself stays as it is:** GitHub and other tools recognise a licence
+     by comparing that file, and with a sentence more the repository may no longer be shown as MIT.
    - c) Not in the repository. The build takes the files from a folder that the config names, and a page built without
      them shows the name as text. Nobody else gets the logo, but an install from a fresh clone has none either, and
      the build has one more way to differ between machines.
+
+   **What no option can do.** The shapes of the logo are in `docs/design/mockup.html` since 2026-12-24, in a
+   repository that says MIT and nothing else. A sentence now makes clear what holds from now on. It may not take back
+   what was given with those commits. This is no legal advice; if the logo matters as a mark, ask somebody who gives
+   it.
+
+   **And with b: should the same text cover the logo in the mockup?** The advice is yes, in one more sentence of the
+   same text: it costs nothing and leaves no doubt about which copy is meant.
 
 3. **The page of this part has no design. Build it as described, without a mockup?** It is one centred column on the
    ground of the theme: the full logo, below it the version, then one line that says how things are, and below that

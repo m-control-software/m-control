@@ -212,6 +212,10 @@ router of B-124 uses it.
 - **`decide()` stays the one place.** `api.ts` registers one function for each file and puts it into `routeOf` with
   its kind, exactly as for a route of the contract, so the gate checks the function that Hono is about to run. Do not
   add a middleware in front of the gate, and no `serveStatic` of Hono: it reads from the disk on request.
+- **The page and its files are no routes of the contract,** and the delta of `hub-api` says so: what the
+  specification says of a route, its scope and the shape of its answer does not apply to them, and the 503 of a hub
+  without a page (decision 3) is the one answer that is neither a shape nor an error of the contract. The kind `page`
+  is a word of the gate, not a third value next to a scope and `public` in the contract.
 - The files are not in `ROUTES` of the contracts: they are not part of what a client is written against, and the
   test there that names the two public routes stays as it is. A test of the hub lists what is answered without a
   credential instead.
@@ -314,12 +318,20 @@ mctl hub open --no-browser       only write the file, and print its path
   anything** and ended with 1.
 - **Linux:** `xdg-open <file>`. It can stay until the browser ends, so it is started on its own (`detached`, no pipes,
   `unref`), and `mctl` waits two seconds at most for an early end with an error.
-- **Who deletes the file.** Its code is spent after one use or 60 seconds, so the file is harmless long before
-  anybody could tidy it. It has one fixed name, so there is never more than one. `mctl hub open` writes over it, and
+- **Who deletes the file.** Its code dies with its first use, or after 60 seconds when the browser was signed in
+  already and did not use it (decision 8). So the file is harmless after a minute at the latest, before anybody could
+  tidy it. It has one fixed name, so there is never more than one. `mctl hub open` writes over it, and
   `mctl hub start` and `mctl hub stop` remove one that is left. Nothing waits for the browser.
 - On Windows the file has the rights of the state folder, as `devices.json` has (B-114): only the user in the default
   place.
-- **Chrome keeps the address with the code in its history** (B-114). The code is spent by then.
+- **Chrome keeps the address with the code in its history** (B-114). In a browser that signs in with it, the code is
+  spent by then. **In a browser that is signed in already it is not** (decision 8): the code stays good for up to 60
+  seconds, in the history and in the file.
+- **That is accepted.** The history of a profile and the file can be read by this user alone, and a program of this
+  user needs neither: it can ask the local channel for a code of its own, at any time (B-114, decision 1: nothing
+  stops it). Another user can read neither. After a minute both hold a dead code. The other way, to spend the code
+  all the same, would add a device with every `mctl hub open`, also at every logon of a kiosk, to close a minute
+  that is open to nobody new. The hub keeps eight open codes at most, so opening often piles up nothing.
 
 **The two options.**
 
@@ -689,8 +701,9 @@ In the order in which they cost time here.
 - **About 300 packages more** to build and test (ADR-0017 named them). → Install scripts stay off; `pnpm audit` in the
   handoff; none of them is in the hub or in `mctl`.
 - **The page of this part is plain** and lives for one part. → Question 3.
-- **`open.html` holds a code for up to a minute** in a folder that only the user reads. → It is the choice of B-114
-  against a code on a command line.
+- **`open.html` and the history of the browser hold a code that is good for up to a minute,** for the whole minute
+  when the browser was signed in already. Both can be read by this user alone. → Decision 7. It is the choice of
+  B-114 against a code on a command line.
 - **A first part of three sessions is at the upper end of an M.** If it runs over, the cut inside of it is after the
   hub serves the page: `mctl hub open` and the sign-in would be a part of their own.
 

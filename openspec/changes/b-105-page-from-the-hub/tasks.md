@@ -74,8 +74,8 @@ shows the name as text, and group 6 waits.
 
 ## 6. The logo (after question 2)
 
-- [ ] 6.1 The four files of decision 10 in `apps/dashboard/public/`, and the sentence about the logo where the owner
-  wants it
+- [ ] 6.1 The four files of decision 10 in `apps/dashboard/public/`, and what the owner chose in question 2: with b,
+  the sentence in `README.md` and the short text next to the images. `LICENSE` is not changed
 - [ ] 6.2 The logo of the ground that the system asks for; the icon of the tab is answered, so the page loads without
   a 401
 
@@ -84,4 +84,5 @@ shows the name as text, and group 6 waits.
 - [ ] 7.1 `README.md` and `QUICKSTART.md`: `mctl hub open`, and what to do when no browser opens
 - [ ] 7.2 `AGENTS.md` (the table of folders, the commands), the guides of `apps/hub` and `apps/mctl`, `docs/ROADMAP.md`
   §3, the note in ADR-0017, `docs/design/README.md` ("Where settings are stored" names B-105), `CHANGELOG.md`
-- [ ] 7.3 Sync the specs and archive this change on the branch
+- [ ] 7.3 Sync the specs and archive this change on the branch. The purpose of `hub-api` then names the page next to
+  the health, the sign-in and the stream
