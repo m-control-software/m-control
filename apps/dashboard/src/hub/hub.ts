@@ -1,3 +1,5 @@
+// Before the contracts, and also where the kitchen sink brings this file without main.ts: see there.
+import '../no-eval';
 import {
   DestroyRef,
   Injectable,

@@ -12,7 +12,8 @@ import { STATUSES, TEXT_MIN, UNIT } from '@m-control/tokens';
 import { findPairs, findProblems } from './measure.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const built = join(root, 'apps', 'dashboard', 'dist', 'browser');
+const builtIn = (repo) => join(repo, 'apps', 'dashboard', 'dist', 'browser');
+const built = builtIn(root);
 const SOURCES = ['apps/dashboard/src', 'packages/tokens/src'];
 const TYPES = {
   '.html': 'text/html',
@@ -35,17 +36,17 @@ const MISTAKES = `<div class="stage" id="mistakes" data-of="strip" style="width:
 const EXPECTED = ['cut off', 'covered', 'too small'];
 
 /** Why the built page cannot be looked at, or nothing. */
-export function whyNotBuilt() {
-  const page = join(built, 'index.html');
+export function whyNotBuilt(repo = root) {
+  const page = join(builtIn(repo), 'index.html');
   if (!existsSync(page))
     return "there is no built page. Run 'pnpm build' first.";
   const builtAt = statSync(page).mtimeMs;
   const newer = SOURCES.flatMap((folder) =>
-    readdirSync(join(root, folder), { recursive: true }).map((name) =>
+    readdirSync(join(repo, folder), { recursive: true }).map((name) =>
       join(folder, name)
     )
   ).find((name) => {
-    const file = statSync(join(root, name));
+    const file = statSync(join(repo, name));
     return file.isFile() && file.mtimeMs > builtAt;
   });
   return (

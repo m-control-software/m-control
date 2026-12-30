@@ -34,10 +34,15 @@ describe('scripts/verify-steps.mjs', async () => {
     it('starts at --from', () => {
       expect(names('--from=build')).toEqual([
         'build',
+        'look',
         'smoke',
         'smoke-page',
         'smoke-install',
       ]);
+    });
+
+    it('looks at the page only after it was built', () => {
+      expect(ALL.indexOf('look')).toBeGreaterThan(ALL.indexOf('build'));
     });
 
     it('has only the steps of --only, in CI order', () => {
