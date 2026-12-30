@@ -3,7 +3,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import { RunnerDiagnostic, RunnerOptions, ToolEvent } from '../src/types';
+import {
+  ResolvedTool,
+  RunnerDiagnostic,
+  RunnerOptions,
+  ToolEvent,
+} from '../src/types';
 import {
   breakTreeKill,
   captureStderr,
@@ -106,8 +111,11 @@ function writeAfterExit(text: string): string {
   `;
 }
 
-/** Resolves when the runner has seen the exit of the next tool. */
-function nextExit(): Promise<void> {
+/**
+ * Resolves when the runner has seen the exit of this tool. Call it before the start. Only of this
+ * one: on Windows, what an earlier test has stopped can end in the middle of the next.
+ */
+function exitOf({ entryPath }: ResolvedTool): Promise<void> {
   const emit = ChildProcess.prototype.emit;
   return new Promise((resolve) => {
     vi.spyOn(ChildProcess.prototype, 'emit').mockImplementation(function (
@@ -115,7 +123,7 @@ function nextExit(): Promise<void> {
       ...args: unknown[]
     ) {
       const handled = Reflect.apply(emit, this, args) as boolean;
-      if (args[0] === 'exit') resolve();
+      if (args[0] === 'exit' && this.spawnargs.includes(entryPath)) resolve();
       return handled;
     });
   });
@@ -281,7 +289,7 @@ describe('a consumer that leaves the stream', () => {
     `);
     // What counts is that the runner has seen the exit. The system calls a process gone before it
     // tells the one that started it, on a busy Windows machine more than 100 ms before.
-    const exit = nextExit();
+    const exit = exitOf(tool);
     for await (const event of start(tool, seen)) {
       expect(event.type).toBe('started');
       await exit;
@@ -351,10 +359,10 @@ describe('a child that keeps the output open', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const timeoutMs = 300; // less than what the runner waits for the output
-      const exit = nextExit();
       const tool = makeTool(
         `${EMIT} ${holdOutputOpen(HOLD_MS)} emit('started', {}); process.exit(0);`
       );
+      const exit = exitOf(tool);
       const got: ToolEvent[] = [];
       let isOver = false;
       const seen = warnings();
