@@ -1,0 +1,180 @@
+/* The frame: shell.ts has its parts, and docs/design/README.md the layouts. */
+
+mc-app {
+  display: contents;
+}
+
+/* Below the smallest size the window scrolls, and nothing is squeezed. */
+mc-shell {
+  box-sizing: border-box;
+  display: grid;
+  grid-template: minmax(0, 1fr) / min(calc(var(--u) * 80), 40%) minmax(0, 1fr);
+  gap: var(--sp-1);
+  min-width: calc(var(--u) * 160);
+  height: 100%;
+  min-height: calc(var(--u) * 60);
+  padding: var(--sp-1);
+  background: var(--c-grout);
+}
+
+mc-shell.has-bar {
+  grid-template-rows: calc(var(--u) * 13) minmax(0, 1fr);
+}
+
+/* Higher than wide: the lane is above the board, as high as what it says. */
+mc-shell.is-stacked {
+  grid-template: calc(var(--u) * 13) fit-content(50%) minmax(0, 1fr) / minmax(
+      0,
+      1fr
+    );
+}
+
+/* ── the bar ── */
+.bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 0 var(--sp-4);
+  background: var(--c-panel);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* So the tabs begin where the board does, when there is room. */
+.bar .brand {
+  flex: 0 1 calc(var(--u) * 73);
+  min-width: max-content;
+}
+
+.brand h1 {
+  margin: 0;
+}
+
+.logo {
+  display: block;
+  height: calc(var(--u) * 7);
+}
+
+.bar .logo {
+  height: calc(var(--u) * 8);
+}
+
+.logo-ink {
+  fill: var(--c-brand-ink);
+}
+
+.logo-spot {
+  fill: var(--c-brand-spot);
+}
+
+.version {
+  font-size: var(--fs-meta);
+  color: var(--c-mute);
+  white-space: nowrap;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.tab {
+  padding: 0 var(--sp-2);
+}
+
+.bar .tabs {
+  margin-inline: calc(var(--sp-2) * -1);
+}
+
+.tab span {
+  position: relative;
+}
+
+/* The one that is open. */
+.tab.is-open span::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(var(--u) * -2);
+  height: calc(var(--u) * 0.7);
+  background: currentColor;
+}
+
+.bar .btn {
+  margin-inline-start: auto;
+}
+
+.clock {
+  flex: none;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock-half {
+  font-size: var(--fs-meta);
+}
+
+/* ── the lane ── */
+.lane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--sp-2);
+  background: var(--c-panel);
+}
+
+/* What it says scrolls when it has no room. The space around it is for the ring of the focus. */
+.lane-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-label);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-2);
+}
+
+/* Two lines when it does not fit in one: a narrow window, or a clock with "PM". */
+.lane-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: 0 var(--sp-2) var(--sp-2);
+}
+
+.lane-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-inline-start: auto;
+}
+
+/* ── the place of the board ── */
+.place {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.place > router-outlet {
+  display: none;
+}
+
+.place > [over-board] {
+  position: absolute;
+  inset: 0;
+}
+
+.place > [over-board]:empty {
+  display: none;
+}

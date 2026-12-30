@@ -1,5 +1,6 @@
 import angular from 'angular-eslint';
 import { defineConfig } from 'eslint/config';
+import globals from 'globals';
 import root from '../../eslint.config.mjs';
 
 export default defineConfig([
@@ -15,6 +16,11 @@ export default defineConfig([
         { type: 'element', prefix: 'mc', style: 'kebab-case' },
       ],
     },
+  },
+  // Files that the page loads as they are.
+  {
+    files: ['public/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: globals.browser },
   },
   {
     files: ['src/**/*.html'],
