@@ -398,6 +398,12 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
         expect((await box.mctl(['hub', 'status'])).status).toBe(0);
         expect((await box.status())?.pid).toBe(pid);
         expect(faults()).toHaveLength(1);
+        // The next fault is a new one, so it is told again, and once.
+        fs.rmSync(file);
+        fs.mkdirSync(file);
+        await rawAnswer(box, 'status');
+        await rawAnswer(box, 'status');
+        expect(faults()).toHaveLength(2);
       });
 
       it('when it hangs, with a record or, on Linux, without one', async ({

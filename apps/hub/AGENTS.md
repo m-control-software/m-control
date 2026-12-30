@@ -61,7 +61,9 @@ it are in `apps/mctl/src/commands/hub.ts`.
   - While a statement runs, the hub answers nobody: an index for every table that grows, and old rows go in batches.
   - **Only a wrong content is damage.** An error of any other kind can hit a good file, so nobody moves, deletes or
     replaces it then. SQLite also calls a page damaged that it only could not read, and a file that is still being
-    written. So the finding has to stay for a second, with a file that can be read in full and does not change.
+    written. So the finding has to stay for a second, with a file that can be read in full and does not change. A copy
+    that pauses for longer is taken for damage too, and kept. Reading a very large store can take longer than any limit
+    in `open()`, so only a change that was seen may end a start as "another program is writing it".
   - `hub.db` is there in full or not at all, and never without its side files: `files.ts` moves them.
   - Try a new part of it in `tryStore()`, which `--check` runs in memory.
 - **Every `POST` with a scope is an action, and runs once for each key** (`app/actions.ts`). `api.ts` sees to that, so a
