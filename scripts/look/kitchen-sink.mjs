@@ -24,15 +24,7 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 
-/** One of each mistake, or this would pass on anything. */
-const MISTAKES = `<div class="stage" id="mistakes" data-of="strip" style="width: 1000px; height: 300px">
-  <div data-layout="strip" style="position: relative; height: 100%; white-space: nowrap">
-    <p style="width: 3%; overflow: hidden">This text is cut off</p>
-    <p style="position: absolute; top: 40%">This one is covered</p>
-    <p style="position: absolute; top: 40%">by this one</p>
-    <p style="position: absolute; top: 80%; font-size: 8px; color: var(--c-hatch)">Tiny</p>
-  </div>
-</div>`;
+/** What it has to find of the mistakes that look.mjs plants, or this would pass on anything. */
 const EXPECTED = ['cut off', 'covered', 'too small'];
 
 /** Why the built page cannot be looked at, or nothing. */
@@ -111,6 +103,7 @@ async function show([layout, width, height, unit, font, family]) {
 /**
  * @param fonts the fonts to check, as look.mjs has them
  * @param rounds the screens
+ * @param mistakes the stage with planted ones
  * @param report gets each problem: its kind, its text, how much, the font and the place
  * @returns how many texts it has seen
  */
@@ -118,6 +111,7 @@ export async function lookAtKitchenSink({
   browser,
   fonts,
   rounds,
+  mistakes,
   roles,
   isAllowed,
   ask,
@@ -143,11 +137,16 @@ export async function lookAtKitchenSink({
 
   await ask(
     tab,
-    (html) =>
-      document
-        .querySelector('mc-kitchen-sink')
-        .insertAdjacentHTML('beforeend', html),
-    MISTAKES
+    (html) => {
+      const sink = document.querySelector('mc-kitchen-sink');
+      sink.insertAdjacentHTML('beforeend', html);
+      // The specimen has rules for this, and the page has none.
+      const stage = document.getElementById('mistakes');
+      stage.style.cssText = 'width: 1000px; height: 300px';
+      stage.firstElementChild.style.cssText =
+        'position: relative; height: 100%; white-space: nowrap';
+    },
+    mistakes
   );
 
   let words = 0;

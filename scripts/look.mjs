@@ -372,6 +372,7 @@ const real = await lookAtKitchenSink({
   browser,
   fonts: checked,
   rounds: ROUNDS,
+  mistakes: MISTAKES,
   roles: colours,
   isAllowed,
   ask,

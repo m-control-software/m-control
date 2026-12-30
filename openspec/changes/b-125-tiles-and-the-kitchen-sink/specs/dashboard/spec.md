@@ -20,11 +20,18 @@ bar. A status that was inferred SHALL say so.
 - **WHEN** the hub says that the status of a working session is not verified
 - **THEN** its tile says "Probably working"
 
+### Requirement: A spot without a session is there
+A board SHALL have a spot for 8 sessions, or for 20 when it has more than 8, as far as there is room. A spot without a
+session SHALL be shown as an empty one, so that no tile changes its size when another session comes or goes.
+
+#### Scenario: One session
+- **WHEN** the hub has one session and the page is shown in a window of 2560 × 720
+- **THEN** its tile has the size that it has among eight, and seven empty spots are beside it
+
 ### Requirement: A tile is large or compact by its room
 The board SHALL show large tiles for up to 8 sessions and compact ones for 9 to 20. With up to 8 sessions in a window
 where its columns are too narrow for a large tile, it SHALL first have fewer columns, and SHALL show compact tiles only
-when large ones would not fit its height. A compact tile SHALL show the project, the title, the status and its time.
-When the number of sessions passes 8, the board SHALL keep its kind of tile until nobody has touched it for 10 seconds.
+when large ones would not fit its height.
 
 #### Scenario: Twenty sessions
 - **WHEN** the hub has twenty sessions and the page is shown in a window of 2560 × 720
@@ -38,13 +45,28 @@ When the number of sessions passes 8, the board SHALL keep its kind of tile unti
 - **WHEN** the hub has eight sessions and the page is shown in a window of 1100 × 800
 - **THEN** the tiles are large, in three columns
 
+#### Scenario: Eight sessions in a low window
+- **WHEN** the hub has eight sessions and the page is shown in a window of 844 × 300
+- **THEN** the tiles are compact
+
+### Requirement: The kind of tile does not change under a finger
+When the number of sessions passes 8, the board SHALL keep its kind of tile until nobody has touched it for 10 seconds.
+On a board that nobody has touched for so long it SHALL change at once.
+
 #### Scenario: A ninth session
 - **WHEN** a ninth session arrives while the user moves a finger over the board
 - **THEN** the tiles stay large and the board scrolls, until ten seconds have passed without a touch
 
-#### Scenario: Eight sessions in a low window
-- **WHEN** the hub has eight sessions and the page is shown in a window of 844 × 300
-- **THEN** the tiles are compact
+#### Scenario: Nobody is there
+- **WHEN** a ninth session arrives on a board that nobody touches
+- **THEN** the tiles are compact at once
+
+### Requirement: A compact tile says less
+A compact tile SHALL show the project, the title, the status and its time.
+
+#### Scenario: The branch
+- **WHEN** the board has nine sessions
+- **THEN** no tile shows its branch, its agent or the age of its reading
 
 ### Requirement: A status and a time on a tile are never cut or covered
 In every window of at least 640 × 240 pixels, the words of a status and every time on a tile SHALL be shown in full and
@@ -142,7 +164,7 @@ none of this while the hub does not answer.
 - **THEN** the lane has no count
 
 ### Requirement: A calm lane names who cannot say if it waits
-When no session waits, the lane SHALL say "Nothing needs you" and SHALL name every session that cannot be read or cannot
+When no session waits, the lane SHALL say "Nothing needs you" and how many sessions do what, and SHALL name every session that cannot be read or cannot
 say its status: by its project, with its title when the project has several sessions, and with a count for each
 project when there are more than three. When no session can be read it SHALL say "Can't tell", and SHALL NOT say that
 nothing needs the user.
@@ -177,3 +199,58 @@ board shows what the hub said last.
 #### Scenario: Without a session
 - **WHEN** the hub stops while it had no session
 - **THEN** the lane does not say it
+
+### Requirement: The page changes with the hub
+A page that is signed in SHALL show what the hub knows as the hub changes it, without being loaded again. While the hub
+has no session, it SHALL say how many devices the hub knows. It SHALL NOT say that there are no agents while the hub
+has a session.
+
+#### Scenario: Another browser signs in
+- **WHEN** a page is signed in at a hub without a session, and a second browser signs in at the same hub
+- **THEN** the first page counts one device more within two seconds
+
+#### Scenario: A session comes
+- **WHEN** a signed-in page is open at a hub, and the hub gets its first session
+- **THEN** the page has a tile for it, and says no more that there are no agents
+
+### Requirement: The lane of a demo says that its sessions are made up
+While the page of a demo hub that answers has sessions, the lane SHALL say that they are made up. The page of another
+hub SHALL NOT.
+
+#### Scenario: The lane of a demo
+- **WHEN** a signed-in page of a demo hub has eight sessions
+- **THEN** the lane says "These sessions are made up."
+
+## MODIFIED Requirements
+
+### Requirement: The page claims nothing about agents that it cannot read
+To a browser that is signed in, while the hub has no session, the lane and the place of the board SHALL say that no agent
+can be read yet. They SHALL NOT say so about a hub that has a session, and SHALL NOT say anything about agents to a
+browser that is not signed in. Without a session the page SHALL NOT say that nothing needs the user, and it SHALL NOT
+offer a setting that does not exist.
+
+#### Scenario: The first day
+- **WHEN** a browser that is signed in opens the page
+- **THEN** the board says that no agent can be read yet, and that this browser is signed in
+
+#### Scenario: Before the sign-in
+- **WHEN** a browser that is not signed in opens the page
+- **THEN** neither the lane nor the board says anything about agents
+
+### Requirement: The page says which device it is
+A page that is signed in SHALL show the first eight characters of the id of its device, as `mctl hub devices` lists
+it, where it says since when it is signed in. It SHALL do so while the hub has no session: tiles take that place.
+
+#### Scenario: Finding the line
+- **WHEN** two browsers are signed in at a hub without a session, and the user looks at the page of one
+- **THEN** the id on the page is the beginning of exactly one line of `mctl hub devices`
+
+## REMOVED Requirements
+
+### Requirement: The page follows the hub without a reload
+**Reason**: The page has tiles now, and counts no sessions that it cannot show.
+**Migration**: "The page changes with the hub" says the same with tiles.
+
+### Requirement: The page of a demo calls its sessions made up
+**Reason**: Tiles take the place of "8 made-up sessions".
+**Migration**: "The lane of a demo says that its sessions are made up".
