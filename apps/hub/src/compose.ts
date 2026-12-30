@@ -70,6 +70,8 @@ export function compose<Routes extends Record<string, Route>>({
     }),
     find,
     onBegun: (id) => devices.seen([id]),
+    // Or a page that was open past midnight and is closed now would have been here yesterday.
+    onEnded: (id) => devices.seen([id]),
     onFault: (fault) => onFault('stream', fault),
     limits,
   });
@@ -97,7 +99,10 @@ export function compose<Routes extends Record<string, Route>>({
     const removal = devices.remove(id);
     if (typeof removal === 'string') return removal;
     const ended = streams.endDevice(id);
-    board.removeDevice(hubId, id);
+    // One is left when that is the id of the command line too.
+    const left = devices.known().find((device) => device.id === id);
+    if (left) board.putDevice(left);
+    else board.removeDevice(hubId, id);
     onRemoved(removal.device);
     return { ended, written: removal.written };
   }

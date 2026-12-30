@@ -286,6 +286,79 @@ describe('mctl hub devices remove', { timeout: LIMIT }, () => {
     expect(await approve(port, credential)).toBe(403);
   });
 
+  it('takes out what somebody wrote into the file, and never the command line', async () => {
+    const box = newBox();
+    const { port } = await box.started();
+    const [posing, twin, other, shared, stays] = [
+      await browserOf(box.state, port),
+      await browserOf(box.state, port),
+      await browserOf(box.state, port),
+      await browserOf(box.state, port),
+      await browserOf(box.state, port),
+    ];
+    await box.mctl(['hub', 'stop']);
+    const file = hubDevicesFile(box.state);
+    const list = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    const [cli, ...entries] = list.devices;
+    // One that calls itself the command line, two with one id, and one with that of the command line.
+    entries[0].client = 'cli';
+    entries[2].id = twin.id;
+    entries[3].id = cli.id;
+    list.devices = [entries[0], cli, ...entries.slice(1)];
+    fs.writeFileSync(file, JSON.stringify(list));
+
+    const next = await box.started();
+    const page = await pageOf(next.port, stays);
+    const mctl = (...args: string[]) => box.mctl(['hub', 'devices', ...args]);
+    const all = [posing, twin, other, shared, stays];
+    const areIn = async () => {
+      const codes = [];
+      for (const { credential } of all)
+        codes.push((await approve(next.port, credential)) === 200);
+      return codes;
+    };
+    expect(await areIn()).toEqual([true, true, true, true, true]);
+    const { stdout } = await mctl();
+    expect(stdout).toMatch(
+      new RegExp(`${short(posing)}  calls itself command line .* -\\n`)
+    );
+    expect(stdout.match(/cannot be removed/g)).toHaveLength(1);
+    expect(stdout).toContain(`2 devices have the id ${twin.id}.`);
+
+    expect(await mctl('remove', short(posing))).toMatchObject({ status: 0 });
+    expect(await areIn()).toEqual([false, true, true, true, true]);
+    const part = await mctl('remove', short(twin));
+    expect(part).toMatchObject({ status: 1, stdout: '' });
+    expect(part.stderr).toContain('Give the whole id');
+    expect(await areIn()).toEqual([false, true, true, true, true]);
+    const whole = await mctl('remove', twin.id);
+    expect(whole).toMatchObject({ status: 0, stderr: '' });
+    expect(whole.stdout).toContain('2 devices had this id');
+    expect(await areIn()).toEqual([false, false, false, true, true]);
+
+    expect(await mctl('remove', cli.id)).toMatchObject({ status: 0 });
+    expect(await areIn()).toEqual([false, false, false, false, true]);
+    expect(await idsIn(box.state)).toEqual([cli.id, stays.id]);
+    const mine = await secretOf(box.state, 'credential');
+    expect(await approve(next.port, mine)).toBe(403);
+    expect(await mctl('remove', cli.id)).toMatchObject({ status: 1 });
+    // The command line is still there, so no page is told that it has gone.
+    const gone = () =>
+      page.got.flatMap((message) =>
+        message.type === 'gone' ? [message.id] : []
+      );
+    await until('the page is told of the last one', () =>
+      page.got.some(
+        (message) =>
+          message.type === 'changed' &&
+          message.topic === 'devices' &&
+          message.entity.id === cli.id &&
+          message.entity.client === 'cli'
+      )
+    );
+    expect(gone()).toEqual([posing.id, twin.id]);
+  });
+
   it('means the demo with --demo, and leaves the browsers of the other hub alone', async () => {
     const box = newBox();
     const real = await box.started();

@@ -17,7 +17,11 @@ const KINDS: Record<HubDevice['client'], string> = {
   cli: 'command line',
   other: 'other',
 };
-const kindOf = ({ client }: HubDevice) => KINDS[client] ?? KINDS.other;
+/** One that calls itself the command line and can be removed is not that of this command. */
+const kindOf = ({ client, removable }: HubDevice) =>
+  client === 'cli' && removable
+    ? `calls itself ${KINDS.cli}`
+    : (KINDS[client] ?? KINDS.other);
 
 /** The day on this machine. It has the same length for every day, and the order of the days. */
 function dayOf(at: Date): string {
@@ -63,9 +67,31 @@ export function tableOf(devices: HubDevice[], now: Date): string[] {
   );
 }
 
-/** What a device was, for the line that says that it is out. */
-export const describeDevice = (device: HubDevice): string =>
-  `${kindOf(device)}, added ${addedOn(device)}`;
+/** The devices that a removal of this id takes out: more than one when somebody has edited the file. */
+export const removedWith = (devices: HubDevice[], id: string): HubDevice[] =>
+  devices.filter((device) => device.id === id && device.removable);
+
+/** A line for each id that several devices have. It is told before anybody removes one. */
+export function sameIds(devices: HubDevice[]): string[] {
+  return [...new Set(devices.map(({ id }) => id))].flatMap((id) => {
+    const { length } = removedWith(devices, id);
+    return length > 1
+      ? [
+          `${length} devices have the id ${id}. They can only be removed together, with the whole id.`,
+        ]
+      : [];
+  });
+}
+
+/** After the short id: that it is out, and what it was. */
+export function wasSignedOut(devices: HubDevice[]): string {
+  const were = devices
+    .map((device) => `${kindOf(device)}, added ${addedOn(device)}`)
+    .join('; ');
+  return devices.length > 1
+    ? `is signed out. ${devices.length} devices had this id (${were}).`
+    : `is signed out (${were}).`;
+}
 
 /** After the sentence that says that a device is out. */
 export const pagesWere = (n: number): string =>
@@ -74,8 +100,9 @@ export const pagesWere = (n: number): string =>
     : ` It had ${pages(n)} open, and ${n === 1 ? 'it says' : 'they say'} so now.`;
 
 /**
- * The devices that were named by the beginning of their id, each of them once, or why not: a line for
- * each name that is wrong. Whoever gets such a line removes nothing.
+ * The devices that were named by the beginning of their id, each id once, or why not: a line for
+ * each name that is wrong. Whoever gets such a line removes nothing. Devices with one and the same id
+ * can only go together, so a beginning is not enough for them.
  */
 export function find(
   devices: HubDevice[],
@@ -85,9 +112,14 @@ export function find(
   const wrong: string[] = [];
   for (const name of new Set(names)) {
     const beginning = name.toLowerCase();
-    const all = devices.filter(({ id }) =>
-      id.toLowerCase().startsWith(beginning)
-    );
+    // Two ids can differ only in capital letters, and then only the whole one tells them apart.
+    const whole = devices.filter(({ id }) => id === name);
+    const all =
+      whole.length > 0
+        ? whole
+        : devices.filter(({ id }) => id.toLowerCase().startsWith(beginning));
+    const isOneId = all.every(({ id }) => id === all[0].id);
+    const meant = all.length > 0 ? removedWith(devices, all[0].id) : [];
     const quoted = JSON.stringify(name);
     if (name.length < MIN_ID)
       wrong.push(
@@ -95,15 +127,19 @@ export function find(
       );
     else if (all.length === 0)
       wrong.push(`No device has an id that begins with ${quoted}.`);
-    else if (all.length > 1)
+    else if (!isOneId)
       wrong.push(
         `${all.length} devices begin with ${quoted}: ${all.map(({ id }) => id).join(', ')}. Give more of the id.`
       );
-    else if (!all[0].removable)
+    else if (meant.length === 0)
       wrong.push(
         `${shortId(all[0])} is the command line itself. It cannot be removed: its credential is in no file, and ends with the hub.`
       );
-    else found.add(all[0]);
+    else if (meant.length > 1 && name.length < all[0].id.length)
+      wrong.push(
+        `${meant.length} devices have one and the same id, ${all[0].id}. Give the whole id to remove them together.`
+      );
+    else found.add(meant[0]);
   }
   return wrong.length > 0 ? { wrong } : { found: [...found] };
 }

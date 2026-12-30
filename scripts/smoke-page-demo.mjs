@@ -8,6 +8,7 @@
 //   3. A page that nobody has told that it is one, as behind a dev server, shows them with the first
 //      message of the stream.
 //   4. Its commands are those of the demo, and its sessions are there.
+//   5. Chrome would install it under another name than the page of the real hub.
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -218,5 +219,17 @@ export async function checkDemo({
   await waitForTiles(tab, 20);
   await isDemo(tab, 'after the stream');
   assert.deepEqual(reports, [], 'a page that nobody told: the browser reports');
+
+  // ----- 5. The app -----
+  const cdp = await tab.context().newCDPSession(tab);
+  const appOf = async (at) => {
+    await tab.goto(at);
+    const { errors, data } = await cdp.send('Page.getAppManifest');
+    assert.deepEqual(errors, [], `the manifest of ${at}`);
+    const { name, short_name } = JSON.parse(data);
+    return [name, short_name];
+  };
+  assert.deepEqual(await appOf(demo), ['m-control demo', 'm-control demo']);
+  assert.deepEqual(await appOf(address), ['m-control', 'm-control']);
   await tab.context().close();
 }

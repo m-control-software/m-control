@@ -355,6 +355,35 @@ describe('a file of the page', () => {
     expect(await errorOf(answer)).toEqual({ status: 403, code: 'NOT_ALLOWED' });
   });
 
+  it('that is the manifest names the app of a demo, and changes nothing else', async () => {
+    // The real one, which the build copies as it is.
+    const real = fs.readFileSync(
+      path.join(__dirname, '../../dashboard/public/site.webmanifest'),
+      'utf-8'
+    );
+    fs.writeFileSync(path.join(folder, 'site.webmanifest'), real);
+    const manifestOf = async (isDemo: boolean) => {
+      const page = readPage({ root, version: VERSION }, isDemo);
+      const answer = await asking(page, isDemo)('/site.webmanifest');
+      expect(answer.headers.get('content-type')).toBe(
+        'application/manifest+json'
+      );
+      return { text: await answer.text(), etag: answer.headers.get('etag') };
+    };
+    const [ofReal, ofDemo] = [await manifestOf(false), await manifestOf(true)];
+    expect(ofReal.text).toBe(real);
+    expect(JSON.parse(real)).toMatchObject({
+      name: 'm-control',
+      short_name: 'm-control',
+    });
+    expect(JSON.parse(ofDemo.text)).toEqual({
+      ...JSON.parse(real),
+      name: 'm-control demo',
+      short_name: 'm-control demo',
+    });
+    expect(ofDemo.etag).not.toBe(ofReal.etag);
+  });
+
   it('is refused as a WebSocket, as every route but the stream', async () => {
     const headers = { upgrade: 'websocket' };
     for (const target of ['/', '/main-1.js']) {

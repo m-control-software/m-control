@@ -1,5 +1,5 @@
 export const MINUTE_MS = 60 * 1000;
-export const HOUR_MS = 60 * MINUTE_MS;
+const HOUR_MS = 60 * MINUTE_MS;
 
 /** For as long as the hub runs. It does not keep the process alive. */
 export function every(ms: number, act: () => void): void {

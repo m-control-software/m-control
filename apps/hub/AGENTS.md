@@ -57,6 +57,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **Neither uses the state of the other.** `whyNotThisFolder()` of core decides by the files that are there, and the look
   after the lock is the one that counts. `demo.txt` is the mark: keep its name. A new file with real state that can be there without
   `devices.json` and `hub.db` goes into that function.
+- **What a demo serves in another way than a real hub is in `asServed()` of `adapters/page.ts`:** the mark in the page and the
+  name of the app in its manifest.
 - **A scene** (`app/demo-scenes.ts`) has invented names only, and only its last sessions may go: one that comes back is the last
   on the board. The command `demo` of the channel sets a frame; `showDemo()` in core sends it.
 - **A route without a scope of the contract keeps the hub from starting,** also in the trial of the installer.
@@ -69,6 +71,10 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **The list of devices in memory changes only by one change, applied to what is there at that moment**
   (`app/devices.ts`). It is never set to what was written: a device that was removed during that write would be back, in
   memory and then in the file, after `mctl` was told that it is out. `devices.test.ts` has a file that is as slow as you like.
+- **The command line is the entry `cli` without a digest,** and only that one cannot be removed. Every entry with a digest is a
+  credential that works, whatever it calls itself, so `mctl` has to be able to remove it. An id can be there twice: all of
+  its entries go, but for the command line.
+- **"Last here" is a day for the user,** so it is noted on every new day as well as once an hour, also when a stream ends.
 - **A device is removed with `removeDevice()` of `compose.ts`,** in one step without an `await`: its credential, its streams,
   then the board. In another order it would hear of its own removal, or a stream could begin in between. `mctl` is told that
   it lasts only when it is in the file.
