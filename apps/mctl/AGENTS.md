@@ -21,6 +21,9 @@ to people and scripts, exit codes and `--json` included, is in
 - `mctl hub start --after-switch` and `mctl hub stop --after-switch` are for `scripts/launcher/` and
   not in the usage text. Nothing else may depend on them. `launch.js` calls the second one of an
   older version too, so it stays as long as `endHub()` there.
+- `mctl hub open` leads the browser through a file, because other users can read a command line. The code in it is never
+  printed, and never an argument. What opens the file is `launchOf()` in `apps/mctl/src/commands/hub-open.ts`; on Windows
+  with the full path and `windowsHide`. `mctl` does that and never the hub, which runs in the background.
 - Every wait for the hub has a limit, and the message says what was waited for.
 - No command may depend on a checkout: the same bundle runs from an installed
   version (ADR-0016). `packages/core/src/installation.ts` tells the two apart.

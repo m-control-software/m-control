@@ -42,6 +42,8 @@ export function writeOpenFile(
 /** One that is left has a code that is dead after a minute. So it is no harm when it stays. */
 export function removeOpenFile(stateDir: string): void {
   const file = openFileOf(stateDir);
+  // Most of the time there is none, and maybe no folder either.
+  if (!fs.existsSync(file)) return;
   try {
     fs.rmSync(file, { force: true });
   } catch (err) {
@@ -69,7 +71,9 @@ export function launchOf(
   const windows = env['SystemRoot'] ?? 'C:\\Windows';
   return {
     command: path.win32.join(windows, 'System32', 'rundll32.exe'),
-    args: ['url.dll,FileProtocolHandler', file],
+    // Not `url.dll,FileProtocolHandler`: that one does nothing, and says nothing, for a folder such
+    // as `C:\\Users\\Michał` when the code page of the system does not have every letter of it.
+    args: ['shell32.dll,ShellExec_RunDLL', file],
     options: { windowsHide: true },
   };
 }

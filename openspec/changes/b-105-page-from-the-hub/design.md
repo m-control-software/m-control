@@ -316,6 +316,10 @@ mctl hub open --no-browser       only write the file, and print its path
   `windows-latest` (run 52720792469): the page arrived with the whole part after `#`, and the launcher ended after
   80 ms with 0. `cmd /c start "" "<file>"` works too and needs quoting. **`explorer.exe <address>` did not open
   anything** and ended with 1.
+  **Corrected while building:** it is `rundll32.exe shell32.dll,ShellExec_RunDLL <file>`. `url.dll` is from before
+  Unicode: for a folder with a letter that the code page of the system does not have, such as `Michał` on an English
+  Windows, it opened nothing and ended with 0. `shell32.dll` opened the file in all nine folders that were tried on
+  `windows-latest` (run 52740321813), with spaces, `%`, `&`, `#` and Japanese among them.
 - **Linux:** `xdg-open <file>`. It can stay until the browser ends, so it is started on its own (`detached`, no pipes,
   `unref`), and `mctl` waits two seconds at most for an early end with an error.
 - **Who deletes the file.** Its code dies with its first use, or after 60 seconds when the browser was signed in

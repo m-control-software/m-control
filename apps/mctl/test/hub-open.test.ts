@@ -48,7 +48,7 @@ describe('launchOf', () => {
   it('names the program of Windows by its full path, without a window', () => {
     expect(launchOf(file, 'win32', { SystemRoot: 'D:\\Win' })).toEqual({
       command: 'D:\\Win\\System32\\rundll32.exe',
-      args: ['url.dll,FileProtocolHandler', file],
+      args: ['shell32.dll,ShellExec_RunDLL', file],
       options: { windowsHide: true },
     });
     expect(launchOf(file, 'win32', {}).command).toBe(
