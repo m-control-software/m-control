@@ -254,6 +254,7 @@ holds that item back.
      says since when the hub does not answer. It never looks as before while the hub is gone.
   8. **B-106:** with the installed hub running, `mctl hub start --demo`, then `mctl hub open --demo`: no console window stays, the page says DEMO and has a light
      frame. The page of the real hub has neither. `mctl hub status` tells of both, `mctl hub stop --demo` ends only the demo.
+     Install the page of the demo as an app too: it is called "m-control demo" in the taskbar (B-129).
   9. **B-126:** with the dashboard open in your browser, `mctl hub devices`: the line with "1 page open" has the number that the page says. `mctl hub open` in a second browser, then
      `mctl hub devices remove` with the number of that one: its page says within a second that it is not signed in, and the first page counts one device less.
 
@@ -1338,7 +1339,7 @@ Merged on 2026-12-30 as b641381 (#61), verified there. The label stands below th
 The contract has version 6. By hand: O-15 part 8. What the verifier found is B-129.
 
 ### B-129 · Leftovers of the demo and of the list of devices
-`doing` · S · deps: B-106, B-126 · branch: b-129-leftovers-of-the-demo-and-of-the-list-of-d
+`done` · S · deps: B-106, B-126
 Found by the verifiers of B-106 and B-126, none of it urgent; the details are in their verdicts in #61 and #64.
 - With `M_CONTROL_STATE_DIR` on the folder of a demo, `mctl hub stop` and `open` without `--demo` mean the demo, and `start` refuses it. All three the same way.
 - `mctl hub status --demo` on a real hub that hangs, reached through a link, names a command that leaves that hub alone. A demo that cannot have its port says "The hub did not start".
@@ -1351,6 +1352,20 @@ Found by the verifiers of B-106 and B-126, none of it urgent; the details are in
 - "Last here" is noted once an hour, so a browser that was here just after midnight can show the day before. A refusal of the hub in a race is told as "The hub stops", whatever it was.
 Done when: every command without `--demo` leaves a demo alone, also there; every credential that works can be removed, but not that of the command line; the messages are true; the two questions are
 answered and built.
+Merged on 2026-12-31 as 58ec947 (#67), verified there. `mctl hub status` and `devices` refuse the folder of a demo too, as the other commands do: before, `status`
+described the demo there. By hand: O-15 part 8. What the verifier found is in B-130.
+
+### B-130 · Leftovers of B-128 and B-129
+`todo` · S · deps: B-128, B-129
+Found by their implementers and verifiers, none of it urgent; the details are in #67 and #68.
+- `mctl hub stop --demo` where the folder `demo` leads to a real hub deletes the `open.html` of that hub before it says "It was left alone".
+- A removed entry that somebody gave the id of the command line also ends a stream that was opened with the credential of the command line. Nothing opens one today.
+- "Let it name the folder above" is wrong when the variable names a link to the folder of a demo.
+- `mctl doctor` says '"powershell" not found on PATH' when PowerShell needs longer than 10 s to answer (`doctor.ts`). It made CI on Windows red once (run 52852464805, attempt 1).
+- The spec `dashboard` wants a tab that is shown again to say within one second that the hub does not answer. With a last answer younger than 7 s it takes two. Correct
+  the sentence, or let the page wait less.
+- **For the owner:** the tab of a demo is titled "m-control", as the real one. "m-control demo", as its app?
+Done when: the first and the fourth have a test, the sentences are true, and the question is answered.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
 `todo` · S · deps: B-106, B-124; better after B-125, with something on the page
@@ -1413,7 +1428,7 @@ Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-129
+`todo` · S · deps: B-101 to B-109, B-111 to B-130
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
