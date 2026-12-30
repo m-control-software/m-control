@@ -164,15 +164,15 @@ export async function checkWindow(
 
 async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
   if (shots) mkdirSync(shots, { recursive: true });
-  // Both ways to use it, and both have the longest time of day that the clock can show.
-  for (const [colorScheme, hasTouch, states] of [
-    ['dark', false, ['not signed in', 'signed in']],
-    ['light', true, ['signed in']],
+  // Both ways to use it. The languages have 12 hours, and one has digits of its own.
+  for (const [colorScheme, hasTouch, states, locale] of [
+    ['dark', false, ['not signed in', 'signed in'], 'en-US'],
+    ['light', true, ['signed in'], 'ar-EG'],
   ]) {
     const context = await newContext({
       colorScheme,
       hasTouch,
-      locale: 'en-US',
+      locale,
       timezoneId: 'UTC',
     });
     await context.addInitScript(keepOldCredential);
@@ -181,6 +181,7 @@ async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
     for (const state of states) {
       await tab.goto(state === 'signed in' ? openFile() : address);
       await tab.getByRole('status').getByText(WORDS[state]).waitFor();
+      assert.equal(await tab.locator('mc-clock').innerText(), '12:48');
       await tab.evaluate(() => document.fonts.ready);
       for (const one of WINDOWS) {
         const [width, height] = one;

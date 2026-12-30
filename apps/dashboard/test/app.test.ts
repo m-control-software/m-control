@@ -13,7 +13,16 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
+
+/** "08:05", as the clock of this machine has it. */
+function clockAt(time: string) {
+  const at = new Date(time);
+  return [at.getHours(), at.getMinutes()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':');
+}
 
 const NOT_SIGNED_IN: HubState = { is: 'not-signed-in', wasBefore: false };
 
@@ -186,15 +195,29 @@ describe('the shell', () => {
 
   it('shows the time of the clock, also after the machine has slept', async () => {
     const { settle, textOf } = await openPage();
-    const timeAt = (time: string) =>
-      new Intl.DateTimeFormat(undefined, { timeStyle: 'short' })
-        .format(new Date(time))
-        .replace(/\s/g, ' ');
-    expect(textOf('.clock')).toBe(timeAt('2026-12-30T12:00:00Z'));
+    expect(textOf('.clock')).toBe(clockAt('2026-12-30T12:00:00Z'));
     vi.setSystemTime(new Date('2026-12-31T07:41:00Z'));
     await new Promise((resolve) => setTimeout(resolve, 1100));
     await settle();
-    expect(textOf('.clock')).toBe(timeAt('2026-12-31T07:41:00Z'));
+    expect(textOf('.clock')).toBe(clockAt('2026-12-31T07:41:00Z'));
+  });
+
+  // 12 hours, digits of its own, and no zero in front of the hour.
+  it.each([
+    ['en-US', '2026-12-30T14:30:00Z'],
+    ['ar-EG', '2026-12-30T14:30:00Z'],
+    ['es-ES', '2026-12-30T08:05:00Z'],
+  ])('writes a time the same way in a browser in %s', async (language, now) => {
+    const { DateTimeFormat } = Intl;
+    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (as, how) {
+      return new DateTimeFormat(as ?? language, how);
+    });
+    vi.setSystemTime(new Date(now));
+    const { hub, settle, textOf } = await openPage({ state: { is: 'silent' } });
+    hub.heard.set(Date.now());
+    await settle();
+    expect(textOf('.clock')).toBe(clockAt(now));
+    expect(textOf('mc-hub-gone')).toContain(`Since ${clockAt(now)}, for`);
   });
 });
 

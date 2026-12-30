@@ -1315,7 +1315,7 @@ Merged on 2026-12-30 as c82588a (#63), verified there. The build writes a list o
 silent when `mctl` itself had stood still: repaired. The other flaky tests were wrong, each with its measured cause in #63.
 
 ### B-128 · Leftovers of the page that follows the stream
-`doing` · S · deps: B-123 · branch: b-128-leftovers-of-the-page-that-follows-the-str
+`done` · S · deps: B-123
 Found by the verifier of B-123, none of it urgent; the details are in its verdict in #62.
 - `scripts/smoke-page-stream.mjs`: the step with the frozen tab passes without a freeze, and the one with the hidden tab stops the hub, which a
   hidden tab hears anyway. Nothing in CI covers a tab that is shown again while the hub hangs. It works: tried by hand.
@@ -1324,6 +1324,7 @@ Found by the verifier of B-123, none of it urgent; the details are in its verdic
 - Two gaps that no hub of today can reach: after a stream that ends with 1013 a code that comes meanwhile is dropped, and an emptied storage in
   another tab is not read again for the closed notices.
 Done when: undoing the wake-up of the page fails a test in CI; the times look the same in every language; the other two have a test.
+Merged on 2026-12-31 as 35b1954 (#68), verified there. The clock has 24 hours in every language. What was found is in B-130.
 
 ### B-106 · Demo mode
 `done` · M · deps: B-115
@@ -1368,7 +1369,7 @@ Found by their implementers and verifiers, none of it urgent; the details are in
 Done when: the first and the fourth have a test, the sentences are true, and the question is answered.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
-`todo` · S · deps: B-106, B-124; better after B-125, with something on the page
+`doing` · S · deps: B-106, B-124; better after B-125, with something on the page · branch: b-107-playwright-e2e-harness-and-ui-shot
 A smoke e2e set at the three viewports with touch emulation, plus a
 `ui:shot` script that writes screenshots in both themes for agents to look
 at. Screenshot baselines are Linux only.
