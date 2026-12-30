@@ -13,6 +13,10 @@ SHALL be repaired by the installer as any other file of the version.
 - **WHEN** somebody has put a file or a link into the page of the current version, and the user installs its commit again
 - **THEN** a new copy of the version is installed, and the output says that the old one is damaged
 
+#### Scenario: A file too many in the version before
+- **WHEN** a file too many is in the page of the version before, and the user installs another commit and rolls back
+- **THEN** the rollback leads to the version before
+
 #### Scenario: Back to the version before
 - **WHEN** the user rolls back to a version that has a page of its own
 - **THEN** the hub of that version serves its own page, and a browser that loads the address again shows it

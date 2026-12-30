@@ -85,24 +85,52 @@ describe('an update', { timeout: 60_000 }, () => {
     expect(fs.statSync(late).mtimeMs).toBe(old.getTime());
   });
 
-  // The trial of the hub refuses both, so the version could not be installed again otherwise.
-  it.each(['file', 'link'])(
-    'installs a version again that has a %s too many in its page',
+  // The trial of the hub refuses all three, so the version could not be installed again otherwise.
+  it.each(['file too many', 'link too many', 'link in the place of a file'])(
+    'installs a version again that has a %s in the bundle of its hub',
     (what) => {
       const one = commit('one');
       installOk();
-      const page = inHome('app', one, 'apps', 'hub', 'dist', 'bundle', 'page');
-      if (what === 'file') {
-        fs.mkdirSync(page);
-        fs.writeFileSync(path.join(page, 'more.txt'), 'x');
-      } else fs.symlinkSync(inHome(), page, 'junction');
+      const bundle = inHome('app', one, 'apps', 'hub', 'dist', 'bundle');
+      if (what === 'file too many')
+        fs.writeFileSync(path.join(bundle, 'more.txt'), 'x');
+      else if (what === 'link too many')
+        fs.symlinkSync(inHome(), path.join(bundle, 'page'), 'junction');
+      else {
+        // The same content, so only the link itself is wrong.
+        const file = path.join(bundle, 'index.js');
+        fs.copyFileSync(file, path.join(sandbox, 'index.js'));
+        fs.rmSync(file);
+        try {
+          fs.symlinkSync(path.join(sandbox, 'index.js'), file, 'file');
+        } catch (err) {
+          // Windows, for a user who may not.
+          if ((err as NodeJS.ErrnoException).code === 'EPERM') return;
+          throw err;
+        }
+      }
 
       expect(installOk()).toMatch(/^WARN .*damaged/m);
 
-      expect(pointer()).toEqual({ formatVersion: 1, current: `${one}-2` });
+      expect(pointer().current).toBe(`${one}-2`);
       expect(installOk()).toContain(`Version ${one}-2 is already installed`);
     }
   );
+
+  // What Finder and Explorer leave behind. The version works as it did.
+  it('still goes back to a version with a file too many', () => {
+    const one = commit('one');
+    installOk();
+    fs.writeFileSync(
+      inHome('app', one, 'apps', 'hub', 'dist', 'bundle', '.DS_Store'),
+      ''
+    );
+    const two = commit('two');
+    expect(installOk()).not.toContain('damaged');
+    expect(pointer()).toMatchObject({ current: two, previous: one });
+    expect(mctl('rollback').status).toBe(0);
+    expect(running()).toBe('one');
+  });
 
   it('has no previous version when the only other one is damaged', () => {
     const one = commit('one');

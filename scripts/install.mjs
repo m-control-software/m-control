@@ -27,6 +27,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -152,9 +153,11 @@ function build() {
 const entriesOf = (dir) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => !entry.isDirectory())
-    .map((entry) => ({
-      name: relative(dir, join(entry.parentPath, entry.name)),
-      isFile: entry.isFile(),
+    .map((entry) => join(entry.parentPath, entry.name))
+    // Not the kind that readdir gives: on Windows, that is a link for other things too.
+    .map((file) => ({
+      name: relative(dir, file),
+      isFile: lstatSync(file).isFile(),
     }));
 
 /** Every file of the new version: its path there -> where it comes from. */
@@ -185,9 +188,8 @@ const sha256 = (file) =>
   createHash('sha256').update(readFileSync(file)).digest('hex');
 
 /**
- * True when every file is as it was installed, and the bundles have none too many: the trial of
- * the hub refuses such a page. install.json has the hashes, so this also works for a version of
- * another commit.
+ * True when every file is as it was installed. install.json has their hashes, so
+ * this also works for a version of another commit.
  */
 function isWhole(dir) {
   try {
@@ -198,13 +200,6 @@ function isWhole(dir) {
       version === basename(dir) &&
       Object.entries(files).every(
         ([file, hash]) => sha256(join(dir, file)) === hash
-      ) &&
-      // One from before the hub has no bundle of it.
-      BUNDLES.filter((folder) => existsSync(join(dir, folder))).every(
-        (folder) =>
-          entriesOf(join(dir, folder)).every(({ name }) =>
-            Object.hasOwn(files, `${folder}/${name.replaceAll('\\', '/')}`)
-          )
       )
     );
   } catch {
@@ -213,15 +208,27 @@ function isWhole(dir) {
   }
 }
 
-/** True when every file is there and holds what this checkout has. */
+/**
+ * True when every file is there and holds what this checkout has, and the bundles have no link
+ * and no other file: the trial of the hub refuses such a page, so this version could not be
+ * installed again. A rollback does not ask for that. It tries nothing, and has to work when
+ * something is wrong.
+ */
 function isIntact(dir, files) {
-  return [...files].every(([file, from]) => {
-    const installed = join(dir, file);
-    return (
-      existsSync(installed) &&
-      readFileSync(installed).equals(readFileSync(from))
-    );
-  });
+  return (
+    [...files].every(([file, from]) => {
+      const installed = join(dir, file);
+      return (
+        existsSync(installed) &&
+        readFileSync(installed).equals(readFileSync(from))
+      );
+    }) &&
+    BUNDLES.every((folder) =>
+      entriesOf(join(dir, folder)).every(
+        ({ name, isFile }) => isFile && files.has(join(folder, name))
+      )
+    )
+  );
 }
 
 /**
