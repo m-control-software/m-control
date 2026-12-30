@@ -23,7 +23,7 @@ processes, growing into a control center for one developer's working day
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
-| `test-support/` | Vitest helpers for the tests of tools and of the event stream, imported as `@m-control/test-support`: an alias, not a package. Also the guard of the unit tests. |
+| `test-support/` | Vitest helpers for the tests of tools and of the event stream, imported as `@m-control/test-support`: an alias, not a package. Also the guard of the unit tests, and `demo-hub.mts`, a demo hub for a browser. |
 | `test/` | Repo-wide tests: conformance of every tool, scripts, docs. |
 | `scripts/` | What the commands below run, the installers, and `launcher/`, which an install puts outside of a version. |
 | `openspec/` | `specs/`: what the system does today. `changes/`: proposals. |
@@ -64,6 +64,8 @@ pnpm test                   # Vitest: test:unit and test:integration run one hal
 pnpm mutation               # mutation tests of core, one minute; never start Stryker directly
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
 node scripts/smoke-page.mjs # the built page from the built hub, in the installed Chrome
+pnpm e2e                    # journeys on the built page with the demo's sessions; needs pnpm build
+pnpm ui:shot                # builds, and writes pictures of the page: look at them after a change of its looks
 pnpm new:tool --id=… --category=… --runtime=node|python --description="…"
 pnpm new:adr --title="…"
 pnpm backlog                # progress and what can start; also next, show, prompt, set, check

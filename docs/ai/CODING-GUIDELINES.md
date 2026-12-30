@@ -132,7 +132,7 @@ This section is the one place for the test convention; other docs link here.
 |------|-----------|----------------|-------------|
 | Unit | `*.test.ts` | Everything but the next row. Temporary files are fine. | `pnpm test:unit` |
 | Integration | `*.int.test.ts` | Start a process (`git` too) or open a port. | `pnpm test:integration` |
-| E2E, from Phase 1 | `*.spec.ts` | Drive a browser with Playwright. | not set up yet |
+| E2E | `*.spec.ts` | Drive a browser with Playwright. | `pnpm build`, then `pnpm e2e` |
 
 - `unit` and `integration` are projects in `vitest.config.mts`. `pnpm test` runs
   both, and `pnpm verify` runs each as a step of its own.
@@ -149,9 +149,13 @@ This section is the one place for the test convention; other docs link here.
 - **Golden fixtures**, which are recorded input with its expected output, go into
   `test/fixtures/golden/` of the package or tool. Remove personal data and secrets
   from a recording first. Fixtures from before this rule stay where they are.
+- **An E2E test is a journey of a user over the built page**, with the sessions of a demo hub. It runs in three windows, so
+  there are few. What a layout, a colour or the end of the hub does is measured in `scripts/smoke-page*.mjs`, and what one
+  component does is a unit test. Find a session by its name, never wait for a fixed time, and test no hidden or frozen
+  tab: Playwright keeps every tab awake. There are no screenshot baselines.
 - **Sessions for a test of the page** come from a demo hub, `mctl hub start --demo`: `showDemo()` of core sets a scene, a
   frame and a time, and the stream has it at once. A new state is a scene in `apps/hub/src/app/demo-scenes.ts`.
-  `apps/hub/test/trial-hub.ts` is for the tests of the process: a hub that hangs, crashes, or takes what no real hub would show.
+  `startDemoHub()` of `test-support/demo-hub.mts` starts one for a browser. `apps/hub/test/trial-hub.ts` is for the tests of the process: a hub that hangs, crashes, or takes what no real hub would show.
 
 ### How to write one
 
