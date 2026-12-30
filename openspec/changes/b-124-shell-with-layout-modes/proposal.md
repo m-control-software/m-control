@@ -14,8 +14,8 @@ settings, and B-123 needs places for its notices.
   smallest text is 14 px in every window. A layout is held for 5 % around a border, so it does not flip while a window
   is dragged.
 - **The shell of the design:** the lane on the left in every layout, and the place of the board. On the desktop and
-  the ultrawide a bar on top with the logo, the version, the way to the settings and the clock; on the strip these
-  are in the foot of the lane, with the symbol. In a window that is higher than wide the lane stands above the board.
+  the ultrawide a bar on top with the logo, the version, the row of tabs with "Agents" alone, the way to the settings
+  and the clock; on the strip these are in the foot of the lane, with the symbol and without tabs. In a window that is higher than wide the lane stands above the board.
 - **Brightness: system, dark or light,** for this screen only, kept in the browser, set before the first paint, and
   the same in every window of that browser at once.
 - **Places after `#`:** the board at `#/`, the settings at `#/settings/appearance`, and a plain "no such place" for
@@ -36,13 +36,13 @@ The owner's yes to this proposal is also the go for the merge, when the result i
 
 1. On the Xeneon the page is the strip: a lane on the left with the symbol, the version, the clock and one button in
    its foot, and one large area. On a 16:9 monitor and on an ultrawide the lane has no foot, and a bar on top has the
-   full logo, the version, the button and the clock.
+   full logo, the version, the tab "Agents", the button and the clock.
 2. A window that is dragged narrower or lower changes its layout at the borders of [the table](design.md#1-which-layout),
    once, and text never gets smaller than 14 px. 844 × 300 looks like a small strip.
-3. One tap leads to where the brightness is changed (question 2). Dark or light applies at once, survives a reload
+3. One tap leads to where the brightness is changed: Settings, Appearance. Dark or light applies at once, survives a reload
    without a flash of the other one, and a second window of the same browser follows within a second.
 4. The logo is dark on light and light on dark, also when the brightness is not the one of the system.
-5. The board says what question 3 decides, and never "Nothing needs you". The lane says "No agents".
+5. The board says that no agent can be read yet, in one plain statement, and never "Nothing needs you". The lane says "No agents".
 6. Chrome offers to install the page. The installed app has the icon of the kit, opens without an address bar, and
    its bar on top has the colour of the page. It is signed in when that browser was.
 7. `http://127.0.0.1:<port>/#/settings` opens the settings, the back button of the browser leads back, and an address
@@ -50,6 +50,9 @@ The owner's yes to this proposal is also the go for the merge, when the result i
 8. A browser that is not signed in sees the same shell, and in place of the board what the page of B-105 says today.
 
 ## Questions for the owner
+
+**Answered on 2026-12-30: 1 B, 2 B, 3 B, 4 A, 5 A.** For the first one the owner chose against the advice: more places
+will come soon, so the row of tabs is there from the first day. Each other tab comes with the item that makes its place.
 
 Pictures: `q1-navigation.png` to `q5-portrait.png`, and `shell-*.png` for the shell as proposed (advice taken in each).
 
@@ -95,7 +98,8 @@ Pictures: `q1-navigation.png` to `q5-portrait.png`, and `shell-*.png` for the sh
 ## Where the item is wrong, too large or too early
 
 - **"Navigation" has nothing to navigate to.** What this change can honestly build is the frame, the places after `#`
-  and one way to one other place. That is question 1 and 2.
+  and one way to one other place. That is question 1 and 2. The tab "Agents" is
+  the link to the board.
 - **It reads as a change of the page only, and it changes the hub:** the hub refuses to serve a page with a file type
   that it does not know, and it knows neither `.png` nor `.webmanifest` (tried: such a hub starts and answers 503).
 - **The colour of the manifest matters less than the item thinks:** question 4.

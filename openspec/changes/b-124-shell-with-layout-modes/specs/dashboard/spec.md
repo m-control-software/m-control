@@ -65,6 +65,20 @@ its sign-in.
 - **THEN** it sees the shell with the version, and in the place of the board that it is not signed in and the command
   that signs it in
 
+### Requirement: The bar has a tab for each place of work
+The desktop and the ultrawide SHALL have a row of tabs in the bar, with one tab for each place of work that exists: at
+first "Agents" alone, which leads to the board. The page SHALL NOT show a tab for a place that does not exist. The tab
+of the place that the settings lie over SHALL stay marked while they are open. Only the tab of the place that is shown
+SHALL be named as the current one to a screen reader. The strip SHALL have no tabs.
+
+#### Scenario: The first day in the bar
+- **WHEN** the page is shown in a window of 1920 × 1080
+- **THEN** the bar has one tab, "Agents", and it is marked
+
+#### Scenario: From the settings
+- **WHEN** the settings are open in such a window and the user taps "Agents"
+- **THEN** the page shows the board
+
 ### Requirement: The logo follows its ground
 The logo SHALL be light on a dark ground and dark on a light one, by the brightness that the page shows and not by
 the one of the system.

@@ -21,8 +21,8 @@ The seven files of the kit come from the orchestrator; nothing else of the kit i
 ## 4. The shell
 
 - [ ] 4.1 `mc-logo` from the paths of the kit, with a test against the four files of `public/brand/`
-- [ ] 4.2 `mc-shell` with `shell.css`: the lane in every layout, the bar or the foot, stacked in a high window, the
-  three places, the clock. `styles.css` loses `.door` and `:root`
+- [ ] 4.2 `mc-shell` with `shell.css`: the lane in every layout, the bar with its row of tabs or the foot, stacked in a
+  high window, the three places, the clock. `styles.css` loses `.door` and `:root`
 - [ ] 4.3 The layout before the start in `main.ts`, and the service that follows `resize`
 - [ ] 4.4 The board and the lane: the words of the sign-in when not signed in; the statement of question 3 with no
   session; with a count above zero, how many the hub knows, and no "No agents"

@@ -3,8 +3,8 @@
 ## Context
 
 [proposal.md](proposal.md) says why and what, and has the five questions for the owner. This file is for whoever writes
-the code and knows only the repository. It assumes the advice of each question; where another answer changes the
-work, [Other answers](#other-answers) says how.
+the code and knows only the repository. The owner answered 1 B, 2 B, 3 B, 4 A, 5 A;
+[Other answers](#other-answers) says what was not chosen.
 
 Decided before, and no choice here: the content policy, places after `#`, a script file for the theme, no service
 worker ([design of B-105](../archive/2026-12-30-b-105-page-from-the-hub/design.md), decisions 1, 4 and 5, and its
@@ -74,8 +74,12 @@ width / height in CSS px:
 The grid, in the words of the mockup (the classes there are the reference for sizes):
 
 - **The lane is in every layout,** as in the mockup: 80 units wide, left of the main place.
-- **desktop, ultrawide:** a bar of 13 units over both (`.top`): the full logo, the version, then at the right end the
-  Settings button and the clock. The lane has no foot there.
+- **desktop, ultrawide:** a bar of 13 units over both (`.top`): the full logo, the version, the row of tabs, then at the
+  right end the Settings button and the clock. The lane has no foot there.
+- **The row of tabs** (`.top .nav`, question 1) is a list with "Agents" alone, a link to the board. The next tab is one
+  more line of that list and nothing else, and no tab exists for a place that does not. The settings lie over a place,
+  so "Agents" stays marked while they are open; `aria-current="page"` is there only on the board itself. An address
+  that names no place marks none.
 - **strip:** no bar. The lane has the foot (`.lanefoot`): the symbol, the version, the clock, and Settings as a square
   button with the icon `settings` of the tokens.
 - **A window that is higher than wide** (`r` < 1, with the 5 % of decision 1): the bar, then the lane over the whole
@@ -267,8 +271,7 @@ the icon in the taskbar, and start the app once while the hub is stopped.
 
 ## Other answers
 
-- **1 B or C:** a `nav` in the bar after the version, as `.top .nav` of the mockup. C needs a look for "not yet", which
-  the tokens do not have.
+- **1 A or C:** no `nav` in the bar, or three more tabs with a look for "not yet", which the tokens do not have.
 - **2 A:** no `settings.ts` and no route for it; one button with the name of the current choice. The router then has
   one place and "no such place", and is still needed for decision 5 and B-125.
 - **3 A or C:** other content of the board component only.
