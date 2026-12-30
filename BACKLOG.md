@@ -1222,6 +1222,7 @@ nothing when the folder of the user had a letter such as "ł". Vitest of the who
 
 ### B-123 · The page follows the stream
 `doing` · M · deps: B-105 · branch: b-123-the-page-follows-the-stream
+Proposal of 2026-12-30 in #62: it waits for the owner's answers to its questions. Merge after B-124.
 Part 2 of 4, cut from B-105 on 2026-12-30. Can run next to B-124. The page keeps the stream open and connects again by itself. How to
 use it is in the description of #52, and what the first part found is in its `design.md` ("What the first part forces on the later
 ones" and "A laptop that sleeps").
@@ -1242,6 +1243,7 @@ and a real browser); every notice is shown until it is closed. By hand, for O-15
 
 ### B-124 · The shell with its layout modes
 `doing` · M · deps: B-105 · branch: b-124-the-shell-with-its-layout-modes
+Proposal of 2026-12-30 in #60: it waits for the owner's answers to its questions. Merge before B-123: it brings the lane and the places that B-123 fills.
 Part 3 of 4, cut from B-105 on 2026-12-30. Can run next to B-123. Layout modes chosen by aspect ratio and height (strip, desktop,
 ultrawide; mobile reserved), navigation, theme switch (system, light, dark), the logo of each layout (`docs/design/README.md`, "Logo
 and version") and a PWA manifest. Places inside of the page come after `#`, and the theme is set by a script file in the head.
@@ -1284,6 +1286,7 @@ and repaired, or written down here.
 
 ### B-106 · Demo mode and golden fixtures
 `doing` · M · deps: B-115 · branch: b-106-demo-mode-and-golden-fixtures
+Proposal of 2026-12-30 in #61: it waits for the owner's answers to its questions. Its page part waits for B-124 and B-123, and it is merged only with that part.
 `mctl hub start --demo` generates deterministic synthetic sessions, attention
 items and providers. A fixtures folder holds recorded, scrubbed hook payloads
 and protocol transcripts, with a recorder script. The UI and the drivers can
