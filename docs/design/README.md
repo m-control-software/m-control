@@ -130,6 +130,21 @@ tile stays lit, the lane still counts it, and its bar keeps filling and then sta
 | **[Desktop 16:9](images/desktop-two-waiting.png)** | The same lane and tiles, with one open session below the board |
 | **[Ultrawide 21:9](images/ultrawide-two-waiting.png)** | The board in one row, or two rows with 20 sessions, and two open sessions side by side |
 
+**Which one a window gets** (`packages/tokens/src/layout.ts`, B-124), by its width divided by its height:
+
+| Width / height | Layout |
+|----------------|--------|
+| 3 or more | Strip |
+| 2 to 3, and lower than 480 px | Strip: a bar on top would take a sixth of the window |
+| 2 to 3 | Ultrawide |
+| Below 2 | Desktop. Below 1 the lane is above the board |
+
+- **A layout that is shown holds 5 % beyond a border,** and 24 px beyond the 480, so a window that is dragged does not flip.
+- **A unit is never smaller than 4 px,** so the smallest text is 14 px in every window. Below 640 × 240 px the page scrolls.
+  There is no layout for a phone yet (Phase 7).
+- **The bar has one tab for each place that exists.** It starts with "Agents" alone; Today, Reviews and Tools come with
+  the items that make them. The strip has no tabs.
+
 - **Tiles never sort themselves.** They sit by project and keep their spot. Only the
   lane sorts, oldest wait first.
 - The board changes between large and compact only when nobody has touched it for
@@ -266,6 +281,10 @@ Chromium used for these checks (159); check it in any other browser.
 The full logo is on the desktop, the symbol on the strip, a one-colour version on alert
 colours and everywhere in the Signal theme. The version is next to it. A development build
 should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
+
+The page draws the logo with the colours of the theme (`--c-brand-ink`, `--c-brand-spot`), so it follows the brightness and
+has one colour in Signal and on an alert by itself. The files in `apps/dashboard/public/brand/` are the reference, and a
+test compares the two.
 
 ## Not confirmed yet
 

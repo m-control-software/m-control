@@ -1,68 +1,17 @@
+/* All styles of the page are files: the content policy of the hub refuses the ones of a component. */
 @import '@m-control/tokens/tokens.css';
+@import './shell/controls.css';
+@import './shell/shell.css';
+@import './shell/places.css';
 
-/*
- * All styles of the page are files: the content policy of the hub refuses the ones of a component.
- *
- * Until B-124 chooses a layout by the window, a unit is that of the desktop, and never less than
- * its size there, so that the text can be read in a small window too.
- */
-:root {
-  --u: max(4px, calc(100cqw / 470));
-}
-
-body {
-  margin: 0;
+html {
+  height: 100%;
+  /* Also the colour for the bar of an installed app: see appearance.ts. */
   background: var(--c-panel);
   color: var(--c-ink);
 }
 
-.door {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-5);
-  min-height: 100dvh;
-  padding: var(--sp-6);
-  text-align: center;
-}
-
-.door p {
+body {
+  height: 100%;
   margin: 0;
-}
-
-.door-logo {
-  width: min(30rem, 100%);
-  margin: 0;
-}
-
-.door-logo img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.door-version {
-  color: var(--c-mute);
-}
-
-/* Two lines, so that nothing moves when the hub has answered. */
-.door-state {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  min-height: 6em;
-  max-width: 36em;
-  font-size: var(--fs-item);
-  line-height: var(--lh-read);
-}
-
-.door-todo code {
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-button);
-  background: var(--c-field);
-  font-family: var(--mono);
-  font-size: var(--fs-code);
-  white-space: nowrap;
 }

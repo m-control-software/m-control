@@ -162,6 +162,8 @@ describe('a file of the page', () => {
     ['/styles-1.css', 'text/css; charset=utf-8'],
     ['/brand/logo.svg', 'image/svg+xml'],
     ['/favicon.ico', 'image/x-icon'],
+    ['/icons/icon-192.png', 'image/png'],
+    ['/site.webmanifest', 'application/manifest+json'],
     ['/media/font-1.woff2', 'font/woff2'],
     ['/3rdpartylicenses.txt', 'text/plain; charset=utf-8'],
   ])('%s is answered as %s', async (target, type) => {

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The dashboard has its frame, and can be installed as an app.** The page chooses one of three layouts by its window: the
+  strip for the Xeneon and for a low window, the desktop, or the ultrawide. Each has the lane, the place of the board, the
+  logo, the version, the time and the way to the settings; the desktop and the ultrawide have a bar with a tab for each
+  place, so far "Agents" alone. No text gets smaller than 14 px. Under Settings, Appearance, a screen is as bright as the
+  system, dark or light: at once, in every window of that browser, and from the first frame after a reload. Every place has
+  an address after `#`, and a one-time code that comes into an open page is taken out of the address and used. Chrome and
+  Edge can install the page, without a service worker. Until an agent can be read, the board says so. New in the page:
+  `@angular/router`. The specs are `dashboard` and `hub-api`.
+
 - **The dashboard has its first page, and `mctl hub open` opens it.** The hub serves the page at `/`, from memory and
   under a content policy that allows nothing inline. `mctl hub open` leads the default browser there with a one-time code
   and signs it in; the code is on no command line and in no output. A browser that is signed in spends no code, so opening

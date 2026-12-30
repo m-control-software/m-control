@@ -1,0 +1,166 @@
+/* What fills the places of the shell: the board, the settings, and an address without a place. */
+
+mc-lane-no-agents h2,
+mc-settings h2,
+mc-settings h3,
+.says h2,
+.says p {
+  margin: 0;
+}
+
+mc-lane-no-agents h2 {
+  font-size: var(--fs-head);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
+}
+
+mc-lane-no-agents p {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-text);
+  color: var(--c-mute);
+  line-height: var(--lh-read);
+}
+
+/* ── a statement in place of the board ── */
+mc-board,
+mc-no-such-place {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  background: var(--c-panel);
+}
+
+mc-no-agents {
+  display: contents;
+}
+
+.says {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: safe center;
+  gap: var(--sp-4);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-8);
+}
+
+.says h2 {
+  font-size: var(--fs-empty);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
+}
+
+.says p {
+  max-width: calc(var(--u) * 150);
+  font-size: var(--fs-lead);
+  color: var(--c-mute);
+  line-height: var(--lh-read);
+}
+
+.says .says-title {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  color: var(--c-ink);
+}
+
+.says .says-small {
+  font-size: var(--fs-text);
+}
+
+.says code {
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-button);
+  background: var(--c-field);
+  color: var(--c-ink);
+  font-family: var(--mono);
+  font-size: var(--fs-code);
+  white-space: nowrap;
+}
+
+/* ── the settings ── */
+mc-settings {
+  display: grid;
+  grid-template-columns: minmax(min-content, calc(var(--u) * 47)) minmax(0, 1fr);
+  gap: var(--sp-1);
+  min-width: 0;
+  min-height: 0;
+}
+
+mc-settings h2 {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
+}
+
+mc-settings h3 {
+  font-size: var(--fs-text);
+  font-weight: var(--fw-text);
+  color: var(--c-mute);
+}
+
+.sections,
+.page {
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--c-panel);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-2) var(--sp-3);
+}
+
+.sections h2 {
+  margin: 0 var(--sp-2) var(--sp-2);
+}
+
+.sections .pick {
+  min-height: var(--touch-often);
+  flex: none;
+  background: transparent;
+  font-size: var(--fs-item);
+}
+
+.sections .pick.is-open {
+  background: var(--c-plate);
+  color: var(--c-on-plate);
+}
+
+.sections .btn {
+  min-height: var(--touch-close);
+}
+
+[data-layout='strip'] .sections .btn {
+  margin-top: auto;
+}
+
+.page {
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.page header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.page header span {
+  font-size: var(--fs-text);
+  color: var(--c-mute);
+}
+
+.page h3 {
+  margin: var(--sp-5) 0 var(--sp-2);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--u) * 26), 1fr));
+  gap: var(--sp-1);
+  max-width: calc(var(--u) * 122);
+}
