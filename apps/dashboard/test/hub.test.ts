@@ -478,6 +478,14 @@ describe('a page that does not fit', () => {
     }
   );
 
+  it('does not load itself in a loop when only the health fits', async () => {
+    hub.version = NEXT;
+    hub.healthVersion = CONTRACT_VERSION;
+    const tab = browser.signedIn().open();
+    await pass(60_000);
+    expect([tab.is, tab.reloads]).toEqual(['unfit', 1]);
+  });
+
   it('is told by the health too, before anybody is signed in', async () => {
     const tab = browser.open();
     await pass(1000);
@@ -709,6 +717,25 @@ describe('the sign-in', () => {
     ]);
     expect(hub.made).toBe(1);
     expect(hub.open).toHaveLength(3);
+  });
+
+  it('leaves one stream when another tab signs in while one is opened', async () => {
+    const tab = browser.signedIn().open();
+    hub.freeze();
+    await pass(10);
+    expect(hub.open).toHaveLength(1);
+    hub.known.add('mctl_new');
+    browser.keeps('mctl_new');
+    tab.window.dispatchEvent(
+      new StorageEvent('storage', { key: 'm-control.credential' })
+    );
+    expect(hub.open).toHaveLength(1);
+    hub.thaw();
+    await pass(100);
+    expect(tab.is).toBe('live');
+    expect(hub.open.map(({ sent }) => JSON.parse(sent[0]).credential)).toEqual([
+      'mctl_new',
+    ]);
   });
 
   it('works without locks, and both tabs end signed in', async () => {
