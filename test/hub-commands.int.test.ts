@@ -600,6 +600,7 @@ describe('mctl hub', { timeout: LIMIT }, () => {
     [['stat']],
     [['start', 'now']],
     [['constructor']],
+    [['open', '--print']],
     [['stop', '--after-switch', 'x']],
     [['status', '--after-switch']],
     [['start', '--after-switch', 'x']],
@@ -608,7 +609,7 @@ describe('mctl hub', { timeout: LIMIT }, () => {
     const result = await box.mctl(['hub', ...args]);
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
-    for (const word of ['start', 'stop', 'status']) {
+    for (const word of ['start', 'stop', 'status', 'open']) {
       expect(result.stderr).toContain(`mctl hub ${word}`);
     }
     expect(result.stderr).not.toContain('--after-switch');

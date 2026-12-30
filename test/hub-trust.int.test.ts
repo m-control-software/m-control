@@ -64,7 +64,7 @@ const asAHub = (box: Box, pid: number) => ({
   code: 'made-up',
 });
 
-const COMMANDS = ['status', 'start', 'stop'];
+const COMMANDS = ['status', 'start', 'stop', 'open'];
 const LOST = 'Another program has taken the place of your hub';
 const EITHER = 'It is one of these';
 
@@ -241,6 +241,7 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
             status: 1,
             stdout: '',
           });
+          expect(fs.existsSync(box.inState('open.html'))).toBe(false);
           // Windows never shows that it is no hub of the user.
           expect(stderr).toContain(either || WINDOWS ? EITHER : LOST);
           expect(stderr).toContain('another user of this computer');
