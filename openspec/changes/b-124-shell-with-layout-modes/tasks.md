@@ -6,7 +6,7 @@ The seven files of the kit come from the orchestrator; nothing else of the kit i
 ## 1. The layout, in the tokens
 
 - [ ] 1.1 `packages/tokens/src/layout.ts`: the borders as data and `layoutFor(width, height, current?)`. Tests: every
-  row of the table of decision 1, and both sides of each band with and without a current layout
+  row of the table of decision 1, both sides of each band with and without a current layout, and `stacked`
 - [ ] 1.2 The smallest unit in `sizes.ts` and in `UNIT`; the test of the CSS; `pnpm look` still passes
 
 ## 2. The hub
@@ -21,10 +21,11 @@ The seven files of the kit come from the orchestrator; nothing else of the kit i
 ## 4. The shell
 
 - [ ] 4.1 `mc-logo` from the paths of the kit, with a test against the four files of `public/brand/`
-- [ ] 4.2 `mc-shell` with `shell.css`: the bar, the lane with its foot, the two places, the clock. `styles.css` loses
-  `.door` and `:root`
+- [ ] 4.2 `mc-shell` with `shell.css`: the lane in every layout, the bar or the foot, stacked in a high window, the
+  three places, the clock. `styles.css` loses `.door` and `:root`
 - [ ] 4.3 The layout before the start in `main.ts`, and the service that follows `resize`
-- [ ] 4.4 The board: the words of the sign-in when not signed in, the statement of question 3 otherwise
+- [ ] 4.4 The board and the lane: the words of the sign-in when not signed in; the statement of question 3 with no
+  session; with a count above zero, how many the hub knows, and no "No agents"
 
 ## 5. Brightness
 

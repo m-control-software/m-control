@@ -13,9 +13,9 @@ settings, and B-123 needs places for its notices.
   width to height, and the strip also for a wide window that is low. A unit never gets smaller than 4 px, so the
   smallest text is 14 px in every window. A layout is held for 5 % around a border, so it does not flip while a window
   is dragged.
-- **The shell of the design:** on the desktop and the ultrawide a bar with the logo, the version, the way to the
-  settings and the clock; on the strip the lane with its foot: the symbol, the version, the clock and the same way. The
-  rest is the place of the board.
+- **The shell of the design:** the lane on the left in every layout, and the place of the board. On the desktop and
+  the ultrawide a bar on top with the logo, the version, the way to the settings and the clock; on the strip these
+  are in the foot of the lane, with the symbol. In a window that is higher than wide the lane stands above the board.
 - **Brightness: system, dark or light,** for this screen only, kept in the browser, set before the first paint, and
   the same in every window of that browser at once.
 - **Places after `#`:** the board at `#/`, the settings at `#/settings/appearance`, and a plain "no such place" for
@@ -27,7 +27,7 @@ settings, and B-123 needs places for its notices.
 - **The first day is said plainly:** no agent can be read yet, and the page says so and promises nothing.
 
 **Not part of this change:** a tile or a board (B-125); the lane's content (B-209); themes, fonts and motion, Keyboard
-and About (B-111); what the page says when the hub is gone, and the notices (B-123: this change gives them a place); a
+and About (B-111); what the page says when the hub is gone, and the notices (B-123: this change gives them their places in the lane and over the board); a
 layout for phones (Phase 7); a service worker (decided against in B-105).
 
 ## What a user notices
@@ -35,13 +35,14 @@ layout for phones (Phase 7); a service worker (decided against in B-105).
 The owner's yes to this proposal is also the go for the merge, when the result is this list:
 
 1. On the Xeneon the page is the strip: a lane on the left with the symbol, the version, the clock and one button in
-   its foot, and one large area. On a 16:9 monitor and on an ultrawide it has a bar on top with the full logo instead.
+   its foot, and one large area. On a 16:9 monitor and on an ultrawide the lane has no foot, and a bar on top has the
+   full logo, the version, the button and the clock.
 2. A window that is dragged narrower or lower changes its layout at the borders of [the table](design.md#1-which-layout),
    once, and text never gets smaller than 14 px. 844 × 300 looks like a small strip.
 3. One tap leads to where the brightness is changed (question 2). Dark or light applies at once, survives a reload
    without a flash of the other one, and a second window of the same browser follows within a second.
 4. The logo is dark on light and light on dark, also when the brightness is not the one of the system.
-5. The board says what question 3 decides, and never "Nothing needs you".
+5. The board says what question 3 decides, and never "Nothing needs you". The lane says "No agents".
 6. Chrome offers to install the page. The installed app has the icon of the kit, opens without an address bar, and
    its bar on top has the colour of the page. It is signed in when that browser was.
 7. `http://127.0.0.1:<port>/#/settings` opens the settings, the back button of the browser leads back, and an address
@@ -72,7 +73,7 @@ Pictures: `q1-navigation.png` to `q5-portrait.png`, and `shell-*.png` for the sh
    the dark ground of Panel; two lines of the file change. *Advice: A.* It is the brand's dark, seen for a moment, and
    a file that is unchanged can be compared with the kit by a test.
 5. **A window that is higher than wide,** which is also half of a 16:9 monitor (960 × 1040). The layout for phones is
-   reserved. **A:** the desktop layout as it is; when the lane has content (B-209), it stands above the board there.
+   reserved. **A:** the desktop layout, with the lane above the board.
    **B:** a sentence that asks for a wider window. *Advice: A.* B hides a wait from somebody who has snapped the
    window to half a screen. A phone itself stays unsupported until Phase 7: below 640 × 240 px the page scrolls.
 
@@ -117,4 +118,4 @@ Pictures: `q1-navigation.png` to `q5-portrait.png`, and `shell-*.png` for the sh
 - `apps/hub/src/adapters/page.ts`: two file types.
 - `scripts/smoke-page.mjs`: the table of windows in both modes, the places, the app. A few seconds more in `verify`.
 - The page grows from 564 kB to about 690 kB (tried), all of it the router.
-- B-123 changes the same four files: [the seam](design.md#9-the-seam-with-b-123).
+- B-123 changes the same four files, and is merged after this change: [the seam](design.md#9-the-seam-with-b-123).

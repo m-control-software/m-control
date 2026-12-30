@@ -46,6 +46,14 @@ anything smaller.
 - **WHEN** the page is shown in a window of 500 × 400
 - **THEN** the window scrolls, and the text is as large as in a window of 640 × 400
 
+### Requirement: The lane is in every layout
+Every layout SHALL have the lane on the left of the place of the board. In a window that is higher than wide the lane
+SHALL stand above the place of the board, over the whole width.
+
+#### Scenario: Half of a monitor
+- **WHEN** the page is shown in a window of 960 × 1040
+- **THEN** the lane is above the place of the board
+
 ### Requirement: The shell shows the logo, the version and the time in every layout
 The desktop and the ultrawide SHALL have a bar on top with the full logo, the version of the hub, a way to the
 settings and the time of day. The strip SHALL have these in the foot of its lane, with the symbol in place of the full
@@ -118,8 +126,9 @@ own, and the colour that the page names for that window SHALL follow the brightn
 - **THEN** the bar of its window changes with the page
 
 ### Requirement: The page claims nothing about agents that it cannot read
-While m-control reads no agent, the place of the board SHALL say so. It SHALL NOT say that nothing needs the user, and
-SHALL NOT offer a setting that does not exist.
+While the hub has no session, the lane and the place of the board SHALL say that no agent can be read yet. They SHALL
+NOT say so about a hub that has a session. The page SHALL NOT say that nothing needs the user, and SHALL NOT offer a
+setting that does not exist.
 
 #### Scenario: The first day
 - **WHEN** a browser that is signed in opens the page

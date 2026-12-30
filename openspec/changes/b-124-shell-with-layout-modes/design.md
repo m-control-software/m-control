@@ -34,7 +34,7 @@ width / height in CSS px:
 | `r` ≥ 3 | strip |
 | 2 ≤ `r` < 3, height < 480 px | strip. A header would take a sixth of such a window |
 | 2 ≤ `r` < 3 | ultrawide |
-| `r` < 2 | desktop. Below 1 too: question 5 |
+| `r` < 2 | desktop. Below 1 it is stacked: decision 2 and question 5 |
 
 - **A border holds for 5 %.** With a `current`, the layout changes only when `r` is beyond the border by 5 % of it
   (3 → 2.85 and 3.15; 2 → 1.9 and 2.1), and the height by 24 px (456 and 504). Without one, at the load, the plain
@@ -66,20 +66,26 @@ width / height in CSS px:
 - **Who sets it.** `src/index.html` keeps `data-layout="desktop"`. `main.ts` sets the attribute from the window before
   the application starts: nothing is drawn before Angular draws, so no script in the head is needed for it. A service
   of the shell sets it again on `resize`, with the current one. The tokens do the rest.
-- The lane of the strip is `min(80 units, 40 %)` wide, so a narrow strip keeps a board.
+- The lane is `min(80 units, 40 %)` wide, so a narrow window keeps a board.
 
 ### 2. The shell
 
 `src/shell/shell.ts`, the component `mc-shell`, with all styles in `src/shell/shell.css`, imported by `styles.css`.
 The grid, in the words of the mockup (the classes there are the reference for sizes):
 
-- **desktop, ultrawide:** a bar of 13 units (`.top`): the full logo, the version, then at the right end the Settings
-  button and the clock. Below it the main place. No lane yet: B-209 brings it, in a column of 80 units.
-- **strip:** the lane, and next to it the main place. The lane has what B-209 will fill, and the foot (`.lanefoot`):
-  the symbol, the version, the clock, and Settings as a square button with the icon `settings` of the tokens. Until
-  B-209 the lane says "No agents" and one line (question 3), as the mockup's lane without sources does.
-- **Two named places** for whoever uses the shell, by content projection: `banner`, a row above the main place that
-  takes no room while it is empty, and the main place itself. See [decision 9](#9-the-seam-with-b-123).
+- **The lane is in every layout,** as in the mockup: 80 units wide, left of the main place.
+- **desktop, ultrawide:** a bar of 13 units over both (`.top`): the full logo, the version, then at the right end the
+  Settings button and the clock. The lane has no foot there.
+- **strip:** no bar. The lane has the foot (`.lanefoot`): the symbol, the version, the clock, and Settings as a square
+  button with the icon `settings` of the tokens.
+- **A window that is higher than wide** (`r` < 1, with the 5 % of decision 1): the bar, then the lane over the whole
+  width and as high as its content, then the main place. `layoutFor` says so with a second value, `stacked`.
+- **Three named places** for whoever uses the shell, by content projection, each taking no room while it is empty:
+  `lane-top`, the first thing in the lane; `lane-list`, below it; and `over-board`, a layer over the main place
+  and over nothing else, so the lane stays readable under an opened view. The shell gives the places and no look.
+  See [decision 9](#9-the-seam-with-b-123).
+- **Until B-209 the lane says "No agents" and one line** below `lane-list` (question 3), as the mockup's lane without
+  sources does, and not when [decision 9](#9-the-seam-with-b-123) says that the hub has a session.
 - **The clock** shows hours and minutes in the form of the browser's language, from `Date.now()` at each tick, never
   by counting ticks (B-105, "A laptop that sleeps").
 - Buttons are at least `--touch` high. Text of m-control is never cut: the version and the clock do not shrink.
@@ -194,26 +200,30 @@ their names of the kit.
 
 ### 9. The seam with B-123
 
-The orchestrator's seam holds: B-123 owns `src/hub/`, this change `src/shell/`. Both change `app.ts`, `main.ts`,
-`styles.css` and `smoke-page.mjs`. So that either can be merged first:
+B-123 owns `src/hub/`, this change `src/shell/`. **This change is merged first** (the orchestrator's advice to the
+owner), and its proposal is pushed: its decisions 7 to 9 name what it expects here.
 
-| File | This change | B-123 |
+| File | This change | B-123, afterwards |
 |---|---|---|
-| `src/app.ts` | The template: `mc-shell` with the two places and `<router-outlet />`. `wordsFor`, `VERSION` and `VISIT` stay where they are, unchanged | The words, and where the state comes from |
-| `src/main.ts` | The layout before the start, the listener of decision 5, the router | The service in place of `visitHub` |
-| `src/styles.css` | Loses `.door` and `:root`; gains the `@import` of `shell/*.css` and `html` | Gains the `@import` of its own files |
-| `scripts/smoke-page.mjs` | The steps of [the check](#the-check); `expectPage` asks the shell | Its own steps |
+| `src/app.ts` | The template: `mc-shell` with its three places empty, and `<router-outlet />`. `wordsFor`, `VERSION` and `VISIT` stay where they are | `<mc-hub-gone>` into `lane-top`; the row of `<mc-notices>` into `lane-list` and its opened view into `over-board`; `wordsFor` moves to `src/hub/words.ts` |
+| `src/main.ts` | The layout before the start, the listener of decision 5, the router | `Hub` in place of `VISIT` and `visitHub`; the listener calls `offerCode()` |
+| `src/styles.css` | Loses `.door` and `:root`; gains the `@import` of `shell/*.css` and `html` | One `@import` line |
+| `scripts/smoke-page.mjs` | The steps of [the check](#the-check); `expectPage` asks the shell | One line that calls its own script |
 
-- **What the shell needs from the other part:** the state of the sign-in, as a signal, and a way to hand a code on.
-  Until B-123 both come from `app.ts` as today: `VISIT` becomes `(code: string | null) => Promise<SignInState>`,
-  called once at the start with the code of the address and again by the listener for a later one.
-- **This change first:** `main` has the shell, an empty `banner`, and a sign-in that still asks once. B-123 then puts
-  its components into `banner`, replaces `VISIT`, and leaves the template alone.
-- **B-123 first:** `main` has its components inside of the centred page. This change moves them into `banner`
-  untouched and hands a later code to its service.
-- **Where the seam does not hold:** "the hub does not answer" is today one of the states that the main place shows,
-  and B-123 wants it in a component of its own. Whoever is second removes it from the board. And what the lane says
-  when the hub is gone is a question of B-123 that needs the lane of this change: it should ask with it.
+- **What `main` has after this change:** the shell with the lane and three empty places, and a sign-in that still
+  asks once: `VISIT` becomes `(code: string | null) => Promise<SignInState>`, called at the start with the code of
+  the address and again by the listener for a later one.
+- **What the shell needs from B-123, and gets by two inputs of the board and the lane, not by the stream:** the state
+  of the sign-in, and **how many sessions the hub has.** Until B-123 the second is always zero. From B-123 on it is the
+  count of its `Hub`, and with one session or more the board and the lane stop saying "No agents": the board says
+  that the hub knows that many sessions and that this version cannot draw them yet, and the lane says nothing. A demo
+  hub of B-106 has sessions before B-125 has tiles, and the page must not deny them. B-125 replaces that sentence by
+  the board.
+- **"The hub does not answer" leaves the board:** it is one of the states that the main place shows after this
+  change, and `<mc-hub-gone>` of B-123 says it in the lane. B-123 removes it from the board when it adds its
+  component.
+- **The other order** works too: B-123 keeps the one column of B-105, and this change then moves its two components
+  into the three places untouched.
 
 ## The check
 
@@ -230,7 +240,7 @@ The orchestrator's seam holds: B-123 owns `src/hub/`, this change `src/shell/`. 
 4. The app: decision 8, and the content type of the manifest and of an icon.
 
 Unit tests in `apps/dashboard/test/` and `packages/tokens/test/`: `layoutFor` over the whole table and both sides of
-every band; the service of the brightness; the head script; the listener of decision 5; the logo and the manifest
+every band; the board and the lane with no session and with three; the service of the brightness; the head script; the listener of decision 5; the logo and the manifest
 against the files. By hand, one line for O-15: install the page from Chrome or Edge on Windows, look at the bar and
 the icon in the taskbar, and start the app once while the hub is stopped.
 
@@ -250,7 +260,7 @@ the icon in the taskbar, and start the app once while the hub is stopped.
 | The same on `popstate`, registered first | The code is gone from the address and the history |
 | The logo as `<svg>` with the colours of the tokens; a CSS mask over the file | Both work under the policy |
 | `import { ICONS } from '@m-control/tokens'` in the page | Builds |
-| The shell as a static page with `tokens.css` at five window sizes, dark and light | The pictures of the proposal |
+| The shell as a static page with `tokens.css` at five window sizes, dark and light, with the lane in each | The pictures of the proposal |
 
 **Only read or reasoning:** the bar of an installed app on Windows, and Edge; an install by a click; the feel of the
 5 % while dragging; the shell as Angular components (the styles are the same global files); `rgb(…)` in the tag.
@@ -264,8 +274,7 @@ the icon in the taskbar, and start the app once while the hub is stopped.
 - **3 A or C:** other content of the board component only.
 - **4 B:** `background_color` and `theme_color` of the manifest become `#1A2329`, and the test of decision 7 compares
   them with `THEMES.panel.dark.panel` instead of with the kit.
-- **5 B:** `layoutFor` also says `narrow` below `r` = 1, with the same 5 %, and the shell shows the sentence in place
-  of everything but the bar.
+- **5 B:** below `r` = 1 the shell shows the sentence in place of the lane and the main place, under the bar.
 
 ## Traps
 
