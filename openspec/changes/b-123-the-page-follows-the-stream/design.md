@@ -25,7 +25,7 @@ says what changes.
 | A tab hidden for longer | **From about 40 s on, a timer comes once a minute,** also with an open stream. A message of the stream still arrived within 0.2 s, and the close of a killed hub within 10 ms: only timers are slowed. At the moment of showing, a timer that was due ran within 10 ms and the health was answered 4 to 14 ms later |
 | A frozen tab (`Page.setWebLifecycleState`), 15 s | `freeze`, then `resume`, and **at `resume` the stream is closed with 1006,** whether the hub sent something meanwhile or not. A hello with the old cursor then got `resumed: true` and what was missed |
 | The same under Playwright | **Playwright keeps every tab visible and awake:** `visibilityState` stays `visible` behind another tab, and the freeze does nothing. A Chrome that `launchChrome()` started with `--remote-debugging-port`, and a tab made over a second, bare connection (the `WebSocket` of Node 24, 15 lines), was hidden and frozen as above. Headless too |
-| Two tabs at once in a new browser | Two codes: two devices. One code: one tab gets 401. **With `navigator.locks` around "ask, then trade": one device in both cases,** the second tab finds the credential of the first. The `storage` event reached a third tab. `127.0.0.1` is a secure context, so the locks exist |
+| Two tabs at once in a new browser | Two codes: two devices. One code: one tab gets 401. **With `navigator.locks` around "ask, then trade": one device in both cases,** the second tab finds the credential of the first. **Not every time, as building it showed:** decision 6. The `storage` event reached a third tab. `127.0.0.1` is a secure context, so the locks exist |
 | The holder of that lock is closed while the hub is frozen | The lock is free at once. **The hub still traded the code of the closed tab:** a device that no browser holds |
 | A hub that answers late, the page gives up after 4.5 s | 0 of 5 times a device here: Node dropped the request of a connection that was reset. The verifier of #59 saw one twice, so it is a race, and the page cannot win it by giving up |
 | The same, and the page goes on waiting | Answer after 20 s: signed in, one device. After 70 s: 401, no device |
@@ -145,7 +145,10 @@ One key in `sessionStorage`, `m-control.loaded-again-for`, with what the reload 
 1. A credential is kept → the stream. `start` → `live`, and a code of the address is not spent.
 2. None, or 4401, and a code waits, and the storage can keep → **inside `navigator.locks.request('m-control.sign-in')`:**
    read the storage again; a credential that was not there before → the stream with it, and trade only after its 4401.
-   Without `navigator.locks`: the same without the lock.
+   Without `navigator.locks`: the same without the lock. **A tab that has kept a new credential holds the lock for one second
+   more.** Without that, three tabs that opened at once made two devices in 3 of 60 tries here, and CI failed at
+   that step on Windows: the lock is with the next tab before the text is in the storage of its process. With it, one in 150 of
+   150.
 3. **The trade has no limit of its own.** After five seconds the state is `silent`, and the request stays. A late
    answer is kept and leads to `live`; a 401 to `code-refused`.
 4. The `storage` event for the credential, in a tab that is not `live` → the stream with the new one.

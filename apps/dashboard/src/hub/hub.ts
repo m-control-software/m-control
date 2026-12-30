@@ -59,6 +59,13 @@ const STEADY_MS = 5000;
 /** For a credential that the hub does not know now. It may know it after its next start. */
 const TRY_OLD_MS = 60_000;
 
+/**
+ * How long a tab that was just signed in lets no other tab trade its code. What it wrote into the
+ * storage needs a moment to the process of another tab, and the lock can be there sooner. The other
+ * tab does not wait for so long: the storage tells it, and it is signed in.
+ */
+const SPREAD_MS = 1000;
+
 const SILENT: HubState = { is: 'silent' };
 const STARTING: HubState = { is: 'starting' };
 
@@ -364,17 +371,30 @@ export class Hub {
     if (this.isTrading) return;
     this.isTrading = true;
     this.expectSoon();
-    const { locks } = this.browser;
     let goOn: () => void;
     try {
-      goOn = await (locks
-        ? locks.request('m-control.sign-in', () => this.tradeNow())
-        : this.tradeNow());
+      goOn = await this.inTurn(() => this.tradeNow());
     } finally {
       this.isTrading = false;
     }
     // A stream: another tab was signed in meanwhile, and this one has seen it.
     if (!this.isOver && !this.stream) goOn();
+  }
+
+  /** Gives what `act` gives, as soon as it is there. The next tab has to wait longer. */
+  private inTurn<T>(act: () => Promise<T>): Promise<T> {
+    const { locks } = this.browser;
+    if (!locks) return act();
+    return new Promise((resolve, reject) => {
+      locks
+        .request('m-control.sign-in', async () => {
+          const before = this.store.read()?.credential;
+          resolve(await act());
+          if (this.store.read()?.credential !== before)
+            await new Promise((next) => setTimeout(next, SPREAD_MS));
+        })
+        .catch(reject);
+    });
   }
 
   /** Gives what to do next. */

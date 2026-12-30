@@ -776,10 +776,10 @@ describe('the notices of the hub', () => {
     expect(tab.page.notices()).toEqual(KINDS);
     tab.page.close('store-replaced');
     expect(tab.page.notices()).toEqual(['devices-lost']);
-    await pass(10);
+    await pass(50);
     expect(other.page.notices()).toEqual(['devices-lost']);
     other.page.close('devices-lost');
-    await pass(10);
+    await pass(50);
     expect(tab.page.notices()).toEqual([]);
     tab.load();
     await pass(1000);

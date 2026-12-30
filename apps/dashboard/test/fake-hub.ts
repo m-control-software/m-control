@@ -317,6 +317,11 @@ export class FakeBrowser {
   readonly storage = new FakeStorage();
   readonly tabs: Tab[] = [];
   hasLocks = true;
+  /**
+   * How long a text that one tab has written needs to the others: each has a process of its own. A
+   * lock can be quicker, and was in 3 of 60 tries with a real Chrome.
+   */
+  spreadsIn = 30;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(readonly hub: FakeHub) {}
@@ -354,6 +359,8 @@ export class FakeBrowser {
 
 export class Tab {
   readonly session = new FakeStorage();
+  /** What this tab still reads, because the news has not reached it. */
+  readonly stale = new Map<string, string>();
   readonly window: EventTarget;
   readonly document = Object.assign(new EventTarget(), {
     visibilityState: 'visible',
@@ -370,18 +377,22 @@ export class Tab {
     private readonly browser: FakeBrowser,
     code: string | null
   ) {
-    const local = Object.create(browser.storage) as Storage;
-    // An event goes to every other tab.
+    const { storage } = browser;
+    const local = Object.create(storage) as Storage;
+    local.getItem = (key) => this.stale.get(key) ?? storage.getItem(key);
+    // Every other tab has it a moment later, and gets the event then.
     local.setItem = (key, text) => {
-      const { storage } = browser;
       const before = storage.getItem(key);
       storage.setItem(key, text);
       if (before === text) return;
-      for (const tab of browser.tabs)
-        if (tab !== this)
-          setTimeout(() =>
-            tab.window.dispatchEvent(new StorageEvent('storage', { key }))
-          );
+      for (const tab of browser.tabs) {
+        if (tab === this) continue;
+        tab.stale.set(key, before ?? 'null');
+        setTimeout(() => {
+          tab.stale.delete(key);
+          tab.window.dispatchEvent(new StorageEvent('storage', { key }));
+        }, browser.spreadsIn);
+      }
     };
     this.window = Object.defineProperties(new EventTarget(), {
       document: { value: this.document },
