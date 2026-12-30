@@ -1,10 +1,13 @@
 import {
   ForeignHub,
   HubAnswer,
+  HubDevice,
+  HubDevicesAnswer,
   HubRecord,
   HubStatus,
   Installation,
   askHub,
+  askHubForDevices,
   askHubForSecret,
   describeInstallation,
   findHubProcess,
@@ -16,6 +19,7 @@ import {
   isHubLockHeld,
   isHubProcess,
   readHubRecord,
+  removeHubDevice,
   showDemo,
   whyNotThisFolder,
   withDemoCommands,
@@ -25,6 +29,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { findRoot } from '../installation';
 import {
+  describeDevice,
+  find,
+  pagesWere,
+  shortId,
+  tableOf,
+} from './hub-devices';
+import {
   isAddressHere,
   openInBrowser,
   removeOpenFile,
@@ -32,7 +43,7 @@ import {
 } from './hub-open';
 
 /**
- * mctl hub start|stop|status|open. The hub is a process of its own: this file starts it and
+ * mctl hub start|stop|status|open|devices. The hub is a process of its own: this file starts it and
  * talks to it through the local channel, and never imports it (ADR-0015). It loads no zod.
  *
  * Every wait below has a limit, and says what it waited for.
@@ -45,7 +56,7 @@ const CANCEL_MS = 500;
 const KILL_MS = 5_000;
 /** What `status` gives a demo hub to say that it runs too. One that hangs must not hold it up. */
 const DEMO_MS = 500;
-/** How long `open` waits for a hub that starts or stops at this moment. */
+/** How long `open` and `devices` wait for a hub that starts or stops at this moment. */
 const OPEN_MS = 3_000;
 /** The exit code of a hub that found another one in its place. */
 const OTHER_HUB = 3;
@@ -57,12 +68,16 @@ const USAGE = `Usage:
   mctl hub stop     Stop the hub
   mctl hub status   Show whether a hub runs, and which one
   mctl hub open     Open the dashboard in your browser, and sign that browser in
+  mctl hub devices  Show which browsers are signed in, and when each was last here
+
+  mctl hub devices remove <id> [<id> ...]   Sign these browsers out, at once. The first four
+                                            characters of an id are enough
 
   mctl hub open --at=<address>   The same, for the page of a dev server on this machine
   mctl hub open --no-browser     Open nothing. Print the file that leads a browser there
 
   mctl hub start --demo   A second hub, next to the real one, whose sessions are made up.
-                          Also with stop, status and open. Without --demo they mean the real one
+                          Also with stop, status, open and devices. Without --demo they mean the real one
   mctl hub start --demo=<scene>   The same, and choose what it shows, such as twenty or every-status`;
 
 interface Copy extends Installation {
@@ -130,7 +145,7 @@ export async function runHub(given: string[]): Promise<number> {
   };
   const run = Object.hasOwn(commands, command)
     ? commands[command]
-    : openWith(args);
+    : (openWith(args) ?? devicesWith(args));
   // A scene is for `start` alone, and a switch of the version is never about the demo.
   const isDemoRight =
     demo === undefined ||
@@ -239,6 +254,11 @@ function sayWhatWasWrong(hub: HubStatus, stateDir: string): void {
         `Every browser has to sign in again. The old file is ${hub.lostDevices}`
     );
   }
+  sayDevicesFault(hub, stateDir);
+}
+
+/** Such a hub knows no browser, and one that is signed in is in the file all the same. */
+function sayDevicesFault(hub: HubStatus, stateDir: string): void {
   if (hub.devicesFault) {
     say(
       `The list of devices could not be opened when this hub started (${hub.devicesFault}): ${hubDevicesFile(stateDir)}\n` +
@@ -844,38 +864,19 @@ async function open(
   }
   if (isDemo && isNoDemo(stateDir, await askHub(stateDir, 'status')))
     return fail(`${otherKind(stateDir)} Nothing was opened.`);
-  const end = Date.now() + OPEN_MS;
-  let answer = await askHubForSecret(stateDir, 'code');
-  while (
-    answer.outcome === 'refused' &&
-    answer.reason === 'NOT_RUNNING' &&
-    Date.now() < end
-  ) {
-    await pause(50);
-    answer = await askHubForSecret(stateDir, 'code');
-  }
-  switch (answer.outcome) {
-    case 'nobody':
-      return fail(
-        `No ${hubName()} runs, so there is no dashboard to open. Start it with: mctl hub start`
-      );
-    case 'foreign':
-      return fail(`${foreignHub(stateDir, answer)}\nNothing was opened.`);
-    case 'silent':
-      return fail(silentHub(answer.reason));
-    case 'unreachable':
-      return fail(unreachableHub(stateDir));
-    case 'refused':
-      return fail(
-        answer.reason === 'NOT_RUNNING'
-          ? `The hub is starting or stopping, and was not ready within ${OPEN_MS / 1000} seconds. Nothing was opened.\n` +
-              'Look with: mctl hub status'
-          : OLDER_HUB
-      );
-  }
+  const answer = await whenRunning(() => askHubForSecret(stateDir, 'code'));
+  if (answer.outcome !== 'answered')
+    return fail(
+      whyNoAnswer(stateDir, answer, {
+        none: 'there is no dashboard to open',
+        older: 'has no dashboard',
+        nothing: 'Nothing was opened.',
+      })
+    );
   const { code, port } = answer.secret;
   const own = `http://127.0.0.1:${port}`;
-  if (at === undefined && !(await hasPage(own))) return fail(OLDER_HUB);
+  if (at === undefined && !(await hasPage(own)))
+    return fail(olderHub('has no dashboard', 'Nothing was opened.'));
 
   const file = writeOpenFile(stateDir, at ?? own, code);
   if (!hasBrowser) {
@@ -890,9 +891,48 @@ async function open(
   return 0;
 }
 
-const OLDER_HUB =
-  'The hub that runs is older than this mctl, and has no dashboard. Nothing was opened.\n' +
+const olderHub = (lacks: string, nothing: string) =>
+  `The hub that runs is older than this mctl, and ${lacks}. ${nothing}`.trimEnd() +
+  '\n' +
   'Replace it: mctl hub stop, then mctl hub start';
+
+/** Asks once more while the hub starts or stops, for a few seconds at most. */
+async function whenRunning<
+  Answer extends { outcome: string; reason?: unknown },
+>(ask: () => Promise<Answer>): Promise<Answer> {
+  const end = Date.now() + OPEN_MS;
+  for (;;) {
+    const answer = await ask();
+    const isReady =
+      answer.outcome !== 'refused' || answer.reason !== 'NOT_RUNNING';
+    if (isReady || Date.now() >= end) return answer;
+    await pause(50);
+  }
+}
+
+/** Why a hub did not do what it was asked for. */
+function whyNoAnswer(
+  stateDir: string,
+  answer: Exclude<HubDevicesAnswer, { outcome: 'answered' }>,
+  /** `none`: what follows when no hub runs. `older`: what one from before does not have. */
+  { none, older, nothing }: { none: string; older: string; nothing: string }
+): string {
+  switch (answer.outcome) {
+    case 'nobody':
+      return `No ${hubName()} runs, so ${none}. Start it with: mctl hub start`;
+    case 'foreign':
+      return `${foreignHub(stateDir, answer)}\n${nothing}`.trimEnd();
+    case 'silent':
+      return silentHub(answer.reason);
+    case 'unreachable':
+      return unreachableHub(stateDir);
+    case 'refused':
+      return answer.reason === 'NOT_RUNNING'
+        ? `The hub is starting or stopping, and was not ready within ${OPEN_MS / 1000} seconds. ${nothing}`.trimEnd() +
+            '\nLook with: mctl hub status'
+        : olderHub(older, nothing);
+  }
+}
 
 /** False for a hub from before it had a page: for that one, `/` is a path that nobody has. */
 async function hasPage(address: string): Promise<boolean> {
@@ -906,4 +946,117 @@ async function hasPage(address: string): Promise<boolean> {
     // It has just given a code, so it is there. The browser shows what is wrong now.
     return true;
   }
+}
+
+// ---------------------------------------------------------------------------
+// devices
+// ---------------------------------------------------------------------------
+
+/** `devices`, or `devices remove` with one id or several. undefined: this is no way to call it. */
+function devicesWith([command, action, ...ids]: string[]):
+  | ((copy: Copy) => Promise<number>)
+  | undefined {
+  if (command !== 'devices') return undefined;
+  if (action === undefined) return listDevices;
+  const isRight =
+    action === 'remove' &&
+    ids.length > 0 &&
+    !ids.some((id) => id.startsWith('-'));
+  return isRight ? (copy) => removeDevices(copy, ids) : undefined;
+}
+
+/** The devices of the hub that this command is about. undefined: it has said why there are none. */
+async function askForDevices({ stateDir }: Copy, nothing: string) {
+  if (isDemo && isNoDemo(stateDir, await askHub(stateDir, 'status'))) {
+    fail(`${otherKind(stateDir)} ${nothing}`.trimEnd());
+    return undefined;
+  }
+  const answer = await whenRunning(() => askHubForDevices(stateDir));
+  if (answer.outcome === 'answered') return answer;
+  fail(
+    whyNoAnswer(stateDir, answer, {
+      none: 'nobody can say who is signed in',
+      older: 'cannot list or remove devices',
+      nothing,
+    })
+  );
+  return undefined;
+}
+
+async function listDevices(copy: Copy): Promise<number> {
+  const answer = await askForDevices(copy, '');
+  if (answer === undefined) return 1;
+  const { status, devices, notWritten } = answer;
+  say(`Signed in to the ${hubName()} at ${addressOf(status)}\n`);
+  for (const line of tableOf(devices, new Date())) say(line);
+  say(
+    devices.some(({ removable }) => removable)
+      ? '\nTo sign out one or more of them: mctl hub devices remove <id> [<id> ...]'
+      : '\nNo browser is signed in. To sign one in: mctl hub open'
+  );
+  if (notWritten)
+    say(
+      `${notWritten.count} removal${notWritten.count === 1 ? ' is' : 's are'} not on the disk yet (${notWritten.fault}). ` +
+        'The hub tries again every minute.'
+    );
+  sayDevicesFault(status, copy.stateDir);
+  return 0;
+}
+
+const LOOK = 'Look with: mctl hub devices';
+
+/** Looks all of them up first, so that a slip in one name leaves everybody signed in. */
+async function removeDevices(copy: Copy, names: string[]): Promise<number> {
+  const answer = await askForDevices(copy, 'Nothing was removed.');
+  if (answer === undefined) return 1;
+  const result = find(answer.devices, names);
+  if ('wrong' in result)
+    return fail([...result.wrong, `Nothing was removed. ${LOOK}`].join('\n'));
+  const left = [...result.found];
+  let code = 0;
+  for (let device = left.shift(); device; device = left.shift()) {
+    const outcome = await removeOne(copy, device);
+    if (outcome !== 'removed') code = 1;
+    if (outcome === 'no-answer' && left.length > 0)
+      return fail(`Not tried: ${left.map(shortId).join(', ')}`);
+  }
+  return code;
+}
+
+/** `no-answer`: the hub is not there any more, so the next one needs no try. */
+async function removeOne(
+  { stateDir }: Copy,
+  device: HubDevice
+): Promise<'removed' | 'not-for-sure' | 'no-answer'> {
+  const id = shortId(device);
+  const answer = await removeHubDevice(stateDir, device.id);
+  if (answer.outcome === 'removed') {
+    if (answer.fault === null) {
+      say(
+        `OK ${id} is signed out (${describeDevice(device)}).${pagesWere(answer.streams)}`
+      );
+      return 'removed';
+    }
+    fail(
+      `${id} is signed out now, but the list of devices could not be written (${answer.fault}).\n` +
+        `If the hub ends before that works, this device is known again. The hub tries again every minute.\n${LOOK}`
+    );
+    return 'not-for-sure';
+  }
+  if (answer.outcome === 'refused' && answer.reason === 'NO_SUCH_DEVICE') {
+    fail(
+      `${id} is not signed in any more. Another command was faster, or the first answer of the hub was lost.\n${LOOK}`
+    );
+    return 'not-for-sure';
+  }
+  if (answer.outcome === 'refused') {
+    fail(
+      `The hub stops, so ${id} was not removed (${answer.reason}).\n${LOOK}`
+    );
+    return 'no-answer';
+  }
+  fail(
+    `The hub did not answer, so it is not known whether ${id} was removed.\n${LOOK}`
+  );
+  return 'no-answer';
 }

@@ -88,6 +88,6 @@ export function whyNotThisFolder(
 /** A text with the commands of the demo in the place of those of the real hub. */
 export const withDemoCommands = (text: string) =>
   text.replace(
-    /\bmctl hub (?:start|stop|status|open)\b(?! --demo)/g,
+    /\bmctl hub (?:start|stop|status|open|devices remove|devices(?! remove))\b(?! --demo)/g,
     '$& --demo'
   );
