@@ -230,6 +230,7 @@ holds that item back.
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
+  **First of all:** `node --version` has to be 24.15 or newer (B-119), and `python --version` 3.11 or newer (B-117).
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. Possible now, and nothing waits for it.
@@ -1191,6 +1192,8 @@ manifest. The logo and the version label, with `-dev` for a development build. T
 come from the owner's brand kit, which is not in the repo. Ask him to attach `m-control-web.zip` before starting: it
 has the marks, the favicons, the PWA icons and the manifest, and was looked through on 2026-12-29 (nothing private in it).
 From B-114: the page of the sign-in and `mctl hub open`, with the findings in the design there (decisions 4, 6 and 8).
+From B-118 (design, decision 7): `mctl hub open` takes the code only from a hub that has proven itself, and builds the address
+from the port in that same answer. How the page uses the stream is in the description of #52.
 That makes this item large. Look at a cut in its proposal. The page keeps its old credential until it has a new one: after
 a start in which the hub could not open `devices.json`, that one works again. The page shows each kind in `start.notices` of the
 stream (B-119): a new store, a new list of devices, a list that could not be opened. The owner asked for that: he wants to be
