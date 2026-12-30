@@ -1,18 +1,23 @@
 /**
  * Every size, in units. On the strip, one unit is 1 % of the height, which is 1 mm
  * on a Xeneon Edge, so Windows scaling changes nothing you see. On the other
- * screens it is about 4 CSS px.
+ * screens it is about 4 CSS px, and nowhere less.
  *
  * To change a size, change it here and nowhere else.
  */
 
 export type LayoutId = 'strip' | 'desktop' | 'ultrawide';
 
+/** A unit is never smaller, in any window: the smallest text is 14 px then. */
+export const UNIT_MIN_PX = 4;
+
+const unit = (share: string) => `max(${UNIT_MIN_PX}px, ${share})`;
+
 /** What one unit is. `cqh` and `cqw` mean the window where there is no container. */
 export const UNIT: Record<LayoutId, string> = {
-  strip: '1cqh',
-  desktop: 'calc(100cqw / 470)',
-  ultrawide: 'calc(100cqw / 780)',
+  strip: unit('1cqh'),
+  desktop: unit('calc(100cqw / 470)'),
+  ultrawide: unit('calc(100cqw / 780)'),
 };
 
 /** For fingers. Not tried on a real Xeneon yet (O-6). */

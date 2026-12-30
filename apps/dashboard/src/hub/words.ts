@@ -60,8 +60,8 @@ export function wordsFor(state: HubState): Words | null {
       return {
         // A time that somebody has changed in the storage is no reason to say nothing.
         is: Number.isNaN(Date.parse(state.since))
-          ? 'Signed in.'
-          : `Signed in since ${dayOf(new Date(state.since), new Date())}.`,
+          ? 'This browser is signed in.'
+          : `This browser is signed in since ${dayOf(new Date(state.since), new Date())}.`,
       };
     case 'not-signed-in':
       return state.wasBefore
@@ -124,15 +124,17 @@ export function goneWords(heard: number | null, now: number): Words {
 }
 
 /** What stands where the board will be, until there are tiles (B-125). */
-export function boardWords(sessions: number, devices: number): Words {
+export function boardWords(sessions: number, devices: number) {
   return sessions === 0
     ? {
-        is: 'No agents yet.',
-        more: `The hub knows no session, and ${count(devices, 'device')}.`,
+        is: 'No agents yet',
+        more: 'This version of m-control cannot read an agent session yet. When it can, each session gets its place here.',
+        count: `The hub knows no session, and ${count(devices, 'device')}.`,
       }
     : {
-        is: `${count(sessions, 'session')}, not shown yet.`,
-        more: `This version of m-control cannot draw a session. The hub knows ${sessions} of them, and ${count(devices, 'device')}.`,
+        is: `${count(sessions, 'session')}, not shown yet`,
+        more: 'This version of m-control cannot draw a session.',
+        count: `The hub knows ${count(sessions, 'session')}, and ${count(devices, 'device')}.`,
       };
 }
 

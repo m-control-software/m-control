@@ -1,51 +1,35 @@
-import { Component, InjectionToken, computed, inject } from '@angular/core';
-import { BoardSays } from './hub/board-says';
+import { Component, computed, inject } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 import { Hub } from './hub/hub';
 import { HubGone } from './hub/hub-gone';
-import { Notices, NoticesOpen } from './hub/notices';
-import { TodoText } from './hub/todo';
-import { wordsFor } from './hub/words';
+import { Notices, NoticesOpen, NoticesView } from './hub/notices';
+import { LaneNoAgents } from './shell/no-agents';
+import { Shell } from './shell/shell';
 
-/** What the page needs from outside. main.ts gives the real one, and a test its own. */
-export const VERSION = new InjectionToken<string>('the version of the hub');
-
-/**
- * The one screen of this part, until the shell of B-124 takes its place. Its styles are in
- * styles.css: the content policy refuses the ones of a component.
- */
+/** The page: the shell, and what fills its places. */
 @Component({
   selector: 'mc-app',
-  imports: [BoardSays, HubGone, Notices, NoticesOpen, TodoText],
+  imports: [HubGone, LaneNoAgents, Notices, NoticesOpen, RouterOutlet, Shell],
   template: `
-    <main class="door">
-      <h1 class="door-logo">
-        <picture>
-          <source
-            srcset="brand/logo-on-dark.svg"
-            media="(prefers-color-scheme: dark)"
-          />
-          <img src="brand/logo-on-light.svg" alt="m-control" />
-        </picture>
-      </h1>
-      <p class="door-version">{{ version }}</p>
-      <div class="door-state" role="status">
-        @if (words(); as says) {
-          <p>{{ says.is }}</p>
-          @if (says.todo; as todo) {
-            <p><mc-todo [parts]="todo" /></p>
-          }
-        }
+    <mc-shell>
+      <mc-hub-gone lane-top />
+      <mc-notices lane-list />
+      @if (hasNoAgents()) {
+        <mc-lane-no-agents lane-calm />
+      }
+      <!-- Nobody gets to what is below an opened view. -->
+      <div class="under" [attr.inert]="isCovered() ? '' : null">
+        <router-outlet />
       </div>
-      <!-- Without places of their own: those come with the shell. -->
-      <mc-hub-gone />
-      <mc-board-says />
-      <mc-notices />
-      <mc-notices-open />
-    </main>
+      <mc-notices-open over-board />
+    </mc-shell>
   `,
 })
 export class App {
-  protected readonly version = inject(VERSION);
   private readonly hub = inject(Hub);
-  protected readonly words = computed(() => wordsFor(this.hub.state()));
+  protected readonly isCovered = inject(NoticesView).isOpen;
+  /** Only a hub that answers can say so, and only one that has no session. */
+  protected readonly hasNoAgents = computed(
+    () => this.hub.state().is === 'live' && this.hub.sessions().length === 0
+  );
 }

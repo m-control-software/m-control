@@ -1,18 +1,20 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-/** What the build of the dashboard leaves, in small. The page names all but the font. */
+/** What the build of the dashboard leaves, in small. The page names all but the font and the icon of the app. */
 export const PAGE_FILES: Record<string, string> = {
   'index.html':
     '<!doctype html><html><head>' +
     '<meta name="m-control-version" content="%M_CONTROL_VERSION%">' +
-    '<link rel="icon" href="favicon.ico"><link rel="stylesheet" href="styles-1.css">' +
+    '<link rel="icon" href="favicon.ico"><link rel="manifest" href="site.webmanifest"><link rel="stylesheet" href="styles-1.css">' +
     '</head><body><img src="brand/logo.svg"><a href="https://example.org/">x</a>' +
     '<script src="main-1.js" type="module"></script></body></html>',
   'main-1.js': 'console.log(1);',
   'styles-1.css': 'a{}',
   'favicon.ico': 'icon',
   'brand/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  'icons/icon-192.png': 'png',
+  'site.webmanifest': '{"icons":[{"src":"icons/icon-192.png"}]}',
   'media/font-1.woff2': 'font',
   '3rdpartylicenses.txt': 'MIT',
 };

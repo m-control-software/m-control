@@ -10,8 +10,9 @@ import { boardWords } from './words';
   selector: 'mc-board-says',
   template: `
     @if (words(); as says) {
-      <p class="board-is">{{ says.is }}</p>
-      <p class="board-more">{{ says.more }}</p>
+      <h2>{{ says.is }}</h2>
+      <p>{{ says.more }}</p>
+      <p class="says-small">{{ says.count }}</p>
     }
   `,
 })

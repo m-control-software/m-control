@@ -2,18 +2,35 @@
 import './no-eval';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { App, VERSION } from './app';
+import { provideRouter, Router, withHashLocation } from '@angular/router';
+import { App } from './app';
 import { CODE } from './hub/browser';
-import { takeCode } from './hub/code';
-import { versionOf } from './version';
+import { onLaterCode, takeCode } from './hub/code';
+import { Hub } from './hub/hub';
+import { ROUTES } from './shell/routes';
+import { VERSION, versionOf } from './version';
 
-// Before the application starts, so that nothing else sees it in the address.
-const code = takeCode(window);
+// Both before the application starts, so that nothing else sees a code in the address.
+let code = takeCode(window);
+const loadedAt = location.hash;
+let router: Router | undefined;
+let hub: Hub | undefined;
+onLaterCode(
+  window,
+  () => (router?.navigated ? `#${router.url}` : loadedAt),
+  (later) => (hub ? hub.offerCode(later) : (code = later))
+);
 
 bootstrapApplication(App, {
   providers: [
     provideZonelessChangeDetection(),
+    provideRouter(ROUTES, withHashLocation()),
     { provide: VERSION, useValue: versionOf(document) },
-    { provide: CODE, useValue: code },
+    { provide: CODE, useFactory: () => code },
   ],
-}).catch((err: unknown) => console.error(err));
+})
+  .then(({ injector }) => {
+    router = injector.get(Router);
+    hub = injector.get(Hub);
+  })
+  .catch((err: unknown) => console.error(err));

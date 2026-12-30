@@ -10,7 +10,10 @@
 //      The page is signed in, the address has no code, and the hub has one more device.
 //   2. The same again: still one. Then without a code, and the page is still signed in.
 //   3. A browser that was never signed in is not, and nobody sees the page in a frame.
-//   4. The page follows the hub: smoke-page-stream.mjs.
+//   4. What is in smoke-page-shell.mjs: the layouts, the brightness, the places and the app.
+//   5. What is in smoke-page-stream.mjs: the page follows a hub that ends, hangs and comes back.
+//
+// --shots=<folder> writes a picture of each layout, for somebody to look at.
 //
 // Isolation: as in smoke.mjs, a throwaway HOME, and a port that was free a moment ago. The hub keeps
 // it over a new start.
@@ -26,6 +29,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LIMIT, launchChrome } from './chrome.mjs';
+import { checkShell } from './smoke-page-shell.mjs';
 import { checkStream } from './smoke-page-stream.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -36,6 +40,9 @@ function cannotRun(message) {
   console.error(`smoke-page: ${message}`);
   process.exit(2);
 }
+const shots = process.argv[2]?.match(/^--shots=(.+)$/)?.[1];
+if (process.argv.length > (shots ? 3 : 2))
+  cannotRun('the one argument is --shots=<folder>.');
 if (!existsSync(mctlFile) || !existsSync(pageFolder))
   cannotRun("there is no build. Run 'pnpm build' first.");
 
@@ -109,10 +116,11 @@ async function expectPage(tab, address, words) {
   await tab.waitForURL(`${address}/**`);
   const state = tab.getByRole('status');
   await state.getByText(words).waitFor();
-  assert.equal(await tab.evaluate('location.href'), `${address}/`);
-  // Before it is signed in too. The logo has a size only when it was loaded.
-  assert.match(await tab.locator('main').innerText(), /v\d+\.\d+\.\d+-dev/);
-  assert.ok(await tab.evaluate('document.images[0].naturalWidth > 0'));
+  assert.equal(await tab.evaluate('location.href'), `${address}/#/`);
+  // Before it is signed in too.
+  assert.match(await tab.locator('mc-shell').innerText(), /v\d+\.\d+\.\d+-dev/);
+  const logo = await tab.getByRole('img', { name: 'm-control' }).boundingBox();
+  assert.ok(logo.width > 0 && logo.height > 0, 'the logo has a size');
 }
 
 /** A page of another origin that shows the dashboard in a frame. */
@@ -136,8 +144,8 @@ const browser = await launchChrome({ debugPort }).catch((err) =>
 let exitCode = 0;
 try {
   const [address] = /http:\/\/127\.0\.0\.1:\d+/.exec(hub('start'));
-  const newContext = async () => {
-    const context = await browser.newContext();
+  const newContext = async (options) => {
+    const context = await browser.newContext(options);
     await context.addInitScript(tellViolations);
     return context;
   };
@@ -147,13 +155,13 @@ try {
   for (const visit of ['first', 'second']) {
     const { tab, reports } = await openTab(mine);
     await tab.goto(openFile());
-    await expectPage(tab, address, 'Signed in since');
+    await expectPage(tab, address, 'signed in since');
     assert.deepEqual(reports, [], `the ${visit} visit: the browser reports`);
     assert.equal(browsers(), 1, `devices after the ${visit} visit`);
   }
   const later = await openTab(mine);
   await later.tab.goto(address);
-  await expectPage(later.tab, address, 'Signed in since');
+  await expectPage(later.tab, address, 'signed in since');
   assert.deepEqual(later.reports, [], 'a later visit: the browser reports');
 
   const other = await openTab(await newContext());
@@ -170,6 +178,7 @@ try {
   assert.match(framed.reports.join(), /frame-ancestors/);
   assert.doesNotMatch(await framed.tab.frames()[1].content(), /mc-app/);
 
+  await checkShell({ address, newContext, openTab, openFile, browsers, shots });
   await checkStream({
     address,
     debugPort,
@@ -179,11 +188,12 @@ try {
     openFile,
     browsers,
     stateDir,
+    shots,
   });
 
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(
-    `smoke-page: the built page signs in with a code, follows its hub, and Chrome reports nothing. ${seconds} s.`
+    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, and Chrome reports nothing. ${seconds} s.`
   );
 } catch (err) {
   console.error(`smoke-page: FAILED. ${err.stack}`);

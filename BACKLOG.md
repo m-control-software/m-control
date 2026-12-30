@@ -231,7 +231,7 @@ holds that item back.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
   **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Parts 2 and 5 are left,** before B-108.
+  **Parts 2, 5 and 6 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -245,6 +245,10 @@ holds that item back.
      deleted `hub.json` again, and `mctl` still knows and stops it. **Done.**
   5. **B-105:** the seven steps under "Check by hand on Windows" in #59, the last ones with the installs of part 2. Your own browser shows
      the dashboard, signed in, without a console window, and a second time adds no device.
+  6. **B-124:** with the installed hub of part 2, `mctl hub open` in Chrome or Edge. Install the page with the button in the address bar. The app has
+     the m-control icon, also in the taskbar, no address bar, and is signed in. Settings → Dark, then Light: the bar on top follows. Drag its window slowly
+     from wide to narrow and back: the layout changes once at each border and does not flicker. Then `mctl hub stop`, close the app and open it again: it shows the
+     browser's own "can't be reached" page. `mctl hub start` and Reload bring it back.
 
 ---
 
@@ -1243,7 +1247,7 @@ Done when: a page whose hub is frozen, killed, stopped and replaced says so in t
 and a real browser); every notice is shown until it is closed. By hand, for O-15: close the lid for a minute.
 
 ### B-124 · The shell with its layout modes
-`doing` · M · deps: B-105 · branch: b-124-the-shell-with-its-layout-modes
+`done` · M · deps: B-105
 Proposal in #60, approved by the owner on 2026-12-30: 1 B, 2 B, 3 B, 4 A, 5 A. For the first one he chose against the advice: the row of tabs
 is there from the first day, with "Agents" alone, because more will come. Each other tab comes with the item that makes its place.
 Merged before B-123: it brings the lane and the places that B-123 fills.
@@ -1256,6 +1260,7 @@ Left by B-105: the page takes a code out of its address only when it loads. One 
 there, and from here on that is also where the places are. The plain page has a colour and a smallest unit of its own; they go with it.
 Done when: the shell renders correctly at all three viewports, in a low window (844 × 300) and in both themes, and the page can be
 installed as an app.
+Merged on 2026-12-30 as 3832b76 (#60), verified there. By hand: O-15 part 6. Whether the 5 % at the border of a layout feels right, only a hand can say.
 
 ### B-125 · Tiles and the kitchen sink
 `todo` · M · deps: B-124
@@ -1277,13 +1282,16 @@ Done when: a removed browser is signed out at once and cannot come back with its
 gone, and the command line itself cannot be removed.
 
 ### B-127 · Leftovers of the page from the hub
-`todo` · S · deps: B-105
+`doing` · S · deps: B-105 · branch: b-127-leftovers-of-the-page-from-the-hub
 Found by the verifier of B-105, none of it urgent; the details are in its verdict in #59.
 - `--check` of a version without a page, or without `index.html`, says only "ENOENT" and not what to do. It passes when fonts or the
   folder `brand/` are missing, and it reads a link that leads out of the version. A file under `page/api/` would be served under `/api/`.
 - `test/hub-trust.int.test.ts`, "when it starts and stops while mctl asks again and again", failed once on Windows with the outcome
   "silent" (run 52739310020). It was green in every run since, and 12 times on Linux. Find out whether `mctl` can really call a hub silent
   that starts or stops, or whether the test is wrong.
+- Found with B-124: `packages/core/test/runner-lifecycle.int.test.ts`, "does not turn into a timeout that passes after the exit", failed once on
+  Windows (on c48afd6, where nothing in core had changed). The same question.
+- `--check` also passes when an icon is missing that only `site.webmanifest` names (B-124).
 Done when: a version whose page is not complete never passes the trial, and its message says what to do; the cause of the second is known
 and repaired, or written down here.
 
@@ -1344,6 +1352,8 @@ Sections on the left and one page on the right, as in `docs/design/`. The lane s
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
 This item brings the table, the shape and the topic of the shared settings too (#54, decision 2).
+Left by B-124: in Inter, Atkinson and Sofia Sans the heading "Appearance" is cut in a window of 640 px, which can be seen as soon as this item lets
+one choose a font. After Esc or "Close" the focus is nowhere, and belongs back on the button "Settings".
 Done when: the three sections work by touch, mouse and keyboard on all three screens; a
 shared setting reaches the other screens at once, and a screen's own setting does not.
 

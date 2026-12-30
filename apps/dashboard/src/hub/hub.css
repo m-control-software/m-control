@@ -1,4 +1,4 @@
-/* What the page says about its hub: hub-gone.ts, notices.ts and board-says.ts. */
+/* What the page says about its hub: hub-gone.ts and notices.ts. */
 
 mc-hub-gone {
   display: contents;
@@ -67,40 +67,16 @@ mc-notices {
   outline: none;
 }
 
-.notice-row,
-.notice-close {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: var(--touch);
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-button);
-  font: inherit;
-  font-weight: var(--fw-strong);
-  cursor: pointer;
-}
-
-.notice-row {
-  gap: var(--sp-2);
-  width: 100%;
-  background: var(--c-field);
-  color: var(--c-ink);
-  box-shadow: inset 0 0 0 var(--line-control) currentColor;
-  text-align: start;
-}
-
-.notice-row svg {
-  flex: none;
-  width: var(--icon-text);
-  height: var(--icon-text);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: var(--icon-stroke);
-  stroke-linecap: round;
-}
-
 /* It is never cut. In a very narrow lane it takes two lines. */
+.btn.notice-row {
+  justify-content: flex-start;
+  width: 100%;
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--c-field);
+  text-align: start;
+  white-space: normal;
+}
+
 .notice-row-is {
   flex: 1;
 }
@@ -109,41 +85,13 @@ mc-notices {
   font-weight: var(--fw-text);
 }
 
-.notice-close {
-  flex: none;
-  align-self: end;
-  padding: 0 var(--sp-4);
-  font-size: var(--fs-button);
-  background: var(--c-plate);
-  color: var(--c-on-plate);
-}
-
-:is(.notice-row, .notice-close)::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: currentColor;
-  opacity: 0;
-  pointer-events: none;
-}
-
-@media (hover: hover) {
-  :is(.notice-row, .notice-close):hover::before {
-    opacity: var(--state-hover);
-  }
-}
-
-:is(.notice-row, .notice-close):active::before {
-  opacity: var(--state-press);
-}
-
-:is(.notice-row, .notice-close, .notice-text):focus-visible {
+.notice-text:focus-visible {
   outline: var(--line-focus) solid var(--c-focus);
   outline-offset: var(--line-focus-halo);
-  box-shadow:
-    0 0 0 var(--line-focus-halo) var(--c-field),
-    0 0 0 calc(var(--line-focus) + 2 * var(--line-focus-halo)) var(--c-field);
+}
+
+.notice .btn {
+  align-self: end;
 }
 
 /* Over the area of the board, which steps back behind it. */
@@ -211,21 +159,4 @@ mc-notices {
 
 .notice code {
   background: var(--c-panel);
-}
-
-/* ── the area of the board ── */
-.board-is,
-.board-more {
-  margin: 0;
-}
-
-.board-is {
-  font-size: var(--fs-item);
-  font-weight: var(--fw-strong);
-}
-
-.board-more {
-  max-width: 36em;
-  color: var(--c-mute);
-  line-height: var(--lh-read);
 }

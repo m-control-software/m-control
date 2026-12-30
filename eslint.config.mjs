@@ -53,7 +53,11 @@ export default defineConfig([
   },
   // Parts of these run in a browser.
   {
-    files: ['scripts/look.mjs', 'scripts/look/*.mjs', 'scripts/smoke-page.mjs'],
+    files: [
+      'scripts/look.mjs',
+      'scripts/look/*.mjs',
+      'scripts/smoke-page*.mjs',
+    ],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   // CommonJS: ESLint would take .js for a module.

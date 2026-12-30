@@ -49,12 +49,12 @@ export class NoticesView {
       <button
         #row
         type="button"
-        class="notice-row"
+        class="btn is-line notice-row"
         aria-haspopup="dialog"
         [attr.aria-expanded]="view.isOpen()"
         (click)="view.open()"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="8.5" />
           <path d="M12 11.2v4.6M12 8v.05" />
         </svg>
@@ -86,7 +86,7 @@ export class Notices {
 @Component({
   selector: 'mc-notices-open',
   imports: [TodoText],
-  host: { '(document:keydown.escape)': 'closeAll()' },
+  host: { '(document:keydown.escape)': 'closeAll($event)' },
   template: `
     @if (view.isOpen()) {
       <div class="notices" role="dialog" aria-label="Notices of the hub">
@@ -100,7 +100,7 @@ export class Notices {
               </div>
               <button
                 type="button"
-                class="notice-close"
+                class="btn"
                 [attr.aria-label]="'Got it: ' + notice.says.is"
                 (click)="gotIt(notice.kind)"
               >
@@ -134,7 +134,10 @@ export class NoticesOpen {
   protected gotIt(kind: Notice['kind']): void {
     if (performance.now() - this.stillSince >= STILL_MS) this.view.close(kind);
   }
-  protected closeAll(): void {
-    if (this.view.isOpen()) this.view.close(...this.view.kinds());
+  protected closeAll(event: Event): void {
+    if (!this.view.isOpen()) return;
+    // The settings below would close too.
+    event.preventDefault();
+    this.view.close(...this.view.kinds());
   }
 }

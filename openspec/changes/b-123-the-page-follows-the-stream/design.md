@@ -188,15 +188,21 @@ In the other order the one column of B-105 would carry the same three components
 **Where the seam does not hold:** `app.ts`, `main.ts` and `styles.css` are changed by both, by a few lines each. And
 answer 1 B is a rule for the tiles of B-125, which this part only writes into `docs/design/README.md`.
 
+**As built:** `<mc-hub-gone lane-top>`, `<mc-notices lane-list>`, `<mc-notices-open over-board>` and `<mc-lane-no-agents lane-calm>` in
+`src/app.ts`, the last one only for a hub that is `live` and has no session. `<mc-board-says>` is in `src/shell/board.ts`. What is below
+an opened notice is `inert`, which needs one element around the router, and the arrow keys pass over it. In a window that is higher than wide the
+lane has no height while it has nothing to say. `Visits` of B-124 is gone: `offerCode()` keeps its promise, one trade at a time and the newest code
+of those that wait.
+
 ### 8. Words
 
 In `words.ts`, and nowhere else. `{time}` is "14:29", with the day when it is not today; `{age}` as the design has it.
 
 | State | Says | Command |
 |---|---|---|
-| `live` | "Signed in since {day}." | |
-| The area of the board, `live`, no session | "No agents yet." "The hub knows no session, and {m} devices." | |
-| The area of the board, `live`, some | "{n} sessions, not shown yet." "This version of m-control cannot draw a session. The hub knows {n} of them, and {m} devices." | |
+| `live` | "This browser is signed in since {day}." | |
+| The area of the board, `live`, no session | "No agents yet", the sentence of B-124 below it, and "The hub knows no session, and {m} devices." The lane says "No agents", as B-124 has it | |
+| The area of the board, `live`, some | "{n} sessions, not shown yet", "This version of m-control cannot draw a session.", and "The hub knows {n} sessions, and {m} devices." The lane says nothing about agents | |
 | The area of the board, not `live` | Nothing: the lane says why, and a count that may be old is not shown | |
 | `silent` | "The hub does not answer." "Since {time}, for {age}." Without `heard`: only the first | "`mctl hub status` says more. This page goes on by itself." |
 | `not-signed-in`, `code-refused`, `sign-in-failed` | As today. With `wasBefore`: "…the hub does not know it now. `mctl hub status` says whether its list of devices is the reason." | As today |

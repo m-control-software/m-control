@@ -7,12 +7,14 @@
 //   4. Two tabs that open at once are one device, and so is a sign-in at a hub that hangs meanwhile.
 //   5. A page that does not fit its hub loads itself again once.
 //   6. A tab that was frozen, and one that was hidden.
+//   7. The longest that it can say, in every window of smoke-page-shell.mjs.
 //
 // Windows cannot freeze a process, so what needs that is left out there.
 
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WINDOWS, checkWindow } from './smoke-page-shell.mjs';
 
 const GONE = 'The hub does not answer.';
 const CAN_FREEZE = process.platform !== 'win32';
@@ -77,6 +79,97 @@ async function bareBrowser(port) {
   return { open, close: () => socket.close() };
 }
 
+const HUB_ID = '3f0c1c52-7a5e-4a50-9d3a-5b1f0a7c9e11';
+/** What a hub says at first, with all that can be wrong. */
+const LOUD = [
+  {
+    type: 'start',
+    hubId: HUB_ID,
+    startedAt: '2026-12-01T10:00:00Z',
+    resumed: false,
+    notices: [
+      { kind: 'store-replaced' },
+      { kind: 'devices-lost' },
+      { kind: 'devices-not-opened' },
+    ],
+  },
+  {
+    type: 'snapshot',
+    cursor: 'x',
+    sessions: [],
+    devices: Array.from({ length: 12 }, (_, i) => ({
+      hubId: HUB_ID,
+      id: `9b2d7f34-0c1e-4f7a-8a55-0000000000${10 + i}`,
+      place: 'this-machine',
+      scopes: ['status'],
+      client: 'browser',
+      createdAt: null,
+    })),
+  },
+];
+
+/** A page whose hub is made up, so that it can say all of it at once. */
+async function checkWindows({ address, newContext, openTab, shots }) {
+  const { contractVersion } = await (
+    await fetch(`${address}/api/health`)
+  ).json();
+  for (const colorScheme of ['dark', 'light']) {
+    const context = await newContext({
+      colorScheme,
+      hasTouch: colorScheme === 'light',
+      locale: 'en-US',
+      timezoneId: 'UTC',
+    });
+    await context.addInitScript(() => {
+      localStorage['m-control.credential'] = JSON.stringify({
+        credential: 'x',
+        device: 'x',
+        since: '2026-12-01T10:00:00Z',
+      });
+    });
+    const { tab, reports } = await openTab(context);
+    await tab.clock.setFixedTime(new Date('2026-12-26T12:48:00Z'));
+    let socket;
+    await tab.routeWebSocket('**/api/stream', (one) => {
+      // One is all that this hub gives.
+      if (socket) return void one.close({ code: 1001 });
+      socket = one;
+      one.onMessage(() => {
+        for (const message of LOUD)
+          one.send(JSON.stringify({ ...message, contractVersion }));
+      });
+    });
+    await tab.goto(address);
+    const row = tab.getByRole('button', { name: 'Hub: 3 notices' });
+    const check = async (what, isOver) => {
+      for (const window of WINDOWS) {
+        const [width, height] = window;
+        const name = `${width}x${height}-${colorScheme}-${what}`;
+        await checkWindow(tab, window.slice(0, 3), name, {
+          shots,
+          name,
+          isOver,
+        });
+      }
+    };
+    await row.waitFor();
+    await check('row');
+    await row.click();
+    await tab.getByRole('dialog').waitFor();
+    await check('notices', true);
+    await tab.clock.setFixedTime(new Date('2026-12-30T12:48:00Z'));
+    await tab.route('**/api/health', (route) => route.abort());
+    await socket.close({ code: 1001 });
+    await tab.getByText('on 26 December, for 4 d.').waitFor();
+    await tab.keyboard.press('Escape');
+    await tab.getByRole('dialog').waitFor({ state: 'hidden' });
+    await check('gone');
+    await tab.getByText('on 26 December, for 4 d.').waitFor();
+    for (const report of reports) assert.match(report, NOBODY_THERE);
+    await context.close();
+  }
+}
+
 export async function checkStream({
   address,
   debugPort,
@@ -86,6 +179,7 @@ export async function checkStream({
   openFile,
   browsers,
   stateDir,
+  shots,
 }) {
   const inState = (name) => join(stateDir, name);
   const pid = () => JSON.parse(readFileSync(inState('hub.json'), 'utf8')).pid;
@@ -100,7 +194,7 @@ export async function checkStream({
     const { tab, reports } = await openTab(context);
     allReports.push(reports);
     await tab.goto(openFile());
-    await says(tab, 'No agents yet.');
+    await says(tab, 'No agents yet');
     return { tab, reports };
   }
   const devices = (n) => `The hub knows no session, and ${n} devices.`;
@@ -123,7 +217,7 @@ export async function checkStream({
     const lane = await tab.locator('mc-hub-gone').innerText();
     assert.match(lane, /Since \d\d:\d\d, for \d+ s\./);
     // Nothing on it looks as it did.
-    assert.equal(await tab.getByText('No agents yet.').count(), 0);
+    assert.equal(await tab.getByText('No agents yet').count(), 0);
   };
   const isBack = async () => {
     await saysNoMore(tab, GONE, 10_000);
@@ -150,7 +244,7 @@ export async function checkStream({
   const second = (await signedIn(mine)).tab;
   assert.equal(await second.getByText('began an empty store').count(), 0);
   await second.reload();
-  await says(second, 'No agents yet.');
+  await says(second, 'No agents yet');
   assert.equal(await second.getByText('began an empty store').count(), 0);
 
   process.kill(pid(), 'SIGKILL');
@@ -189,7 +283,7 @@ export async function checkStream({
   const links = [linkOf(openFile()), linkOf(openFile())];
   assert.notEqual(links[0], links[1]);
   await Promise.all(tabs.map((one, i) => one.tab.goto(links[i])));
-  for (const one of tabs) await says(one.tab, 'No agents yet.');
+  for (const one of tabs) await says(one.tab, 'No agents yet');
   assert.equal(browsers() + 1, (known += 1), 'devices after two tabs at once');
 
   if (CAN_FREEZE) {
@@ -204,7 +298,7 @@ export async function checkStream({
     } finally {
       process.kill(pid(), 'SIGCONT');
     }
-    await says(late.tab, 'No agents yet.', 10_000);
+    await says(late.tab, 'No agents yet', 10_000);
     assert.equal(browsers() + 1, (known += 1), 'devices after a late answer');
   }
 
@@ -227,7 +321,7 @@ export async function checkStream({
   const bare = await bareBrowser(debugPort);
   try {
     const asleep = await bare.open(openFile());
-    await asleep.says('No agents yet.', 5000);
+    await asleep.says('No agents yet', 5000);
     known += 1;
     await asleep.setState('frozen');
     await signedIn(await newContext());
@@ -248,6 +342,8 @@ export async function checkStream({
   } finally {
     bare.close();
   }
+
+  await checkWindows({ address, newContext, openTab, shots });
 
   for (const report of allReports.flat())
     assert.match(report, NOBODY_THERE, 'the browser reports');

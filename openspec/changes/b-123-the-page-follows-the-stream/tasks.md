@@ -32,7 +32,7 @@ answers 1 B, 2 C and 3 B; "If the owner answers otherwise" there says what chang
 - [x] 5.2 `src/hub/words.ts` with every sentence of decision 8; `wordsFor` leaves `app.ts`
 - [x] 5.3 `<mc-hub-gone>`, `<mc-notices>` and `<mc-board-says>`, each with its CSS file; touch, mouse, keyboard; the
   focus
-- [ ] 5.4 The three components in the places of the shell of B-124, and `Hub` in place of `VISIT`, as decision 7 says
+- [x] 5.4 The three components in the places of the shell of B-124, and `Hub` in place of `VISIT`, as decision 7 says
 
 ## 6. With a real hub and a real browser
 
@@ -43,5 +43,5 @@ answers 1 B, 2 C and 3 B; "If the owner answers otherwise" there says what chang
 
 ## 7. Documents
 
-- [ ] 7.1 `docs/design/README.md`: the two sections; `apps/dashboard/AGENTS.md`; `CHANGELOG.md`
-- [ ] 7.2 The line for O-15 in the pull request: close the lid for a minute
+- [x] 7.1 `docs/design/README.md`: the two sections; `apps/dashboard/AGENTS.md`; `CHANGELOG.md`
+- [x] 7.2 The line for O-15 in the pull request: close the lid for a minute

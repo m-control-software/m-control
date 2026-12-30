@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="252" viewBox="-8 -8 384 252" role="img" aria-label="m-control">
+  <title>m-control</title>
+  <path fill="#F8F6F2" d="M0 236V70Q0 66 3 63L63 3Q66 0 70 0H130Q133 0 136 3L184 51 232 3Q235 0 238 0H298Q302 0 305 3L365 63Q368 66 368 70V236H300V87L279 66H252L218 100V164H150V100L116 66H89L68 87V236Z"/>
+  <path fill="#FF6900" d="M150 180H218V236H150Z"/>
+</svg>
