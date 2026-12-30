@@ -726,10 +726,11 @@ function notRunning(stateDir: string, last: HubRecord | undefined): number {
 
 /** The hub of this command, and in one line more a demo that somebody may have forgotten. */
 async function status(copy: Copy): Promise<number> {
-  const described = describe(copy);
   // Both at once, so that a demo that hangs costs its limit at most.
-  const demo = isDemo ? undefined : await askForDemo(copy);
-  const code = await described;
+  const [code, demo] = await Promise.all([
+    describe(copy),
+    isDemo ? undefined : askForDemo(copy),
+  ]);
   if (demo)
     say(
       `A demo hub runs${code === 0 ? ' too' : ''}: ${addressOf(demo)} (mctl hub stop --demo)`

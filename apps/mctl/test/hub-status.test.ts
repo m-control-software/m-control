@@ -73,3 +73,29 @@ describe('the hub before', () => {
     expect(await status(remove)).not.toContain(UNCLEAN);
   });
 });
+
+describe('a demo hub next to it', () => {
+  const isDemo = (folder: string) => path.basename(folder) === 'demo';
+
+  it('is no reason to fail when it cannot be asked', async () => {
+    vi.mocked(askHub).mockImplementation(async (folder) => {
+      if (isDemo(folder)) throw new Error('EACCES');
+      return { outcome: 'nobody' };
+    });
+    expect(await runHub(['status'])).toBe(1);
+    expect(output).toBe('No hub runs.\nStart it with: mctl hub start\n');
+  });
+
+  it('does not hide what keeps the real one from being asked', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(askHub).mockImplementation(async (folder) => {
+      if (!isDemo(folder)) throw new Error('EACCES: the folder');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return { outcome: 'nobody' };
+    });
+    expect(await runHub(['status'])).toBe(1);
+    expect(String(errors.mock.calls[0][0])).toContain(
+      "'mctl hub status' failed: EACCES: the folder"
+    );
+  });
+});
