@@ -16,6 +16,7 @@ import {
   isHubProcess,
   readHubRecord,
 } from '@m-control/core';
+import { writeList, writePage } from '../apps/hub/test/page-folder';
 
 /**
  * What the hub-*.int.test.ts files share: real processes of `mctl` and of the hub, made from
@@ -61,6 +62,11 @@ function compile(from: string, to: string): void {
 }
 
 const COPIES = ['one', 'two'];
+const PAGE = {
+  'index.html':
+    '<meta content="%M_CONTROL_VERSION%"><script src="main.js"></script>',
+  'main.js': 'the script',
+};
 const RM = { recursive: true, force: true, maxRetries: 10 };
 
 /** Two checkouts in one folder, with what both need in a node_modules above them. */
@@ -95,13 +101,8 @@ export function useHubBuild(): void {
         path.join(bundle, 'index.js'),
         `require('../../test/trial-hub.js');`
       );
-      const page = path.join(bundle, 'page');
-      fs.mkdirSync(page);
-      fs.writeFileSync(
-        path.join(page, 'index.html'),
-        '<meta content="%M_CONTROL_VERSION%"><script src="main.js"></script>'
-      );
-      fs.writeFileSync(path.join(page, 'main.js'), 'the script');
+      writePage(root, PAGE);
+      writeList(root, PAGE);
       const mctl = path.join(root, 'apps/mctl/dist/bundle');
       fs.mkdirSync(mctl);
       fs.writeFileSync(path.join(mctl, 'index.js'), `require('../index.js');`);

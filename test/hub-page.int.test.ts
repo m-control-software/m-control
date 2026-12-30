@@ -66,4 +66,24 @@ describe('the page of a hub', { timeout: 120_000 }, () => {
     // Neither the folder nor the home.
     expect(JSON.stringify(about)).not.toContain(path.basename(box.home));
   });
+
+  it('is none when something in it leads out of the version', async ({
+    onTestFinished,
+  }) => {
+    const box = newInstalledBox(onTestFinished, [VERSION, '1.2.3-bbbbbbb']);
+    const outside = box.inHome('private');
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, 'notes.txt'), 'MARKER');
+    const page = box.inHome('app', VERSION, 'apps/hub/dist/bundle/page');
+    fs.symlinkSync(outside, path.join(page, 'more'), 'junction');
+    const { port } = await box.started();
+    expect((await get(port, '/')).status).toBe(503);
+    const answer = await get(port, '/more/notes.txt');
+    expect(answer.status).toBe(401);
+    expect(answer.body).not.toContain('MARKER');
+    expect((await get(port, '/api/health')).status).toBe(200);
+    expect(box.logLines()).toContainEqual(
+      expect.objectContaining({ event: 'page-not-read', code: 'PAGE_FILE' })
+    );
+  });
 });

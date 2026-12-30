@@ -34,8 +34,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
   message. A connection of another kind has to call it by itself, with `factsOf()` from a `Headers` with every line of
   `rawHeaders`: `headers.host` of Node has only the first `Host`. `gate.test.ts` shows how.
 - **The page of the dashboard and its files are registered like routes,** one function each, in `api.ts`, and are no
-  routes of the contract. `adapters/page.ts` reads them once at the start and answers nothing. Do not serve a folder,
-  and put nothing in front of the gate. `/` alone has the kind `page`: a browser reaches it from a link, so every
+  routes of the contract. `adapters/page.ts` reads them once at the start and answers nothing. Whoever is not signed in
+  gets every one of them, so it follows no link. Do not serve a folder, and put nothing in front of the gate. `/` alone has the kind `page`: a browser reaches it from a link, so every
   website can open it. Never give that kind to anything else.
 - **The content policy of the page is in `adapters/page.ts`.** Nothing inline gets into it: what needs that is changed
   in `apps/dashboard`.
@@ -89,8 +89,9 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **A new part of the hub is tried in `apps/hub/src/check.ts` too.** The installer runs it with
   `--check` before it switches to a version, while the hub of another one runs. So it opens no
   port, takes no lock, reads no setting and touches no file outside of its own version: a store is tried in memory.
-  It is stricter than the hub about the page: a version without a whole one is never switched to, and a hub without
-  one runs and says so at `/`.
+  It is stricter than the hub about the page: a version whose page is not as it was built is never switched to, and a
+  hub without one runs and says so at `/`. The build writes the files of the page into `page-files.json`, next to the
+  page, for the trial alone: `readWholePage()`. A hub that runs must not need that list, because an older version has none.
 - **The hub has to run without its version folder.** It is one file and its page, both loaded at the start. An
   update replaces a hub that runs, but one that nobody can end outlives its folder.
 - **Everything that a stop does fits into five seconds.** The store closes after the server, because requests write to

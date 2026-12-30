@@ -20,6 +20,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -148,6 +149,41 @@ async function checkPage({ address, version }) {
   assert.ok(named.length >= 4, page);
   for (const [, file] of named) await get(file);
   await get('/brand/NOTICE.txt');
+}
+
+/**
+ * The trial of the installer wants the whole page. The page names neither its fonts, nor its
+ * notice, nor the icons of the app, so each stands for a way in which a file could be missed.
+ */
+function checkTrial(version) {
+  const hub = join(installed, 'app', version, bundleOf('hub'));
+  const trial = (status) => {
+    const args = [join(hub, 'index.js'), '--check'];
+    const r = spawnSync(process.execPath, args, {
+      cwd,
+      env,
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    assert.equal(r.status, status, `${r.stdout}${r.stderr}`);
+    return r.stderr;
+  };
+  const media = readdirSync(join(hub, 'page', 'media'));
+  const font = media.find((name) => name.endsWith('.woff2'));
+  for (const name of [
+    `media/${font}`,
+    'icons/maskable-512.png',
+    'brand/NOTICE.txt',
+    'index.html',
+  ]) {
+    const file = join(hub, 'page', name);
+    renameSync(file, join(hub, 'away'));
+    const said = trial(1);
+    assert.ok(said.includes(`${name} is missing`), said);
+    assert.match(said, /run the installer again/);
+    renameSync(join(hub, 'away'), file);
+  }
+  trial(0);
 }
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf-8'));
@@ -284,12 +320,15 @@ try {
   assert.notEqual(second, first);
   // run() has read all that the installer printed, and the hub that it started goes on.
   await checkHubs(second, dev);
+  checkTrial(second);
   // Windows refuses this while a process uses anything in the folder.
   for (const version of [first, second]) {
     const folder = join(installed, 'app', version);
     renameSync(folder, `${folder}-away`);
     renameSync(`${folder}-away`, folder);
   }
+  // A version from before the list of the page has none, and its hub runs all the same.
+  rmSync(join(installed, 'app', first, bundleOf('hub'), 'page-files.json'));
   mctl('rollback');
   await checkHubs(first, dev);
   mctl('rollback');

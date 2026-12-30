@@ -4,10 +4,10 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApi } from '../src/adapters/api';
-import { type PageFile, readPage } from '../src/adapters/page';
+import { type PageFile, readPage, readWholePage } from '../src/adapters/page';
 import { health } from '../src/app/health';
 import { addressOf } from '../src/domain/gate';
-import { PAGE_FILES, writePage } from './page-folder';
+import { PAGE_FILES, writeList, writePage } from './page-folder';
 
 /** The page of the dashboard and its files: what the hub reads, and what it answers for them. */
 
@@ -95,6 +95,144 @@ describe('readPage', () => {
       expect(read).toThrow(name);
     }
   );
+
+  it.each(['api/health', 'api/x.js', 'API/v1/x.js'])(
+    'refuses a file where only the routes are: %s',
+    (name) => {
+      writePage(root, { [name]: 'x' });
+      expect(read).toThrow(
+        `below api/, where only the routes of the hub are: ${name}`
+      );
+    }
+  );
+
+  describe('does not follow a link', () => {
+    let outside: string;
+    beforeEach(() => {
+      outside = fs.mkdtempSync(path.join(os.tmpdir(), 'hub outside-'));
+      fs.writeFileSync(path.join(outside, 'secret.txt'), 'SECRET');
+      fs.writeFileSync(path.join(outside, 'index.html'), 'SECRET');
+    });
+    afterEach(() => {
+      fs.rmSync(outside, { recursive: true, force: true, maxRetries: 5 });
+    });
+    /** Windows lets everybody make a junction, and a link to a file only some. */
+    const link = (to: string, name: string, type: 'junction' | 'file') =>
+      fs.symlinkSync(to, path.join(folder, name), type);
+
+    it('to a folder', () => {
+      link(outside, 'more', 'junction');
+      expect(read).toThrow('link in the place of a file: more');
+    });
+
+    it('to a file, also to one of the page or to nothing', () => {
+      for (const to of [
+        path.join(outside, 'secret.txt'),
+        path.join(folder, 'main-1.js'),
+        path.join(outside, 'none.txt'),
+      ]) {
+        try {
+          link(to, 'linked.txt', 'file');
+        } catch (err) {
+          // Windows, for a user who may not.
+          if ((err as NodeJS.ErrnoException).code === 'EPERM') return;
+          throw err;
+        }
+        expect(read, to).toThrow('link in the place of a file: linked.txt');
+        fs.rmSync(path.join(folder, 'linked.txt'));
+      }
+    });
+
+    it('in the place of the whole folder', () => {
+      fs.rmSync(folder, { recursive: true });
+      fs.symlinkSync(outside, folder, 'junction');
+      expect(read).toThrow('folder of the page is a link');
+    });
+  });
+});
+
+/** What `--check` reads: only a page as the build has left it. */
+describe('readWholePage', () => {
+  const readWhole = () => readWholePage({ root, version: VERSION });
+  let list: string;
+  beforeEach(() => {
+    list = writeList(root);
+  });
+  const WHAT_TO_DO =
+    /In a checkout, run 'pnpm build'\. If you have installed m-control, run the installer again\.$/;
+  const fault = () => {
+    try {
+      readWhole();
+    } catch (err) {
+      const { message } = err as Error;
+      expect(message).toMatch(WHAT_TO_DO);
+      return message.replace(WHAT_TO_DO, '').trim();
+    }
+    return 'none';
+  };
+
+  it('gives the same as readPage when all is there', () => {
+    expect(readWhole()).toEqual(read());
+  });
+
+  it.each(Object.keys(PAGE_FILES))('misses %s', (name) => {
+    fs.rmSync(path.join(folder, name));
+    expect(fault()).toBe(
+      `The page is not as it was built: ${name} is missing.`
+    );
+  });
+
+  it('misses a whole folder', () => {
+    fs.rmSync(path.join(folder, 'brand'), { recursive: true });
+    expect(fault()).toContain('brand/logo.svg is missing');
+  });
+
+  it('notices a file that is cut off, and one that does not belong there', () => {
+    fs.writeFileSync(path.join(folder, 'media/font-1.woff2'), 'fo');
+    fs.writeFileSync(path.join(folder, 'main-0.js'), 'old');
+    expect(fault()).toBe(
+      'The page is not as it was built: main-0.js does not belong to it, media/font-1.woff2 is changed.'
+    );
+  });
+
+  it('names a few when much is wrong', () => {
+    fs.rmSync(folder, { recursive: true });
+    fs.mkdirSync(folder);
+    expect(fault()).toMatch(/is missing, and 4 more\.$/);
+  });
+
+  it('says that there is no page', () => {
+    fs.rmSync(folder, { recursive: true });
+    expect(fault()).toBe('This version has no page.');
+  });
+
+  it.each([
+    ['gone', undefined, 'ENOENT'],
+    ['cut off', '{"index.html":', 'no JSON'],
+    ['something else', 'null', 'no list'],
+  ])('is not content when the list is %s', (_what, content, why) => {
+    if (content === undefined) fs.rmSync(list);
+    else fs.writeFileSync(list, content);
+    expect(fault()).toBe(
+      `page-files.json, the list of the files of the page, is missing or damaged (${why}).`
+    );
+    // The hub that runs does not need it. An older version has none.
+    expect(read()).toHaveLength(Object.keys(PAGE_FILES).length);
+  });
+
+  it('is not content with an empty list for an empty folder', () => {
+    fs.rmSync(folder, { recursive: true });
+    fs.mkdirSync(folder);
+    fs.writeFileSync(list, '{}');
+    expect(fault()).toBe('This version has no page.');
+  });
+
+  it('passes on what makes a file unfit, also when the list has it', () => {
+    const files = { ...PAGE_FILES, 'api/x.js': 'x' };
+    writePage(root, files);
+    writeList(root, files);
+    expect(fault()).toContain('below api/');
+  });
 });
 
 describe('the page', () => {

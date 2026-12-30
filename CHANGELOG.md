@@ -115,6 +115,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A very large damaged store of the hub is set aside at the first start.** Before, a start that needed more than 5 seconds
   to read it ended and blamed another program that did not exist. `mctl hub start` still waits for 15 seconds at most.
+- **A version without its whole page is not installed any more.** The trial of the installer looked only at the files that
+  the page itself names, so a version without its fonts, its notices or the icons of the app passed. Now the build writes
+  down which files the page has, and one that is missing, changed or added ends the trial with a message that names it and
+  says what to do. Before, a version without any page said only "ENOENT". A hub also no longer serves a page with a link in
+  it, or with a file below `api/`: it runs without a page then. The spec is `hub`.
 - **An installer that waited for ever.** When the new `mctl` starts but never answers, the installer gives
   up after 30 seconds, says so, and the version in use stays.
 
