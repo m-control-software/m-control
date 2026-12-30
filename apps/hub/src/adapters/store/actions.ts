@@ -1,3 +1,4 @@
+import { MControlError } from '@m-control/core';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   ActionLog,
@@ -13,6 +14,9 @@ const KEPT_MS = 24 * 60 * 60 * 1000;
 const BATCH = 10_000;
 
 export class SqliteActionLog implements ActionLog {
+  /** The keys whose action this hub has begun and not saved as finished, by the number of their record. */
+  private readonly running = new Map<number, [deviceId: string, key: string]>();
+
   constructor(private readonly db: DatabaseSync) {}
 
   find(deviceId: string, key: string): KnownAction | undefined {
@@ -35,7 +39,7 @@ export class SqliteActionLog implements ActionLog {
   }
 
   begin({ device, key, action, digest }: ActionRequest, at: Date): number {
-    return this.together(() => {
+    const record = this.together(() => {
       this.db
         .prepare(
           `INSERT INTO action_keys (device_id, key, action, digest, at)
@@ -44,6 +48,8 @@ export class SqliteActionLog implements ActionLog {
         .run(device.id, key, action, digest, at.toISOString());
       return insertRecord(this.db, { at, kind: 'action', device, action, key });
     });
+    this.running.set(record, [device.id, key]);
+    return record;
   }
 
   finish(request: ActionRequest, record: number, answer: Answer): void {
@@ -53,24 +59,37 @@ export class SqliteActionLog implements ActionLog {
         .prepare('UPDATE audit SET outcome = ? WHERE id = ?')
         .run(answer.outcome, record);
     });
+    this.running.delete(record);
   }
 
   giveUp(deviceId: string, key: string, { status, content }: Answer): void {
-    this.db
+    const { changes } = this.db
       .prepare(
         `UPDATE action_keys SET status = ?, answer = ?
          WHERE device_id = ? AND key = ?`
       )
       .run(status, content, deviceId, key);
+    if (changes === 0)
+      throw new MControlError(
+        'The key of this action is not in the store any more. Its answer is known only until the hub stops.',
+        'ACTION_KEY_GONE'
+      );
   }
 
+  /** Never a key whose action still runs: the request could come again, and run a second time. */
   clean(now: Date): void {
     this.db
       .prepare(
         `DELETE FROM action_keys WHERE rowid IN
-           (SELECT rowid FROM action_keys WHERE at < ? ORDER BY at LIMIT ${BATCH})`
+           (SELECT rowid FROM action_keys
+            WHERE at < ? AND (device_id, key) NOT IN
+              (SELECT value ->> 0, value ->> 1 FROM json_each(?))
+            ORDER BY at LIMIT ${BATCH})`
       )
-      .run(new Date(now.getTime() - KEPT_MS).toISOString());
+      .run(
+        new Date(now.getTime() - KEPT_MS).toISOString(),
+        JSON.stringify([...this.running.values()])
+      );
   }
 
   /** All of it or nothing. */

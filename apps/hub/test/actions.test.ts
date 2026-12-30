@@ -134,7 +134,8 @@ const send = async (
     }),
   });
   const answer = await api.fetch(request, ADDRESS);
-  return { status: answer.status, body: await answer.json() };
+  const content = (await answer.json()) as { message?: string };
+  return { status: answer.status, body: content };
 };
 const newBody = (text = 'x') => ({ idempotencyKey: randomUUID(), text });
 const audit = () =>
@@ -147,6 +148,7 @@ const audit = () =>
 
 const REUSED = { status: 409, body: { code: 'IDEMPOTENCY_KEY_REUSED' } };
 const UNKNOWN = { status: 409, body: { code: 'OUTCOME_UNKNOWN' } };
+const MAY_BE_DONE = /may have been done.*same request again is safe/;
 const INTERNAL = { status: 500, body: { code: 'INTERNAL' } };
 
 describe('an action that is sent again', () => {
@@ -224,6 +226,9 @@ describe('an action that is sent again', () => {
       const first = await send(body);
       expect(first).toMatchObject(error);
       expect(JSON.stringify(first)).not.toContain('MARKER');
+      // Whoever reads this could try again with a new key.
+      if (outcome === 'INTERNAL')
+        expect(first.body.message).toMatch(MAY_BE_DONE);
       work = () => undefined;
       expect(await send(body)).toEqual(first);
       start();
@@ -241,6 +246,7 @@ describe('an action that is sent again', () => {
       const body = newBody();
       const first = await send(body);
       expect(first).toMatchObject(INTERNAL);
+      expect(first.body.message).toMatch(MAY_BE_DONE);
       expect(await send(body)).toEqual(first);
     }
     expect(runs).toBe(2);
@@ -272,6 +278,33 @@ describe('a key', () => {
     expect(audit()).toMatchObject([{ device: 1 }, { device: 2 }]);
   });
 
+  it('belongs to one device also while its action runs', async () => {
+    const finish: (() => void)[] = [];
+    work = () => new Promise<void>((resolve) => finish.push(resolve));
+    const body = newBody();
+    const one = send(body);
+    const two = send(body, { device: 2 });
+    await vi.waitFor(() => expect(finish).toHaveLength(2));
+    for (const end of finish) end();
+    expect([(await one).body, (await two).body]).toEqual([
+      { run: 1 },
+      { run: 2 },
+    ]);
+  });
+
+  it('is written together with the record, or neither of them', async () => {
+    const body = newBody();
+    store.failAt('audit');
+    expect(await send(body)).toMatchObject(INTERNAL);
+    expect(runs).toBe(0);
+    expect(store.rows('action_keys')).toEqual([]);
+    store.failAt(null);
+    // The same for the answer and the outcome.
+    work = () => store.failAt('audit');
+    await send(body);
+    expect(store.rows('action_keys')).toMatchObject([{ answer: null }]);
+  });
+
   it('is not used up by a request that was refused before it ran', async () => {
     const body = newBody();
     expect((await send({ ...body, text: 5 })).status).toBe(400);
@@ -286,7 +319,10 @@ describe('a key', () => {
   it('is not used up when it cannot be written, and nothing runs', async () => {
     const body = newBody();
     store.failAt('action_keys');
-    expect(await send(body)).toMatchObject(INTERNAL);
+    const { status, body: error } = await send(body);
+    expect({ status, body: error }).toMatchObject(INTERNAL);
+    expect(error.message).toContain('Nothing was done');
+    expect(error.message).toContain('same idempotencyKey');
     expect(runs).toBe(0);
     expect(faults).toEqual(['act']);
     // Not one without the other.
@@ -338,8 +374,22 @@ describe('a key', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     finish();
     expect(await again).toEqual(await first);
+    // And its answer is known afterwards, to this hub and to the next one.
+    expect(await send(body)).toEqual(await first);
+    start();
+    expect(await send(body)).toEqual(await first);
     expect(runs).toBe(1);
     expect(audit()).toMatchObject([{ outcome: 'ok' }]);
+  });
+
+  it('that is gone when its action ends is a fault, and the answer is known all the same', async () => {
+    const body = newBody();
+    work = () => store.db.exec('DELETE FROM action_keys');
+    const first = await send(body);
+    expect(first).toEqual({ status: 200, body: { run: 1 } });
+    expect(faults).toEqual(['act was not saved']);
+    expect(await send(body)).toEqual(first);
+    expect(runs).toBe(1);
   });
 });
 
@@ -360,6 +410,20 @@ describe('an action that did not finish before the hub ended', () => {
     expect(runs).toBe(1);
     // Nobody knows more than before.
     expect(audit()).toMatchObject([{ outcome: null }]);
+  });
+});
+
+describe('an unknown outcome that cannot be written', () => {
+  it('is said all the same, and nobody hears that nothing was done', async () => {
+    work = () => new Promise(() => undefined);
+    const body = newBody();
+    void send(body);
+    await vi.waitFor(() => expect(runs).toBe(1));
+    start();
+    store.failAt('action_keys');
+    expect(await send(body)).toMatchObject(UNKNOWN);
+    expect(faults).toEqual(['act was not saved']);
+    expect(runs).toBe(1);
   });
 });
 
@@ -391,11 +455,12 @@ describe('what is kept of an action', () => {
 });
 
 describe('an action without a key', () => {
-  it('keeps the hub from starting', () => {
-    const forgotten = {
-      ...ROUTES.other,
-      body: z.object({ text: z.string() }),
-    } as const;
+  it.each([
+    ['none', z.object({ text: z.string() })],
+    ['one that can be left out', Action.partial()],
+    ['one that is any text', Action.extend({ idempotencyKey: z.string() })],
+  ])('keeps the hub from starting: %s', (_what, body) => {
+    const forgotten = { ...ROUTES.other, body } as const;
     expect(() =>
       createApi(
         { forgotten },

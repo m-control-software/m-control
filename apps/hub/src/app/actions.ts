@@ -43,7 +43,10 @@ export interface ActionLog {
   find(deviceId: string, key: string): KnownAction | undefined;
   /** Writes the key and the record for the audit, both or none. Gives the number of the record. */
   begin(request: ActionRequest, at: Date): number;
-  /** Writes the answer next to the key and the outcome into the record, both or none. */
+  /**
+   * Writes the answer next to the key and the outcome into the record, both or none. Throws also
+   * when the key is not there any more.
+   */
   finish(request: ActionRequest, record: number, answer: Answer): void;
   /** The answer for an action that a hub has begun which is not there any more. */
   giveUp(deviceId: string, key: string, answer: Answer): void;
@@ -53,7 +56,7 @@ export interface ActionsOptions {
   log: ActionLog;
   digest(text: string): string;
   clientOf(deviceId: string): KnownDevice['client'];
-  /** The action ran, and the client gets its answer, but the next hub will not know it. */
+  /** The client gets its answer, but the next hub will not know it. */
   onNotSaved(action: string, fault: unknown): void;
 }
 
@@ -105,7 +108,12 @@ export class Actions {
         'OUTCOME_UNKNOWN',
         'The hub stopped while this ran, so nobody knows whether it was done. It was not done again. Look at how things are, and send it with a new key if it is still needed.'
       );
-      log.giveUp(id, key, unknown);
+      try {
+        log.giveUp(id, key, unknown);
+      } catch (err) {
+        // It stays as unknown as it was, and the next request hears the same.
+        onNotSaved(action, err);
+      }
       return unknown;
     }
 

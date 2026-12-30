@@ -1,6 +1,6 @@
 import { upgradeWebSocket } from '@hono/node-server';
 import {
-  type Action,
+  Action,
   type Device,
   ERROR_STATUS,
   ErrorCode,
@@ -45,6 +45,10 @@ export interface ApiOptions {
 
 const MAX_BODY_KB = 64;
 const FAULT = 'The hub has a fault. Its log says where.';
+/** The action had begun. Without these words somebody would try again with a new key. */
+const FAULT_AFTER = `${FAULT} This may have been done all the same. Sending the same request again is safe: it is not done a second time. Look at how things are before you send it with a new key.`;
+/** It had not, or not because of this request. */
+const FAULT_BEFORE = `${FAULT} Nothing was done with this request. Send it again, with the same idempotencyKey.`;
 /** What letItFinish() takes of a body that nobody reads. */
 const MAX_REST_BYTES = 1024 * 1024;
 const REST_MS = 500;
@@ -200,11 +204,12 @@ function checkRoutes(routes: Record<string, Route>): void {
       isAction(route) &&
       !(
         route.body instanceof z.ZodObject &&
-        'idempotencyKey' in route.body.shape
+        // The very one of the contract: not one that is optional, or any text.
+        route.body.shape['idempotencyKey'] === Action.shape.idempotencyKey
       )
     )
       throw new MControlError(
-        `The route ${name} is an action, and its body has no key. Make it with Action.extend({ … }).`,
+        `The route ${name} is an action, and its body does not have the key of every action. Make it with Action.extend({ … }).`,
         'ROUTE_WITHOUT_KEY'
       );
     const other = names.get(`${method} ${path}`);
@@ -307,7 +312,7 @@ export function createApi<Routes extends Record<string, Route>>(
       } catch (err) {
         if (err instanceof Refused) return refusal(err.code, err.message);
         onFault(name, err);
-        return refusal('INTERNAL', FAULT);
+        return refusal('INTERNAL', isAction(route) ? FAULT_AFTER : FAULT);
       }
     };
     const run = async (context: Context<Env>) => {
@@ -324,7 +329,7 @@ export function createApi<Routes extends Record<string, Route>>(
       } catch (err) {
         if (err instanceof Refused) return refuse(err.code, err.message);
         onFault(name, err);
-        return refuse('INTERNAL', FAULT);
+        return refuse('INTERNAL', isAction(route) ? FAULT_BEFORE : FAULT);
       }
     };
     routeOf.set(run, route);

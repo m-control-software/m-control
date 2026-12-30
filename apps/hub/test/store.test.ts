@@ -286,6 +286,14 @@ describe('an older hub', () => {
     expect(names()).toEqual(['hub.db']);
   });
 
+  // The first layout that anybody has. A later item can end that, and says so in its proposal.
+  it('of the first layout goes on with the store of today', async () => {
+    (await open(NEW)).close();
+    const store = await open(OLD, { migrations: MIGRATIONS.slice(0, 1) });
+    expect(store.newerBy).toBe(`m-control ${NEW}`);
+    store.close();
+  });
+
   it('does not start on a store that it cannot use, and changes nothing', async () => {
     await record(1);
     await record(2, newer('removes'));

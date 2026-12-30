@@ -454,6 +454,10 @@ Step 2, 2026-12-29:
   as that hub runs. The next hub says `OUTCOME_UNKNOWN`.
 - **An answer above 16 kB is a fault,** and so is an action whose body has no key, which keeps the hub from starting. Both
   are mistakes in the code that a rule alone would not catch.
+- **`INTERNAL` has two texts for an action,** because one of them can mean that it ran: one says that it may have been done,
+  and that the same request can be sent again safely, the other that nothing was done with this request.
+- **A key is never cleaned while its action runs in this hub.** A clock that is set forward by a day makes every other key
+  old at once, and a request that comes again after that runs again.
 - **Keys and old records are cleaned by one timer,** once an hour, and not the audit once a day.
 - **A gap that stays:** when the hub is killed between saving a new device in `devices.json` and writing its record, that
   device has no record. It is in the list of devices all the same.

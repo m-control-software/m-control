@@ -38,6 +38,11 @@ a key for at least 24 hours.
 - **WHEN** an action fails, and the same request is sent again
 - **THEN** it gets the same error, and the action did not run again
 
+#### Scenario: A fault of the hub
+- **WHEN** an action ends with `INTERNAL`
+- **THEN** the message says that it may have been done and that the same request can be sent again safely, or, when the
+  action had not begun, that nothing was done with this request
+
 ### Requirement: A key is for one request of one device
 A key that a device has used SHALL be refused with `IDEMPOTENCY_KEY_REUSED` when it comes again with another action or
 another body, and nothing SHALL run. A key SHALL belong to the device that sent it: the same key from another device
