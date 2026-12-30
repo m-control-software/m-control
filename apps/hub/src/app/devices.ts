@@ -24,7 +24,7 @@ export interface StoredDevice {
   /** null: its credential is in no file. */
   digest: string | null;
   createdAt: string;
-  /** When it last had a stream, to the hour. null: never. Not there: nobody knows. */
+  /** When it last had a stream, to the hour and on the right day. null: never. Not there: nobody knows. */
   lastSeenAt?: unknown;
   [more: string]: unknown;
 }
@@ -84,8 +84,14 @@ export interface DevicesOptions {
 const PREFIX = 'mctl_';
 const CODE_MS = 60_000;
 export const MAX_CODES = 8;
-/** How exact "last here" is. Each browser that comes back costs one write in this time at most. */
+/**
+ * How exact "last here" is. Each browser that comes back costs one write in this time at most, and one
+ * more on a new day, because the day is what `mctl` shows.
+ */
 const SEEN_MS = 60 * 60 * 1000;
+/** On this machine, as `mctl` shows it. */
+const isSameDay = (a: number, b: number) =>
+  new Date(a).toDateString() === new Date(b).toDateString();
 
 const HERE = 'this-machine';
 /**
@@ -106,16 +112,24 @@ const unchanged: Change = (list) => list;
 const adding =
   (entry: StoredDevice): Change =>
   (list) => ({ ...list, devices: [...list.devices, entry] });
+/** Every entry with this id, but never the command line. */
 const without =
   (id: string): Change =>
   (list) => ({
     ...list,
-    devices: list.devices.filter((entry) => entry.id !== id),
+    devices: list.devices.filter(
+      (entry) => entry.id !== id || isCommandLine(entry)
+    ),
   });
 
 const codeOf = (fault: unknown) =>
   String((fault as { code?: unknown } | undefined)?.code ?? 'unknown');
-const isCli = ({ client }: StoredDevice) => client === 'cli';
+/**
+ * The one of `mctl`. Its credential is in no file, so it has no digest. An entry that calls itself `cli`
+ * and has one is a credential like any other: somebody holds it, and it can be removed.
+ */
+const isCommandLine = ({ client, digest }: StoredDevice) =>
+  client === 'cli' && digest === null;
 const isScope = (word: string): word is Scope =>
   (Scope.options as string[]).includes(word);
 
@@ -156,7 +170,7 @@ export class Devices {
       devices: [],
     };
     const devices = new Devices(list, options);
-    if (!list.devices.some(isCli)) {
+    if (!list.devices.some(isCommandLine)) {
       // An entry of its own, so that its id stays the same from one hub to the next.
       const cli = devices.entry('cli', CLI_SCOPES, null);
       try {
@@ -177,7 +191,7 @@ export class Devices {
   find(credential: string): Device | undefined {
     const digest = this.options.secrets.digest(credential);
     if (digest === this.cliDigest) {
-      const cli = this.list.devices.find(isCli);
+      const cli = this.list.devices.find(isCommandLine);
       // What the file says about it does not count.
       return cli && this.device(cli, CLI_SCOPES);
     }
@@ -188,11 +202,9 @@ export class Devices {
   /** Every device that can sign in, for who may see them. */
   known(): KnownDevice[] {
     return this.list.devices.flatMap((entry) => {
-      // The one of the command line has no digest, because its credential is in no file.
-      const device =
-        isCli(entry) && entry.digest === null
-          ? this.device(entry, CLI_SCOPES)
-          : this.trusted(entry);
+      const device = isCommandLine(entry)
+        ? this.device(entry, CLI_SCOPES)
+        : this.trusted(entry);
       return device ? this.describe(entry, device) : [];
     });
   }
@@ -202,13 +214,13 @@ export class Devices {
     const { createdAt } = KnownDevice.shape;
     return this.list.devices.map((entry) => {
       const known = this.describe(entry, this.device(entry, []));
-      const isKnown = isCli(entry) || this.trusted(entry) !== undefined;
+      const isKnown = isCommandLine(entry) || this.trusted(entry) !== undefined;
       return {
         id: entry.id,
         client: isKnown ? known.client : 'other',
         createdAt: known.createdAt,
         lastSeenAt: createdAt.safeParse(entry.lastSeenAt).data,
-        removable: !isCli(entry),
+        removable: !isCommandLine(entry),
       };
     });
   }
@@ -223,13 +235,14 @@ export class Devices {
 
   /**
    * Takes a device out. When this returns, its credential is refused, whatever becomes of the file.
+   * Somebody can have written two entries with one id: then both go, and the credentials of both.
    * Who ends its streams is compose().
    */
   remove(id: string): Removal | 'NO_SUCH_DEVICE' | 'IS_THE_COMMAND_LINE' {
     const entries = this.list.devices.filter((entry) => entry.id === id);
     if (entries.length === 0) return 'NO_SUCH_DEVICE';
-    if (entries.some(isCli)) return 'IS_THE_COMMAND_LINE';
-    const [entry] = entries;
+    const entry = entries.find((one) => !isCommandLine(one));
+    if (entry === undefined) return 'IS_THE_COMMAND_LINE';
     const trusted = this.trusted(entry);
     const known = this.describe(entry, trusted ?? this.device(entry, []));
     const device: RemovedDevice = trusted
@@ -248,14 +261,16 @@ export class Devices {
     if (this.unwritten.size > 0) await this.writeNow();
   }
 
-  /** These devices have a stream now. It is written only when what is noted is too old. */
+  /** These devices have a stream, now or until now. It is written only when what is noted is too old. */
   seen(ids: Iterable<string>): void {
     const now = this.options.now();
     const here = new Set(ids);
     const isDue = ({ id, lastSeenAt }: StoredDevice) => {
-      const age = now - Date.parse(String(lastSeenAt));
+      const last = Date.parse(String(lastSeenAt));
+      const age = now - last;
       // Also when it is no time, or one that has not been yet.
-      return here.has(id) && !(age >= 0 && age < SEEN_MS);
+      const isGood = age >= 0 && age < SEEN_MS && isSameDay(last, now);
+      return here.has(id) && !isGood;
     };
     if (!this.list.devices.some(isDue)) return;
     const lastSeenAt = new Date(now).toISOString();

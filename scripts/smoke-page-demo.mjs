@@ -8,6 +8,7 @@
 //   3. A page that nobody has told that it is one, as behind a dev server, shows them with the first
 //      message of the stream.
 //   4. Its commands are those of the demo, and its sessions are there.
+//   5. Chrome would install it under another name than the page of the real hub.
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ const FEW = WINDOWS.filter(([width]) =>
   [2560, 844, 640, 1920, 3440].includes(width)
 );
 const FIRST = 'not signed in';
-const SESSIONS = '20 sessions, not shown yet';
+const SESSIONS = '20 made-up sessions, not shown yet';
 
 /** Runs in an empty page: what colour a picture has in the middle of each of its edges. */
 async function edgesOf(png) {
@@ -212,5 +213,17 @@ export async function checkDemo({
   await tab.getByText(SESSIONS).waitFor();
   await isDemo(tab, 'after the stream');
   assert.deepEqual(reports, [], 'a page that nobody told: the browser reports');
+
+  // ----- 5. The app -----
+  const cdp = await tab.context().newCDPSession(tab);
+  const appOf = async (at) => {
+    await tab.goto(at);
+    const { errors, data } = await cdp.send('Page.getAppManifest');
+    assert.deepEqual(errors, [], `the manifest of ${at}`);
+    const { name, short_name } = JSON.parse(data);
+    return [name, short_name];
+  };
+  assert.deepEqual(await appOf(demo), ['m-control demo', 'm-control demo']);
+  assert.deepEqual(await appOf(address), ['m-control', 'm-control']);
   await tab.context().close();
 }

@@ -20,7 +20,11 @@ export class BoardSays {
   private readonly hub = inject(Hub);
   protected readonly words = computed(() =>
     this.hub.state().is === 'live'
-      ? boardWords(this.hub.sessions().length, this.hub.devices().length)
+      ? boardWords(
+          this.hub.sessions().length,
+          this.hub.devices().length,
+          this.hub.isDemo()
+        )
       : null
   );
 }

@@ -2,7 +2,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type HubSecretAnswer, askHubForSecret } from '@m-control/core';
+import {
+  type HubSecretAnswer,
+  type HubStatus,
+  askHub,
+  askHubForSecret,
+} from '@m-control/core';
 import { runHub } from '../src/commands/hub';
 import {
   isAddressHere,
@@ -18,6 +23,7 @@ import {
 
 vi.mock('@m-control/core', async (original) => ({
   ...(await original<typeof import('@m-control/core')>()),
+  askHub: vi.fn(),
   askHubForSecret: vi.fn(),
 }));
 
@@ -125,6 +131,29 @@ describe('mctl hub open', () => {
     const mock = vi.mocked(askHubForSecret).mockResolvedValue(last);
     for (const answer of list) mock.mockResolvedValueOnce(answer);
   };
+  const says = (more: Partial<HubStatus>) =>
+    vi.mocked(askHub).mockResolvedValue({
+      outcome: 'answered',
+      status: { phase: 'running', port: 5, pid: 5, ...more } as HubStatus,
+    });
+  beforeEach(() => says({}));
+
+  it('opens no demo without --demo, also when only the hub itself says so', async () => {
+    says({ demo: true });
+    expect(await runHub(['open', '--no-browser'])).toBe(1);
+    expect(stderr).toContain('belongs to a demo hub');
+    expect(stderr).toContain('Nothing was opened.');
+    expect(askHubForSecret).not.toHaveBeenCalled();
+    expect(fs.readdirSync(state)).toEqual([]);
+  });
+
+  it('asks for no code when the first question has no answer', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'silent', reason: 'x' });
+    expect(await runHub(['open'])).toBe(1);
+    expect(stderr).toContain('it does not answer (x)');
+    expect(askHubForSecret).not.toHaveBeenCalled();
+  });
+
   const starting = { outcome: 'refused', reason: 'NOT_RUNNING' } as const;
   const handedOut = {
     outcome: 'answered',

@@ -250,6 +250,23 @@ describe('the page of a demo', () => {
     }
   );
 
+  it.each([
+    [8, '8 made-up sessions'],
+    [1, '1 made-up session'],
+  ])('calls its sessions made up when it has %d', async (n, made) => {
+    const { hub, settle, textOf } = await openDemo();
+    hub.sessions.set(Array.from({ length: n }, (_, i) => sessionOf(i)));
+    await settle();
+    expect(textOf('.says')).toMatch(
+      new RegExp(
+        `^${made}, not shown yet .* The hub knows ${made}, and 2 devices\\.`
+      )
+    );
+    hub.isDemo.set(false);
+    await settle();
+    expect(textOf('.says')).not.toContain('made-up');
+  });
+
   it.each<HubState>([
     { is: 'starting' },
     { is: 'silent' },
