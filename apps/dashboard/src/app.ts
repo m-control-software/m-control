@@ -1,69 +1,13 @@
-import {
-  Component,
-  InjectionToken,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import type { SignInState } from './hub/visit';
+import { Component, InjectionToken, computed, inject } from '@angular/core';
+import { BoardSays } from './hub/board-says';
+import { Hub } from './hub/hub';
+import { HubGone } from './hub/hub-gone';
+import { Notices, NoticesOpen } from './hub/notices';
+import { TodoText } from './hub/todo';
+import { wordsFor } from './hub/words';
 
-/** What the page needs from outside. main.ts gives the real ones, and a test its own. */
+/** What the page needs from outside. main.ts gives the real one, and a test its own. */
 export const VERSION = new InjectionToken<string>('the version of the hub');
-export const VISIT = new InjectionToken<() => Promise<SignInState>>(
-  'who this browser is'
-);
-
-/** What the page says: how things are, and what to do, with the command for it. */
-interface Words {
-  is: string;
-  todo?: [before: string, command: string, after: string];
-}
-
-const SIGN_IN: Words['todo'] = ['Run ', 'mctl hub open', ' in a terminal.'];
-
-const dayOf = (since: string) => {
-  const day = new Date(since);
-  const isThisYear = day.getFullYear() === new Date().getFullYear();
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    ...(isThisYear ? {} : { year: 'numeric' }),
-  }).format(day);
-};
-
-export function wordsFor(state: SignInState): Words {
-  switch (state.is) {
-    case 'signed-in':
-      return {
-        // A time that somebody has changed in the storage is no reason to say nothing.
-        is: Number.isNaN(Date.parse(state.since))
-          ? 'Signed in.'
-          : `Signed in since ${dayOf(state.since)}.`,
-      };
-    case 'not-signed-in':
-      return {
-        is: state.wasBefore
-          ? 'Not signed in. This browser was signed in before, but the hub does not know it now.'
-          : 'Not signed in.',
-        todo: SIGN_IN,
-      };
-    case 'code-refused':
-      return {
-        is: 'That code is used up or older than a minute.',
-        todo: ['Run ', 'mctl hub open', ' again.'],
-      };
-    case 'sign-in-failed':
-      return {
-        is: 'The hub could not sign this browser in.',
-        todo: ['', 'mctl hub status', ' says why.'],
-      };
-    case 'no-answer':
-      return {
-        is: 'The hub does not answer.',
-        todo: ['Start it: ', 'mctl hub start', ''],
-      };
-  }
-}
 
 /**
  * The one screen of this part, until the shell of B-124 takes its place. Its styles are in
@@ -71,6 +15,7 @@ export function wordsFor(state: SignInState): Words {
  */
 @Component({
   selector: 'mc-app',
+  imports: [BoardSays, HubGone, Notices, NoticesOpen, TodoText],
   template: `
     <main class="door">
       <h1 class="door-logo">
@@ -87,26 +32,20 @@ export function wordsFor(state: SignInState): Words {
         @if (words(); as says) {
           <p>{{ says.is }}</p>
           @if (says.todo; as todo) {
-            <p class="door-todo">
-              {{ todo[0] }}<code>{{ todo[1] }}</code
-              >{{ todo[2] }}
-            </p>
+            <p><mc-todo [parts]="todo" /></p>
           }
         }
       </div>
+      <!-- Without places of their own: those come with the shell. -->
+      <mc-hub-gone />
+      <mc-board-says />
+      <mc-notices />
+      <mc-notices-open />
     </main>
   `,
 })
 export class App {
   protected readonly version = inject(VERSION);
-  /** null until it is known. That takes five seconds at most. */
-  private readonly state = signal<SignInState | null>(null);
-  protected readonly words = computed(() => {
-    const state = this.state();
-    return state && wordsFor(state);
-  });
-
-  constructor() {
-    void inject(VISIT)().then((state) => this.state.set(state));
-  }
+  private readonly hub = inject(Hub);
+  protected readonly words = computed(() => wordsFor(this.hub.state()));
 }

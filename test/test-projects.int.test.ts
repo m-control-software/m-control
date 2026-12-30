@@ -77,11 +77,12 @@ describe('Vitest projects', () => {
         / && pnpm --filter @m-control\/dashboard run test$/
       );
     }
-    // The root would not say so: `ng test` ignores a file with another name.
+    // The root would not say so: `ng test` ignores a file with another name. What has no test in
+    // it is named here.
     const others = fs
       .readdirSync(path.join(REPO_ROOT, 'apps/dashboard/test'))
       .filter((file) => !/(?<!\.int)\.test\.ts$/.test(file));
-    expect(others).toEqual([]);
+    expect(others).toEqual(['fake-hub.ts']);
   });
 
   // Without the aliases, a test would get the core in dist/, which can be old.

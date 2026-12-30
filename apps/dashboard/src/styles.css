@@ -1,4 +1,5 @@
 @import '@m-control/tokens/tokens.css';
+@import './hub/hub.css';
 
 /*
  * All styles of the page are files: the content policy of the hub refuses the ones of a component.
@@ -56,13 +57,4 @@ body {
   max-width: 36em;
   font-size: var(--fs-item);
   line-height: var(--lh-read);
-}
-
-.door-todo code {
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-button);
-  background: var(--c-field);
-  font-family: var(--mono);
-  font-size: var(--fs-code);
-  white-space: nowrap;
 }
