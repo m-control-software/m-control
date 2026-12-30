@@ -230,17 +230,18 @@ holds that item back.
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
-  **First of all:** `node --version` has to be 24.15 or newer (B-119), and `python --version` 3.11 or newer (B-117).
+  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
+  **Part 2 is left,** before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
-     ends a hub in the foreground cleanly. Possible now, and nothing waits for it.
+     ends a hub in the foreground cleanly. **Done.**
   2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
      end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
      now that B-118 is merged. Do it before B-108.
   3. **B-114:** the steps under "Check by hand on Windows" in #49, from a checkout of `main`. The hub refuses a foreign
-     address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. Possible now.
+     address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. **Done.**
   4. **B-118:** the four commands under "Check by hand on Windows" in #55, from a checkout of `main`. A hub writes a
-     deleted `hub.json` again, and `mctl` still knows and stops it. Possible now.
+     deleted `hub.json` again, and `mctl` still knows and stops it. **Done.**
 
 ---
 
@@ -1181,6 +1182,15 @@ Found by the verifier of B-119, none of it urgent; the details are in its last v
   lists `start`, which says something else there.
 Done when: the first has a test, and the sentences are true.
 
+### B-122 · Two packages with known vulnerabilities
+`todo` · S · deps: —
+**Not before 2027-01-02:** the fixed versions came out on 2026-12-25, and a new version must be 7 days old. No exception is
+needed: both packages are only in development tools, not in `mctl` or the hub, and get no input from outside.
+- `minimatch` 11.0.22, moderate, CVE-2026-162207: fixed in 11.0.25. ESLint and Stryker bring it in.
+- `tar` 8.1.10, low, CVE-2026-161970: fixed in 8.2.1. OpenSpec brings it in, through `skills`.
+Raise the lower limits under `overrides` in `pnpm-workspace.yaml` where they are needed, and take out those that are not.
+Done when: `pnpm audit` finds nothing, and `pnpm verify` is green on Ubuntu and Windows.
+
 ### B-105 · Dashboard shell with layout modes
 `todo` · M · deps: B-102, B-103, B-115, B-118
 Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
@@ -1288,7 +1298,7 @@ Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-121
+`todo` · S · deps: B-101 to B-109, B-111 to B-122
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
