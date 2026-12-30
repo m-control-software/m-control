@@ -1,0 +1,50 @@
+# Temporary: what do the two flaky tests of B-127 really see on Windows? Goes away again on this branch.
+name: B-127 probe
+on:
+  push:
+    branches: [b-127-leftovers-of-the-page-from-the-hub]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          node-version-file: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: node probe/trace.mjs
+      - run: pnpm build
+      - name: Codes of a pipe
+        shell: bash
+        run: |
+          node probe/pipe-codes.mjs 40
+          node probe/burn.mjs 8 60 &
+          node probe/pipe-codes.mjs 50
+      - name: The two tests, again and again
+        shell: bash
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+          PROBE_FILE: ${{ runner.temp }}\probe.jsonl
+        run: |
+          touch "$PROBE_FILE"
+          for i in $(seq 1 9); do
+            echo "== round $i"
+            node probe/burn.mjs $((i % 3 * 4)) 60 &
+            pnpm exec vitest run --project integration test/hub-trust.int.test.ts -t 'starts and stops while' 2>&1 | grep -E 'Tests |AssertionError|Error:' || true
+            for k in 1 2 3; do pnpm exec vitest run --project integration packages/core/test/runner-lifecycle.int.test.ts -t 'does not turn into a timeout' 2>&1 | grep -E "Tests |AssertionError" || true; done
+          done
+          echo "== probe file"
+          cat "$PROBE_FILE"
