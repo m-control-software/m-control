@@ -27,7 +27,7 @@ afterEach(() => {
 
 const read = () => readPage({ root, version: VERSION });
 
-const apiWith = (page?: PageFile[]) =>
+const apiWith = (page?: PageFile[], isDemo = false) =>
   createApi(
     { health: ROUTES.health },
     { health },
@@ -38,12 +38,13 @@ const apiWith = (page?: PageFile[]) =>
       },
       actions: { run: (_device, _action, _body, act) => act() },
       page,
+      isDemo,
     }
   );
 
 /** Asks as a browser does that nobody has signed in. */
-function asking(page?: PageFile[]) {
-  const api = apiWith(page);
+function asking(page?: PageFile[], isDemo = false) {
+  const api = apiWith(page, isDemo);
   return async (
     target: string,
     headers: Record<string, string> = {},
@@ -74,6 +75,17 @@ describe('readPage', () => {
     const page = read().find((file) => file.path === '/');
     const text = Buffer.from(page?.body ?? []).toString();
     expect(text).toContain(`name="m-control-version" content="${VERSION}"`);
+  });
+
+  it.each([
+    [true, 'yes'],
+    [false, 'no'],
+  ])('writes into the page whether it is a demo: %s', (isDemo, word) => {
+    const files = readPage({ root, version: VERSION }, isDemo);
+    const page = files.find((file) => file.path === '/');
+    const text = Buffer.from(page?.body ?? []).toString();
+    expect(text).toContain(`name="m-control-demo" content="${word}"`);
+    expect(text).not.toContain('%');
   });
 
   it('fails without a page', () => {
@@ -427,6 +439,12 @@ describe('a hub without a page', () => {
     expect(text).toContain('pnpm build');
     expect(text).toContain('installer');
     expect(text).not.toContain(root);
+  });
+
+  it('names the commands of a demo when it is one', async () => {
+    const text = await (await asking(undefined, true)('/')).text();
+    expect(text).toContain('mctl hub stop --demo, then mctl hub start --demo');
+    expect(await (await asking()('/')).text()).not.toContain('--demo');
   });
 
   it('is still behind the gate, and has its health', async () => {

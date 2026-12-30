@@ -7,6 +7,7 @@ export const PAGE_FILES: Record<string, string> = {
   'index.html':
     '<!doctype html><html><head>' +
     '<meta name="m-control-version" content="%M_CONTROL_VERSION%">' +
+    '<meta name="m-control-demo" content="%M_CONTROL_DEMO%">' +
     '<link rel="icon" href="favicon.ico"><link rel="manifest" href="site.webmanifest"><link rel="stylesheet" href="styles-1.css">' +
     '</head><body><img src="brand/logo.svg"><a href="https://example.org/">x</a>' +
     '<script src="main-1.js" type="module"></script></body></html>',

@@ -91,6 +91,11 @@ export const StreamStart = z.object({
   startedAt: Time.describe(
     'When this hub was started. The same for as long as it runs, so it says whether a notice is the one that you have shown.'
   ),
+  demo: z
+    .boolean()
+    .describe(
+      'true: the sessions of this hub are made up. Show none of them without saying so. The same for every device, and for as long as the hub runs.'
+    ),
   resumed: z
     .boolean()
     .describe(

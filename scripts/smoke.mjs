@@ -14,7 +14,8 @@
 //   4. doctor must PASS
 //   5. run the protocol reference tools
 //   6. a run that fails must say so in its exit code
-//   7. the hub: start, ask, sign in, open its stream and stop it, from a folder without node_modules
+//   7. the hub: start, ask, sign in, open its stream and stop it, from a folder without node_modules,
+//      and a demo hub next to it
 //
 // A tool with requiredConfig must ship test/smoke-config.json that supplies
 // every required key (test/conformance.int.test.ts enforces it). The file holds a
@@ -200,11 +201,15 @@ async function smokeHub() {
   assert.match(textOf('hub'), HEAVY, 'the check below looks for nothing');
   assert.doesNotMatch(textOf('mctl'), HEAVY, 'mctl has zod or Hono in it');
 
-  // Not the fixed port: a hub of this machine can have it.
-  const hubEnv = { ...env, M_CONTROL_HUB_PORT: '0' };
+  // Not the fixed ports: a hub of this machine can have it.
+  const hubEnv = { ...env, M_CONTROL_HUB_PORT: '0', M_CONTROL_DEMO_PORT: '0' };
   delete hubEnv.M_CONTROL_STATE_DIR;
   const hub = (command, status) => {
-    const args = [join(bundleOf(alone, 'mctl'), 'index.js'), 'hub', command];
+    const args = [
+      join(bundleOf(alone, 'mctl'), 'index.js'),
+      'hub',
+      ...command.split(' '),
+    ];
     const r = spawnSync(process.execPath, args, {
       cwd,
       env: hubEnv,
@@ -230,7 +235,13 @@ async function smokeHub() {
     await smokeSignIn(address, join(home, '.m-control', 'state-dev'));
     assert.ok(hub('status', 0).includes(address));
     assert.ok(hub('start', 0).includes(address));
+    // The demo next to it: the scenes are in the bundle, and each command means its own.
+    assert.match(hub('start --demo', 0), /made up/);
+    assert.match(hub('status', 0), /A demo hub runs too/);
+    hub('stop --demo', 0);
+    assert.ok(hub('status', 0).includes(address));
   } finally {
+    hub('stop --demo', 0);
     hub('stop', 0);
   }
   hub('status', 1);

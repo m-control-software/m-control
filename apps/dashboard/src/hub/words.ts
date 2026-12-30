@@ -6,6 +6,10 @@ import type { HubState } from './hub';
 /** Text and commands in turn: the first one is text, and every second one is a command. */
 export type Todo = readonly string[];
 
+/** A command as somebody has to type it. In a demo, all of them mean the demo hub. */
+export const commandFor = (command: string, isDemo: boolean) =>
+  isDemo ? `${command} --demo` : command;
+
 export interface Words {
   is: string;
   more?: string;

@@ -119,19 +119,29 @@ export interface Commands {
    */
   credential(): HubSecret<'credential'> | undefined;
   code(): HubSecret<'code'> | undefined;
+  /**
+   * What a demo hub should show, with the whole request. Any other hub does not have it, and answers
+   * as to a word that it does not know. undefined: not now.
+   */
+  demo?(request: Record<string, unknown>): object | undefined;
   /** Called when the answer is sent. The connection stays open until the process ends. */
   stop(): void;
   /** Called when the record was gone and cannot be written again. */
   recordFault(err: unknown): void;
 }
 
-function answerTo(command: unknown, commands: Commands): object {
-  switch (command) {
+type Request = Record<string, unknown> & { command?: unknown };
+
+function answerTo(request: Request, commands: Commands): object {
+  switch (request.command) {
     case 'status':
       return commands.status();
     case 'credential':
     case 'code':
-      return commands[command]() ?? { error: 'NOT_RUNNING' };
+      return commands[request.command]() ?? { error: 'NOT_RUNNING' };
+    case 'demo':
+      if (!commands.demo) return { error: 'UNKNOWN_COMMAND' };
+      return commands.demo(request) ?? { error: 'NOT_RUNNING' };
     default:
       return { error: 'UNKNOWN_COMMAND' };
   }
@@ -160,14 +170,13 @@ function serve(
       return;
     }
     socket.off('data', onData);
-    let command: unknown;
+    let request: Request = {};
     try {
-      command = (JSON.parse(received.slice(0, end)) as { command?: unknown })
-        ?.command;
+      request = Object(JSON.parse(received.slice(0, end))) as Request;
     } catch {
       // The same as a command that does not exist.
     }
-    if (command === 'stop') {
+    if (request.command === 'stop') {
       clearTimeout(timer);
       // Read on, so that the end of the client is noticed.
       socket.resume();
@@ -175,7 +184,7 @@ function serve(
       say({ ...commands.status(), phase: 'stopping' }, () => commands.stop());
       return;
     }
-    say(answerTo(command, commands));
+    say(answerTo(request, commands));
     socket.end();
   };
   socket.on('data', onData);

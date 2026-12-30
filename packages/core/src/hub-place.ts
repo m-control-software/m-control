@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import { globalConfigPath } from './config';
 import { ConfigError } from './errors';
@@ -8,32 +9,85 @@ import { Installation } from './installation';
  * run next to each other, so each has a state folder and a port of its own.
  *
  * Both ports are free in the list of IANA, and below the ranges that Linux and Windows
- * give to outgoing connections, where Hyper-V reserves its own.
+ * give to outgoing connections, where Hyper-V reserves its own. So are the two of the demo.
+ *
+ * A demo hub, whose sessions are made up, is a second hub of the same copy (B-106). Wherever the
+ * state folder is, its own is inside of that one, and it never takes the port of the real hub: the
+ * address of a hub is a bookmark, and what a browser keeps belongs to it.
  */
 type Kind = Installation['kind'];
 
 const PLACES = {
-  installed: { folder: 'state', port: 29640 },
-  checkout: { folder: 'state-dev', port: 29641 },
-} as const satisfies Record<Kind, { folder: string; port: number }>;
+  installed: { folder: 'state', port: 29640, demoPort: 29642 },
+  checkout: { folder: 'state-dev', port: 29641, demoPort: 29643 },
+} as const satisfies Record<
+  Kind,
+  { folder: string; port: number; demoPort: number }
+>;
 
-export function hubStateDir(kind: Kind, env = process.env): string {
+export function hubStateDir(
+  kind: Kind,
+  env = process.env,
+  isDemo = false
+): string {
   const other = env['M_CONTROL_STATE_DIR'];
-  return other
+  const real = other
     ? path.resolve(other)
     : path.join(path.dirname(globalConfigPath()), PLACES[kind].folder);
+  return isDemo ? path.join(real, 'demo') : real;
 }
 
+/** The variable that replaces the port. A message about the port has to name the right one. */
+export const hubPortVariable = (isDemo: boolean) =>
+  isDemo ? 'M_CONTROL_DEMO_PORT' : 'M_CONTROL_HUB_PORT';
+
 /** 0 stands for a free port that the system chooses. */
-export function hubPort(kind: Kind, env = process.env): number {
-  const other = env['M_CONTROL_HUB_PORT'];
-  if (!other) return PLACES[kind].port;
+export function hubPort(kind: Kind, env = process.env, isDemo = false): number {
+  const variable = hubPortVariable(isDemo);
+  const usual = PLACES[kind][isDemo ? 'demoPort' : 'port'];
+  const other = env[variable];
+  if (!other) return usual;
   const port = Number(other);
   if (!/^\d+$/.test(other) || port > 65535) {
     throw new ConfigError(
-      `M_CONTROL_HUB_PORT has to be a whole number from 0 to 65535, but it is "${other}". ` +
-        `Correct it, or unset it to use port ${PLACES[kind].port}.`
+      `${variable} has to be a whole number from 0 to 65535, but it is "${other}". ` +
+        `Correct it, or unset it to use port ${usual}.`
     );
   }
   return port;
 }
+
+/** Says that a state folder belongs to a demo. Only that it is there counts, never what is in it. */
+export const hubDemoMark = (stateDir: string) =>
+  path.join(stateDir, 'demo.txt');
+
+/**
+ * Why a hub must not use this state folder: it has the state of the other kind. undefined: it may.
+ * Made-up data never gets into the state of a real hub, and a demo never works with real state.
+ */
+export function whyNotThisFolder(
+  stateDir: string,
+  isDemo: boolean
+): string | undefined {
+  const mark = hubDemoMark(stateDir);
+  const isMarked = fs.existsSync(mark);
+  if (!isDemo)
+    return isMarked
+      ? `${stateDir} belongs to a demo hub, whose sessions are made up, so no other hub starts there. Nothing in it was changed.\n` +
+          'Correct M_CONTROL_STATE_DIR if you have set it. To start the demo, unset it or let it name the folder above, and use --demo.'
+      : undefined;
+  const real = ['devices.json', 'hub.db'].filter((name) =>
+    fs.existsSync(path.join(stateDir, name))
+  );
+  return isMarked || real.length === 0
+    ? undefined
+    : `${stateDir} has the state of a hub that is no demo (${real.join(', ')}), so no demo starts there. Nothing in it was changed.\n` +
+        `Correct M_CONTROL_STATE_DIR if you have set it. If only a demo has ever used the folder, its mark is gone: ${mark}. Then delete the folder.`;
+}
+
+/** A text with the commands of the demo in the place of those of the real hub. */
+export const withDemoCommands = (text: string) =>
+  text.replace(
+    /\bmctl hub (?:start|stop|status|open)\b(?! --demo)/g,
+    '$& --demo'
+  );

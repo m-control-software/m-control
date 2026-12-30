@@ -29,11 +29,12 @@ beforeEach(() => {
   stream = streamOf(board);
 });
 
-const streamOf = (of: Board, notices: Notice[] = []) =>
+const streamOf = (of: Board, notices: Notice[] = [], isDemo = false) =>
   new EventStream({
     board: of,
     hubId: HUB,
     startedAt: STARTED,
+    isDemo,
     notices,
     cursors: newCursors(),
     onNotResumed: (...what) => notResumed.push(what),
@@ -87,6 +88,7 @@ describe('a client without a cursor', () => {
         contractVersion: CONTRACT_VERSION,
         hubId: HUB,
         startedAt: STARTED,
+        demo: false,
         resumed: false,
         notices: [],
       },
@@ -116,6 +118,17 @@ describe('a client without a cursor', () => {
     board.putDevice(knownOf(6));
     expect(short(admin.got.slice(2))).toEqual(['changed devices 6']);
   });
+});
+
+it('says to every device, each time, that the sessions are made up', () => {
+  stream = streamOf(board, [], true);
+  const first = connect(here);
+  for (const client of [
+    first,
+    connect(elsewhere),
+    connect(here, first.cursor()),
+  ])
+    expect(client.got[0]).toMatchObject({ type: 'start', demo: true });
 });
 
 describe('what was wrong when the hub started', () => {

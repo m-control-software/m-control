@@ -5,14 +5,13 @@
  */
 
 import { Action, AgentSession, ROUTES } from '@m-control/contracts';
-import { describeInstallation, findRoot } from '@m-control/core';
-import { hubPort, hubStateDir } from '@m-control/core';
+import { describeInstallation, findRoot, hubStateDir } from '@m-control/core';
 import fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
 import { z } from 'zod';
 import { health } from '../src/app/health';
-import { runHub } from '../src/hub';
+import { placeOf, runHub } from '../src/hub';
 import { type Next, layoutsWith } from './layouts';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
@@ -89,6 +88,18 @@ async function main(): Promise<void> {
       hang();
     };
   }
+  if (fault === 'late') {
+    // It has looked at its folder, and waits before it takes the lock.
+    const make = fs.mkdirSync;
+    fs.mkdirSync = ((...args: Parameters<typeof make>) => {
+      fs.mkdirSync = make;
+      const reached = path.join(process.cwd(), 'late');
+      fs.writeFileSync(reached, '');
+      const end = Date.now() + LIFE_MS;
+      while (fs.existsSync(reached) && Date.now() < end);
+      return make(...args);
+    }) as typeof make;
+  }
   if (fault === 'starting') {
     // Its port never opens. Only its own: the local channel is no http.Server.
     http.Server.prototype.listen = function () {
@@ -117,8 +128,7 @@ async function main(): Promise<void> {
   await runHub({
     copy,
     migrations: layoutsWith(...next),
-    stateDir: hubStateDir(copy.kind),
-    port: hubPort(copy.kind),
+    ...placeOf(copy, process.argv.slice(2)),
     routes:
       fault === 'scopeless'
         ? {

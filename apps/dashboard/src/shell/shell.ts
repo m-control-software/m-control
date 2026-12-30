@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Hub } from '../hub/hub';
 import { VERSION } from '../version';
 import { Appearance } from './appearance';
 import { isArrow, nextTo } from './arrows';
@@ -31,6 +32,7 @@ const TABS = [{ name: 'Agents', at: BOARD }];
   host: {
     '[class.has-bar]': '!isStrip()',
     '[class.is-stacked]': 'layout().stacked',
+    '[class.is-demo]': 'isDemo()',
     '(document:keydown)': 'move($event)',
   },
   template: `
@@ -38,7 +40,14 @@ const TABS = [{ name: 'Agents', at: BOARD }];
       <header class="bar">
         <div class="brand">
           <h1><mc-logo kind="full" /></h1>
-          <span class="version">{{ version }}</span>
+          <span class="names">
+            <span class="names">
+              <span class="version">{{ version }}</span>
+              @if (isDemo()) {
+                <span class="demo-label">DEMO</span>
+              }
+            </span>
+          </span>
         </div>
         <nav class="tabs" aria-label="Places">
           @for (tab of tabs; track tab.at) {
@@ -65,7 +74,12 @@ const TABS = [{ name: 'Agents', at: BOARD }];
         <div class="lane-foot">
           <div class="brand">
             <h1><mc-logo kind="mark" /></h1>
-            <span class="version">{{ version }}</span>
+            <span class="names">
+              <span class="version">{{ version }}</span>
+              @if (isDemo()) {
+                <span class="demo-label">DEMO</span>
+              }
+            </span>
           </div>
           <div class="lane-end">
             <mc-clock />
@@ -90,6 +104,8 @@ export class Shell {
   private readonly here =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly version = inject(VERSION);
+  /** In every layout, and with everything that can be on the page: nobody takes a demo for the real thing. */
+  protected readonly isDemo = inject(Hub).isDemo;
   protected readonly layout = inject(WindowLayout).current;
   protected readonly isStrip = computed(() => this.layout().id === 'strip');
   protected readonly tabs = TABS;

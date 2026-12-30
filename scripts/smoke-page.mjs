@@ -12,11 +12,12 @@
 //   3. A browser that was never signed in is not, and nobody sees the page in a frame.
 //   4. What is in smoke-page-shell.mjs: the layouts, the brightness, the places and the app.
 //   5. What is in smoke-page-stream.mjs: the page follows a hub that ends, hangs and comes back.
+//   6. What is in smoke-page-demo.mjs: the page of a demo hub, next to the real one, says that it is one.
 //
 // --shots=<folder> writes a picture of each layout, for somebody to look at.
 //
-// Isolation: as in smoke.mjs, a throwaway HOME, and a port that was free a moment ago. The hub keeps
-// it over a new start.
+// Isolation: as in smoke.mjs, a throwaway HOME, and ports that were free a moment ago. Each hub keeps
+// its own over a new start.
 //
 // Exit codes: 0 fine, 1 a problem, 2 the check could not run.
 
@@ -29,6 +30,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LIMIT, launchChrome } from './chrome.mjs';
+import { checkDemo } from './smoke-page-demo.mjs';
 import { checkShell } from './smoke-page-shell.mjs';
 import { checkStream } from './smoke-page-stream.mjs';
 
@@ -60,6 +62,7 @@ const env = {
   HOME: sandbox,
   USERPROFILE: sandbox,
   M_CONTROL_HUB_PORT: String(await freePort()),
+  M_CONTROL_DEMO_PORT: String(await freePort()),
 };
 delete env.M_CONTROL_STATE_DIR;
 
@@ -149,7 +152,8 @@ try {
     await context.addInitScript(tellViolations);
     return context;
   };
-  const openFile = () => pathToFileURL(hub('open', '--no-browser').trim()).href;
+  const openFile = (...more) =>
+    pathToFileURL(hub('open', '--no-browser', ...more).trim()).href;
 
   const mine = await newContext();
   for (const visit of ['first', 'second']) {
@@ -190,10 +194,19 @@ try {
     stateDir,
     shots,
   });
+  await checkDemo({
+    address,
+    hub,
+    newContext,
+    openTab,
+    openFile,
+    stateDir,
+    shots,
+  });
 
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(
-    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, and Chrome reports nothing. ${seconds} s.`
+    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, says when that one is a demo, and Chrome reports nothing. ${seconds} s.`
   );
 } catch (err) {
   console.error(`smoke-page: FAILED. ${err.stack}`);
@@ -201,6 +214,7 @@ try {
 } finally {
   await browser.close();
   try {
+    hub('stop', '--demo');
     hub('stop');
   } finally {
     rmSync(sandbox, { recursive: true, force: true, maxRetries: 10 });

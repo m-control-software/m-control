@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 /** Both files together stay below 10 MB. */
 const MAX_BYTES = 5 * 1024 * 1024;
 
-type Field = string | number | null | string[];
+type Field = string | number | boolean | null | string[];
 
 export interface Log {
   write(

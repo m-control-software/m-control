@@ -231,7 +231,7 @@ holds that item back.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
   **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Parts 2, 5, 6 and 7 are left,** best with one set of installs, before B-108.
+  **Parts 2, 5, 6, 7 and 8 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -252,6 +252,8 @@ holds that item back.
   7. **B-123:** with the page open in the browser, `mctl hub stop`: within two seconds the lane says "Can't tell", since when. `mctl hub start`:
      the page is back within ten seconds, without a reload. Then close the lid for a minute and open it: the page is signed in within seconds, or
      says since when the hub does not answer. It never looks as before while the hub is gone.
+  8. **B-106:** with the installed hub running, `mctl hub start --demo`, then `mctl hub open --demo`: no console window stays, the page says DEMO and has a light
+     frame. The page of the real hub has neither. `mctl hub status` tells of both, `mctl hub stop --demo` ends only the demo.
 
 ---
 
@@ -1284,6 +1286,9 @@ Found with the proposal of B-105, accepted by the owner on 2026-12-30. `devices.
 nothing removes one, so a credential that was copied cannot be taken back. `mctl hub devices` lists them and removes one, over the
 local channel, and the stream of a removed device ends. **It changes the contract:** the topic `devices` has no `gone`, so no screen
 could be told. So its proposal comes first.
+Proposal in #64, approved by the owner on 2026-12-30: 1 b, 2 a, 3 a, 4 a. "Last here" and the id on the page tell him which line is which. No
+`--unused`: `mctl hub devices remove` takes several ids at once instead. The removed browser is told no more than one that nobody knows. With a full
+disk it is out at once, and the hub tries the file again. A backup of `devices.json` that is put back brings a removed device back.
 Done when: a removed browser is signed out at once and cannot come back with its old credential, every other screen shows that it is
 gone, and the command line itself cannot be removed.
 
@@ -1315,7 +1320,7 @@ Found by the verifier of B-123, none of it urgent; the details are in its verdic
 Done when: undoing the wake-up of the page fails a test in CI; the times look the same in every language; the other two have a test.
 
 ### B-106 · Demo mode
-`doing` · M · deps: B-115 · branch: b-106-demo-mode-and-golden-fixtures
+`done` · M · deps: B-115
 Proposal in #61, approved by the owner on 2026-12-30: 1 C, and a, a, a, c for the others. `mctl hub start --demo` starts a second hub next to the
 real one, with made-up sessions, the same in every run. It has a folder and a port of its own, and each refuses the folder of the other. The
 page says DEMO and has a light frame around the screen. Its page part waits for B-124 and B-123, and it is merged only with that part.
@@ -1324,6 +1329,18 @@ and nobody may invent a recording. B-202, B-203 and B-302 record what they read.
 Done when: `mctl hub start --demo` shows the same sessions in every run; a test sets a frame and reads it from the stream without waiting; a
 real hub and a demo of one copy run side by side, and afterwards the folder of the real one has nothing of the demo; each refuses the folder of
 the other; the page from a demo hub says so in a real browser, and the page from a real hub does not.
+Merged on 2026-12-30 as b641381 (#61), verified there. The label stands below the version in most windows, so that nothing moves: the owner saw it and said yes.
+The contract has version 6. By hand: O-15 part 8. What the verifier found is B-129.
+
+### B-129 · Leftovers of the demo
+`todo` · S · deps: B-106; after B-126, which changes the same file
+Found by the verifier of B-106, none of it urgent; the details are in its verdict in #61.
+- With `M_CONTROL_STATE_DIR` on the folder of a demo, `mctl hub stop` and `open` without `--demo` mean the demo, and `start` refuses it. All three the same way.
+- `mctl hub status --demo` on a real hub that hangs, reached through a link, names a command that leaves that hub alone. A demo that cannot have its port says "The hub did not start".
+- `CHANGELOG.md` says that the label is next to the version. The dev server of the page always asks the hub of the checkout, so nobody can work on the page against a demo.
+- Two questions for the owner: shall the board of a demo say "8 made-up sessions", and shall the installed app of a demo be called "m-control demo"? Today both say the same as the real one, with
+  the label and the frame next to it. Two installed apps with one name and one icon can be mixed up in the taskbar.
+Done when: every command without `--demo` leaves a demo alone, also there; the messages are true; the two questions are answered and built.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
 `todo` · S · deps: B-106, B-124; better after B-125, with something on the page
