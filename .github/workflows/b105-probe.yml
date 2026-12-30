@@ -1,0 +1,296 @@
+# TEMPORARY, for the proposal of B-105: what a page test in a real browser costs on the
+# runners. It is removed again on this branch before the proposal is finished; the numbers
+# are in the design of the change.
+name: B-105 probe (temporary)
+
+on:
+  push:
+    branches: [b-105-dashboard-shell-with-layout-modes]
+    paths: ['.github/workflows/b105-probe.yml']
+
+jobs:
+  probe:
+    name: probe, ${{ matrix.os }}, run ${{ matrix.run }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        run: [1, 2, 3]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          node-version-file: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: install
+        run: pnpm install --frozen-lockfile
+      - name: write the probe
+        run: |
+          mkdir -p "$(dirname 'b105-probe.mjs')"
+          cat > 'b105-probe.mjs' <<'B105EOF'
+          import { createServer } from 'node:http';
+          import * as pw from 'playwright-core';
+
+          const [kind, type = 'chromium'] = process.argv.slice(2);
+          const t0 = performance.now();
+          const mark = (what) =>
+            console.log(`PROBE ${kind} ${what} ${Math.round(performance.now() - t0)} ms`);
+          const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+          :root{color-scheme:light dark}
+          body{background:light-dark(#fff,#111);color:light-dark(#111,#eee);container-type:size;height:100vh;margin:0}
+          h1{font-size:10cqh;text-box:trim-both cap alphabetic}</style></head>
+          <body><h1 id="t">hello</h1><script>
+          document.getElementById('t').dataset.facts = JSON.stringify({
+            ua: navigator.userAgent,
+            textBox: CSS.supports('text-box','trim-both cap alphabetic'),
+            lightDark: CSS.supports('color','light-dark(#fff,#000)'),
+            cqh: CSS.supports('width','1cqh'),
+            property: typeof CSS.registerProperty,
+            bg: getComputedStyle(document.body).backgroundColor,
+            storage: typeof localStorage,
+            lock: typeof navigator.locks,
+          });
+          </script></body></html>`;
+          const server = createServer((req, res) => {
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+            res.end(html);
+          }).listen(0, '127.0.0.1');
+          await new Promise((r) => server.once('listening', r));
+          const url = `http://127.0.0.1:${server.address().port}/`;
+          const browser = await pw[type].launch(
+            kind === 'chrome' ? { channel: 'chrome' } : {}
+          );
+          mark('launched');
+          const sizes = [[2560, 720], [1920, 1080], [3440, 1440], [844, 300]];
+          let first = true;
+          for (const colorScheme of ['light', 'dark']) {
+            for (const [width, height] of sizes) {
+              const context = await browser.newContext({
+                viewport: { width, height }, colorScheme, hasTouch: true,
+              });
+              const page = await context.newPage();
+              await page.goto(url);
+              const facts = JSON.parse(await page.getAttribute('#t', 'data-facts'));
+              await page.screenshot();
+              if (first) { mark('first-page'); console.log('PROBE', kind, JSON.stringify(facts)); first = false; }
+              else console.log('PROBE', kind, colorScheme, width, facts.bg);
+              await context.close();
+            }
+          }
+          mark('eight-pages');
+          await browser.close();
+          server.close();
+          mark('closed');
+          B105EOF
+      - name: page test, the Chrome of the runner
+        run: node b105-probe.mjs chrome
+      - name: page test again, the Chrome of the runner
+        run: node b105-probe.mjs chrome
+      - name: download chromium
+        run: pnpm exec playwright-core install chromium
+      - name: page test, downloaded chromium
+        run: node b105-probe.mjs downloaded
+      - name: download webkit
+        continue-on-error: true
+        run: pnpm exec playwright-core install --with-deps webkit
+      - name: page test, webkit
+        continue-on-error: true
+        run: node b105-probe.mjs webkit webkit
+      - name: write an Angular app
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir ng && cd ng
+          mkdir -p "$(dirname 'package.json')"
+          cat > 'package.json' <<'B105EOF'
+          {"name":"probe","version":"0.0.0","private":true,"type":"module","scripts":{"build":"ng build"},"dependencies":{"@angular/common":"22.3.4","@angular/core":"22.3.4","@angular/platform-browser":"22.3.4","@angular/router":"22.3.4","rxjs":"^7.8.2","tslib":"^2.8.1","zod":"^4.6.7"},"devDependencies":{"@angular/build":"22.3.2","@angular/cli":"22.3.2","@angular/compiler":"22.3.4","@angular/compiler-cli":"22.3.4","jsdom":"^31.3.0","typescript":"~6.0.3","vitest":"^4.1.12"}}
+          B105EOF
+          mkdir -p "$(dirname 'angular.json')"
+          cat > 'angular.json' <<'B105EOF'
+          {
+           "version": 1,
+           "cli": {
+            "analytics": false
+           },
+           "projects": {
+            "probe": {
+             "projectType": "application",
+             "root": "",
+             "sourceRoot": "src",
+             "architect": {
+              "build": {
+               "builder": "@angular/build:application",
+               "options": {
+                "browser": "src/main.ts",
+                "index": "src/index.html",
+                "tsConfig": "tsconfig.json",
+                "styles": [
+                 "src/styles.css"
+                ],
+                "outputPath": "dist",
+                "assets": [
+                 {
+                  "glob": "**/*",
+                  "input": "public"
+                 }
+                ]
+               },
+               "configurations": {
+                "production": {
+                 "outputHashing": "all",
+                 "optimization": {
+                  "scripts": true,
+                  "styles": {
+                   "minify": true,
+                   "inlineCritical": false
+                  },
+                  "fonts": false
+                 }
+                },
+                "development": {
+                 "optimization": false,
+                 "sourceMap": true
+                }
+               },
+               "defaultConfiguration": "production"
+              },
+              "test": {
+               "builder": "@angular/build:unit-test",
+               "options": {
+                "tsConfig": "tsconfig.json",
+                "buildTarget": "probe:build:development",
+                "runner": "vitest",
+                "include": [
+                 "../test/**/*.test.ts"
+                ],
+                "watch": false
+               }
+              }
+             }
+            }
+           }
+          }
+          B105EOF
+          mkdir -p "$(dirname 'tsconfig.json')"
+          cat > 'tsconfig.json' <<'B105EOF'
+          {
+           "compilerOptions": {
+            "target": "ES2022",
+            "module": "preserve",
+            "moduleResolution": "bundler",
+            "lib": [
+             "ES2023",
+             "DOM",
+             "DOM.Iterable"
+            ],
+            "types": [],
+            "strict": true,
+            "importHelpers": true,
+            "isolatedModules": true,
+            "skipLibCheck": true
+           },
+           "angularCompilerOptions": {
+            "strictTemplates": true
+           },
+           "include": [
+            "src/**/*.ts",
+            "test/**/*.ts"
+           ]
+          }
+          B105EOF
+          mkdir -p "$(dirname 'src/index.html')"
+          cat > 'src/index.html' <<'B105EOF'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1" />
+              <title>probe</title>
+              <script src="theme.js"></script>
+              <link rel="manifest" href="site.webmanifest" />
+            </head>
+            <body><mc-app></mc-app></body>
+          </html>
+          B105EOF
+          mkdir -p "$(dirname 'src/main.ts')"
+          cat > 'src/main.ts' <<'B105EOF'
+          import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
+          import { bootstrapApplication } from '@angular/platform-browser';
+          import { provideRouter, RouterOutlet } from '@angular/router';
+          import { z } from 'zod';
+
+          const Start = z.object({ type: z.literal('start'), contractVersion: z.int().positive() });
+
+          @Component({
+            selector: 'mc-app',
+            imports: [RouterOutlet],
+            template: `
+              <h1 id="title" class="global">probe {{ parsed() }}</h1>
+              <div class="bar" id="bar" [style.width.%]="width()"></div>
+              <div id="var" [style.--x]="'3px'" [class.global]="true"></div>
+              <p id="own">component style</p>
+              <router-outlet />
+            `,
+            styles: `#own { color: rgb(1, 2, 3); }`,
+          })
+          class App {
+            width = signal(40);
+            parsed = signal(String(Start.safeParse({ type: 'start', contractVersion: 3 }).success));
+          }
+
+          bootstrapApplication(App, {
+            providers: [
+              provideZonelessChangeDetection(),
+              provideRouter([{ path: 'lazy', loadComponent: () => import('./lazy').then((m) => m.Lazy) }]),
+            ],
+          }).catch((err) => console.error(err));
+          B105EOF
+          mkdir -p "$(dirname 'src/lazy.ts')"
+          cat > 'src/lazy.ts' <<'B105EOF'
+          import { Component } from '@angular/core';
+          @Component({ selector: 'mc-lazy', template: `<p id="lazy">lazy</p>` })
+          export class Lazy {}
+          B105EOF
+          mkdir -p "$(dirname 'src/styles.css')"
+          cat > 'src/styles.css' <<'B105EOF'
+          :root { color-scheme: light dark; } [data-mode='dark'] { color-scheme: dark; } [data-mode='light'] { color-scheme: light; }
+          body { background: light-dark(#fff, #111); color: light-dark(#111, #eee); margin: 0; font: 16px sans-serif; }
+          .bar { height: 8px; background: orange; } .global { outline: 1px solid red; }
+          B105EOF
+          mkdir -p "$(dirname 'public/theme.js')"
+          cat > 'public/theme.js' <<'B105EOF'
+          try { var m = localStorage.getItem('mc.mode'); if (m === 'dark' || m === 'light') document.documentElement.dataset.mode = m; } catch (e) {}
+          B105EOF
+          mkdir -p "$(dirname 'public/site.webmanifest')"
+          cat > 'public/site.webmanifest' <<'B105EOF'
+          {"name":"probe","start_url":"./","display":"standalone","icons":[]}
+          B105EOF
+          mkdir -p "$(dirname 'test/lazy.test.ts')"
+          cat > 'test/lazy.test.ts' <<'B105EOF'
+          import { TestBed } from '@angular/core/testing';
+          import { describe, expect, it } from 'vitest';
+          import { Lazy } from '../src/lazy';
+          describe('Lazy', () => {
+            it('shows its word', async () => {
+              const fixture = TestBed.createComponent(Lazy);
+              await fixture.whenStable();
+              expect((fixture.nativeElement as HTMLElement).textContent).toContain('lazy');
+            });
+          });
+          B105EOF
+      - name: Angular, install with npm
+        working-directory: ${{ runner.temp }}/ng
+        run: npm install --no-audit --no-fund
+      - name: Angular, ng build
+        working-directory: ${{ runner.temp }}/ng
+        run: npx ng build
+      - name: Angular, ng test
+        working-directory: ${{ runner.temp }}/ng
+        run: npx ng test
