@@ -20,7 +20,7 @@ session for a real one, and when nothing of it reaches a real hub: most of this 
   `one`, `twenty`, `every-status`, `long-names`, `empty`. Ids, order and texts are the same in every run.
 - **A test sets the board** over the local channel: this scene, this frame, at this time. The stream has it within
   milliseconds, and nothing changes by itself after that.
-- **The contract gets version 5:** `start` has the field `demo`.
+- **The contract gets version 6:** `start` has the field `demo`.
 
 **Not part of this change, and proposed to leave the item:** the folder of recorded payloads and the recorder
 (question 5). And nothing here replaces `apps/hub/test/trial-hub.ts`: that hub exists to hang, crash and take sessions
@@ -58,7 +58,7 @@ The owner's yes is the go for the merge only when the result is this:
   `packages/contracts`, 50 in `apps/dashboard`; tests about 500. A prototype of all but the page ran with real
   processes (`design.md`, "What was tried").
 - **Dependencies:** none.
-- **The contract:** version 5. A page of version 4 loads itself again, as for every change.
+- **The contract:** version 6, because B-123 took 5. A page of version 5 loads itself again, as for every change.
 - **Between versions:** an older `mctl` does not know `--demo` and prints its usage. An older hub that is started on a
   folder of a demo does not know the mark: see "Least sure".
 - **Next to B-123 and B-124:** everything outside of `apps/dashboard` can be written while they run. The page part

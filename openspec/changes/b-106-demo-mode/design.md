@@ -40,9 +40,9 @@ bundles of `mctl` and the hub); **[read]** from the code or the specs; **[reason
   "for all your terminals". If the demo read it, the demo would take the address of the real hub whenever that one is
   not running: the bookmark, the kiosk and the storage of the browser all belong to that address. With its own
   variable that takes a deliberate act. `0` works as for the real hub.
-- 29642 and 29643 follow the two ports of ADR-0016. **Not checked here** against the list of IANA and the reserved
-  ranges of Windows, as B-104 did for the first two: the implementer does that first, and takes the next free pair if
-  one is taken.
+- 29642 and 29643 follow the two ports of ADR-0016. Checked against the list of IANA of 2026-12-30, as B-104 did for the
+  first two: 29170 to 29998 has no entry. Both are below the dynamic range of Linux (32768) and of Windows (49152), where
+  Hyper-V takes its reserved ranges from. No program with one of them as its default was found.
 - Rejected: **one hub that can switch to made-up data.** It would put made-up sessions next to real ones on one board,
   in one store and under one address, and every later source would have to know about it.
 - Rejected: **a demo without files** (store and devices in memory, as `--check`). Nothing could leak, but a browser
@@ -50,14 +50,18 @@ bundles of `mctl` and the hub); **[read]** from the code or the specs; **[reason
 
 ### 2. Each refuses the folder of the other
 
-Right after `becomeTheHub()` and before the store is opened (`apps/hub/src/hub.ts`):
+Looked at three times, by one function of core, `whyNotThisFolder()`: by `mctl hub start` and by the hub before anything is
+written there, the log and the record too, and by the hub again after `becomeTheHub()` and before the store is opened. Only
+the last look is certain, because a hub of the other kind can come and go while this one starts; the first two keep a
+folder untouched in every other case.
 
 - A demo writes the file `demo.txt` into its state folder. Before that it refuses a folder that has `devices.json` or
   `hub.db` and no `demo.txt`: "This folder has the state of a real hub."
 - A real hub refuses a folder with `demo.txt`: "This folder belongs to a demo. Start it with `--demo`, or delete the
   folder."
-- Both clear the channel and the record and exit with 1; `mctl hub start` prints the words. Nothing is moved or
-  deleted.
+- Both exit with 1 and `mctl hub start` prints the words; after the last look they clear the channel and the record first.
+  Nothing is moved or deleted.
+- `mctl hub stop --demo` and `open --demo` ask the hub first whether it is a demo, and leave any other alone.
 
 Both ways can only be reached by pointing `M_CONTROL_STATE_DIR` into a demo folder, or by a link named `demo`. Both
 were refused, and the folder was as before [tried]. Only the file's presence counts, never its content.
@@ -66,7 +70,7 @@ were refused, and the folder was as before [tried]. Only the file's presence cou
 
 | Who | How | |
 |---|---|---|
-| A client of the stream | `start.demo: boolean`, in `packages/contracts/src/stream.ts`, never optional. `CONTRACT_VERSION` 5 | the truth for whoever gets sessions |
+| A client of the stream | `start.demo: boolean`, in `packages/contracts/src/stream.ts`, never optional. `CONTRACT_VERSION` 6 | the truth for whoever gets sessions |
 | The page before it is signed in | `<meta name="m-control-demo" content="%M_CONTROL_DEMO%">`, which the hub replaces with `yes` or `no` as it does the version (B-105, decision 9) | for the label and the commands on the sign-in screen |
 | `mctl` | `HubStatus.demo?: true` on the channel (new fields may come there) | `status`, and `start` checks it |
 | The log | `started` has `demo: true`. The log is a file of the demo's own folder anyway | |
@@ -99,21 +103,26 @@ were refused, and the folder was as before [tried]. Only the file's presence cou
   `statusSince = at − (frames since then × 5 s) − age`, and `readAt = at`. With a given `at`, everything is fixed.
 - **Playing:** frame `k` is shown 5 s after frame `k−1`, with `at = origin + k × 5 s`, so a status that did not change
   keeps its `statusSince` and only `readAt` moves, as with a real reader. After the last frame it begins again with a
-  new origin. Eight sessions are eight messages every five seconds [tried].
+  new origin, a scene with one frame too: it stays fresh, and its waits do not grow. A timer that comes late, because the
+  machine slept, begins again at once. Eight sessions are eight messages every five seconds [tried].
+- **Only the last sessions of a scene may go.** One that comes back is the last on the board, so any other gap would change
+  the order after a round. A test holds that for every frame.
 - **Scenes:** `day` (the eight tiles of `docs/design/images/strip-two-waiting.png`, six frames: a permission is
   given, a session asks, one ends and goes, one is done), `one`, `twenty`, `empty`, `every-status` (each of
   `SessionStatus.options`, `stale` with each `lastStatus` and with `null`, `verified` false, each agent and surface,
   `project`, `title`, `branch` and `statusSince` as `null`), `long-names` (a project, a title and a branch that do not fit, for "Names that do not fit" in
   `docs/design/README.md`). Only `day` has frames. An unknown scene keeps the hub from starting, and the message lists
   them. A test checks `every-status` against `SessionStatus.options`, so a new status cannot be forgotten.
-- The demo starts after `phase = 'running'`, so the first stream gets it in its snapshot.
+- The demo starts before the server listens, so the first stream gets it in its snapshot. (Written here first: after
+  `running`. A browser that is signed in already can connect before that.)
 
 ### 5. A test sets the board over the local channel
 
 A command `demo` on the channel: `{ "command": "demo", "scene": "day", "frame": 2, "at": "2027-01-01T12:00:00.000Z" }`.
 `frame` defaults to 0 and `at` to now. With `frame` or `at`, the play stops; with a scene alone, that scene plays.
 
-- Answers `{ shown: true }`, or `{ error: 'NO_SUCH_SCENE' }`. A real hub gives no handler, so it answers
+- Answers `{ shown: true }`, or an `error` with a `message` for people: `NO_SUCH_SCENE` (it lists the scenes),
+  `NO_SUCH_FRAME`, `NO_SUCH_TIME`. After an error the demo goes on as before. A real hub gives no handler, so it answers
   `UNKNOWN_COMMAND` as for any word it does not know [tried].
 - `serve()` in `adapters/channel.ts` reads only `command` today, so it hands the parsed request on. A request stays
   below 1024 bytes.
@@ -130,7 +139,9 @@ A command `demo` on the channel: `{ "command": "demo", "scene": "day", "frame": 
 ### 6. `mctl hub … --demo`
 
 In `apps/mctl/src/commands/hub.ts`, `runHub()` takes `--demo` or `--demo=<scene>` out of the arguments before it looks
-the command up, and computes `stateDir` with it. Nothing else has to know: every function there works on `copy.stateDir`.
+the command up, and computes `stateDir` with it. Every function there works on `copy.stateDir`. What it prints goes through
+one place, which writes `--demo` behind every command of `mctl hub`: with a hub that hangs or that has crashed, a message
+would otherwise lead from the demo to a command that ends the real hub.
 
 - `start --demo[=<scene>]`: starts the hub file with the same argument. With a scene, it then calls `showDemo()`, also
   when the demo ran already: that is how the scene of a running demo is changed. `=<scene>` on another command is a
@@ -194,17 +205,22 @@ label would break rule 1 on the day B-125 lands.
 | File | What |
 |---|---|
 | `apps/dashboard/src/index.html` | one line: the meta tag |
-| `apps/dashboard/src/version.ts` | `isDemoPage(document)`, next to `versionOf()` |
-| the service of B-123 that reads `start` | gives `demo` on; nothing else in it changes |
-| the shell of B-124 | the label after the version, in every layout, and `data-demo` on the root element |
-| `apps/dashboard/src/styles.css` (or the file of the shell) | `.demo-label`, and the frame: `[data-demo]::after` with `position: fixed; inset: 0; border: var(--sp-1) solid var(--c-plate); pointer-events: none`. Colours `--c-plate` and `--c-on-plate` |
-| where the words are (`wordsFor()` today) | a command gets ` --demo` when the page is one of a demo |
-| `scripts/smoke-page.mjs` | a second hub with `--demo`: the label is there before and after the sign-in, the console is clean, and the page of the real hub has none |
+| `apps/dashboard/src/version.ts` | `isDemoPage(document)`, next to `versionOf()`, and `DEMO_PAGE` to inject it |
+| `apps/dashboard/src/hub/hub.ts`, the service that reads `start` | the signal `isDemo`. When a `start` says something else than before, the board is emptied: what is on it came from the other kind |
+| `apps/dashboard/src/shell/shell.ts` | the label after the version, in the bar and in the foot of the lane, and the class `is-demo` on the shell |
+| `apps/dashboard/src/shell/shell.css` | `.demo-label`, and the frame, `mc-shell.is-demo::before`. Colours `--c-plate` and `--c-on-plate` |
+| `apps/dashboard/src/hub/todo.ts`, which shows every command | ` --demo` behind the command (`commandFor()` in `words.ts`) |
+| `scripts/smoke-page-demo.mjs` | a demo next to the real hub: the label and the frame in the picture that Chrome draws, everything else in the place that it has on the real page, a clean console, and none of it on the page of the real hub |
 | `apps/dashboard/test/` | the words, and that `start.demo` wins over the tag |
 
-The frame lies in the gap that the layout has around the board (`--sp-1`), so it covers nothing. Drawn on the mockup for
-the picture of question 1; **not tried in the built page under the content policy** (a pseudo-element in a style file
-should pass: the policy refuses inline styles only).
+- **The frame lies below everything on the page**, in the gap that the shell has around its parts (`--sp-1`). The first idea,
+  a layer above the page, would have covered the ring of the focus of a tile at the edge. It is a border and not a shadow,
+  because Windows removes shadows in its contrast themes.
+- **The label takes no room.** It stands after the version when there is room, and hangs below it when there is not. As a
+  part of the line it moved the clock of a strip to a second line, already with `-dev` behind the version or with "PM".
+  With `v0.4.0` and a clock of 24 hours it stands after the version in every window, as in the picture of question 1. But an
+  installed version is named `0.4.0-1a2b3c4` and a checkout `0.4.0-dev`: there it hangs below, in the bar and on the strip.
+  The picture promised both, next to the version and that nothing moves, and with these names only one of them fits.
 
 ## What was tried
 
@@ -222,8 +238,7 @@ Not in it: the contract field, the meta tag, anything in the page, `showDemo()` 
 1. **An older hub on the folder of a demo.** A version from before this change does not know `demo.txt`, and
    runs as a real hub on demo state: devices and an audit that a demo made, no made-up session. Reachable only with
    `M_CONTROL_STATE_DIR` pointing into a demo folder and a rollback. Accepted, and said here.
-2. **The label depends on two parts that do not exist yet.** If B-124 has no single root element for all layouts, or
-   B-123 does not keep `start`, the page part grows. Read both designs before starting it.
+2. **The label depended on two parts that did not exist yet,** B-123 and B-124. Both are merged, and gave what it needs.
 3. **A demo that somebody forgets** runs until the machine restarts, and after an update with the page of the old
    version. One line of `status` is all that says so. If that is too little, `--demo` could end by itself after some
    hours; left out, because a kiosk that shows the demo for a day is a use too.
@@ -236,9 +251,9 @@ Not in it: the contract field, the meta tag, anything in the page, `showDemo()` 
    `--demo` it has to hand on the folder of the real hub, not the demo's, or the hub looks in `demo/demo`.
 2. **The message for a port in use names `M_CONTROL_HUB_PORT`.** For a demo it has to name `M_CONTROL_DEMO_PORT` [tried:
    it named the wrong one].
-3. **The two refusals come after the lock and before `openTheStore()`:** before the lock, two starts at once can both
+3. **The last look at the folder comes after the lock and before `openTheStore()`:** before the lock, two starts at once can both
    pass; after the store, the damage is done. Clear the channel on the way out, or the next `status` calls it a crash.
-4. **B-123 may also add a field to `start`** (the time of the start, for closed notices). Then both raise
+4. **B-123 may also add a field to `start`** (the time of the start, for closed notices). It did, so this change has version 6. Then both raise
    `CONTRACT_VERSION` and both regenerate `packages/contracts/schema/` and `openapi.json`: whoever merges second runs
    `pnpm contracts` again.
 5. **`put` twice with the same content sends nothing,** but a new `readAt` is a change. So a played frame sends every

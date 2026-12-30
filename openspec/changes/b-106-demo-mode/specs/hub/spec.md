@@ -27,7 +27,8 @@ checkout, or the value of `M_CONTROL_DEMO_PORT`, with the same rules as `M_CONTR
 ### Requirement: A demo and a real hub never use the same state folder
 A demo hub SHALL mark its state folder. A hub without `--demo` SHALL NOT start in a folder with that mark. A demo hub
 SHALL NOT start in a folder that has a list of devices or a store and no mark. Neither SHALL change, move or delete
-anything in the folder that it refuses, and the message SHALL say which kind of hub the folder belongs to.
+anything in the folder that it refuses, and the message SHALL say which kind of hub the folder belongs to. Only when a hub
+of the other kind has come and gone in the middle of the start may lines be added to the log there.
 
 #### Scenario: A real hub on the folder of a demo
 - **WHEN** `M_CONTROL_STATE_DIR` names the folder of a demo, and `mctl hub start` is run
@@ -37,6 +38,10 @@ anything in the folder that it refuses, and the message SHALL say which kind of 
 - **WHEN** the folder `demo` of a state folder leads to a folder with the state of a real hub, and
   `mctl hub start --demo` is run
 - **THEN** no hub runs, the exit code is 1, and the folder is as before
+
+#### Scenario: Both at once in a new folder
+- **WHEN** a hub with `--demo` and one without it start at the same moment in the same empty folder
+- **THEN** one of them runs, and the folder is marked only when that one is the demo
 
 ### Requirement: A demo hub shows made-up sessions, the same in every run
 A demo hub SHALL put the sessions of one scene on its board when it runs, and nothing else SHALL put a session there.
@@ -67,7 +72,8 @@ from starting, and the message SHALL list the scenes.
 ### Requirement: A frame of a demo is set over the local channel
 The local channel of a demo hub SHALL take a command that names a scene, and optionally a frame and a time. The board
 SHALL then have exactly the sessions of that frame, with every time counted back from the given one, or from now. After
-a command with a frame or a time, the hub SHALL change nothing by itself. A hub without `--demo` SHALL answer the
+a command with a frame or a time, the hub SHALL change nothing by itself. A command with a scene, a frame or a time that
+does not exist SHALL change nothing. A hub without `--demo` SHALL answer the
 command as one that it does not know.
 
 #### Scenario: Now this session waits

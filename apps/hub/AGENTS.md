@@ -51,6 +51,14 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **A session gets onto the board with `putSession()` and off it with `removeSession()`,** and in no other way. The first
   makes one without a sensitivity `local-only`. A put that changes nothing sends nothing, so call it as often as you
   like; but a new `readAt` is a change, for everybody who sees the session.
+- **A hub is all demo or all real** (`mctl hub start --demo`, B-106). In a demo hub only `app/demo.ts` puts a session on the
+  board: `runHub()` has one place where sessions come from, and a real source is added there as the other case, never next to
+  it. Nothing in a demo hub reads, drives or asks a real agent.
+- **Neither uses the state of the other.** `whyNotThisFolder()` of core decides by the files that are there, and the look
+  after the lock is the one that counts. `demo.txt` is the mark: keep its name. A new file with real state that can be there without
+  `devices.json` and `hub.db` goes into that function.
+- **A scene** (`app/demo-scenes.ts`) has invented names only, and only its last sessions may go: one that comes back is the last
+  on the board. The command `demo` of the channel sets a frame; `showDemo()` in core sends it.
 - **A route without a scope of the contract keeps the hub from starting,** also in the trial of the installer.
 - **A credential is never in a cookie, an address, a file, a log or an error.** The hub keeps a digest. A credential
   that could not be saved is not handed out.
