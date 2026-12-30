@@ -32,7 +32,7 @@ import { type Layout, MIGRATIONS, type Migration, migrate } from './migrations';
  * counts, and how long a write waits for another program.
  */
 const WAIT_MS = 1000;
-/** After so many times of that, a store that goes on changing is left alone. */
+/** After so many times of that, a store is left alone when it is seen to change once more. */
 const MAX_WAITS = 5;
 
 export interface StoreOptions {
@@ -229,6 +229,9 @@ export async function openStore({
    * undefined: it is damaged. That is so when every look says it for as long as the hub waits for
    * a lock too, and the files can be read in full and stay the same meanwhile. SQLite says the
    * same of a page that it only could not read, and of a file that somebody is still writing.
+   *
+   * Reading a very large store can take longer than every limit here. So damage that stays the same
+   * has none: it ends this by itself. Only a change that was seen says that somebody writes.
    */
   async function open(): Promise<ReturnType<typeof connect> | undefined> {
     const start = Date.now();
@@ -254,13 +257,14 @@ export async function openStore({
         try {
           const content = await files.readAll();
           const now = Date.now();
+          const hasChanged = still !== undefined && still.content !== content;
           if (still?.content !== content) still = { since: now, content };
           else if (now - still.since >= waitMs) return undefined;
+          limit = hasChanged ? waitMs * MAX_WAITS : Infinity;
           fault = new MControlError(
-            'it changes all the time, so another program is writing it',
+            'it changed while the hub looked at it, so another program is writing it',
             'STORE_CHANGES'
           );
-          limit = waitMs * MAX_WAITS;
         } catch (err) {
           fault = err;
           still = undefined;

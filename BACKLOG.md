@@ -59,7 +59,7 @@ holds that item back.
 - [ ] **O-6** · Connect the Xeneon and look at the approved design on it, before B-108 starts. Moved
   on 2026-12-27 from B-102: the owner connects the screen when there is something to run on it, and
   sizes, brightness and motion are tokens, so what is wrong gets corrected in one place. If the
-  dashboard already runs by then, judge that instead of the mockup. For the mockup, any
+  dashboard already runs by then, judge that instead of the mockup: best after B-125, when it has tiles. For the mockup, any
   Windows computer will do: open `docs/design/mockup.html` in a browser, F for full screen,
   H to hide the bar. Check that a finger hits the smallest buttons, that the smallest text is
   readable from the chair, that a full strip in the evening is not too bright, that the slow
@@ -237,7 +237,8 @@ holds that item back.
      ends a hub in the foreground cleanly. **Done.**
   2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
      end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
-     now that B-118 is merged. Do it before B-108.
+     now that B-118 is merged. Do it before B-108. Advised on 2026-12-30: wait for the merge of B-105, then the same installs show
+     `mctl hub open` too.
   3. **B-114:** the steps under "Check by hand on Windows" in #49, from a checkout of `main`. The hub refuses a foreign
      address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. **Done.**
   4. **B-118:** the four commands under "Check by hand on Windows" in #55, from a checkout of `main`. A hub writes a
@@ -1172,7 +1173,7 @@ Merged on 2026-12-30 as cb45978 (#54), with the three verdicts there; the last o
 adds the column `subject` to the audit. An answer of an action holds no content.
 
 ### B-121 · Leftovers of the store
-`doing` · S · deps: B-119 · branch: b-121-leftovers-of-the-store
+`done` · S · deps: B-119
 Found by the verifier of B-119, none of it urgent; the details are in its last verdict in #54.
 - A very large damaged store (1 GB, not in the cache) fails its first start with a false reason, "another program is writing
   it": the limit of 5 s counts the time in which the hub itself reads. A real store has a few MB.
@@ -1181,6 +1182,9 @@ Found by the verifier of B-119, none of it urgent; the details are in its last v
 - Of B-118: no test notices when a second `record-not-written` after a repair is not logged, and one scenario of the `cli` spec
   lists `start`, which says something else there.
 Done when: the first has a test, and the sentences are true.
+Merged on 2026-12-30 as ca3174f (#58), with the verdict there. The owner accepted one difference: a copy that pauses for more
+than a second is set aside also when the start is older than 5 s; the file is kept. Left as it is, with no item: above about 1 GB
+a cold store takes longer than the 15 s of `mctl hub start`, and a real one has a few MB.
 
 ### B-122 · Two packages with known vulnerabilities
 `todo` · S · deps: —
@@ -1191,47 +1195,69 @@ needed: both packages are only in development tools, not in `mctl` or the hub, a
 Raise the lower limits under `overrides` in `pnpm-workspace.yaml` where they are needed, and take out those that are not.
 Done when: `pnpm audit` finds nothing, and `pnpm verify` is green on Ubuntu and Windows.
 
-### B-105 · Dashboard shell with layout modes
+### B-105 · The dashboard's page from the hub, and its sign-in
 `doing` · M · deps: B-102, B-103, B-115, B-118 · branch: b-105-dashboard-shell-with-layout-modes
-Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
-mobile reserved), navigation, theme switch (system, light, dark), tooltips for names that are
-cut (`docs/design/README.md`, "Names that do not fit"), a
-kitchen-sink route showing every component in every state, which `pnpm look` then checks
-instead of its specimen, or real components are not covered, and a PWA
-manifest. The logo and the version label, with `-dev` for a development build. The logo files
-come from the owner's brand kit, which is not in the repo. Ask him to attach `m-control-web.zip` before starting: it
-has the marks, the favicons, the PWA icons and the manifest, and was looked through on 2026-12-29 (nothing private in it).
-From B-114: the page of the sign-in and `mctl hub open`, with the findings in the design there (decisions 4, 6 and 8).
-From B-118 (design, decision 7): `mctl hub open` takes the code only from a hub that has proven itself, and builds the address
-from the port in that same answer. How the page uses the stream is in the description of #52.
-That makes this item large. Look at a cut in its proposal. The page keeps its old credential until it has a new one: after
-a start in which the hub could not open `devices.json`, that one works again. The page shows each kind in `start.notices` of the
-stream (B-119): a new store, a new list of devices, a list that could not be opened. The owner asked for that: he wants to be
-told without asking.
-`pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
-development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
-folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
-Angular is decided (ADR-0017). The spike of B-103, commit `1f388e3` of #43, met more. Its
-changes to the checks are marked "SPIKE B-103" there:
-- `eslint src test` does not reach config files or `e2e/`, and two tests of the repo then fail:
-  `eslint-config` and `format-script`.
-- Component tests run with `ng test`, on the same Vitest. The root projects have to leave
-  them out, and `test-projects.int.test.ts` has to know.
-- Angular's packages name the old package manager in `pnpm-lock.yaml`, and `package-manager.int.test.ts` fails.
-- The root `tsconfig.json` checks tests without DOM types. The dashboard has to check its own.
-- `packages/contracts` has to reach the browser as ESM, while `core` is built as CommonJS.
-- CSS imported from another package in a `.ts` file breaks `package-inside`; an `@import` in CSS does not.
-- The build needs four `allowBuilds` entries set to `false` in `pnpm-workspace.yaml`.
-Playwright tests go into `apps/<app>/e2e/` as `*.spec.ts` (B-016). A `*.spec.ts` anywhere else fails
-`test/test-projects.int.test.ts`.
-A tile that is too low for all its lines becomes the compact tile of the design, and its status and
-time are never cut or covered.
-When the hub has another version of the contract, the page loads itself again (B-113), but not in a loop. The same
-goes for a message that is not valid. A client replaces everything with a snapshot, ignores `gone` for what it does not
-have, and keeps a cursor only after it has applied the message.
-Done when: the shell renders correctly at all three viewports, in a low window (844 × 300, where
-the spike cut the minutes) and in both themes, and reconnects to the hub on its own; a real browser loads
+Was "Dashboard shell with layout modes" and had grown to 9 to 11 sessions. The owner agreed on 2026-12-30 to cut it into four:
+B-105, B-123, B-124, B-125. Where an ADR, the ROADMAP, the design or a done item says B-105, it can mean any of them; the
+`design.md` of the change `b-105-page-from-the-hub` says for every sentence of the old item where it lands ("The cut").
+This part: the workspace `apps/dashboard` in Angular (ADR-0017) with every check of the repo, the hub serves the built page, also
+from an installed version, `mctl hub open`, and the sign-in, on one plain page with the logo and the version.
+The owner approved the proposal (#59, f8aa0d7) on 2026-12-30, with these answers:
+- **The logo is in the repo and not under MIT:** `LICENSE` stays as it is, a sentence in `README.md` and a short text next to the
+  images say that the name and the logo are his. It covers the logo in `docs/design/mockup.html` too. A fork uses its own.
+- **The files of his brand kit,** by name, are in the `design.md` ("The brand kit"). Here: `brand/logo-on-dark.svg`,
+  `brand/logo-on-light.svg`, `favicon.ico`, `favicon.svg`. The kit, `m-control-web.zip`, is not in the repo: ask him for it.
+- **The page of this part needs no mockup:** one column as described there. B-124 replaces it.
+- `mctl hub open` starts no hub, there is no service worker, and Safari is not tried in CI before Phase 7.
+Done when: `mctl hub open` leads the default browser to the page of a hub from a checkout and of an installed one, and it is
+signed in; a second time adds no device; the browser reports nothing that the content policy refused; a real browser loads
 `packages/contracts` in the built page.
+
+### B-123 · The page follows the stream
+`todo` · M · deps: B-105
+Part 2 of 4, cut from B-105 on 2026-12-30. Can run next to B-124. The page keeps the stream open and connects again by itself. How to
+use it is in the description of #52, and what the first part found is in its `design.md` ("What the first part forces on the later
+ones" and "A laptop that sleeps").
+- A client replaces everything with a snapshot, ignores `gone` for what it does not have, and keeps a cursor only after it has
+  applied the message. When the hub has another version of the contract, the page loads itself again (B-113), but not in a loop. The
+  same goes for a message that is not valid.
+- **Never calm with old data.** A hub that is frozen leaves the stream open and silent (tried for 60 s). So the page asks for the
+  health, on a timer and when it wakes up, and says within seconds that the hub does not answer, and since when. No heartbeat
+  while both are on one machine; Phase 7 needs one, and that is a change of the contract (B-702).
+- **The page shows each kind in `start.notices`** (B-119): a new store, a new list of devices, a list that could not be opened. The
+  owner asked for that: he wants to be told without asking.
+- How a lost connection and a notice look is in no design yet: ask the owner in the proposal.
+Done when: a page whose hub is frozen, killed, stopped and replaced says so in time and goes on by itself afterwards (with a real hub
+and a real browser); every notice is shown until it is closed. By hand, for O-15: close the lid for a minute.
+
+### B-124 · The shell with its layout modes
+`todo` · M · deps: B-105
+Part 3 of 4, cut from B-105 on 2026-12-30. Can run next to B-123. Layout modes chosen by aspect ratio and height (strip, desktop,
+ultrawide; mobile reserved), navigation, theme switch (system, light, dark), the logo of each layout (`docs/design/README.md`, "Logo
+and version") and a PWA manifest. Places inside of the page come after `#`, and the theme is set by a script file in the head.
+Approved by the owner for this part, from the kit: `brand/mark-on-dark.svg`, `brand/mark-on-light.svg`, the four images in `icons/`, and
+`site.webmanifest`. Ask him for `m-control-web.zip`. Its manifest has two fixed colours, the ground of the theme Signal and not of the
+default one: ask which it shall be. The kit has no one-colour logo. How the navigation looks is a question for him too.
+Done when: the shell renders correctly at all three viewports, in a low window (844 × 300) and in both themes, and the page can be
+installed as an app.
+
+### B-125 · Tiles and the kitchen sink
+`todo` · M · deps: B-124
+Part 4 of 4, cut from B-105 on 2026-12-30. The tile, large and compact, in every status; tooltips for names that are cut
+(`docs/design/README.md`, "Names that do not fit"); a kitchen-sink place that shows every component in every state, which `pnpm look`
+then checks instead of its specimen, or real components are not covered. A tile that is too low for all its lines becomes the compact
+tile of the design, and its status and time are never cut or covered.
+Done when: `pnpm look` checks the real components in every theme and font, and in a low window (844 × 300, where the spike cut the
+minutes) no status and no time is cut.
+
+### B-126 · List and remove signed-in devices
+`todo` · S · deps: B-105
+Found with the proposal of B-105, accepted by the owner on 2026-12-30. `devices.json` only grows: every new browser adds an entry, and
+nothing removes one, so a credential that was copied cannot be taken back. `mctl hub devices` lists them and removes one, over the
+local channel, and the stream of a removed device ends. **It changes the contract:** the topic `devices` has no `gone`, so no screen
+could be told. So its proposal comes first.
+Done when: a removed browser is signed out at once and cannot come back with its old credential, every other screen shows that it is
+gone, and the command line itself cannot be removed.
 
 ### B-106 · Demo mode and golden fixtures
 `todo` · M · deps: B-115
@@ -1244,7 +1270,7 @@ with B-209 and the providers with B-401.
 Done when: e2e and integration tests run entirely on demo mode and fixtures.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
-`todo` · S · deps: B-105, B-106
+`todo` · S · deps: B-106, B-124; better after B-125, with something on the page
 A smoke e2e set at the three viewports with touch emulation, plus a
 `ui:shot` script that writes screenshots in both themes for agents to look
 at. Screenshot baselines are Linux only.
@@ -1252,7 +1278,7 @@ Done when: the PR smoke set stays within budget; `ui:shot` works locally and
 in CI.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`todo` · S · deps: B-105, B-116, O-6
+`todo` · S · deps: B-116, B-123, O-6; O-15 part 2 first
 A full-screen window on the Xeneon, which Windows treats as an ordinary touch
 monitor, so iCUE is not required. Settle one question first: does tapping a
 browser kiosk take focus from the window you are typing in? If it does, use a
@@ -1268,7 +1294,7 @@ Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
 ### B-109 · First real slice: Claude sessions as tiles
-`todo` · S · deps: B-031, B-105, B-108
+`todo` · S · deps: B-031, B-108, B-123, B-125
 Watch Claude's session registry with the reader from B-031 and show read-only
 tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
 on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they hold
@@ -1282,7 +1308,7 @@ Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds.
 
 ### B-111 · Settings page
-`todo` · M · deps: B-119, B-105
+`todo` · M · deps: B-119, B-123, B-124
 Sections on the left and one page on the right, as in `docs/design/`. The lane stays visible,
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
@@ -1298,7 +1324,7 @@ Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-122
+`todo` · S · deps: B-101 to B-109, B-111 to B-126
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
