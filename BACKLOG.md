@@ -1149,7 +1149,7 @@ Merged on 2026-12-29 as 13a404c (#52), with both verdicts there. A client offers
 an observer has to call is in `apps/hub/AGENTS.md`, and for B-105 and B-109 in the description of #52.
 
 ### B-119 · Hub: store and actions
-`doing` · M · deps: B-115; decides D-09 · branch: b-119-store-and-actions
+`done` · M · deps: B-115; decides D-09
 Cut from B-115 on 2026-12-29. Needed by B-111 and B-209, not by B-105. The owner approved the proposal (#54, ac4c50f) on 2026-12-29.
 A `node:sqlite` store behind repositories, with migrations. An action has an idempotency key and an audit record that
 names the device.
@@ -1165,6 +1165,20 @@ Decided by the owner on 2026-12-29:
   line in `mctl hub status` alone is not enough. Say it where a hub is started, and on every screen of the dashboard.
 Done when: the same action sent twice runs once and is in the audit once; the store survives a restart and a migration;
 each decision above has a test (all on Windows and Linux).
+Merged on 2026-12-30 as cb45978 (#54), with the three verdicts there; the last one lists what a user or a client can notice. Node.js
+24.15 or newer is needed now. **There is no action yet:** the first one (B-111 or B-209) has to show the mechanism again, and it
+adds the column `subject` to the audit. An answer of an action holds no content.
+
+### B-121 · Leftovers of the store
+`todo` · S · deps: B-119
+Found by the verifier of B-119, none of it urgent; the details are in its last verdict in #54.
+- A very large damaged store (1 GB, not in the cache) fails its first start with a false reason, "another program is writing
+  it": the limit of 5 s counts the time in which the hub itself reads. A real store has a few MB.
+- The spec says that a file that is still being written is not set aside. A copy that pauses for more than a second is. The
+  file is kept. Correct the sentence, not the code.
+- Of B-118: no test notices when a second `record-not-written` after a repair is not logged, and one scenario of the `cli` spec
+  lists `start`, which says something else there.
+Done when: the first has a test, and the sentences are true.
 
 ### B-105 · Dashboard shell with layout modes
 `todo` · M · deps: B-102, B-103, B-115, B-118
@@ -1178,8 +1192,9 @@ come from the owner's brand kit, which is not in the repo. Ask him to attach `m-
 has the marks, the favicons, the PWA icons and the manifest, and was looked through on 2026-12-29 (nothing private in it).
 From B-114: the page of the sign-in and `mctl hub open`, with the findings in the design there (decisions 4, 6 and 8).
 That makes this item large. Look at a cut in its proposal. The page keeps its old credential until it has a new one: after
-a start in which the hub could not open `devices.json`, that one works again. When the hub had to begin a new list of
-devices or a new store (B-119), the page says so, or the user wonders why he is signed out.
+a start in which the hub could not open `devices.json`, that one works again. The page shows each kind in `start.notices` of the
+stream (B-119): a new store, a new list of devices, a list that could not be opened. The owner asked for that: he wants to be
+told without asking.
 `pnpm boundaries` (B-017) counts everything outside `test/` as product code, so it refuses a
 development package in `vite.config.ts`, `vite/client` types, specs next to the code, an `e2e/`
 folder and a `@/…` path alias. Decide which of these the dashboard needs, and allow only those.
@@ -1270,7 +1285,7 @@ Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-120
+`todo` · S · deps: B-101 to B-109, B-111 to B-121
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
