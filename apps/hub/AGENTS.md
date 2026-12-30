@@ -66,6 +66,14 @@ it are in `apps/mctl/src/commands/hub.ts`.
   `apps/hub/src/adapters/devices-file.ts`: only additions, keep what you do not know, SHA-256 of the whole credential.
   Only the hub that has the lock reads and writes it. Only a file whose content is wrong is moved away. One that
   cannot be opened can be a good one, so nobody writes over it.
+- **The list of devices in memory changes only by one change, applied to what is there at that moment**
+  (`app/devices.ts`). It is never set to what was written: a device that was removed during that write would be back, in
+  memory and then in the file, after `mctl` was told that it is out. `devices.test.ts` has a file that is as slow as you like.
+- **A device is removed with `removeDevice()` of `compose.ts`,** in one step without an `await`: its credential, its streams,
+  then the board. In another order it would hear of its own removal, or a stream could begin in between. `mctl` is told that
+  it lasts only when it is in the file.
+- **An action that waits, for a person or for an agent, asks again who it is for before it does something.** The gate has let
+  the request in before that, and the device can have been removed meanwhile. No action waits today.
 - **What a start has replaced is told by the next hub that runs,** also when this one fails after that. So it is written
   down in the new file (`replaced`), and taken out when the hub runs.
 - **The store, `hub.db`, is a contract between versions too** (ADR-0018). Only `adapters/store/` knows SQLite.
@@ -125,7 +133,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
   clients of `test-support/stream-client.ts`.
 - The store is tested with files and without a process in `store.test.ts`, also as a kill at any moment leaves it.
   `layouts.ts` there has what a later version could do with it.
-- `test/hub-commands.int.test.ts`, `test/hub-lock.int.test.ts`, `test/hub-store.int.test.ts` and `test/hub-stream.int.test.ts` run real
+- `test/hub-commands.int.test.ts`, `test/hub-devices.int.test.ts`, `test/hub-lock.int.test.ts`, `test/hub-store.int.test.ts` and `test/hub-stream.int.test.ts` run real
   processes, made from the sources, with `apps/hub/test/trial-hub.ts` in place of `index.ts`. `pnpm smoke` runs the bundles.
 - In a test, set `M_CONTROL_HUB_PORT=0` and a home of its own. Never use the fixed ports: a hub can
   be running there.

@@ -36,7 +36,7 @@ b61ea481 is the command line itself. It cannot be removed: its credential is in 
 Nothing was removed. Look with: mctl hub devices
 $ mctl hub devices remove 77b0          # when the file cannot be written
 77b0e4d1 is signed out now, but the list of devices could not be written (ENOSPC).
-If the hub ends before that works, this browser is known again. The hub tries again every minute.
+If the hub ends before that works, this device is known again. The hub tries again every minute.
 Look with: mctl hub devices
 ```
 
@@ -52,8 +52,8 @@ removal. Then one request for each, because each has a fault of its own.
 ### 1. The contract: `gone` for `devices`, version 7
 `DeviceGone` is `SessionGone` with `topic: 'devices'`, and `gone` becomes a union by `topic`, as `changed` is [tried].
 `newsFor()` makes the message already and failed at the schema, so only its comment goes. `Board.removeDevice()` is
-`removeSession()` for the other topic. A client that resumes gets a missed `gone` from the ring; `wasPulledBack()`
-needs no case, because a device is seen whole or not at all [read]. In the page, `apply()` drops by `topic`.
+`removeSession()` for the other topic. A client that resumes gets a missed `gone` from the ring. `wasPulledBack()`
+needs no case: for a device that was added and removed meanwhile, the client gets a snapshot, as for a session. In the page, `apply()` drops by `topic`.
 `KnownDevice` does not change.
 
 ### 2. The local channel: two commands
@@ -133,8 +133,8 @@ stream: that item notes it at the gate.
 
 ### 5. The page
 - `gone` on `devices` takes the device out of the board, so the count of `boardWords()` goes down.
-- `wordsFor()`, `not-signed-in` with `wasBefore`: "…but the hub does not know it now: it was removed with
-  `mctl hub devices`, or the hub lost its list of devices. `mctl hub status` says whether it lost it." Nothing else
+- `wordsFor()`, `not-signed-in` with `wasBefore`: "… but the hub does not know it now. It was removed with
+  `mctl hub devices`, or the hub lost its list of devices: `mctl hub status` says whether it did." Nothing else
   changes: after 4401 twice the page stays outside, keeps its credential and tries it every minute [read]. That stays
   right, because it cannot tell a removal from a list that was not opened.
 - `live` gets the id of `Kept.device`, and says: "This browser is signed in since 12 December, as 3f9a1c2e." The first
@@ -143,10 +143,13 @@ stream: that item notes it at the gate.
 ## Files
 `packages/contracts/src/stream.ts`, `version.ts`, `test/samples.ts`; `packages/core/src/hub-channel.ts`; in `apps/hub/src`
 `app/devices.ts`, `app/board.ts`, `app/audit.ts`, `domain/changes.ts`, `adapters/stream-ws.ts`,
-`adapters/channel.ts`, `adapters/devices-file.ts` (its comment), `compose.ts`, `hub.ts`, `check.ts`;
+`adapters/channel.ts`, `adapters/devices-file.ts`, `compose.ts`, `hub.ts`, `check.ts`;
 `apps/mctl/src/commands/hub.ts` and a new `hub-devices.ts`; `apps/dashboard/src/hub/board.ts`, `words.ts`, `hub.ts`.
 
 ## What was tried
+**With what was built,** on Linux: the hub and the `mctl` of `main` before this change as the older ones on one state
+folder, in both directions, and a disk that is really full, with the real minute. A removal by the new hub holds in the
+older one, which keeps `lastSeenAt`; one that it adds is "not known" later. **Before that, the prototype:**
 A throwaway copy of `main` with 130 lines for decisions 1 to 4 (not `mctl` or the page), built as the
 real bundle and driven by a script with Node's WebSocket and the channel: three browsers, a removal with streams open,
 the races of the table, a folder in the place of `devices.new.json`, then the built hub of `main` as the older one on
