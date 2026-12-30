@@ -39,5 +39,6 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - `pnpm build` at the root builds the tokens, then this page, then the hub, which takes a copy of
   `apps/dashboard/dist/browser/`. To see a change in the hub, build both and start the hub again.
 - Tests are in `apps/dashboard/test/`, named `*.test.ts`, and run in jsdom with `pnpm --filter @m-control/dashboard test`.
-  `pnpm test:unit` runs them too. They get no styles, so what something looks like is not tested here:
+  `pnpm test:unit` runs them too. That script and `typecheck` build the tokens first, because the page compiles
+  against their `dist/`. They get no styles, so what something looks like is not tested here:
   `node scripts/smoke-page.mjs --shots=<folder>` measures every layout and writes a picture of each.
