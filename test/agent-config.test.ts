@@ -117,7 +117,9 @@ describe('Copilot setup steps', () => {
 
 describe('CI jobs (.github/workflows/ci.yml)', () => {
   /** The workflow without comments and blank lines. */
-  const text = read('.github/workflows/ci.yml').replace(/^\s*(#.*)?\n/gm, '');
+  const text = read('.github/workflows/ci.yml')
+    .replace(/^\s*(#.*)?\n/gm, '')
+    .replace(/ +#.*$/gm, '');
   const [head, body] = text.split(/^jobs:\n/m);
   /** Job id -> its text. */
   const jobs = Object.fromEntries(
@@ -180,24 +182,27 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
   });
 
   it('has no step that can be left out, or that can fail without a word', () => {
-    const known = [
-      / {6}- name: .+/,
-      / {8}uses: [\w-]+\/[\w-]+@\w+( # v[\d.]+)?/,
-      / {8}with:/,
-      / {10}(install|node-version-file): false/,
-      / {10}(node|python)-version-file: \.[\w-]+/,
-      / {10}cache: 'pnpm'/,
-      / {8}run: node scripts\/setup-linters\.mjs/,
-    ].map((line) => new RegExp(`^${line.source}$`));
-    const [setup, verify] = steps(jobs.ci).split(/^(?= {6}- name: Verify$)/m);
-    expect(
-      setup
-        .split('\n')
-        .slice(0, -1)
-        .filter((line) => !known.some((form) => form.test(line)))
-    ).toEqual([]);
-    expect(verify).toBe(
+    // Without the versions of the actions, which change often.
+    expect(steps(jobs.ci).replace(/(uses: \S+)@\S+$/gm, '$1')).toBe(
       [
+        '      - name: Checkout',
+        '        uses: actions/checkout',
+        '      - name: Setup pnpm',
+        '        uses: pnpm/setup',
+        '        with:',
+        '          install: false',
+        '          node-version-file: false',
+        '      - name: Setup Node.js',
+        '        uses: actions/setup-node',
+        '        with:',
+        '          node-version-file: .nvmrc',
+        "          cache: 'pnpm'",
+        '      - name: Setup Python',
+        '        uses: actions/setup-python',
+        '        with:',
+        '          python-version-file: .python-version',
+        '      - name: Setup linters',
+        '        run: node scripts/setup-linters.mjs',
         '      - name: Verify',
         `        ${VERIFY}`,
         '        env:',
@@ -206,6 +211,16 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
         '',
       ].join('\n')
     );
+  });
+
+  // A merge looks for the checks by name, and cannot tell two workflows apart.
+  it('is the only workflow with a job of these names', () => {
+    const named = fs
+      .readdirSync(path.join(REPO_ROOT, '.github/workflows'))
+      .filter((file) =>
+        /name: .?pnpm verify/.test(read(`.github/workflows/${file}`))
+      );
+    expect(named).toEqual(['ci.yml']);
   });
 
   describe('the parts of Windows', async () => {

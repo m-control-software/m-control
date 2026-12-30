@@ -4,7 +4,12 @@ import { ProcessRunner, RuntimeCommandOverrides } from './process-runner';
 export { ProcessRunner, resolveSpawnCommand } from './process-runner';
 export type { RuntimeCommandOverrides, SpawnCommand } from './process-runner';
 export { NodeRunner } from './node-runner';
-export * from './python-version';
+export {
+  describeOldPython,
+  isPythonTooOld,
+  OLDEST_PYTHON,
+  parsePythonVersion,
+} from './python-version';
 
 /**
  * Get the appropriate Runner for a given tool manifest.

@@ -45,7 +45,15 @@ describe('isPythonTooOld', () => {
 
 it('says which Python it is, which one it takes and where to name it', () => {
   const text = describeOldPython('py', '3.10.12');
-  for (const part of ['"py"', '3.10.12', OLDEST_PYTHON, 'runtimes.python']) {
+  for (const part of [
+    '"py"',
+    '3.10.12',
+    OLDEST_PYTHON,
+    'runtimes.python',
+    // The config of the project wins over the one of the user.
+    ' .m-control/config.json of this folder',
+    '~/.m-control/config.json',
+  ]) {
     expect(text).toContain(part);
   }
 });

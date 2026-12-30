@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'child_process';
+import { spawn } from 'child_process';
 import { StringDecoder } from 'string_decoder';
 import {
   Runner,
@@ -19,9 +19,9 @@ import { describeType } from '../describe-type';
 import { createDiagnosticsOutput } from './diagnostics';
 import { killProcessTree } from './kill-tree';
 import {
+  askPythonVersion,
   describeOldPython,
   isPythonTooOld,
-  parsePythonVersion,
 } from './python-version';
 
 // ---------------------------------------------------------------------------
@@ -47,9 +47,6 @@ const EXIT_GRACE_MS = 500;
 
 /** How long a tool that was stopped may take to exit. */
 const KILL_GRACE_MS = 2_000;
-
-/** How long a Python may take to say its version, after a tool has crashed. */
-const PYTHON_VERSION_TIMEOUT_MS = 5_000;
 
 /**
  * The longest delay a Node.js timer can hold, about 24.8 days. A longer one
@@ -602,19 +599,7 @@ async function blameOldPython(
   crash: ErrorEvent,
   command: string
 ): Promise<ErrorEvent> {
-  const version = await new Promise<string | undefined>((resolve) => {
-    execFile(
-      command,
-      ['--version'],
-      {
-        timeout: PYTHON_VERSION_TIMEOUT_MS,
-        killSignal: 'SIGKILL',
-        windowsHide: true,
-      },
-      // Python 2 answers on stderr. Without an answer it stays a plain crash.
-      (_err, stdout, stderr) => resolve(parsePythonVersion(stdout + stderr))
-    );
-  });
+  const version = await askPythonVersion(command);
   if (version === undefined || !isPythonTooOld(version)) return crash;
   const { message } = crash.payload;
   return {

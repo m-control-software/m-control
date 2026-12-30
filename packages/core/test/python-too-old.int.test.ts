@@ -4,7 +4,7 @@ import * as path from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { ProcessRunner } from '../src/runner/process-runner';
 import * as python from '../src/runner/python-version';
-import { ErrorEvent, ToolEvent } from '../src/types';
+import { ErrorEvent, ToolEvent, ToolRuntime } from '../src/types';
 import {
   context,
   dir,
@@ -24,11 +24,17 @@ const hasPython = spawnSync(PYTHON, ['--version']).status === 0;
 
 useRunnerSandbox();
 
-async function runPython(script: string, command?: string) {
+async function runPython(
+  script: string,
+  command?: string,
+  runtime: ToolRuntime = 'python'
+) {
   const tool = makeTool(script);
-  tool.manifest.runtime = 'python';
+  tool.manifest.runtime = runtime;
   const events: ToolEvent[] = [];
-  const runner = new ProcessRunner(command ? { python: command } : undefined);
+  const runner = new ProcessRunner(
+    command ? { [runtime]: command } : undefined
+  );
   for await (const event of runner.run(tool, context, {})) events.push(event);
   return events;
 }
@@ -103,6 +109,29 @@ describe.skipIf(process.platform === 'win32')('a Python tool', () => {
     expect(events).toHaveLength(1);
     expect(versionChecks()).toBe(0);
   });
+
+  it('that is killed on 3.10 does not blame the Python', async () => {
+    const script = `process.kill(process.pid, 'SIGKILL'); setInterval(() => {}, 99);`;
+    const events = await runPython(script, fakePython('echo Python 3.10.12'));
+    expect(lastError(events)).toMatchObject({
+      message: expect.stringContaining('SIGKILL'),
+      recoverable: false,
+    });
+    expect(versionChecks()).toBe(0);
+  });
+
+  it('is the only one whose command is asked for a version', async () => {
+    const command = fakePython('echo Python 3.10.12');
+    const events = await runPython('process.exit(1)', command, 'node');
+    expect(lastError(events)).toMatchObject({ recoverable: false });
+    expect(versionChecks()).toBe(0);
+  });
+
+  it('does not wait for a command that never says its version', async () => {
+    // Ends by itself, should nobody end it.
+    const command = fakePython('exec sleep 20');
+    expect(await python.askPythonVersion(command, 200)).toBeUndefined();
+  });
 });
 
 describe.skipIf(!hasPython)('the real Python', () => {
@@ -122,14 +151,4 @@ describe.skipIf(!hasPython)('the real Python', () => {
     expect(error).toMatchObject({ code: 'TOOL_CRASH', recoverable: true });
     expect(error.message).toMatch(/"python3?" is Python 3\.\d+\.\d+/);
   });
-});
-
-it('a node tool that crashes is not asked for a Python', async () => {
-  vi.mocked(python.isPythonTooOld).mockClear();
-  const events: ToolEvent[] = [];
-  const tool = makeTool('process.exit(1)');
-  for await (const e of new ProcessRunner().run(tool, context, {}))
-    events.push(e);
-  expect(lastError(events)).toMatchObject({ recoverable: false });
-  expect(python.isPythonTooOld).not.toHaveBeenCalled();
 });

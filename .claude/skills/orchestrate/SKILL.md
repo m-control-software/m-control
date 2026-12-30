@@ -174,9 +174,9 @@ gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash -f sha=<sha>
 ```
 
 - Go on from step 3 only when `pnpm verify` and `pnpm verify (Windows)` are both
-  `completed` and `success`, and the three `Windows, …` checks are `completed` too: after a
+  `completed` and `success`, and the three `Windows, …` checks are both too: after a
   re-run on the same commit, `pnpm verify (Windows)` is the old one for about three
-  minutes. A merge from `main` is a new commit, so an earlier green run does not count.
+  minutes, and for some seconds after the last part has ended. A merge from `main` is a new commit, so an earlier green run does not count.
 - When step 1 reports a conflict, the branch goes back to a fixer, who merges
   `main` into it.
 - When step 5 answers 409, the branch has moved. Look at what is new, then start

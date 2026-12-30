@@ -1,3 +1,5 @@
+import { execFile } from 'child_process';
+
 /**
  * The oldest Python that a tool can count on, and the only place in the code that
  * has the number. All tools share it: ADR-0010 says why no manifest names its own.
@@ -13,6 +15,24 @@ export function parsePythonVersion(output: string): string | undefined {
   return /^Python (\d+\.\d+\S*)/m.exec(output)?.[1];
 }
 
+/**
+ * The version of a Python, from the command itself. Undefined when it is none, and when
+ * it says nothing within `limitMs`: then it is ended.
+ */
+export function askPythonVersion(
+  command: string,
+  limitMs = 5_000
+): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    execFile(
+      command,
+      ['--version'],
+      { timeout: limitMs, killSignal: 'SIGKILL', windowsHide: true },
+      (_err, stdout, stderr) => resolve(parsePythonVersion(stdout + stderr))
+    );
+  });
+}
+
 /** `version` as parsePythonVersion returns it. */
 export function isPythonTooOld(version: string): boolean {
   const [major, minor] = version.split('.').map((part) => parseInt(part, 10));
@@ -25,6 +45,7 @@ export function describeOldPython(command: string, version: string): string {
   return (
     `"${command}" is Python ${version}, and the tools need ${OLDEST_PYTHON} or ` +
     `newer. Install a newer Python, or name the command of one as ` +
-    `runtimes.python in ~/.m-control/config.json.`
+    `runtimes.python: in .m-control/config.json of this folder if it sets that, ` +
+    `otherwise in ~/.m-control/config.json.`
   );
 }

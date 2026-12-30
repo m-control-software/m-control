@@ -213,6 +213,20 @@ describe.skipIf(!hasPython)('the version of Python', () => {
   });
 });
 
+// A script without an extension is no program on Windows.
+it.skipIf(process.platform === 'win32')(
+  'mctl doctor reads the version of Python 2, which is on stderr',
+  () => {
+    const command = path.join(sandbox, 'python2');
+    fs.writeFileSync(command, '#!/bin/sh\necho Python 2.7.18 >&2\n', {
+      mode: 0o755,
+    });
+    setUp({ runtimes: { python: command } }, { runtime: 'python' });
+    runDoctor();
+    expect(output).toMatch(/\[FAIL\] python -> ".*" is Python 2\.7\.18/);
+  }
+);
+
 it('mctl doctor warns when the command for Python is none', () => {
   // `node --version` answers too, but not as a Python.
   setUp({ runtimes: { python: process.execPath } }, { runtime: 'python' });
