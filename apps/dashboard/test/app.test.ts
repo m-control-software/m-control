@@ -85,10 +85,8 @@ describe('the place of the board', () => {
       const { page, hub, settle, textOf } = await openPage();
       hub.sessions.set(Array.from({ length: n }, (_, i) => sessionOf(i)));
       await settle();
-      const sessions = n === 1 ? '1 session' : `${n} sessions`;
-      expect(textOf('.says')).toBe(
-        `${sessions}, not shown yet This version of m-control cannot draw a session. The hub knows ${sessions}, and 2 devices. This browser is signed in since 30 December, as 3f9a1c2e.`
-      );
+      expect(page.querySelectorAll('mc-tile')).toHaveLength(n);
+      expect(textOf('.says')).toBe('');
       expect(page.textContent).not.toMatch(/no agents|no session/i);
       expect(textOf('.lane-body')).toBe('');
       hub.sessions.set([]);

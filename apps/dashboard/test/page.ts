@@ -9,6 +9,7 @@ import { Hub, type HubState } from '../src/hub/hub';
 import { ROUTES } from '../src/shell/routes';
 import { VERSION } from '../src/version';
 import { deviceOf, sessionOf } from './fake-hub';
+import { fakeLayout } from './fake-layout';
 
 /** What jsdom does not have. The page only wants to know when the system changes. */
 export function fakeSystem() {
@@ -62,6 +63,7 @@ export async function openPage({
   size = [1920, 1080] as [number, number],
 } = {}) {
   fakeSystem();
+  const layout = fakeLayout();
   resizeTo(...size);
   history.replaceState(null, '', at);
   const hub = hubOf(state);
@@ -84,6 +86,7 @@ export async function openPage({
   return {
     page,
     hub,
+    layout,
     router,
     settle: () => fixture.whenStable(),
     textOf: (selector: string) => textOf(page.querySelector(selector)),

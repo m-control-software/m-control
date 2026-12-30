@@ -23,7 +23,13 @@ const FEW = WINDOWS.filter(([width]) =>
   [2560, 844, 640, 1920, 3440].includes(width)
 );
 const FIRST = 'not signed in';
-const SESSIONS = '20 sessions, not shown yet';
+
+/** The page is signed in, and shows what the demo has. */
+const waitForTiles = (tab, count) =>
+  tab.waitForFunction(
+    (n) => document.querySelectorAll('mc-board mc-tile').length === n,
+    count
+  );
 
 /** Runs in an empty page: what colour a picture has in the middle of each of its edges. */
 async function edgesOf(png) {
@@ -167,7 +173,7 @@ export async function checkDemo({
     };
     await inEveryWindow(FIRST);
     await tab.goto(openFile('--demo'));
-    await tab.getByText(SESSIONS).waitFor();
+    await waitForTiles(tab, 20);
     await inEveryWindow('signed in');
     // The rest is the same frame and the same label in other colours.
     if (colorScheme === 'light') {
@@ -209,7 +215,7 @@ export async function checkDemo({
   await tab.getByText('Not signed in.').waitFor();
   await isReal(tab, 'before the stream');
   await tab.goto(openFile('--demo'));
-  await tab.getByText(SESSIONS).waitFor();
+  await waitForTiles(tab, 20);
   await isDemo(tab, 'after the stream');
   assert.deepEqual(reports, [], 'a page that nobody told: the browser reports');
   await tab.context().close();

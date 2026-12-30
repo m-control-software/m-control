@@ -129,30 +129,31 @@ export function wordsFor(state: HubState): Words | null {
   }
 }
 
-/** While the hub does not answer. `heard`: when it did, or null when it never did in this visit. */
-export function goneWords(heard: number | null, now: number): Words {
+/**
+ * While the hub does not answer. `heard`: when it did, or null when it never did in this visit.
+ * `hasBoard`: there are still tiles, and they are as old as that.
+ */
+export function goneWords(
+  heard: number | null,
+  now: number,
+  hasBoard: boolean
+): Words {
   return {
     is: 'The hub does not answer.',
     ...(heard !== null && {
-      more: `Since ${timeOf(new Date(heard), new Date(now))}, for ${ageOf(now - heard)}.`,
+      more: `Since ${timeOf(new Date(heard), new Date(now))}, for ${ageOf(now - heard)}.${hasBoard ? ' The board shows what it said last.' : ''}`,
     }),
     todo: ['', HUB_STATUS, ' says more. This page goes on by itself.'],
   };
 }
 
-/** What stands where the board will be, until there are tiles (B-125). */
-export function boardWords(sessions: number, devices: number) {
-  return sessions === 0
-    ? {
-        is: 'No agents yet',
-        more: 'This version of m-control cannot read an agent session yet. When it can, each session gets its place here.',
-        count: `The hub knows no session, and ${count(devices, 'device')}.`,
-      }
-    : {
-        is: `${count(sessions, 'session')}, not shown yet`,
-        more: 'This version of m-control cannot draw a session.',
-        count: `The hub knows ${count(sessions, 'session')}, and ${count(devices, 'device')}.`,
-      };
+/** What stands in the place of the board while the hub has no session. */
+export function boardWords(devices: number) {
+  return {
+    is: 'No agents yet',
+    more: 'This version of m-control cannot read an agent session yet. When it can, each session gets its place here.',
+    count: `The hub knows no session, and ${count(devices, 'device')}.`,
+  };
 }
 
 export interface NoticeWords {

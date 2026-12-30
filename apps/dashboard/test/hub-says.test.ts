@@ -1,6 +1,7 @@
 import type { Notice } from '@m-control/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type HubState } from '../src/hub/hub';
+import { sessionOf } from './fake-hub';
 import { openPage, SIGNED_IN, textOf } from './page';
 
 /** What the lane says about the hub, and how a notice is read and closed by mouse and keyboard. */
@@ -64,6 +65,14 @@ describe('a hub that does not answer', () => {
   it('is told without a time when it was not heard in this visit', async () => {
     const { gone } = await show({ is: 'silent' });
     expect(gone()).not.toContain('Since');
+  });
+
+  it('is told with where the board is from, when there is one', async () => {
+    const { hub, gone, settle } = await show({ is: 'silent' });
+    hub.heard.set(NOW - 3 * MIN);
+    hub.sessions.set([sessionOf(1)]);
+    await settle();
+    expect(gone()).toContain('for 3 min. The board shows what it said last. ');
   });
 
   it('counts on by the clock, and tells a screen reader only once', async () => {

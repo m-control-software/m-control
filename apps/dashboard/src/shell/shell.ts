@@ -128,7 +128,7 @@ export class Shell {
       });
   }
 
-  /** The arrow keys move between the controls, as docs/design/README.md says. */
+  /** The arrow keys move between the sessions and the controls, as docs/design/README.md says. */
   protected move(event: KeyboardEvent) {
     const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
     if (!isArrow(key) || event.defaultPrevented) return;
@@ -138,7 +138,7 @@ export class Shell {
       return;
     const controls = [
       ...this.here.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled)'
+        'a[href], button:not(:disabled), .tile'
       ),
     ].filter(
       (one) =>

@@ -32,7 +32,11 @@ export class HubGone {
   private readonly hub = inject(Hub);
   protected readonly words = computed(() =>
     this.hub.state().is === 'silent'
-      ? goneWords(this.hub.heard(), this.hub.now())
+      ? goneWords(
+          this.hub.heard(),
+          this.hub.now(),
+          this.hub.sessions().length > 0
+        )
       : null
   );
 }

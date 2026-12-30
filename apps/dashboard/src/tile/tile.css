@@ -1,0 +1,308 @@
+/* The board and its tiles: tiles.ts, tile.ts and tip.ts. How a tile looks: docs/design/README.md. */
+
+mc-tiles {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+
+mc-tile-tip {
+  display: contents;
+}
+
+/* ── the spots ── */
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: calc(var(--u) * var(--row));
+  align-content: start;
+  gap: var(--sp-1);
+  max-height: 100%;
+  background: var(--c-grout);
+}
+
+/* On a strip it fills its place. Elsewhere there is something below it, and a gap before that. */
+:is([data-layout='desktop'], [data-layout='ultrawide'])
+  .board:not(.is-scrolling) {
+  box-shadow: 0 var(--sp-1) var(--c-grout);
+}
+
+/* The room of the scroll bar is there all the time, so it covers nothing when it comes. */
+.board.is-scrolling {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.spot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-spot);
+  color: var(--c-mute);
+  line-height: var(--lh-label);
+}
+
+.spot p {
+  margin: 0;
+}
+
+.spot .spot-is {
+  color: var(--c-ink);
+  font-size: var(--fs-item);
+  font-weight: var(--fw-strong);
+}
+
+/* What the board is measured with. Nobody sees it. */
+.ruler,
+.ruler-letters {
+  position: absolute;
+  inset: 0 auto auto 0;
+  visibility: hidden;
+}
+
+.ruler {
+  width: calc(var(--u) * var(--length));
+}
+
+/* Every font gives it another width. */
+.ruler-letters::before {
+  content: 'mm Wi 08 quickly';
+}
+
+/* ── a tile ── */
+.tile {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--tile-top) var(--sp-3) var(--tile-bottom);
+  overflow: hidden;
+  background: var(--c-tile);
+  color: var(--c-ink);
+}
+
+.tile.is-joined {
+  margin-inline-start: calc(var(--tile-join) * -1);
+}
+
+/* The ring has a light or dark line on both sides, so it shows on every colour. */
+.tile:focus-visible {
+  z-index: 4;
+  outline: var(--line-focus) solid var(--c-focus);
+  outline-offset: var(--line-focus-halo);
+  box-shadow:
+    0 0 0 var(--line-focus-halo) var(--c-field),
+    0 0 0 calc(var(--line-focus) + 2 * var(--line-focus-halo)) var(--c-field);
+}
+
+/* Each text is as high as what one sees of its letters, in any font. */
+.tile-fit,
+.tile-num,
+.tile-title {
+  display: block;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+}
+
+/* As wide as its room, whatever is in it: see fit.ts. */
+.tile-fit {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.tile-num {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.tile-from,
+.tile-last {
+  color: var(--c-mute);
+  font-size: var(--fs-meta);
+}
+
+.tile-top {
+  margin-top: var(--tile-gap-name);
+}
+
+.tile-name {
+  font-size: var(--tile-name);
+  font-weight: var(--fw-strong);
+}
+
+.tile-title {
+  flex: none;
+  overflow-x: clip;
+  margin-top: var(--tile-gap-title);
+  font-size: var(--fs-text);
+  text-overflow: ellipsis;
+}
+
+.tile-branch {
+  flex: none;
+  margin-top: var(--tile-gap-branch);
+  color: var(--c-mute);
+  font-size: var(--fs-meta);
+}
+
+.tile-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: auto;
+  font-size: var(--tile-status);
+  font-weight: var(--fw-strong);
+}
+
+.tile-status .icon {
+  --size: var(--tile-icon);
+}
+
+.tile-status .icon.is-turning {
+  animation: var(--motion-spin);
+}
+
+.tile-last {
+  align-items: flex-end;
+  margin-top: var(--tile-gap-sub);
+}
+
+.tile-time {
+  color: var(--c-ink);
+  font-size: var(--tile-age);
+  font-weight: var(--fw-strong);
+}
+
+/* ── what a status looks like ── */
+.tile[data-surface] {
+  z-index: 1;
+  box-shadow: 0 0 0 var(--line-ring) var(--c-lit-ring);
+}
+
+/* Three pulses, and then it stays lit. */
+.tile.is-new {
+  animation: var(--motion-arrive);
+}
+
+.tile:has(> .wait) {
+  padding-bottom: var(--tile-bottom-lit);
+}
+
+.tile.is-quiet {
+  --c-ink: var(--c-mute);
+}
+
+.tile.is-quiet :is(.tile-name, .tile-status, .tile-time) {
+  font-weight: var(--fw-text);
+}
+
+.tile[data-look='band'] .tile-status {
+  margin-inline: calc(var(--sp-3) * -1);
+  margin-bottom: calc(var(--tile-band) * -1);
+  padding: var(--tile-band) var(--sp-3);
+  background: var(--c-plate);
+  color: var(--c-on-plate);
+}
+
+/* On a small tile the band goes down to its edge. */
+.tile[data-look='band'][data-density='compact'] .tile-status {
+  margin-bottom: calc(var(--tile-bottom) * -1);
+  padding-bottom: var(--tile-bottom);
+}
+
+/* Hatched means not known. */
+.tile[data-look='hatched'] {
+  --c-mute: var(--c-ink);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-tile) 0 calc(var(--u) * 1.6),
+    var(--c-hatch) calc(var(--u) * 1.6) calc(var(--u) * 3.2)
+  );
+}
+
+.tile[data-look='hatched']::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * 0.6);
+  border: var(--line-control) dashed var(--c-edge);
+  pointer-events: none;
+}
+
+.tile[data-look='outline'] {
+  --c-ink: var(--c-ended);
+  --c-mute: var(--c-ended);
+  background: var(--c-panel);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--c-edge);
+}
+
+/* ── the bar of a wait ── */
+.wait {
+  position: absolute;
+  inset: auto var(--sp-3) var(--tile-wait-bottom);
+  height: var(--tile-wait);
+  overflow: hidden;
+  background: var(--c-wait-empty);
+}
+
+.wait i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--c-wait-fill);
+}
+
+/* The alert limit: a gap in the filled part, two lines in the empty one. */
+.wait::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--wait-mark-at);
+  width: var(--wait-mark);
+  border-inline: var(--wait-mark-side) solid var(--c-wait-fill);
+  background: var(--c-wait-empty);
+  transform: translateX(-50%);
+}
+
+/* What lies outside of a board that scrolls is cut off, so its lines are inside of the tiles. */
+.board.is-scrolling .tile[data-surface] {
+  box-shadow: inset 0 0 0 var(--line-ring) var(--c-lit-ring);
+}
+
+.board.is-scrolling .tile:focus-visible {
+  outline-offset: calc((var(--line-focus) + var(--line-focus-halo)) * -1);
+  box-shadow: inset 0 0 0 calc(var(--line-focus) + 2 * var(--line-focus-halo))
+    var(--c-field);
+}
+
+/* ── the names in full ── */
+.tip {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  max-width: calc(var(--u) * 130);
+  margin-block: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-button);
+  background: var(--c-plate);
+  color: var(--c-on-plate);
+  line-height: var(--lh-read);
+  pointer-events: none;
+}
+
+.tip p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
