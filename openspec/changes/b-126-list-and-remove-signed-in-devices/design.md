@@ -1,49 +1,52 @@
 # Design
 
-For whoever builds this from this file alone. B-106 is assumed merged (contract 6, `--demo`, a request on the channel
-that is an object). **[tried]** ran as a prototype with real processes on Linux (last section), **[read]** is from the
-code, **[reasoned]** is neither. The questions of the proposal are assumed answered as advised: 1 b, 2 b, 3 a, 4 a.
+**[tried]** ran as a prototype with real processes on Linux before this was built (last section), **[read]** is from the
+code, **[reasoned]** is neither. The owner answered 1 b, 2 a (with several ids for `remove`), 3 a, 4 a.
 
 ## What mctl prints
 ```
 $ mctl hub devices
 Signed in to the hub at http://127.0.0.1:29640
 
-  ID        WHAT          ADDED       LAST HERE          NOW
-  3f9a1c2e  browser       2026-12-12  today              2 pages open
-  77b0e4d1  browser       2026-12-28  2026-12-28         -
-  c41d9a07  browser       2026-12-30  never              -             unused
-  0d2e6f5b  browser       2026-11-02  before 2026-12-30  -
-  5e11b9aa  other         2026-12-20  2026-12-21         -
-  b61ea481  command line  2026-11-02  -                  this command  cannot be removed
+  ID        WHAT          ADDED       LAST HERE   NOW
+  3f9a1c2e  browser       2026-12-12  today       2 pages open
+  77b0e4d1  browser       2026-12-28  2026-12-28  -
+  c41d9a07  browser       2026-12-30  never       -
+  0d2e6f5b  browser       2026-11-02  not known   -
+  5e11b9aa  other         2026-12-20  2026-12-21  -
+  b61ea481  command line  2026-11-02  -           this command, cannot be removed
 
-Sign one out:      mctl hub devices remove <id>
-Sign out 1 unused: mctl hub devices remove --unused
+To sign out one or more of them: mctl hub devices remove <id> [<id> ...]
 ```
 
-"before 2026-12-30": the entry is older than this version, which notes it since that day. With question 1 a there is
-no LAST HERE and no "unused". The other answers:
+"not known": the entry is from a version that noted nothing. The other answers:
 
 ```
-$ mctl hub devices remove 3f9a
-OK 3f9a1c2e is signed out (browser, added 2026-12-12). Its 2 open pages were closed.
-$ mctl hub devices remove 7
-2 devices begin with "7": 77b0e4d1, 7c02aa10. Nothing was removed. Give four characters or more of one id.
+$ mctl hub devices remove 3f9a 77b0
+OK 3f9a1c2e is signed out (browser, added 2026-12-12). It had 2 pages open, and they say so now.
+OK 77b0e4d1 is signed out (browser, added 2026-12-28).
+$ mctl hub devices remove 7 c41d
+"7" is too short. Give four characters of an id, or more.
+Nothing was removed. Look with: mctl hub devices
+$ mctl hub devices remove 77b0
+2 devices begin with "77b0": 77b0e4d1-…, 77b0aa10-…. Give more of the id.
+Nothing was removed. Look with: mctl hub devices
 $ mctl hub devices remove b61e
 b61ea481 is the command line itself. It cannot be removed: its credential is in no file, and ends with the hub.
-$ mctl hub devices remove --unused
-OK 1 device is signed out: c41d9a07 (browser, added 2026-12-30, never here).
-$ mctl hub devices remove 77b0          # question 4 a, when the file cannot be written
+Nothing was removed. Look with: mctl hub devices
+$ mctl hub devices remove 77b0          # when the file cannot be written
 77b0e4d1 is signed out now, but the list of devices could not be written (ENOSPC).
-If the hub stops before that works, this browser is known again. The hub tries again every minute.
+If the hub ends before that works, this browser is known again. The hub tries again every minute.
 Look with: mctl hub devices
 ```
 
-Exit code 1 for the last one and for whatever removed nothing; `--unused` with nothing to remove says so, with 0. While
-a removal is not written, the list ends with "1 removal is not written yet (ENOSPC). The hub tries again every
-minute." No hub: "No hub runs, so nobody is signed in to anything. Start it with: mctl hub start". An older hub:
-`OLDER_HUB`, with "cannot list or remove devices". No answer: "The hub did not answer, so it is not known whether <id>
-was removed. Look with: mctl hub devices". All through `say()` and `fail()`, which add `--demo`.
+Exit code 1 for whatever was not removed or not written. While a removal is not written, the list ends with "1 removal is
+not on the disk yet (ENOSPC). The hub tries again every minute." No hub: it says so, and how to start one. An older hub:
+it cannot list or remove devices, and how to replace it. No answer: "The hub did not answer, so it is not known whether
+<id> was removed", and the ids after it are not tried. Everything goes through `say()` and `fail()`, which add `--demo`.
+
+**Several ids:** `mctl` gets the list once and looks all of them up. Only when each one is clear does it send the first
+removal. Then one request for each, because each has a fault of its own.
 
 ## Decisions
 ### 1. The contract: `gone` for `devices`, version 7
@@ -56,22 +59,25 @@ needs no case, because a device is seen whole or not at all [read]. In the page,
 ### 2. The local channel: two commands
 | Request | Answer |
 |---|---|
-| `{command:'devices'}` | `{devices:[{id, client, createdAt, lastSeenAt, open, removable, unused}], seenSince, notWritten}` |
-| `{command:'remove-device', id, onlyUnused?}` | `{removed: id, streams, written: true}` or `{removed: id, streams, written: false, fault}` |
+| `{command:'devices'}` | `{devices:[{id, client, createdAt, lastSeenAt, open, removable}], notWritten}` |
+| `{command:'remove-device', id}` | `{removed: id, streams, written: true}` or `{removed: id, streams, written: false, fault}` |
 
 `client` is `cli`, `browser` or `other` and `createdAt` a time or null, both through `describe()` of today, so no text
-of the file reaches a terminal. `lastSeenAt` is a time, `null` (never) or left out (from before `seenSince`).
-`notWritten` is null or the code of the fault. A refusal is `{error}`: `NOT_RUNNING`, `NO_SUCH_DEVICE`,
-`IS_THE_COMMAND_LINE`, `IN_USE` (with `onlyUnused`, when it is not unused any more), and `UNKNOWN_COMMAND` from an
-older hub [tried]. `id` is a whole id: `mctl` gets the list, finds the one line that begins with what was given, and
-sends that. `--unused` sends one request for each marked line, with `onlyUnused`. The list has **every entry of the
-file**, also one that `known()` leaves out.
+of the file reaches a terminal. `lastSeenAt` is a time, `null` (never) or left out (not known). `notWritten` is null, or
+how many removals and the code of the fault. A refusal is `{error}`: `NOT_RUNNING`, `NO_SUCH_DEVICE`,
+`IS_THE_COMMAND_LINE`, and `UNKNOWN_COMMAND` from an older hub [tried]. `id` is a whole id: `mctl` gets the list, finds
+the one line that begins with what was given, and sends that. The list has **every entry of the file**, also one that
+`known()` leaves out.
 
 `packages/core/src/hub-channel.ts` gets `askHubForDevices()` and `removeHubDevice()`, built like `showDemo()`: `status`
 first, so only a proven hub sees the command, and the answer is checked by hand (`mctl` loads no zod). With `--demo`
 and a hub that is no demo, `mctl` leaves it alone (`isNoDemo()`). **A trap of `channel.ts`** [tried]: `serve()` answers
-in the same step today. `remove-device` answers after the write, so it clears the two-second timer first; `mctl` waits
-five seconds, because `whenFree()` can try for 1.6.
+in the same step today. `remove-device` answers after the write, so it clears the two-second timer first. `mctl` waits
+ten seconds: `whenFree()` can try for 1.6, and a sign-in and a note of "last here" can be waiting before it.
+
+**The channel asks again** when a hub hangs up without an answer [read]. So a removal whose answer was lost can be sent
+twice, and the second time there is no such device. `mctl` has just seen it in the list, so it says that the device is
+out already, and not that it never was there. The exit code is 1: what became of the file is not known.
 
 ### 3. A removal, step by step
 All of 1 to 4 in one step, without an `await` between them:
@@ -88,8 +94,13 @@ All of 1 to 4 in one step, without an `await` between them:
 6. Write the list, behind whatever is being written. Then answer.
 
 **Memory first (question 4 a):** "at once" is then true also when the disk is not. The price is a second state:
-`Devices` keeps the fault of a write that failed, writes again with every later change and once a minute while it is
-set. With 4 b, step 6 moves before step 2; the rule below holds either way.
+`Devices` keeps which removals are not on the disk and the fault of the last write, and writes again with every later
+change and once a minute. A stop gives them one more try, next to the requests that it lets end; without one it waits for
+no write. Steps 2 to 5 are in `compose()`, so that `--check` tries the same.
+
+**The hub writes from two places** [read]: `told()` of `devices-file.ts` writes too, when the server listens already, and
+a browser that is back by then gets its "last here" noted. Two writes at once share `devices.new.json`. So the file
+itself takes one after the other.
 
 **The trap that the prototype found:** `add()` builds the new list, awaits the write and then sets
 `this.list = next`. A removal that comes during that write is undone, in memory and with the next write on the disk,
@@ -110,19 +121,15 @@ writes the list of that moment. With that: 0 of 20. `devices.test.ts` gets it as
 A refusal at `hello` writes nothing to the log [tried], so a removed page that asks every minute fills nothing.
 
 ### 4. When a device was last here
-`lastSeenAt` on an entry: a new one gets `null`, and an entry from before has none. `seenSince` at the top of the file:
-set when it is missing, written with the next write. Both are additions to `formatVersion` 1, and
-`devices-file.ts` says so at its top. An older hub keeps both and updates neither [tried]; after a rollback of a month,
-"last here" is a month too old, and `--unused` would sign such a browser out. It signs in again with `mctl hub open`.
-Noted when a stream of the device begins, and once an hour (the timer of `cleaning.ts`) for every device that has one
-open; in both cases only when what is stored is older than an hour. So a kiosk that stays connected for weeks is
-"today", and a stop writes nothing, which its five seconds could not afford. One write is the whole file with a sync:
-6 ms here, with the rest of the removal [tried]. A write that fails is logged and has no other effect. A hook (B-202)
-has no stream: that item notes it at the gate.
-
-**Unused** is decided in one function of the hub's `domain/`, and `mctl` only shows it: no stream open, not the command
-line, and `lastSeenAt` older than 30 days; or `null` and added more than an hour ago; or missing and `seenSince` older
-than 30 days.
+`lastSeenAt` on an entry: a new one gets `null`, and an entry from before has none, which is "not known". Nothing says
+since when it is noted: an entry that an older hub adds after a rollback has none either, and "before this day" would be
+wrong for it. It is an addition to `formatVersion` 1, and `devices-file.ts` says so at its top. An older hub keeps it and
+does not update it [tried]; after a rollback of a month, "last here" is a month too old until the browser is back.
+Noted when a stream of the device begins, and once an hour for every device that has one open; in both cases only when what
+is stored is older than an hour, or from a clock that was ahead. So a kiosk that stays connected for weeks is "today", and a
+stop writes nothing for it. One write is the whole file with a sync: 6 ms here, with the rest of the removal [tried]. All
+that are due in one hour are one write. A write that fails is logged and has no other effect. A hook (B-202) has no
+stream: that item notes it at the gate.
 
 ### 5. The page
 - `gone` on `devices` takes the device out of the board, so the count of `boardWords()` goes down.
@@ -135,16 +142,16 @@ than 30 days.
 
 ## Files
 `packages/contracts/src/stream.ts`, `version.ts`, `test/samples.ts`; `packages/core/src/hub-channel.ts`; in `apps/hub/src`
-`app/devices.ts`, `app/board.ts`, `app/audit.ts`, `domain/changes.ts`, a new `domain/unused.ts`, `adapters/stream-ws.ts`,
+`app/devices.ts`, `app/board.ts`, `app/audit.ts`, `domain/changes.ts`, `adapters/stream-ws.ts`,
 `adapters/channel.ts`, `adapters/devices-file.ts` (its comment), `compose.ts`, `hub.ts`, `check.ts`;
 `apps/mctl/src/commands/hub.ts` and a new `hub-devices.ts`; `apps/dashboard/src/hub/board.ts`, `words.ts`, `hub.ts`.
 
 ## What was tried
-A throwaway copy of `main` with 130 lines for decisions 1 to 4 (not the unused rule, `mctl` or the page), built as the
+A throwaway copy of `main` with 130 lines for decisions 1 to 4 (not `mctl` or the page), built as the
 real bundle and driven by a script with Node's WebSocket and the channel: three browsers, a removal with streams open,
 the races of the table, a folder in the place of `devices.new.json`, then the built hub of `main` as the older one on
 the same folder, then a copy of the file put back. Linux only. **Between versions:** an older hub that starts on the
-file does not find the entry, refuses the credential and keeps the two new fields [tried]. A copy of the file from
+file does not find the entry, refuses the credential and keeps the new field [tried]. A copy of the file from
 before a removal that is put back brings the device back [tried]: not prevented, see the proposal. **Least sure:**
-Nothing ran on **Windows**: there the write waits while a scanner holds the file, so the five seconds and the message
-for a file that cannot be written need a look. **30 days** and **the hour** are guesses, and each is one constant.
+Nothing ran on **Windows**: there the write waits while a scanner holds the file, so the ten seconds and the message
+for a file that cannot be written need a look. **The hour** is a guess, and one constant.

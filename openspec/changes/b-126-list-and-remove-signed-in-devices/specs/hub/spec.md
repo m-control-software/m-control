@@ -4,8 +4,8 @@
 
 ### Requirement: The local channel lists the devices
 Over the channel that only the user's own account can use, a running hub SHALL list the devices in its file: for each
-its id, its kind, when it was added, when it was last here, how many streams it has open, whether it can be removed
-and whether it counts as unused. The list SHALL hold also an entry that this hub does not trust. It SHALL hold no
+its id, its kind, when it was added, when it was last here, how many streams it has open and whether it can be
+removed. The list SHALL hold also an entry that this hub does not trust. It SHALL hold no
 credential and nothing made from one. A hub that starts or stops SHALL give no list.
 
 #### Scenario: Two browsers, one of them open
@@ -48,9 +48,8 @@ this is the reason.
 
 ### Requirement: A removal lasts
 A device that was removed SHALL NOT be in `devices.json`, so that its credential is refused after a restart, after an
-update, and by an older version that reads the same file. When the file cannot be written, the device SHALL be signed
-out all the same for as long as this hub runs, the answer SHALL say that the file was not written and why, and the hub
-SHALL try again until it is written, and say in its list that it is not.
+update, and by an older version that reads the same file. An answer that the file is written SHALL be given only when it
+is.
 
 #### Scenario: After a restart
 - **WHEN** a browser is removed, and the hub is stopped and started
@@ -60,25 +59,40 @@ SHALL try again until it is written, and say in its list that it is not.
 - **WHEN** a browser is removed, and a hub of an older version is started on the same state folder
 - **THEN** the credential of that browser is refused, and the other browsers are known
 
+### Requirement: A removal counts also when the file cannot be written
+When `devices.json` cannot be written, a removed device SHALL be signed out all the same for as long as this hub runs, and
+the answer SHALL say that the file was not written and why. The hub SHALL try again until it is written, and once more
+when it stops. Its list SHALL say how many removals are not written yet.
+
 #### Scenario: The file cannot be written
 - **WHEN** a browser is removed while `devices.json` cannot be replaced
 - **THEN** its streams are closed and its credential is refused, the answer says that the file was not written, and
   the file still has the device
+
+#### Scenario: The hub stops before a minute is over
+- **WHEN** the file can be replaced again, and the hub is stopped right after that
+- **THEN** the next hub does not know the device
 
 #### Scenario: The file can be written again
 - **WHEN** the file can be replaced again, and a minute has gone by
 - **THEN** the device is not in the file, and the list does not say any more that a removal is not written
 
 ### Requirement: The hub notes when a device was last here
-The hub SHALL keep for each device when it last had a stream, in `devices.json`, to the hour: it SHALL write it when a
+The hub SHALL keep for each device when it last had a stream, in `devices.json`, to the hour. It SHALL write that when a
 stream of the device begins and once an hour while one is open, and not more often than once an hour for one device. A
-device that never had a stream SHALL be told apart from one whose entry is from before this was noted, and the file
-SHALL say since when it is noted. An older hub SHALL keep these fields. A time that cannot be written SHALL change
-nothing else.
+time that cannot be written SHALL change nothing else, and a stop SHALL NOT wait for it.
 
 #### Scenario: A browser that stays connected
 - **WHEN** a browser has had one stream open for a day
 - **THEN** the list says that it was last here within the last two hours
+
+#### Scenario: Browsers that connect again all day
+- **WHEN** five browsers lose their stream and open it again, each of them a hundred times within one hour
+- **THEN** the file is written five times at most for that
+
+### Requirement: Never here is not the same as not known
+The list SHALL tell a device that never had a stream apart from one of which that is not known, such as one whose entry is
+from before it was noted. An older hub SHALL keep in the file what a newer one has noted.
 
 #### Scenario: A tab that was closed during its sign-in
 - **WHEN** a code was traded for a credential, and no stream was ever opened with it
@@ -86,20 +100,7 @@ nothing else.
 
 #### Scenario: An entry from before
 - **WHEN** the file has a device from a version that noted nothing
-- **THEN** the list says that it was not here since the day from which it is noted, and not that it never was
-
-### Requirement: The hub says which devices nobody uses
-A device SHALL count as unused when it has no stream open, is not the command line, and was last here more than 30
-days ago; or was never here and was added more than an hour ago; or is from before this was noted, and that is more
-than 30 days ago. A removal that asks for unused devices only SHALL refuse a device that is not unused at that moment.
-
-#### Scenario: Never here
-- **WHEN** a device was added two hours ago and never had a stream
-- **THEN** it counts as unused
-
-#### Scenario: It came back meanwhile
-- **WHEN** a device was listed as unused, opens a stream, and is then removed as an unused one
-- **THEN** the removal is refused, and the stream goes on
+- **THEN** the list says that it is not known when it was last here, and not that it never was
 
 ### Requirement: The hub records which device was removed
 For every device that is removed the hub SHALL write one record to the audit, with the time, the id of the device, its
