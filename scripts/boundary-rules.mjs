@@ -21,7 +21,11 @@ const TOKENS = '^packages/tokens/';
 const NPM = '(^|/)node_modules/';
 
 const TEST_SUPPORT = '^test-support/';
-const TESTS = '^((packages|apps|templates)/[^/]+|tools/[^/]+/[^/]+)/test/';
+/** Development code of a workspace: its tests, and at its top the config files of its tools. */
+const DEV = '(?:test/|[^/]+\\.config\\.m?[jt]s$)';
+const TESTS = `^((packages|apps)/[^/]+/${DEV}|(templates/[^/]+|tools/[^/]+/[^/]+)/test/)`;
+/** The config of ESLint at the root, which the one of a workspace adds to. */
+const ROOT_CONFIG = '^eslint\\.config\\.mjs$';
 
 /**
  * Apps other than the three below: a client of the hub with a build of its own,
@@ -44,7 +48,7 @@ export const KNOWN_FOLDERS = [
 
 /**
  * A rule that lists what a folder may import. Itself is always allowed. Its tests
- * may import the same, and test-support, npm packages and Node built-ins.
+ * and config files may import the same, and test-support, npm packages and Node built-ins.
  * `folder` is a regular expression whose first group is the path of the folder.
  */
 function mayImport(name, folder, { paths = [], builtins = false }, why) {
@@ -64,8 +68,8 @@ function mayImport(name, folder, { paths = [], builtins = false }, why) {
         to: outside(paths, builtins),
       },
       {
-        from: { path: `${folder}test/` },
-        to: outside([...paths, TEST_SUPPORT, NPM], true),
+        from: { path: `${folder}${DEV}` },
+        to: outside([...paths, TEST_SUPPORT, NPM, ROOT_CONFIG], true),
       },
     ],
   };
@@ -275,7 +279,7 @@ function undeclaredPackage(workspaces, root) {
       });
     }
     if (tests.length > 0) {
-      rules.push({ from: { path: `${folder}test/` }, to: byName(tests) });
+      rules.push({ from: { path: `${folder}${DEV}` }, to: byName(tests) });
     }
   }
   const missing = otherWorkspaces(undefined, rootNames);

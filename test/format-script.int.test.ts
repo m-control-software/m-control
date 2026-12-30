@@ -46,6 +46,8 @@ describe('pnpm format', () => {
       '*.mts',
       '*.js',
       '*.mjs',
+      '*.html',
+      '*.css',
       'package.json',
       '**/package.json',
       'pnpm-workspace.yaml',
@@ -67,6 +69,7 @@ describe('pnpm format', () => {
       'packages/contracts',
       'packages/core',
       'packages/tokens',
+      'apps/dashboard',
       'apps/hub',
       'apps/mctl',
     ].flatMap((pkg) =>
@@ -98,12 +101,17 @@ describe('pnpm format', () => {
       expect(fs.readFileSync(file, 'utf-8')).toBe("export const a = 'b';\n");
     }
     // `src/config.ts 12ms (unchanged)`, one line per file Prettier found.
-    const found = [...output.matchAll(/(\S+\.(?:ts|js|mjs)) \d+ms/g)].map(
-      ([, file]) => file.replaceAll('\\', '/')
-    );
-    const workspaceFiles = git('ls-files', 'packages/*.ts', 'apps/*.ts').map(
-      (f) => f.split('/').slice(2).join('/')
-    );
+    const found = [
+      ...output.matchAll(/(\S+\.(?:ts|js|mjs|html|css)) \d+ms/g),
+    ].map(([, file]) => file.replaceAll('\\', '/'));
+    const workspaceFiles = git(
+      'ls-files',
+      'packages/*.ts',
+      'apps/*.ts',
+      'apps/*.mjs',
+      'apps/*.html',
+      'apps/*.css'
+    ).map((f) => f.split('/').slice(2).join('/'));
     expect(found).toEqual(expect.arrayContaining(workspaceFiles));
     const hooks = git('ls-files', '.claude/hooks/*.mjs');
     expect(hooks).not.toHaveLength(0);

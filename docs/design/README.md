@@ -279,7 +279,7 @@ should say `v0.3.0-dev`, so that nobody mistakes it for the installed one.
 
 ## Where settings are stored
 
-Decided with B-114, built with the items that bring a setting (B-105, B-111, B-115):
+Decided with B-114, built with the items that bring a setting (B-111, B-115, B-124):
 
 - **A screen is one browser that is signed in.** Its theme, brightness, font and motion stay in the
   storage of that browser, so the page has them before the hub answers. Two windows of one browser
@@ -346,7 +346,9 @@ texts are not made to fit there.
 
 | Item | Consequence |
 |------|-------------|
-| B-105 | A settings page with sections, the logo and the version label. Tooltips for names that are cut. |
+| B-105 | The logo and the version label. |
+| B-111, B-124 | A settings page with sections, and the way to it. |
+| B-125 | Tooltips for names that are cut. |
 | B-209 | A failure raises an alert. The limits come from settings. What "Got it" and "Remind me" silence, and for how long, is defined above. |
 | B-210 | Sound and quiet hours have a place in the settings. |
 | B-212 | "Attention first" is the lane's job. Tiles keep their spot until you [move them](#moving-a-tile). |

@@ -117,14 +117,37 @@ function hubOf(script) {
   });
   const field = (name) => r.stdout.match(`${name}: +([^\\s,]+)`)?.[1];
   return r.status === 0
-    ? { version: field('Version'), pid: field('Process') }
+    ? {
+        version: field('Version'),
+        pid: field('Process'),
+        address: field('Address'),
+      }
     : undefined;
 }
 
-/** The hub of an installed version runs, and the one of the checkout goes on. */
-function checkHubs(version, dev) {
-  assert.equal(hubOf(mctlJs)?.version, version);
+/** The hub of an installed version runs with its own page, and the one of the checkout goes on. */
+async function checkHubs(version, dev) {
+  const hub = hubOf(mctlJs);
+  assert.equal(hub?.version, version);
+  await checkPage(hub);
   assert.deepEqual(hubOf(checkoutMctl), dev);
+}
+
+/** The page names the version of its hub, and every file that it names is there. */
+async function checkPage({ address, version }) {
+  const get = async (path) => {
+    const answer = await fetch(new URL(path, address), {
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(answer.status, 200, `${path} of ${version}`);
+    return answer.text();
+  };
+  const page = await get('/');
+  assert.ok(page.includes(`content="${version}"`), page);
+  const named = [...page.matchAll(/ (?:src|href)="([^"]+)"/g)];
+  assert.ok(named.length >= 4, page);
+  for (const [, file] of named) await get(file);
+  await get('/brand/NOTICE.txt');
 }
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf-8'));
@@ -250,7 +273,7 @@ try {
   node([checkoutMctl, 'hub', 'start']);
   const dev = hubOf(checkoutMctl);
   assert.ok(dev);
-  checkHubs(first, dev);
+  await checkHubs(first, dev);
   checkClaudeHook();
   checkChromeHost();
   renameSync(`${tools}-away`, tools);
@@ -260,7 +283,7 @@ try {
   const second = commitAndInstall('second');
   assert.notEqual(second, first);
   // run() has read all that the installer printed, and the hub that it started goes on.
-  checkHubs(second, dev);
+  await checkHubs(second, dev);
   // Windows refuses this while a process uses anything in the folder.
   for (const version of [first, second]) {
     const folder = join(installed, 'app', version);
@@ -268,7 +291,11 @@ try {
     renameSync(`${folder}-away`, folder);
   }
   mctl('rollback');
-  checkHubs(first, dev);
+  await checkHubs(first, dev);
+  mctl('rollback');
+  await checkHubs(second, dev);
+  mctl('rollback');
+  await checkHubs(first, dev);
   assert.ok(mctl('--version').startsWith(`mctl ${first}\n`));
   assert.deepEqual(toolIds(mctl('list')), ids);
   checkChromeHost();

@@ -29,6 +29,12 @@ describe('the old package manager', () => {
   function current(file: string): string {
     const text = read(file);
     // The row of the decision itself.
+    // Packages of Angular that say which package managers they work with.
+    if (file === 'pnpm-lock.yaml')
+      return text.replace(
+        /^( {2}'(?:@angular\/(?:build|cli)|@angular-devkit\/(?:architect|core|schematics)|@schematics\/angular)@[\d.]+':\n {4}resolution: .+\n {4}engines: \{.*), \w+: '>= 1\.13\.0'\}$/gm,
+        '$1}'
+      );
     if (file === 'docs/ROADMAP.md') return text.replace(/^\| D-03 \|.*$/m, '');
     if (file !== 'BACKLOG.md') return text;
     // Conventions, and the items nobody has started. The owner's checks name

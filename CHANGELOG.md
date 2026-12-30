@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The dashboard has its first page, and `mctl hub open` opens it.** The hub serves the page at `/`, from memory and
+  under a content policy that allows nothing inline. `mctl hub open` leads the default browser there with a one-time code
+  and signs it in; the code is on no command line and in no output. A browser that is signed in spends no code, so opening
+  the page every day adds no device. So far the page has the logo, the version of the hub (with `-dev` in a checkout), and
+  says whether the browser is signed in, or what to do. `--no-browser` only prints the file that leads there, and
+  `--at=<address>` leads to a dev server on this machine. An installed version brings its own page, and the installer
+  tries it before the switch. The app is `apps/dashboard`, in Angular (ADR-0017). The specs are `dashboard`, `hub-api`,
+  `hub`, `cli` and `installation`.
+
+- **The logo of m-control is in the repository.** It and the name are not under the MIT licence of the code: see
+  "License" in `README.md`.
+
 - **The hub has a store**, the file `hub.db` in its state folder, and keeps a record there of every device that is added. A
   newer version changes its layout in one step, after a copy in `backups/`. When that fails, the store is as it was, and the
   message says why and how to go back. After a rollback the older hub goes on with the store of the newer one, as long as
@@ -27,8 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the first message, and gets what it has missed, or a snapshot when the hub is not sure: after a restart, for a cursor
   that is too old, for one of another device, and when something that was missed may not be seen any more. The hub decides what each device sees. Nothing about a `local-only`
   session leaves this machine, not even that there is one, and a session whose sensitivity nobody set is `local-only`.
-  A browser that signs in shows up on every screen that is signed in. Nothing uses the stream yet: the page comes with
-  B-105, and the first sessions with B-109. One new package, `ws`. The contract has version 3.
+  A browser that signs in shows up on every screen that is signed in. The page only asks it who its browser is so far: it
+  follows the stream with B-123, and the first sessions come with B-109. One new package, `ws`. The contract has version 3.
 
 - **Who may do what in the hub.** Every request has to name the hub by its own address and may not come from a
   page of another origin. Every route but the health and the sign-in needs the credential of a device, in
@@ -36,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   channel, without the right to approve or to control. A browser gets a one-time code there and trades it at
   `POST /api/sign-in`. The hub remembers devices in `devices.json` in its state folder, without their credentials,
   and keeps them over an update and a rollback. `mctl hub status` says when that file was damaged, or could not be opened.
-  Nothing uses this yet: the first is the dashboard, with `mctl hub open`. The contract has version 2.
+  The first that uses this is the dashboard, with `mctl hub open`. The contract has version 2.
 
 - **The hub of a checkout, and `mctl hub start`, `stop` and `status`.** The hub is the process that will
   run all day (ADR-0015). Without a sign-in it answers only its health, on `127.0.0.1`, with a port and a state
@@ -61,7 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   errors and one version number. `pnpm contracts` writes the file. The spec is `openspec/specs/hub-api/spec.md`.
 
 - **`packages/tokens`**: the approved dashboard design as data, and the CSS made from it.
-  Nothing uses it yet. `pnpm verify` has two new steps for it, `raw-values` and `look`. The
+  The page of the dashboard is the first that uses it. `pnpm verify` has two new steps for it, `raw-values` and `look`. The
   second one needs Google Chrome, and is skipped where there is none.
 
 ### Changed

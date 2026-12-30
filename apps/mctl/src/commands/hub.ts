@@ -4,6 +4,7 @@ import {
   HubStatus,
   Installation,
   askHub,
+  askHubForSecret,
   describeInstallation,
   findHubProcess,
   hubDevicesFile,
@@ -19,9 +20,15 @@ import { ChildProcess, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { findRoot } from '../installation';
+import {
+  isAddressHere,
+  openInBrowser,
+  removeOpenFile,
+  writeOpenFile,
+} from './hub-open';
 
 /**
- * mctl hub start|stop|status. The hub is a process of its own: this file starts it and
+ * mctl hub start|stop|status|open. The hub is a process of its own: this file starts it and
  * talks to it through the local channel, and never imports it (ADR-0015). It loads no zod.
  *
  * Every wait below has a limit, and says what it waited for.
@@ -32,6 +39,8 @@ const STOP_MS = 10_000;
 const CANCEL_MS = 500;
 /** After a forced end the system needs a moment. */
 const KILL_MS = 5_000;
+/** How long `open` waits for a hub that starts or stops at this moment. */
+const OPEN_MS = 3_000;
 /** The exit code of a hub that found another one in its place. */
 const OTHER_HUB = 3;
 /** What `start` lets the file with the last words of a hub grow to. */
@@ -40,7 +49,11 @@ const MAX_STDERR_BYTES = 1024 * 1024;
 const USAGE = `Usage:
   mctl hub start    Start the hub of this mctl, and wait until it answers
   mctl hub stop     Stop the hub
-  mctl hub status   Show whether a hub runs, and which one`;
+  mctl hub status   Show whether a hub runs, and which one
+  mctl hub open     Open the dashboard in your browser, and sign that browser in
+
+  mctl hub open --at=<address>   The same, for the page of a dev server on this machine
+  mctl hub open --no-browser     Open nothing. Print the file that leads a browser there`;
 
 interface Copy extends Installation {
   hubFile: string;
@@ -85,7 +98,9 @@ export async function runHub(args: string[]): Promise<number> {
     'start --after-switch': (copy) => afterSwitch(copy, true),
     'stop --after-switch': (copy) => afterSwitch(copy, false),
   };
-  const run = Object.hasOwn(commands, command) ? commands[command] : undefined;
+  const run = Object.hasOwn(commands, command)
+    ? commands[command]
+    : openWith(args);
   if (run === undefined) return fail(USAGE);
 
   const root = findRoot();
@@ -224,6 +239,7 @@ async function start(copy: Copy): Promise<number> {
         : `The hub was not built yet: ${copy.hubFile} does not exist. Run 'pnpm build' in ${copy.root}.`
     );
   }
+  removeOpenFile(copy.stateDir);
   const stderrFile = hubStderrFile(copy.stateDir);
   try {
     fs.mkdirSync(path.dirname(stderrFile), { recursive: true });
@@ -461,6 +477,7 @@ async function waitForProcess(pid: number): Promise<void> {
 }
 
 async function stop({ stateDir }: Copy): Promise<number> {
+  removeOpenFile(stateDir);
   const ended = await endHub(stateDir);
   if (ended === 'nobody') say('No hub runs.');
   if (typeof ended === 'object') return fail(foreignHub(stateDir, ended));
@@ -669,4 +686,103 @@ async function status(copy: Copy): Promise<number> {
     );
   }
   return hub.phase === 'running' ? 0 : 1;
+}
+
+// ---------------------------------------------------------------------------
+// open
+// ---------------------------------------------------------------------------
+
+/** `open` with its options, each at most once. undefined: this is no way to call it. */
+function openWith([command, ...options]: string[]):
+  | ((copy: Copy) => Promise<number>)
+  | undefined {
+  if (command !== 'open') return undefined;
+  let at: string | undefined;
+  let hasBrowser = true;
+  for (const option of options) {
+    if (option === '--no-browser' && hasBrowser) hasBrowser = false;
+    else if (option.startsWith('--at=') && at === undefined)
+      at = option.slice('--at='.length);
+    else return undefined;
+  }
+  return (copy) => open(copy, at, hasBrowser);
+}
+
+/**
+ * Leads a browser to the page of the hub, with a code that signs it in. Only a hub that has proven
+ * itself is asked, and the port is the one of the same answer. The code is never printed.
+ */
+async function open(
+  { stateDir }: Copy,
+  at: string | undefined,
+  hasBrowser: boolean
+): Promise<number> {
+  if (at !== undefined && !isAddressHere(at)) {
+    return fail(
+      `--at takes only an address of this machine: http://127.0.0.1:<port> or http://localhost:<port>.\n` +
+        'Nothing was opened.'
+    );
+  }
+  const end = Date.now() + OPEN_MS;
+  let answer = await askHubForSecret(stateDir, 'code');
+  while (
+    answer.outcome === 'refused' &&
+    answer.reason === 'NOT_RUNNING' &&
+    Date.now() < end
+  ) {
+    await pause(50);
+    answer = await askHubForSecret(stateDir, 'code');
+  }
+  switch (answer.outcome) {
+    case 'nobody':
+      return fail(
+        'No hub runs, so there is no dashboard to open. Start it with: mctl hub start'
+      );
+    case 'foreign':
+      return fail(`${foreignHub(stateDir, answer)}\nNothing was opened.`);
+    case 'silent':
+      return fail(silentHub(answer.reason));
+    case 'unreachable':
+      return fail(unreachableHub(stateDir));
+    case 'refused':
+      return fail(
+        answer.reason === 'NOT_RUNNING'
+          ? `The hub is starting or stopping, and was not ready within ${OPEN_MS / 1000} seconds. Nothing was opened.\n` +
+              'Look with: mctl hub status'
+          : OLDER_HUB
+      );
+  }
+  const { code, port } = answer.secret;
+  const own = `http://127.0.0.1:${port}`;
+  if (at === undefined && !(await hasPage(own))) return fail(OLDER_HUB);
+
+  const file = writeOpenFile(stateDir, at ?? own, code);
+  if (!hasBrowser) {
+    say(file);
+    return 0;
+  }
+  const fault = await openInBrowser(file);
+  const byHand = `Open this file in your browser within a minute:\n  ${file}`;
+  if (fault !== undefined)
+    return fail(`No browser could be opened (${fault}).\n${byHand}`);
+  say(`OK The dashboard opens in your browser.\nNothing opened? ${byHand}`);
+  return 0;
+}
+
+const OLDER_HUB =
+  'The hub that runs is older than this mctl, and has no dashboard. Nothing was opened.\n' +
+  'Replace it: mctl hub stop, then mctl hub start';
+
+/** False for a hub from before it had a page: for that one, `/` is a path that nobody has. */
+async function hasPage(address: string): Promise<boolean> {
+  try {
+    const { status } = await fetch(address, {
+      method: 'HEAD',
+      signal: AbortSignal.timeout(OPEN_MS),
+    });
+    return status !== 401;
+  } catch {
+    // It has just given a code, so it is there. The browser shows what is wrong now.
+    return true;
+  }
 }

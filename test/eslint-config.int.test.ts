@@ -36,6 +36,7 @@ async function lintedFiles(): Promise<string[]> {
       'packages/contracts',
       'packages/core',
       'packages/tokens',
+      'apps/dashboard',
       'apps/hub',
       'apps/mctl',
     ].map((pkg) =>
@@ -77,6 +78,8 @@ describe('pnpm lint', () => {
   it.each([
     'packages/core/dist/index.js',
     'apps/mctl/dist/bundle/index.js',
+    'apps/dashboard/dist/browser/main.js',
+    'apps/dashboard/.angular/cache/x.js',
     'node_modules/eslint/lib/api.js',
     'tools/misc/hello-python/.venv/lib/x.js',
   ])('ignores %s', async (file) => {

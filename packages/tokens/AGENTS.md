@@ -26,8 +26,8 @@ For work in this folder, on top of the root `AGENTS.md`. What the design is and 
 - Code: `import { STATUSES, ICONS } from '@m-control/tokens'`.
 - Components write no value themselves; `pnpm raw-values` checks it.
 
-- `pnpm build` of the repo does not build this package yet, because nothing ships it. The
-  first app that does (B-105) adds it, before itself.
+- `pnpm build` of the repo builds this package before `apps/dashboard`, which takes the CSS and the
+  fonts, with their licence, into the page.
 
 ## The specimen is not the design
 

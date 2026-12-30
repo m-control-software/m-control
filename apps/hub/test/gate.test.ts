@@ -1,6 +1,11 @@
 import type { Device, Scope } from '@m-control/contracts';
 import { describe, expect, it } from 'vitest';
-import { addressOf, decide, factsOf } from '../src/domain/gate';
+import {
+  type RouteScope,
+  addressOf,
+  decide,
+  factsOf,
+} from '../src/domain/gate';
 
 /**
  * Who gets in, without Hono and without a port. The headers are written as they are sent, one
@@ -29,7 +34,7 @@ function ask(
     target = `${HUB}/api/x`,
     port = PORT,
   }: {
-    needs?: Scope | 'public' | 'no such route';
+    needs?: RouteScope | 'no such route';
     has?: Scope[];
     target?: string;
     port?: number;
@@ -68,6 +73,7 @@ describe('the address', () => {
     // Whatever else is right.
     expect(ask([...lines, BEARER], { needs: 'status' })).toBe('NOT_ALLOWED');
     expect(ask(lines, { needs: 'no such route' })).toBe('NOT_ALLOWED');
+    expect(ask(lines, { needs: 'page' })).toBe('NOT_ALLOWED');
   });
 
   it.each([
@@ -80,6 +86,7 @@ describe('the address', () => {
     'http://:x@127.0.0.1:29641/api/x',
   ])('is refused when the first line asks %s', (target) => {
     expect(ask([HOST], { target })).toBe('NOT_ALLOWED');
+    expect(ask([HOST], { target, needs: 'page' })).toBe('NOT_ALLOWED');
   });
 
   it('has no port when that is 80, as every client leaves it out', () => {
@@ -124,6 +131,8 @@ describe('a page', () => {
     const all = [HOST, ...lines, BEARER];
     expect(ask(all, { needs: 'status' })).toBe('NOT_ALLOWED');
     expect(ask(all, { needs: 'no such route' })).toBe('NOT_ALLOWED');
+    // Only the page of the dashboard itself is reached from there: a link leads to it.
+    expect(ask([HOST, ...lines], { needs: 'page' })).toBe('passed');
   });
 });
 
@@ -150,8 +159,9 @@ describe('a credential', () => {
     expect(ask([HOST, ...lines], { needs: 'no such route' })).toBe(
       'NOT_SIGNED_IN'
     );
-    // A public route does not care.
+    // A public route does not care, and the page neither.
     expect(ask([HOST, ...lines])).toBe('passed');
+    expect(ask([HOST, ...lines], { needs: 'page' })).toBe('passed');
   });
 
   it('is not one in the address', () => {
@@ -254,8 +264,9 @@ it('says who asks, and that a public route does not know', () => {
     HUB
   );
   const me = device('status');
-  const passed = (scope: Scope | 'public') =>
+  const passed = (scope: RouteScope) =>
     decide(addressOf(PORT), facts, { scope }, () => me);
   expect(passed('status')).toEqual({ passed: true, device: me });
   expect(passed('public')).toEqual({ passed: true, device: null });
+  expect(passed('page')).toEqual({ passed: true, device: null });
 });

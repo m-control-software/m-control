@@ -1,0 +1,54 @@
+import { spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+
+/** scripts/copy-page.mjs: the built page, into the bundle folder of the hub. */
+
+const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'copy-page.mjs');
+let root: string;
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'copy page-'));
+});
+afterEach(() => {
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+});
+
+function write(file: string, content = file) {
+  const target = path.join(root, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, content);
+}
+const run = () =>
+  spawnSync(process.execPath, [SCRIPT, `--root=${root}`], { encoding: 'utf8' });
+
+it('brings the page, its folders and the licences, and takes old files away', () => {
+  write('apps/dashboard/dist/browser/index.html');
+  write('apps/dashboard/dist/browser/media/font.woff2');
+  write('apps/dashboard/dist/3rdpartylicenses.txt');
+  write('apps/hub/dist/bundle/index.js');
+  write('apps/hub/dist/bundle/page/main-old.js');
+  const r = run();
+  expect(r.status, r.stderr).toBe(0);
+  const bundle = path.join(root, 'apps/hub/dist/bundle');
+  const files = fs
+    .readdirSync(bundle, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .map((file) => path.relative(bundle, file).replaceAll('\\', '/'));
+  expect(files.sort()).toEqual([
+    'index.js',
+    'page/3rdpartylicenses.txt',
+    'page/index.html',
+    'page/media/font.woff2',
+  ]);
+});
+
+it('fails without a built page, and says what to run', () => {
+  write('apps/hub/dist/bundle/index.js');
+  const r = run();
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain('pnpm build');
+});

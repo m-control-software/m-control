@@ -1,6 +1,7 @@
 import { type Route, STREAM } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
 import type { Handlers } from './adapters/api';
+import type { PageFile } from './adapters/page';
 import { secrets } from './adapters/secrets';
 import { openMemoryStore, tryStore } from './adapters/store';
 import { MIGRATIONS } from './adapters/store/migrations';
@@ -12,7 +13,7 @@ import { addressOf, factsOf } from './domain/gate';
 /**
  * `--check`: whether this hub could run. The installer asks before it switches to a version,
  * while the hub of another one runs (ADR-0016). So this opens no port, takes no lock, reads no
- * setting and touches no file, and it ends by itself. That everything could be loaded is shown
+ * setting and touches no file outside of its own version, and it ends by itself. That everything could be loaded is shown
  * by getting here.
  *
  * A new part of the hub is tried here too, in the same way: in memory, as the devices are.
@@ -22,6 +23,7 @@ export async function checkHub<
 >(
   routes: Routes,
   handlersOf: (devices: Devices, board: Board) => Handlers<Routes>,
+  page: readonly PageFile[],
   migrations = MIGRATIONS
 ): Promise<void> {
   const store = openMemoryStore(migrations);
@@ -44,6 +46,7 @@ export async function checkHub<
     actionLog: store.actions,
     routes,
     handlers: handlersOf(devices, board),
+    page,
     onFault: (_route, err) => (fault = err),
     onNotResumed: nothing,
     onActionNotSaved: nothing,
@@ -51,14 +54,16 @@ export async function checkHub<
 
   // No port is opened: the API gets the requests in memory. Any address does.
   const address = addressOf(1);
-  const ask = async (path: string, headers = {}) => {
+  const get = async (path: string, headers = {}) => {
     const request = new Request(address.origin + path, {
       headers: { host: address.host, ...headers },
     });
-    const { status } = await api.fetch(request, address);
+    const answer = await api.fetch(request, address);
     if (fault !== undefined) throw fault;
-    return status;
+    return answer;
   };
+  const ask = async (path: string, headers = {}) =>
+    (await get(path, headers)).status;
   /** What the stream says to the command line, over a WebSocket that is none. */
   const listen = () => {
     const said: string[] = [];
@@ -82,6 +87,9 @@ export async function checkHub<
   };
   const authorization = `Bearer ${devices.cliCredential}`;
   const { path } = routes.health;
+  // As a browser that a file on this machine leads here.
+  const start = await get('/', { 'sec-fetch-site': 'cross-site' });
+  const named = filesNamedIn(await start.text(), address.origin);
   const expected = [
     ['The health', 200, await ask(path)],
     ['A page of another site', 403, await ask(path, { origin: 'http://x' })],
@@ -89,6 +97,12 @@ export async function checkHub<
     ['One with a credential', 404, await ask('/api/-', { authorization })],
     ['The stream without a WebSocket', 400, await ask(STREAM.path)],
     ['The stream', 'start, snapshot', listen()],
+    ['The page', 200, start.status],
+    [
+      'A file of the page for another site',
+      403,
+      await ask(named[0] ?? '/', { origin: 'http://x' }),
+    ],
   ] as const;
   for (const [what, right, answer] of expected) {
     if (answer === right) continue;
@@ -97,4 +111,26 @@ export async function checkHub<
       'HUB_CHECK'
     );
   }
+  for (const name of named) {
+    if ((await ask(name)) === 200) continue;
+    throw new MControlError(
+      `The page names ${name}, and this version does not have that file. Build it again.`,
+      'HUB_CHECK'
+    );
+  }
+  if (
+    !named.some((name) => name.endsWith('.js')) ||
+    !start.headers.has('content-security-policy')
+  )
+    throw new MControlError(
+      'The page has no script, or nothing says what a browser may do with it. Build it again.',
+      'HUB_CHECK'
+    );
 }
+
+/** The paths of the files that a page needs, without a link to somewhere else. */
+const filesNamedIn = (html: string, origin: string) =>
+  [...html.matchAll(/\s(?:src|href)="([^"]*)"/g)]
+    .map(([, name]) => new URL(name, `${origin}/`))
+    .filter((url) => url.origin === origin)
+    .map(({ pathname }) => pathname);

@@ -15,7 +15,7 @@ import {
 import {
   approve,
   bystander,
-  get,
+  crash,
   hang,
   isAlive,
   isHubAlive,
@@ -194,12 +194,7 @@ describe.concurrent('a switch of the version', { timeout: LIMIT }, () => {
 
   it('starts none when the last one crashed', async ({ onTestFinished }) => {
     const box = newInstalledBox(onTestFinished, [A, B]);
-    const { port, pid } = await box.started();
-    await get(port, '/api/test/crash');
-    await until(
-      'it has crashed',
-      async () => !(await isHubAlive(box.state, pid))
-    );
+    await crash(box, await box.started());
     await rollback(box);
     await expectNoHub(box);
   });

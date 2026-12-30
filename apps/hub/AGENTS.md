@@ -33,6 +33,12 @@ it are in `apps/mctl/src/commands/hub.ts`.
   every upgrade: as `public`, for the address and the origin. Then `decide()` again, with the credential of the first
   message. A connection of another kind has to call it by itself, with `factsOf()` from a `Headers` with every line of
   `rawHeaders`: `headers.host` of Node has only the first `Host`. `gate.test.ts` shows how.
+- **The page of the dashboard and its files are registered like routes,** one function each, in `api.ts`, and are no
+  routes of the contract. `adapters/page.ts` reads them once at the start and answers nothing. Do not serve a folder,
+  and put nothing in front of the gate. `/` alone has the kind `page`: a browser reaches it from a link, so every
+  website can open it. Never give that kind to anything else.
+- **The content policy of the page is in `adapters/page.ts`.** Nothing inline gets into it: what needs that is changed
+  in `apps/dashboard`.
 - An upgrade of any other route is refused right after the gate: the adapter would make a `GET` of it, and throw the
   answer away.
 - **Nobody else may listen for `upgrade`.** The adapter answers and ends what it refuses only while it is alone. It makes
@@ -82,8 +88,10 @@ it are in `apps/mctl/src/commands/hub.ts`.
   socket file is no lock. For a moment, a healthy hub has the lock and no channel; keep that moment short.
 - **A new part of the hub is tried in `apps/hub/src/check.ts` too.** The installer runs it with
   `--check` before it switches to a version, while the hub of another one runs. So it opens no
-  port, takes no lock, reads no setting and touches no file: a store is tried in memory.
-- **The hub has to run without its version folder.** It is one file, loaded at the start. An
+  port, takes no lock, reads no setting and touches no file outside of its own version: a store is tried in memory.
+  It is stricter than the hub about the page: a version without a whole one is never switched to, and a hub without
+  one runs and says so at `/`.
+- **The hub has to run without its version folder.** It is one file and its page, both loaded at the start. An
   update replaces a hub that runs, but one that nobody can end outlives its folder.
 - **Everything that a stop does fits into five seconds.** The store closes after the server, because requests write to
   it, and before the log says `stopped`. The process ends last, with
@@ -101,7 +109,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
 
 ## Building and testing
 
-- `pnpm build` makes one file, `apps/hub/dist/bundle/index.js`. Run it yourself to have the
+- `pnpm build` makes one file, `apps/hub/dist/bundle/index.js`, and puts the page of `apps/dashboard` next to it. Run the file yourself to have the
   hub in the foreground: Ctrl+C stops it.
 - The rules of the stream are tested without a port in `stream.test.ts`, and with random steps in `stream-model.test.ts`:
   when that one fails, the seed and the step are in the message. The WebSocket is in `stream.int.test.ts`, with the

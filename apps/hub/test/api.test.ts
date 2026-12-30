@@ -227,7 +227,7 @@ describe('what no route has', () => {
     ['GET on a POST', 'GET', `/api/test/echo?${MARK}`],
     ['OPTIONS, as a browser asks', 'OPTIONS', '/api/test/echo'],
     ['a slash at the end', 'GET', '/api/test/wrong/'],
-    ['the root', 'GET', '/'],
+    ['a file that no page has', 'GET', '/index.html'],
     ['a path that cannot be decoded', 'GET', `/api/%zz${MARK}`],
   ])('is not found: %s', async (_what, method, path) => {
     const headers = { [`x-${MARK}`]: MARK };

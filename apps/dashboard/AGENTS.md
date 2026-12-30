@@ -1,0 +1,33 @@
+# apps/dashboard — Agent Guide
+
+For work in this folder, on top of the root `AGENTS.md`. The page of m-control, in Angular
+(ADR-0017). The hub serves it (`openspec/specs/hub-api/spec.md`). How it looks:
+`docs/design/README.md`.
+
+## Rules
+
+- **Only the built page from the hub is the page.** The hub sends a content policy with it that
+  allows nothing inline, and `ng serve` sends none. So what breaks a rule below works on the dev
+  server and is missing, without a word, in the page of the hub. `node scripts/smoke-page.mjs` opens the real one and fails
+  on anything that the browser reports.
+  - Styles are files, reached from `src/styles.css`. Never `styles` or `styleUrl` of a component, and no
+    `<style>`: Angular puts all of these into the page. A binding such as `[style.width.%]` is fine.
+  - No inline script and no `data:` address. An icon is a file, or an `<svg>` in a template.
+  - Text from outside is shown with `{{ }}`. No `[innerHTML]` and no `bypassSecurityTrust…`.
+- **`import './no-eval'` stays the first import of `src/main.ts`.** It has to run before anything
+  that makes a schema.
+- **One copy of zod.** Its range in `package.json` is the one of the contracts. With two, the
+  page is twice as large and `no-eval.ts` reaches only one of them.
+- No path alias: relative imports. It may import `contracts`, `tokens` and its npm packages.
+- The page sends every request to the address that it came from. No port and no host in the code.
+- Sizes of the tokens exist only inside of an element with `data-layout`.
+- When a router comes, it keeps its place after `#` (`withHashLocation`): the hub answers `/` and
+  the files of the page, and no other path.
+- No service worker: it would show the page of an older hub.
+
+## Building and testing
+
+- `pnpm build` at the root builds the tokens, then this page, then the hub, which takes a copy of
+  `apps/dashboard/dist/browser/`. To see a change in the hub, build both and start the hub again.
+- Tests are in `apps/dashboard/test/`, named `*.test.ts`, and run in jsdom with `pnpm --filter @m-control/dashboard test`.
+  `pnpm test:unit` runs them too. They get no styles, so what something looks like is not tested here.

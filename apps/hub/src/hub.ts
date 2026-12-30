@@ -5,6 +5,7 @@ import type { Handlers } from './adapters/api';
 import { Channel, becomeTheHub } from './adapters/channel';
 import { openDevicesFile } from './adapters/devices-file';
 import { describeFault, openLog } from './adapters/log';
+import { type PageFile, readPage } from './adapters/page';
 import { secrets } from './adapters/secrets';
 import { RunningServer, startServer } from './adapters/server';
 import { type Store, openStore } from './adapters/store';
@@ -141,6 +142,16 @@ export async function runHub<Routes extends Record<string, Route>>({
     });
   }
 
+  /**
+   * Without a page the hub runs all the same: the hooks and `mctl` need it, and it says at `/`
+   * how to get one. The trial of a version is stricter, see check.ts.
+   */
+  function openPage(): PageFile[] | undefined {
+    let page: PageFile[] | undefined;
+    attempt('page-not-read', () => (page = readPage(copy)));
+    return page;
+  }
+
   async function stop(reason: string): Promise<void> {
     if (phase === 'stopping') return;
     phase = 'stopping';
@@ -196,6 +207,7 @@ export async function runHub<Routes extends Record<string, Route>>({
       }),
       routes,
       handlers: handlersOf(known, board),
+      page: openPage(),
       onFault: (route, fault) =>
         log.write('error', 'request-failed', {
           route,

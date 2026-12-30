@@ -35,6 +35,7 @@ describe('scripts/verify-steps.mjs', async () => {
       expect(names('--from=build')).toEqual([
         'build',
         'smoke',
+        'smoke-page',
         'smoke-install',
       ]);
     });

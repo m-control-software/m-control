@@ -134,7 +134,8 @@ async function main(): Promise<void> {
         setTimeout(hang, 20);
         return {};
       },
-      // After the answer, so that it is no fault of the request.
+      // Not in the handler, so that it is no fault of the request. Whether the answer is out by then
+      // is not certain: see crash() in test/hub-sandbox.ts.
       crash: () => {
         setTimeout(() => {
           throw new Error('MARKER in a message');

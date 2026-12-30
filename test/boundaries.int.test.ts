@@ -511,6 +511,50 @@ describe('tests', () => {
   });
 });
 
+describe('a config file at the top of a workspace', () => {
+  const withRoot = (up: string) =>
+    importAll('x.mjs', ['dev-tool', 'node:fs', `${up}eslint.config.mjs`]);
+
+  it('is development code, and may add to the one of the root', () => {
+    write({
+      'eslint.config.mjs': 'export default [];',
+      'apps/dashboard/eslint.config.mjs': withRoot('../../'),
+    });
+    const r = boundaries(root);
+    expect(r.found).toEqual([]);
+    expect(r.status, r.stderr).toBe(0);
+  });
+
+  it('is one only there, so product code gets no development package by its name', () => {
+    write({
+      'eslint.config.mjs': 'export default [];',
+      'apps/dashboard/src/x.config.mjs': withRoot('../../../'),
+      'apps/dashboard/src/y.ts': importAll('x.ts', ['dev-tool']),
+      'tools/misc/one/x.config.js': "require('../../../eslint.config.mjs');",
+    });
+    const from = 'apps/dashboard/src/x.config.mjs';
+    expect(boundaries(root).found).toEqual(
+      [
+        `dashboard: ${from} → eslint.config.mjs`,
+        `dashboard: ${from} → fs`,
+        `undeclared-package: ${from} → ${npmFile('dev-tool')}`,
+        `undeclared-package: apps/dashboard/src/y.ts → ${npmFile('dev-tool')}`,
+        'tools: tools/misc/one/x.config.js → eslint.config.mjs',
+      ].sort()
+    );
+  });
+
+  it('is not imported by product code', () => {
+    write({
+      'apps/dashboard/eslint.config.mjs': 'export default [];',
+      'apps/dashboard/src/x.ts': "import '../eslint.config.mjs';",
+    });
+    expect(boundaries(root).found).toEqual([
+      'test-code-in-product: apps/dashboard/src/x.ts → apps/dashboard/eslint.config.mjs',
+    ]);
+  });
+});
+
 describe('the inside of a package', () => {
   const inside: Array<[string, string]> = [
     ['../../../packages/core/src/inside', 'packages/core/src/inside.ts'],

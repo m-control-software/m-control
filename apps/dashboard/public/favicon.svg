@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="m-control">
+  <title>m-control</title>
+  <rect width="32" height="32" rx="6.4" fill="#0C0D10"/>
+  <path fill="#F8F6F2" d="M2 25V12L8 6H12L16 10L20 6H24L30 12V25H25V13L23 11H21L19 13V18H13V13L11 11H9L7 13V25Z"/>
+  <path fill="#FF6900" d="M13 20H19V25H13Z"/>
+</svg>

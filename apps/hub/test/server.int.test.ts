@@ -16,6 +16,7 @@ import { hubLogFile } from '@m-control/core';
 import { ROUTES } from '@m-control/contracts';
 import { openDevicesFile } from '../src/adapters/devices-file';
 import { describeFault, openLog } from '../src/adapters/log';
+import { readPage } from '../src/adapters/page';
 import { secrets } from '../src/adapters/secrets';
 import { openMemoryStore } from '../src/adapters/store';
 import { type RunningServer, startServer } from '../src/adapters/server';
@@ -23,6 +24,7 @@ import { Board } from '../src/app/board';
 import { type DeviceList, Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { compose } from '../src/compose';
+import { writePage } from './page-folder';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
 /** The API over a real port, as a client sends to it that does not keep to any rule. */
@@ -56,6 +58,10 @@ beforeEach(async () => {
     },
   });
   ({ credential } = await devices.signIn(devices.newCode()));
+  // The hub goes on without its version folder.
+  writePage(state);
+  const page = readPage({ root: state, version: '1.2.3' });
+  fs.rmSync(path.join(state, 'apps'), { recursive: true, maxRetries: 5 });
   const { api, streams } = compose({
     board: new Board(),
     devices,
@@ -73,6 +79,7 @@ beforeEach(async () => {
     onFault: (route, fault) =>
       log.write('error', 'request-failed', { route, ...describeFault(fault) }),
     onNotResumed: () => undefined,
+    page,
   });
   server = await startServer(api, 0, streams);
   own = `127.0.0.1:${server.port}`;
@@ -169,6 +176,64 @@ describe('the server', () => {
     expect(answer).not.toContain('"code"');
     const next = await send(request('GET /api/health HTTP/1.1', []));
     expect(next).toMatch(/^HTTP\/1\.1 200 /);
+  });
+
+  // `fetch` sends a Host of its own, whatever a test says. A socket does not.
+  describe('for the page of the dashboard', () => {
+    const cross = 'Sec-Fetch-Site: cross-site';
+
+    it('sends it from a link, and its files only to it', async () => {
+      const page = await send(request('GET / HTTP/1.1', [cross]));
+      expect(page).toMatch(/^HTTP\/1\.1 200 /);
+      expect(page).toMatch(/^content-security-policy: default-src 'none';/im);
+      expect(page).toContain('content="1.2.3"');
+      const script = 'GET /main-1.js HTTP/1.1';
+      expect(await statusOf(request(script, []))).toBe(200);
+      expect(await statusOf(request(script, [cross]))).toBe(403);
+    });
+
+    it.each<[string, string, string[]]>([
+      ['another name', 'GET / HTTP/1.1', ['Host: evil.test']],
+      ['a name with the right port', 'GET / HTTP/1.1', ['Host: evil.test:OWN']],
+      ['localhost', 'GET / HTTP/1.1', ['Host: localhost:OWN']],
+      ['a second Host', 'GET / HTTP/1.1', ['OWN', 'Host: evil.test']],
+      ['a second Host first', 'GET / HTTP/1.1', ['Host: evil.test', 'OWN']],
+      ['an address in the line', 'GET http://evil.test/ HTTP/1.1', ['OWN']],
+    ])('refuses it under %s', async (_what, line, headers) => {
+      const all = headers.map((header) =>
+        header === 'OWN' ? `Host: ${own}` : header.replace('OWN', own.slice(10))
+      );
+      const answer = await send(raw(line, all));
+      expect(answer).toMatch(/^HTTP\/1\.1 40[03] /);
+      expect(answer).not.toContain('<html>');
+      // The same for a file of it.
+      const file = line.replace('/ HTTP', '/main-1.js HTTP');
+      expect(await send(raw(file, all))).toMatch(/^HTTP\/1\.1 40[03] /);
+    });
+
+    it('answers HEAD and an unchanged page without a body', async () => {
+      const head = await send(request('HEAD / HTTP/1.1', []));
+      expect(head).toMatch(/^HTTP\/1\.1 200 [^]*\r\n\r\n$/);
+      const [, mark] = /^etag: (.+)\r$/im.exec(head) ?? [];
+      const again = request('GET / HTTP/1.1', [`If-None-Match: ${mark}`]);
+      expect(await send(again)).toMatch(/^HTTP\/1\.1 304 [^]*\r\n\r\n$/);
+    });
+
+    it('sends nothing that is not in its folder', async () => {
+      for (const target of [
+        '/index.html',
+        '/../hub.log',
+        '/..%2fhub.log',
+        '/logs/hub.log',
+        '/%2e%2e/%2e%2e/index.js',
+        '/media/..%5c..%5cindex.js',
+        '/media',
+      ])
+        expect(
+          await statusOf(request(`GET ${target} HTTP/1.1`, [])),
+          target
+        ).toBeOneOf([400, 401]);
+    });
   });
 
   it('listens on 127.0.0.1 and on no other address', async () => {

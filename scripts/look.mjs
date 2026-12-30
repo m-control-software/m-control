@@ -19,7 +19,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { LIMIT, launchChrome } from './chrome.mjs';
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -28,8 +28,6 @@ function cannotRun(message) {
   process.exit(2);
 }
 
-/** Longer than any single step takes. Without it, a Chrome that hangs hangs CI. */
-const LIMIT = 30_000;
 function within(promise, what) {
   let timer;
   const late = new Promise((_, reject) => {
@@ -40,14 +38,6 @@ function within(promise, what) {
   });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
-
-const launch = () =>
-  chromium.launch({
-    ...(process.env.LOOK_CHROME
-      ? { executablePath: process.env.LOOK_CHROME }
-      : { channel: 'chrome' }),
-    timeout: LIMIT,
-  });
 
 const target = /^--page=(.+)$/.exec(process.argv[2] ?? '')?.[1];
 const isProbe = process.argv[2] === '--probe';
@@ -61,7 +51,7 @@ if (process.argv.length > (target || isProbe ? 3 : 2)) {
 let browser;
 if (!target) {
   try {
-    browser = await launch();
+    browser = await launchChrome();
   } catch (error) {
     const missing = /is not found|doesn't exist at/.test(error.message);
     if (isProbe) {

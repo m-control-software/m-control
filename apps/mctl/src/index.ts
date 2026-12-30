@@ -29,6 +29,7 @@ Usage:
   mctl doctor                 Diagnose config, tool discovery, and runtimes
 
   mctl hub start|stop|status  Start, stop or show the hub, which runs in the background
+  mctl hub open               Open the dashboard in your browser
 
   mctl rollback               Go back to the version installed before this one
 
