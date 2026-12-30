@@ -71,8 +71,8 @@ export function launchOf(
   const windows = env['SystemRoot'] ?? 'C:\\Windows';
   return {
     command: path.win32.join(windows, 'System32', 'rundll32.exe'),
-    // Not `url.dll,FileProtocolHandler`: that one does nothing, and says nothing, for a folder such
-    // as `C:\\Users\\Michał` when the code page of the system does not have every letter of it.
+    // Not `url.dll,FileProtocolHandler`: when the folder has a letter that the code page of the
+    // system does not have, such as `ł`, that one does nothing and says nothing.
     args: ['shell32.dll,ShellExec_RunDLL', file],
     options: { windowsHide: true },
   };

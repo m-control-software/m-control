@@ -9,6 +9,7 @@ The project is a TypeScript monorepo:
 ```
 m-control/
 ├── apps/hub/           # The hub, which runs in the background (@m-control/hub)
+├── apps/dashboard/     # The page that the hub serves (@m-control/dashboard)
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
 ├── packages/core/      # Runtime engine, library only (@m-control/core)
 ├── tools/              # Standalone tool processes (NOT npm packages)
@@ -47,7 +48,9 @@ pnpm build
 
 This runs:
 1. `packages/core` and `packages/contracts` — TypeScript → their `dist/`
-2. `apps/mctl` and `apps/hub` — TypeScript, then one file each via ncc → `dist/bundle/index.js`
+2. `packages/tokens`, then `apps/dashboard` — the page, with Angular → `dist/browser/`
+3. `apps/mctl` and `apps/hub` — TypeScript, then one file each via ncc → `dist/bundle/index.js`. The hub takes a
+   copy of the page into `dist/bundle/page/`
 
 The executable is `apps/mctl/dist/bundle/index.js` — a single self-contained Node.js file.
 
@@ -74,9 +77,10 @@ node apps/mctl/dist/bundle/index.js run hello-world name=You
 # Check config, tools roots, runtimes, and required tool config
 node apps/mctl/dist/bundle/index.js doctor
 
-# Start the hub of this checkout, look at it, stop it. It answers its health, and nothing else without a sign-in
+# Start the hub of this checkout, look at it, open its dashboard in your browser, stop it
 node apps/mctl/dist/bundle/index.js hub start
 node apps/mctl/dist/bundle/index.js hub status
+node apps/mctl/dist/bundle/index.js hub open
 node apps/mctl/dist/bundle/index.js hub stop
 ```
 
@@ -84,6 +88,9 @@ node apps/mctl/dist/bundle/index.js hub stop
 "No config found. Run 'mctl init'…". `doctor` reporting missing config for
 `stream-deck` or `logi-options` is expected until you fill in their sections
 under `tools` — those tools are Windows-only.
+
+`hub open` signs your default browser in. When nothing opens, or a text editor does, open the file that it
+names in a browser, within a minute: it holds a code that works once.
 
 ## 5. Install system-wide
 
@@ -113,6 +120,8 @@ After installing:
 mctl --version             # which version runs, and from where
 mctl list
 mctl run hello-world
+mctl hub start             # the hub of the installed version, next to the one of a checkout
+mctl hub open              # its dashboard, in your browser
 ```
 
 ## Development workflow

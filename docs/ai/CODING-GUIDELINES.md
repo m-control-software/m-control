@@ -139,6 +139,8 @@ This section is the one place for the test convention; other docs link here.
 - Unit and integration tests are in `packages/<pkg>/test/`, `apps/<app>/test/` or
   `tools/<category>/<id>/test/`, and repo-wide checks in `test/`. E2E tests go into
   `apps/<app>/e2e/`.
+- The tests of `apps/dashboard` are unit tests that `ng test` runs, because they need the compiler of Angular.
+  `pnpm test:unit` runs both.
 - In a unit test, starting a process or opening a port throws an error
   (`test-support/unit-guard.ts`). Rename the file then; do not work around it.
   The guard sees only what runs: a test that skips itself on your system can

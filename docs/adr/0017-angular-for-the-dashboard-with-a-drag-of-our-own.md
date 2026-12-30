@@ -5,6 +5,10 @@
 **Deciders:** Michał + Claude  
 **Tags:** frontend, dashboard, dependencies
 
+> **Note, 2026-12-30:** the page is served by the hub from memory, under a content policy that allows no inline
+> script or style, so styles are files and never the `styles` of a component. The router, when it comes, keeps its
+> place after `#`. The reasons are in the design of `b-105-page-from-the-hub` (decisions 1, 4 and 5).
+
 ## Context
 
 The dashboard (B-105) needs a frontend stack. Agents write the code and review it, so the owner

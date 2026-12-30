@@ -19,7 +19,8 @@ Michał's personal CLI orchestrator — discovers and runs standalone tool proce
 
 ```
 m-control/
-├── apps/hub/           # The hub (@m-control/hub) — runs all day, serves the API
+├── apps/hub/           # The hub (@m-control/hub) — runs all day, serves the API and the page
+├── apps/dashboard/     # The page of the dashboard (@m-control/dashboard) — Angular
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
 │   └── dist/bundle/    # Build output — index.js (ncc bundle)
 ├── packages/core/      # Runtime engine (@m-control/core) — library only
@@ -52,6 +53,11 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
 - **The hub:** when one runs, an update and a rollback replace it by the one of that version. When none
   runs, none is started. v0.4.0 and older have no hub, and their installers do not know one: run
   `mctl hub stop` before you install such a version again.
+- **The dashboard:** `mctl hub start`, then `mctl hub open`. The second command opens the page in your default
+  browser and signs that browser in; after that, the address alone is enough. So far the page says whether the
+  browser is signed in and which version runs. When no browser opens, open the file that the command names, within a
+  minute: a `.html` file can be bound to another program on your computer. Each browser is signed in by itself, and
+  the installed hub and the one of a checkout are two addresses.
 - **What the hub remembers** is in `~/.m-control/state/`: its devices in `devices.json`, and the rest in the store,
   `hub.db`. To copy or replace the store, run `mctl hub stop` first: while the hub runs, the latest changes are in
   `hub.db-wal` next to it, and a copy of `hub.db` alone misses them. When you put another file in its place, no
@@ -95,6 +101,8 @@ mctl run hello-world             # run a tool
 mctl run hello-world name=You    # key=value pairs become tool input
 mctl run hello-world --json      # raw NDJSON event passthrough
 mctl doctor                      # diagnose config, discovery, runtimes
+mctl hub start                   # start the hub, which runs in the background
+mctl hub open                    # open its dashboard in your browser
 mctl rollback                    # back to the version installed before
 mctl --version                   # which version runs, and from where
 mctl --help                      # show help
@@ -113,7 +121,8 @@ pnpm install
 pnpm build
 ```
 
-Build order is enforced: `@m-control/core` is built first, then `@m-control/mctl`. The final output is `apps/mctl/dist/bundle/index.js`.
+`pnpm build` keeps the order: the packages first, then the page of the dashboard, then `mctl` and the hub, which
+takes the page along. The final output is `apps/mctl/dist/bundle/index.js` and the folder `apps/hub/dist/bundle/`.
 
 To verify:
 
@@ -125,7 +134,7 @@ node apps/mctl/dist/bundle/index.js --help
 
 ```bash
 pnpm verify        # everything CI checks, in CI order
-pnpm build         # full build (core then mctl)
+pnpm build         # full build
 ```
 
 All commands: `AGENTS.md` → "Commands".

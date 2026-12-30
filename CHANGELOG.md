@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The dashboard has its first page, and `mctl hub open` opens it.** The hub serves the page at `/`, from memory and
+  under a content policy that allows nothing inline. `mctl hub open` leads the default browser there with a one-time code
+  and signs it in; the code is on no command line and in no output. A browser that is signed in spends no code, so opening
+  the page every day adds no device. So far the page has the logo, the version of the hub (with `-dev` in a checkout), and
+  says whether the browser is signed in, or what to do. `--no-browser` only prints the file that leads there, and
+  `--at=<address>` leads to a dev server on this machine. An installed version brings its own page, and the installer
+  tries it before the switch. The app is `apps/dashboard`, in Angular (ADR-0017). The specs are `dashboard`, `hub-api`,
+  `hub`, `cli` and `installation`.
+
+- **The logo of m-control is in the repository.** It and the name are not under the MIT licence of the code: see
+  "License" in `README.md`.
+
 - **The hub has a store**, the file `hub.db` in its state folder, and keeps a record there of every device that is added. A
   newer version changes its layout in one step, after a copy in `backups/`. When that fails, the store is as it was, and the
   message says why and how to go back. After a rollback the older hub goes on with the store of the newer one, as long as
