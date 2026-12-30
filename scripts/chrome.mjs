@@ -7,10 +7,12 @@ import { chromium } from 'playwright-core';
 /** Longer than any single step takes. Without it, a Chrome that hangs hangs CI. */
 export const LIMIT = 30_000;
 
-export const launchChrome = () =>
+/** `debugPort`: for a second connection to the same browser, beside that of Playwright. */
+export const launchChrome = ({ debugPort } = {}) =>
   chromium.launch({
     ...(process.env.LOOK_CHROME
       ? { executablePath: process.env.LOOK_CHROME }
       : { channel: 'chrome' }),
+    args: debugPort ? [`--remote-debugging-port=${debugPort}`] : [],
     timeout: LIMIT,
   });
