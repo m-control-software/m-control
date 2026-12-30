@@ -88,7 +88,7 @@ describe('the place of the board', () => {
       expect(page.querySelectorAll('mc-tile')).toHaveLength(n);
       expect(textOf('.says')).toBe('');
       expect(page.textContent).not.toMatch(/no agents|no session/i);
-      expect(textOf('.lane-body')).toBe('');
+      expect(textOf('.lane h2')).toBe('Nothing needs you');
       hub.sessions.set([]);
       await settle();
       expect(textOf('.lane h2')).toBe('No agents');

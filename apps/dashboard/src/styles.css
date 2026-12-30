@@ -5,6 +5,7 @@
 @import './shell/places.css';
 @import './hub/hub.css';
 @import './tile/tile.css';
+@import './lane/lane.css';
 
 html {
   height: 100%;

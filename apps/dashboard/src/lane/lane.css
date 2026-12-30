@@ -1,0 +1,62 @@
+/* What the lane says about all sessions: needs.ts. */
+
+mc-lane-needs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-label);
+}
+
+mc-lane-needs :is(h2, p) {
+  margin: 0;
+}
+
+mc-lane-needs p {
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+  line-height: var(--lh-read);
+  overflow-wrap: anywhere;
+}
+
+/* The number is beside the words and what is below them. */
+.needs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: var(--sp-3);
+}
+
+.needs h2 {
+  display: contents;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-label);
+}
+
+.needs-count {
+  grid-row: span 2;
+  color: var(--c-count);
+  font-size: var(--fs-count);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-solid);
+  text-box: trim-both cap alphabetic;
+}
+
+.needs:not(.is-calm) .needs-head {
+  align-self: end;
+}
+
+.needs:not(.is-calm) p {
+  align-self: start;
+}
+
+.needs.is-calm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+.needs.is-calm .needs-head {
+  font-size: var(--fs-head);
+}

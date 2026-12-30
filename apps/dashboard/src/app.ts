@@ -3,16 +3,28 @@ import { RouterOutlet } from '@angular/router';
 import { Hub } from './hub/hub';
 import { HubGone } from './hub/hub-gone';
 import { Notices, NoticesOpen, NoticesView } from './hub/notices';
+import { LaneNeeds } from './lane/needs';
 import { LaneNoAgents } from './shell/no-agents';
 import { Shell } from './shell/shell';
 
 /** The page: the shell, and what fills its places. */
 @Component({
   selector: 'mc-app',
-  imports: [HubGone, LaneNoAgents, Notices, NoticesOpen, RouterOutlet, Shell],
+  imports: [
+    HubGone,
+    LaneNeeds,
+    LaneNoAgents,
+    Notices,
+    NoticesOpen,
+    RouterOutlet,
+    Shell,
+  ],
   template: `
     <mc-shell>
       <mc-hub-gone lane-top />
+      @if (hasSessions()) {
+        <mc-lane-needs lane-top [sessions]="sessions()" [isDemo]="isDemo()" />
+      }
       <mc-notices lane-list />
       @if (hasNoAgents()) {
         <mc-lane-no-agents lane-calm />
@@ -28,8 +40,14 @@ import { Shell } from './shell/shell';
 export class App {
   private readonly hub = inject(Hub);
   protected readonly isCovered = inject(NoticesView).isOpen;
-  /** Only a hub that answers can say so, and only one that has no session. */
+  protected readonly isDemo = this.hub.isDemo;
+  protected readonly sessions = this.hub.sessions;
+  /** Only a hub that answers can say how many need the user, or that there is none. */
+  private readonly isLive = computed(() => this.hub.state().is === 'live');
+  protected readonly hasSessions = computed(
+    () => this.isLive() && this.sessions().length > 0
+  );
   protected readonly hasNoAgents = computed(
-    () => this.hub.state().is === 'live' && this.hub.sessions().length === 0
+    () => this.isLive() && this.sessions().length === 0
   );
 }
