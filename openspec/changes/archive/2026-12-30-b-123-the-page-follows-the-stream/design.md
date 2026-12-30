@@ -4,7 +4,7 @@
 
 [proposal.md](proposal.md) says why, what a user notices and what the owner decides. This file is for whoever writes
 the code, and knows only the repository. It leaves out what these say already: the archived design of B-105
-([design.md](../archive/2026-12-30-b-105-page-from-the-hub/design.md): "What the first part forces on the later ones",
+([design.md](../2026-12-30-b-105-page-from-the-hub/design.md): "What the first part forces on the later ones",
 "A laptop that sleeps", "Traps"), `packages/contracts/src/stream.ts`, `apps/dashboard/AGENTS.md` and
 `docs/design/README.md`.
 
