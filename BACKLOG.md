@@ -1221,7 +1221,7 @@ nothing when the folder of the user had a letter such as "ł". Vitest of the who
 `@angular/build` pins it. What the verifier left is in B-123, B-124, B-126 and B-127. What only a real computer can show is O-15.
 
 ### B-123 · The page follows the stream
-`todo` · M · deps: B-105
+`doing` · M · deps: B-105 · branch: b-123-the-page-follows-the-stream
 Part 2 of 4, cut from B-105 on 2026-12-30. Can run next to B-124. The page keeps the stream open and connects again by itself. How to
 use it is in the description of #52, and what the first part found is in its `design.md` ("What the first part forces on the later
 ones" and "A laptop that sleeps").
@@ -1241,7 +1241,7 @@ Done when: a page whose hub is frozen, killed, stopped and replaced says so in t
 and a real browser); every notice is shown until it is closed. By hand, for O-15: close the lid for a minute.
 
 ### B-124 · The shell with its layout modes
-`todo` · M · deps: B-105
+`doing` · M · deps: B-105 · branch: b-124-the-shell-with-its-layout-modes
 Part 3 of 4, cut from B-105 on 2026-12-30. Can run next to B-123. Layout modes chosen by aspect ratio and height (strip, desktop,
 ultrawide; mobile reserved), navigation, theme switch (system, light, dark), the logo of each layout (`docs/design/README.md`, "Logo
 and version") and a PWA manifest. Places inside of the page come after `#`, and the theme is set by a script file in the head.
@@ -1283,7 +1283,7 @@ Done when: a version whose page is not complete never passes the trial, and its 
 and repaired, or written down here.
 
 ### B-106 · Demo mode and golden fixtures
-`todo` · M · deps: B-115
+`doing` · M · deps: B-115 · branch: b-106-demo-mode-and-golden-fixtures
 `mctl hub start --demo` generates deterministic synthetic sessions, attention
 items and providers. A fixtures folder holds recorded, scrubbed hook payloads
 and protocol transcripts, with a recorder script. The UI and the drivers can
