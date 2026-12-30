@@ -163,6 +163,9 @@ export function runNode(
     child.on('error', reject);
     child.on('close', (status) => {
       clearTimeout(timer);
+      // Every word on stderr is for the user, so none of it may be one of Node.
+      if (/^\(node:\d+\) /m.test(stderr))
+        reject(new Error(`node ${args.join(' ')}: Node warns:\n${stderr}`));
       resolve({ status, stdout, stderr, ms: Date.now() - started });
     });
   });

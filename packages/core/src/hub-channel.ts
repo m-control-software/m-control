@@ -194,13 +194,17 @@ function connectOnce(
         ? undefined
         : { end: 'line', line: received.slice(0, end) };
     };
-    // The second one starts when this process runs again, whatever has kept it.
-    let timer = setTimeout(() => {
-      timer = setTimeout(
-        () => finish(line() ?? { end: 'silent', reason: 'no answer' }),
-        LAST_MS
-      );
-    }, limitMs - LAST_MS);
+    // The second one starts when this process runs again, whatever has kept it. Node warns of a
+    // negative delay, on the stderr of whoever asks.
+    let timer = setTimeout(
+      () => {
+        timer = setTimeout(
+          () => finish(line() ?? { end: 'silent', reason: 'no answer' }),
+          LAST_MS
+        );
+      },
+      Math.max(0, limitMs - LAST_MS)
+    );
     socket.on('connect', () => {
       connected = true;
       socket.write(request);
