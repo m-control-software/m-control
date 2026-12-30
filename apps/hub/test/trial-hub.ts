@@ -88,6 +88,18 @@ async function main(): Promise<void> {
       hang();
     };
   }
+  if (fault === 'late') {
+    // It has looked at its folder, and waits before it takes the lock.
+    const make = fs.mkdirSync;
+    fs.mkdirSync = ((...args: Parameters<typeof make>) => {
+      fs.mkdirSync = make;
+      const reached = path.join(process.cwd(), 'late');
+      fs.writeFileSync(reached, '');
+      const end = Date.now() + LIFE_MS;
+      while (fs.existsSync(reached) && Date.now() < end);
+      return make(...args);
+    }) as typeof make;
+  }
   if (fault === 'starting') {
     // Its port never opens. Only its own: the local channel is no http.Server.
     http.Server.prototype.listen = function () {

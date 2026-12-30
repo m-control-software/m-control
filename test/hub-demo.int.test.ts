@@ -11,7 +11,7 @@ import {
   showDemo,
 } from '@m-control/core';
 import { openStream } from '@m-control/test-support';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { type TestContext, describe, expect, it, onTestFinished } from 'vitest';
 import {
   type Box,
   end,
@@ -35,7 +35,6 @@ import {
 useHubBuild();
 
 const LIMIT = 120_000;
-const REAL_SESSIONS = 0;
 
 const statusOf = async (stateDir: string): Promise<HubStatus | undefined> => {
   const answer = await askHub(stateDir, 'status');
@@ -70,9 +69,13 @@ const contentOf = (folder: string) =>
   );
 
 /** A browser that is signed in, and follows the stream from its beginning. */
-async function follow(stateDir: string, port: number | null) {
+async function follow(
+  stateDir: string,
+  port: number | null,
+  whenDone: TestContext['onTestFinished'] = onTestFinished
+) {
   const stream = openStream(port);
-  onTestFinished(() => stream.leave());
+  whenDone(() => stream.leave());
   await stream.hello(await signIn(stateDir, port));
   const [start, snapshot] = await stream.until(2);
   return {
@@ -117,7 +120,7 @@ describe('a demo next to a real hub', { timeout: LIMIT }, () => {
     // Nothing made up is in the real one, and it says of itself that it is no demo.
     const there = await follow(box.state, real.port);
     expect(there.start.demo).toBe(false);
-    expect(there.sessions).toHaveLength(REAL_SESSIONS);
+    expect(there.sessions).toEqual([]);
     const here = await follow(box.demo, demo.port);
     expect(here.start.demo).toBe(true);
     expect(here.sessions.length).toBeGreaterThan(6);
@@ -207,6 +210,19 @@ describe('a demo next to a real hub', { timeout: LIMIT }, () => {
     expect((await statusOf(box.demo))?.port).not.toBe(port);
   });
 
+  it('is inside of the folder that M_CONTROL_STATE_DIR names', async () => {
+    const box = newBox();
+    const extra = { M_CONTROL_STATE_DIR: 'here' };
+    const { status, stderr } = await box.mctl(['hub', 'start', '--demo'], {
+      extra,
+    });
+    expect(status, stderr).toBe(0);
+    const place = path.join(box.work, 'here', 'demo');
+    expect(await statusOf(place)).toMatchObject({ demo: true });
+    expect(fs.readdirSync(path.join(box.work, 'here'))).toEqual(['demo']);
+    expect(fs.existsSync(path.join(place, 'demo'))).toBe(false);
+  });
+
   it('does not start on the port of the real hub, and names its own variable', async () => {
     const box = newBox();
     const { pid, port } = await box.started();
@@ -220,23 +236,6 @@ describe('a demo next to a real hub', { timeout: LIMIT }, () => {
     expect((await box.status())?.pid).toBe(pid);
     // What it has left in its folder is no reason to refuse it the next time.
     await startDemo(box);
-  });
-
-  it('that hangs costs `status` a moment, and says nothing', async () => {
-    const box = newBox();
-    const { pid } = await box.started();
-    await startDemo(box);
-    const other = { state: box.demo, status: () => statusOf(box.demo) };
-    await hang(other);
-    const { status, stdout, stderr, ms } = await box.mctl(['hub', 'status']);
-    expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
-    expect(stdout).toContain(`Process:  ${pid}\n`);
-    expect(stdout).not.toContain('demo');
-    expect(ms).toBeLessThan(5000);
-    // It is told by its folder that it is a demo, so it can be ended.
-    const stopped = await box.mctl(['hub', 'stop', '--demo']);
-    expect(stopped.status, stopped.stderr).toBe(0);
-    expect((await box.status())?.pid).toBe(pid);
   });
 
   it('that has crashed is told with its own commands, and starts again', async () => {
@@ -254,24 +253,6 @@ describe('a demo next to a real hub', { timeout: LIMIT }, () => {
     await startDemo(box);
     expect((await box.status())?.pid).toBe(real.pid);
   });
-
-  // Windows deletes no folder that a process works in.
-  it.skipIf(process.platform === 'win32')(
-    'can lose its folder, and then it can still be ended and started',
-    async () => {
-      const box = newBox();
-      const real = await box.started();
-      const { pid } = await startDemo(box);
-      fs.rmSync(box.demo, { recursive: true });
-      const status = await box.mctl(['hub', 'status']);
-      expect(status.status, status.stderr).toBe(0);
-      const stopped = await box.mctl(['hub', 'stop', '--demo']);
-      expect(stopped.status, stopped.stderr).toBe(0);
-      expect(await isHubAlive(box.demo, pid)).toBe(false);
-      await startDemo(box);
-      expect((await box.status())?.pid).toBe(real.pid);
-    }
-  );
 
   it('goes on when another version is installed', async () => {
     const box = newInstalledBox(onTestFinished, [
@@ -294,6 +275,108 @@ describe('a demo next to a real hub', { timeout: LIMIT }, () => {
     const again = await box.mctl(['hub', 'start', '--demo']);
     expect(again.status).toBe(1);
     expect(again.stderr).toContain("Run 'mctl hub stop --demo' first");
+    // Also when the variable leads to the folder of the demo.
+    const extra = { M_CONTROL_STATE_DIR: box.demo };
+    expect(await box.afterSwitch(extra)).toMatchObject({ status: 0 });
+    expect((await statusOf(box.demo))?.pid).toBe(demo.pid);
+  });
+});
+
+/** Most of their time is limits and waiting, so they run next to each other. */
+describe.concurrent('a demo', { timeout: LIMIT }, () => {
+  it('that hangs costs `status` a moment, and says nothing', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    const { pid } = await box.started();
+    await startDemo(box);
+    const other = { state: box.demo, status: () => statusOf(box.demo) };
+    await hang(other);
+    const { status, stdout, stderr, ms } = await box.mctl(['hub', 'status']);
+    expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+    expect(stdout).toContain(`Process:  ${pid}\n`);
+    expect(stdout).not.toContain('demo');
+    expect(ms).toBeLessThan(5000);
+    // It is told by its folder that it is a demo, so it can be ended.
+    const stopped = await box.mctl(['hub', 'stop', '--demo']);
+    expect(stopped.status, stopped.stderr).toBe(0);
+    expect((await box.status())?.pid).toBe(pid);
+  });
+
+  // Windows deletes no folder that a process works in.
+  it.skipIf(process.platform === 'win32')(
+    'can lose its folder, and then it can still be ended and started',
+    async ({ onTestFinished }) => {
+      const box = newBox(onTestFinished);
+      const real = await box.started();
+      const { pid } = await startDemo(box);
+      fs.rmSync(box.demo, { recursive: true });
+      const status = await box.mctl(['hub', 'status']);
+      expect(status.status, status.stderr).toBe(0);
+      const stopped = await box.mctl(['hub', 'stop', '--demo']);
+      expect(stopped.status, stopped.stderr).toBe(0);
+      expect(await isHubAlive(box.demo, pid)).toBe(false);
+      await startDemo(box);
+      expect((await box.status())?.pid).toBe(real.pid);
+    }
+  );
+
+  it('that nobody touches plays by itself', async ({ onTestFinished }) => {
+    const box = newBox(onTestFinished);
+    const { port } = await startDemo(box);
+    const { stream, sessions } = await follow(box.demo, port, onTestFinished);
+    const began = new Map(sessions.map(({ id, status }) => [id, status]));
+    await until(
+      'a session has another status',
+      () =>
+        stream.got.some(
+          (message) =>
+            message.type === 'changed' &&
+            message.topic === 'sessions' &&
+            began.get(message.entity.id) !== message.entity.status
+        ),
+      10_000
+    );
+  });
+
+  it('shows one frame on command, without a pause, and stays so', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    const { port } = await startDemo(box, '--demo=empty');
+    const { stream } = await follow(box.demo, port, onTestFinished);
+    const at = '2027-01-01T12:00:00.000Z';
+    const show = (frame: number) =>
+      showDemo(box.demo, { scene: 'day', frame, at });
+    expect(await show(0)).toEqual({ outcome: 'shown' });
+    const isWaiting = (from: number) =>
+      stream.got
+        .slice(from)
+        .flatMap((message) =>
+          message.type === 'changed' && message.topic === 'sessions'
+            ? [`${message.entity.title}: ${message.entity.status}`]
+            : []
+        );
+    await stream.until(10);
+    expect(isWaiting(2)).toContain('Offline queue for uploads: working');
+    // Now this session waits.
+    expect(await show(2)).toEqual({ outcome: 'shown' });
+    await stream.until(18);
+    expect(isWaiting(10)).toContain(
+      'Offline queue for uploads: awaiting-input'
+    );
+    const times = stream.got
+      .slice(10)
+      .map(
+        (message) =>
+          'entity' in message &&
+          'readAt' in message.entity &&
+          message.entity.statusSince
+      );
+    expect(times).toContain(at);
+    // Longer than from one frame that plays to the next.
+    await new Promise((resolve) => setTimeout(resolve, 6000));
+    expect(stream.got).toHaveLength(18);
   });
 });
 
@@ -373,6 +456,32 @@ describe('the folder of the other', { timeout: LIMIT }, () => {
     }
   });
 
+  it('is refused also when the other came and went in the middle of a start', async () => {
+    const box = newBox();
+    const place = path.join(box.work, 'demo');
+    // It has found an empty folder, and does not have the lock yet.
+    const late = byHand(
+      { ...box, env: { ...box.env, TRIAL_FAULT: 'late' } },
+      place
+    );
+    const reached = path.join(box.work, 'late');
+    await until('the real hub has looked', () => fs.existsSync(reached));
+    const extra = { M_CONTROL_STATE_DIR: box.work };
+    await box.mctl(['hub', 'start', '--demo'], { extra });
+    await box.mctl(['hub', 'stop', '--demo'], { extra });
+    const state = () =>
+      ['devices.json', 'hub.db', 'demo.txt'].map((name) =>
+        fs.readFileSync(path.join(place, name)).toString('hex')
+      );
+    const before = state();
+    fs.rmSync(reached);
+    const { status, stderr } = await late;
+    expect(status).toBe(1);
+    expect(stderr).toContain('belongs to a demo hub');
+    expect(state()).toEqual(before);
+    expect(await askHub(place, 'status')).toEqual({ outcome: 'nobody' });
+  });
+
   it('is told while a real hub runs in it, and that one is never ended or opened', async () => {
     const box = newBox();
     const { pid } = await box.started();
@@ -415,62 +524,6 @@ describe('what a demo shows', { timeout: LIMIT }, () => {
     }
     expect(runs[0]).toHaveLength(20);
     expect(fixed(runs[1])).toEqual(fixed(runs[0]));
-  });
-
-  it('plays by itself', async () => {
-    const box = newBox();
-    const { port } = await startDemo(box);
-    const { stream, sessions } = await follow(box.demo, port);
-    const began = new Map(sessions.map(({ id, status }) => [id, status]));
-    await until(
-      'a session has another status',
-      () =>
-        stream.got.some(
-          (message) =>
-            message.type === 'changed' &&
-            message.topic === 'sessions' &&
-            began.get(message.entity.id) !== message.entity.status
-        ),
-      10_000
-    );
-  });
-
-  it('is one frame on command, without a pause, and stays so', async () => {
-    const box = newBox();
-    const { port } = await startDemo(box, '--demo=empty');
-    const { stream } = await follow(box.demo, port);
-    const at = '2027-01-01T12:00:00.000Z';
-    const show = (frame: number) =>
-      showDemo(box.demo, { scene: 'day', frame, at });
-    expect(await show(0)).toEqual({ outcome: 'shown' });
-    const isWaiting = (from: number) =>
-      stream.got
-        .slice(from)
-        .flatMap((message) =>
-          message.type === 'changed' && message.topic === 'sessions'
-            ? [`${message.entity.title}: ${message.entity.status}`]
-            : []
-        );
-    await stream.until(10);
-    expect(isWaiting(2)).toContain('Offline queue for uploads: working');
-    // Now this session waits.
-    expect(await show(2)).toEqual({ outcome: 'shown' });
-    await stream.until(18);
-    expect(isWaiting(10)).toContain(
-      'Offline queue for uploads: awaiting-input'
-    );
-    const times = stream.got
-      .slice(10)
-      .map(
-        (message) =>
-          'entity' in message &&
-          'readAt' in message.entity &&
-          message.entity.statusSince
-      );
-    expect(times).toContain(at);
-    // Longer than from one frame that plays to the next.
-    await new Promise((resolve) => setTimeout(resolve, 6000));
-    expect(stream.got).toHaveLength(18);
   });
 
   it('changes with another scene, and the same hub goes on', async () => {
