@@ -9,6 +9,7 @@ import {
   type Box,
   WINDOWS,
   approve,
+  crash,
   get,
   hubsIn,
   isAlive,
@@ -537,13 +538,7 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
 
   it('says that the last one crashed, and the log says where', async () => {
     const box = newBox();
-    const { pid, port } = await box.started();
-    // When it is told to, and not some time after its start: started() asks it first.
-    await get(port, '/api/test/crash');
-    await until(
-      'the hub has crashed',
-      async () => !(await isHubAlive(box.state, pid))
-    );
+    await crash(box, await box.started());
     const result = await box.mctl(['hub', 'status']);
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('did not stop cleanly');

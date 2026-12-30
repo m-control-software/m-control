@@ -585,6 +585,23 @@ export async function approve(
   return answer.status;
 }
 
+/**
+ * Makes the hub crash, and waits until it is gone. When it is told to, and not some time after
+ * its start: started() asks it first. Its answer can be lost on the way, so nobody waits for that.
+ * If the request itself did not get there, the hub lives on, and this fails and says so.
+ */
+export async function crash(
+  { state }: Pick<Box, 'state'>,
+  { port, pid }: HubStatus
+): Promise<void> {
+  let answer = 'an answer';
+  await get(port, '/api/test/crash').catch((err) => (answer = String(err)));
+  await until(
+    `hub ${pid} has crashed. The request ended with: ${answer}`,
+    async () => !(await isHubAlive(state, pid))
+  );
+}
+
 /** Makes the hub run in circles. It accepts connections, and answers nothing. */
 export async function hang(box: Pick<Box, 'state' | 'status'>): Promise<void> {
   const { port } = (await box.status()) ?? { port: null };
