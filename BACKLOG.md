@@ -1172,7 +1172,7 @@ Merged on 2026-12-30 as cb45978 (#54), with the three verdicts there; the last o
 adds the column `subject` to the audit. An answer of an action holds no content.
 
 ### B-121 · Leftovers of the store
-`todo` · S · deps: B-119
+`doing` · S · deps: B-119 · branch: b-121-leftovers-of-the-store
 Found by the verifier of B-119, none of it urgent; the details are in its last verdict in #54.
 - A very large damaged store (1 GB, not in the cache) fails its first start with a false reason, "another program is writing
   it": the limit of 5 s counts the time in which the hub itself reads. A real store has a few MB.
@@ -1192,7 +1192,7 @@ Raise the lower limits under `overrides` in `pnpm-workspace.yaml` where they are
 Done when: `pnpm audit` finds nothing, and `pnpm verify` is green on Ubuntu and Windows.
 
 ### B-105 · Dashboard shell with layout modes
-`todo` · M · deps: B-102, B-103, B-115, B-118
+`doing` · M · deps: B-102, B-103, B-115, B-118 · branch: b-105-dashboard-shell-with-layout-modes
 Layout modes chosen by aspect ratio and height (strip, desktop, ultrawide;
 mobile reserved), navigation, theme switch (system, light, dark), tooltips for names that are
 cut (`docs/design/README.md`, "Names that do not fit"), a
