@@ -99,7 +99,7 @@ credential once when it loads, and does not follow the stream.
 
 3. **The page of this part has no design. Build it as described, without a mockup?** It is one centred column on the
    ground of the theme: the full logo, below it the version, then one line that says how things are, and below that
-   what to do. For example: "Signed in. This browser is a device of your hub since 30 December." or "Not signed in. Run
+   what to do. For example: "Signed in since 30 December." or "Not signed in. Run
    `mctl hub open` in a terminal." or "The hub does not answer. Start it: `mctl hub start`". It follows light or dark
    of the system. No button, because nothing can be done on it yet.
    - **a) Yes (advice).** B-124 replaces it with the shell, and the words move into it. A mockup would be drawn for a
