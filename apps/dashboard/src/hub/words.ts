@@ -18,6 +18,7 @@ export interface Words {
 
 const HUB_OPEN = 'mctl hub open';
 const HUB_STATUS = 'mctl hub status';
+const HUB_DEVICES = 'mctl hub devices';
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -54,6 +55,20 @@ export function ageOf(ms: number): string {
   return `${Math.floor(hours / 24)} d`;
 }
 
+/**
+ * "This browser is signed in since 30 December, as 3f9a1c2e." The id as `mctl hub devices` lists it.
+ * Somebody can have changed the storage, and that is no reason to say nothing: what is no time or no
+ * id is left out.
+ */
+function signedInWords(since: string, device: string): string {
+  const day = Number.isNaN(Date.parse(since))
+    ? ''
+    : ` since ${dayOf(new Date(since), new Date())}`;
+  const id = /^[0-9a-f]{8}(?=-)/i.exec(device)?.[0];
+  const as = id === undefined ? '' : `${day && ','} as ${id}`;
+  return `This browser is signed in${day}${as}.`;
+}
+
 /** For the place where the board is. null: nothing is known yet, or `<mc-hub-gone>` says it. */
 export function wordsFor(state: HubState): Words | null {
   switch (state.is) {
@@ -61,20 +76,18 @@ export function wordsFor(state: HubState): Words | null {
     case 'silent':
       return null;
     case 'live':
-      return {
-        // A time that somebody has changed in the storage is no reason to say nothing.
-        is: Number.isNaN(Date.parse(state.since))
-          ? 'This browser is signed in.'
-          : `This browser is signed in since ${dayOf(new Date(state.since), new Date())}.`,
-      };
+      return { is: signedInWords(state.since, state.device) };
     case 'not-signed-in':
       return state.wasBefore
         ? {
             is: 'Not signed in. This browser was signed in before, but the hub does not know it now.',
+            // The hub does not say which of the two it is, and not to a stranger either.
             todo: [
-              '',
+              'It was removed with ',
+              HUB_DEVICES,
+              ', or the hub lost its list of devices: ',
               HUB_STATUS,
-              ' says whether its list of devices is the reason. To sign in, run ',
+              ' says whether it did. To sign in, run ',
               HUB_OPEN,
               ' in a terminal.',
             ],

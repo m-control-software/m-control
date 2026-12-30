@@ -77,6 +77,14 @@ describe('one change for one device', () => {
       topic: 'devices',
       entity: knownOf(1),
     });
+    const gone: Change = { ...added, before: knownOf(1), after: undefined };
+    expect(newsFor(here, gone)).toBeUndefined();
+    expect(newsFor(deviceOf(9, 'this-machine', 'admin'), gone)).toEqual({
+      type: 'gone',
+      topic: 'devices',
+      hubId: knownOf(1).hubId,
+      id: knownOf(1).id,
+    });
   });
 });
 

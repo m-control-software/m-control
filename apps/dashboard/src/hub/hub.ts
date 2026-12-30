@@ -33,8 +33,8 @@ type Door =
 /** How things are between this page and its hub. It is always exactly one of them. */
 export type HubState =
   | { is: 'starting' }
-  /** `since`: when this browser was signed in, by its own clock. */
-  | { is: 'live'; since: string }
+  /** `since`: when this browser was signed in, by its own clock. `device`: its id, as the hub has it. */
+  | { is: 'live'; since: string; device: string }
   /** The hub does not answer. The page goes on by itself. */
   | { is: 'silent' }
   | Door;
@@ -117,7 +117,10 @@ export class Hub {
   readonly state = computed<HubState>(() => {
     if (this.isQuiet() || this.isLost() || this.isLate()) return SILENT;
     const signedIn = this.signedIn();
-    if (signedIn) return { is: 'live', since: signedIn.since };
+    if (signedIn) {
+      const { since, device } = signedIn;
+      return { is: 'live', since, device };
+    }
     return this.door() ?? STARTING;
   });
   /** What the page still has is from `heard()` then. */

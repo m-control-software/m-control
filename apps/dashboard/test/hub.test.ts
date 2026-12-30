@@ -63,6 +63,7 @@ describe('a page that is signed in', () => {
     expect(tab.page.state()).toEqual({
       is: 'live',
       since: '2026-12-01T10:00:00.000Z',
+      device: expect.any(String),
     });
   });
 
@@ -95,6 +96,33 @@ describe('a page that is signed in', () => {
     expect(tab.page.sessions()).toEqual([sessionOf(2)]);
     expect(tab.page.devices()).toEqual([deviceOf(7)]);
     expect(tab.page.isOld()).toBe(false);
+  });
+
+  it('has one device less when another browser is removed, without a reload', async () => {
+    hub.put(deviceOf(7));
+    hub.put(deviceOf(8));
+    const tab = await live();
+    hub.removeDevice(7);
+    expect(await statesFor(tab, 100)).toEqual(['live']);
+    expect(tab.page.devices()).toEqual([deviceOf(8)]);
+    expect(tab.reloads).toBe(0);
+  });
+
+  it('says within a second that it was removed, and is in again with a new code', async () => {
+    hub.put(deviceOf(7));
+    const tab = await live();
+    hub.removeDevice(7, 'mctl_old');
+    expect(await statesFor(tab, 1000)).toEqual(['live', 'not-signed-in']);
+    expect(tab.page.state()).toEqual({ is: 'not-signed-in', wasBefore: true });
+    expect(tab.page.devices()).toEqual([]);
+    const { length } = hub.sockets;
+    await pass(10 * 60_000);
+    // Once a minute, in case that it was the list and not the user.
+    expect(hub.sockets.length - length).toBeLessThanOrEqual(20);
+    hub.codes.add('new');
+    tab.page.offerCode('new');
+    await pass(1000);
+    expect(tab.is).toBe('live');
   });
 
   it('goes on from its cursor after a lost connection, and flickers not', async () => {

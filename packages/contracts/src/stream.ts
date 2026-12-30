@@ -158,14 +158,27 @@ export const SessionGone = z
   );
 export type SessionGone = z.infer<typeof SessionGone>;
 
+export const DeviceGone = z
+  .object({
+    type: z.literal('gone'),
+    topic: z.literal('devices'),
+    cursor: Cursor,
+    hubId: Id,
+    id: Id,
+  })
+  .describe(
+    'This device was removed, and its credential works no more. The device itself is not told: its stream ends with 4401.'
+  );
+export type DeviceGone = z.infer<typeof DeviceGone>;
+
 /**
- * In two steps, by `type` and then by `topic`. With both kinds of `changed` in one list, zod
+ * In two steps, by `type` and then by `topic`. With both kinds of one type in one list, zod
  * throws when it checks the first message, and nothing before that notices.
  */
 export const StreamMessage = z.discriminatedUnion('type', [
   StreamStart,
   StreamSnapshot,
   z.discriminatedUnion('topic', [SessionChanged, DeviceChanged]),
-  SessionGone,
+  z.discriminatedUnion('topic', [SessionGone, DeviceGone]),
 ]);
 export type StreamMessage = z.infer<typeof StreamMessage>;

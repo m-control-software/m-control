@@ -63,8 +63,6 @@ export function newsFor(
   if (has === undefined) {
     if (had === undefined) return undefined;
     const { hubId, id } = had;
-    // Only a session can go today: the contract has no such message for a device, so sending
-    // one fails. Whoever lets a device go adds it there.
     return { type: 'gone', topic, hubId, id } as WithoutCursor<News>;
   }
   if (JSON.stringify(had) === JSON.stringify(has)) return undefined;

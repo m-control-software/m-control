@@ -23,7 +23,7 @@ behaviour, so it starts as an OpenSpec change.
   it receives is strict** and refuses it: an action extends `Action`. The sign-in is the one body that
   does not: nobody is signed in yet whom a key could belong to.
 - **A second kind of one message goes into `StreamMessage` in two steps,** first by `type` and then by `topic`, as
-  `changed` does. In one list, zod throws when it checks the first message; the compiler and the generator see nothing.
+  `changed` and `gone` do. In one list, zod throws when it checks the first message; the compiler and the generator see nothing.
 - Only what JSON Schema can say. The generator refuses the rest, such as `refine` and
   `default`, and names the place. In `.meta()` only a description, a title and examples.
 - It imports only zod, and no Node built-in: it also runs in the browser. It throws nothing
