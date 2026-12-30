@@ -11,7 +11,7 @@ import {
   inject,
   input,
 } from '@angular/core';
-import type { Fitted } from './words';
+import type { Forms } from './words';
 
 /** The fewest letters of a name of which both ends still say something. */
 const BOTH_ENDS = 7;
@@ -73,7 +73,7 @@ const HAIR = 0.1;
 export class Fitter {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
-  private readonly texts = new Map<Element, string | Fitted>();
+  private readonly texts = new Map<Element, string | Forms>();
   private readonly asked = new Set<Element>();
   private readonly watch = new ResizeObserver((entries) =>
     this.fit(entries.map(({ target }) => target))
@@ -91,7 +91,7 @@ export class Fitter {
   }
 
   /** From now on this text is in this element, as much of it as fits. */
-  put(element: Element, text: string | Fitted): void {
+  put(element: Element, text: string | Forms): void {
     if (!this.texts.has(element)) this.watch.observe(element);
     this.texts.set(element, text);
     if (this.asked.size === 0)
@@ -122,64 +122,64 @@ export class Fitter {
       const text = this.texts.get(element);
       return text === undefined ? [] : [{ element, text }];
     });
-    // First everything is written, then everything is read, and then the few that do not fit are
-    // written again. The dots are there only to be measured.
+    // First everything is written, then everything is read, and then what fits is written. A name has the
+    // dots after it, and a text of the page all its forms: only to be measured.
     for (const { element, text } of all)
-      element.textContent = `${wholeOf(text) || EMPTY}${DOTS}`;
+      element.textContent =
+        typeof text === 'string' ? text + DOTS : text.join('');
     const done = all.map(({ element, text }) => fitted(element, text));
     for (const [i, { element, text }] of all.entries()) {
-      const shown = done[i];
-      element.textContent = shown || EMPTY;
-      const whole = wholeOf(text);
+      element.textContent = done[i] || EMPTY;
       // `scrollWidth` does not see it any more, so the element says that its name is cut.
-      if (typeof text === 'string' && shown !== whole)
-        element.setAttribute('data-full', whole);
+      if (typeof text === 'string' && done[i] !== text)
+        element.setAttribute('data-full', text);
       else element.removeAttribute('data-full');
     }
   }
 }
 
-const wholeOf = (text: string | Fitted) =>
-  typeof text === 'string' ? text : text.long;
+const isSame = (a: string | Forms, b: string | Forms) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
-const isSame = (a: string | Fitted, b: string | Fitted) =>
-  typeof a === 'string' || typeof b === 'string'
-    ? a === b
-    : a.long === b.long && a.short === b.short;
-
-/** What has room in the element, which has the whole text and the dots after it now. */
-function fitted(element: Element, text: string | Fitted): string {
-  const whole = wholeOf(text);
-  const node = element.firstChild!;
+/** What has room in the element, which has all of it in a row now. */
+function fitted(element: Element, text: string | Forms): string {
+  const node = element.firstChild;
   const range = element.ownerDocument.createRange();
   const width = (start: number, end: number) => {
-    range.setStart(node, start);
-    range.setEnd(node, end);
+    range.setStart(node!, start);
+    range.setEnd(node!, end);
     return range.getBoundingClientRect().width;
   };
   const room = element.getBoundingClientRect().width + HAIR;
-  const isFitting = whole === '' || width(0, whole.length) <= room;
   // Without a size it is not shown, and nobody knows what fits.
-  if (isFitting || room <= HAIR) return whole;
-  if (typeof text !== 'string') return text.short;
-  const letters = lettersOf(whole);
+  const isShown = room > HAIR;
+  if (typeof text !== 'string') {
+    let start = 0;
+    for (const form of text) {
+      if (!isShown || width(start, start + form.length) <= room) return form;
+      start += form.length;
+    }
+    return text.at(-1)!;
+  }
+  if (!isShown || width(0, text.length) <= room) return text;
+  const letters = lettersOf(text);
   const starts = [0];
   for (const letter of letters) starts.push(starts.at(-1)! + letter.length);
   return shorten(letters, {
     upTo: (n) => width(0, starts[n]),
-    from: (n) => width(starts[n], whole.length),
-    dots: width(whole.length, whole.length + DOTS.length),
+    from: (n) => width(starts[n], text.length),
+    dots: width(text.length, text.length + DOTS.length),
     room,
   });
 }
 
 /**
- * A text that has to fit. A name loses its middle, and a text of the page gets its short form. The element
+ * A text that has to fit. A name loses its middle, and a text of the page gets a shorter form. The element
  * has to be as wide as its room, not as its text.
  */
 @Directive({ selector: '[mcFit]' })
 export class Fit {
-  readonly mcFit = input.required<string | Fitted>();
+  readonly mcFit = input.required<string | Forms>();
   /** What else its width hangs on, such as a status with thinner letters. */
   readonly mcFitWith = input<unknown>();
 

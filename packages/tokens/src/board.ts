@@ -12,7 +12,7 @@ export const BOARD_GAP = SPACE[1];
  * this number never gets larger than that for it.
  */
 export const TILE_MIN = {
-  large: { width: 60, height: 44 },
+  large: { width: 63, height: 44 },
   compact: { width: 38, height: 23 },
 } as const;
 

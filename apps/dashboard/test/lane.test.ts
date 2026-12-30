@@ -121,9 +121,11 @@ describe('the top of the lane', () => {
     const { page, hub, settle } = await lane(two);
     hub.notices.set(['store-replaced']);
     await settle();
-    expect(textOf(page.querySelector('.lane h2'))).toBe('2 need you');
+    const heading = page.querySelector('.lane h2')!;
+    expect(textOf(heading)).toBe('need you');
+    expect(heading.getAttribute('aria-label')).toBe('2 need you');
     expect(textOf(page.querySelector('.lane-body'))).toBe(
-      '2 need you 3 of 3 read clearly Hub: began an empty storeRead'
+      '2need you 3 of 3 read clearly Hub: began an empty storeRead'
     );
   });
 

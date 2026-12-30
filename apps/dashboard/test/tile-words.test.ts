@@ -30,13 +30,13 @@ describe('a session that the hub reads', () => {
   it('has its names, where it runs, and how old the reading is', () => {
     expect(live()).toMatchObject({
       status: 'working',
-      from: { long: 'Claude · Terminal', short: 'Claude' },
+      from: ['Claude · Terminal', 'Claude'],
       read: 'read 2 s ago',
       project: 'tidepool',
       title: 'Fix the flaky sync test',
       branch: 'main',
-      words: { long: 'Working', short: 'Working' },
-      last: { long: 'Read from the registry' },
+      words: ['Working', 'Working'],
+      last: ['Read from the registry'],
       time: '12 min',
     });
   });
@@ -47,12 +47,12 @@ describe('a session that the hub reads', () => {
     ['codex', 'terminal', 'Codex · Terminal'],
     ['grok-build', null, 'Grok Build'],
   ])('says %s in %s as "%s"', (agent, surface, long) => {
-    expect(live({ agent, surface }).from.long).toBe(long);
+    expect(live({ agent, surface }).from[0]).toBe(long);
   });
 
   it('says that it has no name, and leaves the other lines empty', () => {
     expect(live({ project: null, title: null, branch: null })).toMatchObject({
-      project: { long: 'Project unknown', short: 'No name' },
+      project: ['Project unknown', 'No name', '?'],
       title: '',
       branch: '',
     });
@@ -103,15 +103,15 @@ describe('a session that the hub reads', () => {
     [{ status: 'stale' }, 'No reading', 'Nothing was read before'],
   ])('%o: "%s", "%s"', (more, words, last) => {
     const says = live(more);
-    expect(says.words.long).toBe(words);
-    expect(says.last.long).toBe(last);
+    expect(says.words[0]).toBe(words);
+    expect(says.last[0]).toBe(last);
     expect(says.was).toBe('');
   });
 
   it('says of an inferred status that it is one', () => {
     const inferred = (more: Partial<AgentSession>) => {
       const { words, last } = live({ verified: false, ...more });
-      return [words.long, words.short, last.long];
+      return [...words, last[0]];
     };
     expect(inferred({ statusSource: 'log' })).toEqual([
       'Probably working',
@@ -179,26 +179,23 @@ describe('while the hub does not answer', () => {
     const says = silent({ status });
     expect(says).toMatchObject({
       status: 'stale',
-      words: { long: 'No reading' },
+      words: ['No reading', 'No reading'],
       read: 'read 3 min ago',
       time: '3 min',
       waited: null,
     });
     const { words, short } = STATUSES[status];
     const [first] = words;
-    expect(says.last).toEqual({
-      long: `Last seen: ${first.toLowerCase()}${words.slice(1)}`,
-      short: `Was: ${short}`,
-    });
+    expect(says.last).toEqual([
+      `Last seen: ${first.toLowerCase()}${words.slice(1)}`,
+      `Was: ${short}`,
+    ]);
     expect(says.was).toBe(`Was: ${short}`);
   });
 
   it('says that the last status was inferred', () => {
     const { last } = silent({ verified: false });
-    expect(last).toEqual({
-      long: 'Last seen: probably working',
-      short: 'Was: Working?',
-    });
+    expect(last).toEqual(['Last seen: probably working', 'Was: Working?']);
   });
 
   it('what was not read before keeps what it said, and gets the time of the hub', () => {
@@ -208,13 +205,13 @@ describe('while the hub does not answer', () => {
       statusSince: ago(9 * MIN),
     } as const;
     expect(silent(more)).toMatchObject({
-      last: { long: 'Last seen: working' },
+      last: ['Last seen: working', 'Was: Working'],
       was: 'Was: Working',
       time: '3 min',
       read: 'read 3 min ago',
     });
     expect(silent({ status: 'stale' })).toMatchObject({
-      last: { long: 'Nothing was read before' },
+      last: ['Nothing was read before', 'Was: not known'],
       was: 'Was: not known',
     });
   });

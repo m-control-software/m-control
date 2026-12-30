@@ -21,10 +21,10 @@ const PLACE: Record<Place, string> = {
   vscode: 'VS Code',
   desktop: 'Desktop',
 };
-const ANSWER: Record<Place, string> = {
-  terminal: 'Answer in the terminal',
-  vscode: 'Answer in VS Code',
-  desktop: 'Answer in the desktop app',
+const ANSWER: Record<Place, Forms> = {
+  terminal: ['Answer in the terminal'],
+  vscode: ['Answer in VS Code'],
+  desktop: ['Answer in the desktop app', 'Answer in the app'],
 };
 const SOURCE: Record<AgentSession['statusSource'], string> = {
   registry: 'Read from the registry',
@@ -38,25 +38,24 @@ const MEANS: Partial<Record<SessionStatus, string>> = {
   ended: 'The process is gone',
 };
 
-/** A text of the page is never cut. Where the long one has no room, the tile takes the short one. */
-export interface Fitted {
-  long: string;
-  short: string;
-}
-const always = (text: string): Fitted => ({ long: text, short: text });
+/**
+ * A text of the page is never cut. These are its forms, each one shorter than the one before, and the
+ * tile takes the first one that has room. The last one always has: `pnpm look` checks that.
+ */
+export type Forms = readonly [string, ...string[]];
 
 export interface TileWords {
   /** The one that the tile shows. While the hub does not answer, that is not the one of the session. */
   status: SessionStatus;
-  from: Fitted;
+  from: Forms;
   read: string;
   /** A name of the user, or what the tile says when there is none. */
-  project: string | Fitted;
+  project: string | Forms;
   title: string;
   branch: string;
-  words: Fitted;
+  words: Forms;
   /** The last line of a large tile. */
-  last: Fitted;
+  last: Forms;
   /** For a compact tile, which has no last line: what the session was, while the hub does not answer. */
   was: string;
   /** Empty: nobody knows since when. */
@@ -74,32 +73,32 @@ export interface Moment {
   silentSince: number | null;
 }
 
+const NO_PROJECT: Forms = ['Project unknown', 'No name', '?'];
+
 const MIN_MS = 60_000;
 const lower = (words: string) => words[0].toLowerCase() + words.slice(1);
 
 /** "Last seen: probably working": what `stale` says, with `verified` about the status before it. */
-function lastSeen(was: SessionStatus | null, verified: boolean): Fitted {
-  if (was === null)
-    return { long: 'Nothing was read before', short: 'Was: not known' };
+function lastSeen(was: SessionStatus | null, verified: boolean): Forms {
+  if (was === null) return ['Nothing was read before', 'Was: not known'];
   const inferred = !verified;
-  return {
-    long: `Last seen: ${lower(wordsOf(was, { inferred }))}`,
-    short: `Was: ${STATUSES[was].short}${inferred ? '?' : ''}`,
-  };
+  return [
+    `Last seen: ${lower(wordsOf(was, { inferred }))}`,
+    `Was: ${STATUSES[was].short}${inferred ? '?' : ''}`,
+  ];
 }
 
 /** The last line of a session that is read. */
-function lastLine(session: AgentSession): Fitted {
+function lastLine(session: AgentSession): Forms {
   const { status, surface, verified, statusSource, lastStatus } = session;
   if (status === 'stale') return lastSeen(lastStatus, verified);
-  if (status === 'unknown') return always('It cannot say if it waits');
+  if (status === 'unknown')
+    return ['It cannot say if it waits', 'Cannot say if it waits'];
   if (STATUSES[status].needsYou)
-    return always(surface ? ANSWER[surface] : 'Answer where it runs');
+    return surface ? ANSWER[surface] : ['Answer where it runs'];
   if (!verified)
-    return always(
-      statusSource === 'log' ? 'Inferred from the log' : 'Not confirmed'
-    );
-  return always(MEANS[status] ?? SOURCE[statusSource]);
+    return [statusSource === 'log' ? 'Inferred from the log' : 'Not confirmed'];
+  return [MEANS[status] ?? SOURCE[statusSource]];
 }
 
 export function tileWords(session: AgentSession, moment: Moment): TileWords {
@@ -122,39 +121,33 @@ export function tileWords(session: AgentSession, moment: Moment): TileWords {
   const timed = isLost ? silentSince : statusSince;
   const time = timed === null ? '' : durationText(since(timed));
 
-  const words = {
-    long: wordsOf(status, { inferred }),
-    short: `${STATUSES[status].short}${inferred ? '?' : ''}`,
-  };
-  const project = session.project ?? {
-    long: 'Project unknown',
-    short: 'No name',
-  };
+  const words: Forms = [
+    wordsOf(status, { inferred }),
+    `${STATUSES[status].short}${inferred ? '?' : ''}`,
+  ];
+  const project = session.project ?? NO_PROJECT;
   const title = session.title ?? '';
   const branch = session.branch ?? '';
   const agent = AGENT[session.agent];
   const { surface } = session;
   return {
     status,
-    from: {
-      long: surface ? `${agent} · ${PLACE[surface]}` : agent,
-      short: agent,
-    },
+    from: surface ? [`${agent} · ${PLACE[surface]}`, agent] : [agent],
     read: readText(since(silentSince ?? Date.parse(session.readAt))),
     project,
     title,
     branch,
     words,
     last,
-    was: isLost ? last.short : '',
+    was: isLost ? last.at(-1)! : '',
     time,
     waited: needsYou ? waitedPart(statusSince, now) : null,
     label: [
-      typeof project === 'string' ? project : project.long,
+      typeof project === 'string' ? project : project[0],
       title,
       branch,
-      words.long,
-      last.long,
+      words[0],
+      last[0],
       time,
     ]
       .filter(Boolean)
