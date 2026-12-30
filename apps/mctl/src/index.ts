@@ -30,6 +30,7 @@ Usage:
 
   mctl hub start|stop|status  Start, stop or show the hub, which runs in the background
   mctl hub open               Open the dashboard in your browser
+  mctl hub devices            Show which browsers are signed in, and sign one out
 
   mctl rollback               Go back to the version installed before this one
 
