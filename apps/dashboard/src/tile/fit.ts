@@ -75,6 +75,8 @@ export class Fitter {
   private readonly document = inject(DOCUMENT);
   private readonly texts = new Map<Element, string | Forms>();
   private readonly asked = new Set<Element>();
+  /** One for all: the browser corrects every range that there is at each change of a text. */
+  private readonly range = this.document.createRange();
   private readonly watch = new ResizeObserver((entries) =>
     this.fit(entries.map(({ target }) => target))
   );
@@ -127,7 +129,9 @@ export class Fitter {
     for (const { element, text } of all)
       element.textContent =
         typeof text === 'string' ? text + DOTS : text.join('');
-    const done = all.map(({ element, text }) => fitted(element, text));
+    const done = all.map(({ element, text }) =>
+      fitted(element, text, this.range)
+    );
     for (const [i, { element, text }] of all.entries()) {
       element.textContent = done[i] || EMPTY;
       // `scrollWidth` does not see it any more, so the element says that its name is cut.
@@ -142,9 +146,8 @@ const isSame = (a: string | Forms, b: string | Forms) =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /** What has room in the element, which has all of it in a row now. */
-function fitted(element: Element, text: string | Forms): string {
+function fitted(element: Element, text: string | Forms, range: Range): string {
   const node = element.firstChild;
-  const range = element.ownerDocument.createRange();
   const width = (start: number, end: number) => {
     range.setStart(node!, start);
     range.setEnd(node!, end);

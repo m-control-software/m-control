@@ -37,4 +37,6 @@ mc-stage {
   width: calc(var(--u) * var(--wide));
   height: calc(var(--u) * var(--high));
   background: var(--c-grout);
+  /* Each board measures itself. Without this, every one of them would lay out all the others too. */
+  contain: size layout style;
 }
