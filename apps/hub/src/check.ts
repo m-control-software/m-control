@@ -32,19 +32,20 @@ export async function checkHub<
   const store = openMemoryStore(migrations);
   tryStore(store);
   const nothing = () => undefined;
+  const board = new Board();
   const devices = await Devices.open({
     list: undefined,
     save: () => Promise.resolve(),
     secrets,
     now: Date.now,
-    onSignIn: nothing,
+    onSignIn: (device) => board.putDevice(device),
     onNotSaved: nothing,
   });
   let fault: unknown;
-  const board = new Board();
-  const { api, streams } = compose({
+  const { api, streams, removeDevice } = compose({
     board,
     devices,
+    onRemoved: nothing,
     startedAt: new Date().toISOString(),
     isDemo: false,
     notices: [],
@@ -81,8 +82,8 @@ export async function checkHub<
   };
   const ask = async (path: string, headers = {}) =>
     (await get(path, headers)).status;
-  /** What the stream says to the command line, over a WebSocket that is none. */
-  const listen = () => {
+  /** What the stream says to a device, over a WebSocket that is none. */
+  const listen = (credential: string, meanwhile = nothing) => {
     const said: string[] = [];
     const headers = new Headers({ host: address.host });
     const facts = factsOf(headers, address.origin + STREAM.path);
@@ -93,15 +94,25 @@ export async function checkHub<
       send: (text: string) => said.push(JSON.parse(text).type),
       close: (code: number) => said.push(`closed with ${code}`),
     };
-    const credential = devices.cliCredential;
     connection.onOpen(undefined, { raw });
     connection.onMessage({
       data: JSON.stringify({ type: 'hello', credential, cursor: null }),
     });
+    meanwhile();
     connection.onClose();
     if (fault !== undefined) throw fault;
     return said.join(', ');
   };
+  // One browser is removed while it listens, and another one is told.
+  const signIn = () => devices.signIn(devices.newCode());
+  const removed = await signIn();
+  let heard = '';
+  const told = listen((await signIn()).credential, () => {
+    heard = listen(
+      removed.credential,
+      () => void removeDevice(removed.device.id)
+    );
+  });
   const authorization = `Bearer ${devices.cliCredential}`;
   const { path } = routes.health;
   // As a browser that a file on this machine leads here.
@@ -113,7 +124,18 @@ export async function checkHub<
     ['A request without a credential', 401, await ask('/api/-')],
     ['One with a credential', 404, await ask('/api/-', { authorization })],
     ['The stream without a WebSocket', 400, await ask(STREAM.path)],
-    ['The stream', 'start, snapshot', listen()],
+    ['The stream', 'start, snapshot', listen(devices.cliCredential)],
+    [
+      'The stream of a browser that is removed',
+      'start, snapshot, closed with 4401',
+      heard,
+    ],
+    ['The stream of another browser', 'start, snapshot, gone', told],
+    [
+      'The credential of a removed browser',
+      'closed with 4401',
+      listen(removed.credential),
+    ],
     ['The page', 200, start.status],
     [
       'A file of the page for another site',

@@ -24,9 +24,12 @@ to people and scripts, exit codes and `--json` included, is in
 - `mctl hub open` leads the browser through a file, because other users can read a command line. The code in it is never
   printed, and never an argument. What opens the file is `launchOf()` in `apps/mctl/src/commands/hub-open.ts`; on Windows
   with the full path and `windowsHide`. `mctl` does that and never the hub, which runs in the background.
+- `mctl hub devices` says of the file of the devices only what the hub has said: written, not written and why, or not known. Its
+  words and the look for an id are in `apps/mctl/src/commands/hub-devices.ts`, and `hub.ts` asks and prints.
 - `--demo` is taken out of the arguments before `apps/mctl/src/commands/hub.ts` looks the command up, and decides the state
   folder. Print only with `say()` and `fail()` there: they write `--demo` behind every `mctl hub …` of a message, so no
-  message leads from the demo to a command that ends the real hub.
+  message leads from the demo to a command that ends the real hub. A new command of `mctl hub` goes into
+  `withDemoCommands()` of core too.
 - Every wait for the hub has a limit, and the message says what was waited for.
 - No command may depend on a checkout: the same bundle runs from an installed
   version (ADR-0016). `packages/core/src/installation.ts` tells the two apart.

@@ -81,4 +81,12 @@ describe('apply', () => {
     });
     expect(apply(full, gone(9, 'b'))).toEqual({ ...full, cursor: 'b' });
   });
+
+  it('removes a device that is gone, and no session with the same id', () => {
+    const { id } = deviceOf(1);
+    expect(id).toBe(sessionOf(1).id);
+    expect(
+      apply(full, { type: 'gone', topic: 'devices', cursor: 'b', hubId, id })
+    ).toEqual({ ...full, devices: [], cursor: 'b' });
+  });
 });

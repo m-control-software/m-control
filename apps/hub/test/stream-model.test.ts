@@ -201,6 +201,10 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
       const device = knownOf(200 + below(10));
       devices.set(device.id, device);
       hub.board.putDevice(device);
+    } else if (what < 22) {
+      const id = idOf(200 + below(10));
+      devices.delete(id);
+      hub.board.removeDevice(HUB, id);
     } else if (what < 150) {
       client.lose();
     } else if (what < 400) {

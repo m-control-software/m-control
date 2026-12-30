@@ -5,6 +5,7 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   askHub,
+  askHubForDevices,
   askHubForSecret,
   hubLockName,
   hubProcessName,
@@ -12,6 +13,7 @@ import {
   isHubProcess,
   openHubChannel,
   readHubRecord,
+  removeHubDevice,
   showDemo,
 } from '@m-control/core';
 
@@ -512,5 +514,122 @@ describe('showDemo', () => {
     await demoThatSays({ shown: 'yes' });
     const got = await showDemo(state, { scene: 'day' });
     expect(got.outcome).toBe('silent');
+  });
+});
+
+describe('the devices of a hub', () => {
+  const ID = '9b2d7f34-0c1e-4f7a-8a55-1f2e3d4c5b6a';
+  const DEVICE = {
+    id: ID,
+    client: 'browser',
+    createdAt: null,
+    open: 0,
+    removable: true,
+  };
+  beforeEach(() => writeRecord({ pid: ALIVE, proof: PROOF }));
+  /** Says its status, and `value` to every other question. */
+  const hubThatSays = async (value: object) => {
+    const lines: string[] = [];
+    await listenAsHub((socket, line) => {
+      lines.push(line);
+      proven(line.includes('"status"') ? STATUS : value)(socket);
+    });
+    return lines;
+  };
+
+  it('are asked for when the hub has proven itself', async () => {
+    const notWritten = { count: 1, fault: 'ENOSPC' };
+    const lines = await hubThatSays({ devices: [DEVICE], notWritten });
+    expect(await askHubForDevices(state)).toEqual({
+      outcome: 'answered',
+      status: STATUS,
+      devices: [DEVICE],
+      notWritten,
+    });
+    expect(lines).toEqual([
+      '{"command":"status"}\n',
+      '{"command":"devices"}\n',
+    ]);
+  });
+
+  it('are named by their whole id for a removal', async () => {
+    const lines = await hubThatSays({ removed: ID, streams: 2, written: true });
+    expect(await removeHubDevice(state, ID)).toEqual({
+      outcome: 'removed',
+      streams: 2,
+      fault: null,
+    });
+    expect(lines).toEqual([
+      '{"command":"status"}\n',
+      `{"command":"remove-device","id":"${ID}"}\n`,
+    ]);
+  });
+
+  it.each<[object, string]>([
+    [{ written: false, fault: 'ENOSPC' }, 'ENOSPC'],
+    [{ written: false }, 'unknown'],
+    [{ written: 'yes' }, 'unknown'],
+    [{}, 'unknown'],
+  ])('are out, but not for good, with %j', async (more, fault) => {
+    await hubThatSays({ removed: ID, ...more });
+    expect(await removeHubDevice(state, ID)).toEqual({
+      outcome: 'removed',
+      streams: 0,
+      fault,
+    });
+  });
+
+  it.each(['NOT_RUNNING', 'UNKNOWN_COMMAND'] as const)(
+    'are not given, with the reason %s',
+    async (error) => {
+      await hubThatSays({ error });
+      const refused = { outcome: 'refused', reason: error };
+      expect(await askHubForDevices(state)).toEqual(refused);
+      expect(await removeHubDevice(state, ID)).toEqual(refused);
+    }
+  );
+
+  it('waits for a hub that has to wait for its disk', async () => {
+    await listenAsHub((socket, line) => {
+      if (line.includes('"status"')) return proven(STATUS)(socket);
+      setTimeout(
+        () => proven({ removed: ID, streams: 0, written: true })(socket),
+        3500
+      );
+    });
+    expect(await removeHubDevice(state, ID)).toMatchObject({ fault: null });
+  });
+
+  it('are not touched when nobody has proven to be the hub', async () => {
+    writeRecord({ pid: ALIVE, proof: 'another one' });
+    const lines = await hubThatSays({ removed: ID, streams: 0, written: true });
+    expect((await removeHubDevice(state, ID)).outcome).toBe('foreign');
+    expect((await askHubForDevices(state)).outcome).toBe('foreign');
+    expect(lines.filter((line) => !line.includes('"status"'))).toEqual([]);
+  });
+
+  it('are none that an answer without sense has', async () => {
+    expect(await askHubForDevices(state)).toEqual({ outcome: 'nobody' });
+    expect(await removeHubDevice(state, ID)).toEqual({ outcome: 'nobody' });
+    let value: object = {};
+    await listenAsHub((socket, line) =>
+      proven(line.includes('"status"') ? STATUS : value)(socket)
+    );
+    for (value of [
+      {},
+      { devices: 'x' },
+      { devices: [null] },
+      { devices: [{ ...DEVICE, id: 1 }] },
+      { devices: [{ ...DEVICE, removable: undefined }] },
+      { removed: true },
+    ]) {
+      const list = await askHubForDevices(state);
+      expect(list).toEqual({
+        outcome: 'silent',
+        reason: 'an answer that is none of a hub',
+      });
+      const removal = await removeHubDevice(state, ID);
+      expect(removal.outcome).toBe('silent');
+    }
   });
 });

@@ -14,7 +14,7 @@
 //   4. doctor must PASS
 //   5. run the protocol reference tools
 //   6. a run that fails must say so in its exit code
-//   7. the hub: start, ask, sign in, open its stream and stop it, from a folder without node_modules,
+//   7. the hub: start, ask, sign in, open its stream, remove that browser and stop, from a folder without node_modules,
 //      and a demo hub next to it
 //
 // A tool with requiredConfig must ship test/smoke-config.json that supplies
@@ -159,6 +159,7 @@ async function smokeSignIn(address, stateDir) {
   // Signed in, so it is told that there is no such route.
   assert.equal((await ask('/api/none', signedIn)).status, 404);
   await smokeStream(address, body.credential);
+  return async () => (await ask('/api/none', signedIn)).status;
 }
 
 /** A WebSocket to the bundle: only here does the packed `ws` speak. */
@@ -232,7 +233,15 @@ async function smokeHub() {
     const health = await answer.json();
     assert.deepEqual(Object.keys(health), ['status', 'contractVersion']);
     assert.equal(health.status, 'ok');
-    await smokeSignIn(address, join(home, '.m-control', 'state-dev'));
+    const ask = await smokeSignIn(
+      address,
+      join(home, '.m-control', 'state-dev')
+    );
+    const [, id] = /^ {2}([0-9a-f]{8}) {2}browser /m.exec(hub('devices', 0));
+    assert.match(hub(`devices remove ${id}`, 0), /is signed out/);
+    assert.equal(await ask(), 401, 'a removed browser still gets in');
+    assert.match(hub('devices', 0), /No browser is signed in/);
+    hub(`devices remove ${id}`, 1);
     assert.ok(hub('status', 0).includes(address));
     assert.ok(hub('start', 0).includes(address));
     // The demo next to it: the scenes are in the bundle, and each command means its own.

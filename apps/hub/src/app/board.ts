@@ -39,14 +39,16 @@ export class Board {
 
   /** The hub does not show this session any more. One that has ended is still shown. */
   removeSession(hubId: string, id: string): void {
-    const before = this.entities.sessions.get(keyOf(hubId, id));
-    if (before === undefined) return;
-    this.entities.sessions.delete(keyOf(hubId, id));
-    this.tell({ topic: 'sessions', before, after: undefined });
+    this.remove('sessions', hubId, id);
   }
 
   putDevice(device: KnownDevice): void {
     this.put('devices', KnownDevice.parse(device));
+  }
+
+  /** Its own streams have to be closed before: it is not told that it is gone. */
+  removeDevice(hubId: string, id: string): void {
+    this.remove('devices', hubId, id);
   }
 
   /** The entity as it is now. undefined: it is not shown any more. */
@@ -92,6 +94,14 @@ export class Board {
     if (JSON.stringify(before) === JSON.stringify(after)) return;
     entities.set(key, after);
     this.tell({ topic, before, after } as Change);
+  }
+
+  private remove(topic: TopicName, hubId: string, id: string): void {
+    const key = keyOf(hubId, id);
+    const before = this.entities[topic].get(key);
+    if (before === undefined) return;
+    this.entities[topic].delete(key);
+    this.tell({ topic, before, after: undefined } as Change);
   }
 
   private tell(change: Change): void {

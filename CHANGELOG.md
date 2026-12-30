@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A browser can be signed out: `mctl hub devices`.** It lists who is signed in, when each was added and last here, and how
+  many pages it has open now. `mctl hub devices remove <id>` signs one out, or several at a time: its pages say so at once, its
+  credential works no more, also after a restart or a rollback, and every other page counts one device less. All ids are
+  looked up first, and nothing is removed when one of them is wrong. The command line itself cannot be removed. When the list
+  of devices cannot be written, as on a full disk, the browser is out all the same, `mctl` says so and exits with 1, and the hub
+  tries again every minute. The page of a browser says which device it is, such as "as 3f9a1c2e". With `--demo` it is about the
+  demo hub. A browser that was signed in before this version has "not known" for when it was last here, until it is back. A copy of
+  `devices.json` from before a removal that is put back brings the browser back. New on the stream is `gone` for the topic `devices`:
+  the contract has version 7. The specs are `hub`, `hub-api`, `cli` and `dashboard`.
+
 - **A demo hub with made-up sessions**: `mctl hub start --demo`, and `--demo` for `stop`, `status` and `open`. It runs next
   to the real hub, with the folder `demo` in the state folder and the port 29642, 29643 for a checkout, or
   `M_CONTROL_DEMO_PORT`. Each of the two refuses to start on the state of the other. Its page says DEMO next to the version

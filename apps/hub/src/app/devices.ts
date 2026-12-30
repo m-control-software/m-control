@@ -24,6 +24,8 @@ export interface StoredDevice {
   /** null: its credential is in no file. */
   digest: string | null;
   createdAt: string;
+  /** When it last had a stream, to the hour. null: never. Not there: nobody knows. */
+  lastSeenAt?: unknown;
   [more: string]: unknown;
 }
 
@@ -32,6 +34,28 @@ export interface DeviceList {
   hubId: string;
   devices: StoredDevice[];
   [more: string]: unknown;
+}
+
+/** One entry of the file, for the user. Nothing in it is a text of the file. */
+export interface ListedDevice extends Pick<
+  KnownDevice,
+  'id' | 'client' | 'createdAt'
+> {
+  /** undefined: nobody knows, as for one that an older hub has added. */
+  lastSeenAt: string | null | undefined;
+  removable: boolean;
+}
+
+export interface RemovedDevice extends Omit<KnownDevice, 'place'> {
+  place: KnownDevice['place'] | 'unknown';
+}
+export interface Removal {
+  device: RemovedDevice;
+  /**
+   * Settles when the first try to write the file is over, and never rejects. null: the device is not
+   * in the file any more. Otherwise the code of the fault: it is out for as long as this hub runs.
+   */
+  written: Promise<string | null>;
 }
 
 /** What only an adapter can do. */
@@ -49,7 +73,10 @@ export interface DevicesOptions {
   secrets: Secrets;
   now(): number;
   onSignIn(device: KnownDevice): void;
-  /** The list of the first start could not be saved. The hub goes on without that. */
+  /**
+   * The file could not be written, and the hub goes on. It is called once for one fault, however
+   * often the hub tries again.
+   */
   onNotSaved(fault: unknown): void;
 }
 
@@ -57,6 +84,8 @@ export interface DevicesOptions {
 const PREFIX = 'mctl_';
 const CODE_MS = 60_000;
 export const MAX_CODES = 8;
+/** How exact "last here" is. Each browser that comes back costs one write in this time at most. */
+const SEEN_MS = 60 * 60 * 1000;
 
 const HERE = 'this-machine';
 /**
@@ -72,18 +101,43 @@ const BROWSER_SCOPES: Scope[] = [
   'admin',
 ];
 
+type Change = (list: DeviceList) => DeviceList;
+const unchanged: Change = (list) => list;
+const adding =
+  (entry: StoredDevice): Change =>
+  (list) => ({ ...list, devices: [...list.devices, entry] });
+const without =
+  (id: string): Change =>
+  (list) => ({
+    ...list,
+    devices: list.devices.filter((entry) => entry.id !== id),
+  });
+
+const codeOf = (fault: unknown) =>
+  String((fault as { code?: unknown } | undefined)?.code ?? 'unknown');
 const isCli = ({ client }: StoredDevice) => client === 'cli';
 const isScope = (word: string): word is Scope =>
   (Scope.options as string[]).includes(word);
 
+/**
+ * The list in memory is what counts, and the file follows it.
+ *
+ * **It changes only by one change, applied to what is there at that moment.** It is never set to
+ * what was written: a device that was removed during that write would be back, here and with the next
+ * write in the file too, and nobody would see it.
+ */
 export class Devices {
   /** What `mctl` gets over the local channel. It ends with this hub and is in no file. */
   readonly cliCredential: string;
   private readonly cliDigest: string;
   /** The codes that are open, the oldest first, and when each was made. */
   private readonly codes = new Map<string, number>();
-  /** One change after the other, so that none is lost. */
-  private lastChange: Promise<unknown> = Promise.resolve();
+  /** One write after the other, each with the list of its moment. */
+  private lastWrite: Promise<unknown> = Promise.resolve();
+  /** The ids that were removed here, and can still be in the file. */
+  private readonly unwritten = new Set<string>();
+  /** The code of the fault of the last write. null: it worked. */
+  private fault: string | null = null;
 
   private constructor(
     private list: DeviceList,
@@ -106,11 +160,10 @@ export class Devices {
       // An entry of its own, so that its id stays the same from one hub to the next.
       const cli = devices.entry('cli', CLI_SCOPES, null);
       try {
-        await devices.add(cli);
-      } catch (err) {
+        await devices.write(adding(cli));
+      } catch {
         // Only who signs in now would be lost, and the sign-in finds that out by itself.
-        devices.list = { ...list, devices: [...list.devices, cli] };
-        options.onNotSaved(err);
+        devices.list = adding(cli)(devices.list);
       }
     }
     return devices;
@@ -144,6 +197,77 @@ export class Devices {
     });
   }
 
+  /** Every entry of the file, also one that this hub does not trust. */
+  all(): ListedDevice[] {
+    const { createdAt } = KnownDevice.shape;
+    return this.list.devices.map((entry) => {
+      const known = this.describe(entry, this.device(entry, []));
+      const isKnown = isCli(entry) || this.trusted(entry) !== undefined;
+      return {
+        id: entry.id,
+        client: isKnown ? known.client : 'other',
+        createdAt: known.createdAt,
+        lastSeenAt: createdAt.safeParse(entry.lastSeenAt).data,
+        removable: !isCli(entry),
+      };
+    });
+  }
+
+  /** How many removals are not in the file, and why. null: all of them are, or the first try runs. */
+  get notWritten(): { count: number; fault: string } | null {
+    const { fault, unwritten } = this;
+    return fault !== null && unwritten.size > 0
+      ? { count: unwritten.size, fault }
+      : null;
+  }
+
+  /**
+   * Takes a device out. When this returns, its credential is refused, whatever becomes of the file.
+   * Who ends its streams is compose().
+   */
+  remove(id: string): Removal | 'NO_SUCH_DEVICE' | 'IS_THE_COMMAND_LINE' {
+    const entries = this.list.devices.filter((entry) => entry.id === id);
+    if (entries.length === 0) return 'NO_SUCH_DEVICE';
+    if (entries.some(isCli)) return 'IS_THE_COMMAND_LINE';
+    const [entry] = entries;
+    const trusted = this.trusted(entry);
+    const known = this.describe(entry, trusted ?? this.device(entry, []));
+    const device: RemovedDevice = trusted
+      ? known
+      : { ...known, client: 'other', place: 'unknown' };
+    this.list = without(id)(this.list);
+    this.unwritten.add(id);
+    return { device, written: this.writeNow() };
+  }
+
+  /** Tries again to write the removals that are not in the file. Without one it does nothing. */
+  async writeAgain(): Promise<void> {
+    if (this.unwritten.size === 0) return;
+    // It can be the first try of one of them.
+    await this.lastWrite;
+    if (this.unwritten.size > 0) await this.writeNow();
+  }
+
+  /** These devices have a stream now. It is written only when what is noted is too old. */
+  seen(ids: Iterable<string>): void {
+    const now = this.options.now();
+    const here = new Set(ids);
+    const isDue = ({ id, lastSeenAt }: StoredDevice) => {
+      const age = now - Date.parse(String(lastSeenAt));
+      // Also when it is no time, or one that has not been yet.
+      return here.has(id) && !(age >= 0 && age < SEEN_MS);
+    };
+    if (!this.list.devices.some(isDue)) return;
+    const lastSeenAt = new Date(now).toISOString();
+    this.list = {
+      ...this.list,
+      devices: this.list.devices.map((entry) =>
+        isDue(entry) ? { ...entry, lastSeenAt } : entry
+      ),
+    };
+    void this.writeNow();
+  }
+
   /** A code for one sign-in, for whoever may use the local channel. */
   newCode(): string {
     for (const oldest of this.codes.keys()) {
@@ -173,7 +297,7 @@ export class Devices {
       this.options.secrets.digest(credential)
     );
     try {
-      await this.add(entry);
+      await this.write(adding(entry));
     } catch (err) {
       // It was traded for nothing, so it is still good for as long as it has left.
       this.codes.set(code, madeAt);
@@ -196,6 +320,7 @@ export class Devices {
       scopes,
       digest,
       createdAt: new Date(this.options.now()).toISOString(),
+      lastSeenAt: null,
     };
   }
 
@@ -225,13 +350,33 @@ export class Devices {
     };
   }
 
-  private add(entry: StoredDevice): Promise<void> {
-    const change = this.lastChange.then(async () => {
-      const next = { ...this.list, devices: [...this.list.devices, entry] };
-      await this.options.save(next);
-      this.list = next;
+  /**
+   * Writes the list with one change, and makes that change here when it is on the disk. When it
+   * rejects, the old file is still there and nothing has changed.
+   */
+  private write(change: Change): Promise<void> {
+    const turn = this.lastWrite.then(async () => {
+      const covered = [...this.unwritten];
+      try {
+        await this.options.save(change(this.list));
+      } catch (err) {
+        const code = codeOf(err);
+        if (code !== this.fault) this.options.onNotSaved(err);
+        this.fault = code;
+        throw err;
+      }
+      this.fault = null;
+      // To what is there now, which can be another list than the one that was written.
+      this.list = change(this.list);
+      // One that was removed meanwhile is still in the file.
+      for (const id of covered) this.unwritten.delete(id);
     });
-    this.lastChange = change.catch(() => undefined);
-    return change;
+    this.lastWrite = turn.catch(() => undefined);
+    return turn;
+  }
+
+  /** Writes the list as it is. Gives the code of the fault, or null. */
+  private writeNow(): Promise<string | null> {
+    return this.write(unchanged).then(() => null, codeOf);
   }
 }

@@ -272,6 +272,27 @@ describe('a file with the wrong content', () => {
     });
   });
 
+  // A browser that is back before the hub has told it: "last here" is written then.
+  it('is told while another change is being written, and neither is lost', async () => {
+    fs.writeFileSync(at('devices.json'), 'x');
+    await (await open()).save(OTHER);
+    for (let round = 0; round < 20; round += 1) {
+      const { save, told } = await open();
+      const both = round % 2 ? [told(), save(LIST)] : [save(LIST), told()];
+      expect(await Promise.allSettled(both)).toEqual(
+        both.map(() => ({ status: 'fulfilled', value: undefined }))
+      );
+      expect(JSON.parse(text())).toEqual(LIST);
+      expect(fs.readdirSync(state).sort()).toEqual([
+        'devices.json',
+        'devices.unreadable.json',
+      ]);
+      // As a hub that did not run leaves it.
+      const untold = { ...OTHER, replaced: 'devices.unreadable.json' };
+      fs.writeFileSync(at('devices.json'), JSON.stringify(untold));
+    }
+  });
+
   it('writes nothing when there is nothing to tell', async () => {
     const { save, told } = await open();
     await save(LIST);

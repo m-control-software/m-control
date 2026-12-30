@@ -42,11 +42,17 @@ export function apply(
         : { ...board, devices: put(board.devices, message.entity), cursor };
     case 'gone': {
       const isIt = isSame(message);
-      return {
-        ...board,
-        sessions: board.sessions.filter((one) => !isIt(one)),
-        cursor,
-      };
+      return message.topic === 'sessions'
+        ? {
+            ...board,
+            sessions: board.sessions.filter((one) => !isIt(one)),
+            cursor,
+          }
+        : {
+            ...board,
+            devices: board.devices.filter((one) => !isIt(one)),
+            cursor,
+          };
     }
   }
 }

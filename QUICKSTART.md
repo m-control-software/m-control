@@ -128,6 +128,10 @@ mctl hub open              # its dashboard, in your browser
 made-up sessions, next to the real one and with an address of its own. Its page says DEMO and has a frame. `--demo=twenty`
 or `--demo=every-status` shows something else, and `mctl hub stop --demo` ends it. Until B-125 the page only counts the sessions.
 
+**To sign a browser out:** `mctl hub devices` lists who is signed in and when each was last here, and the page of a browser says
+which line is its own. `mctl hub devices remove <id>` signs it out at once, also several at a time; the first four characters
+of an id are enough. `mctl hub open` signs it in again, as a new one.
+
 ## Development workflow
 
 ```bash

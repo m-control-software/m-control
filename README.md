@@ -59,7 +59,8 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
   hangs, the page says so and since when, and it goes on when the hub is back. Chrome and Edge can install it as an app,
   with the button in the address bar. When no browser opens, open the file that the command names, within a
   minute: a `.html` file can be bound to another program on your computer. Each browser is signed in by itself, and
-  the installed hub and the one of a checkout are two addresses.
+  the installed hub and the one of a checkout are two addresses. `mctl hub devices` lists the browsers, and
+  `mctl hub devices remove <id>` signs one out.
 - **A demo:** `mctl hub start --demo` starts a second hub with made-up sessions, and `stop`, `status` and `open` take
   `--demo` too. Its page says DEMO and has a frame around it. It keeps everything in the folder `demo` of the state folder,
   which you can delete when it does not run, and an update leaves it alone. Its port is 29642 (29643 for a checkout), or
@@ -110,6 +111,7 @@ mctl run hello-world --json      # raw NDJSON event passthrough
 mctl doctor                      # diagnose config, discovery, runtimes
 mctl hub start                   # start the hub, which runs in the background
 mctl hub open                    # open its dashboard in your browser
+mctl hub devices                 # who is signed in; `remove <id>` signs a browser out
 mctl rollback                    # back to the version installed before
 mctl --version                   # which version runs, and from where
 mctl --help                      # show help

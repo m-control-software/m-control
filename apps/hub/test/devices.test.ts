@@ -1,5 +1,5 @@
 import { KnownDevice } from '@m-control/contracts';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { secrets } from '../src/adapters/secrets';
 import {
   type DeviceList,
@@ -7,6 +7,7 @@ import {
   MAX_CODES,
   type StoredDevice,
 } from '../src/app/devices';
+import { idOf } from './entities';
 
 /** The list in memory, with a clock and a file of the test. The real file: devices-file.test.ts. */
 
@@ -19,12 +20,14 @@ let saved: DeviceList[];
 let save: (list: DeviceList) => Promise<void>;
 let signedIn: string[];
 let told: KnownDevice[];
+let notSaved: unknown[];
 
 beforeEach(() => {
   now = Date.parse('2026-12-29T10:00:00Z');
   saved = [];
   signedIn = [];
   told = [];
+  notSaved = [];
   save = async (list) => void saved.push(structuredClone(list));
 });
 
@@ -38,7 +41,7 @@ const open = (list?: DeviceList) =>
       signedIn.push(device.id);
       told.push(device);
     },
-    onNotSaved: () => signedIn.push('NOT SAVED'),
+    onNotSaved: (fault) => notSaved.push(fault),
   });
 /** What the next hub reads. */
 const reopen = () => open(saved.at(-1));
@@ -72,6 +75,7 @@ describe('the first start', () => {
         scopes: ['status', 'content'],
         digest: null,
         createdAt: '2026-12-29T10:00:00.000Z',
+        lastSeenAt: null,
       },
     ]);
     expect(devices.find(devices.cliCredential)).toEqual({
@@ -85,7 +89,7 @@ describe('the first start', () => {
   it('goes on when nothing can be saved, and says so', async () => {
     save = () => Promise.reject(new Error('ENOSPC'));
     const devices = await open();
-    expect(signedIn).toEqual(['NOT SAVED']);
+    expect(notSaved).toHaveLength(1);
     expect(devices.find(devices.cliCredential)).toBeDefined();
 
     // The first sign-in that can be saved brings the rest along.
@@ -207,6 +211,341 @@ describe('two sign-ins at the same moment', () => {
     const next = await reopen();
     for (const { credential, device } of both)
       expect(next.find(credential)).toEqual(device);
+  });
+});
+
+/** A file that is written only when the test says so, one write after the other. */
+function slowly() {
+  const waiting: { list: DeviceList; end: (fault?: Error) => void }[] = [];
+  save = (list) =>
+    new Promise((resolve, reject) => {
+      const end = (fault?: Error) => {
+        waiting.shift();
+        if (fault) return reject(fault);
+        saved.push(structuredClone(list));
+        resolve();
+      };
+      waiting.push({ list: structuredClone(list), end });
+    });
+  return {
+    /** The write that is running, when it has begun. */
+    next: () =>
+      vi.waitFor(() => {
+        expect(waiting).toHaveLength(1);
+        return waiting[0];
+      }),
+    waiting,
+  };
+}
+const full = () => Object.assign(new Error('full'), { code: 'ENOSPC' });
+const idsOf = (list: DeviceList | undefined) =>
+  list?.devices.map(({ id }) => id);
+/** Takes one out that is there. */
+function removeFrom(devices: Devices, id: string) {
+  const removed = devices.remove(id);
+  if (typeof removed === 'string') throw new Error(removed);
+  return removed;
+}
+
+describe('a removal and a write at the same moment', () => {
+  // The prototype of B-126 set the list to what was written, and brought the device back.
+  it('stays out when a sign-in was being saved', async () => {
+    const devices = await open();
+    const old = await devices.signIn(devices.newCode());
+    const file = slowly();
+    const signIn = devices.signIn(devices.newCode());
+    const first = await file.next();
+    expect(idsOf(first.list)).toContain(old.device.id);
+
+    const { written } = removeFrom(devices, old.device.id);
+    expect(devices.find(old.credential)).toBeUndefined();
+    first.end();
+    const added = await signIn;
+    expect(devices.find(old.credential)).toBeUndefined();
+    expect(devices.find(added.credential)).toEqual(added.device);
+
+    (await file.next()).end();
+    expect(await written).toBeNull();
+    expect(idsOf(saved.at(-1))).toEqual([expect.any(String), added.device.id]);
+    const next = await reopen();
+    expect(next.find(old.credential)).toBeUndefined();
+    expect(next.find(added.credential)).toEqual(added.device);
+  });
+
+  it('is not called written by the write that began before it', async () => {
+    const devices = await open();
+    const old = await devices.signIn(devices.newCode());
+    const file = slowly();
+    const signIn = devices.signIn(devices.newCode());
+    const first = await file.next();
+    const { written } = removeFrom(devices, old.device.id);
+    first.end();
+    await signIn;
+    (await file.next()).end(full());
+    expect(await written).toBe('ENOSPC');
+    expect(devices.notWritten).toEqual({ count: 1, fault: 'ENOSPC' });
+    expect(idsOf(saved.at(-1))).toContain(old.device.id);
+  });
+
+  it('holds for two removals, and for a sign-in that fails between them', async () => {
+    const devices = await open();
+    const olds = [
+      await devices.signIn(devices.newCode()),
+      await devices.signIn(devices.newCode()),
+    ];
+    const file = slowly();
+    const one = removeFrom(devices, olds[0].device.id);
+    const signIn = devices.signIn(devices.newCode());
+    const two = removeFrom(devices, olds[1].device.id);
+    (await file.next()).end();
+    expect(await one.written).toBeNull();
+    const failed = expect(signIn).rejects.toThrow('full');
+    (await file.next()).end(full());
+    await failed;
+    (await file.next()).end();
+    expect(await two.written).toBeNull();
+    expect(devices.notWritten).toBeNull();
+    expect(devices.known().map(({ client }) => client)).toEqual(['cli']);
+    expect(saved.at(-1)?.devices).toHaveLength(1);
+  });
+
+  it('is the same for a note of when a device was here', async () => {
+    const devices = await open();
+    const old = await devices.signIn(devices.newCode());
+    const file = slowly();
+    devices.seen([old.device.id]);
+    const note = await file.next();
+    const { written } = removeFrom(devices, old.device.id);
+    note.end();
+    (await file.next()).end();
+    expect(await written).toBeNull();
+    expect(idsOf(saved.at(-1))).not.toContain(old.device.id);
+    expect(devices.find(old.credential)).toBeUndefined();
+  });
+});
+
+describe('a removal', () => {
+  it('takes one device out, and says what it was', async () => {
+    const devices = await open(listOf(stored(), stored({ id: HUB })));
+    const { device, written } = removeFrom(devices, ID);
+    expect(device).toEqual({
+      hubId: HUB,
+      id: ID,
+      client: 'browser',
+      place: 'this-machine',
+      scopes: ['status'],
+      createdAt: '2026-12-29T09:00:00.000Z',
+    });
+    expect(await written).toBeNull();
+    // The command line is added to a list that has none.
+    expect(saved.at(-1)?.devices.map(({ id, client }) => [id, client])).toEqual(
+      [
+        [HUB, 'browser'],
+        [expect.any(String), 'cli'],
+      ]
+    );
+    expect(devices.remove(ID)).toBe('NO_SUCH_DEVICE');
+  });
+
+  it('knows no other id', async () => {
+    const devices = await open(listOf(stored()));
+    const before = saved.length;
+    for (const id of ['', ID.slice(0, 8), ID.toUpperCase(), '__proto__'])
+      expect(devices.remove(id)).toBe('NO_SUCH_DEVICE');
+    expect(devices.find('mctl_known')).toBeDefined();
+    expect(saved).toHaveLength(before);
+  });
+
+  it.each<[string, Partial<StoredDevice>]>([
+    ['as it should be', { digest: null }],
+    ['with a digest', {}],
+    ['at a place that nobody knows', { digest: null, place: 'orbit' }],
+  ])('refuses the command line, %s', async (_what, more) => {
+    const devices = await open(listOf(stored({ client: 'cli', ...more })));
+    expect(devices.remove(ID)).toBe('IS_THE_COMMAND_LINE');
+    expect(devices.find(devices.cliCredential)?.id).toBe(ID);
+    expect(saved).toEqual([]);
+  });
+
+  it('takes out what this hub does not trust, and keeps all else that it does not know', async () => {
+    const list = {
+      ...listOf(
+        stored({ client: 'fridge', place: 'orbit', scopes: ['teleport'] }),
+        stored({ id: HUB, label: 'Desk' })
+      ),
+      theme: 1,
+    };
+    const devices = await open(list);
+    const { device, written } = removeFrom(devices, ID);
+    // No word of the file: this goes to a log and to the audit.
+    expect(device).toMatchObject({ client: 'other', scopes: [] });
+    expect(await written).toBeNull();
+    expect(saved.at(-1)).toMatchObject({
+      theme: 1,
+      devices: [{ label: 'Desk' }, { client: 'cli' }],
+    });
+  });
+
+  it('leaves an open code as it is', async () => {
+    const devices = await open();
+    const { device } = await devices.signIn(devices.newCode());
+    const code = devices.newCode();
+    removeFrom(devices, device.id);
+    await expect(devices.signIn(code)).resolves.toBeDefined();
+  });
+});
+
+describe('a removal that cannot be written', () => {
+  it('counts at once, and is written with the next change', async () => {
+    const devices = await open(listOf(stored()));
+    const works = save;
+    save = () => Promise.reject(full());
+    const { written } = removeFrom(devices, ID);
+    expect(devices.find('mctl_known')).toBeUndefined();
+    expect(await written).toBe('ENOSPC');
+    expect(devices.notWritten).toEqual({ count: 1, fault: 'ENOSPC' });
+    expect((await reopen()).find('mctl_known')).toBeDefined();
+
+    save = works;
+    await devices.signIn(devices.newCode());
+    expect(devices.notWritten).toBeNull();
+    expect((await reopen()).find('mctl_known')).toBeUndefined();
+  });
+
+  it('is tried again, and only then', async () => {
+    const devices = await open(listOf(stored(), stored({ id: HUB })));
+    const works = save;
+    let tries = 0;
+    save = () => {
+      tries += 1;
+      return Promise.reject(full());
+    };
+    await devices.writeAgain();
+    expect(tries).toBe(0);
+    for (const id of [ID, HUB]) await removeFrom(devices, id).written;
+    await devices.writeAgain();
+    expect(tries).toBe(3);
+    expect(devices.notWritten).toEqual({ count: 2, fault: 'ENOSPC' });
+    // Once for one fault, however often it is tried.
+    expect(notSaved).toHaveLength(1);
+
+    save = works;
+    await devices.writeAgain();
+    expect(devices.notWritten).toBeNull();
+    expect(saved.at(-1)?.devices.map(({ client }) => client)).toEqual(['cli']);
+  });
+
+  it('says so also when the fault has no code', async () => {
+    const devices = await open(listOf(stored()));
+    save = () => Promise.reject('x');
+    expect(await removeFrom(devices, ID).written).toBe('unknown');
+  });
+});
+
+describe('when a device was last here', () => {
+  const HOUR = 60 * 60 * 1000;
+  const lastSeen = (devices: Devices, id = ID) =>
+    devices.all().find((device) => device.id === id)?.lastSeenAt;
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('is never for a new one, and not known for one from before', async () => {
+    const devices = await open(
+      listOf(stored(), stored({ id: HUB, lastSeenAt: 'yesterday' }))
+    );
+    const { device } = await devices.signIn(devices.newCode());
+    expect(lastSeen(devices, device.id)).toBeNull();
+    expect(lastSeen(devices)).toBeUndefined();
+    expect(lastSeen(devices, HUB)).toBeUndefined();
+  });
+
+  it('is written once an hour at most, however often it comes back', async () => {
+    const ids = [1, 2, 3, 4, 5].map(idOf);
+    const devices = await open(
+      listOf(
+        stored({ client: 'cli', digest: null }),
+        ...ids.map((id) => stored({ id }))
+      )
+    );
+    for (let round = 0; round < 100; round += 1) {
+      now += 30_000;
+      for (const id of ids) devices.seen([id]);
+      await settle();
+    }
+    // 50 minutes, and five browsers.
+    expect(saved.length).toBeLessThanOrEqual(5);
+    expect(saved.at(-1)?.devices.at(-1)?.lastSeenAt).toBe(
+      '2026-12-29T10:00:30.000Z'
+    );
+    const before = saved.length;
+    now += HOUR;
+    // All that are due go into one write.
+    devices.seen(ids);
+    await settle();
+    expect(saved).toHaveLength(before + 1);
+    for (const id of ids)
+      expect(lastSeen(devices, id)).toBe(new Date(now).toISOString());
+    expect(lastSeen(await reopen(), ids[0])).toBe(new Date(now).toISOString());
+  });
+
+  it('does not wait for a clock that was set back', async () => {
+    const devices = await open(listOf(stored()));
+    devices.seen([ID]);
+    now -= 24 * HOUR;
+    devices.seen([ID]);
+    expect(lastSeen(devices)).toBe('2026-12-28T10:00:00.000Z');
+  });
+
+  it('has no other effect when it cannot be written, and is not tried all the time', async () => {
+    const devices = await open(listOf(stored()));
+    const written = saved.length;
+    let tries = 0;
+    save = () => {
+      tries += 1;
+      return Promise.reject(full());
+    };
+    for (let round = 0; round < 10; round += 1) devices.seen([ID]);
+    await settle();
+    expect(tries).toBe(1);
+    expect(notSaved).toHaveLength(1);
+    expect(devices.find('mctl_known')).toBeDefined();
+    // Only a removal has to be told, and only that is tried again.
+    expect(devices.notWritten).toBeNull();
+    await devices.writeAgain();
+    expect(tries).toBe(1);
+    expect(saved).toHaveLength(written);
+  });
+
+  it('is nothing for a device that is not there', async () => {
+    const devices = await open(listOf(stored({ client: 'cli', digest: null })));
+    devices.seen([HUB]);
+    await settle();
+    expect(saved).toEqual([]);
+  });
+});
+
+describe('every entry of the file', () => {
+  it('is in the list, with no word of the file that this hub does not know', async () => {
+    const devices = await open(
+      listOf(
+        stored({ client: 'cli', digest: null, id: HUB }),
+        stored({ id: idOf(1), lastSeenAt: '2026-12-28T10:00:00.000Z' }),
+        stored({ id: idOf(2), client: 'browser', place: 'orbit' }),
+        stored({ id: idOf(3), client: '\u001b[2J', createdAt: '\u001b[2J' })
+      )
+    );
+    const createdAt = '2026-12-29T09:00:00.000Z';
+    expect(devices.all()).toEqual([
+      { id: HUB, client: 'cli', createdAt, removable: false },
+      {
+        id: idOf(1),
+        client: 'browser',
+        createdAt,
+        lastSeenAt: '2026-12-28T10:00:00.000Z',
+        removable: true,
+      },
+      { id: idOf(2), client: 'other', createdAt, removable: true },
+      { id: idOf(3), client: 'other', createdAt: null, removable: true },
+    ]);
   });
 });
 
