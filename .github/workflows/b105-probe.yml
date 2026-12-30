@@ -1,5 +1,5 @@
-# TEMPORARY, for B-105: `mctl hub open` with the real default browser of Windows. Removed again
-# on this branch.
+# TEMPORARY, for B-105: which command opens a file of any name on Windows. Removed again on this
+# branch.
 name: B-105 probe (temporary)
 
 on:
@@ -9,65 +9,58 @@ on:
 
 jobs:
   open:
-    name: mctl hub open, windows
+    name: ways to open a file, windows
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          install: false
-          node-version-file: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+          node-version: 24
       - name: write the probe
         shell: bash
         run: |
           cat > "$RUNNER_TEMP/probe.mjs" <<'B105EOF'
-          import { spawnSync } from 'node:child_process';
-          import { existsSync, readFileSync } from 'node:fs';
+          import { spawn } from 'node:child_process';
+          import { createServer } from 'node:http';
+          import { mkdirSync, writeFileSync } from 'node:fs';
           import { join } from 'node:path';
-          const [script, state, ...rest] = process.argv.slice(2);
-          const env = { ...process.env, M_CONTROL_HUB_PORT: '0' };
-          if (rest[0] !== 'default') env.M_CONTROL_STATE_DIR = state;
-          const mctl = (...a) => {
-            const t = Date.now();
-            const r = spawnSync(process.execPath, [script, 'hub', ...a], { env, encoding: 'utf8', timeout: 60000 });
-            console.log(`$ mctl hub ${a.join(' ')} -> ${r.status} in ${Date.now() - t} ms\n${r.stdout}${r.stderr}`);
-            return r;
+          import { pathToFileURL } from 'node:url';
+          const seen = new Set();
+          const server = createServer((req, res) => {
+            const m = /^\/hit\/(\d+)/.exec(req.url);
+            if (m) seen.add(m[1]);
+            res.writeHead(200, { 'content-type': 'text/html' });
+            res.end('<!doctype html><title>x</title>');
+          }).listen(0, '127.0.0.1');
+          await new Promise((r) => server.once('listening', r));
+          const origin = `http://127.0.0.1:${server.address().port}`;
+          const rundll = join(process.env.SystemRoot, 'System32', 'rundll32.exe');
+          const o = { windowsHide: true, stdio: 'ignore' };
+          const ways = {
+            'url.dll path': (f) => spawn(rundll, ['url.dll,FileProtocolHandler', f], o),
+            'url.dll file-url': (f) => spawn(rundll, ['url.dll,FileProtocolHandler', pathToFileURL(f).href], o),
+            'shell32 path': (f) => spawn(rundll, ['shell32.dll,ShellExec_RunDLL', f], o),
+            'shell32 file-url': (f) => spawn(rundll, ['shell32.dll,ShellExec_RunDLL', pathToFileURL(f).href], o),
+            'cmd start': (f) => spawn(join(process.env.SystemRoot, 'System32', 'cmd.exe'), ['/d', '/s', '/c', `start "" "${f}"`], { ...o, windowsVerbatimArguments: true }),
           };
-          const browsers = () => JSON.parse(readFileSync(join(state, 'devices.json'), 'utf8')).devices.filter((d) => d.client === 'browser').length;
-          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-          mctl('start');
-          let ok = true;
-          for (const round of ['first', 'second', 'third']) {
-            mctl('open');
+          const folders = ['plain', 'a space', 'Micha\u0142 \u017a', 'Zo\u00eb', '100% & (x)', 'a%20b', "o'neil, x", '\u65e5\u672c', '#hash;x'];
+          let id = 0;
+          for (const [name, way] of Object.entries(ways)) for (const folder of folders) {
+            const n = String(++id);
+            const dir = join(process.env.RUNNER_TEMP, 'p', n, folder);
+            mkdirSync(dir, { recursive: true });
+            const file = join(dir, 'open.html');
+            writeFileSync(file, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${origin}/hit/${n}/#code=x">`);
             const t = Date.now();
-            for (let i = 0; i < 90 && browsers() === 0; i++) await sleep(500);
-            console.log(`PROBE ${round}: ${browsers()} browser(s) signed in, ${Date.now() - t} ms after open`);
-            await sleep(6000);
-            if (browsers() !== 1) ok = false;
+            const child = way(file);
+            const code = await Promise.race([new Promise((r) => child.on('exit', r)), new Promise((r) => setTimeout(() => r('still there'), 3000))]);
+            const limit = id === 1 ? 30000 : 6000;
+            while (!seen.has(n) && Date.now() - t < limit) await new Promise((r) => setTimeout(r, 50));
+            console.log('PROBE', name.padEnd(18), JSON.stringify(folder).padEnd(16), seen.has(n) ? `ARRIVED ${Date.now() - t} ms` : 'did not arrive', 'exit', code);
           }
-          console.log('PROBE after all:', browsers(), 'browser(s)');
-          console.log(readFileSync(join(state, 'logs', 'hub.log'), 'utf8'));
-          mctl('stop');
-          console.log('PROBE file left:', existsSync(join(state, 'open.html')));
-          process.exit(ok ? 0 : 1);
+          await new Promise((r) => setTimeout(r, 3000));
+          console.log('PROBE all that arrived:', [...seen].join(' '));
+          process.exit(0);
           B105EOF
-      - name: from the checkout, in a folder with a space
-        shell: bash
-        run: node "$RUNNER_TEMP/probe.mjs" apps/mctl/dist/bundle/index.js "$RUNNER_TEMP/state one"
-      - name: from the checkout, in a folder with a letter that the code page does not have
-        if: always()
-        shell: pwsh
-        run: node "$env:RUNNER_TEMP/probe.mjs" apps/mctl/dist/bundle/index.js "$env:RUNNER_TEMP\Micha$([char]0x142) two"
-      - name: from an installed version
-        if: always()
-        shell: pwsh
-        run: |
-          node scripts/install.mjs
-          node "$env:RUNNER_TEMP/probe.mjs" "$HOME\.m-control\mctl.js" "$HOME\.m-control\state" default
+      - name: every way with every folder
+        run: node "$env:RUNNER_TEMP/probe.mjs"
