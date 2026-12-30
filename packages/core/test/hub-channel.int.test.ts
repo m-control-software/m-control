@@ -128,6 +128,51 @@ describe('askHub', () => {
     expect(got.outcome).toBe('silent');
   });
 
+  /** This process stands still, as one does that a busy machine gives no time. */
+  const standStill = (ms: number) =>
+    void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+  // Seen on Windows as "silent" for a hub that only started and stopped (B-127).
+  it('hears a hub whose answer came while this process stood still', async () => {
+    await haveLock();
+    await listenAsHub(proven(STATUS));
+    const asked = askHub(state, 'status', { limitMs: 300 });
+    standStill(600);
+    expect(await asked).toEqual({ outcome: 'answered', status: STATUS });
+  });
+
+  it('gives a hub time to answer, also when the limit is nearly over', async () => {
+    await haveLock();
+    await listenAsHub(
+      (socket) => void setTimeout(() => proven(STATUS)(socket), 50)
+    );
+    const got = await askHub(state, 'status', { limitMs: 1 });
+    expect(got).toEqual({ outcome: 'answered', status: STATUS });
+  });
+
+  it('looks again when it stood still while the hub opened its channel', async () => {
+    let opened: Promise<void> | undefined;
+    const lock = await haveLock();
+    lock.once('connection', () => {
+      // Nobody had the channel at the look before this one.
+      opened = listenAsHub(proven(STATUS));
+      standStill(600);
+    });
+    lock.on('connection', (socket) => socket.destroy());
+    const got = await askHub(state, 'status', { limitMs: 300 });
+    await opened;
+    expect(got).toEqual({ outcome: 'answered', status: STATUS });
+  });
+
+  it('says that a hub without a channel cannot be reached, in time', async () => {
+    const lock = await haveLock();
+    lock.on('connection', (socket) => socket.destroy());
+    const started = Date.now();
+    const got = await askHub(state, 'status', { limitMs: 300 });
+    expect(got).toEqual({ outcome: 'unreachable' });
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   it.each([{ error: 'UNKNOWN_COMMAND' }, { phase: 'x' }, {}])(
     'takes %j of a hub for no answer',
     async (value) => {

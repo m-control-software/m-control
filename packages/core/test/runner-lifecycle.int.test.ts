@@ -3,7 +3,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import { RunnerDiagnostic, RunnerOptions, ToolEvent } from '../src/types';
+import {
+  ResolvedTool,
+  RunnerDiagnostic,
+  RunnerOptions,
+  ToolEvent,
+} from '../src/types';
 import {
   breakTreeKill,
   captureStderr,
@@ -104,6 +109,24 @@ function writeAfterExit(text: string): string {
     child.unref();
     ${writePid('child', 'child.pid')}
   `;
+}
+
+/**
+ * Resolves when the runner has seen the exit of this tool. Call it before the start. Only of this
+ * one: on Windows, what an earlier test has stopped can end in the middle of the next.
+ */
+function exitOf({ entryPath }: ResolvedTool): Promise<void> {
+  const emit = ChildProcess.prototype.emit;
+  return new Promise((resolve) => {
+    vi.spyOn(ChildProcess.prototype, 'emit').mockImplementation(function (
+      this: ChildProcess,
+      ...args: unknown[]
+    ) {
+      const handled = Reflect.apply(emit, this, args) as boolean;
+      if (args[0] === 'exit' && this.spawnargs.includes(entryPath)) resolve();
+      return handled;
+    });
+  });
 }
 
 /** Blocks this process, event loop included. */
@@ -261,14 +284,15 @@ describe('a consumer that leaves the stream', () => {
     const tool = makeTool(`
       ${EMIT}
       ${holdOutputOpen(20_000)}
-      ${writePid('tool')}
       emit('started', {});
       process.exit(0);
     `);
+    // What counts is that the runner has seen the exit. The system calls a process gone before it
+    // tells the one that started it, on a busy Windows machine more than 100 ms before.
+    const exit = exitOf(tool);
     for await (const event of start(tool, seen)) {
       expect(event.type).toBe('started');
-      await waitFor(() => !isAlive(readPid('tool')));
-      await sleep(100); // let the runner notice it too
+      await exit;
       break;
     }
     await sleep(1_500);
@@ -329,24 +353,38 @@ describe('a child that keeps the output open', () => {
   );
 
   it('does not turn into a timeout that passes after the exit', async () => {
-    // The exit comes 300 ms before the timeout, and the timeout 200 ms before
-    // the runner gives up on the output. The clock starts here, so what the
-    // tool needs to start does not move the exit.
-    const timeoutMs = 2_000;
-    const startedAt = Date.now();
-    const seen = warnings();
-    const got = await run(
-      makeTool(`
-        ${EMIT} ${holdOutputOpen(HOLD_MS)}
-        emit('started', {});
-        setTimeout(() => process.exit(0), ${startedAt + timeoutMs - 300} - Date.now());
-      `),
-      { timeoutMs, ...seen }
-    );
-    // Without an outcome of the tool, a timeout would be an event.
-    expect(names(got)).toEqual(['started']);
-    expect(seen.list).toEqual([expect.stringMatching(STILL_OPEN)]);
-    expect(Date.now() - startedAt).toBeGreaterThan(timeoutMs);
+    // The clock of the runner stands still until the exit has arrived. On the real one, the exit
+    // had 300 ms to arrive before the timeout. A busy Windows machine needs that long: the
+    // timeout was then right, and the test was not.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const timeoutMs = 300; // less than what the runner waits for the output
+      const tool = makeTool(
+        `${EMIT} ${holdOutputOpen(HOLD_MS)} emit('started', {}); process.exit(0);`
+      );
+      const exit = exitOf(tool);
+      const got: ToolEvent[] = [];
+      let isOver = false;
+      const seen = warnings();
+      const consumer = (async () => {
+        for await (const event of start(tool, { timeoutMs, ...seen }))
+          got.push(event);
+        isOver = true;
+      })();
+      await exit;
+      while (got.length === 0) await new Promise(setImmediate);
+      vi.advanceTimersByTime(timeoutMs);
+      // The runner looks at the I/O that waits before it believes a timer.
+      for (let i = 0; i < 3; i++) await new Promise(setImmediate);
+      expect(isOver).toBe(false);
+      vi.advanceTimersByTime(1_000);
+      await consumer;
+      // Without an outcome of the tool, a timeout would be an event.
+      expect(names(got)).toEqual(['started']);
+      expect(seen.list).toEqual([expect.stringMatching(STILL_OPEN)]);
+    } finally {
+      vi.useRealTimers();
+    }
   }, 15_000);
 
   it('does not hold up a run whose guardrail could not stop it', async () => {

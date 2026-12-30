@@ -7,7 +7,7 @@
 
 import { ROUTES, type SignIn } from '@m-control/contracts';
 import { ConfigError, describeInstallation, findRoot } from '@m-control/core';
-import { readPage } from './adapters/page';
+import { readWholePage } from './adapters/page';
 import type { Devices } from './app/devices';
 import { health } from './app/health';
 import { checkHub } from './check';
@@ -31,7 +31,7 @@ async function main(): Promise<void> {
   }
   const copy = describeInstallation(root);
   if (process.argv[2] === '--check') {
-    await checkHub(...PARTS, readPage(copy));
+    await checkHub(...PARTS, readWholePage(copy));
     process.stdout.write(`hub ${copy.version}\n`);
     return;
   }

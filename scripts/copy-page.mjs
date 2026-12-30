@@ -3,18 +3,32 @@
 //
 //   node scripts/copy-page.mjs [--root=<dir>]    --root is for its own tests
 //
+// Next to the page it writes page-files.json: every file of the page and the SHA-256 of its
+// content. The trial of a version compares the two, so a page with a missing font is never
+// switched to. The hub does not serve the list, and one that runs does not read it.
+//
 // It fails when the page is not built: so a hub without a page is one whose folder somebody
 // has deleted, and never one that was built so.
 
-import { cpSync, existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import {
+  cpSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root =
   /^--root=(.+)$/.exec(process.argv[2] ?? '')?.[1] ??
   fileURLToPath(new URL('..', import.meta.url));
 const built = join(root, 'apps', 'dashboard', 'dist');
-const page = join(root, 'apps', 'hub', 'dist', 'bundle', 'page');
+const bundle = join(root, 'apps', 'hub', 'dist', 'bundle');
+const page = join(bundle, 'page');
+const list = join(bundle, 'page-files.json');
 
 if (!existsSync(join(built, 'browser', 'index.html'))) {
   console.error(
@@ -22,7 +36,34 @@ if (!existsSync(join(built, 'browser', 'index.html'))) {
   );
   process.exit(1);
 }
+const browser = join(built, 'browser');
+const licences = '3rdpartylicenses.txt';
+/** Where each file of the page comes from. */
+const sources = new Map([[licences, join(built, licences)]]);
+for (const entry of readdirSync(browser, {
+  recursive: true,
+  withFileTypes: true,
+})) {
+  if (entry.isDirectory()) continue;
+  const file = join(entry.parentPath, entry.name);
+  sources.set(relative(browser, file).replaceAll('\\', '/'), file);
+}
+
+// The list goes first and comes last: a build that was cut off leaves none, and that is noticed.
+rmSync(list, { force: true });
 // The names of the files change with their content, so the old ones would stay.
 rmSync(page, { recursive: true, force: true, maxRetries: 5 });
-cpSync(join(built, 'browser'), page, { recursive: true });
-cpSync(join(built, '3rdpartylicenses.txt'), join(page, '3rdpartylicenses.txt'));
+cpSync(browser, page, { recursive: true });
+cpSync(join(built, licences), join(page, licences));
+const sha256 = (file) =>
+  createHash('sha256').update(readFileSync(file)).digest('hex');
+writeFileSync(
+  list,
+  JSON.stringify(
+    Object.fromEntries(
+      [...sources].sort().map(([name, file]) => [name, sha256(file)])
+    ),
+    null,
+    2
+  )
+);

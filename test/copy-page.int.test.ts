@@ -1,4 +1,5 @@
 import { spawnSync } from 'child_process';
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -24,7 +25,7 @@ function write(file: string, content = file) {
 const run = () =>
   spawnSync(process.execPath, [SCRIPT, `--root=${root}`], { encoding: 'utf8' });
 
-it('brings the page, its folders and the licences, and takes old files away', () => {
+it('brings the page, its folders and the licences with a list of them, and takes old files away', () => {
   write('apps/dashboard/dist/browser/index.html');
   write('apps/dashboard/dist/browser/media/font.woff2');
   write('apps/dashboard/dist/3rdpartylicenses.txt');
@@ -40,10 +41,21 @@ it('brings the page, its folders and the licences, and takes old files away', ()
     .map((file) => path.relative(bundle, file).replaceAll('\\', '/'));
   expect(files.sort()).toEqual([
     'index.js',
+    'page-files.json',
     'page/3rdpartylicenses.txt',
     'page/index.html',
     'page/media/font.woff2',
   ]);
+  // What `--check` compares: see readWholePage() of the hub.
+  const digest = (text: string) =>
+    createHash('sha256').update(text).digest('hex');
+  expect(
+    JSON.parse(fs.readFileSync(path.join(bundle, 'page-files.json'), 'utf8'))
+  ).toEqual({
+    '3rdpartylicenses.txt': digest('apps/dashboard/dist/3rdpartylicenses.txt'),
+    'index.html': digest('apps/dashboard/dist/browser/index.html'),
+    'media/font.woff2': digest('apps/dashboard/dist/browser/media/font.woff2'),
+  });
 });
 
 it('fails without a built page, and says what to run', () => {

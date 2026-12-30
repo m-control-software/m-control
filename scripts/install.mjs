@@ -27,6 +27,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -34,7 +35,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import launcher from './launcher/launch.js';
 import { runPnpm } from './run-pnpm.mjs';
@@ -54,6 +55,7 @@ const configPath = join(home, 'config.json');
 
 const MCTL = 'apps/mctl/dist/bundle';
 const HUB = 'apps/hub/dist/bundle';
+const BUNDLES = [MCTL, HUB];
 const LAUNCHER = 'scripts/launcher';
 
 /** What a version is made from. Changes here must be committed first. */
@@ -147,12 +149,23 @@ function build() {
   console.log('');
 }
 
+/** Everything below a folder that is no folder itself. It does not follow a link. */
+const entriesOf = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => join(entry.parentPath, entry.name))
+    // Not the kind that readdir gives: on Windows, that is a link for other things too.
+    .map((file) => ({
+      name: relative(dir, file),
+      isFile: lstatSync(file).isFile(),
+    }));
+
 /** Every file of the new version: its path there -> where it comes from. */
 function versionFiles() {
   const files = new Map([
     ['after-switch.js', join(repoRoot, LAUNCHER, 'after-switch.js')],
   ]);
-  for (const folder of [MCTL, HUB]) {
+  for (const folder of BUNDLES) {
     const bundle = join(repoRoot, folder);
     if (!existsSync(join(bundle, 'index.js'))) {
       throw new InstallError(
@@ -160,14 +173,8 @@ function versionFiles() {
       );
     }
     // The whole folder: ncc can write more than index.js.
-    for (const entry of readdirSync(bundle, {
-      recursive: true,
-      withFileTypes: true,
-    })) {
-      if (!entry.isFile()) continue;
-      const from = join(entry.parentPath, entry.name);
-      files.set(join(folder, from.slice(bundle.length)), from);
-    }
+    for (const { name, isFile } of entriesOf(bundle))
+      if (isFile) files.set(join(folder, name), join(bundle, name));
   }
   for (const file of git('ls-files', '-z', '--', 'tools').split('\0')) {
     // tools/<category>/<id>/test/
@@ -201,15 +208,27 @@ function isWhole(dir) {
   }
 }
 
-/** True when every file is there and holds what this checkout has. */
+/**
+ * True when every file is there and holds what this checkout has, and the bundles have no link
+ * and no other file: the trial of the hub refuses such a page, so this version could not be
+ * installed again. A rollback does not ask for that. It tries nothing, and has to work when
+ * something is wrong.
+ */
 function isIntact(dir, files) {
-  return [...files].every(([file, from]) => {
-    const installed = join(dir, file);
-    return (
-      existsSync(installed) &&
-      readFileSync(installed).equals(readFileSync(from))
-    );
-  });
+  return (
+    [...files].every(([file, from]) => {
+      const installed = join(dir, file);
+      return (
+        existsSync(installed) &&
+        readFileSync(installed).equals(readFileSync(from))
+      );
+    }) &&
+    BUNDLES.every((folder) =>
+      entriesOf(join(dir, folder)).every(
+        ({ name, isFile }) => isFile && files.has(join(folder, name))
+      )
+    )
+  );
 }
 
 /**
