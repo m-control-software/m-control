@@ -10,36 +10,36 @@ answers 1 B, 2 C and 3 B; "If the owner answers otherwise" there says what chang
 
 ## 2. The stream and the board
 
-- [ ] 2.1 `src/hub/board.ts`: snapshot, changed, gone for what is there and what is not; the cursor only with its message
-- [ ] 2.2 `src/hub/stream.ts`: hello, five seconds for the first message, the version before the schema, the reason of
+- [x] 2.1 `src/hub/board.ts`: snapshot, changed, gone for what is there and what is not; the cursor only with its message
+- [x] 2.2 `src/hub/stream.ts`: hello, five seconds for the first message, the version before the schema, the reason of
   every close code. `who-am-i.ts` and its test go
-- [ ] 2.3 `src/hub/hub.ts`: the states, the pauses of decision 2, one socket at a time
+- [x] 2.3 `src/hub/hub.ts`: the states, the pauses of decision 2, one socket at a time
 
 ## 3. Never calm
 
-- [ ] 3.1 The watch: the health every 5 s, limited to 2 s; `silent` with the stream kept open; `live` again by an answer
-- [ ] 3.2 The wake-ups, the 300 ms, and every time from the clock, with a clock that jumps
+- [x] 3.1 The watch: the health every 5 s, limited to 2 s; `silent` with the stream kept open; `live` again by an answer
+- [x] 3.2 The wake-ups, the 300 ms, and every time from the clock, with a clock that jumps
 
 ## 4. Loading again, and the sign-in
 
-- [ ] 4.1 Once for another version and once for a message that is not valid; `unfit`; the key goes after a good start
-- [ ] 4.2 The sign-in inside the lock; no limit on the trade; the `storage` event; the retry of an old credential.
+- [x] 4.1 Once for another version and once for a message that is not valid; `unfit`; the key goes after a good start
+- [x] 4.2 The sign-in inside the lock; no limit on the trade; the `storage` event; the retry of an old credential.
   `visit.ts` and its test go
 
 ## 5. Notices, words and the components
 
-- [ ] 5.1 Closed notices in `localStorage` with `startedAt`; in memory when the storage is off
-- [ ] 5.2 `src/hub/words.ts` with every sentence of decision 8; `wordsFor` leaves `app.ts`
-- [ ] 5.3 `<mc-hub-gone>`, `<mc-notices>` and `<mc-board-says>`, each with its CSS file; touch, mouse, keyboard; the
+- [x] 5.1 Closed notices in `localStorage` with `startedAt`; in memory when the storage is off
+- [x] 5.2 `src/hub/words.ts` with every sentence of decision 8; `wordsFor` leaves `app.ts`
+- [x] 5.3 `<mc-hub-gone>`, `<mc-notices>` and `<mc-board-says>`, each with its CSS file; touch, mouse, keyboard; the
   focus
 - [ ] 5.4 The three components in the places of the shell of B-124, and `Hub` in place of `VISIT`, as decision 7 says
 
 ## 6. With a real hub and a real browser
 
-- [ ] 6.1 `scripts/smoke-page-stream.mjs`, called from `smoke-page.mjs`, on a port that stays: counts, stopped, killed,
+- [x] 6.1 `scripts/smoke-page-stream.mjs`, called from `smoke-page.mjs`, on a port that stays: counts, stopped, killed,
   frozen (not on Windows), replaced, the notice and its closing, two tabs
-- [ ] 6.2 The hidden and the frozen tab over a bare CDP connection
-- [ ] 6.3 The seconds that the step takes now, in the commit message
+- [x] 6.2 The hidden and the frozen tab over a bare CDP connection
+- [x] 6.3 The seconds that the step takes now, in the commit message
 
 ## 7. Documents
 

@@ -28,8 +28,9 @@ while the hub has a session.
 - **THEN** the page says that the hub knows three sessions which it cannot show yet
 
 ### Requirement: The page says when the hub does not answer, and since when
-A page that is shown SHALL say that the hub does not answer within two seconds after the hub has stopped or its process
-has ended, and within ten seconds when the hub runs and answers nothing. It SHALL say since when, by the clock, and
+A signed-in page that is shown SHALL say that the hub does not answer within two seconds after the hub has stopped or its
+process has ended, and within ten seconds when the hub runs and answers nothing. A page that is not signed in has no stream,
+and SHALL say it within ten seconds in every case. It SHALL say since when, by the clock, and
 SHALL mark what it still shows as old. It SHALL NOT look as it did while the hub answered.
 
 #### Scenario: The hub is stopped

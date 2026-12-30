@@ -55,20 +55,21 @@ so a test runs it in jsdom with fake timers. Nothing else in the app touches the
 | `state().is` | Means | The page goes on by itself |
 |---|---|---|
 | `starting` | Nothing known yet. Five seconds at most | |
-| `live` | `start` came in this connection, and the hub was heard in the last seven seconds | |
-| `silent` | The stream is closed or lost, or open and the health unanswered | Yes: decision 3 |
+| `live` | The stream has begun: `start` with `resumed: true`, or `start` and its snapshot. And the hub was heard in the last seven seconds | |
+| `silent` | The stream is closed or lost, or the health unanswered, also when nobody is signed in. Or a sign-in takes longer than 4.5 s | Yes: decision 3 |
 | `not-signed-in` (`wasBefore`) | 4401, or no credential | With `wasBefore`: decision 6 |
-| `code-refused`, `sign-in-failed` | As in B-105 | No |
+| `code-refused`, `sign-in-failed` | As in B-105 | With an old credential: decision 6 |
 | `not-allowed` | 4403 | No |
 | `full` | 1013 | Yes, from 5 s on |
-| `unfit` | Another contract version, or a message that is not valid, after the one reload | When the health names another version: decision 5 |
+| `unfit` | Another contract version, or a message that is not valid, after the one reload | Yes: decision 5 |
 
 ### 2. The stream
 
 One connection at a time. **The old socket is closed before a new one is opened.** The cursor lives in memory only: a
 reload starts without one.
 
-- Open, send `hello` with the credential and the cursor, and wait five seconds at most for the first message.
+- Open, send `hello` with the credential and the cursor, and wait 4.5 seconds at most until the stream has begun: a page that
+  was just loaded has five, and Angular needs a part of them.
 - **Read `contractVersion` first,** from the parsed JSON of a message with `type: "start"`, before any schema: a hub of
   another version may send what `StreamStart` refuses. Another number → decision 5.
 - Every message goes through `StreamMessage.safeParse`. One that fails → decision 5.
@@ -78,11 +79,11 @@ reload starts without one.
 
 | The stream ends with | The page | State |
 |---|---|---|
-| 4401 | Once, when this connection is not the first of the visit: connect again at once (the hub also sends it for a hello that was late). Then: trade a code that waits, or decision 6 | `not-signed-in` |
+| 4401 | Once: connect again at once, also in the first connection of the visit (the hub also sends it for a hello that was late, as after a freeze). Then: trade a code that waits, or decision 6 | `not-signed-in` |
 | 4400, 1009 | The page sent what this hub refuses. As a message that is not valid: decision 5 | `unfit` after it |
-| 4403 | Nothing | `not-allowed` |
+| 4403 | Trade a code that waits: its words send the user to `mctl hub open`. Otherwise nothing | `not-allowed` |
 | 1013 | Again after 5 s, then 10 s, at most 30 s | `full` |
-| 1001, 1006, 1011, any other code, none; no first message in 5 s | Again with the cursor after 0.5 s, 1, 2, 4, then every 5 s. The pause starts anew after a `start` | `silent` at once |
+| 1001, 1006, 1011, any other code, none; no first message in 5 s | Again with the cursor after 0.5 s, 1, 2, 4, then every 5 s. The pause starts anew after a stream that lasted 5 s: with every `start`, a hub that ends each stream after its start would be a loop. **After such a stream, and any code but 1001, the first try is at once** and `silent` comes after 300 ms: a tab that was frozen loses its stream when it runs again, and would flicker | `silent` at once |
 | `error` of the socket | Nothing: `close` follows | |
 
 Also at once, whatever the pause: when the health answers after it did not, and on every wake-up of decision 3. The
@@ -90,7 +91,9 @@ upper limit is 5 s because a refused connection on this machine costs nothing; P
 
 ### 3. Never calm with old data
 
-- **The watch:** `GET /api/health` every 5 s, limited to 2 s, read with `Health`. An answer sets `heard`; its
+- **The watch:** `GET /api/health` when the page is loaded and then every 5 s, limited to 2 s. Only `contractVersion` is read: a hub
+  of another version may have another `Health`. A failure counts only when nothing was heard since that question was asked, so the
+  order of the answers does not matter. A question whose 2 s took much longer by the clock has slept, and is asked again. An answer sets `heard`; its
   `contractVersion` goes to decision 5. No answer while the stream is open → `silent`, **and the stream stays open:** a
   hub that was frozen goes on with it (B-105, tried), so the next answer makes the page `live` again without a new
   connection.
@@ -122,11 +125,17 @@ upper limit is 5 s because a refused connection on this machine costs nothing; P
 One key in `sessionStorage`, `m-control.loaded-again-for`, with what the reload was for: the version of the hub, or
 `invalid:` and the version of the page.
 
-- The reason comes, and the key does not have it: write it, `location.reload()`. Nothing is cached, so a new hub brings
+- The reason comes, and the key does not have it: write it, read it back, `location.reload()`. A storage that is off or full
+  cannot keep it, so the page is `unfit` without a reload. Nothing is cached, so a new hub brings
   its page.
 - The key has it already: `unfit`. No more reload for that reason. The page asks the health on, and when that names
   another version than the key, it starts again from the top.
-- A `start` of the page's own version followed by a valid snapshot removes the key.
+- **The key goes when stream and health both have the page's own version,** and never when it is `invalid:`. The first draft removed it
+  after every good start. That was a loop in two cases, both tried: a hub that sends a message that cannot be read after each good
+  start, and a stream and a health that do not agree.
+- After a message that is not valid the cursor is dropped, or the hub would send the same message again. When that is `unfit`,
+  the page tries the stream again every 60 s, at a wake-up and when the health answers after it did not: the advice there is to start the hub
+  again, and a hub of the same version cannot be seen in the health.
 - The storage belongs to the tab, so two tabs each load again once (tried).
 
 ### 6. The sign-in
@@ -140,7 +149,8 @@ One key in `sessionStorage`, `m-control.loaded-again-for`, with what the reload 
 3. **The trade has no limit of its own.** After five seconds the state is `silent`, and the request stays. A late
    answer is kept and leads to `live`; a 401 to `code-refused`.
 4. The `storage` event for the credential, in a tab that is not `live` → the stream with the new one.
-5. **`not-signed-in` with an old credential tries the stream again:** at every wake-up, when the health answers after it
+5. **Whoever is not signed in and has an old credential tries the stream again,** also after a code that was refused or a sign-in that failed
+   (the words of that stay until a stream has begun): at every wake-up, when the health answers after it
    did not, and every 60 s. A hub that was started again with its list signs the page in without a code (B-105,
    scenario "A hub that could not open its list of devices", now without a reload).
 
@@ -154,7 +164,7 @@ As the orchestrator suggested: `src/hub/` is of this part, `src/shell/` of B-124
 |---|---|---|
 | State | `Hub`, decision 1 | Nothing |
 | Words | `src/hub/words.ts`: every sentence below. `wordsFor` leaves `app.ts` | The look of the page of somebody who is not signed in |
-| Components | `<mc-hub-gone>` (the hatched box: what, since when, the command), `<mc-notices>` (the row, and the opened notice) and `<mc-board-says>`, each with a CSS file in `src/hub/`, reached by one `@import` line in `styles.css` | Three named places: the top of the lane, the list of the lane, the area of the board |
+| Components | `<mc-hub-gone>` (the hatched box: what, since when, the command), `<mc-notices>` (the row, and the opened notice) and `<mc-board-says>`, with their styles in `src/hub/hub.css`, reached by one `@import` line in `styles.css`. The row and the opened view are in two places, so they are two components: `<mc-notices>` and `<mc-notices-open>` | Three named places: the top of the lane, the list of the lane, the area of the board |
 | A code after `#` in an open tab | `offerCode()` | Notices it, takes it out of the address, hands it over |
 | `main.ts` | Removes `VISIT` and `visitHub`; `takeCode` stays, and its code goes to `Hub` by a token | The router |
 | `smoke-page.mjs` | `scripts/smoke-page-stream.mjs`, called by one line | The same for its part |
@@ -192,7 +202,7 @@ In `words.ts`, and nowhere else. `{time}` is "14:29", with the day when it is no
 | `unfit` | "This page and the hub do not fit together." | "Start the hub again: `mctl hub stop`, then `mctl hub start`." |
 | `store-replaced` | Row: "Hub: began an empty store". "The hub began an empty store. Its store was damaged when it started, so what it had kept is gone." | "`mctl hub status` says where the damaged file is." |
 | `devices-lost` | Row: "Hub: lost its devices". "The hub lost its list of devices. The file was damaged, so every browser has to sign in again." | The same |
-| `devices-not-opened` | Row: "Hub: devices not opened". "The hub could not open its list of devices. Nobody can sign in until it is started again." | The same |
+| `devices-not-opened` | Row: "Hub: devices not opened". "The hub could not open its list of devices. Nobody can sign in until it is started again." | "`mctl hub status` says why." There is no damaged file then |
 
 With two or three notices the row says "Hub: 2 notices", and the opened view lists them, each with its "Got it".
 
@@ -200,12 +210,12 @@ With two or three notices the row says "Hub: 2 notices", and the opened view lis
 
 Styles are files and use tokens only (`pnpm raw-values`). Neither changes the size or the place of anything else.
 
-- **`<mc-hub-gone>`:** the hatched box of the design's "Can't tell" (`--c-hatch`, a dashed edge), `role="status"`. The
+- **`<mc-hub-gone>`:** the heading "Can't tell" as in the approved picture, and the hatched box of the design's "Can't tell" (`--c-hatch`, a dashed edge), `role="status"`. The
   age is not announced at every tick.
 - **`<mc-notices>`:** a row that is a button, at least `--touch` high, with a plain edge in `--c-ink` on `--c-field`:
   never `--c-need`, never `--c-fail`. Tap, click, Enter or Space opens the notice over the area of the board; focus goes
   to its text. "Got it" closes it, and so does Esc; the focus returns to the row, or to the lane when the row is gone.
-  The view ignores presses for its first second, as a takeover does.
+  "Got it" does nothing for the first second, as on a takeover, and again after one of several was closed. Esc works at once: no finger slips onto it.
 - `docs/design/README.md` gets two short sections, "When the hub does not answer" and "Notices of the hub", with the
   rule of answer 1 for B-125 and the pictures of the approved options.
 
@@ -213,7 +223,7 @@ Styles are files and use tokens only (`pnpm raw-values`). Neither changes the si
 
 | Where | What |
 |---|---|
-| `apps/dashboard/test/`, jsdom, fake timers and a fake socket | Every row of the tables in decisions 1 to 6; `board.ts`; the clock after a jump; the words; both components by keyboard |
+| `apps/dashboard/test/`, jsdom, fake timers and a fake hub | Every row of the tables in decisions 1 to 6; `board.ts`; the clock after a jump; the words; the components by keyboard. `hub-model.test.ts`: a page and its hub in random order with fixed seeds, checked after every step |
 | `scripts/smoke-page-stream.mjs`, the built page from the built hub | A second browser signs in → the counts change. `mctl hub stop` → said within 2 s; a new start on the same port → `live` within 7 s. The hub is killed → the same. The hub is frozen with `SIGSTOP` for 12 s (**not on Windows**) → said within 10 s, `live` within 7 s after `SIGCONT`. A hub with a damaged `hub.db` → the notice; closed; still closed after a reload and in a second tab; back after a new damage. Two tabs with two codes → one device |
 | The same script, a tab over a bare CDP connection | Hidden behind another tab and shown again with the hub stopped meanwhile → said at once. Frozen and resumed → `live` again, and a change that was made meanwhile is there |
 | `packages/contracts`, `apps/hub` | `startedAt`: the same in two connections, another one after a new start |
@@ -233,8 +243,7 @@ script asks the system for a free port first and names it in `M_CONTROL_HUB_PORT
 
 1. **The 300 ms after a wake-up.** It keeps a healthy page from flickering, and it is a third of a second of old data
    that looks current. Zero is honest and flickers at every return to the tab.
-2. **The state machine as a whole** was reasoned from its parts. The risk is in the meeting of two causes: a health
-   that fails while a reconnect waits, a wake-up during the trade of a code.
+2. **The state machine as a whole** was reasoned from its parts before it was built. Since then `hub-model.test.ts` runs it in random order.
 3. **`resume` closes the stream in Chrome 159.** Not documented where I looked. The page does not depend on it: a
    stream that stays open after a freeze is watched like any other.
 4. **Real sleep on Windows, Edge and WebView2** were not run. The events are the standard ones.
