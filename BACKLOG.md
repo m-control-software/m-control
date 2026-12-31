@@ -262,13 +262,13 @@ holds that item back.
      become small, the board scrolls at last, and no status and no time is cut. `mctl hub stop --demo`: within two seconds no tile is lit, and each says what it was. The same with `--demo=twenty` and `--demo=long-names`.
   11. **B-111:** needs an install of a `main` with B-111. `mctl hub open`, Settings → Appearance: the font "System" looks right (Segoe UI) and nothing is cut in a narrow window. Choose a theme and a font: a second window of the same
      browser follows, another browser does not. `mctl hub stop`, choose another font: no text disappears, and it comes after `mctl hub start` by itself.
-- [ ] **O-16** · **Record the sessions of Claude Code. The script is ready since 2026-12-31 (B-133):** `node scripts/record-claude-sessions.mjs` in a checkout of `main`, or that one file alone with Node 20 or newer, in PowerShell. 19 steps in
+- [x] **O-16** · **Done on 2026-12-31,** on a private computer with Windows 11 and Claude Code 2.1.358: 19 of 19 in the terminal, 2 of 2 in the apps, in `packages/agents/test/fixtures/golden/` (#79). Read by a model that did not write the recorder. What it was: record the sessions of Claude Code (B-133): `node scripts/record-claude-sessions.mjs` in a checkout of `main`, or that one file alone with Node 20 or newer, in PowerShell. 19 steps in
   the terminal, about an hour (an estimate), then `--part=apps` for the desktop app and VS Code. Attach the file in the session of the orchestrator; a model that did not write the script reads it before the commit. One recording for B-109 and B-203: the list is in B-133. In an empty folder, with made-up prompts. Best on a private Windows
   computer that has Claude Code, because this repository is public. The work machine only for what differs there, which is that a policy blocks hooks.
 - [ ] **O-17** · **A round of feedback after real work, before B-209 and B-212 start.** From the owner (2026-12-31): with made-up sessions he cannot say yet what matters most to him in real work. So after about a week with the real
   sessions of B-109: what did he look for and not find, what was in the way, what was too small or too loud, which sessions did he miss? The orchestrator asks, holds the answers against `docs/design/README.md`, and changes
   the brief before the attention engine and the order of the tiles are built.
-- [ ] **O-18** · **Commit with the `noreply` address of GitHub, before B-135 is merged.** On github.com, under Settings → Emails: "Keep my email addresses private" and "Block command line pushes that expose my email". A merge
+- [ ] **O-18** · **Done on GitHub and on the first computer on 2026-12-31; the merges since then have the `noreply` address. Open: the checkout on the second computer.** Commit with the `noreply` address of GitHub, before B-135 is merged. On github.com, under Settings → Emails: "Keep my email addresses private" and "Block command line pushes that expose my email". A merge
   on the site or by an agent then gets that address too. In every checkout of this repository: `git config user.email <the noreply address from that page>`. After the merge of B-135 also `git config core.hooksPath .githooks`.
 
 ---
@@ -1416,7 +1416,7 @@ Merged on 2026-12-31 as 2a356a5 (#76), verified there; the last two commits afte
 the owner builds in a checkout on Windows: a real Ctrl+C, the three steps are in #76.
 
 ### B-135 · Check the mail addresses of new commits
-`todo` · S · deps: B-133, O-18
+`doing` · S · deps: B-133; the merge waits for O-18 · branch: b-135-check-the-mail-addresses-of-new-commits
 `pnpm leaks` reads files. The author, the committer and the text of a commit are published too, and a push cannot be taken back. Asked for by the owner on 2026-12-31.
 - **A list of what is allowed, never of what is not:** only addresses that belong to no person, such as the `noreply` ones of GitHub and Anthropic and what Dependabot signs with. A list of forbidden ones would publish them.
 - **Looked at:** author, committer and every address in the message (`Co-authored-by`, `Signed-off-by`), of every commit since the check began.
@@ -1511,6 +1511,12 @@ Seen on Linux on 2026-12-31 with Claude Code 2.1.358 and a made-up service (the 
 half a file; a status `shell` while a command runs in the background with no turn; two requests show as `waiting`, 70 ms `busy`, `waiting`, never as two; a new chat keeps the file and `statusUpdatedAt` and changes
 `sessionId`; a closed window removes the file, a forced kill leaves it until the next start of Claude Code;
 after a helper or a command in the background has ended, the file says `idle` for 4 to 10 ms and then `busy` again; `permissionDecision` in a log is an object, and "No" and Esc at a permission leave the same lines.
+**Seen on Windows in the recording of O-16** (line numbers of `claude-code-sessions-windows-terminal.jsonl`, "apps" is the other file). It confirms the list above, but not all of it was recorded: no half file, and a closed window removes the file (269) while a forced end leaves it (294). New:
+- The version without `status` lasts 6 to 74 ms. But the desktop app first writes one for a session that never gets a status: 15 s, then it is gone and the real one comes with another pid (apps 10 to 22). The reader has to bear both.
+- Not every write changes the status: some change only `updatedAt` (26, 237) or `promptedAt` (19). The first `statusUpdatedAt` is up to 85 ms **older** than `startedAt` (11). `/clear` is one write with a new `sessionId` and an old `statusUpdatedAt` (210).
+- The folder reports more events than there are changes, and once the timer saw a change before the folder did (138).
+- The end comes in steps: the file goes first, the process 0.4 to 0.8 s later (216 to 218). `procStart` in the file was the start time that the system gives, for all seven processes.
+- Desktop app and VS Code say `waiting` / `permission prompt` as the terminal does; `entrypoint` is `claude-desktop` and `claude-vscode` (apps 38, 74).
 Its proposal has to say where the start time of a process comes from on Windows. The helper process for it is written down in B-203, and without a start time every tile says "Probably working".
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
@@ -1606,6 +1612,14 @@ safety check), so treat it as a real wait when the session was `busy` just befor
 **That rule may light up the owner's own menu.** Seen on Linux on 2026-12-31 with Claude Code 2.1.358 and a made-up service (the attack in #75), so not yet on Windows: with `/config` opened in a turn, the file said `busy`
 until the turn ended and then went straight to `waiting` / `dialog open`, twice. B-201 takes that for a wait and shows "Probably needs an answer". The registry alone may not tell the two apart; the log had the end of the turn
 before the dialog, which might (a guess). B-133 records it on Windows, and this item decides the rule. Esc leaves at least three different ends in the log, and with a helper running the main log ends with `end_turn` while the registry says `busy`.
+**Seen on Windows in the recording of O-16** (line numbers of `claude-code-sessions-windows-terminal.jsonl`, "apps" is the other file):
+- `/config` in a turn waits in the queue. After the turn: `idle` for 3 ms, `busy` for 15 ms, then `waiting` / `dialog open` (198 to 202). So "`busy` just before" holds here too for the owner's own menu, and that rule alone would alarm. The `queue-operation` in the log (196) may tell them apart.
+- **In a terminal the log does not show a permission that is open:** the line of the call comes only after the answer, 5.7 to 11.5 s late (59, 75, 88, 119). The registry says it at once. For a question, a helper, the desktop app and VS Code the line is there within 0.4 s (98, 172; apps 39, 75). While an answer is written the log is silent too, for 21.7 s (34 to 37).
+- The lines of one write are not in the order of their times (59, 212).
+- Unlike on Linux, the main log did not end with `end_turn` while a helper ran: its last line was the call of the helper (153, 155), and the registry stayed `busy`.
+- After a command in the background has ended, a turn starts by itself: `shell`, `idle`, `busy`, `idle`, with an old `promptedAt` (136 to 144).
+- A closed window and a forced end both leave `busy` as the last status (266, 292). A forced end leaves no line in the log.
+- The logs of the desktop app and VS Code have no `turn_duration`, so it cannot be the sign of the end of a turn.
 Skip the `<pid>.<hash>.key` files next to the session files: they hold credentials.
 One registry per profile. Terminal, VS Code and desktop-app sessions are all in it.
 Compare start times through one helper process that stays open, not a new PowerShell
@@ -1618,7 +1632,7 @@ Left by B-201 (#70): read the end of the log when a turn ends, which alone says 
 design of B-201, "What it cannot tell": a menu that opens and closes between two reads, a session that was never read, a reused PID without a start time, a new chat in the same terminal.
 Done when: golden-fixture tests cover each transition, it works with hooks
 blocked, the table of situations of B-201 runs on its recordings, and it matches reality on the real machine,
-including a VS Code session at a permission prompt (not seen yet).
+including a VS Code session at a permission prompt (recorded in O-16).
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
