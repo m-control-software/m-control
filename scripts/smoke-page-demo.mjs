@@ -8,7 +8,8 @@
 //   3. A page that nobody has told that it is one, as behind a dev server, shows them with the first
 //      message of the stream.
 //   4. Its commands are those of the demo, and its sessions are there.
-//   5. Chrome would install it under another name than the page of the real hub.
+//   5. Chrome would install it under another name than the page of the real hub. Its tab has that name too,
+//      from the first moment and after the page has gone through its places.
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,6 +26,8 @@ const FEW = WINDOWS.filter(([width]) =>
   [2560, 844, 640, 1920, 3440].includes(width)
 );
 const FIRST = 'not signed in';
+/** Of its app and of its tab. */
+const DEMO_NAME = 'm-control demo';
 
 /** The page is signed in, and shows what the demo has. */
 const waitForTiles = (tab, count) =>
@@ -153,6 +156,8 @@ export async function checkDemo({
     await status.getByText('mctl hub open --demo').waitFor();
     await status.getByText('mctl hub status --demo').waitFor();
     await real.tab.getByText('mctl hub open', { exact: true }).waitFor();
+    assert.equal(await tab.title(), DEMO_NAME);
+    assert.equal(await real.tab.title(), 'm-control');
     for (const one of [tab, real.tab])
       await one.evaluate(() => document.fonts.ready);
 
@@ -186,6 +191,7 @@ export async function checkDemo({
     await tab.evaluate(() => (location.hash = '#/settings/appearance'));
     await tab.locator('mc-settings').waitFor();
     await inEveryWindow('settings');
+    assert.equal(await tab.title(), DEMO_NAME, 'signed in, in the settings');
     assert.deepEqual(reports, [], 'the demo: the browser reports');
     assert.deepEqual(real.reports, []);
 
@@ -230,7 +236,7 @@ export async function checkDemo({
     const { name, short_name } = JSON.parse(data);
     return [name, short_name];
   };
-  assert.deepEqual(await appOf(demo), ['m-control demo', 'm-control demo']);
+  assert.deepEqual(await appOf(demo), [DEMO_NAME, DEMO_NAME]);
   assert.deepEqual(await appOf(address), ['m-control', 'm-control']);
   await tab.context().close();
 }

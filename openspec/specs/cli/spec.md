@@ -173,7 +173,8 @@ itself SHALL NOT be passed on.
 `mctl doctor` SHALL check the config, the tools roots, every manifest, the command of each runtime that a
 tool uses, and the required config keys of every tool, without running a tool. An id that two tools have is a
 failure too, and so is a root that is not a directory. It SHALL exit with 1 when a check fails and with 0
-otherwise. A missing user config, a root that does not exist, and finding no tool are warnings, not failures.
+otherwise. A missing user config, a root that does not exist, finding no tool, and the command of a runtime that
+starts and does not answer in time are warnings, not failures.
 
 #### Scenario: A manifest that is not valid
 - **WHEN** a root has a valid tool and one with an invalid manifest
@@ -186,6 +187,11 @@ otherwise. A missing user config, a root that does not exist, and finding no too
 #### Scenario: An interpreter that is missing
 - **WHEN** a tool uses a runtime whose command does not exist, and there is no fault in the config
 - **THEN** it is reported as a failure, and the exit code is 1
+
+#### Scenario: An interpreter that is slow
+- **WHEN** a tool uses a runtime whose command starts and has not answered after 10 seconds
+- **THEN** a warning says that it did not answer in time and what to do, it is neither shown as good nor said to be missing,
+  and the exit code is 0
 
 #### Scenario: Only warnings
 - **WHEN** the config is valid and `M_CONTROL_TOOLS_ROOT` names only a root that does not exist
@@ -662,9 +668,10 @@ exist. When it does not start, the message SHALL say that it is the demo hub tha
 
 ### Requirement: stop, status and open mean the real hub unless --demo is given
 `mctl hub stop`, `status`, `open` and `devices` SHALL act on the demo hub with `--demo`, and on the hub of this copy
-without it. `stop --demo`, `open --demo` and `devices --demo` SHALL leave a hub alone that is no demo, and say so. With
-`--demo`, every command of `mctl hub` that a message names SHALL have `--demo` too. `--after-switch` SHALL never act on a
-demo hub, also not on one that hangs.
+without it. `start --demo`, `stop --demo`, `open --demo` and `devices --demo` SHALL leave a hub alone that is no demo, and
+say so. They SHALL change no file in its folder then, also when that hub does not run. With `--demo`, every command of
+`mctl hub` that a message names SHALL have `--demo` too. `--after-switch` SHALL never act on a demo hub, also not on one
+that hangs.
 
 #### Scenario: Only the demo runs
 - **WHEN** only a demo hub runs and the user runs `mctl hub stop`
@@ -680,7 +687,8 @@ demo hub, also not on one that hangs.
 
 #### Scenario: A hub that is no demo is where the demo should be
 - **WHEN** a hub without `--demo` runs in the folder that `mctl hub stop --demo` uses
-- **THEN** that hub goes on, the message says that it is no demo, and the exit code is 1
+- **THEN** that hub goes on, the command has changed no file in its folder, the message says that it is no demo, and the
+  exit code is 1
 
 #### Scenario: A demo that has crashed
 - **WHEN** the process of a demo hub was killed and the user runs `mctl hub status --demo`
@@ -807,7 +815,8 @@ all of them. When there is one of them, nothing SHALL be removed.
 ### Requirement: A command without --demo refuses the folder of a demo
 When the state folder of a command of `mctl hub` without `--demo` belongs to a demo, as with a wrong
 `M_CONTROL_STATE_DIR`, the command SHALL change nothing there, open nothing and list nothing, whether the demo hub runs,
-hangs or does not run. It SHALL say that the folder belongs to a demo and how to reach that one, and exit with 1.
+hangs or does not run. It SHALL say that the folder belongs to a demo and how to reach that one, and exit with 1. What
+it says about the way there SHALL be true also when the variable names a link to that folder.
 
 #### Scenario: The demo runs
 - **WHEN** `M_CONTROL_STATE_DIR` names the folder of a demo that runs, and the user runs `mctl hub start`, `stop`,
@@ -818,6 +827,12 @@ hangs or does not run. It SHALL say that the folder belongs to a demo and how to
 #### Scenario: The demo hangs
 - **WHEN** that demo hub hangs, and the user runs `mctl hub stop`
 - **THEN** it is not ended, and the message and the exit code are the same
+
+#### Scenario: The variable names a link
+- **WHEN** a demo was started without `M_CONTROL_STATE_DIR`, the variable names a link to its folder, and the user runs
+  `mctl hub stop`
+- **THEN** the message says to set the variable as it was when that demo was started, or to unset it if it was not set, and
+  `mctl hub stop --demo` ends that demo then
 
 ### Requirement: hub status --demo names no command that leaves the hub alone
 When the place of the demo has the state of a hub that is no demo, `mctl hub status --demo` SHALL say so, also when that

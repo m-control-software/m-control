@@ -254,7 +254,7 @@ holds that item back.
      says since when the hub does not answer. It never looks as before while the hub is gone.
   8. **B-106:** with the installed hub running, `mctl hub start --demo`, then `mctl hub open --demo`: no console window stays, the page says DEMO and has a light
      frame. The page of the real hub has neither. `mctl hub status` tells of both, `mctl hub stop --demo` ends only the demo.
-     Install the page of the demo as an app too: it is called "m-control demo" in the taskbar (B-129).
+     Install the page of the demo as an app too: it is called "m-control demo" in the taskbar (B-129), and so is the tab of the demo (B-130).
   9. **B-126:** with the dashboard open in your browser, `mctl hub devices`: the line with "1 page open" has the number that the page says. `mctl hub open` in a second browser, then
      `mctl hub devices remove` with the number of that one: its page says within a second that it is not signed in, and the first page counts one device less.
   10. **B-125:** with the installed hub, `mctl hub start --demo`, then `mctl hub open --demo`: eight large tiles, two of them lit. Point at a name that is cut: it is shown in full. Drag the window low and narrow: the tiles
@@ -1364,7 +1364,7 @@ Merged on 2026-12-31 as 58ec947 (#67), verified there. `mctl hub status` and `de
 described the demo there. By hand: O-15 part 8. What the verifier found is in B-130.
 
 ### B-130 · Leftovers of B-128 and B-129
-`doing` · S · deps: B-128, B-129 · branch: b-130-leftovers-of-b-128-and-b-129
+`done` · S · deps: B-128, B-129
 Found by their implementers and verifiers, none of it urgent; the details are in #67 and #68.
 - `mctl hub stop --demo` where the folder `demo` leads to a real hub deletes the `open.html` of that hub before it says "It was left alone".
 - A removed entry that somebody gave the id of the command line also ends a stream that was opened with the credential of the command line. Nothing opens one today.
@@ -1375,6 +1375,7 @@ Found by their implementers and verifiers, none of it urgent; the details are in
 - **The owner on 2026-12-31: correct the sentence.** The spec `dashboard` wants a tab that is shown again to say within one second that the hub does not answer. With a last answer younger than 7 s it takes two.
 - The tab of a demo is titled "m-control", as the real one. **The owner on 2026-12-31:** "m-control demo", as its app.
 Done when: the first and the fourth have a test, the sentences are true, and the tab of a demo has its own title.
+Merged on 2026-12-31 as 90ba8b8 (#74), verified there. `mctl doctor` ends with 0 now when a runtime was only too slow. By hand: O-15 part 8.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
 `done` · S · deps: B-106, B-124; better after B-125, with something on the page
@@ -1394,6 +1395,7 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 - Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
 - From B-132 (#73): `test/agent-config.test.ts` does not see a second YAML anchor `&steps` in the name of a part, which would give the jobs of Windows other steps. Check that `&` and `*` are in `ci.yml` once each.
+- `Windows, tests 2 of 2` took 243 s once (#73), above the 4 minutes at which ROADMAP §7.5 asks for one more shard. `Ubuntu, tests` took up to 235 s. Look at the runs of that week and give each that needs it one more.
 - The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
 - `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.

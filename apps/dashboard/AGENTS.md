@@ -53,6 +53,7 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - **The page of a demo hub says so all the time** (`Hub.isDemo`): the label `DEMO` and the frame are in `mc-shell`, in every
   layout. Whatever is new on the page covers neither, and shows no session before the first message of the stream. A command
   is shown with `<mc-todo>` and in no other way: it adds `--demo`. A number of sessions there is one of "made-up sessions".
+  The hub writes the title of its tab into the page, so no route has a `title` and nothing here sets one.
 - A view over the board sets `inert` on what is below it (`src/app.ts`).
 - No service worker: it would show the page of an older hub.
 

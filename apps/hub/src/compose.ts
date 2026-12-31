@@ -13,7 +13,7 @@ export interface Composition<Routes extends Record<string, Route>> {
   board: Board;
   devices: Pick<
     Devices,
-    'hubId' | 'known' | 'find' | 'all' | 'remove' | 'seen'
+    'hubId' | 'known' | 'find' | 'isOfCommandLine' | 'all' | 'remove' | 'seen'
   >;
   /** A device was taken out, and its streams have ended. */
   onRemoved(device: RemovedDevice): void;
@@ -69,6 +69,7 @@ export function compose<Routes extends Record<string, Route>>({
       onNotResumed,
     }),
     find,
+    isOfCommandLine: (credential) => devices.isOfCommandLine(credential),
     onBegun: (id) => devices.seen([id]),
     // Or a page that was open past midnight and is closed now would have been here yesterday.
     onEnded: (id) => devices.seen([id]),
