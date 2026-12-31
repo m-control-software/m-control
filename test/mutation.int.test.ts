@@ -190,6 +190,21 @@ describe('scripts/mutation.mjs', () => {
     expectNothingLeft();
   });
 
+  /** The script that a test has started, in a group of its own with the Stryker that it starts. */
+  let group: number | undefined;
+  afterEach(() => {
+    if (group === undefined) return;
+    try {
+      // A test that failed, or ran into its time limit, has sent no signal, and Stryker waits for one.
+      process.kill(-group, 'SIGKILL');
+    } catch (err) {
+      // Nobody is left in it.
+      if ((err as NodeJS.ErrnoException).code !== 'ESRCH') throw err;
+    } finally {
+      group = undefined;
+    }
+  });
+
   // Windows has no signals that another process can catch.
   it.skipIf(process.platform === 'win32').each([
     // Ctrl+C goes to every process of the terminal, so to the whole group.
@@ -213,13 +228,15 @@ describe('scripts/mutation.mjs', () => {
           process.exit(${code});
         }, 200);
       });
-      setInterval(() => {}, 1000);
+      // Not for ever: when the whole run of the tests is killed, nobody else ends this.
+      setTimeout(() => process.exit(9), 60_000);
       console.log('ready');`);
       const child = spawn(process.execPath, [script], {
         env,
         detached: true,
         stdio: ['ignore', 'pipe', 'inherit'],
       });
+      group = child.pid;
       let output = '';
       child.stdout.on('data', (data) => {
         output += data;
