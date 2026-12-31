@@ -432,11 +432,12 @@ describe('.gitignore', () => {
 describe('.github/workflows/mutation.yml', () => {
   const workflow = read('.github/workflows/mutation.yml');
 
-  /** The setup steps up to Node.js, without comments. */
+  /** The setup steps up to Node.js, without comments. Only CI needs the history. */
   const setup = (text: string) =>
     /- name: Checkout\n[\s\S]+?cache: 'pnpm'\n/
       .exec(text)?.[0]
-      .replace(/^\s*(#.*)?\n/gm, '');
+      .replace(/^\s*(#.*)?\n/gm, '')
+      .replace(/ +with:\n +fetch-depth: 0\n/, '');
 
   it('sets up the same toolchain as CI', () => {
     expect(setup(workflow)).toBeDefined();

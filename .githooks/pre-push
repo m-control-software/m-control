@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stops a push of a commit with a mail address in it that belongs to a person: after a push
+# it is too late. Turn it on once per checkout: git config core.hooksPath .githooks
+# What it looks at is in scripts/commits.mjs. It needs `node` in PATH, and no node_modules.
+exec node "$(dirname "$0")/../scripts/commits.mjs" "--pre-push=$1"

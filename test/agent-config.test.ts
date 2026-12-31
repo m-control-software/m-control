@@ -175,6 +175,8 @@ describe('CI jobs (.github/workflows/ci.yml)', async () => {
       [
         '      - name: Checkout',
         '        uses: actions/checkout',
+        '        with:',
+        '          fetch-depth: 0',
         '      - name: Setup pnpm',
         '        uses: pnpm/setup',
         '        with:',

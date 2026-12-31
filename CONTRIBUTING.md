@@ -30,7 +30,14 @@ git clone <repo>
 cd m-control
 pnpm install
 pnpm build
+git config core.hooksPath .githooks
 ```
+
+The last line turns on the hook that checks the mail addresses of commits before each push, once per
+checkout. It works for every branch while the one that is checked out has `.githooks/`. Everybody can
+read the address of a commit, so use the one that GitHub gives you for that: it is at
+<https://github.com/settings/emails>, where "Keep my email addresses private" has to be on too, because
+GitHub makes commits in your name when it merges. Then `git config user.email <address>`.
 
 ### Development workflow
 
@@ -102,6 +109,7 @@ The steps, in order:
 | `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |
 | `raw-values` | No component writes down a colour, a text size, a weight, a font, a space, a radius, a line width or a duration: they come from `packages/tokens`. It reads CSS, HTML, Angular templates and TSX, in every app but the hub and `mctl` |
 | `leaks` | No file has a path with the folder of a user, a mail address or something with the shape of a token, in its text or in its name. Of pictures and fonts it reads only the name. In a recording of Claude Code, each field has a rule for what it may hold. A finding shows only the first letter of what is secret. An exception is a line in `scripts/leaks-rules.mjs` with its reason |
+| `commits` | No commit since the check began has a mail address of a person in it: as the author, as the committer or in the message. The addresses that are allowed, the start and the exceptions are in `scripts/commits-rules.mjs`. It needs the history back to the start, and fails without it. The hook `.githooks/pre-push` checks the same before a push. In CI for a pull request it also reads the merge that GitHub made to test it, which has the address that the real merge would get |
 | `specs` | `openspec validate --all --strict`. No spec at all fails too |
 | `lint-python` | ruff (`ruff.toml`) |
 | `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |
@@ -138,6 +146,8 @@ at the four `Windows, …` jobs: the reason is there.
 `pnpm verify --only=test-integration --shard=1/3` runs the files of the first one on Windows.
 
 **Leaks fails:** it names the file, the line and what to write instead. Correct it before you push: this repository is public. A real token that was pushed has to be withdrawn, because it stays in the history. In a test, put such a text together from parts. When it belongs to nobody, such as the address in the licence of a font, add it to `EXCEPTIONS` in `scripts/leaks-rules.mjs`.
+
+**Commits fails:** it names the commit, the place and what to do, never the address. Correct it before you push. "This clone does not have every commit": run the `git fetch` that it names. For a commit that GitHub made, turn on "Keep my email addresses private" there and push again: running the same job again looks at the same commit. A commit that is in `main` already stays as it is, because nobody rewrites `main`: add its full hash to `EXCEPTIONS` in `scripts/commits-rules.mjs`, with how it got there and without the address.
 
 **Typecheck fails:** the error names the file and line. Don't reach for `// @ts-ignore` unless the cause is an upstream type bug.
 

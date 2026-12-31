@@ -34,6 +34,7 @@ export const steps = [
   { name: 'boundaries', run: ['pnpm', 'boundaries'] },
   { name: 'raw-values', run: ['pnpm', 'raw-values'] },
   { name: 'leaks', run: ['pnpm', 'leaks'] },
+  { name: 'commits', run: ['pnpm', 'commits'] },
   { name: 'specs', run: ['pnpm', 'specs'] },
   {
     name: 'lint-python',

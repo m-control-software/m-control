@@ -30,8 +30,12 @@ jobs:
 
     # The parts of Windows have the same steps: `*steps` below stands for this list.
     steps: &steps
+      # The whole history, for the step `commits`. It takes half a second more than one
+      # commit, and leaving out the files (`filter`) is not faster.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       # Only pnpm, at the version from package.json. Pinned by commit, because this
       # action is not GitHub's own.

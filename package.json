@@ -9,6 +9,7 @@
     "boundaries": "node scripts/boundaries.mjs",
     "raw-values": "node scripts/raw-values.mjs",
     "leaks": "node scripts/leaks.mjs",
+    "commits": "node scripts/commits.mjs",
     "contracts": "pnpm --filter @m-control/contracts run build && node scripts/contracts.mjs",
     "look": "pnpm --filter @m-control/tokens run build && node scripts/look.mjs",
     "e2e": "playwright test",
