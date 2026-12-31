@@ -9,14 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The settings of the dashboard have three sections: Appearance, Keyboard and About.** Appearance has six themes, six fonts and
+  reduced motion, next to the brightness. A choice applies at once, to this browser only and to all its windows, and from the
+  first frame of a page that is loaded. A font shows when all its files are there: while the hub does not answer, the page keeps
+  the one that it has. A page that was loaded without some files of its font gets them by itself when the hub answers. Keyboard
+  lists the keys that work, and `?` opens that list from everywhere. About has the version of the page, since when this browser is signed in and as which device, and the licences. Each choice has a line around it, which High
+  contrast needs. Esc, "Close" and the back button lead back to where you were, and the keyboard focus goes with them. In a low
+  window the page of a section scrolls, by keyboard too: right leads into it, up and down scroll it. The spec is `dashboard`.
+
 - **A tile for each session on the dashboard**, so far for the made-up ones of a demo hub, because no agent is read yet. It says
   the project, the title, the status and for how long, and with up to 8 sessions also the agent, the branch, where to answer and
   how old the reading is. A session that waits for you is lit and has a bar that fills until 30 minutes. The lane counts them; when
   nothing waits, it names every session that cannot say if it does. While the hub does not answer no tile is lit: each says "No
   reading", what it was last, and since when the hub is silent, or its own time when it was not read for longer.
   A small window gets fewer tiles in a row, then smaller ones, and then the board scrolls; a status and a time are never cut. A name that is cut is shown in full under the mouse and with the keyboard. A tap on a tile does
-  nothing yet. While there are tiles, the page does not say since when the browser is signed in and which device it is:
-  `mctl hub devices` lists all of them. For who works on the page: `#/kitchen-sink` shows every tile and the lane in every state, and
+  nothing yet. For who works on the page: `#/kitchen-sink` shows every tile and the lane in every state, and
   `pnpm look` checks it in every font, so it needs `pnpm build` first. The spec is `dashboard`.
 
 - **The rules for the status of a session, in `packages/agents`.** Nothing of it is on a screen yet: B-109 brings the first real
@@ -32,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credential works no more, also after a restart or a rollback, and every other page counts one device less. All ids are
   looked up first, and nothing is removed when one of them is wrong. The command line itself cannot be removed. When the list
   of devices cannot be written, as on a full disk, the browser is out all the same, `mctl` says so and exits with 1, and the hub
-  tries again every minute. The page of a browser says which device it is, such as "as 3f9a1c2e", while the hub has no session. With `--demo` it is about the
+  tries again every minute. The page of a browser says under Settings → About which device it is, such as "as 3f9a1c2e". With `--demo` it is about the
   demo hub. A browser that was signed in before this version has "not known" for when it was last here, until it is back. A copy of
   `devices.json` from before a removal that is put back brings the browser back. New on the stream is `gone` for the topic `devices`:
   the contract has version 7. The specs are `hub`, `hub-api`, `cli` and `dashboard`.

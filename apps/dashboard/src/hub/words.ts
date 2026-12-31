@@ -44,20 +44,6 @@ function timeOf(at: Date, now: Date): string {
 /** As a tile says it. A clock that was set back would make it less than nothing. */
 const ageOf = (ms: number) => durationText(Math.max(1000, ms) / 60_000);
 
-/**
- * "This browser is signed in since 30 December, as 3f9a1c2e." The id as `mctl hub devices` lists it.
- * Somebody can have changed the storage, and that is no reason to say nothing: what is no time or no
- * id is left out.
- */
-function signedInWords(since: string, device: string): string {
-  const day = Number.isNaN(Date.parse(since))
-    ? ''
-    : ` since ${dayOf(new Date(since), new Date())}`;
-  const id = /^[0-9a-f]{8}(?=-)/i.exec(device)?.[0];
-  const as = id === undefined ? '' : `${day && ','} as ${id}`;
-  return `This browser is signed in${day}${as}.`;
-}
-
 /** For the place where the board is. null: nothing is known yet, or `<mc-hub-gone>` says it. */
 export function wordsFor(state: HubState): Words | null {
   switch (state.is) {
@@ -65,7 +51,7 @@ export function wordsFor(state: HubState): Words | null {
     case 'silent':
       return null;
     case 'live':
-      return { is: signedInWords(state.since, state.device) };
+      return { is: 'This browser is signed in.' };
     case 'not-signed-in':
       return state.wasBefore
         ? {
@@ -115,6 +101,40 @@ export function wordsFor(state: HubState): Words | null {
           '.',
         ],
       };
+  }
+}
+
+/**
+ * "Signed in since 30 December, as 3f9a1c2e." The id as `mctl hub devices` lists it. Somebody can have
+ * changed the storage, and that is no reason to say nothing: what is no time or no id is left out.
+ */
+function signedInWords(since: string, device: string): string {
+  const day = Number.isNaN(Date.parse(since))
+    ? ''
+    : ` since ${dayOf(new Date(since), new Date())}`;
+  const id = /^[0-9a-f]{8}(?=-)/i.exec(device)?.[0];
+  const as = id === undefined ? '' : `${day && ','} as ${id}`;
+  return `Signed in${day}${as}.`;
+}
+
+/** What About says of this screen. The place of the board says what to do about it. */
+export function screenWords(state: HubState): string {
+  switch (state.is) {
+    case 'live':
+      return signedInWords(state.since, state.device);
+    case 'starting':
+      // Nothing is known yet, and it takes a moment.
+      return '';
+    case 'silent':
+      return 'Not known while the hub does not answer.';
+    case 'not-signed-in':
+    case 'code-refused':
+    case 'sign-in-failed':
+      return 'Not signed in.';
+    case 'not-allowed':
+    case 'full':
+    case 'unfit':
+      return wordsFor(state)!.is;
   }
 }
 

@@ -1,18 +1,28 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, computed, ElementRef, inject, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  viewChild,
+} from '@angular/core';
+import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Hub } from '../hub/hub';
+import { NoticesView } from '../hub/notices';
 import { VERSION } from '../version';
 import { Appearance } from './appearance';
-import { isArrow, nextTo } from './arrows';
+import { canScroll, isArrow, nextTo } from './arrows';
 import { Clock } from './clock';
 import { Icon } from './icon';
 import { Logo } from './logo';
-import { BOARD, isSettings, SETTINGS } from './places';
+import { BOARD, isSettings, KEYBOARD, Places, SETTINGS } from './places';
 import { WindowLayout } from './window-layout';
 
-/** The places of work, in their order. A new one is one more line here, and its route in places.ts. */
+/** The places of work, in their order. A new one is one more line here, and its route in routes.ts. */
 const TABS = [{ name: 'Agents', at: BOARD }];
 
 /**
@@ -33,7 +43,7 @@ const TABS = [{ name: 'Agents', at: BOARD }];
     '[class.has-bar]': '!isStrip()',
     '[class.is-stacked]': 'layout().stacked',
     '[class.is-demo]': 'isDemo()',
-    '(document:keydown)': 'move($event)',
+    '(document:keydown)': 'press($event)',
   },
   template: `
     @if (!isStrip()) {
@@ -53,14 +63,20 @@ const TABS = [{ name: 'Agents', at: BOARD }];
           @for (tab of tabs; track tab.at) {
             <a
               class="tab"
-              [class.is-open]="under() === tab.at"
-              [attr.aria-current]="place() === tab.at ? 'page' : null"
+              [class.is-open]="places.under() === tab.at"
+              [attr.aria-current]="places.now() === tab.at ? 'page' : null"
               [routerLink]="tab.at"
               ><span>{{ tab.name }}</span></a
             >
           }
         </nav>
-        <a class="btn is-line" [routerLink]="settings">Settings</a>
+        <a
+          #toSettings
+          class="btn is-line"
+          [routerLink]="settings"
+          [replaceUrl]="places.inSettings()"
+          >Settings</a
+        >
         <mc-clock />
       </header>
     }
@@ -84,9 +100,11 @@ const TABS = [{ name: 'Agents', at: BOARD }];
           <div class="lane-end">
             <mc-clock />
             <a
+              #toSettings
               class="btn is-line is-square"
               aria-label="Settings"
               [routerLink]="settings"
+              [replaceUrl]="places.inSettings()"
               ><svg mcIcon="settings"></svg
             ></a>
           </div>
@@ -110,57 +128,130 @@ export class Shell {
   protected readonly isStrip = computed(() => this.layout().id === 'strip');
   protected readonly tabs = TABS;
   protected readonly settings = SETTINGS;
-  /** Where the page is. */
-  protected readonly place = signal('');
-  /** The place that the settings lie over. Its tab stays marked. */
-  protected readonly under = signal(BOARD);
+  protected readonly places = inject(Places);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  /** A notice lies over the place, and has the focus. */
+  private readonly isCovered = inject(NoticesView).isOpen;
+  private readonly toSettings =
+    viewChild.required<ElementRef<HTMLElement>>('toSettings');
 
   constructor() {
     // From the start, for the colour of the bar of an installed app.
     inject(Appearance);
-    inject(Router)
-      .events.pipe(takeUntilDestroyed())
-      .subscribe((event) => {
-        if (!(event instanceof NavigationEnd)) return;
-        this.place.set(event.urlAfterRedirects);
-        if (!isSettings(event.urlAfterRedirects))
-          this.under.set(event.urlAfterRedirects);
-      });
+    this.followPlaces();
   }
 
-  /** The arrow keys move between the sessions and the controls, as docs/design/README.md says. */
-  protected move(event: KeyboardEvent) {
+  /**
+   * The focus goes with the settings: into them to the section that is open, and out of them to the way
+   * back in. Without that it would be nobody's when the control that had it goes. A tab that somebody
+   * pressed keeps it.
+   */
+  private followPlaces() {
+    let isByBrowser = false;
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      // The back button, or another address: no control of the page has done it.
+      if (event instanceof NavigationStart)
+        isByBrowser = event.navigationTrigger !== 'imperative';
+    });
+    let before = '';
+    effect(() => {
+      const now = this.places.now();
+      const wasInSettings = isSettings(before);
+      // Nobody asked for the focus when the page was loaded.
+      const isFirst = before === '';
+      before = now;
+      if (isFirst || !(wasInSettings || isSettings(now))) return;
+      const isGone = () => {
+        const { activeElement, body } = this.document;
+        return !activeElement || activeElement === body;
+      };
+      afterNextRender(
+        () => {
+          if (this.isCovered()) return;
+          if (isSettings(now))
+            this.here
+              .querySelector<HTMLElement>('.sections [aria-current]')
+              ?.focus();
+          else if (isByBrowser || isGone())
+            this.toSettings().nativeElement.focus();
+        },
+        { injector: this.injector }
+      );
+    });
+  }
+
+  protected press(event: KeyboardEvent) {
     const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
-    if (!isArrow(key) || event.defaultPrevented) return;
-    if (altKey || ctrlKey || metaKey || shiftKey) return;
-    const { activeElement, body, documentElement } = this.document;
-    if (activeElement?.matches('input, textarea, select, [contenteditable]'))
+    if (event.defaultPrevented || altKey || ctrlKey || metaKey) return;
+    if (
+      this.document.activeElement?.matches(
+        'input, textarea, select, [contenteditable]'
+      )
+    )
       return;
+    if (key === '?') this.showKeys(event);
+    else if (isArrow(key) && !shiftKey) this.move(event);
+  }
+
+  /** Not under a notice: the place would change where nobody sees it. */
+  private showKeys(event: KeyboardEvent) {
+    if (this.isCovered()) return;
+    event.preventDefault();
+    void this.router.navigateByUrl(KEYBOARD, {
+      replaceUrl: this.places.inSettings(),
+    });
+  }
+
+  /**
+   * The arrow keys move between the sessions and the controls, as docs/design/README.md says. In the page of
+   * a section, up and down first go to its own controls, and scroll it when there is none: what is above the
+   * first one and below the last one has to be reached too. One without any control is a stop itself when it
+   * scrolls, and then up and down only scroll it.
+   */
+  private move(event: KeyboardEvent) {
+    const { key } = event;
+    const { activeElement, body, documentElement } = this.document;
+    const isShown = (one: HTMLElement) =>
+      !one.closest('[inert]') && one.checkVisibility?.() !== false;
     const controls = [
       ...this.here.querySelectorAll<HTMLElement>(
         'a[href], button:not(:disabled), .tile'
       ),
-    ].filter(
-      (one) =>
-        one !== activeElement &&
-        !one.closest('[inert]') &&
-        one.checkVisibility?.() !== false
-    );
-    let to = 0;
-    if (activeElement && activeElement !== body)
-      to = nextTo(
-        activeElement.getBoundingClientRect(),
-        controls.map((one) => one.getBoundingClientRect()),
-        key
-      );
+      ...[...this.here.querySelectorAll<HTMLElement>('.page')].filter(
+        (page) =>
+          !page.querySelector('button, a[href]') &&
+          page.scrollHeight > page.clientHeight
+      ),
+    ].filter((one) => one !== activeElement && isShown(one));
+    const from = activeElement === body ? null : activeElement;
+    const next = (among: HTMLElement[]) =>
+      from
+        ? among[
+            nextTo(
+              from.getBoundingClientRect(),
+              among.map((one) => one.getBoundingClientRect()),
+              key
+            )
+          ]
+        : among[0];
     // In a window that is too small the arrows scroll the page, until a control has the focus.
-    else if (
-      documentElement.scrollHeight > documentElement.clientHeight ||
-      documentElement.scrollWidth > documentElement.clientWidth
+    if (
+      !from &&
+      (documentElement.scrollHeight > documentElement.clientHeight ||
+        documentElement.scrollWidth > documentElement.clientWidth)
     )
       return;
-    if (!controls[to]) return;
+    let to: HTMLElement | undefined;
+    const page = from?.closest('.page');
+    if (page && (key === 'ArrowUp' || key === 'ArrowDown')) {
+      to = next(controls.filter((one) => page.contains(one)));
+      // The browser scrolls it.
+      if (!to && (from === page || canScroll(page, key))) return;
+    }
+    to ??= next(controls);
+    if (!to) return;
     event.preventDefault();
-    controls[to].focus();
+    to.focus();
   }
 }

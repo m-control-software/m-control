@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FONTS, THEMES } from '@m-control/tokens';
+import { KEYS } from '../src/shell/settings/keys';
 import { openPage } from './page';
 
 /** The places after `#`, and the ways between them. */
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  for (const name of ['mode', 'theme', 'font', 'motion'])
+    delete document.documentElement.dataset[name];
+});
 
 const back = async () => {
   const moved = new Promise((resolve) =>
@@ -54,6 +60,185 @@ describe('a place', () => {
   });
 });
 
+describe('the sections of the settings', () => {
+  const sectionsOf = (page: HTMLElement) =>
+    [...page.querySelectorAll('.sections-list a')].map((one) => [
+      one.textContent.trim(),
+      one.getAttribute('aria-current'),
+    ]);
+
+  it.each([
+    ['/#/settings', 'Appearance'],
+    ['/#/settings/appearance', 'Appearance'],
+    ['/#/settings/keyboard', 'Keyboard'],
+    ['/#/settings/about', 'About'],
+  ])('%s is %s, and only what works is listed', async (at, name) => {
+    const { page, textOf } = await openPage({ at });
+    expect(textOf('.page h2')).toBe(name);
+    expect(sectionsOf(page)).toEqual(
+      ['Appearance', 'Keyboard', 'About'].map((one) => [
+        one,
+        one === name ? 'page' : null,
+      ])
+    );
+    // The lane stays.
+    expect(textOf('.lane h2')).toBe('No agents');
+  });
+
+  it('are left with one step back, however many were opened', async () => {
+    const { page, click, settle } = await openPage();
+    await click('.bar .btn');
+    await click('.sections-list a:nth-child(2)');
+    await click('.sections-list a:nth-child(3)');
+    await click('.bar .btn');
+    await click('.sections-list a:nth-child(3)');
+    expect(location.hash).toBe('#/settings/about');
+    await back();
+    await settle();
+    expect(page.querySelector('mc-board')).not.toBeNull();
+  });
+
+  it.each(['Close', 'Esc'])(
+    'lead back to the place that was shown before: %s',
+    async (how) => {
+      const { click, press } = await openPage({ at: '/#/nowhere' });
+      await click('.bar .btn');
+      await click('.sections-list a:nth-child(3)');
+      if (how === 'Esc') await press('Escape');
+      else await click('.sections > .btn');
+      expect(location.hash).toBe('#/nowhere');
+    }
+  );
+});
+
+describe('the focus', () => {
+  const at = () => document.activeElement?.textContent.trim();
+
+  it('is on the open section when the settings are opened, and on the next one after a step', async () => {
+    const { page, click } = await openPage();
+    page.querySelector<HTMLElement>('.bar .btn')!.focus();
+    await click('.bar .btn');
+    expect(at()).toBe('Appearance');
+    await click('.sections-list a:nth-child(3)');
+    expect(at()).toBe('About');
+  });
+
+  it('is nobody’s when the page is loaded', async () => {
+    await openPage({ at: '/#/settings' });
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it.each([
+    [1920, 1080],
+    [2560, 720],
+  ])(
+    'is on "Settings" after Esc, "Close" and back at %i × %i',
+    async (...size) => {
+      const { page, click, press, settle } = await openPage({ size });
+      const to = page.querySelector<HTMLElement>(
+        'a[href="#/settings/appearance"]'
+      )!;
+      const leave = {
+        esc: () => press('Escape'),
+        close: async () => {
+          page.querySelector<HTMLElement>('.sections > .btn')!.focus();
+          await click('.sections > .btn');
+        },
+        back: async () => {
+          await back();
+          await settle();
+        },
+      };
+      for (const [how, act] of Object.entries(leave)) {
+        to.click();
+        await settle();
+        expect(page.querySelector('mc-settings'), how).not.toBeNull();
+        page.querySelector<HTMLElement>('.page [role=radio]')!.focus();
+        await act();
+        expect(page.querySelector('mc-settings'), how).toBeNull();
+        expect(document.activeElement, how).toBe(to);
+      }
+      // Also from a control that is still there.
+      to.click();
+      await settle();
+      page.querySelector<HTMLElement>('.tab')?.focus();
+      await press('Escape');
+      expect(document.activeElement).toBe(to);
+    }
+  );
+
+  it('stays on a tab that was pressed', async () => {
+    const { page, click } = await openPage({ at: '/#/settings' });
+    page.querySelector<HTMLElement>('.tab')!.focus();
+    await click('.tab');
+    expect(page.querySelector('mc-board')).not.toBeNull();
+    expect(document.activeElement).toBe(page.querySelector('.tab'));
+  });
+
+  it('stays in a notice when the settings below it are left', async () => {
+    const { page, hub, click, settle } = await openPage();
+    await click('.bar .btn');
+    hub.notices.set(['store-replaced']);
+    await settle();
+    await click('mc-notices button');
+    const { activeElement } = document;
+    expect(activeElement?.closest('[role=dialog]')).not.toBeNull();
+    await back();
+    await settle();
+    expect(page.querySelector('mc-board')).not.toBeNull();
+    expect(document.activeElement).toBe(activeElement);
+  });
+});
+
+describe('the list of the keys', () => {
+  it('is on the page', async () => {
+    const { page } = await openPage({ at: '/#/settings/keyboard' });
+    expect(
+      [...page.querySelectorAll('.keys :is(dt, dd)')].map(
+        (one) => one.textContent
+      )
+    ).toEqual(KEYS.flatMap(({ key, does }) => [key, does]));
+  });
+
+  it.each(['/#/', '/#/nowhere', '/#/settings/appearance'])(
+    'is opened with ? from %s, and back leads out of it',
+    async (at) => {
+      const { page, press, router, settle } = await openPage();
+      await router.navigateByUrl(at.slice(2));
+      await settle();
+      const event = await press('?', { shiftKey: true });
+      expect(event.defaultPrevented).toBe(true);
+      expect(location.hash).toBe('#/settings/keyboard');
+      expect(document.activeElement?.textContent.trim()).toBe('Keyboard');
+      await back();
+      await settle();
+      expect(page.querySelector('mc-settings')).toBeNull();
+    }
+  );
+
+  it('is opened with ? from a control that is gone then', async () => {
+    const { page, press } = await openPage({ at: '/#/settings' });
+    page.querySelector<HTMLElement>('[role=radio]')!.focus();
+    await press('?');
+    expect(document.activeElement?.textContent.trim()).toBe('Keyboard');
+  });
+
+  it('stays closed while a text is typed, with Ctrl, and under a notice', async () => {
+    const { page, hub, click, press, settle } = await openPage();
+    const input = page.appendChild(document.createElement('input'));
+    input.focus();
+    await press('?');
+    input.remove();
+    await press('?', { ctrlKey: true });
+    hub.notices.set(['store-replaced']);
+    await settle();
+    await click('mc-notices button');
+    await press('?');
+    expect(page.querySelector('mc-board')).not.toBeNull();
+    expect(page.querySelector('[role=dialog]')).not.toBeNull();
+  });
+});
+
 describe('the tab', () => {
   const tabOf = (page: HTMLElement) => {
     const tab = page.querySelector('.tab')!;
@@ -90,17 +275,56 @@ describe('the settings', () => {
       at: '/#/settings',
       state: { is: 'silent' },
     });
-    expect(checked(page)).toEqual(['System']);
-    await click('[role=radio]:nth-of-type(2)');
-    expect(checked(page)).toEqual(['Dark']);
+    expect(checked(page)).toEqual(['Panel', 'System', 'Barlow', 'Full']);
+    await click('[aria-labelledby=brightness] :nth-child(2)');
+    expect(checked(page)).toEqual(['Panel', 'Dark', 'Barlow', 'Full']);
     expect(document.documentElement.dataset['mode']).toBe('dark');
-    await click('[role=radio]:nth-of-type(1)');
+    await click('[aria-labelledby=brightness] :nth-child(1)');
     expect(document.documentElement.dataset['mode']).toBeUndefined();
+  });
+
+  it('offer every theme and font, and both kinds of motion', async () => {
+    const { page, click } = await openPage({ at: '/#/settings' });
+    const namesOf = (group: string) =>
+      [...page.querySelectorAll(`[aria-labelledby=${group}] button`)].map(
+        (one) => one.textContent.trim()
+      );
+    const names = (all: object) =>
+      Object.values(all).map((one: { name: string }) => one.name);
+    expect(namesOf('theme')).toEqual(names(THEMES));
+    expect(namesOf('font')).toEqual(names(FONTS));
+    await click('[data-theme=contrast]');
+    await click('[aria-labelledby=motion] :nth-child(2)');
+    // It has no file, so it is there at once.
+    await click('[aria-labelledby=font] button:last-child');
+    expect(checked(page)).toEqual([
+      'High contrast',
+      'System',
+      'System',
+      'Reduced',
+    ]);
+    expect({ ...document.documentElement.dataset }).toMatchObject({
+      theme: 'contrast',
+      font: 'system',
+      motion: 'reduced',
+    });
+  });
+
+  it('say that nothing moves when the system wants it so', async () => {
+    const { page, system, settle } = await openPage({ at: '/#/settings' });
+    expect(page.textContent).not.toContain('less motion');
+    system.matches = true;
+    system.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.querySelector('.page p')?.textContent).toBe(
+      'The system asks for less motion, so nothing moves with either.'
+    );
+    expect(checked(page)).toContain('Full');
   });
 
   it('are closed with their button and with Esc', async () => {
     const { page, click, press } = await openPage({ at: '/#/settings' });
-    await click('.sections .btn');
+    await click('.sections > .btn');
     expect(page.querySelector('mc-board')).not.toBeNull();
     await click('.bar .btn');
     await press('Escape');
@@ -137,5 +361,80 @@ describe('the arrow keys', () => {
     const goBack = await press('ArrowRight', { altKey: true });
     expect(goBack.defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(controls[0]);
+  });
+
+  describe('in the page of a section', () => {
+    /** jsdom lays nothing out, so the page says how high it is, and where everything on it is. */
+    async function openLow(at: string) {
+      const opened = await openPage({ at, size: [844, 300] });
+      const { page } = opened;
+      const section = page.querySelector<HTMLElement>('.page')!;
+      Object.defineProperties(section, {
+        scrollHeight: { value: 900 },
+        clientHeight: { value: 300 },
+      });
+      // As the browser does for a part that scrolls and has no control.
+      if (!section.querySelector('button')) section.tabIndex = 0;
+      const put = (one: Element, x: number, y: number) => {
+        one.getBoundingClientRect = () => new DOMRect(x, y, 50, 40);
+      };
+      for (const [i, one] of page.querySelectorAll('.sections a').entries())
+        put(one, 0, i * 50);
+      for (const [i, one] of section.querySelectorAll('button').entries())
+        put(one, 200, 100 + i * 50);
+      for (const one of page.querySelectorAll('.lane a')) put(one, -100, 250);
+      section.getBoundingClientRect = () => new DOMRect(200, 0, 400, 300);
+      return { ...opened, section };
+    }
+
+    it('without a control: right leads into it, up and down scroll it, left leads out', async () => {
+      const { page, section, press } = await openLow('/#/settings/keyboard');
+      page.querySelector<HTMLElement>('.sections .is-open')!.focus();
+      expect((await press('ArrowRight')).defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(section);
+      for (const scrollTop of [0, 300, 600]) {
+        section.scrollTop = scrollTop;
+        for (const key of ['ArrowDown', 'ArrowUp']) {
+          // The browser scrolls, and the focus stays also at an end.
+          expect((await press(key)).defaultPrevented).toBe(false);
+          expect(document.activeElement).toBe(section);
+        }
+      }
+      await press('ArrowLeft');
+      expect(document.activeElement?.closest('.sections')).not.toBeNull();
+    });
+
+    it('is no stop when all of it is shown', async () => {
+      const { page, press } = await openPage({ at: '/#/settings/keyboard' });
+      const link = page.querySelector<HTMLElement>('.sections .is-open')!;
+      link.focus();
+      page.querySelector('.page')!.getBoundingClientRect = () =>
+        new DOMRect(2000, 0, 50, 50);
+      link.getBoundingClientRect = () => new DOMRect(1500, 0, 50, 50);
+      expect((await press('ArrowRight')).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(link);
+    });
+
+    it('with controls: down leads to the last one, then scrolls, and leaves only at the end', async () => {
+      const { section, press, page } = await openLow('/#/settings/appearance');
+      const all = [...section.querySelectorAll<HTMLElement>('button')];
+      all.at(-2)!.focus();
+      await press('ArrowDown');
+      expect(document.activeElement).toBe(all.at(-1));
+      // What is below the last control.
+      section.scrollTop = 550;
+      expect((await press('ArrowDown')).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(all.at(-1));
+      section.scrollTop = 600;
+      const close = page.querySelector<HTMLElement>('.sections > .btn')!;
+      close.getBoundingClientRect = () => new DOMRect(0, 2000, 50, 40);
+      await press('ArrowDown');
+      expect(document.activeElement).toBe(close);
+      // And above the first one.
+      all[0].focus();
+      section.scrollTop = 40;
+      expect((await press('ArrowUp')).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(all[0]);
+    });
   });
 });

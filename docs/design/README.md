@@ -262,9 +262,14 @@ both sides on light themes, and a dark one on dark themes, so it shows on every 
 |-----|------|
 | Arrows | Move between sessions and buttons. On a long request, up and down scroll it first. |
 | Enter | Open, or press the button |
-| Esc | Back to the board |
+| Esc | Close what is open, and back to where you were |
 | N | Jump to the longest wait. Works on the board only. |
-| ? | List the keys |
+| ? | List the keys, from everywhere but under a notice |
+
+- **The page lists only the keys that work** (B-111): not N yet.
+- **In the page of a section of the settings, up and down go to its next control, and scroll it when there is none.** One
+  without a control, such as About, is reached with the right arrow when it scrolls. Up and down then scroll it, and left leads out.
+- **The focus goes with the settings:** to the open section when they open, and back to "Settings" when they close.
 
 ### Moving a tile
 
@@ -288,6 +293,18 @@ Three things are different, because this is a status board:
 - The lane stays visible, so you never miss a wait while changing a setting.
 - A change applies at once. There is no Save button.
 - The alert limits are shown on the wait bar itself, which moves as you change them.
+
+**Built with B-111:** Appearance, Keyboard and About. A section is not shown before it works, so Alerts comes with B-217, B-209 and
+B-210, and Agents with the observers. What differs from the mockup, on purpose:
+
+- **Every choice has a thin line around it, in every theme.** In High contrast a choice had the colour of its ground, and looked like
+  plain text.
+- **The check of the chosen theme is in the corner of its tile.** "High contrast" leaves no room for it beside the name.
+- **A font shows when all its files are there,** and its name in the list too. Until then the old one stays, also while the hub does
+  not answer.
+- **When the system asks for less motion, nothing moves with "Full" either,** and the page says so.
+- **About says "This page" with one version,** since when this screen is signed in and as which device, and the two licences.
+- **Where a section has no room its page scrolls.** At 640 × 240 the list of the sections does too, and "Close" stays.
 
 | Section | Holds | Applies to |
 |---------|-------|------------|
@@ -342,8 +359,8 @@ test compares the two.
   70 cm between eyes and strip.
 - **The font "System" on Linux.** Its width is made for Segoe UI, and `pnpm look` checks it
   on Windows only.
-- **The settings page and the red alert** were added after the approval, at the owner's
-  request.
+- **The red alert** was added after the approval, at the owner's request.
+- **The settings by a finger on a real strip, and in Segoe UI.** `smoke-page` checks them in Chrome with touch, and on Windows in CI.
 
 ## Where settings are stored
 

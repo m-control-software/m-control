@@ -11,10 +11,11 @@
 //   2. The same again: still one. Then without a code, and the page is still signed in.
 //   3. A browser that was never signed in is not, and nobody sees the page in a frame.
 //   4. What is in smoke-page-shell.mjs: the layouts, the brightness, the places and the app.
-//   5. What is in smoke-page-stream.mjs: the page follows a hub that ends, hangs and comes back.
-//   6. What is in smoke-page-demo.mjs: the page of a demo hub, next to the real one, says that it is one.
-//   7. What is in smoke-page-tiles.mjs: the tiles of the board, in every window.
-//   8. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
+//   5. What is in smoke-page-settings.mjs: the sections of the settings, the look of a screen, and the keys.
+//   6. What is in smoke-page-stream.mjs: the page follows a hub that ends, hangs and comes back.
+//   7. What is in smoke-page-demo.mjs: the page of a demo hub, next to the real one, says that it is one.
+//   8. What is in smoke-page-tiles.mjs: the tiles of the board, in every window.
+//   9. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
 //
 // --shots=<folder> writes a picture of each layout, for somebody to look at.
 //
@@ -34,6 +35,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LIMIT, launchChrome } from './chrome.mjs';
 import { checkDemo } from './smoke-page-demo.mjs';
 import { checkDevices } from './smoke-page-devices.mjs';
+import { checkSettings } from './smoke-page-settings.mjs';
 import { checkShell } from './smoke-page-shell.mjs';
 import { checkStream } from './smoke-page-stream.mjs';
 import { checkTiles } from './smoke-page-tiles.mjs';
@@ -164,13 +166,13 @@ try {
   for (const visit of ['first', 'second']) {
     const { tab, reports } = await openTab(mine);
     await tab.goto(openFile());
-    await expectPage(tab, address, 'signed in since');
+    await expectPage(tab, address, 'This browser is signed in.');
     assert.deepEqual(reports, [], `the ${visit} visit: the browser reports`);
     assert.equal(browsers(), 1, `devices after the ${visit} visit`);
   }
   const later = await openTab(mine);
   await later.tab.goto(address);
-  await expectPage(later.tab, address, 'signed in since');
+  await expectPage(later.tab, address, 'This browser is signed in.');
   assert.deepEqual(later.reports, [], 'a later visit: the browser reports');
 
   const other = await openTab(await newContext());
@@ -188,6 +190,7 @@ try {
   assert.doesNotMatch(await framed.tab.frames()[1].content(), /mc-app/);
 
   await checkShell({ address, newContext, openTab, openFile, browsers, shots });
+  await checkSettings({ address, hub, newContext, openTab, openFile, shots });
   await checkStream({
     address,
     debugPort,
