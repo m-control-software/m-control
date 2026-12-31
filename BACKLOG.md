@@ -230,8 +230,8 @@ holds that item back.
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
-  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too. **Parts 5 to 7 are done** (the same day).
-  **Parts 8 to 11 are left,** best with one set of installs, before B-108.
+  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too. **Parts 5 to 8 and 10 are done** (the same day; the tiles look good to the owner).
+  **Parts 9 and 11 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -262,6 +262,9 @@ holds that item back.
      browser follows, another browser does not. `mctl hub stop`, choose another font: no text disappears, and it comes after `mctl hub start` by itself.
 - [ ] **O-16** · **Record the sessions of Claude Code, once B-133 has the script.** One recording for B-109 and B-203: the list is in B-133. In an empty folder, with made-up prompts. Best on a private Windows
   computer that has Claude Code, because this repository is public. The work machine only for what differs there, which is that a policy blocks hooks.
+- [ ] **O-17** · **A round of feedback after real work, before B-209 and B-212 start.** From the owner (2026-12-31): with made-up sessions he cannot say yet what matters most to him in real work. So after about a week with the real
+  sessions of B-109: what did he look for and not find, what was in the way, what was too small or too loud, which sessions did he miss? The orchestrator asks, holds the answers against `docs/design/README.md`, and changes
+  the brief before the attention engine and the order of the tiles are built.
 
 ---
 
@@ -1662,6 +1665,7 @@ An `AttentionItem` spec; severity and ordering rules; dedupe; acknowledge and
 snooze; "Needs me" as a lane and as a filter on the agents view (waiting for
 input, waiting for permission, finished, failed). The rules are in `docs/design/README.md`:
 the alert and takeover limits come from settings, and a failed session raises an alert.
+**Before its proposal: O-17,** what the owner has learned from a week with real sessions.
 **"A new device has signed in" becomes one of these items too** (the owner, 2026-12-29): one tap closes it on every screen.
 Until then each browser remembers for itself what it has shown (B-105, B-115).
 Its lane says "a source has failed", which the contract cannot say yet: I-25 comes first.
@@ -1701,7 +1705,7 @@ taps.
 
 ### B-212 · Agent tiles: grouping, ordering and touch gestures
 `todo` · M · deps: B-209
-Tiles grouped by project. They keep their spot and never sort themselves: "attention first"
+**Before it starts: O-17.** Tiles grouped by project. They keep their spot and never sort themselves: "attention first"
 is the job of the lane (`docs/design/`). A tap opens the chat of a managed session and the
 details of an observed one. A long press lifts a tile to move it to another spot (`docs/design/`,
 "Moving a tile"). The tile is inserted: only the tiles from the new spot towards the old one, up to
