@@ -178,6 +178,38 @@ describe('a runtime that is not found', () => {
   });
 });
 
+describe('a runtime that starts and does not answer in time', () => {
+  /** Node needs longer than that on every machine. */
+  const TOO_SHORT_MS = 1;
+
+  it.each(['node', 'python', 'powershell', 'dotnet'])(
+    'is neither missing nor good, but a warning of mctl doctor: %s',
+    (runtime) => {
+      setUp({ runtimes: { [runtime]: process.execPath } }, { runtime });
+      runDoctor(TOO_SHORT_MS);
+      const lines = output
+        .split('\n')
+        .filter((l) => l.includes(`${runtime} ->`));
+      expect(lines).toEqual([
+        expect.stringMatching(/^ {2}\[warn\] .*did not answer within 0\.001 s/),
+      ]);
+      expect(lines[0]).toContain(process.execPath);
+      expect(lines[0]).toContain("Run 'mctl doctor' again");
+      expect(output).not.toMatch(/not found|Install it|FAIL|All checks passed/);
+      expect(output).toContain('one of them got no answer');
+      expect(process.exit).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not hide what is wrong elsewhere', () => {
+    setUp({}, { requiredConfig: ['probe.token'] });
+    runDoctor(TOO_SHORT_MS);
+    expect(output).toContain('did not answer within');
+    expect(output).toContain('Doctor found problems');
+    expect(process.exit).toHaveBeenCalledWith(1);
+  });
+});
+
 const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 const hasPython = spawnSync(PYTHON, ['--version']).status === 0;
 

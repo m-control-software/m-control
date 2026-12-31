@@ -32,6 +32,8 @@ export interface StreamSocketsOptions {
   stream: EventStream;
   /** The device that a credential belongs to. */
   find(credential: string): Device | undefined;
+  /** Its credential always works. Another entry of the list can have its id all the same. */
+  isOfCommandLine(credential: string): boolean;
   /** A stream of this device has begun. */
   onBegun(deviceId: string): void;
   /** One is over, whoever has ended it. */
@@ -96,10 +98,13 @@ export class StreamSockets {
 
   /**
    * Ends every stream of a device whose credential works no more, and says how many. None can begin
-   * between the two: `hello` is one step, and so is this with the removal.
+   * between the two: `hello` is one step, and so is this with the removal. Those of the command line stay
+   * open, also when the device had its id.
    */
   endDevice(id: string): number {
-    const own = [...this.connections].filter(({ deviceId }) => deviceId === id);
+    const own = [...this.connections].filter(
+      ({ deviceId, isOfCommandLine }) => deviceId === id && !isOfCommandLine
+    );
     for (const connection of own) connection.end(closeCodes.NOT_SIGNED_IN);
     return own.length;
   }
@@ -136,6 +141,7 @@ class Connection {
   private hasSaidHello = false;
   /** Whose stream this is. undefined: it has not begun, or it is over. */
   deviceId: string | undefined;
+  isOfCommandLine = false;
   /** Ends what stream.open() began. */
   private leave: (() => void) | undefined;
 
@@ -170,6 +176,7 @@ class Connection {
       if (!verdict.passed) return this.end(4000 + ERROR_STATUS[verdict.code]);
       const device = verdict.device as Device;
       this.deviceId = device.id;
+      this.isOfCommandLine = this.options.isOfCommandLine(hello.credential);
       this.leave = this.options.stream.open(device, hello.cursor, {
         send: this.send,
         fail: this.fail,

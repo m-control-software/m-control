@@ -381,6 +381,18 @@ describe('a page that is shown again', () => {
     expect(TestBed.inject(Now).now()).toBeGreaterThan(heard! + 600_000);
   });
 
+  it('says it after two seconds when the hub was heard just before', async () => {
+    const tab = await live(21_000);
+    hub.freeze();
+    tab.hide();
+    sleep(3000);
+    tab.show();
+    await pass(1900);
+    expect(tab.is).toBe('live');
+    await pass(200);
+    expect(tab.is).toBe('silent');
+  });
+
   it('connects at once, whatever the pause', async () => {
     const tab = await live();
     hub.stop();

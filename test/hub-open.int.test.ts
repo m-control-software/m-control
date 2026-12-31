@@ -1,10 +1,12 @@
+import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   type Box,
   WINDOWS,
   get,
+  hang,
   isAlive,
   newBox,
   until,
@@ -79,6 +81,44 @@ describe('mctl hub open --no-browser', { timeout: LIMIT }, () => {
     await box.started();
     expect(isThere(box)).toBe(false);
   });
+
+  it('leaves a file that a start takes away also when the hub hangs', async () => {
+    const box = newBox();
+    await box.started();
+    await box.mctl(['hub', 'open', '--no-browser']);
+    expect(readFile(fileIn(box)).code).toBeDefined();
+    await hang(box);
+    const { status, stderr } = await box.mctl(['hub', 'start']);
+    expect(status).toBe(1);
+    expect(stderr).toContain('A hub runs, but it does not answer');
+    expect(isThere(box)).toBe(false);
+  });
+
+  // Windows has no signals.
+  it.skipIf(WINDOWS)(
+    'leaves a file that a start takes away also when it is cancelled',
+    async () => {
+      const box = newBox();
+      await box.started();
+      await box.mctl(['hub', 'open', '--no-browser']);
+      await hang(box);
+      const mctl = path.join(box.rootOf('one'), 'apps/mctl/dist/index.js');
+      const child = spawn(process.execPath, [mctl, 'hub', 'start'], {
+        env: box.env,
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      onTestFinished(() => void child.kill('SIGKILL'));
+      let stderr = '';
+      child.stderr.on('data', (chunk) => (stderr += chunk));
+      const ended = new Promise((resolve) => child.once('close', resolve));
+      // Now it asks, and it gives the hub 3 seconds.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      child.kill('SIGINT');
+      expect(await ended).toBe(1);
+      expect(stderr).toContain('Cancelled');
+      expect(isThere(box)).toBe(false);
+    }
+  );
 
   it('leads to a dev server when it is told to, with a code of the hub', async () => {
     const box = newBox();

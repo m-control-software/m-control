@@ -491,15 +491,45 @@ describe('the folder of the other', { timeout: LIMIT }, () => {
     fs.mkdirSync(parent);
     fs.symlinkSync(box.state, path.join(parent, 'demo'), 'junction');
     const extra = { M_CONTROL_STATE_DIR: parent };
-    for (const command of ['start', 'stop', 'open']) {
+    // The one that `open` wrote for the real hub.
+    const file = box.inState('open.html');
+    fs.writeFileSync(file, 'of the real hub');
+    for (const command of ['start', 'stop', 'open', 'devices']) {
       const args = ['hub', command, '--demo'];
       const { status, stderr } = await box.mctl(args, { extra });
       expect(status, command).toBe(1);
       expect(stderr, command).toContain('no demo');
+      expect(fs.readFileSync(file, 'utf-8'), command).toBe('of the real hub');
     }
     const status = await box.mctl(['hub', 'status', '--demo'], { extra });
     expect(status.stdout).toMatch(/^The hub runs\. It is no demo\.\n/);
     expect((await box.status())?.pid).toBe(pid);
+  });
+
+  it('of a demo that has lost its mark is left as it is, and is reached as the message says', async () => {
+    const box = newBox();
+    const { pid } = await startDemo(box);
+    fs.rmSync(hubDemoMark(box.demo));
+    const file = path.join(box.demo, 'open.html');
+    fs.writeFileSync(file, 'of the demo');
+    // A link, so that the folder above is not the one of the demo.
+    const link = path.join(box.work, 'link');
+    fs.symlinkSync(box.demo, link, 'junction');
+    for (const command of ['start', 'stop']) {
+      const { status, stderr } = await box.mctl(['hub', command], {
+        extra: { M_CONTROL_STATE_DIR: link },
+      });
+      expect(status, command).toBe(1);
+      expect(stderr, command).toContain('belongs to a demo hub');
+      expect(stderr, command).toContain('as it was when that demo was started');
+      expect(stderr, command).toContain('use --demo');
+      expect(fs.readFileSync(file, 'utf-8'), command).toBe('of the demo');
+    }
+    expect((await statusOf(box.demo))?.pid).toBe(pid);
+    // As it was then: not the folder above the link.
+    const stopped = await box.mctl(['hub', 'stop', '--demo']);
+    expect(stopped.status, stopped.stderr).toBe(0);
+    expect(await statusOf(box.demo)).toBeUndefined();
   });
 
   it('is refused by every command of the real hub, while a demo runs in it and when it hangs', async () => {
@@ -516,6 +546,7 @@ describe('the folder of the other', { timeout: LIMIT }, () => {
       const what = args.join(' ');
       expect({ status, stdout }, what).toEqual({ status: 1, stdout: '' });
       expect(stderr, what).toContain(`${box.demo} belongs to a demo hub`);
+      expect(stderr, what).toContain('as it was when that demo was started');
       expect(stderr, what).toContain('use --demo');
     };
     for (const command of ['start', 'stop', 'status', 'open', 'devices'])

@@ -1,4 +1,3 @@
-import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
@@ -783,23 +782,25 @@ describe('the sign-in', () => {
   it.runIf(process.platform === 'win32')(
     'waits for a program that has the file',
     async () => {
-      const file = path.join(state, 'devices.json').replaceAll("'", "''");
-      const holder = spawn(
-        'powershell',
-        [
-          '-NoProfile',
-          '-Command',
-          // No cmdlet while the file is open: loading its module took longer than the hub waits.
-          `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); [Console]::WriteLine('held'); [Threading.Thread]::Sleep(400); $f.Close()`,
-        ],
-        { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] }
-      );
-      const ended = new Promise((resolve) => holder.once('close', resolve));
-      await new Promise((resolve) => holder.stdout.once('data', resolve));
-      expect(() => fs.readFileSync(path.join(state, 'devices.json'))).toThrow();
-      const answer = await signIn({ code: devices.newCode() });
-      expect(answer).toMatch(/^HTTP\/1\.1 200 /);
-      await ended;
+      const file = path.join(state, 'devices.json');
+      // Windows does not care which process has it, so it is this one. A PowerShell that did it starts
+      // in 0.3 to 3 s, and once not within 20. The flag is that of libuv for "nobody else": Node
+      // passes it on and has no name for it.
+      const held = fs.openSync(file, fs.constants.O_RDONLY | 0x10000000);
+      let isHeld = true;
+      const letGo = () => {
+        if (isHeld) fs.closeSync(held);
+        isHeld = false;
+      };
+      setTimeout(letGo, 400);
+      try {
+        expect(() => fs.readFileSync(file)).toThrow('EBUSY');
+        const answer = await signIn({ code: devices.newCode() });
+        expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+        expect(isHeld).toBe(false);
+      } finally {
+        letGo();
+      }
       expect(saved()).toHaveLength(3);
     }
   );
