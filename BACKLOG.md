@@ -1435,6 +1435,8 @@ Left by B-124: in Inter, Atkinson and Sofia Sans the heading "Appearance" is cut
 one choose a font. After Esc or "Close" the focus is nowhere, and belongs back on the button "Settings".
 Done when: the three sections work by touch, mouse and keyboard on all three screens; a
 shared setting reaches the other screens at once, and a screen's own setting does not.
+Proposal in #69, attacked and corrected in the night to 2026-12-31. **Waits for the owner:** two questions there. It finds that no setting exists yet that all screens share and that does something, and
+advises an item of its own for them right before B-209. Built after B-125. About then also says which device this is, which the board of B-125 has no place for (B-126).
 
 ### B-112 · Remove `minimumReleaseAgeExclude`
 `done` · S · deps: B-021
@@ -1466,6 +1468,8 @@ already (`packages/contracts/src/session.ts`), and the demo makes every status o
 Done when: specified in OpenSpec, unit-tested, mutation threshold met; six
 situations are tested for every agent (working, waiting, idle, killed, reused PID,
 subagent), plus two requests open at once.
+Proposal and code in #70, built in the night to 2026-12-31 as a draft. **Waits for the owner:** one question there, when "Done, not read" appears. It says also what changes in other items: B-109 adds the reader
+and does not start the package; B-202 brings the rule for two sources of one session and the number of open requests; B-203 reads the end of the log, and records what Esc leaves.
 
 ### B-202 · Hook ingest and `mctl hub hooks install`
 `todo` · M · deps: B-201
