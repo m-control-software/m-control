@@ -417,10 +417,10 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   and not their seconds. In three parts they took 131 to 146 s in the first run. The slowest job
   is now `Windows, checks` with 226 to 349 s. More workers on one runner were no way
   out: not faster, and tests failed (measured in #51).
-- **Ubuntu is divided over two runners** (B-132): the integration tests, and every other
-  step. In one job it took 297 to 447 s, now the tests take 164 to 206 s, the other steps
-  220 to 266 s, and the common result is there after 257 to 281 s (three runs on 2026-12-31). The
-  tests took 235 s at most in 39 runs of that day, so they have one runner.
+- **Ubuntu is divided over three runners** (B-132, B-131): the integration tests in two halves,
+  and every other step. In one job it took 297 to 447 s. With one runner for the tests, these took
+  164 to 235 s in 39 runs, and up to 258 s when B-133 had brought more of them. The other
+  steps take 197 to 320 s.
 - **When a test job passes 4 minutes, on either system,** give its tests one more shard: a new
   entry in `.github/workflows/ci.yml`, and new `--shard` numbers in those that are there.
 - **There is no nightly run** (the owner, 2026-12-31): nobody would see it fail, and the whole

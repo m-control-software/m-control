@@ -79,8 +79,8 @@ GitHub Actions runs on every push and pull request targeting `main`. The
 workflow `.github/workflows/ci.yml` runs `scripts/verify.mjs` and nothing
 else, so `pnpm verify` locally is the same check. On each system, several jobs share the
 steps. `Ubuntu, checks` and `Windows, checks` run every step but `test-integration`.
-`Ubuntu, tests` runs that one, and `Windows, tests 1 of 3` to `3 of 3` run a third of its
-files each. `pnpm verify` is the common result of Ubuntu and `pnpm verify (Windows)` the one
+`Ubuntu, tests 1 of 2` and `2 of 2` run half of its files each, and `Windows, tests 1 of 3` to
+`3 of 3` a third. `pnpm verify` is the common result of Ubuntu and `pnpm verify (Windows)` the one
 of Windows: each passes only when all jobs of its system ran and passed. A new step needs
 no change there. A job that takes longer than 10 minutes is
 stopped, and GitHub shows it as cancelled: that is the CI budget
@@ -127,9 +127,9 @@ away from yours.
 ### Reading failures
 
 The failing step prints `pnpm verify --from=<step>`; fix and resume there. When
-`pnpm verify` fails in CI, look at the two `Ubuntu, …` jobs, and for `pnpm verify (Windows)`
+`pnpm verify` fails in CI, look at the three `Ubuntu, …` jobs, and for `pnpm verify (Windows)`
 at the four `Windows, …` jobs: the reason is there.
-`pnpm verify --only=test-integration --shard=1/3` runs the files of one of the three.
+`pnpm verify --only=test-integration --shard=1/3` runs the files of the first one on Windows.
 
 **Leaks fails:** it names the file, the line and what to write instead. Correct it before you push: this repository is public. A real token that was pushed has to be withdrawn, because it stays in the history. In a test, put such a text together from parts. When it belongs to nobody, such as the address in the licence of a font, add it to `EXCEPTIONS` in `scripts/leaks-rules.mjs`.
 
