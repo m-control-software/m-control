@@ -1390,21 +1390,29 @@ in CI, and its smoke set runs on `mctl hub start --demo`.
 Merged on 2026-12-31 as e50e1d7 (#71), verified there. `pnpm e2e` has two journeys that `smoke-page` cannot make, 10 to 12 s in CI, and `pnpm ui:shot` writes one scene of the demo in three
 windows. No baseline. **The owner on 2026-12-31:** no nightly run (ROADMAP §7.5). What the verifier found is in B-131.
 
-### B-131 · Leftovers of the e2e set, and the rest of the kitchen sink
+### B-131 · Leftovers of the e2e set and of its CI
 `doing` · S · deps: B-107, B-125 · branch: b-131-leftovers-of-the-e2e-set
 Found by the implementers and verifiers of B-107 and B-125; the details are in #71 and #66.
 - Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
 - From B-132 (#73): `test/agent-config.test.ts` does not see a second YAML anchor `&steps` in the name of a part, which would give the jobs of Windows other steps. Check that `&` and `*` are in `ci.yml` once each.
 - `Windows, tests 2 of 2` took 243 s once (#73), above the 4 minutes at which ROADMAP §7.5 asks for one more shard. `Ubuntu, tests` took up to 235 s. Look at the runs of that week and give each that needs it one more.
-- The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
+- The kitchen sink and the faults of the page itself are B-134 since 2026-12-31: with them this was more than an S.
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
 - `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
 - From B-130 (#74): when the built `index.html` ever lacks the exact line of the title, a demo is titled "m-control", and only `smoke-page` notices.
-- From B-111 (#69): `scripts/smoke-page-settings.mjs` waits 1 to 2 s at most in some places, which a slow runner may not hold. With an open notice the arrow keys take the focus out of the dialog to "Settings". When the window changes between strip and bar, the focus of a control of the bar is nobody's. At 640 × 480 the right
-  arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice, and scrolling only in Atkinson at 844 × 300 and 640 × 240.
-- `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
-Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
+- From B-111 (#69): `scripts/smoke-page-settings.mjs` waits 1 to 2 s at most in some places, which a slow runner may not hold.
+- `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. 
+Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; no test job of CI passes 4 minutes in three runs.
+
+### B-134 · The rest of the kitchen sink, and faults of the keyboard
+`todo` · S · deps: B-111, B-131
+Cut from B-131 on 2026-12-31.
+- The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
+- From B-111 (#69): with an open notice the arrow keys take the focus out of the dialog to "Settings" (since B-124). When the window changes between strip and bar, the focus of a control of the bar is nobody's. At
+  640 × 480 the right arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice.
+- In 640 × 240 the tooltip can lie over the time of its own tile (B-125).
+Done when: every component of the page is in the kitchen sink, and each fault of the keyboard has a test.
 
 ### B-132 · Divide the Ubuntu job of CI
 `done` · S · deps: B-117
@@ -1500,7 +1508,7 @@ Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-133
+`todo` · S · deps: B-101 to B-109, B-111 to B-134
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
