@@ -24,7 +24,8 @@ It has to survive a change of employer. Generic code lives in this repository, p
 material in a private one, and client material stays in the client's own directories
 ([ADR-0009](adr/0009-repository-topology-and-personal-work-split.md)).
 
-The repository is public under the MIT licence, so anyone may read it and take from it.
+The repository is public, and its licence lets anyone read, use and change the code, but not make
+a competing product of it ([ADR-0019](adr/0019-the-code-is-under-the-polyform-shield-licence.md)).
 What gets built follows one person's needs.
 
 ## A good day with it

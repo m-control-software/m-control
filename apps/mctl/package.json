@@ -23,5 +23,5 @@
     "@vercel/ncc": "^0.38.3",
     "ts-node": "^10.9.2"
   },
-  "license": "MIT"
+  "license": "LicenseRef-PolyForm-Shield-1.0.0"
 }

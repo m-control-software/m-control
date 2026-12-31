@@ -23,5 +23,5 @@
     "@types/ws": "^8.18.2",
     "@vercel/ncc": "^0.38.3"
   },
-  "license": "MIT"
+  "license": "LicenseRef-PolyForm-Shield-1.0.0"
 }

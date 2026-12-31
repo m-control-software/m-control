@@ -86,7 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tries it before the switch. The app is `apps/dashboard`, in Angular (ADR-0017). The specs are `dashboard`, `hub-api`,
   `hub`, `cli` and `installation`.
 
-- **The logo of m-control is in the repository.** It and the name are not under the MIT licence of the code: see
+- **The logo of m-control is in the repository.** It and the name are not under the licence of the code: see
   "License" in `README.md`.
 
 - **The hub has a store**, the file `hub.db` in its state folder, and keeps a record there of every device that is added. A
@@ -145,6 +145,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second one needs Google Chrome, and is skipped where there is none.
 
 ### Changed
+
+- **The code is under the PolyForm Shield License 1.0.0, no longer under MIT.** Reading, using, also at work, changing and passing
+  on stay allowed; a competing product is not. What was published before, v0.4.0 included, stays under MIT. ADR-0019 says why,
+  and "License" in `README.md` what it means for the fonts, the logo and code of others.
 
 - **m-control needs Node.js 24.15 or newer**; before, any 24 was enough. The hub keeps its data with `node:sqlite`, which
   is experimental in older ones. **What to do:** when `node --version` shows an older one, install the newest Node.js 24. The
