@@ -20,6 +20,9 @@ section 5. When a point is no longer true, delete it.
 - **Sessions get cut off,** by a usage limit or a restart. Tell every agent to push often.
   A verifier does not push, so it keeps notes in a file outside the repository, after each
   point. A new agent can go on from there.
+- **After a restart, look before you start anybody again.** The process restarts now and then, and
+  the agents go on by themselves. Look at their branches and notes first: a second agent
+  for the same item writes into the same clone.
 
 ## What to put into their prompts
 
@@ -34,4 +37,9 @@ section 5. When a point is no longer true, delete it.
   `M_CONTROL_HUB_PORT`. End only processes that you started, by their id.
 - GitHub answers only to REST (`gh api repos/…`). GraphQL is blocked, and with it most of
   `gh pr`.
+- A pull request that conflicts with `main` starts no CI, and nothing says so. When no run
+  appears, merge `main` into the branch.
+- In the body of a pull request, an address of more than about 145 characters gets backticks
+  around it on its way to GitHub, and is no link any more. Give pictures short names, and
+  read the body again after sending it.
 - A denied permission is reported, never worked around.
