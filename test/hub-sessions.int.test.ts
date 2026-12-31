@@ -270,7 +270,14 @@ describe.runIf(WINDOWS)(
       const helper = await helperOf(box);
       expect(powershellsOf(hub)).toEqual([helper]);
       // W2.
-      expect(ask(`(Get-Process -Id ${helper}).MainWindowHandle`)).toBe('0');
+      const [window, bytes] = ask(
+        `$p = Get-Process -Id ${helper}; $p.MainWindowHandle; $p.WorkingSet64`
+      ).split(/\s+/);
+      expect(window).toBe('0');
+      // The budget of the design, which was a guess.
+      const megabytes = Number(bytes) / 1024 / 1024;
+      expect(megabytes).toBeLessThan(150);
+      console.log(`The helper has ${megabytes.toFixed(0)} MB.`);
 
       // W3.
       const start = startOf(helper);

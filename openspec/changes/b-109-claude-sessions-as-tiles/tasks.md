@@ -134,14 +134,14 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 - [x] 6.1 The two texts of an empty board in `apps/dashboard`, and their place in the kitchen sink. Verify:
       `pnpm test:unit`, and `pnpm look` after `pnpm build`
-- [ ] 6.2 What looks for the old text: `scripts/smoke-page-stream.mjs`, `scripts/ui-shot.mjs`,
+- [x] 6.2 What looks for the old text: `scripts/smoke-page-stream.mjs`, `scripts/ui-shot.mjs`,
       `apps/dashboard/e2e/page.ts`, `apps/dashboard/test/app.test.ts`. Verify: `node scripts/smoke-page.mjs` and
       `pnpm e2e` after `pnpm build`; say in the HANDOFF when Chrome is missing here
-- [ ] 6.3 `scripts/measure-sessions.mjs`: 20 made-up session files for 20 real child processes and 500 for dead ones
+- [x] 6.3 `scripts/measure-sessions.mjs`: 20 made-up session files for 20 real child processes and 500 for dead ones
       in a throwaway folder, 60 reads of the real source, and it prints the CPU of one read and the memory of the
       process, and on Windows of the helper. Verify: it runs here and prints the three budgets of decision 9 next to
       its numbers; the numbers go into the HANDOFF
-- [ ] 6.4 The documents of `design.md` → "Documents", and `CHANGELOG.md`. Verify: `pnpm verify --only=test-integration`
+- [x] 6.4 The documents of `design.md` → "Documents", and `CHANGELOG.md`. Verify: `pnpm verify --only=test-integration`
       for `test/docs.int.test.ts`, and `pnpm verify --only=specs`
 
 ## 7. What only Windows shows
@@ -158,7 +158,7 @@ says what they add to the Windows job in seconds.
       belongs to the hub. Verify: the same
 - [x] 7.3 W6: the script with the language mode set to constrained is told as a helper that failed, and the sessions
       are read as not verified. Verify: the same
-- [ ] 7.4 The HANDOFF has the steps for the owner from `design.md`, and the seven claims W1 to W7 as a list for the
+- [x] 7.4 The HANDOFF has the steps for the owner from `design.md`, and the seven claims W1 to W7 as a list for the
       verifier, with what CI showed for each. It says plainly that nothing here ran on Windows
 
 ## Workflow follow-up
