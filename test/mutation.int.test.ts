@@ -190,7 +190,10 @@ describe('scripts/mutation.mjs', () => {
     expectNothingLeft();
   });
 
-  /** The script that a test has started, in a group of its own with the Stryker that it starts. */
+  /**
+   * The script that a test has started, in a group of its own with the Stryker that it starts. undefined
+   * as soon as all of it has ended: the system can give the number to somebody else then.
+   */
   let group: number | undefined;
   afterEach(() => {
     if (group === undefined) return;
@@ -237,6 +240,10 @@ describe('scripts/mutation.mjs', () => {
         stdio: ['ignore', 'pipe', 'inherit'],
       });
       group = child.pid;
+      child.once('close', () => {
+        // The one of an earlier test can close while the next one runs.
+        if (group === child.pid) group = undefined;
+      });
       let output = '';
       child.stdout.on('data', (data) => {
         output += data;

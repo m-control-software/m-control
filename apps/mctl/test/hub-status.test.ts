@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askHub, hubRecordFile } from '@m-control/core';
 import { runHub } from '../src/commands/hub';
 import { openFileOf } from '../src/commands/hub-open';
+import { findRoot } from '../src/installation';
 
 /**
  * `mctl hub status` when no hub answers. A hub can start or end while it is asked, and here
@@ -15,6 +16,11 @@ vi.mock('@m-control/core', async (original) => ({
   ...(await original<typeof import('@m-control/core')>()),
   askHub: vi.fn(),
 }));
+
+vi.mock('../src/installation', async (original) => {
+  const real = await original<typeof import('../src/installation')>();
+  return { ...real, findRoot: vi.fn(real.findRoot) };
+});
 
 let state: string;
 let output: string;
@@ -89,6 +95,62 @@ describe('stop', () => {
       expect(fs.existsSync(openFileOf(state))).toBe(false);
     }
   );
+});
+
+describe('start', () => {
+  let errors: string;
+  beforeEach(() => {
+    errors = '';
+    vi.spyOn(console, 'error').mockImplementation((t) => (errors += `${t}\n`));
+    // A copy with a hub that is never started here.
+    const root = path.join(state, 'copy');
+    const bundle = path.join(root, 'apps/hub/dist/bundle');
+    fs.mkdirSync(bundle, { recursive: true });
+    fs.writeFileSync(path.join(bundle, 'index.js'), '');
+    fs.writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}');
+    vi.mocked(findRoot).mockReturnValue(root);
+    fs.writeFileSync(openFileOf(state), 'with a code');
+  });
+  // The real one again.
+  afterEach(() => void vi.mocked(findRoot).mockReset());
+  const isThere = () => fs.existsSync(openFileOf(state));
+
+  it.each([
+    [{ outcome: 'silent', reason: 'no answer' }, 'does not answer'],
+    [{ outcome: 'unreachable' }, 'cannot be reached'],
+    [{ outcome: 'foreign', orHub: null }, 'Another program has taken'],
+  ] as const)(
+    'leaves no file with a code behind when it starts nothing: %j',
+    async (answer, is) => {
+      vi.mocked(askHub).mockReset().mockResolvedValue(answer);
+      expect(await runHub(['start'])).toBe(1);
+      expect(errors).toContain(is);
+      expect(isThere()).toBe(false);
+      // Asking a hub that hangs takes seconds, so once has to do.
+      expect(askHub).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('leaves none behind either when the hub could not write its log', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
+    fs.writeFileSync(path.join(state, 'logs'), 'no folder');
+    expect(await runHub(['start'])).toBe(1);
+    expect(errors).toContain('The hub cannot write there');
+    expect(isThere()).toBe(false);
+  });
+
+  it('changes nothing for a demo that has lost its mark, whatever it does', async () => {
+    for (const phase of ['stopping', 'running']) {
+      const status = { port: 5, phase, pid: 1, demo: true };
+      vi.mocked(askHub).mockResolvedValueOnce({
+        outcome: 'answered',
+        status,
+      } as never);
+    }
+    expect(await runHub(['start'])).toBe(1);
+    expect(errors).toContain('belongs to a demo hub');
+    expect(fs.readFileSync(openFileOf(state), 'utf-8')).toBe('with a code');
+  });
 });
 
 describe('with --demo, a hub that is no demo', () => {

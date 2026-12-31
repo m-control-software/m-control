@@ -281,7 +281,6 @@ async function alreadyThere(copy: Copy, hub: HubStatus): Promise<number> {
   // One that has no state yet: with some, `start` has seen it before.
   if (isOfOtherKind(copy.stateDir, { outcome: 'answered', status: hub }))
     return fail(otherKind(copy.stateDir));
-  removeOpenFile(copy.stateDir);
   if (isSameFolder(hub.root, copy.root)) {
     const [, scene] = /^--demo=(.*)$/s.exec(copy.demo ?? '') ?? [];
     if (scene !== undefined) {
@@ -358,6 +357,37 @@ async function start(copy: Copy): Promise<number> {
   // The hub looks by itself too. Here it is before anything is written into that folder.
   const why = whyNotThisFolder(copy.stateDir, isDemo);
   if (why !== undefined) return fail(`${why}\nNothing was started.`);
+  const { cancelled, done } = onCancel();
+  try {
+    return await waitForHub(copy, cancelled);
+  } finally {
+    done();
+  }
+}
+
+async function waitForHub(
+  copy: Copy,
+  cancelled: Promise<'cancelled'>
+): Promise<number> {
+  const end = Date.now() + START_MS;
+  const ask = async () => {
+    const answer = await Promise.race([
+      cancelled,
+      askHub(copy.stateDir, 'status'),
+    ]);
+    if (answer !== 'cancelled') return { answer, isCancelled: false };
+    // Once more: when it runs by now, another `start` can have told somebody so already.
+    const limitMs = CANCEL_MS;
+    return {
+      answer: await askHub(copy.stateDir, 'status', { limitMs }),
+      isCancelled: true,
+    };
+  };
+
+  let { answer, isCancelled } = await ask();
+  // Here and nowhere else, before the first way out: the file has a code in it. Not before the answer: it
+  // can be the file of a hub that is left alone. And not later, when `open` can have written the next one.
+  if (!isOfOtherKind(copy.stateDir, answer)) removeOpenFile(copy.stateDir);
   const stderrFile = hubStderrFile(copy.stateDir);
   try {
     fs.mkdirSync(path.dirname(stderrFile), { recursive: true });
@@ -368,33 +398,14 @@ async function start(copy: Copy): Promise<number> {
     );
   }
 
-  const { cancelled, done } = onCancel();
-  try {
-    return await waitForHub(copy, stderrFile, cancelled);
-  } finally {
-    done();
-  }
-}
-
-async function waitForHub(
-  copy: Copy,
-  stderrFile: string,
-  cancelled: Promise<'cancelled'>
-): Promise<number> {
-  const end = Date.now() + START_MS;
   let attempt: Attempt | undefined;
   for (;;) {
-    let answer = await Promise.race([
-      cancelled,
-      askHub(copy.stateDir, 'status'),
-    ]);
-    if (answer === 'cancelled') {
-      // Once more: when it runs by now, another `start` can have told somebody so already.
-      answer = await askHub(copy.stateDir, 'status', { limitMs: CANCEL_MS });
-      if (answer.outcome !== 'answered' || answer.status.phase !== 'running') {
-        await attempt?.end();
-        return fail('Cancelled. Nothing was started.');
-      }
+    if (
+      isCancelled &&
+      (answer.outcome !== 'answered' || answer.status.phase !== 'running')
+    ) {
+      await attempt?.end();
+      return fail('Cancelled. Nothing was started.');
     }
     if (answer.outcome === 'foreign' && !attempt?.isRunning()) {
       return fail(`${foreignHub(copy.stateDir, answer)}\nNothing was started.`);
@@ -432,10 +443,10 @@ async function waitForHub(
     if (answer.outcome === 'nobody' && !attempt?.isRunning()) {
       // The second time: it found another hub, which is on its way or has just ended too.
       if (attempt) await pause(250);
-      removeOpenFile(copy.stateDir);
       attempt = new Attempt(copy, stderrFile);
     }
     await pause(25);
+    ({ answer, isCancelled } = await ask());
   }
 }
 
