@@ -66,7 +66,7 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
   that Claude Code keeps for them in `~/.claude`, or in the folder of `CLAUDE_CONFIG_DIR` when that is set where you start the
   hub, and changes nothing there. No other computer gets a session. An ended one stays for five minutes. On Windows the hub keeps
   one hidden PowerShell open while there are sessions, which tells when a process started. Without it a tile says "Probably …".
-  `M_CONTROL_START_TIMES=off`, set where you start the hub, turns it off.
+  `M_CONTROL_START_TIMES=off` turns it off: set it for your whole account, because an update starts the hub again.
 - **A demo:** `mctl hub start --demo` starts a second hub with made-up sessions, and `stop`, `status` and `open` take
   `--demo` too. Its page says DEMO and has a frame around it. It keeps everything in the folder `demo` of the state folder,
   which you can delete when it does not run, and an update leaves it alone. Its port is 29642 (29643 for a checkout), or

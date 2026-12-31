@@ -230,6 +230,7 @@ describe('a question to a helper that is ready', () => {
   it.each([
     ['another process than the next one', `13 ${START}`],
     ['no process', `x ${START}`],
+    ['something before it', `x12 ${START}`],
     ['no time', '12 zebra'],
     ['more than a time', `12 ${START} zebra`],
     ['a PID that is too long', `12345678901 ${START}`],
@@ -396,6 +397,8 @@ describe('the life of the helper', () => {
 
   it('is given up too when each one answers for the hub and then ends', async () => {
     const h = helper();
+    // The computer runs since yesterday.
+    await h.clock.pass(24 * 60 * MINUTE);
     await askForMinutes(h, 60, (child) => {
       child.says(`${HUB_PID} ${START}`);
       child.on.gone('ended');

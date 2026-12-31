@@ -56,7 +56,7 @@ reading is too old is told as `stale` within about a second of becoming so.
 ### Requirement: An ended session is shown for five minutes
 A session that has ended SHALL stay on the board as `ended` for 5 minutes, and SHALL then be gone for the clients. It
 SHALL NOT come back while its file is still there and its process id is free. A session that never showed anything
-but `starting` SHALL be gone at once when it ends. After a start of the hub, no session that ended before it SHALL be
+but `starting`, or `stale` after that, SHALL be gone at once when it ends. After a start of the hub, no session that ended before it SHALL be
 shown.
 
 #### Scenario: A closed terminal

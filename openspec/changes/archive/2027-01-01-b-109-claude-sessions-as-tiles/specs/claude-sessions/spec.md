@@ -152,7 +152,8 @@ process; without one, the session before SHALL end and a new one SHALL be shown.
 - **THEN** the session is shown without a time, and the other sessions of that read are shown too
 
 ### Requirement: A file that cannot be read costs one reading of one session
-A session file that is empty, half written or no JSON object SHALL be read once more within the same read. When it is
+A session file that is empty, half written or no JSON object SHALL be read once more within the same read. One that is
+larger than 64 kB SHALL count as not readable without being opened. When it is
 still not readable, its session SHALL keep what it showed, and a session that was never read SHALL be shown as
 `unknown`. A file that goes away between the listing and its reading SHALL count as not listed. Every other session of
 that read SHALL count as read.

@@ -113,6 +113,7 @@ In `packages/agents/src`, flat, so that the mutation run finds it:
 | `claude-registry.ts` | The `Source`: lists, chooses, reads one after another, answers for `held` | Unit with made-up files, mutation |
 | `processes.ts` | "Is it there" and two start times to a `Process`; the line of `/proc/<pid>/stat` to a start time. Pure | Unit, mutation |
 | `start-times.ts` | The protocol and the life of the helper, over a child that is handed in | Unit with a made-up child, mutation |
+| `claude-settings.ts` | Which config folder is read, and whether start times are off. Pure | Unit, mutation |
 | `node/files.ts`, `node/proc.ts`, `node/powershell.ts` | The only code with `fs` and `child_process`: a few lines each | Integration, with real files and processes. Not in the mutation run, as `index.ts` is not |
 
 `claudeSource(given)` in `index.ts` puts them together. It gets the environment, the home folder, the platform and a
@@ -280,7 +281,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) { $start = ''; try { $start
   without waiting. The hub is told one word: `not-started`, `ended`, `silent` or `nonsense`. It is told `ready`,
   once, when a helper has answered for the hub, with the PID of the helper.
 - **Started again** at most once a minute. **After five failures in a row, not again until the hub is started
-  again:** the log says that once. Where a policy blocks PowerShell, that is five starts in five minutes, and then
+  again:** the log says that once. A row ends when a helper has answered for ten minutes: one that is ended by something
+  soon after each start would otherwise be started every minute, all day. Where a policy blocks PowerShell, that is five starts in five minutes, and then
   none.
 - **Turned off:** `M_CONTROL_START_TIMES=off` in the environment of the hub. No helper is started then, every tile
   says "Probably …", and the log says at the start that start times are off. It is for a company laptop where a hidden
@@ -384,7 +386,7 @@ now, because it adds a way to be wrong.
 - `apps/hub/package.json` gets `@m-control/agents`. `test/hub-sandbox.ts` compiles `packages/agents` for the trial hub.
 - The step `build-core`, `.claude/hooks/session-start.mjs` and `copilot-setup-steps.yml` build `agents` with core and
   contracts: the build of the hub needs its `dist/`. The name of the step stays, because CI and the docs know it.
-- `pnpm mutation --only=agents` covers the four flat files. `node/` is left out, and `stryker.agents.config.mjs` says
+- `pnpm mutation --only=agents` covers the five flat files. `node/` is left out, and `stryker.agents.config.mjs` says
   why. The threshold stays.
 - `pnpm boundaries` needs no new rule. `child_process` in `packages/agents` is a Node built-in, which it may import.
 - The bundle of the hub grows by the reader. The size is in the HANDOFF.

@@ -521,6 +521,20 @@ describe('a read that is given up', () => {
     expect(await w.after(SECOND)).toEqual(['working', 'working']);
   });
 
+  it('does not try half a file again', async () => {
+    const made = new MadeUp();
+    made.session(12);
+    made.folder!['12.json'] = '{';
+    const abort = new AbortController();
+    const read = made.source().read(abort.signal, []);
+    const isOver = expect(read).rejects.toThrow();
+    await made.clock.pass(20);
+    abort.abort();
+    await made.clock.pass(100);
+    await isOver;
+    expect(made.opened).toEqual(['12.json']);
+  });
+
   it('asks for no start time any more', async () => {
     const made = new MadeUp();
     made.session(12);

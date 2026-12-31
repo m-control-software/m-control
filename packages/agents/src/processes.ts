@@ -24,6 +24,7 @@ const FILETIME_2100 = 157_469_184_000_000_000n;
 
 /** Ticks since a boot, ms and the ticks of .NET are digits too, and far outside of these years. */
 export function isFileTime(text: string): boolean {
+  // An empty text is 0.
   const time = BigInt(text);
   return time >= FILETIME_2000 && time < FILETIME_2100;
 }

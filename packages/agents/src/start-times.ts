@@ -173,7 +173,7 @@ export class StartTimes {
     const [, pid, start] = ANSWER.exec(line.replace(/\r$/, '')) ?? [];
     if (pid === undefined || Number(pid) !== helper.asked.shift()) return false;
     if (helper.readyAt === null) {
-      if (start === '' || !isFileTime(start)) return false;
+      if (!isFileTime(start)) return false;
       helper.readyAt = this.given.clock.elapsed();
       this.given.onNotice({ is: 'ready', pid: helper.child?.pid ?? null });
     }
