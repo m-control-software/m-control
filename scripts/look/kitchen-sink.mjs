@@ -54,7 +54,7 @@ function componentsOf(repo) {
     .filter((name) => name.endsWith('.ts') && !name.startsWith('kitchen-sink'))
     .flatMap((name) => {
       const text = readFileSync(join(sources, name), 'utf-8');
-      return [...text.matchAll(/^  selector: '(mc-[\w-]+)',$/gm)];
+      return [...text.matchAll(/^ {2}selector: '(mc-[\w-]+)',$/gm)];
     })
     .map(([, name]) => name);
 }
