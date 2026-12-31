@@ -50,8 +50,11 @@ interface Unread extends Parts {
  */
 export class Sessions {
   private list: Held[] = [];
-  /** Ended ones that nobody shows any more, for as long as the source still lists them. */
-  private dismissed: Parts[] = [];
+  /**
+   * Sessions that are over and not shown: over at the first look, or dismissed. Remembered for as
+   * long as the source lists them, or one read without a start time would bring them back.
+   */
+  private hidden: Parts[] = [];
   private reads = 0;
 
   constructor(private readonly of: SessionsOf) {}
@@ -63,18 +66,19 @@ export class Sessions {
       .map(({ id, parts }) => ({ id, ...parts }));
   }
 
-  /** Takes what one read gave that began at `at`. A read that failed is not taken at all. */
+  /**
+   * Takes what one read gave that began at `at`, and says what is wrong with single sessions. It
+   * has gone through checked(). A read that failed is not taken at all.
+   */
   take(found: Found, at: Moment): EntryFault[] {
     this.reads += 1;
     const faults: EntryFault[] = [];
     if (!found.absent) {
       const without = this.takeReadings(found.sessions, at, faults);
-      for (const entry of found.notRead)
-        faults.push({ reason: 'unreadable', pid: entry.pid, field: null });
       for (const entry of [...without, ...found.notRead])
         this.takeUnread(entry, at);
       const listed: Parts[] = [...found.sessions, ...found.notRead];
-      this.dismissed = this.dismissed.filter((ended) =>
+      this.hidden = this.hidden.filter((ended) =>
         listed.some((entry) => isSameAsEnded(ended, entry))
       );
     }
@@ -91,7 +95,7 @@ export class Sessions {
     const held = this.list.find((h) => h.id === id && h.end !== null);
     if (!held) return false;
     this.list = this.list.filter((h) => h !== held);
-    this.dismissed.push(held.parts);
+    this.hidden.push(held.parts);
     return true;
   }
 
@@ -123,8 +127,11 @@ export class Sessions {
       let held = this.find(reading, fresh);
       if (held === 'over') continue;
       if (isOver(reading)) {
-        // Over before anybody saw it, so nobody is told.
-        if (!held) continue;
+        if (!held) {
+          // Over before anybody saw it, so nobody is told.
+          this.hidden.push(partsOf(reading));
+          continue;
+        }
       } else if (!held || (held.seen === null && !fresh.includes(held))) {
         // Also instead of one that was never read: that one gives its place to the session that
         // it turned out to be.
@@ -191,13 +198,13 @@ export class Sessions {
 
   private hasEnded(entry: Parts): boolean {
     return [
-      ...this.dismissed,
+      ...this.hidden,
       ...this.list.filter((h) => h.end !== null).map((h) => h.parts),
     ].some((ended) => isSameAsEnded(ended, entry));
   }
 
-  private start({ pid, startTime, agentId }: Parts, at: Moment): Held {
-    const parts = { pid, startTime, agentId };
+  private start(from: Parts, at: Moment): Held {
+    const parts = partsOf(from);
     return {
       id: idOf(this.of, parts),
       parts,
@@ -227,7 +234,6 @@ export class Sessions {
       // An end is final, and what was never read cannot get old.
       fresh: end !== null || seen === null || isFresh(at, now, this.of.freshMs),
     });
-    const { row: _row, ...status } = told;
     const since =
       told.status === 'stale'
         ? at.wall
@@ -240,7 +246,9 @@ export class Sessions {
       project: seen?.reading.project ?? null,
       title: seen?.reading.title ?? null,
       branch: seen?.reading.branch ?? null,
-      ...status,
+      status: told.status,
+      verified: told.verified,
+      lastStatus: told.lastStatus,
       statusSince: since === null ? null : iso(since),
       statusSource: this.of.kind,
       readAt: iso(at.wall),
@@ -248,6 +256,12 @@ export class Sessions {
     };
   }
 }
+
+const partsOf = ({ pid, startTime, agentId }: Parts): Parts => ({
+  pid,
+  startTime,
+  agentId,
+});
 
 const isOver = (reading: Reading) =>
   reading.ended || (reading.pid !== null && isGone(reading.process));

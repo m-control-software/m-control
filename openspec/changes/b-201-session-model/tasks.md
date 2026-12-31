@@ -58,12 +58,12 @@ No task changes the contract, the hub, the dashboard or `agent-status`.
 
 ## 5. Sources
 
-- [ ] 5.1 The runner of sources, with both clocks and the timers handed in. Tests: a source that throws, one that
+- [x] 5.1 The runner of sources, with both clocks and the timers handed in. Tests: a source that throws, one that
   never answers, one that answers after its limit, one whose old read is still open, and next to each a second source
   that is read as before
-- [ ] 5.2 The state of a source: `ok`, `absent`, `failed` with since and a reason as a word. The fault goes to the
+- [x] 5.2 The state of a source: `ok`, `absent`, `failed` with since and a reason as a word. The fault goes to the
   function that was handed in, and no text of an error is in the state
-- [ ] 5.3 Refused, with an error of core that says what to do: a source without its three numbers, and a second source
+- [x] 5.3 Refused, with an error of core that says what to do: a source without its three numbers, and a second source
   for the same agent and profile
 
 ## 6. The mutation tests, and the documents

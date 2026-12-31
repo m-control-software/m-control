@@ -124,25 +124,24 @@ function turnAfter(
   requests: Seen['requests']
 ): LastTurn | null {
   const last = before?.lastTurn ?? null;
+  const notOver = { since: null, seenToEnd: false, finished: null };
+  // Whoever waits is in a turn, whatever the source says about that.
+  if (waits(requests).length > 0) return { is: 'running', ...notOver };
   if (turn === null) return last;
-  if (turn !== 'over')
-    return { is: turn, since: null, seenToEnd: false, finished: null };
+  if (turn !== 'over') return { is: turn, ...notOver };
 
   // While a menu is open and after it was closed, the time of the reading is about the menu.
-  const isOpen = (requests ?? []).length > 0;
-  const overSince = isOpen ? null : ms(since);
+  const isMenuOpen = (requests ?? []).length > 0;
+  const overSince = isMenuOpen ? null : ms(since);
   const isAnother =
-    waits(before?.requests ?? null).length > 0 ||
-    (last !== null &&
-      (last.is !== 'over' ||
-        (last.since !== null &&
-          overSince !== null &&
-          last.since !== overSince)));
+    last !== null &&
+    (last.is !== 'over' ||
+      (last.since !== null && overSince !== null && last.since !== overSince));
   if (isAnother || last === null)
     return { is: turn, since: overSince, seenToEnd: isAnother, finished };
   return {
     is: turn,
-    since: isOpen ? null : (last.since ?? overSince),
+    since: isMenuOpen ? null : (last.since ?? overSince),
     seenToEnd: last.seenToEnd,
     finished: finished ?? last.finished,
   };

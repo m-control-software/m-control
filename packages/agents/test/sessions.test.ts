@@ -254,6 +254,11 @@ describe('a result that nobody read', () => {
       ['working', 'done', 'unknown', 'done'],
     ],
     [
+      'a wait, then nothing is known for one read',
+      [finished, { ...permission, turn: null }, { turn: null }, finished],
+      ['idle', 'awaiting-permission', 'unknown', 'done'],
+    ],
+    [
       'the first turn that is known was over',
       [{ turn: null }, finished],
       ['unknown', 'idle'],
@@ -390,6 +395,15 @@ describe('the end of a session', () => {
     expect(watched.read(change)).toEqual([]);
     expect(watched.read(change)).toEqual([]);
     expect(watched.held).toEqual([]);
+  });
+
+  it('is not forgotten by one read that cannot compare the start time', () => {
+    const watched = new Watched();
+    watched.read({ process: 'replaced' });
+    expect(watched.read({ startTime: null, process: 'unchecked' })).toEqual([]);
+    expect(watched.read({ process: 'replaced' })).toEqual([]);
+    // The next session with this PID is another one.
+    expect(only(watched.read({ startTime: LATER })).status).toBe('idle');
   });
 
   it('needs a process, or the word of the source', () => {
@@ -718,10 +732,7 @@ describe('one entry that cannot be read', () => {
       })
     );
     expect(watched.all()).toEqual([]);
-    expect(faults).toEqual([
-      { reason: 'unnamed', pid: null, field: null },
-      { reason: 'unreadable', pid: null, field: null },
-    ]);
+    expect(faults).toEqual([{ reason: 'unnamed', pid: null, field: null }]);
   });
 
   it('without a PID still belongs to the session with its id', () => {
