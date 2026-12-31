@@ -1,0 +1,53 @@
+/*
+ * The styles of the drawings of B-111, on top of tokens.css, controls.css, shell.css and places.css of main.
+ * Not product code, and removed before the merge: the builder moves each rule to places.css or controls.css,
+ * with the tokens in place of the few numbers. The markup: nav.sections > h2, div.list > a.pick, a.btn;
+ * section.page > header, then div.cols > div.col (Appearance), dl.kbd (Keyboard), dl.facts > div > dt, dd (About).
+ * A theme: button.pick.theme > span.sw > i (three), span.nm > span, svg.icon.chosen.
+ *
+ * One column or two: .cols has two when each gets at least 95 units, so from a page of about 200 units on.
+ * Three choices in a row, or two: when a third of the row is at least 27 units (31 for a theme).
+ */
+mc-settings{background:var(--c-grout)}
+.sections .pick{justify-content:flex-start}
+.page{container-type:inline-size}
+.page header h2{font-size:calc(var(--fs-title) * var(--fit))}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, calc(var(--u) * 95)),1fr));gap:0 calc(var(--u) * 7);align-items:start}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(calc(var(--u) * 31), 30%),1fr));gap:var(--sp-2)}
+.pick.theme{display:grid;align-items:stretch;justify-content:stretch;justify-items:stretch;grid-template-rows:calc(var(--u) * 22) calc(var(--u) * 11);padding:0;overflow:hidden;background:var(--c-panel);color:var(--c-ink);box-shadow:inset 0 0 0 var(--line-control) var(--c-edge)}
+.pick.theme[aria-checked='true']{box-shadow:inset 0 0 0 var(--line-selected) var(--c-ink)}
+.pick.theme .sw{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:calc(var(--u) * .8);padding:var(--sp-2) var(--sp-2) 0}
+.pick.theme .sw i{border-radius:var(--r-button)}
+.pick.theme .nm{display:flex;align-items:center;justify-content:space-between;padding:0 var(--sp-2);font-size:var(--fs-theme);white-space:nowrap;min-width:0}
+.choices.three{grid-template-columns:repeat(auto-fill,minmax(max(calc(var(--u) * 27), 30%),1fr));max-width:none}
+.choices.two{grid-template-columns:repeat(auto-fill,minmax(max(calc(var(--u) * 27), 45%),1fr));max-width:none}
+
+.page .hint{margin:var(--sp-5) 0 0;max-width:calc(var(--u) * 150);font-size:var(--fs-text);color:var(--c-mute);line-height:var(--lh-read)}
+.kbd{display:grid;grid-template-columns:auto 1fr;gap:calc(var(--u) * 5) calc(var(--u) * 6);margin:var(--sp-5) 0 0;font-size:var(--fs-item)}
+.kbd dt{font-weight:var(--fw-strong)} .kbd dd{margin:0;color:var(--c-mute)}
+.about-logo{display:block;width:min(100%, calc(var(--u) * 78));height:auto;margin:var(--sp-5) 0 var(--sp-3)}
+.page .btn{margin-top:var(--sp-4)}
+.col h3:first-child{margin-top:var(--sp-5)}
+.pick.theme .sw i{display:block}
+[data-layout='ultrawide'] .cols{max-width:calc(var(--u) * 330)}
+/* controls.css: a choice has a thin line, so it is a button on every ground (High contrast: tile = panel). */
+.pick{box-shadow:inset 0 0 0 var(--line-hair) var(--c-edge)}
+.sections .pick{box-shadow:none}
+.pick[aria-checked='true']{box-shadow:inset 0 0 0 var(--line-selected) var(--c-plate)}
+.pick.theme[aria-checked='true']{box-shadow:inset 0 0 0 var(--line-selected) var(--c-ink)}
+/* The name and the check never touch, and the check stays inside of the ring. */
+.pick.theme .nm{gap:var(--sp-2);padding:0 var(--sp-3)}
+.pick.theme .nm span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pick .icon{flex:none}
+/* "Close" stays in view while the sections scroll above it. */
+/* The sections scroll in a list of their own, above "Close". */
+.sections .list{flex:0 1 auto;display:flex;flex-direction:column;gap:var(--sp-1);min-height:var(--touch-often);overflow-y:auto}
+.sections .btn{flex:none;margin-top:0}
+[data-layout='strip'] .sections .btn{margin-top:auto}
+/* A fact: its value goes below its name when there is no room beside it. */
+.facts{display:grid;gap:var(--sp-4);margin:0;font-size:var(--fs-item)}
+.facts div{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-5)}
+.facts dt{flex:none;min-width:calc(var(--u) * 24);font-weight:var(--fw-strong)}
+.facts dd{margin:0;color:var(--c-mute)}
+/* The check of a chosen theme is in its upper corner: "High contrast" leaves no room for it beside the name. */
+.pick.theme .chosen{position:absolute;top:var(--sp-3);right:var(--sp-3);--size:var(--icon-choice);padding:var(--sp-1);border-radius:var(--r-button);background:var(--c-ink);color:var(--c-panel)}

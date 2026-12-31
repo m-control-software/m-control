@@ -19,22 +19,24 @@ part goes.
   page that is loaded.
 - **Keyboard lists the keys that work:** the arrows, Enter, Esc, and `?`, which opens that list from anywhere. A key gets
   its line with the item that makes it work.
-- **About:** the version, the number of the contract, and the licences of m-control, of the fonts and of the code in the
-  page, readable inside of the page.
-- **The two faults of B-124:** no heading is cut in any font down to 640 × 240, and leaving the settings puts the focus
-  back on the button "Settings".
+- **About:** the version of the page, since when this screen is signed in and as which device (the sentence that the
+  board has today, and loses with the tiles of B-125), and two sentences on the licences of m-control and of its fonts.
+- **A choice looks like a button in every theme:** a thin line around each, which High contrast lacked.
+- **The two faults of B-124:** the heading of a section fits in every font down to 640 × 240, and leaving the settings
+  puts the focus back on the button "Settings".
 - **`docs/design/README.md`** gets what differs from the mockup on purpose.
 
 **Not part of this change**
 
 | What | Where it goes |
 |---|---|
-| The table, the shape, the topic and the route of the shared settings | B-209, with the alert limits, the first setting that all screens share (question 1). `BACKLOG.md` is the orchestrator's: B-111 loses that sentence and the first half of "a shared setting reaches the other screens at once", B-209 gets both |
+| The table, the shape, the topic and the route of the shared settings | A new item right before B-209, with the alert limits, the first setting that all screens share (question 1, advice d). `BACKLOG.md` is the orchestrator's: B-111 loses that sentence and "a shared setting reaches the other screens at once", the new item gets both |
 | The section Alerts | B-209 (limits, what a failure does) and B-210 (sound, quiet hours) |
 | The section Agents | The observers, Phase 2 |
 | The key N, and the sentence "No single key approves anything" | The item that brings the jump to the longest wait, and the one that brings Approve |
 | The settings in the kitchen sink and in `pnpm look` | The new item that B-125 names for the rest of the page. Here `smoke-page` checks them in the built page |
-| A line around a choice that is not chosen, in High contrast | Found here, see the design. A token, so an item of its own |
+| The texts of the licences on the screen | Nobody asked. They are files of the page already. One more page if the owner wants it (question 2) |
+| Telling that the hub is newer than an open page | Found here, see the design. About the whole page, so an item of its own |
 
 ## What a user notices
 
@@ -44,10 +46,16 @@ The owner's yes to this proposal is also the go for the merge, when the result i
 2. A tap on a theme, a font or "Reduced" changes the whole page at once. After a reload the page has that look from its
    first frame, and a second window of the same browser follows within a second. Another browser stays as it was.
 3. Keyboard lists four keys, and each of them does what its line says. `?` opens that list from the board too.
-4. About says the version and the contract, and "Show the licences" shows their texts without leaving the page.
-5. Esc, "Close" and the back button lead back to the board, and Enter then opens the settings again.
-6. Nothing is cut in any font on the strip, the desktop, the ultrawide, in 844 × 300 and in 640 × 240. In the two low
-   windows the page of a section scrolls, and nothing else does.
+4. About says the version of the page, and "signed in since … as …" with the id that `mctl hub devices` lists.
+5. Esc, "Close" and the back button each lead from any section back to where you were, and Enter then opens the
+   settings again.
+6. In High contrast every choice has a line around it, and the chosen theme has its check in the corner of its tile.
+7. In the built page nothing is cut in any font on the strip, the desktop, the ultrawide, in 844 × 300 and in
+   640 × 240, with each theme chosen. Where a section has no room, its page scrolls. At 640 × 240 the list of sections
+   scrolls too, and "Close" stays.
+8. A font that is chosen while the hub does not answer changes nothing until it does, and no text disappears.
+
+**Built after B-125.** "Reduced" stops the first things that move, and those come with its tiles.
 
 ## Questions for the owner
 
@@ -57,11 +65,11 @@ Two, in [design.md](design.md#questions-for-the-owner), with the advice and what
 
 ### Modified Capabilities
 
-- `dashboard`: sections of the settings, the look of a screen (theme, font, motion), the list of keys, About, and where the
-  focus goes.
+- `dashboard`: sections of the settings, the look of a screen (theme, font, motion), the list of keys, About, where the
+  focus goes, and where the page says which device it is.
 
 ## Impact
 
-`apps/dashboard` only: `src/shell/` (settings, appearance, places, routes, shell, styles), `public/appearance.js`,
-`angular.json` (one more asset, the licence of m-control), its tests, and `scripts/smoke-page-shell.mjs`. `docs/design/README.md`,
+`apps/dashboard` only: `src/shell/` (settings, appearance, places, routes, shell, styles), `src/hub/` (the sentence of
+the sign-in moves from the board), `public/appearance.js`, its tests, and `scripts/smoke-page-shell.mjs`. `docs/design/README.md`,
 `CHANGELOG.md`. No change of `packages/contracts`, `packages/tokens`, the hub or the store, and no new package.
