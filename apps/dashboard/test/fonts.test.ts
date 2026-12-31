@@ -139,6 +139,20 @@ it('does not have a font that the styles of the page do not name', async () => {
   expect(await fonts().load('iosevka')).toBe(false);
 });
 
+it('passes over a style sheet that it may not read', async () => {
+  const foreign = {
+    get cssRules(): never {
+      throw new DOMException('Cannot access rules', 'SecurityError');
+    },
+  };
+  const [ours] = document.styleSheets;
+  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue([
+    foreign,
+    ours,
+  ] as unknown as StyleSheetList);
+  expect(await fonts().load('inter')).toBe(true);
+});
+
 it('needs one file for the name of a font', async () => {
   const loaded = fonts();
   answers['sofia.woff2'] = 'fails';

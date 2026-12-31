@@ -8,7 +8,8 @@
 //      in no other browser, and from the first frame of a page that is loaded. That nothing moves is in
 //      smoke-page-tiles.mjs, where something does.
 //   4. A font whose files do not come is not shown, and no text goes meanwhile: looked at in every frame,
-//      while the files hang, while only some of them come, and while the hub is stopped.
+//      while the files hang, while only some of them come, and while the hub is stopped. A page that was
+//      loaded without the files of its font gets them later by itself.
 //   5. Every key of the list does what its line says, and where the focus goes.
 //
 // The files of a font hang in the browser and not in a frozen hub, because Windows cannot freeze one.
@@ -390,8 +391,15 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
     await one.evaluate(watchTexts);
     // Barlow has those letters in files of their own.
     await one.evaluate(() => document.fonts.ready);
-    await until(one, () =>
-      [...document.fonts].every(({ status }) => status !== 'loading')
+    // The two that the styles asked for, and all four once more by the page.
+    await until(
+      one,
+      () =>
+        [...document.fonts].filter(
+          ({ family, status }) =>
+            family.includes('Barlow') && status === 'loaded'
+        ).length >= 6,
+      10_000
     );
     await one.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
@@ -449,7 +457,7 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
   const namesBefore = await names();
   assert.deepEqual(
     namesBefore.map((one) => one.split(' ')[0]),
-    ['', '', '', '', '', 'system']
+    ['barlow', '', '', '', '', 'system']
   );
   // Playwright waits for every font before it takes a picture.
   const cdp = await context.newCDPSession(other);
@@ -488,9 +496,14 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
     assert.ok(count > 200, `it was looked at only ${count} times`);
   }
 
-  // ----- The hub is stopped: the files fail at once. -----
+  // ----- Back to the font that the page was loaded with: it has all of it. -----
+  setFate(() => 'hangs');
   await setLook(tab, {});
   await setLook(other, {});
+  assert.equal(hanging.length, 0, 'a file is asked for again');
+  setFate(() => 'comes');
+
+  // ----- The hub is stopped: the files fail at once. -----
   await forget();
   hub('stop');
   try {
@@ -507,6 +520,61 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
   await hasChangedOnce('iosevka', 'after the hub was stopped');
   for (const { reports } of tabs)
     for (const report of reports) assert.match(report, NOT_THERE);
+  await context.close();
+}
+
+/** A page that is loaded has no older font to keep. What did not come then comes later, without a reload. */
+async function checkFontAtLoad({ address, newContext, openTab }) {
+  const context = await newContext();
+  let isLost = () => false;
+  await context.route('**/media/*.woff2', (route) =>
+    isLost(route.request().url()) ? route.abort() : route.continue()
+  );
+  const { tab, reports } = await openTab(context);
+  await tab.goto(address);
+  const cdp = await context.newCDPSession(tab);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  /** The fonts that draw the letters of the page, and "another": one that is not of the page. */
+  const fontsOf = async () => {
+    const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+    const all = new Set();
+    for (const selector of ['.is-watched', '.is-watched + .is-watched']) {
+      const { nodeId } = await cdp.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector,
+      });
+      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', {
+        nodeId,
+      });
+      for (const { isCustomFont, familyName } of fonts)
+        all.add(isCustomFont ? familyName.split(' ')[0] : 'another');
+    }
+    return [...all].sort().join();
+  };
+  for (const [font, name, lost] of [
+    ['inter', 'Inter', /inter.*latin-ext/],
+    ['barlow', 'Barlow', /barlow/],
+  ]) {
+    await tab.evaluate(
+      (entry) => (localStorage['m-control.appearance'] = entry),
+      JSON.stringify({ font })
+    );
+    isLost = (url) => lost.test(url);
+    await tab.reload();
+    await tab.getByRole('status').getByText('Not signed in.').waitFor();
+    await tab.evaluate(watchTexts);
+    await pause(100);
+    assert.match(await fontsOf(), /another/, `${font}: every file has come`);
+    isLost = () => false;
+    await tab.evaluate(() => void dispatchEvent(new Event('online')));
+    const end = Date.now() + 3000;
+    while ((await fontsOf()) !== name) {
+      assert.ok(Date.now() < end, `${font}: still ${await fontsOf()}`);
+      await pause(20);
+    }
+  }
+  for (const report of reports) assert.match(report, NOT_THERE);
   await context.close();
 }
 
@@ -602,5 +670,6 @@ export async function checkSettings(use) {
   await checkChoices(use);
   await checkScrolling(use);
   await checkFontOnItsWay(use);
+  await checkFontAtLoad(use);
   await checkSections(use);
 }

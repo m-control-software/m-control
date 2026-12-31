@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The settings of the dashboard have three sections: Appearance, Keyboard and About.** Appearance has six themes, six fonts and
   reduced motion, next to the brightness. A choice applies at once, to this browser only and to all its windows, and from the
   first frame of a page that is loaded. A font shows when all its files are there: while the hub does not answer, the page keeps
-  the one that it has. Keyboard lists the keys that work, and `?` opens that list from everywhere. About has the version of the
-  page, since when this browser is signed in and as which device, and the licences. Each choice has a line around it, which High
+  the one that it has. A page that was loaded without some files of its font gets them by itself when the hub answers. Keyboard
+  lists the keys that work, and `?` opens that list from everywhere. About has the version of the page, since when this browser is signed in and as which device, and the licences. Each choice has a line around it, which High
   contrast needs. Esc, "Close" and the back button lead back to where you were, and the keyboard focus goes with them. In a low
   window the page of a section scrolls, by keyboard too: right leads into it, up and down scroll it. The spec is `dashboard`.
 

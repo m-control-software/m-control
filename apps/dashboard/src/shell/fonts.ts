@@ -9,6 +9,15 @@ const isStrong = (weight: string) => {
   return from <= WEIGHTS.strong && WEIGHTS.strong <= to;
 };
 
+/** None for a sheet that the page may not read. Such a one is of a browser extension and has no font of ours. */
+function rulesIn(sheet: CSSStyleSheet): CSSRule[] {
+  try {
+    return [...sheet.cssRules];
+  } catch {
+    return [];
+  }
+}
+
 const nameOf = (family: string) => family.replace(/["']/g, '');
 
 /**
@@ -27,6 +36,14 @@ export class Fonts {
   private readonly withName = signal<ReadonlySet<FontId>>(new Set());
   /** The fonts in which their own name can be written. */
   readonly named = this.withName.asReadonly();
+
+  /** Until the texts of a page that was just loaded are drawn, or the files that they wait for have failed. */
+  async firstTexts(): Promise<void> {
+    // The browser asks for the files of the styles when it lays out the first frame.
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    // jsdom has none.
+    await this.document.fonts?.ready;
+  }
 
   /** True when every file of the font is there: both weights, and the letters that Latin alone does not have. */
   load(font: FontId): Promise<boolean> {
@@ -64,7 +81,7 @@ export class Fonts {
 
   private rulesOf(font: FontId): CSSFontFaceRule[] {
     return [...this.document.styleSheets]
-      .flatMap(({ cssRules }) => [...cssRules])
+      .flatMap((sheet) => rulesIn(sheet))
       .filter((rule) => rule instanceof CSSFontFaceRule)
       .filter(
         ({ style }) =>

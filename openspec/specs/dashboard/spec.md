@@ -735,7 +735,7 @@ the keyboard alone. A change SHALL apply at once, without a button that saves it
 The user SHALL be able to choose one of the themes and one of the fonts of the design, and between full and reduced
 motion. Each choice SHALL apply at once and to this browser only, SHALL be kept in the storage of the browser, and
 SHALL apply to every window of that browser without a reload. A page that is loaded SHALL show the chosen theme from
-its first frame, and its text never in another font than the chosen one.
+its first frame.
 
 #### Scenario: A theme, chosen and loaded again
 - **WHEN** the user chooses the theme Pine and loads the page again
@@ -753,10 +753,11 @@ its first frame, and its text never in another font than the chosen one.
 - **WHEN** the user chooses "Reduced"
 - **THEN** nothing on the page moves any more
 
-### Requirement: A font is shown only when all of it is there
-The page SHALL show a chosen font only when it has all of its files: for every letter that the font has, and in both
-weights. Until then every text SHALL stay as it was, in every window of that browser, and the page SHALL try again
-whenever the hub answers.
+### Requirement: An open page changes its font only when all of the new one is there
+A font that is chosen while a page is open SHALL be shown there only when the page has all of its files: for every
+letter that the font has, and in both weights. Until then every text SHALL stay as it was, in every window of that
+browser, and the page SHALL try again whenever the hub answers. Going back to a font that the page has had SHALL need
+no file.
 
 #### Scenario: A font
 - **WHEN** the user chooses the font Atkinson
@@ -770,9 +771,31 @@ whenever the hub answers.
 - **WHEN** the user chooses a font, the letters of English come, and the ones that Polish has besides or one of the weights do not
 - **THEN** every text stays as it was, also a name such as "Zażółć", until the rest has come
 
+#### Scenario: Back to the font of before
+- **WHEN** the user goes from Barlow to Inter Tight, and the hub hangs when he chooses Barlow again
+- **THEN** every text is in Barlow at once
+
 #### Scenario: The names in the list of the fonts
 - **WHEN** the section Appearance is opened while the hub does not answer
 - **THEN** the name of every font can be read, in the font of the page until its own is there
+
+### Requirement: A page that is loaded gets all of its font by itself
+The texts of a page that is loaded SHALL wait for the font of this screen. A letter whose file fails, or has not come
+after some three seconds, SHALL be shown in a font of the system meanwhile. The page SHALL ask again for what is missing
+whenever the hub answers, and SHALL show each letter in the font of this screen as soon as its file is there, without a
+reload.
+
+#### Scenario: All files come
+- **WHEN** the user has chosen Atkinson and loads the page again
+- **THEN** no text of the page was in another font on the way
+
+#### Scenario: The hub goes away while the page is loaded
+- **WHEN** the hub sends the page and stops before it has sent the files of its font, and is started again
+- **THEN** the texts are in a font of the system meanwhile, and in the font of this screen within ten seconds after the hub answers, without a reload
+
+#### Scenario: Only the letters of Polish are missing
+- **WHEN** a page is loaded and only the file with the letters that Polish has besides fails
+- **THEN** "Zażółć" is in two fonts until the hub answers the next time, and in the font of this screen after that
 
 ### Requirement: A choice of the look never claims more than is true
 While the system asks for less motion, nothing SHALL move with either choice, and the page SHALL say so next to the

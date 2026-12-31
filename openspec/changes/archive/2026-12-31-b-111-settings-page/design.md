@@ -23,6 +23,8 @@ What the proposal had wrong, or did not say. The sections below are corrected wh
 | What | How it is |
 |---|---|
 | A font "is loaded" | `document.fonts.load()` without a text loads only the files that a space needs, so "ł" had none yet. And a face of the styles that failed once has failed for as long as the page is open: tried in Chrome 159, no later `load()` asks for the file again, so "tries again when the hub answers" could never work. The page makes faces of its own from the rules of the styles, a new one for each try, with every file of the font (`src/shell/fonts.ts`) |
+| A page that is loaded | Has no older font to keep, and it left the files to the styles. One that failed then was missing until a reload, in Barlow as well, on `main` too. The page brings all files of the font that it was loaded with through `src/shell/fonts.ts` as well, after its first texts are drawn, and asks again whenever the hub is heard. So it also has all of that font when somebody comes back to it while the hub hangs. What it costs at the first visit: the letters of Polish in Barlow, 30 kB (Inter Tight 76, Sofia Sans 19, Atkinson 15, Iosevka none). At each later one: two to four questions of 300 bytes to this machine, for files that the browser has. The first picture comes as early as before: 84 to 108 ms with it and without it, in turns |
+| A style sheet that the page may not read | One of a browser extension. It is passed over, or no font could be chosen |
 | Sizes | Opening Appearance fetches 96 kB on top of the 46 kB of Barlow. Choosing a font then fetches the rest of it, with the letters of Polish: Sofia Sans 19 kB, Inter Tight 98, Atkinson 28, Iosevka 19 |
 | The names in the list of the fonts | Each is in the font of the page until its own file is there. In its own from the start, it would be no text at all while the hub hangs |
 | "The page says which device it is" | Is removed from the spec: it said the opposite, that the id is shown only while the hub has no session. The board of such a hub still says "This browser is signed in.", because the first visit has to say that it worked |
@@ -161,7 +163,7 @@ plain links, and back led through Keyboard and Appearance.
   hears of the choice through `storage`: every file of the font, as faces of our own, and the attribute only when all
   of them are there. Until then the entry has the choice and the page the old font. It tries again when the hub
   answers again (`Hub`), and when the page is shown again. At the load there is no old font: the head script sets the
-  attribute, and the text waits for its file, as the text of Barlow does today.
+  attribute, and the text waits for its file. What does not come then is brought in the same way afterwards.
 - **Sizes.** `packages/tokens/fonts` is 334 kB in 17 files, all in the build today. A browser fetches a file when a text
   needs it: Barlow 46 kB today. Opening Appearance loads weight 700 of the others in Latin, 96 kB; choosing one loads
   the rest of it, 19 to 98 kB.

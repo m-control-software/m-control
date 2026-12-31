@@ -55,8 +55,9 @@ export const KEY = 'm-control.appearance';
  * The look of this screen, which is one browser: every window of it has the same. After the start
  * only this writes the entry, the attributes of the root, and the colour for the bar of an installed app.
  *
- * A font is shown only when all its files are there. Until then the page keeps the one that it has, also in
- * a window that hears of the choice from another one: see fonts.ts.
+ * A font that is chosen is shown only when all its files are there. Until then the page keeps the one that it
+ * has, also in a window that hears of the choice from another one: see fonts.ts. The font of a page that is
+ * loaded is brought in the same way, so what did not come at once comes when the hub answers.
  */
 @Injectable({ providedIn: 'root' })
 export class Appearance {
@@ -77,8 +78,12 @@ export class Appearance {
   /** The system asks for less motion. Then nothing moves, whatever is chosen. */
   readonly systemIsStill = this.isStill.asReadonly();
 
-  /** public/appearance.js has set it already: a page that is loaded has no older font to keep. */
-  private fontNow = known('font', this.root.dataset['font']);
+  /**
+   * The font that is shown and of which the page has every file. None at the start: public/appearance.js has
+   * set the attribute, because a page that is loaded has no older font to keep, and nobody knows yet whether
+   * its files come.
+   */
+  private wholeFont: FontId | null = null;
   private fontOnItsWay: FontId | null = null;
 
   constructor() {
@@ -137,17 +142,24 @@ export class Appearance {
 
   private async showFont(): Promise<void> {
     const font = untracked(this.font);
-    if (font === this.fontNow || font === this.fontOnItsWay) {
+    if (font === this.fontOnItsWay) return;
+    if (font === this.wholeFont) {
       // Whatever else was on its way is not wanted any more.
-      if (font === this.fontNow) this.fontOnItsWay = null;
+      this.fontOnItsWay = null;
       return;
     }
     this.fontOnItsWay = font;
+    // A page that was just loaded shows it already, as far as it came: its first picture goes before the rest.
+    if (
+      this.wholeFont === null &&
+      font === known('font', this.root.dataset['font'])
+    )
+      await this.fonts.firstTexts();
     const isThere = await this.fonts.load(font);
     if (this.fontOnItsWay !== font) return;
     this.fontOnItsWay = null;
     if (!isThere) return;
-    this.fontNow = font;
+    this.wholeFont = font;
     this.setAttribute('font', font);
   }
 

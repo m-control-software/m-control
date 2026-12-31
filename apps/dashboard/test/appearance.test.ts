@@ -26,6 +26,8 @@ const shown = () =>
 const keep = (kept: object) => localStorage.setItem(KEY, JSON.stringify(kept));
 const kept = () => JSON.parse(localStorage.getItem(KEY)!) as object;
 
+/** When the first texts of a page that was just loaded are drawn. */
+let drawn: Promise<void>;
 /** How each question for a font is answered: at once, or when the test says so. */
 let answer: (font: string) => boolean | Promise<boolean>;
 let asked: string[];
@@ -33,6 +35,7 @@ const heard = signal<number | null>(null);
 
 let system: ReturnType<typeof fakeSystem>;
 beforeEach(() => {
+  drawn = Promise.resolve();
   answer = () => true;
   asked = [];
   heard.set(null);
@@ -42,6 +45,7 @@ beforeEach(() => {
       {
         provide: Fonts,
         useValue: {
+          firstTexts: () => drawn,
           load: async (font: string) => {
             asked.push(font);
             return answer(font);
@@ -314,8 +318,11 @@ describe('a font whose files are not there', () => {
   );
 
   it('is asked for again when the hub is heard, until it is there', async () => {
+    const appearance = start();
+    await settle();
+    asked = [];
     answer = () => false;
-    start().choose('font', 'inter');
+    appearance.choose('font', 'inter');
     await settle();
     expect(shown()).toEqual({});
     heard.set(1);
@@ -356,15 +363,44 @@ describe('a font whose files are not there', () => {
     expect(shown()).toEqual({ font: 'sofia' });
   });
 
-  it('is shown from the start when the script in the head has set it', async () => {
-    answer = () => false;
-    keep({ font: 'inter' });
-    runHeadScript();
-    start();
-    await settle();
-    expect(shown()).toEqual({ font: 'inter' });
-    expect(asked).toEqual([]);
-  });
+  it.each([
+    ['barlow', {}],
+    ['inter', { font: 'inter' }],
+  ])(
+    'is brought for a page that is loaded with it: %s',
+    async (font, attributes) => {
+      answer = () => false;
+      if (font !== 'barlow') keep({ font });
+      runHeadScript();
+      start();
+      await settle();
+      // It has no older one to keep, so the attribute is there from the start.
+      expect(shown()).toEqual(attributes);
+      expect(asked).toEqual([font]);
+      answer = () => true;
+      heard.set(1);
+      await settle();
+      heard.set(2);
+      await settle();
+      expect(asked).toEqual([font, font]);
+      expect(shown()).toEqual(attributes);
+    }
+  );
+});
+
+it('brings the rest of a font after the first picture of the page, and a choice does not wait for that', async () => {
+  let draw = () => {};
+  drawn = new Promise((resolve) => (draw = resolve));
+  const appearance = start();
+  await settle();
+  expect(asked).toEqual([]);
+  appearance.choose('font', 'system');
+  await settle();
+  expect(asked).toEqual(['system']);
+  expect(shown()).toEqual({ font: 'system' });
+  draw();
+  await settle();
+  expect(shown()).toEqual({ font: 'system' });
 });
 
 it('knows whether the system asks for less motion, and hears when that changes', () => {
