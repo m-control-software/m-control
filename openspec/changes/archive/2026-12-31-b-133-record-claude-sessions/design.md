@@ -385,12 +385,14 @@ while a second session worked in another folder. Where a text above says otherwi
 | The names of tools | Of Claude Code only | `mcp` stands for every tool of a server that the user added | Such a name has the name of the server in it |
 | What is held for a PID that is not known yet | Lines | Functions that would make the lines. They hold raw values, in memory only | A line needs stand-ins, and one for a session elsewhere would leave a number out |
 | A process whose session is not known yet | What it does is held | It is not asked about. When it is gone, what is held about its PID is dropped | The number can come again, for a session of ours |
-| A file that stays after a forced end | Watched to the end of the run | Not after its situation | The next Claude Code removes it, wherever it starts, and when is not ours to write |
+| A PID of ours whose process is gone or was replaced | Ours to the end of the run | Nobody's from the moment when that is seen. One last look at that moment writes that the file went away with it, and the last lines of its logs; none after a replacement. Only a whole session file with our `cwd` makes the PID ours again | A session elsewhere can get the number at once. The next Claude Code removes the file of a forced end, wherever it starts. **Lost:** when that file goes away, and events of the folder that come after the last look |
+| A session that leaves `play` or comes into it | Only its session file was thought of | Its logs are read only while it is there. A log that is older than its stay is read from its end on. | What it did elsewhere is not ours. **Lost:** the lines between the last look and the moment when it left, and what an old chat that is opened again had before |
 | Links in a `cwd` | Always followed | Only when a part of the path has the name of `play` | The folder of another session can be on a drive of the network that is slow |
 | Who checks a line | `pnpm leaks`, in the repository | The script too, before it writes each line, and once more for the whole file. One set of rules | A fault in a function that makes values then costs a line that says `refused`, and no value |
-| A word with a name of the user or the computer in it | The owner is asked | Never kept, and he is not asked | One question less that can be answered wrongly |
+| A word with a name of the user or the computer, or the shape of a token in it | The owner is asked | Never kept, and he is not asked | One question less that can be answered wrongly |
 | The disk | Each line is forced to it | Written at once, forced at the end | Forcing takes as long as some states last. Only a power cut can lose a line |
-| `pnpm leaks` | Files that git has | Also those that it would add, and text in UTF-16 | It says so before the commit. Windows PowerShell 5.1 writes UTF-16 |
+| `pnpm leaks` | Files that git has | Also those that it would add, text in UTF-16, the names of all files and the targets of links | It says so before the commit. Windows PowerShell 5.1 writes UTF-16, and Claude Code names its folders after paths |
+| A `.jsonl` with the golden fixtures | A recording when its first line says so | Always, or named in an exception | One that lost its first line would pass with every value in it |
 | Exceptions | Two | The same two texts, in five files | |
 
 ## What the attack changed

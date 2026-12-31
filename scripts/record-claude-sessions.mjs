@@ -190,6 +190,18 @@ export const DROPPED = {
     ),
 };
 
+/**
+ * The shapes of tokens and keys. `pnpm leaks` looks for them in every file, and shows only
+ * what is before the group.
+ */
+export const TOKENS = [
+  /(?<![A-Za-z0-9])(?:sk-ant-|sk-(?:proj-|svcacct-)?(?=[\w-]*\d)|gh[pousr]_|github_pat_|glpat-|npm_|xox[abeoprs]-)([\w-]{16,})/g,
+  /(?<![A-Za-z0-9])(?:AKIA|ASIA|AIza)((?<=AIza)[\w-]{30,}|(?<=A[KS]IA)[A-Z0-9]{16}(?![A-Za-z0-9]))/g,
+  /(?<![\w-])eyJ([\w-]{8,}[.][\w-]{8,}[.][\w-]{8,})/g,
+  /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----()/g,
+  /(?<![\w-])(?:Bearer|Basic) ((?=[^\s]*\d)[\w+/=.~-]{20,})/g,
+];
+
 // ----- What a recording may hold ------------------------------------------------
 // A rule for each field, for the recorder before it writes and for `pnpm leaks`.
 
@@ -198,7 +210,7 @@ const WORD = /^[A-Za-z0-9 _.:<>[\]-]{1,60}$/;
 const OTHER = /^other-(?:[1-9]\d?|more)$/;
 const FAR = 'far';
 const KINDS = ['string', 'number', 'boolean', 'null', 'array', 'object', FAR];
-export const SEEN = [
+const SEEN = [
   'appeared',
   'changed',
   'missing',
@@ -544,10 +556,11 @@ class Maker {
   /**
    * What the owner decides at the end: `{ text, field, keep() }`, the longest first. The
    * second answer is how many he is not asked about, because they do not look like a word
-   * or a name of a program, or have a name of this computer in them.
+   * or a name of a program, or have a name of this computer or a token in them.
    */
   questions(namesOfThisComputer) {
     const known = (text) =>
+      TOKENS.some((shape) => text.search(shape) >= 0) ||
       namesOfThisComputer.some(
         (n) => n.length > 2 && text.toLowerCase().includes(n.toLowerCase())
       );
@@ -922,16 +935,16 @@ export class Recorder {
   #write;
   #alive;
   #startOf;
+  #bornAt;
   #onLine;
   #make;
   #gate;
   #startedAt;
   /** PID -> what was last seen of its file. */
   #files = new Map();
-  /** PID -> `{ start, asked }`, only for sessions of ours that are alive. */
+  /** PID -> `{ since, start, asked }`, only for sessions of ours that are alive. */
   #processes = new Map();
-  #gone = new Set();
-  /** Id of a session of ours -> its log. */
+  /** Id of a session that is in `play` now -> its log. */
   #logs = new Map();
   #logLines = 0;
   #lastProcesses = -Infinity;
@@ -952,6 +965,7 @@ export class Recorder {
     now = Date.now,
     alive = isAlive,
     startOf,
+    bornAt = (file) => fs.statSync(file).birthtimeMs,
     platform,
   }) {
     this.#registry = path.join(config, 'sessions');
@@ -962,6 +976,7 @@ export class Recorder {
     this.#onLine = onLine;
     this.#alive = alive;
     this.#startOf = startOf;
+    this.#bornAt = bornAt;
     this.#startedAt = now();
     this.#make = new Maker(
       this.#startedAt,
@@ -1022,11 +1037,6 @@ export class Recorder {
 
   mark(mark, name, attempt, more = {}) {
     this.#out({ at: this.#at, mark, situation: name, try: attempt, ...more });
-    if (mark === 'begin') return;
-    // A file that stays behind is removed by the next Claude Code that starts, wherever
-    // that is. When its situation is over, that is not ours to write any more.
-    for (const pid of this.#gone) this.#gate.forget(pid);
-    this.#gone.clear();
   }
 
   questions(namesOfThisComputer) {
@@ -1092,15 +1102,14 @@ export class Recorder {
     else this.#files.set(pid, { seen, digest });
 
     const at = this.#at;
-    if (raw && typeof raw.cwd === 'string')
-      this.#gate.decide(pid, this.#place(raw.cwd) !== undefined);
-    const isNew =
-      raw &&
-      this.#gate.isOurs(pid) &&
-      !this.#processes.has(pid) &&
-      !this.#gone.has(pid);
-    // Before the line is written: who hears of it asks for the PID.
-    if (isNew) this.#processes.set(pid, {});
+    if (raw && typeof raw.cwd === 'string') {
+      const ours = this.#place(raw.cwd) !== undefined;
+      this.#gate.decide(pid, ours);
+      if (!ours) this.#leave(pid);
+      // Before the line is written: who hears of it asks for the PID.
+      else if (!this.#processes.has(pid))
+        this.#processes.set(pid, { since: this.#now() });
+    }
     this.#gate.tell(pid, () => ({
       at,
       file: `${this.#make.process(pid)}.json`,
@@ -1109,7 +1118,7 @@ export class Recorder {
       ...(raw && { fields: shapeOfSession(raw, this.#make) }),
     }));
     if (!raw || !this.#gate.isOurs(pid)) return;
-    if (typeof raw.sessionId === 'string') this.#follow(raw.sessionId);
+    if (typeof raw.sessionId === 'string') this.#follow(pid, raw.sessionId);
     this.#lookAtProcess(pid);
   }
 
@@ -1144,8 +1153,8 @@ export class Recorder {
           known.start = start;
           this.#tellProcess(pid, start);
         } else if (start && start !== known.start) {
-          // Another program has the number now, and that one is not ours.
-          this.#hasEnded(pid);
+          // Another program has the number now, and what is in the file can be its own.
+          this.#hasEnded(pid, true);
         }
       });
     });
@@ -1164,24 +1173,44 @@ export class Recorder {
     });
   }
 
-  #hasEnded(pid) {
+  /**
+   * From here on the PID is nobody's. What ours left goes away when another Claude Code
+   * starts, wherever that is, and its number can be somebody's at once. So there is one
+   * last look, for a file and lines that went away with the program, and nothing later.
+   */
+  #hasEnded(pid, replaced = false) {
+    if (!replaced) {
+      if (readSession(this.#registry, pid).seen === 'missing')
+        this.#look(pid, 'timer');
+      this.#lastSearch = -Infinity;
+      this.#lookAtLogs();
+    }
     const at = this.#at;
-    this.#processes.delete(pid);
-    this.#gone.add(pid);
     this.#gate.tell(pid, () => ({
       at,
       process: this.#make.process(pid),
       alive: false,
       start: null,
     }));
+    this.#gate.forget(pid);
+    this.#leave(pid);
+  }
+
+  /** It has ended, or it works in another folder: nothing more is read of it. */
+  #leave(pid) {
+    this.#processes.delete(pid);
+    for (const [id, log] of this.#logs)
+      if (log.pid === pid) this.#logs.delete(id);
   }
 
   // ----- Logs
 
-  #follow(id) {
+  #follow(pid, id) {
     // It becomes a part of a path.
     if (this.#logs.has(id) || !/^[A-Za-z0-9-]{8,64}$/.test(id)) return;
-    this.#logs.set(id, { name: this.#make.session(id), helpers: new Map() });
+    const { since } = this.#processes.get(pid);
+    const name = this.#make.session(id);
+    this.#logs.set(id, { pid, since, name, helpers: new Map() });
     this.#lastSearch = -Infinity;
   }
 
@@ -1196,6 +1225,7 @@ export class Recorder {
           const helper = /^agent-(.+)\.jsonl$/.exec(name)?.[1];
           if (helper && !log.helpers.has(name))
             log.helpers.set(name, {
+              since: log.since,
               file: path.join(folder, name),
               name: `${log.name}/${this.#make.helper(helper)}`,
             });
@@ -1220,8 +1250,19 @@ export class Recorder {
       }
   }
 
+  /** Goes on at the end of a log, behind the line that may be half written. */
+  #toEnd(log) {
+    const { size } = readFrom(log.file, 0, 0);
+    log.offset = Math.max(0, size - 1);
+    log.skip = size > 0;
+  }
+
   #readLog(log) {
-    log.offset ??= 0;
+    if (log.offset === undefined) {
+      // One that is older than the stay of its session in `play` has what it did before.
+      if (this.#bornAt(log.file) >= log.since) log.offset = 0;
+      else this.#toEnd(log);
+    }
     const lines = [];
     for (;;) {
       let part;
@@ -1232,8 +1273,7 @@ export class Recorder {
         throw err;
       }
       if (part.size < log.offset) {
-        log.offset = 0;
-        log.skip = false;
+        this.#toEnd(log);
         this.#out({ at: this.#at, log: log.name, shorter: true });
         continue;
       }

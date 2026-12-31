@@ -95,7 +95,7 @@ The steps, in order:
 | `lint` | ESLint and Prettier on all TS/JS, tools and scripts included. Also the rules of Angular in `apps/dashboard` |
 | `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |
 | `raw-values` | No component writes down a colour, a text size, a weight, a font, a space, a radius, a line width or a duration: they come from `packages/tokens`. It reads CSS, HTML, Angular templates and TSX, in every app but the hub and `mctl` |
-| `leaks` | No text file has a path with the folder of a user, a mail address or something with the shape of a token. In a recording of Claude Code, each field has a rule for what it may hold. A finding shows only the first letter of what is secret. An exception is a line in `scripts/leaks-rules.mjs` with its reason |
+| `leaks` | No file has a path with the folder of a user, a mail address or something with the shape of a token, in its text or in its name. Of pictures and fonts it reads only the name. In a recording of Claude Code, each field has a rule for what it may hold. A finding shows only the first letter of what is secret. An exception is a line in `scripts/leaks-rules.mjs` with its reason |
 | `specs` | `openspec validate --all --strict`. No spec at all fails too |
 | `lint-python` | ruff (`ruff.toml`) |
 | `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |

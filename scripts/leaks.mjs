@@ -7,31 +7,35 @@
 // Exit codes: 0 nothing found, 1 a finding, 2 the check could not run, which includes a
 // run that saw no file.
 //
-// It reads every text file that git has or would add. What it looks for, what it cannot
+// It reads every file that git has or would add, but pictures and fonts, and every name. What it looks for, what it cannot
 // see and the exceptions are in scripts/leaks-rules.mjs. The output of CI is public too, so
 // a finding shows only the first letter of what is secret.
 
 import { spawnSync } from 'node:child_process';
-import { lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXCEPTIONS, leaksIn } from './leaks-rules.mjs';
 
-/** Only names of packages and their digests. */
-const NOT_LOOKED_AT = new Set(['pnpm-lock.yaml']);
+/** Pictures and fonts, and a list with only names of packages and their digests. */
+const NOT_LOOKED_AT =
+  /[.](?:png|jpe?g|gif|ico|webp|woff2?|[ot]tf)$|^pnpm-lock[.]yaml$/i;
 
 function cannotRun(message) {
   console.error(`leaks: ${message}`);
   process.exit(2);
 }
 
-/** The text of a file, or nothing when it is none. */
+/**
+ * The text of a file, or of a link where it leads to. Nothing when it is not there.
+ * Without the NULs: a text in UTF-16 is then readable enough, also without its mark, which
+ * is how Windows PowerShell 5.1 writes one with `>`.
+ */
 function textOf(path) {
-  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return undefined;
-  const bytes = readFileSync(path);
-  // Windows PowerShell 5.1 writes this with `>`.
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.toString('utf16le');
-  return bytes.includes(0) ? undefined : bytes.toString('utf8');
+  const stats = lstatSync(path, { throwIfNoEntry: false });
+  if (stats?.isSymbolicLink()) return readlinkSync(path);
+  if (!stats?.isFile()) return undefined;
+  return readFileSync(path, 'utf8').replaceAll('\0', '');
 }
 
 let root = fileURLToPath(new URL('..', import.meta.url));
@@ -51,21 +55,19 @@ if (git.status !== 0) {
 
 let files = 0;
 let count = 0;
+let notLookedAt = 0;
 const used = new Set();
 const names = new Set(git.stdout.split('\0').filter(Boolean));
 for (const file of names) {
-  if (NOT_LOOKED_AT.has(file)) continue;
-  const text = textOf(join(root, file));
+  const skip = NOT_LOOKED_AT.test(file);
+  const text = skip ? '' : textOf(join(root, file));
   if (text === undefined) continue;
-  files++;
-  for (const { line, what, shown, use } of leaksIn(
-    file,
-    text,
-    undefined,
-    used
-  )) {
+  if (skip) notLookedAt++;
+  else files++;
+  const { name, found } = leaksIn(file, text, undefined, used);
+  for (const { line, what, shown, use } of found) {
     count++;
-    console.error(`✗ ${file}:${line}  ${what}: ${shown}`);
+    console.error(`✗ ${name}:${line}  ${what}: ${shown}`);
     console.error(`    ${use}`);
   }
 }
@@ -82,4 +84,6 @@ if (count > 0) {
   );
   process.exit(1);
 }
-console.log(`leaks: ${files} files, nothing personal and no token found`);
+console.log(
+  `leaks: ${files} files, nothing personal and no token found. Only the names of ${notLookedAt} more, which are pictures, fonts and pnpm-lock.yaml`
+);

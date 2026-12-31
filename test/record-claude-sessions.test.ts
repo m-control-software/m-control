@@ -19,7 +19,10 @@ import {
  * test/record-claude-sessions.int.test.ts drives the guide.
  */
 
-type Line = Record<string, unknown> & { fields?: Record<string, unknown> };
+type Line = Record<string, unknown> & {
+  at?: number;
+  fields?: Record<string, unknown>;
+};
 interface Question {
   text: string;
   about: string;
@@ -74,6 +77,8 @@ class World {
   now = T0;
   alive = new Set<number>();
   starts = new Map<number, string>();
+  /** When each log was made, by the clock of the test. */
+  born = new Map<string, number>();
   text = '';
   readonly recorder: Recorder;
 
@@ -93,6 +98,7 @@ class World {
       now: () => this.now,
       alive: (pid: number) => this.alive.has(pid),
       startOf: async (pid: number) => this.starts.get(pid) ?? null,
+      bornAt: (file: string) => this.born.get(file) ?? 0,
     });
     this.recorder.begin('terminal', 250);
   }
@@ -110,6 +116,7 @@ class World {
   log(folder: string, file: string, ...lines: unknown[]) {
     const target = path.join(this.projects, folder, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
+    if (!this.born.has(target)) this.born.set(target, this.now);
     fs.appendFileSync(
       target,
       lines
@@ -511,6 +518,139 @@ describe('only the sessions of the empty folder', () => {
     expect(w.text).toBe(before);
   });
 
+  it('is not fooled before the mark either, once the program is seen to be gone', async () => {
+    const w = await started({ status: 'busy' });
+    w.alive.delete(4242);
+    await w.after(1000);
+    expect(w.lines.at(-1)).toMatchObject({ process: 'P1', alive: false });
+    const before = w.text;
+    // The file that a forced end left goes away, and another program has the number.
+    fs.rmSync(w.file(4242));
+    w.recorder.folder('rename', '4242.json');
+    w.alive.add(4242);
+    w.recorder.folder('rename', '4242.99.key');
+    w.write(4242, '{"half');
+    w.recorder.folder('rename', '4242.json');
+    await w.after(1000);
+    w.write(4242, session(w, { cwd: w.elsewhere }));
+    await w.after(1000);
+    fs.rmSync(w.file(4242));
+    await w.after(1000);
+    expect(w.text).toBe(before);
+    // Only a whole file that names our folder makes it ours again.
+    w.write(4242, session(w, { sessionId: 'another-session-id' }));
+    await w.after(1000);
+    expect(w.lines.filter((l) => l.at! > 5000)).toMatchObject([
+      { file: 'P1.json', fields: { sessionId: 'S2' } },
+      { process: 'P1', alive: true },
+    ]);
+  });
+
+  it('is not fooled by the file of the program that replaced ours', async () => {
+    const w = await started();
+    const before = w.lines.length;
+    // Windows says that it is another one, and meanwhile that one was busy.
+    vi.spyOn(w.starts, 'get').mockImplementation(() => {
+      fs.rmSync(w.file(4242), { force: true });
+      w.log('one', `${ID}.jsonl`, { type: 'user' });
+      return filetime(T0 + 900);
+    });
+    await w.after(1000);
+    await w.after(1000);
+    w.recorder.folder('rename', '4242.json');
+    expect(w.lines.slice(before)).toMatchObject([
+      { process: 'P1', alive: false },
+    ]);
+  });
+
+  it('still has the end of ours when its file goes away with it', async () => {
+    const w = await started();
+    // Between the look at the file and the one at the program.
+    const alive = w.alive.has.bind(w.alive);
+    vi.spyOn(w.alive, 'has').mockImplementation((pid) => {
+      if (w.now >= T0 + 1100) {
+        fs.rmSync(w.file(4242), { force: true });
+        w.log('one', `${ID}.jsonl`, { type: 'last-prompt' });
+        return false;
+      }
+      return alive(pid);
+    });
+    await w.after(1000);
+    expect(w.lines.slice(-3)).toMatchObject([
+      { file: 'P1.json', seen: 'missing' },
+      { log: 'S1', lines: [{ type: 'last-prompt' }] },
+      { process: 'P1', alive: false },
+    ]);
+  });
+
+  it('writes nothing of the logs while a session is elsewhere', async () => {
+    const w = await started();
+    const helper = `${ID}/subagents/agent-a1.jsonl`;
+    const logs = () =>
+      w.lines.filter((l) => l.log).map((l) => [l.log, l.lines]);
+    w.log('one', `${ID}.jsonl`, { type: 'user' });
+    w.log('one', helper, { type: 'user' });
+    await w.after(1000);
+    const here = logs();
+    expect(here).toHaveLength(2);
+    w.write(4242, session(w, { cwd: w.elsewhere }));
+    w.log('one', `${ID}.jsonl`, { type: 'system' });
+    await w.after(1000);
+    expect(w.recorder.running).toEqual([]);
+    w.log('one', helper, { type: 'system' });
+    w.log('one', `${ID}/subagents/agent-a2.jsonl`, { type: 'system' });
+    await w.after(1000);
+    expect(logs()).toEqual(here);
+    // And back. The line that was begun elsewhere is not ours either.
+    fs.appendFileSync(
+      path.join(w.projects, 'one', `${ID}.jsonl`),
+      '{"type":"sys'
+    );
+    w.write(4242, session(w));
+    await w.after(1000);
+    fs.appendFileSync(
+      path.join(w.projects, 'one', `${ID}.jsonl`),
+      'tem"}\n{"type":"assistant"}\n'
+    );
+    w.log('one', helper, { type: 'assistant' });
+    w.log('one', `${ID}/subagents/agent-a3.jsonl`, { type: 'attachment' });
+    await w.after(1000);
+    expect(logs().slice(2)).toEqual([
+      ['S1', [{ type: 'assistant' }]],
+      ['S1/A1', [{ type: 'assistant' }]],
+      ['S1/A3', [{ type: 'attachment' }]],
+    ]);
+  });
+
+  it('does not write what a session did before it came', async () => {
+    const w = world();
+    w.alive.add(4242);
+    w.write(4242, session(w, { cwd: w.elsewhere }));
+    w.log('other', `${ID}.jsonl`, { type: 'user' }, { type: 'assistant' });
+    await w.after(1000);
+    w.write(4242, session(w));
+    await w.after(1000);
+    expect(w.lines.filter((l) => l.log)).toEqual([]);
+    w.log('other', `${ID}.jsonl`, { type: 'system' });
+    await w.after(1000);
+    expect(w.lines.filter((l) => l.log)).toMatchObject([
+      { log: 'S1', lines: [{ type: 'system' }] },
+    ]);
+  });
+
+  it('has the last lines of a log, and none that somebody adds later', async () => {
+    const w = await started();
+    w.log('one', `${ID}.jsonl`, { type: 'user' });
+    w.alive.delete(4242);
+    await w.after(1000);
+    expect(w.text).toContain('"log":"S1"');
+    const before = w.text;
+    // A session elsewhere can go on with an old chat.
+    w.log('one', `${ID}.jsonl`, { type: 'assistant' });
+    await w.after(1000);
+    expect(w.text).toBe(before);
+  });
+
   it('does not write what a session does after it went elsewhere', async () => {
     const w = await started();
     const before = w.text;
@@ -697,6 +837,7 @@ describe('the end of a log', () => {
   it('waits for the rest of a line, and reads each only once', async () => {
     const w = await started();
     const file = path.join(w.projects, 'one', `${ID}.jsonl`);
+    w.born.set(file, w.now);
     fs.writeFileSync(file, '{"type":"user"}\n{"type":"assis');
     await w.after(1000);
     await w.after(250);
@@ -1004,6 +1145,16 @@ describe('what is not on the list', () => {
       },
       droppedOther: 2,
     });
+  });
+
+  it('is not even a question when it has the shape of a token', async () => {
+    const token = 'a1b2c3d4'.repeat(4);
+    const w = await started({ status: `ghp_${token}`, [`npm_${token}`]: 1 });
+    w.write(4242, session(w, { status: `sk-ant-${token}` }));
+    await w.after(250);
+    expect(w.recorder.questions([])).toMatchObject({ ask: [], notAsked: 3 });
+    w.recorder.end();
+    expect(w.text).not.toContain(token);
   });
 
   it('is not even a question when a name of this computer is in it', async () => {

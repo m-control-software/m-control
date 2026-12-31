@@ -6,16 +6,16 @@
 // file. A reviewer looks for those (REVIEW.md).
 
 import { basename } from 'node:path';
-import { problemsOfRecording } from './record-claude-sessions.mjs';
+import { problemsOfRecording, TOKENS } from './record-claude-sessions.mjs';
 
 /** Between two folders: also as JSON writes it, and as an address does. */
-const SEP = String.raw`(?:\\{1,4}|\/{1,2}|%5C|%2F)`;
+const SEP = String.raw`(?:\\{1,4}\/?|\/{1,2}|%5C|%2F)`;
 /** The folder of a user, up to what cannot be in a name. */
 const NAME = String.raw`([^\\/\s"'\`<>|:*?,;()[\]{}%&#$]+)`;
 
 /** Names of nobody. */
 const PLACEHOLDER =
-  /^(?:me|you|user|username|someone|somebody|name|public|default|node|runner|runneradmin|vscode|root|\w|\.+|…)$/i;
+  /^(?:me|you|user|username|someone|somebody|name|public|shared|default|node|runner|runneradmin|vscode|root|\w|\.+|…)$/i;
 const isSomebody = ([, name]) => !PLACEHOLDER.test(name.replace(/[.]+$/, ''));
 
 const PATH = {
@@ -56,7 +56,7 @@ const PATTERNS = [
   {
     ...PATH,
     find: new RegExp(
-      String.raw`(?:(?<![\w.:}-])\/{1,2}(?:home|Users)\/|(?<=\w)\\{1,4}home\\{1,4})${NAME}`,
+      String.raw`(?:(?<![\w.:}\\-])\\?\/{1,2}(?:home|Users)\\?\/|(?<=\w)\\{1,4}home\\{1,4})${NAME}`,
       'g'
     ),
   },
@@ -73,20 +73,7 @@ const PATTERNS = [
     counts: ([, , domain]) =>
       !NO_PERSON.test(domain) && !FILE_ENDING.test(domain),
   },
-  {
-    ...TOKEN,
-    find: /(?<![A-Za-z0-9])(?:sk-ant-|sk-(?:proj-|svcacct-)?(?=[\w-]*\d)|gh[pousr]_|github_pat_|glpat-|npm_|xox[abeoprs]-)([\w-]{16,})/g,
-  },
-  {
-    ...TOKEN,
-    find: /(?<![A-Za-z0-9])(?:AKIA|ASIA|AIza)((?<=AIza)[\w-]{30,}|(?<=A[KS]IA)[A-Z0-9]{16}(?![A-Za-z0-9]))/g,
-  },
-  { ...TOKEN, find: /(?<![\w-])eyJ([\w-]{8,}[.][\w-]{8,}[.][\w-]{8,})/g },
-  { ...TOKEN, find: /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----()/g },
-  {
-    ...TOKEN,
-    find: /(?<![\w-])(?:Bearer|Basic) ((?=[^\s]*\d)[\w+/=.~-]{20,})/g,
-  },
+  ...TOKENS.map((find) => ({ ...TOKEN, find })),
   {
     what: 'an address of a computer',
     use: 'one for documentation, such as 192.0.2.1',
@@ -113,7 +100,10 @@ const FONT_MAIL = ['belleve', 'typeof.net'].join('@');
 const FONT_REASON =
   'The licence of the font names it, and it has to stay with the font.';
 
-/** The exact text that is allowed in one file, and why. */
+/** For a `.jsonl` with the golden fixtures that is another kind of file. */
+export const NO_RECORDING = 'no recording of Claude Code';
+
+/** The exact text that is allowed in one file, or NO_RECORDING, and why. */
 export const EXCEPTIONS = [
   ...[
     'docs/design/OFL.txt',
@@ -129,11 +119,11 @@ export const EXCEPTIONS = [
   },
 ];
 
-/** A recording, wherever it is and however its first line looks. */
+/** A recording, wherever it is. With the golden fixtures, also what lost its first line. */
 function isRecording(file, text) {
   return (
     file.endsWith('.jsonl') &&
-    (/^claude-code-sessions/.test(basename(file)) ||
+    (/(?:^|\/)(?:fixtures\/golden\/|claude-code-sessions[^/]*$)/.test(file) ||
       /"recording"\s*:/.test(text.slice(0, text.indexOf('\n') + 1 || 2000)))
   );
 }
@@ -146,36 +136,50 @@ function hidden(match, secret) {
 }
 
 /**
- * Everything that is wrong in one file: `{ line, what, shown, use }`. `used` gets each
- * exception that was needed.
+ * Everything that is wrong in one file: `{ line, what, shown, use }`, and the name of the
+ * file without what is secret in it. `used` gets each exception that was needed.
  */
 export function leaksIn(file, text, exceptions = EXCEPTIONS, used = new Set()) {
-  const found = [];
-  const allowed = exceptions.filter((e) => e.file === file);
-  const seen = new Set();
+  const found = new Map();
+  let name = file;
+  const isAllowed = (what) => {
+    const exception = exceptions.find(
+      (e) => e.file === file && e.text === what
+    );
+    if (exception) used.add(exception);
+    return exception !== undefined;
+  };
+  const add = (it) => found.set(JSON.stringify(it), it);
   for (const { find, what, use, only, counts = () => true } of PATTERNS) {
     if (only && !only(file)) continue;
-    for (const match of text.matchAll(find)) {
-      if (!counts(match)) continue;
-      const exception = allowed.find((e) => e.text === match[0]);
-      if (exception) {
-        used.add(exception);
-        continue;
-      }
-      const line = text.slice(0, match.index).split('\n').length;
+    const secrets = (where) =>
+      [...where.matchAll(find)].filter((m) => counts(m) && !isAllowed(m[0]));
+    for (const match of secrets(text))
+      add({
+        line: text.slice(0, match.index).split('\n').length,
+        what,
+        shown: hidden(match[0], match[1]),
+        use: `Write ${use}.`,
+      });
+    // Also without its ending: `.md` can be one of a domain.
+    for (const match of secrets(`${file}\n${file.replace(/[.]\w+$/, '')}`)) {
       const shown = hidden(match[0], match[1]);
-      if (seen.has(`${line} ${what} ${shown}`)) continue;
-      seen.add(`${line} ${what} ${shown}`);
-      found.push({ line, what, shown, use: `Write ${use}.` });
+      name = name.replace(match[0], shown);
+      add({
+        line: 0,
+        what: `${what} in the name of the file`,
+        shown,
+        use: `Name it with ${use}.`,
+      });
     }
   }
-  if (isRecording(file, text))
+  if (isRecording(file, text) && !isAllowed(NO_RECORDING))
     for (const { line, what } of problemsOfRecording(text, basename(file)))
-      found.push({
+      add({
         line,
         what: 'a recording that is not as it has to be',
         shown: what,
-        use: 'Do not correct it by hand: record again, or change the script.',
+        use: `Do not correct it by hand: record again, or change the script. When it is ${NO_RECORDING}: an exception says so.`,
       });
-  return found.sort((a, b) => a.line - b.line);
+  return { name, found: [...found.values()].sort((a, b) => a.line - b.line) };
 }

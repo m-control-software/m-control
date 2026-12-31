@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /**
@@ -71,6 +72,8 @@ describe('pnpm leaks finds', () => {
         `"/${home}/jan"`,
         `file:///${home}/jan/x`,
         `/${users}/jan/Library`,
+        `"\\/${home}\\/jan\\/x"`,
+        `"C:\\/${users}\\/jan"`,
         `\\\\wsl$\\Ubuntu\\${home}\\jan`,
         `C--${users}-jan-source-acme`,
         `projects/-${home}-jan-work-acme`,
@@ -130,11 +133,46 @@ describe('pnpm leaks finds', () => {
     expect(r.status).toBe(1);
   });
 
-  it('also what PowerShell wrote as UTF-16, and what is not committed yet', () => {
-    const text = `\ufeffC:\\${users}\\jan\\x\r\n`;
-    const r = check({ 'out.txt': Buffer.from(text, 'utf16le') });
-    expect(r.found).toMatchObject([{ file: 'out.txt', line: 1 }]);
+  it('also what PowerShell wrote as UTF-16, and what has a NUL in it', () => {
+    const text = `One.\r\nC:\\${users}\\jan\\x\r\n`;
+    const r = check({
+      'a.txt': Buffer.from(`\ufeff${text}`, 'utf16le'),
+      'b.txt': Buffer.from(text, 'utf16le'),
+      'c.txt': Buffer.from(text, 'utf16le').swap16(),
+      'd.txt': `\0${text}`,
+    });
+    expect(r.found.map((f) => `${f.file}:${f.line}`)).toEqual([
+      'a.txt:2',
+      'b.txt:2',
+      'c.txt:2',
+      'd.txt:2',
+    ]);
   });
+
+  it('also in the name of a file, and does not say it', () => {
+    const r = check({
+      [`docs/C--${users}-jan-proj/a.md`]: 'x',
+      [`docs/jan${at}acme.pl.md`]: `Text: jan${at}acme.pl`,
+      [`docs/ghp_${long}`]: 'x',
+      [`docs/icon${at}2x.png`]: 'x',
+    });
+    expect(r.found.map((f) => f.what.split(':')[0]).sort()).toEqual([
+      'a mail address',
+      'a mail address in the name of the file',
+      'a path with the folder of a user in the name of the file',
+      'something with the shape of a token or a key in the name of the file',
+    ]);
+    expect(r.stderr).not.toMatch(/jan|a1b2/);
+  });
+
+  // Making a link needs a right that not everybody has on Windows.
+  it.skipIf(process.platform === 'win32')(
+    'also in the target of a link',
+    () => {
+      fs.symlinkSync(`/${home}/jan/x`, path.join(root, 'link'));
+      expect(check({ 'a.md': 'x' }).found).toMatchObject([{ file: 'link' }]);
+    }
+  );
 
   it('every one of several in a line, each once', () => {
     const r = check({
@@ -153,7 +191,7 @@ describe('pnpm leaks finds nothing', () => {
         `"C:\\\\${users}\\\\you\\\\x"`,
         `/${home}/node/app, /${home}/runner, /${home}/vscode/x, /${home}/$USER/x`,
         `GET /${users}/{id}, https://api.example.com/${users}/12`,
-        `/${home}/someone, /${home}/a/b, C:\\${users}\\…`,
+        `/${home}/someone, /${users}/Shared/x, /${home}/a/b, C:\\${users}\\…`,
         `git clone git${at}github.com:o/r.git`,
         `package${at}1.2.3, @scope/x${at}4.5.6-beta.1, x${at}127.0.0.1`,
         `noreply${at}anthropic.com, no-reply${at}acme.pl, a${at}users.noreply.github.com`,
@@ -260,11 +298,32 @@ describe('a recording', () => {
         FILE,
         LAST
       ),
-      // Not ours: another file of this kind.
-      'other.jsonl': '{"a":1}\n',
+      // Not ours: a file of this kind that is no recording.
+      'packages/agents/test/fixtures/other.jsonl': '{"a":1}\n',
     });
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
+  });
+
+  it('is every .jsonl with the golden fixtures, or an exception says no', async () => {
+    const rules = (await import(
+      pathToFileURL(path.join(REPO_ROOT, 'scripts', 'leaks-rules.mjs')).href
+    )) as {
+      NO_RECORDING: string;
+      leaksIn(
+        file: string,
+        text: string,
+        exceptions?: object[]
+      ): { found: object[] };
+    };
+    const file = `${folder}/transcript.jsonl`;
+    const found = (text: string, ...exceptions: object[]) =>
+      rules.leaksIn(file, text, exceptions).found.length;
+    const exception = { file, text: rules.NO_RECORDING, reason: 'x' };
+    expect(found('{"a":1}\n')).toBeGreaterThan(0);
+    expect(found('{"a":1}\n', exception)).toBe(0);
+    // Nothing else is allowed by that.
+    expect(found(`{"a":"jan${at}acme.pl"}\n`, exception)).toBe(1);
   });
 
   it('fails for everything else, wherever it is', () => {
@@ -322,17 +381,26 @@ describe('a recording', () => {
       ),
       [`${folder}/claude-code-sessions.made-up.jsonl`]: good,
       'elsewhere.jsonl': text(FIRST, FILE),
+      [`${folder}/lost-its-first-line.jsonl`]: text(
+        fields({ pid: 23144 }),
+        LAST
+      ),
     });
     names.forEach((name, i) => {
       const file = `${folder}/claude-code-sessions-${String(i).padStart(2, '0')}.jsonl`;
       const lines = r.found.filter((f) => f.file === file).map((f) => f.line);
       expect(lines, name).toContain(bad[name][0]);
     });
-    expect(
-      r.found.filter((f) => /made-up|elsewhere/.test(f.file)).map((f) => f.file)
-    ).toEqual([
+    expect([
+      ...new Set(
+        r.found
+          .filter((f) => /made-up|elsewhere|lost/.test(f.file))
+          .map((f) => f.file)
+      ),
+    ]).toEqual([
       'elsewhere.jsonl',
       `${folder}/claude-code-sessions.made-up.jsonl`,
+      `${folder}/lost-its-first-line.jsonl`,
     ]);
     for (const secret of ['23144', '1798715656591', 'acme', '134123456789'])
       expect(r.stderr).not.toContain(secret);

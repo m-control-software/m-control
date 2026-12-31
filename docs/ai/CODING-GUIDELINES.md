@@ -154,7 +154,8 @@ This section is the one place for the test convention; other docs link here.
   somebody who did not write the script reads it, and only then it is committed (`REVIEW.md` → "A recording of an agent").
   Its name begins with `claude-code-sessions` and ends with `.jsonl`. Never correct one by hand. A test that needs what
   nobody can record, such as a reused PID, makes a copy whose name ends with `.made-up.jsonl` and whose first line says in
-  `madeUp` what was changed. `pnpm leaks` checks both.
+  `madeUp` what was changed. `pnpm leaks` checks both, and takes every `.jsonl` in `test/fixtures/golden/` for one: another kind
+  of file there needs an exception in `scripts/leaks-rules.mjs`, with its reason.
 - **A test that needs a path of a user, an address or a token** puts it together from parts, or `pnpm leaks` finds it.
 - **An E2E test is a journey of a user over the built page**, with the sessions of a demo hub. It runs in three windows, so
   there are few. What a layout, a colour or the end of the hub does is measured in `scripts/smoke-page*.mjs`, and what one
