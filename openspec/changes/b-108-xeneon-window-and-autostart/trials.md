@@ -21,13 +21,12 @@ result: paste it, and the trial gets fixed.
 
 ## Before the first trial
 
-In a checkout of this branch, in **Windows PowerShell** (`powershell.exe`, not `pwsh`: trial 2 needs the .NET Framework that only
+In a checkout of this branch, with Node 24 on the PATH as for every build, in **Windows PowerShell** (`powershell.exe`, not `pwsh`: trial 2 needs the .NET Framework that only
 that one has):
 
 ```powershell
 git fetch origin
 git switch b-108-xeneon-kiosk-window-and-autostart-on-windo
-$env:PATH   # Node 24 has to be on it, as for every build
 pnpm install --frozen-lockfile
 pnpm build
 node apps\mctl\dist\bundle\index.js hub start --demo
