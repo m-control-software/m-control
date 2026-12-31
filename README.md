@@ -25,6 +25,7 @@ m-control/
 │   └── dist/bundle/    # Build output — index.js (ncc bundle)
 ├── packages/core/      # Runtime engine (@m-control/core) — library only
 ├── packages/contracts/ # Contracts of the hub (@m-control/contracts) — schemas and types
+├── packages/agents/    # Sessions of AI agents (@m-control/agents) — facts in, status out
 ├── packages/tokens/    # Design tokens (@m-control/tokens) — data, fonts and CSS
 ├── tools/              # Standalone tool processes (NOT npm packages)
 │   ├── misc/           # hello-world (node), hello-python (python) — reference tools

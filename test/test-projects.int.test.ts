@@ -101,6 +101,7 @@ describe('Vitest projects', () => {
         ])
       );
       expect(aliases, project.name).toMatchObject({
+        '@m-control/agents': 'packages/agents/src/index.ts',
         '@m-control/contracts': 'packages/contracts/src/index.ts',
         '@m-control/core': 'packages/core/src/index.ts',
         '@m-control/tokens': 'packages/tokens/src/index.ts',

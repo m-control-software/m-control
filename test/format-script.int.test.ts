@@ -66,6 +66,7 @@ describe('pnpm format', () => {
 
   it('finds and formats the files of the workspaces and the hooks', () => {
     const ugly = [
+      'packages/agents',
       'packages/contracts',
       'packages/core',
       'packages/tokens',

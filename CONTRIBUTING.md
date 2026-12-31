@@ -111,11 +111,16 @@ setup:linters` installs them. `look`, `smoke-page` and `e2e` need Google Chrome 
 Locally, a step whose program is missing is skipped with a warning; in CI it fails.
 
 A second workflow, `.github/workflows/mutation.yml`, runs `pnpm mutation` for a pull
-request that changes `packages/core` or the mutation setup. StrykerJS changes the code
-of core in some 500 places, one at a time, and the unit tests must notice: a score
-below `break` in `stryker.config.mjs` fails. The report is an artifact of the run, and
-locally it is `reports/mutation/mutation.html`. Never start Stryker directly: the tests
-write a config into the home folder, and only the script moves that away from yours.
+request that changes `packages/core`, `packages/agents` or the mutation setup. StrykerJS
+changes the code of core in some 500 places and the one of agents in some 900, one at a
+time, and the unit tests must notice. Each of the two has a run and a score of its own, or
+the good tests of one would hide what the other loses: a score below `break` in
+`stryker.config.mjs` or `stryker.agents.config.mjs` fails. In CI each has a job, side by
+side. Locally, `pnpm mutation` runs one after the other and stops at the first that fails,
+and `pnpm mutation --only=agents` runs one. The reports are artifacts of the run, and locally they are
+`reports/mutation/mutation.html` and `reports/mutation/agents.html`. Never start Stryker
+directly: the tests write a config into the home folder, and only the script moves that
+away from yours.
 
 ### Reading failures
 

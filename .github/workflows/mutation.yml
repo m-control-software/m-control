@@ -1,16 +1,20 @@
 name: Mutation
 
-# Changes core on purpose and checks that its unit tests notice (stryker.config.mjs).
+# Changes core and packages/agents on purpose and checks that their unit tests notice
+# (stryker.config.mjs, stryker.agents.config.mjs).
 # Not a step of `pnpm verify`: a minute more in each run is not worth it.
 on:
   pull_request:
     branches: [main]
     paths:
+      - packages/agents/**
       - packages/core/**
       - .github/workflows/mutation.yml
       - scripts/mutation.mjs
+      - stryker.agents.config.mjs
       - stryker.config.mjs
       - vitest.config.mts
+      - vitest.mutation.agents.config.mts
       - vitest.mutation.config.mts
       - test-support/unit-guard.ts
       # Another version of Stryker or Vitest.
@@ -21,9 +25,19 @@ permissions:
 
 jobs:
   mutation:
-    name: pnpm mutation
+    name: pnpm mutation (${{ matrix.package }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Side by side: one after the other they took up to 187 s, and the budget is 3 minutes
+    # (docs/ROADMAP.md §7.2).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: core
+            report: reports/mutation/mutation.html
+          - package: agents
+            report: reports/mutation/agents.html
 
     # The setup is the same as in ci.yml; test/mutation.int.test.ts compares them.
     steps:
@@ -46,7 +60,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Mutation tests
-        run: pnpm mutation
+        run: pnpm mutation --only=${{ matrix.package }}
 
       # Most of all when the score is too low. Not zipped, so that the browser
       # shows it.
@@ -54,6 +68,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          path: reports/mutation/mutation.html
+          path: ${{ matrix.report }}
           archive: false
           if-no-files-found: error
