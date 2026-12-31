@@ -46,6 +46,25 @@ describe('what a source gave', () => {
     });
   });
 
+  it('can have 1000 sessions and requests', () => {
+    const list = (n: number) =>
+      found([reading({ requests: [request()] })], {
+        notRead: Array(n).fill(notRead()),
+      });
+    expect(checked(list(998)).faults).toHaveLength(998);
+    expect(() => checked(list(999))).toThrow('1000');
+  });
+
+  it('can name 1000 missing ones on top of those it was asked about', () => {
+    const missing = (n: number) => ({
+      absent: true,
+      missing: Array(n).fill({ id: ID, process: null }),
+    });
+    expect(checked(missing(1000)).found.missing).toHaveLength(1000);
+    expect(checked(missing(1007), 7).found.missing).toHaveLength(1007);
+    expect(() => checked(missing(1008), 7)).toThrow('1000');
+  });
+
   it.each<[string, unknown]>([
     ['nothing', undefined],
     ['null', null],

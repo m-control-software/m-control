@@ -312,44 +312,30 @@ describe('a source that fails, next to one that is well', () => {
 describe('an answer that is too large', () => {
   const many = (n: number, one: (i: number) => Partial<Reading>) =>
     Array.from({ length: n }, (_, i) => reading(one(i)));
-  const requests = (n: number) =>
-    Array.from({ length: n }, (_, i) => request({ key: `r${i}` }));
+  // Counted before anything is looked at, so the same one again and again is enough.
   const HUGE = 200_000;
+  const sessions = (n: number) => Array(n).fill(reading({ pid: 13 }));
+  const requests = (n: number) =>
+    reading({ requests: Array(n).fill(request()) });
+  const missing = (n: number) => Array(n).fill({ id: 'x', process: null });
 
   it.each<[string, () => Found]>([
-    ['sessions', () => found(many(1001, (i) => ({ pid: i + 1 })))],
-    ['requests', () => found([reading({ requests: requests(1000) })])],
-    [
-      'a huge list of requests',
-      () => found([reading({ requests: requests(HUGE) })]),
-    ],
-    [
-      'sessions without a name',
-      () => found(many(HUGE, () => ({ pid: null, agentId: null }))),
-    ],
+    ['sessions', () => found(sessions(1001))],
+    ['a huge list of sessions', () => found(sessions(HUGE))],
+    ['requests', () => found([requests(1000)])],
+    ['a huge list of requests', () => found([requests(HUGE)])],
     [
       'entries that were not read',
       () => found([], { notRead: Array(1001).fill(notRead()) }),
     ],
     [
       'both together',
-      () =>
-        found(
-          many(500, (i) => ({ pid: i + 1 })),
-          { notRead: Array(501).fill(notRead()) }
-        ),
+      () => found(sessions(500), { notRead: Array(501).fill(notRead()) }),
     ],
-    [
-      'missing ones',
-      () =>
-        found([], { missing: Array(HUGE).fill({ id: 'x', process: null }) }),
-    ],
+    ['missing ones', () => found([], { missing: missing(1002) })],
     [
       'missing ones without its agent',
-      () => ({
-        absent: true,
-        missing: Array(HUGE).fill({ id: 'x', process: null }),
-      }),
+      () => ({ absent: true, missing: missing(HUGE) }),
     ],
   ])('%s: it is invalid, and stops nobody', async (_what, answer) => {
     const h = hub(
@@ -362,7 +348,10 @@ describe('an answer that is too large', () => {
     expect(h.faults).toMatchObject([
       {
         reason: 'invalid',
-        error: { message: expect.stringContaining('1000') },
+        error: {
+          code: 'AGENT_SOURCE_INVALID',
+          message: expect.stringMatching(/1000.*read\(\)/),
+        },
       },
     ]);
     expect(h.shown()).toEqual(['claude awaiting-permission', 'codex working']);
@@ -370,26 +359,15 @@ describe('an answer that is too large', () => {
     expect(h.state().state).toBe('ok');
   });
 
-  it('is not one of 1000, and a held one can always be answered for', async () => {
-    const asked: number[] = [];
-    const h = hub(
-      source({
-        read: async (_signal, held) => {
-          asked.push(held.length);
-          const missing = held.map(({ id }) => ({ id, process: null }));
-          const first = 1000 * asked.length;
-          return found(
-            many(1000, (i) => ({ pid: first + i })),
-            { missing }
-          );
-        },
-      })
-    );
+  it('is not one that names what it was asked about, on top of 1000', async () => {
+    const read: Read = async (_signal, held) =>
+      found([permission], {
+        missing: held.length > 0 ? missing(1000 + held.length) : [],
+      });
+    const h = hub(source({ read }));
     h.all.start();
-    await h.clock.pass(4000);
-    expect(asked).toEqual([0, 1000, 2000]);
+    await h.clock.pass(2000);
     expect(h.state().state).toBe('ok');
-    expect(h.faults).toEqual([]);
   });
 });
 
@@ -706,7 +684,7 @@ describe('what is refused', () => {
     const numbers = { everyMs: 2000, limitMs: 5000 };
     for (const freshMs of [1, 5000, 6999, 7000])
       expect(() => hub(source({ ...numbers, freshMs })), `${freshMs}`).toThrow(
-        /claude at home.*freshMs.*7000/s
+        /claude at home.*freshMs.*7000 ms.*larger than 7000/s
       );
     expect(() => hub(source({ ...numbers, freshMs: 7001 }))).not.toThrow();
   });
@@ -724,6 +702,7 @@ describe('what is refused', () => {
     for (const refused of [
       () => hub(source(), source()),
       () => hub(source({ everyMs: 0 })),
+      () => hub(source({ freshMs: 1 })),
     ]) {
       expect(refused).toThrow(MControlError);
       expect(refused).toThrow(
