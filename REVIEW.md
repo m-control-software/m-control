@@ -29,6 +29,8 @@ review on it. Flag these instead:
   what a user does after a rollback. Or one that is on `main` already and was edited.
 - An action whose answer, or the message of its `Refused`, has a title, a branch, a text or a credential: it is kept for a day.
 - Something new in the store that is a title, a branch, a text of the user, a credential or made from one.
+- A source in `packages/agents` that has more than one file read open at a time, or that reads a foreign database, a file
+  of unknown size or a path that is not on a local disk outside of a child process: one that hangs stops all the others.
 - A cast such as `(globalThis as any)` in `packages/contracts` or `packages/tokens`: it
   gets past everything that keeps Node out of the browser.
 - A tool-specific type or key added to core (config is an open schema).

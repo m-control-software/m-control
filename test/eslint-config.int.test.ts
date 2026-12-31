@@ -33,6 +33,7 @@ async function lintedFiles(): Promise<string[]> {
   const results = await Promise.all(
     [
       '.',
+      'packages/agents',
       'packages/contracts',
       'packages/core',
       'packages/tokens',

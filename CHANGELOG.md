@@ -13,11 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the project, the title, the status and for how long, and with up to 8 sessions also the agent, the branch, where to answer and
   how old the reading is. A session that waits for you is lit and has a bar that fills until 30 minutes. The lane counts them; when
   nothing waits, it names every session that cannot say if it does. While the hub does not answer no tile is lit: each says "No
-  reading", what it was last, and since when the hub is silent, or its own time when it was not read for longer. A small window gets fewer tiles in a row, then smaller ones, and then the board scrolls; a
-  status and a time are never cut. A name that is cut is shown in full under the mouse and with the keyboard. A tap on a tile does
+  reading", what it was last, and since when the hub is silent, or its own time when it was not read for longer.
+  A small window gets fewer tiles in a row, then smaller ones, and then the board scrolls; a status and a time are never cut. A name that is cut is shown in full under the mouse and with the keyboard. A tap on a tile does
   nothing yet. While there are tiles, the page does not say since when the browser is signed in and which device it is:
   `mctl hub devices` lists all of them. For who works on the page: `#/kitchen-sink` shows every tile and the lane in every state, and
   `pnpm look` checks it in every font, so it needs `pnpm build` first. The spec is `dashboard`.
+
+- **The rules for the status of a session, in `packages/agents`.** Nothing of it is on a screen yet: B-109 brings the first real
+  session. Facts are kept apart, and one table makes the status from them: whether the process is there, whether a turn runs, which
+  requests are open, whether a result is unread, and how old the last good reading is. A wait is never hidden, what a source cannot
+  say is `unknown` or not verified, and only a process that is gone, or the word of the source, ends a session. Every source is read by
+  itself with its own time limit, so one that hangs or breaks leaves the sessions of the others alone. "Done, not
+  read" appears only when a source says that the agent finished, so until B-203 a finished turn is "Idle". `pnpm mutation` runs a
+  second time, for this package. The spec is `agent-sessions`.
 
 - **A browser can be signed out: `mctl hub devices`.** It lists who is signed in, when each was added and last here, and how
   many pages it has open now. `mctl hub devices remove <id>` signs one out, or several at a time: its pages say so at once, its
