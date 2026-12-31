@@ -67,3 +67,48 @@ export interface Reading extends Parts {
 export interface NotRead extends Parts {
   readonly process: Process | null;
 }
+
+/** A session that the model holds, and what its source finds it by again. */
+export interface HeldSession extends Parts {
+  readonly id: string;
+}
+
+/** What a source knows about the process of a held session that is not in its list any more. */
+export interface Missing {
+  readonly id: string;
+  readonly process: Process | null;
+}
+
+/** What one read gave. A read whose list cannot be read throws. */
+export type Found =
+  | {
+      /** Nothing is set up on this machine, such as no folder of the agent. */
+      readonly absent: true;
+      readonly missing: readonly Missing[];
+    }
+  | {
+      readonly absent: false;
+      readonly sessions: readonly Reading[];
+      readonly notRead: readonly NotRead[];
+      readonly missing: readonly Missing[];
+    };
+
+/**
+ * What is wrong with one session of a read that worked.
+ *
+ * - `unreadable`: the source said so.
+ * - `invalid`: it is no reading. `field` names the first field that is wrong.
+ * - `unnamed`: its parts are not enough to tell it from another one.
+ * - `twice`: another one of the same read is the same session.
+ */
+export interface EntryFault {
+  readonly reason: 'unreadable' | 'invalid' | 'unnamed' | 'twice';
+  readonly pid: number | null;
+  readonly field: string | null;
+}
+
+/** A session as it is told. `sensitivity` is for the hub to add. */
+export type ObservedSession = Omit<AgentSession, 'sensitivity'> & {
+  /** null: its source cannot see requests. */
+  readonly openRequests: number | null;
+};

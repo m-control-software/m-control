@@ -10,6 +10,8 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/facts.ts` | The shapes: what a source says about a session |
 | `packages/agents/src/status.ts` | The table: facts in, status out. One pure function |
 | `packages/agents/src/identity.ts` | What names a session, when a reading belongs to one, and its id for the clients |
+| `packages/agents/src/history.ts` | What takes more than one reading: an unread result, a dialog, since when |
+| `packages/agents/src/sessions.ts` | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old |
 
 There is no reader of a real agent here yet. B-109 brings the first.
 
@@ -37,3 +39,5 @@ A time limit protects the other sources only from one that waits. Nothing checks
 ## Checks
 
 - `pnpm vitest run packages/agents`: needs no build.
+- `packages/agents/test/situations.ts` is the table of the situations that every agent has to get right. **An item that
+  brings a reader runs it on its recording.**

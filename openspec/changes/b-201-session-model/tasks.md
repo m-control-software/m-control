@@ -29,7 +29,7 @@ No task changes the contract, the hub, the dashboard or `agent-status`.
   "there, and not read"
 - [x] 2.2 The table as one pure function (decision 3). Test: each of the 3,200 combinations gets exactly one row, and
   the row of the table, which the test has a second time as data
-- [ ] 2.3 `statusSince`, `lastStatus` and the number of open requests, with a test for each sentence of decision 3
+- [x] 2.3 `statusSince`, `lastStatus` and the number of open requests, with a test for each sentence of decision 3
 
 ## 3. Who a session is
 
@@ -40,20 +40,20 @@ No task changes the contract, the hub, the dashboard or `agent-status`.
 
 ## 4. Sessions over time
 
-- [ ] 4.1 The object that holds the sessions of one source: it takes what one read gave, and gives every session with
+- [x] 4.1 The object that holds the sessions of one source: it takes what one read gave, and gives every session with
   what a tile shows and the number of its open requests
-- [ ] 4.2 Unread, as advice d of the question: only with `finished: true`; not at the first look; from a wait too; by a
+- [x] 4.2 Unread, as advice d of the question: only with `finished: true`; not at the first look; from a wait too; by a
   new `since` too; ends with the next turn and the end. **The one rule that the answer can change:** it is one function,
   with a comment that names the question
-- [ ] 4.3 `dialog`: a request of the kind `unknown` after a running turn, a `menu` otherwise and at the first look
-- [ ] 4.4 The end of a session: only `gone`, `replaced` or `ended` of the source; final; missing from the list, or an
+- [x] 4.3 `dialog`: a request of the kind `unknown` after a running turn, a `menu` otherwise and at the first look
+- [x] 4.4 The end of a session: only `gone`, `replaced` or `ended` of the source; final; missing from the list, or an
   `absent` source, gives no new reading; over at the first look is not shown; a dismissed one does not come back while
   it is listed
-- [ ] 4.5 One entry that cannot be read: the others count; a known one keeps its state; a new one with a PID is
+- [x] 4.5 One entry that cannot be read: the others count; a known one keeps its state; a new one with a PID is
   `unknown`, and the session with the full key takes its place later
-- [ ] 4.6 Fresh and old, by two clocks (decision 6). Tests: a failed read keeps everything; old after the time of the
+- [x] 4.6 Fresh and old, by two clocks (decision 6). Tests: a failed read keeps everything; old after the time of the
   source; back with the next good reading; the clock set back, set forward, and a machine that slept
-- [ ] 4.7 `packages/agents/test/situations.ts`: the six situations and "two requests" as a table, run for the three
+- [x] 4.7 `packages/agents/test/situations.ts`: the six situations and "two requests" as a table, run for the three
   kinds of source of decision 9
 
 ## 5. Sources
