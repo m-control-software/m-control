@@ -1400,6 +1400,8 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
 - `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
 - From B-130 (#74): when the built `index.html` ever lacks the exact line of the title, a demo is titled "m-control", and only `smoke-page` notices.
+- From B-111 (#69): with an open notice the arrow keys take the focus out of the dialog to "Settings". When the window changes between strip and bar, the focus of a control of the bar is nobody's. At 640 × 480 the right
+  arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice, and scrolling only in Atkinson at 844 × 300 and 640 × 240.
 - `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
 
@@ -1413,7 +1415,7 @@ Done when: no part of Ubuntu takes more than 6 minutes in three runs, `test/agen
 Merged on 2026-12-31 as 106fc2d (#73), verified there. The parts take 220 to 268 s and 163 to 207 s. A test job gets one more shard when it passes 4 minutes: `Ubuntu, tests` and `Windows, tests 2 of 2` are close to it.
 
 ### B-133 · Record the session files of Claude Code, without anything personal
-`doing` · S · deps: B-201 · branch: b-133-record-claude-sessions
+`doing` · M · deps: B-201 · branch: b-133-record-claude-sessions
 Cut from B-109 and B-203 on 2026-12-31: both read the same recording, and every fixture of today is invented. The proposal comes first, because this
 is about personal data in a public repository.
 - A script that the owner runs on his own machine. It writes only fields that a list names, and replaces ids, paths and names **while it records**, so no raw copy is ever written. It never opens
@@ -1424,6 +1426,8 @@ is about personal data in a public repository.
 - The list of what to record, in an empty folder and with made-up prompts: a new session, a turn to its end, Esc in a turn; a permission given and one denied, a question, two requests at once, a subagent
   and its request; a menu opened and closed, a new chat in the same terminal, a normal end, a killed window; in a terminal, in the desktop app, and in VS Code with a permission prompt open.
 - A reused PID cannot be recorded. Whoever makes one from a recording says so in the file.
+Proposal in #75, attacked with the real Claude Code on Linux and corrected on 2026-12-31. It is an M now: 21 situations in three parts, one of them the short run that B-109 needs. The reader of recordings for tests and
+the made-up reused PID went to B-109. **It waits for the owner's answers.**
 Done when: the owner can record every situation of the list in one go, the check fails on a planted path, address and token, and B-109 and B-203 can use the result.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
@@ -1462,6 +1466,10 @@ signal is aborted, or it is not read again until the hub restarts.
 It sets the three times of its source: `freshMs` has to be more than `everyMs` plus `limitMs`, or the source is refused (the design advises 10 s). For each held session that is not in the list any more
 it says what it knows of the process, or a killed session never ends. An answer above the limit of 1,000 fails as a whole, so the reader leaves out old files itself.
 **The owner on 2026-12-31:** it does not wait for B-108 and the Xeneon any more. What it does is seen in a browser on the real machine; B-108 looks at it on the strip.
+From B-133 it gets the reader of recordings for tests, and the made-up recording of a reused PID.
+Seen on Linux on 2026-12-31 with Claude Code 2.1.358 and a made-up service (the attack in #75), so not yet on Windows: the first version of each session file has no `status`, and 1 of 109 looks found
+half a file; a status `shell` while a command runs in the background with no turn; two requests show as `waiting`, 70 ms `busy`, `waiting`, never as two; a new chat keeps the file and `statusUpdatedAt` and changes
+`sessionId`; a closed window removes the file, a forced kill leaves it until the next start of Claude Code.
 Its proposal has to say where the start time of a process comes from on Windows. The helper process for it is written down in B-203, and without a start time every tile says "Probably working".
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
@@ -1553,6 +1561,9 @@ slow, and one open report says it can leave Git processes behind on Windows. Sho
 the wait reason. `dialog open` alone never alarms, because it can be a menu the user
 opened. It can also block a turn (seen in B-031, when auto mode could not run its
 safety check), so treat it as a real wait when the session was `busy` just before.
+**That rule may light up the owner's own menu.** Seen on Linux on 2026-12-31 with Claude Code 2.1.358 and a made-up service (the attack in #75), so not yet on Windows: with `/config` opened in a turn, the file said `busy`
+until the turn ended and then went straight to `waiting` / `dialog open`, twice. B-201 takes that for a wait and shows "Probably needs an answer". The registry alone may not tell the two apart; the log had the end of the turn
+before the dialog, which might (a guess). B-133 records it on Windows, and this item decides the rule. Esc leaves at least three different ends in the log, and with a helper running the main log ends with `end_turn` while the registry says `busy`.
 Skip the `<pid>.<hash>.key` files next to the session files: they hold credentials.
 One registry per profile. Terminal, VS Code and desktop-app sessions are all in it.
 Compare start times through one helper process that stays open, not a new PowerShell
