@@ -1424,8 +1424,10 @@ Two times to decide here (B-113). How long may the hub hold back a new `readAt`?
 messages a second, all day; "read 2 s ago" may be a little too old, but never too fresh. And how long does the hub show
 an ended session? It is `changed` to `ended` first, and `gone` only when the hub stops showing it.
 A demo hub reads no real session: the reader starts in the one place that the demo takes instead (B-106).
+From the verifier of B-201: the timer of the sources must not keep the hub alive when it stops; what a source throws goes into the log and never to a client; and the reader ends its read when the
+signal is aborted, or it is not read again until the hub restarts.
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
-in it, show up on the Xeneon within about two seconds.
+in it, show up on the Xeneon within about two seconds; the reader runs the table of situations of B-201 on its recording.
 
 ### B-111 · Settings page
 `doing` · M · deps: B-119, B-123, B-124 · branch: b-111-settings-page
@@ -1457,7 +1459,7 @@ machine.
 ## Phase 2 · Agent observability and attention (the core problem)
 
 ### B-201 · Agents package, session model and status machine
-`doing` · M · deps: B-115, B-013, B-016 to B-018 · branch: b-201-agents-package-session-model-and-status-ma
+`done` · M · deps: B-115, B-013, B-016 to B-018
 `packages/agents`; the `AgentSession` spec; a status machine with source and
 `verified`. Keep facts apart: process alive, turn running, a **set** of open
 requests, unread result, and the age of the last good read. The shown status is
@@ -1472,7 +1474,8 @@ situations are tested for every kind of source (working, waiting, idle, killed, 
 subagent), plus two requests open at once. Each item that brings a reader (B-109, B-203 to B-206) runs the same
 table on its recording. (The owner, 2026-12-31: "for every agent" before, but no other reader exists yet.)
 Proposal and code in #70, built in the night to 2026-12-31 as a draft. **Answered by the owner on 2026-12-31, as advised:** "Done, not read" appears only when a hook or the end of the log
-says that the agent has finished (D), so until B-203 a finished turn is "Idle". It may be merged when the archived branch is accepted and CI is green.
+says that the agent has finished (D), so until B-203 a finished turn is "Idle".
+Merged on 2026-12-31 as ef00272 (#70), verified there.
 
 ### B-202 · Hook ingest and `mctl hub hooks install`
 `todo` · M · deps: B-201
@@ -1522,8 +1525,8 @@ personal is left (from B-106). A demo hub starts no observer.
 Left by B-201 (#70): read the end of the log when a turn ends, which alone says "finished" without a hook, and record what Esc leaves there. Two cases to decide are in its hand-off:
 a menu that opens and closes between two reads, and a session that was never read.
 Done when: golden-fixture tests cover each transition, it works with hooks
-blocked, and it matches reality on the real machine, including a VS Code session
-at a permission prompt (not seen yet).
+blocked, the table of situations of B-201 runs on its recordings, and it matches reality on the real machine,
+including a VS Code session at a permission prompt (not seen yet).
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
