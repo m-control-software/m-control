@@ -161,6 +161,12 @@ describe('CI jobs (.github/workflows/ci.yml)', async () => {
     ]);
   });
 
+  // The last anchor of a name before an alias is the one that counts. A second `&steps`, for example in the
+  // name of a part, would give the jobs of Windows other steps.
+  it('has one anchor and one alias, `&steps` and `*steps`', () => {
+    expect(text.match(/[&*]\w*/g)).toEqual(['&steps', '*steps']);
+  });
+
   // The jobs of Windows have the same ones, by the alias `*steps`.
   it('has no step that can be left out, or that can fail without a word', () => {
     const steps = jobs.ubuntu.split(/^ {4}steps: &steps\n/m)[1];

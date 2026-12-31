@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { REPLACED } from '../apps/hub/src/adapters/page';
 
 /** scripts/copy-page.mjs: the built page, into the bundle folder of the hub. */
 
@@ -22,11 +23,13 @@ function write(file: string, content = file) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, content);
 }
+/** The page itself, with everything that the hub writes into it. */
+const HTML = REPLACED.join('\n');
 const run = () =>
   spawnSync(process.execPath, [SCRIPT, `--root=${root}`], { encoding: 'utf8' });
 
 it('brings the page, its folders and the licences with a list of them, and takes old files away', () => {
-  write('apps/dashboard/dist/browser/index.html');
+  write('apps/dashboard/dist/browser/index.html', HTML);
   write('apps/dashboard/dist/browser/media/font.woff2');
   write('apps/dashboard/dist/3rdpartylicenses.txt');
   write('apps/hub/dist/bundle/index.js');
@@ -53,7 +56,7 @@ it('brings the page, its folders and the licences with a list of them, and takes
     JSON.parse(fs.readFileSync(path.join(bundle, 'page-files.json'), 'utf8'))
   ).toEqual({
     '3rdpartylicenses.txt': digest('apps/dashboard/dist/3rdpartylicenses.txt'),
-    'index.html': digest('apps/dashboard/dist/browser/index.html'),
+    'index.html': digest(HTML),
     'media/font.woff2': digest('apps/dashboard/dist/browser/media/font.woff2'),
   });
 });
@@ -64,3 +67,19 @@ it('fails without a built page, and says what to run', () => {
   expect(r.status).toBe(1);
   expect(r.stderr).toContain('pnpm build');
 });
+
+// Without the line of the title, a demo would have the title of a real hub, and nobody would say so.
+it.each(REPLACED)(
+  'fails when the page has no %s, which the hub replaces',
+  (part) => {
+    write('apps/dashboard/dist/browser/index.html', HTML.replace(part, ''));
+    write('apps/dashboard/dist/3rdpartylicenses.txt');
+    write('apps/hub/dist/bundle/page/index.html', 'the one before');
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`has no ${part}`);
+    // It fails before it touches anything.
+    const page = path.join(root, 'apps/hub/dist/bundle/page/index.html');
+    expect(fs.readFileSync(page, 'utf8')).toBe('the one before');
+  }
+);
