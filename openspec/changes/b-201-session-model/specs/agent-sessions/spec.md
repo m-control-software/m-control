@@ -23,7 +23,7 @@ NOT be treated as "no".
 ### Requirement: An open request decides the status
 A session with at least one open request SHALL have the status `awaiting-permission` when one of them asks for a
 permission, and `awaiting-input` otherwise, whatever is known about its turn. A session SHALL hold every open request
-by itself, and SHALL say how many are open.
+by itself, and SHALL know how many are open.
 
 #### Scenario: Waiting for a permission
 - **WHEN** a session has one open request for a permission
@@ -45,9 +45,22 @@ by itself, and SHALL say how many are open.
 - **WHEN** a source says that a session waits, and not for what
 - **THEN** its status is `awaiting-input`, marked as not verified
 
-### Requirement: What a source cannot see is not taken for nothing
-A source that cannot see requests SHALL NOT make a session `working`. While a turn runs, such a session SHALL be
-`unknown`. While none runs, it SHALL be `idle` and marked as not verified.
+### Requirement: A dialog is a wait only when it stopped a turn
+When a source reports that something is open in a session which can be a menu of the user, the session SHALL wait,
+marked as not verified, when a turn ran in the reading just before. Otherwise, and when the session is seen for the
+first time, it SHALL be `idle`, marked as not verified, and SHALL NOT count as waiting or as having an unread result.
+
+#### Scenario: A dialog during a turn
+- **WHEN** a session was `working` and its next reading reports an open dialog
+- **THEN** its status is `awaiting-input`, marked as not verified
+
+#### Scenario: A menu in an idle session
+- **WHEN** a session was `idle` and its next reading reports an open dialog
+- **THEN** its status is `idle`, marked as not verified
+
+### Requirement: A source that cannot see requests never looks calm
+A session whose source cannot see requests SHALL be `unknown` while a turn runs and while none runs. It SHALL NOT be
+`working` or `idle`.
 
 #### Scenario: A source that sees work and no waits
 - **WHEN** a source reports a running turn and cannot see requests
@@ -55,7 +68,7 @@ A source that cannot see requests SHALL NOT make a session `working`. While a tu
 
 #### Scenario: The same source, no turn
 - **WHEN** that source reports that no turn runs
-- **THEN** the status is `idle`, marked as not verified
+- **THEN** the status is `unknown`
 
 ### Requirement: A status says whether it was read or inferred
 A status SHALL be marked as not verified when its source infers what it says, and when the process of the session
@@ -70,11 +83,11 @@ claim nothing that could be inferred.
 - **WHEN** a source reads the status and the start time matches
 - **THEN** the status is marked as verified
 
-### Requirement: A session is a process, by PID and start time
-m-control SHALL take two readings for the same session when they name the same agent, the same profile, the same PID
-and the same start time of that process. A session whose process is gone, or whose PID belongs to a process with
-another start time, SHALL be `ended`, whatever its source still says about it, and none of its requests SHALL count.
-A process list that could not be read SHALL NOT end a session.
+### Requirement: Only a process that is gone, or the word of its source, ends a session
+A session SHALL be `ended` when its process is gone, when its PID belongs to a process with another start time, or
+when its source says that it is over. None of its requests SHALL count then, whatever its source still says. Nothing
+else SHALL end a session: not a process list that could not be read, not a session that is missing from the list of
+its source, and not an agent whose folder is not there. An ended session SHALL stay ended.
 
 #### Scenario: Killed
 - **WHEN** the file of a session still says that it works and its process is gone
@@ -84,39 +97,85 @@ A process list that could not be read SHALL NOT end a session.
 - **WHEN** the file of a session says that it waits, and its PID now belongs to a process with another start time
 - **THEN** its status is `ended`, and no request of it is open
 
-#### Scenario: A new session with an old PID
-- **WHEN** a later session runs with the PID of a session that has ended
-- **THEN** it is another session, with another id
+#### Scenario: Missing for one read
+- **WHEN** a waiting session is not in the list of its source for one read, its process runs, and it is back in the next
+- **THEN** it waits all the time, and its reading has the time of the last good one in between
 
-#### Scenario: An ended session is read again
-- **WHEN** a source still lists a session whose process was reported as gone
-- **THEN** it stays `ended`
+#### Scenario: Missing, and the process is gone
+- **WHEN** a session is not in the list any more and its process is gone
+- **THEN** its status is `ended`
+
+#### Scenario: A session without a process
+- **WHEN** a source that knows no process says that a session is over
+- **THEN** its status is `ended`
 
 #### Scenario: The process list fails
 - **WHEN** the processes cannot be listed
 - **THEN** no session is `ended` because of that
 
+### Requirement: What is over before it was seen is not shown
+A session whose process is gone or replaced when m-control first sees it SHALL NOT be shown. An ended session that
+the hub has stopped showing SHALL NOT come back while its source still lists it.
+
+#### Scenario: Files that killed sessions left behind
+- **WHEN** the hub starts and finds three files of sessions whose processes are gone
+- **THEN** it shows none of them
+
+#### Scenario: Dismissed, and the file is still there
+- **WHEN** the hub stops showing an ended session and the next read still finds its file
+- **THEN** the session is not shown again
+
+### Requirement: A session is named by what tells it from every other one
+m-control SHALL take two readings for the same session when they name the same agent, the same profile, the same PID
+and the same start time of that process, and, for a source in which one process can hold several sessions, the same
+id that the agent gives the session. A later session with the PID of an earlier one SHALL be another session.
+
+#### Scenario: A new session with an old PID
+- **WHEN** a later session runs with the PID of a session that has ended
+- **THEN** it is another session, with another id
+
+#### Scenario: Two chats in one process
+- **WHEN** a source in which a process can hold several sessions reports two of them with one PID, and one waits
+- **THEN** there are two sessions, and one of them waits
+
+### Requirement: A reading that lacks a part still belongs to its session
+A reading that lacks a part which is known for a session of the same source and PID SHALL be a reading of that
+session, marked as not verified. A reading that contradicts a part SHALL be another session.
+
+#### Scenario: The start time is missing in one read
+- **WHEN** a waiting session is read once without its start time
+- **THEN** it is the same session, it still waits, and that reading is marked as not verified
+
 ### Requirement: A session without a start time or without a process still has an identity
 A session whose start time is not known SHALL be named by its agent, its profile, its PID and the agent's own id of the
-session, and every status of it SHALL be marked as not verified. A session without a process SHALL be named by its
-agent, its profile and the agent's own id. What has none of these SHALL NOT become a session, and its source SHALL
-count as failed for that read.
+session when there is one, and every status of it SHALL be marked as not verified. A session without a process SHALL
+be named by its agent, its profile and the agent's own id.
 
 #### Scenario: No process
 - **WHEN** a source reports a session without a PID
-- **THEN** the session is never `ended` because a process is missing: it ends when its source says so
+- **THEN** the session is never `ended` because a process is missing
 
-#### Scenario: Nothing to name it by
-- **WHEN** a reading has no PID and no id of the agent
-- **THEN** no session comes of it, and the read counts as failed
+### Requirement: One entry that cannot be read costs only itself
+When a source lists a session and cannot read or name it, the other sessions of that read SHALL count as read. A
+session that was read before SHALL keep what it showed and get no new reading. One that was never read SHALL be
+`unknown` when the source has its PID, and SHALL NOT be shown otherwise. The fault SHALL be reported.
+
+#### Scenario: A broken file next to a waiting session
+- **WHEN** one session waits and the file of another one cannot be read
+- **THEN** the first still waits with a new reading, and the second is `unknown`
+
+#### Scenario: A file breaks later
+- **WHEN** the file of a working session cannot be read in one read
+- **THEN** it is still `working`, with the time of its last good reading
 
 ### Requirement: The id of a session survives a restart of the hub
-The id that clients get for a session SHALL be the same for as long as that session lives, also after a restart of the
-hub, and SHALL NOT be given to another session. It SHALL be a UUID from which no PID, time, path or name can be read.
-The hub SHALL NOT need stored data for it.
+The id that clients get for a session SHALL be the same for as long as that session lives, and SHALL NOT be given to
+another session. It SHALL be a UUID from which no PID, time, path or name can be read. It SHALL be the same after a
+restart of the hub when the hub knows the same about the session as at its first look, and the hub SHALL NOT need
+stored data for it.
 
 #### Scenario: After a restart
-- **WHEN** the hub is started again while a session runs
+- **WHEN** the hub is started again while a session with a known start time runs
 - **THEN** the session has the id that it had before
 
 #### Scenario: Two hubs
@@ -131,27 +190,35 @@ session SHALL count as having a running turn, and a request of a helper SHALL co
 - **WHEN** a session waits for a helper that works
 - **THEN** there is one session, with the status `working`
 
-### Requirement: A result is unread only when the turn was seen to end
-A session SHALL have the status `done` when m-control saw its turn run and then saw it over, with no request open and
-without a failure. It SHALL be marked as not verified unless the source says that the turn came to its end by itself.
-The result SHALL count as read when the next turn starts, when the session ends, or when the hub is told that it was
-read. A turn that was over when the session was first seen SHALL leave nothing unread.
+### Requirement: A result is unread only when a source says that the turn finished
+A session SHALL have the status `done` when no turn runs, no request is open, and its source says that the last turn
+came to its end by itself, from the reading in which that became so. The result SHALL count as read when the next turn
+starts and when the session ends. A turn that was over when the session was first seen SHALL leave nothing unread. A
+source that cannot say how a turn ended SHALL give `idle`.
 
 #### Scenario: A turn finishes while the hub looks
-- **WHEN** a session was `working` and its next reading says that no turn runs
+- **WHEN** a session was `working`, and its next reading says that no turn runs and that the agent finished
+- **THEN** its status is `done`
+
+#### Scenario: The source cannot say how it ended
+- **WHEN** a session was `working`, and its next reading says only that no turn runs
+- **THEN** its status is `idle`
+
+#### Scenario: The turn was stopped
+- **WHEN** the source says that the last turn did not come to its end by itself
+- **THEN** its status is `idle`
+
+#### Scenario: A permission is given and the turn ends before the next read
+- **WHEN** a session waited, and its next reading says that no turn runs and that the agent finished
 - **THEN** its status is `done`
 
 #### Scenario: The hub starts
-- **WHEN** the hub first sees a session and no turn runs in it
+- **WHEN** the hub first sees a session in which the agent finished a turn
 - **THEN** its status is `idle`
 
 #### Scenario: The next message
 - **WHEN** a turn starts in a session that is `done`
-- **THEN** its status is `working`, and after that turn it is `done` again
-
-#### Scenario: A wait that was answered with a no
-- **WHEN** a session waited for a permission and its next reading says that no turn runs
-- **THEN** its status is `idle`
+- **THEN** its status is `working`
 
 ### Requirement: A failed turn is told apart from a finished one
 A session whose source says that its last turn ended in a failure, with no turn running and no request open, SHALL
@@ -160,24 +227,6 @@ have the status `failed`.
 #### Scenario: A turn fails
 - **WHEN** a source reports that the turn of a session failed
 - **THEN** its status is `failed`, and not `done` or `idle`
-
-### Requirement: One reading decides the status of a session
-When several sources report the same session, the status SHALL come from one of their readings: a verified one before
-an inferred one, and among those the one that was read last. The session SHALL name that source. A reading that is too
-old SHALL NOT decide, and one that cannot tell the status SHALL decide only when no other one can. A process that
-any current reading reports as gone or replaced SHALL end the session.
-
-#### Scenario: A log and a registry disagree
-- **WHEN** a log lets a session look idle and a registry says that it waits
-- **THEN** the session waits, and names the registry as its source
-
-#### Scenario: One source sees nothing and another one sees a wait
-- **WHEN** a verified reading cannot say whether a turn runs, and a log shows an open request
-- **THEN** the session waits, marked as not verified, and names the log as its source
-
-#### Scenario: Only the inferred one is current
-- **WHEN** the reading of the registry is too old and the one from the log is not
-- **THEN** the status comes from the log, marked as not verified
 
 ### Requirement: A failed read keeps the last status and marks it old
 A read that fails SHALL NOT change the status of a session, its open requests or the time of its last reading. When the
@@ -197,11 +246,23 @@ SHALL NOT end a session and SHALL NOT make it idle.
 - **WHEN** a read works again and the session is working
 - **THEN** its status is `working`
 
+### Requirement: A clock that is changed does not keep a reading fresh
+How old a reading is SHALL NOT depend on the clock of the day alone. A reading SHALL count as old when the clock of
+the day or the time that has really passed says so, and when its time lies in the future.
+
+#### Scenario: The clock is set back
+- **WHEN** the clock is set back by half an hour and the source then stops answering
+- **THEN** its sessions are `stale` after the time that the source allows, and not half an hour later
+
+#### Scenario: The machine slept
+- **WHEN** the machine sleeps for an hour and no read has worked since
+- **THEN** the sessions are `stale` when it wakes
+
 ### Requirement: Each source has its own time limit, and one does not stop another
-Every source SHALL be read by itself, with a time limit of its own that it declares. A read that throws, gives
-something that is no reading, or does not answer within its limit SHALL count as failed, for that source alone. The
-other sources SHALL be read as before. An answer that comes after the limit SHALL be dropped. No second read of a
-source SHALL start while one is still open. The fault SHALL be reported to the hub, and SHALL NOT be hidden.
+Every source SHALL be read by itself, with a time limit of its own that it declares. A read that throws, cannot read
+its list, or does not answer within its limit SHALL count as failed, for that source alone. The other sources SHALL be
+read as before. An answer that comes after the limit SHALL be dropped. No second read of a source SHALL start while one
+is still open. The fault SHALL be reported to the hub, and SHALL NOT be hidden.
 
 #### Scenario: One source hangs
 - **WHEN** one of two sources never answers
@@ -215,10 +276,19 @@ source SHALL start while one is still open. The fault SHALL be reported to the h
 - **WHEN** a source throws on every read
 - **THEN** the other source is still read, and the fault is reported each time it changes the state of the source
 
+### Requirement: A source does not hold what the others need
+The time limit protects the other sources only from a source that waits. So a source SHALL NOT have more than one file
+read open at a time, and SHALL read what can block, such as a foreign database or a path that is not on a local disk,
+in a process of its own, which SHALL be ended at the limit.
+
+#### Scenario: A folder on a share that hangs
+- **WHEN** the folder of one agent is on a share that does not answer
+- **THEN** the files of the other sources are still read, and that source counts as failed after its limit
+
 ### Requirement: A source has a state that can be told
 m-control SHALL know for every source whether it works, has nothing set up, or has failed, and since when. A source
 whose agent is not set up on the machine SHALL NOT count as failed. The state SHALL give a reason as one of a fixed
-list of words, and never the text of an error.
+list of words, and never the text of an error. There SHALL be one source for one agent and profile.
 
 #### Scenario: Not set up
 - **WHEN** the folder of an agent does not exist
@@ -228,6 +298,6 @@ list of words, and never the text of an error.
 - **WHEN** a source fails three times in a row
 - **THEN** its state is "failed" since the first of the three
 
-#### Scenario: A session disappears from a complete list
-- **WHEN** a source that lists every running session works and does not list a session any more
-- **THEN** that session is `ended`
+#### Scenario: A second source for the same agent and profile
+- **WHEN** two sources are given for one agent and one profile
+- **THEN** the second is refused, with an error that says so
