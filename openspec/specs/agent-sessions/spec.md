@@ -1,6 +1,12 @@
-# Spec Delta
+# agent-sessions Specification
 
-## ADDED Requirements
+## Purpose
+
+What m-control concludes about a session of an AI agent from what can be read about it: which status it shows and how
+far that can be trusted, who the session is, when it has ended, and what a source that fails does to it. The shape that a
+client gets is in `hub-api`. No agent is read yet: the first reader comes with B-109.
+
+## Requirements
 
 ### Requirement: The status of a session follows from separate facts
 m-control SHALL keep these facts about a session apart: whether its process runs, whether a turn runs, which requests
@@ -47,7 +53,7 @@ by itself, and SHALL know how many are open.
 
 ### Requirement: A dialog is a wait only when it stopped a turn
 When a source reports that something is open in a session which can be a menu of the user, the session SHALL wait,
-marked as not verified, when a turn ran in the reading just before. Otherwise, and when the session is seen for the
+marked as not verified, when a turn was running by the last reading that could say. Otherwise, and when the session is seen for the
 first time, it SHALL be `idle`, marked as not verified, and SHALL NOT count as waiting or as having an unread result.
 
 #### Scenario: A dialog during a turn
@@ -204,7 +210,7 @@ session SHALL count as having a running turn, and a request of a helper SHALL co
 A session SHALL have the status `done` when no turn runs, no request is open, and its source says that the last turn
 came to its end by itself, from the reading in which that became so. The result SHALL count as read when the next turn
 starts and when the session ends. A turn that was over when the session was first seen SHALL leave nothing unread. A
-source that cannot say how a turn ended SHALL give `idle`.
+source that never said how the turn ended SHALL give `idle`.
 
 #### Scenario: A turn finishes while the hub looks
 - **WHEN** a session was `working`, and its next reading says that no turn runs and that the agent finished
@@ -213,6 +219,10 @@ source that cannot say how a turn ended SHALL give `idle`.
 #### Scenario: The source cannot say how it ended
 - **WHEN** a session was `working`, and its next reading says only that no turn runs
 - **THEN** its status is `idle`
+
+#### Scenario: The source cannot say it any more
+- **WHEN** a session is `done`, and its next reading says that no turn runs and not how the last one ended
+- **THEN** its status is still `done`
 
 #### Scenario: The turn was stopped
 - **WHEN** the source says that the last turn did not come to its end by itself

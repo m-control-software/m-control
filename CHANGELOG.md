@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session. Facts are kept apart, and one table makes the status from them: whether the process is there, whether a turn runs, which
   requests are open, whether a result is unread, and how old the last good reading is. A wait is never hidden, what a source cannot
   say is `unknown` or not verified, and only a process that is gone, or the word of the source, ends a session. Every source is read by
-  itself with its own time limit, so one that hangs or breaks leaves the sessions of the others alone. `pnpm mutation` runs a
-  second time, for this package.
+  itself with its own time limit, so one that hangs or breaks leaves the sessions of the others alone. "Done, not
+  read" appears only when a source says that the agent finished, so until B-203 a finished turn is "Idle". `pnpm mutation` runs a
+  second time, for this package. The spec is `agent-sessions`.
 
 - **A browser can be signed out: `mctl hub devices`.** It lists who is signed in, when each was added and last here, and how
   many pages it has open now. `mctl hub devices remove <id>` signs one out, or several at a time: its pages say so at once, its

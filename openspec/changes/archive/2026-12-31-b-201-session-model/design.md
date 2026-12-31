@@ -13,36 +13,39 @@
   only its own session.
 - **Built before the first real reader on purpose.** Only what the repository can carry is fixed; the rest is marked
   with the item that settles it ([what carries what](#what-carries-each-part)).
-- **One question is yours.** The package is built as its advice says, and another answer changes one rule.
+- **The owner decided when "Done, not read" appears** (2026-12-31): only when a source says that the agent finished
+  ([the answer](#what-the-owner-decided)).
 - **Changed after the attack of a second model** ([what changed](#what-the-attack-changed)): no field in the contract,
   no rule for two sources, and new rules for the end of a session.
 - **Built, and completed by that** ([what the building added](#what-the-building-added)), with the cases that it
   [cannot tell](#what-it-cannot-tell).
 
-## The question for the owner
+## What the owner decided
 
 Words: a **turn** is one piece of work of an agent, from your message to its answer. A **source** is one place that
 m-control reads, such as the folder where Claude Code keeps a file for every running session (the **registry**).
 
-### "Done, not read": when does the band appear, and when does it go?
+### "Done, not read": when the band appears, and when it goes
 
-A session that you answer in its terminal cannot tell m-control that you have read its result. The registry says only
-that no turn runs any more. It does not say why: the agent finished, you stopped it, or it broke. The log of the
-session can say more: `agent-status` reads its last line today, without hooks, and calls a turn finished when the
-agent spoke last and the line is no error. **Not seen on a real machine:** how the log ends after Esc.
+**Answered by the owner on 2026-12-31: d, as advised.** The band appears only when a source says that the agent finished:
+a hook, or the last line of the log of the session. Otherwise the session is "Idle". It goes with the next message, with
+the end of the session, or when it is opened on the dashboard (B-211). Until B-203 reads the end of the log, or B-202
+brings hooks, every finished turn is "Idle". After a start of the hub an old result is "Idle" too, as decided for B-210.
 
-| | When the band appears | When it goes | Leads to |
-|---|---|---|---|
-| a | Whenever a turn was seen to end | With your next message, the end of the session, or when you open it on the dashboard (B-211) | A band also after Esc and after a turn that broke |
-| b | As a | As a, and after 30 min (a setting) | A tidy board, and a silent guess that you read it |
-| c | Only when a hook says that the turn finished | As a | Nothing inferred. Hooks are blocked on the work machine, so no band there, ever |
-| **d** | Only when a source says that the agent finished: a hook, or the last line of the log. Otherwise "Idle" | As a | "Probably done, not read" on the work machine too. It costs one read of the end of a log when a turn ends |
+Why it had to be asked: the registry says only that no turn runs any more, and not why. The agent finished, you stopped
+it, or it broke. The log can say more: `agent-status` reads its last line today, without hooks. **Not seen on a real
+machine:** how the log ends after Esc. B-203 records it.
 
-Another answer changes: **one rule** (a: the band needs no word of a source; b: also a timer, and a setting that waits
-for B-111; c is d without the log, so the same code here).
-**Advice: d, and it stays as in a.** The band raises no alert, so nothing has to end it by a guess. Until a reader of
-the log exists (B-203, which also records what Esc leaves), every finished turn is "Idle".
-After a start of the hub an old result is "Idle" in every option, as decided for B-210.
+| Not chosen | When the band would appear | Why not |
+|---|---|---|
+| a | Whenever a turn was seen to end | Also after Esc and after a turn that broke |
+| b | As a, and it goes after 30 min | A silent guess that you read it |
+| c | Only when a hook says it | Hooks are blocked on the work machine, so there would be no band there, ever |
+
+The rule is one function. With a, the band would need no word of a source, and `done` would not be verified. With b,
+there would also be a timer and a setting. c is this without the log.
+
+He also accepted that the six situations are tested "for every kind of source" (decision 9).
 
 **Decided, and told here:**
 
@@ -82,7 +85,7 @@ recording exists yet: B-203 makes the first.
 | A file that cannot be read, a status that is not known | B-031: both are `unknown`, and the other sessions stay | No |
 | "dialog open" | Seen: it can be a menu, and it can stop a turn (B-203) | The rule is B-203's own; the model has the fact for it (decision 2) |
 | A reason for a wait that is not known | The field is seen, its values are not listed in the repository | Decided: "Probably needs an answer" |
-| "Done, not read" | `agent-status` infers "finished" from the last line of the log, with invented files. Esc was not seen | **Inferred.** The question |
+| "Done, not read" | `agent-status` infers "finished" from the last line of the log, with invented files. Esc was not seen | **Inferred.** [Decided](#what-the-owner-decided) |
 | "Failed" | `agent-status` knows the line of an API error or a usage limit, and calls it `unknown` | **Guess.** The row is there. A reader that says "failed" from a log says "Probably", and comes with B-203 |
 | "Starting" | Seen: in VS Code the file came 14 s after the process | The row is there. B-203 decides whether a process without a file is shown |
 | Subagent | The name of a row in another project's table, which could not be read from here | **Guess.** Built as one session |
@@ -149,7 +152,7 @@ ended.
 - **Unread result.** True from a reading with turn `over` and `finished: true`, when the reading before was another
   state: the turn was not over, a request was open, or `since` was another time. It ends with the next turn and with
   the end of the session. Never at the first look at a session: a start is silent. With `finished` `false` nothing is
-  unread, and `null` makes nothing unread (the advice of the question; with answer a, `null` counts as well). A `null`
+  unread, and `null` makes nothing unread ([decided](#what-the-owner-decided)). A `null`
   after a `true` for the same turn takes nothing back, and the `true` can come some reads after the end of the turn.
   **A limit:** a turn that starts and ends between two reads is seen only when the source gives `since`.
 
@@ -314,7 +317,7 @@ by the orchestrator: "The stream tells the state of every source", after B-109 a
 
 ### 7. Who marks a result as read
 
-Nobody, in this change. With the advice of the question, the band goes with the next turn or the end of the session,
+Nobody, in this change. The band goes with the next turn or the end of the session,
 and the model needs no function for it. "Read" as something that the user does on the dashboard comes with **B-211**,
 which opens a session, or with "Got it" of B-209: that item adds the function to the model, and the action with its
 route, scope, key and audit.
@@ -427,14 +430,6 @@ from others is hidden.
   next read.
 - **A source whose read never ends** is not read again until the hub restarts: no second read is started on top.
 
-## If the owner answers otherwise
-
-| Answer | Changes |
-|---|---|
-| a | The rule for "unread" in decision 2: `finished` `null` counts too, and `done` is not verified then |
-| b | As a, and a timer in the object that holds the sessions. The time is a setting, so it waits for B-111 |
-| c | Nothing here. B-203 does not read the end of the log |
-
 ## Risks / Trade-offs
 
 - **The model is built before a real reader exists.** → Only rows with evidence are tested as situations. B-109 is
@@ -451,4 +446,4 @@ from others is hidden.
 - `docs/ROADMAP.md` §3: the row of `packages/agents` ("B-201 starts it; B-109 adds the Claude reader") and the
   sentence of "Where agent code goes" that says B-109 ports into it; §7.2, the row "Mutation".
 - `CONTRIBUTING.md` → "CI pipeline", for the second mutation run. `REVIEW.md`. `CHANGELOG.md`.
-- `docs/design/README.md` is not changed: the answer to the question goes there with B-209, which updates the brief.
+- `docs/design/README.md` is not changed: the owner's answer goes there with B-209, which updates the brief.

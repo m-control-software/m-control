@@ -2,14 +2,8 @@
 
 A test comes first in each group, and is seen failing. `design.md` has the decision behind each task.
 
-**What hangs on the question of the owner:** only task 4.2, and only one of its rules. Every group can be built before
-the answer. **Where a builder stops:** after group 6, with a draft that is not merged before the owner has answered.
-No task changes the contract, the hub, the dashboard or `agent-status`.
-
-| Group | Hangs on the question |
-|---|---|
-| 1, 2, 3, 5, 6 | no |
-| 4 | only 4.2, which is built as advice d and marked |
+The owner's answer (2026-12-31) is what task 4.2 builds, so nothing had to change after it. No task changes the contract,
+the hub, the dashboard or `agent-status`.
 
 ## 1. The package
 
@@ -42,9 +36,8 @@ No task changes the contract, the hub, the dashboard or `agent-status`.
 
 - [x] 4.1 The object that holds the sessions of one source: it takes what one read gave, and gives every session with
   what a tile shows and the number of its open requests
-- [x] 4.2 Unread, as advice d of the question: only with `finished: true`; not at the first look; from a wait too; by a
-  new `since` too; ends with the next turn and the end. **The one rule that the answer can change:** it is one function,
-  with a comment that names the question
+- [x] 4.2 Unread, as the owner decided: only with `finished: true`; not at the first look; from a wait too; by a
+  new `since` too; ends with the next turn and the end. **One function** with a comment that names the decision
 - [x] 4.3 `dialog`: a request of the kind `unknown` after a running turn, a `menu` otherwise and at the first look
 - [x] 4.4 The end of a session: only `gone`, `replaced` or `ended` of the source; final; missing from the list, or an
   `absent` source, gives no new reading; over at the first look is not shown; a dismissed one does not come back while

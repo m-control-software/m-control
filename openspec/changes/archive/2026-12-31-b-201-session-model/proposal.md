@@ -32,18 +32,18 @@ Nothing yet: no real session reaches a screen before B-109. What this change fix
    the other sessions alone. What was shown stays, with the age of the reading, and then says "No reading".
 5. After a start of the hub, no old result is "Done, not read", and files of sessions that are long gone give no tiles.
 
-## Questions for the owner
+## What the owner decided
 
-One, in [design.md](design.md#the-question-for-the-owner), with options, cost and advice: when the band "Done, not
-read" appears, and when it goes. The package is built as the advice says, and another answer changes one rule.
-Two things are decided and told there: a wait with an unknown reason is "Probably needs an answer", and a helper of an
-agent gets no tile until a recording shows one.
+On 2026-12-31, as advised: "Done, not read" appears only when a source says that the agent finished. The reasons and the
+other options are in [design.md](design.md#what-the-owner-decided).
+Two things were decided in the proposal and told there: a wait with an unknown reason is "Probably needs an answer", and a
+helper of an agent gets no tile until a recording shows one.
 
 ## Where the item is wrong, too large or too early
 
 - **"Six situations are tested for every agent" cannot be done as written.** Only Claude has evidence, and no reader is
   in the package. Proposed: "six situations and two open requests are tested on the model, for every kind of source;
-  each item that brings a reader runs the same table on its recording" (design, decision 9).
+  each item that brings a reader runs the same table on its recording" (design, decision 9). The owner accepted it.
 - **"This item starts `packages/agents`" in B-109** becomes "adds the reader". The line between the two is decision 1,
   and the order is B-201 first.
 - **Cut after the attack of a second model:** the field `openRequests` of the contract (B-202 is the first item that
