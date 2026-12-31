@@ -174,6 +174,33 @@ describe('a push', () => {
     expect(push('main').status).toBe(0);
   });
 
+  it.each([
+    ['tagger', BAD, 'One'],
+    ['message', GOOD, `One, by ${BAD}`],
+  ])('is stopped for a tag with an address as its %s', (place, mail, text) => {
+    git('-c', `user.email=${mail}`, 'tag', '-a', 'v1', '-m', text);
+    // One that points to the first is not better.
+    git('-c', `user.email=${GOOD}`, 'tag', '-a', 'v2', '-m', 'Two', 'v1');
+    const bad = git('rev-parse', 'v1');
+    for (const ref of ['v1', 'v2']) {
+      const r = push(ref);
+      expect(r.status, ref).not.toBe(0);
+      expect(r.stderr, ref).toContain(`✗ ${bad}  a tag: ${place}\n`);
+      expect(r.stderr, ref).toContain('git tag -d');
+      expect(r.stdout + r.stderr, ref).not.toMatch(/someone|example/);
+    }
+    // Only a push looks at tags.
+    expect(check().status).toBe(0);
+  });
+
+  it('goes through for a tag with allowed addresses, and for a light one', () => {
+    git('-c', `user.email=${GOOD}`, 'tag', '-a', 'v1', '-m', `By ${GOOD}`);
+    git('tag', 'light');
+    const r = push('v1', 'light');
+    expect(r.status, r.stderr).toBe(0);
+    expect(published()).toContain('refs/tags/v1');
+  });
+
   it('looks only at what it would publish, and not at a deletion', () => {
     git('switch', '--quiet', '-c', 'side');
     const old = commit({ author: BAD });

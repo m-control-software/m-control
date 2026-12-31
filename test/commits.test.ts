@@ -92,6 +92,18 @@ describe('scripts/commits-rules.mjs', async () => {
     expect(places({ message })).toEqual([]);
   });
 
+  it('takes the address of a repository for none, but only in a text', () => {
+    const git = 'git@github.com';
+    expect(places({ message: `Clone ${git}:o/r.git` })).toEqual([]);
+    expect(places({ message: 'Clone git@example.com:o/r.git' })).toEqual([
+      'message',
+    ]);
+    expect(ofAuthor(git)).toEqual(['author']);
+    expect(places({ committer: { name: 'A', mail: git } })).toEqual([
+      'committer',
+    ]);
+  });
+
   it('shows a subject only when no part of an address can be in it', () => {
     expect(subjectOf('A change\n\nsomeone@example.com')).toBe('A change');
     expect(subjectOf('For someone@example.com')).toBe('');

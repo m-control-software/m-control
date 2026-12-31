@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
-import { check, START, subjectOf } from './commits-rules.mjs';
+import { check, placesInTag, START, subjectOf } from './commits-rules.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -95,8 +95,22 @@ function commitsOf(range, remote) {
   return commits;
 }
 
+/** The annotated tags among these, each with its places. A tag can point to a tag. */
+function wrongTags(hashes) {
+  const wrong = [];
+  for (let hash of hashes) {
+    while (output('cat-file', '-t', hash).trim() === 'tag') {
+      const tag = output('cat-file', 'tag', hash);
+      const places = placesInTag(tag);
+      if (places.length > 0) wrong.push({ hash, places });
+      hash = /^object (\S+)$/m.exec(tag)[1];
+    }
+  }
+  return wrong;
+}
+
 /**
- * What the remote does not have yet. Git writes `<local ref> <local hash> <remote ref>
+ * What the remote does not have yet, as `{ commits, tags }`. Git writes `<local ref> <local hash> <remote ref>
  * <remote hash>` for each ref of a push.
  */
 async function commitsOfPush(remote) {
@@ -107,8 +121,9 @@ async function commitsOfPush(remote) {
   const isNone = (hash) => /^0+$/.test(hash);
   // One that is deleted has no commit.
   const pushed = refs.map(([, local]) => local).filter((h) => !isNone(h));
-  if (pushed.length === 0) return [];
-  return commitsOf([...pushed, '--not', START, `--remotes=${remote}`], remote);
+  if (pushed.length === 0) return { commits: [], tags: [] };
+  const range = [...pushed, '--not', START, `--remotes=${remote}`];
+  return { commits: commitsOf(range, remote), tags: wrongTags(pushed) };
 }
 
 const WHO = {
@@ -119,6 +134,8 @@ const WHO = {
 };
 const MESSAGE =
   'Take the address out of the message, or write the one without a mailbox. For the last commit: git commit --amend';
+const TAG =
+  'Remove it with `git tag -d <tag>`. Set `git config user.email` to your address without a mailbox, which is at https://github.com/settings/emails, then make the tag again, with no address in its message.';
 
 function report({ hash, message, committer, places }) {
   const subject = subjectOf(message);
@@ -137,18 +154,22 @@ const remote = /^--pre-push=(.+)$/s.exec(arg ?? '')?.[1];
 if (more.length > 0 || (arg !== undefined && !remote))
   cannotRun('unknown argument. Use none, or --pre-push=<remote>.');
 
-const commits = remote
+const { commits, tags } = remote
   ? await commitsOfPush(remote)
-  : commitsOf([`${START}..HEAD`], 'origin');
+  : { commits: commitsOf([`${START}..HEAD`], 'origin'), tags: [] };
 const { wrong, unused } = check(commits);
 for (const commit of wrong) report(commit);
+for (const { hash, places } of tags) {
+  console.error(`✗ ${hash}  a tag: ${places.join(', ')}`);
+  console.error(`    ${TAG}`);
+}
 // A push has only some of the commits, so it cannot say that nothing needs an exception.
 const stale = remote ? [] : unused;
 for (const { commit } of stale) {
   console.error(`✗ ${commit}  an exception that nothing needs`);
   console.error('    Remove it from EXCEPTIONS in scripts/commits-rules.mjs.');
 }
-const count = wrong.length + stale.length;
+const count = wrong.length + tags.length + stale.length;
 if (count > 0) {
   console.error(
     `\ncommits: ${count} ${count === 1 ? 'finding' : 'findings'}. An older commit: git rebase --interactive, with \`edit\` for it. One that is in main already cannot be changed: add its full hash and the reason to EXCEPTIONS in scripts/commits-rules.mjs.`

@@ -31,6 +31,15 @@ describe('scripts/verify-steps.mjs', async () => {
       expect(new Set(ALL).size).toBe(ALL.length);
     });
 
+    // Nothing else notices when a check of what is public is taken out.
+    it('looks for what must not be public, in files and in commits', () => {
+      expect(steps).toContainEqual({ name: 'leaks', run: ['pnpm', 'leaks'] });
+      expect(steps).toContainEqual({
+        name: 'commits',
+        run: ['pnpm', 'commits'],
+      });
+    });
+
     it('starts at --from', () => {
       expect(names('--from=build')).toEqual([
         'build',

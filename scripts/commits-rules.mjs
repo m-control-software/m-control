@@ -4,7 +4,8 @@
 // Only what is allowed is written here. A list of what is forbidden would publish it.
 //
 // Not found: a name of a person, a client or a machine, an address with a letter outside of
-// a-z in the running text of a message, and what an annotated tag says about who made it.
+// a-z in the running text of a message, and an annotated tag that is published already: only
+// a push looks at tags.
 
 import { MAIL } from './leaks-rules.mjs';
 
@@ -33,10 +34,13 @@ function isAllowed(address) {
  */
 export const EXCEPTIONS = [];
 
+/** Not a mailbox but where Git finds a repository, `git@github.com:<owner>/<repo>`. */
+const isRepository = (address) => address.toLowerCase() === 'git@github.com';
+
 const hasOther = (text) =>
-  [...text.matchAll(MAIL)].some(
-    ([, name, domain]) => !isAllowed(`${name}@${domain}`)
-  );
+  [...text.matchAll(MAIL)]
+    .map(([, name, domain]) => `${name}@${domain}`)
+    .some((address) => !isAllowed(address) && !isRepository(address));
 
 /** `Co-authored-by: <name> <address>`. What is in the brackets is an address in any case. */
 const TRAILER = /^[ \t]*(?:[\w-]+-by|cc)[ \t]*:.*$/gim;
@@ -45,14 +49,29 @@ const hasOtherTrailer = (message) =>
     [...line.matchAll(/<([^<>]*)>/g)].some(([, address]) => !isAllowed(address))
   );
 
+// Git takes any text for a name, so also an address.
+const isWrong = ({ name, mail }) => !isAllowed(mail) || hasOther(name);
+const isWrongText = (message) => hasOther(message) || hasOtherTrailer(message);
+
 /** Where in a commit an address is that is not allowed. */
 export function placesIn({ author, committer, message }) {
-  // Git takes any text for a name, so also an address.
-  const isWrong = ({ name, mail }) => !isAllowed(mail) || hasOther(name);
   return [
     isWrong(author) && 'author',
     isWrong(committer) && 'committer',
-    (hasOther(message) || hasOtherTrailer(message)) && 'message',
+    isWrongText(message) && 'message',
+  ].filter(Boolean);
+}
+
+/** The same for an annotated tag, from its text as Git keeps it. */
+export function placesInTag(text) {
+  const end = text.indexOf('\n\n');
+  const head = end < 0 ? text : text.slice(0, end);
+  // A very old tag can be without a tagger.
+  const line = /^tagger (.*)$/m.exec(head)?.[1];
+  const [, name = line, mail = ''] = /^(.*?) ?<(.*)>/.exec(line ?? '') ?? [];
+  return [
+    line !== undefined && isWrong({ name, mail }) && 'tagger',
+    end >= 0 && isWrongText(text.slice(end)) && 'message',
   ].filter(Boolean);
 }
 
