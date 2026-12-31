@@ -62,6 +62,19 @@ export async function ringFaults() {
     }
     const { reach, isInside } = ring;
     let own = el;
+    if (isInside) {
+      // What it draws on itself is not asked for below: a line that lies on the ring.
+      const depth = -parseFloat(getComputedStyle(el).outlineOffset);
+      for (const part of ['::before', '::after']) {
+        const { content, borderTopStyle, top } = getComputedStyle(el, part);
+        if (
+          content !== 'none' &&
+          borderTopStyle !== 'none' &&
+          parseFloat(top) < depth
+        )
+          faults.add(`${nameOf(el)}: a line of its own is on its ring`);
+      }
+    }
     if (!isInside) {
       const { position, borderLeftWidth } = getComputedStyle(el);
       const by = reach + parseFloat(borderLeftWidth);

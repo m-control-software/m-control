@@ -233,6 +233,11 @@ mc-tile-tip {
   pointer-events: none;
 }
 
+/* The ring of the focus is there then. */
+.tile[data-look='hatched']:focus-visible::after {
+  content: none;
+}
+
 .tile[data-look='outline'] {
   --c-ink: var(--c-ended);
   --c-mute: var(--c-ended);
