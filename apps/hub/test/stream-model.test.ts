@@ -2,6 +2,7 @@ import type {
   AgentSession,
   Device,
   KnownDevice,
+  SharedSettings,
   StreamMessage,
 } from '@m-control/contracts';
 import { expect, it } from 'vitest';
@@ -126,15 +127,18 @@ class Client {
       this.check(message.entity);
     if (message.type === 'snapshot') {
       this.snapshots += 1;
-      const { sessions, devices } = message;
+      const { sessions, devices, settings } = message;
       this.has = new Map([...sessions, ...devices].map((one) => [one.id, one]));
+      if (settings) this.has.set('settings', settings);
       return;
     }
     const before = textOf(this.has);
     if (message.type === 'gone') {
       this.gone += 1;
       this.has.delete(message.id);
-    } else this.has.set(message.entity.id, message.entity);
+    } else if (message.topic === 'settings')
+      this.has.set('settings', message.entity);
+    else this.has.set(message.entity.id, message.entity);
     if (textOf(this.has) === before) this.needless += 1;
   }
 }
@@ -147,6 +151,7 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
     (device) => new Client(device, (id) => sessions.get(id))
   );
   const devices = new Map<string, KnownDevice>();
+  let settings: SharedSettings = { hubId: HUB, alertMin: 10, takeoverMin: 30 };
   /** Cursors that a client may not go on from, each with whose it was and in which run. */
   const cursors = [
     { cursor: null as string | null, of: '', run: 0 },
@@ -158,6 +163,7 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
     const board = new Board(RING);
     for (const session of sessions.values()) board.putSession(session);
     for (const device of devices.values()) board.putDevice(device);
+    board.putSettings(settings);
     const stream = new EventStream({
       board,
       hubId: HUB,
@@ -205,6 +211,10 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
       const id = idOf(200 + below(10));
       devices.delete(id);
       hub.board.removeDevice(HUB, id);
+    } else if (what < 40) {
+      // One in four is as before, and that is no news either.
+      settings = { ...settings, alertMin: 10 + below(4) };
+      hub.board.putSettings(settings);
     } else if (what < 150) {
       client.lose();
     } else if (what < 400) {
@@ -232,6 +242,7 @@ it.each([1, 2, 3])('a board is never wrong, with the seed %d', (seed) => {
         const visible = mayHave(device, session);
         if (visible) right.set(id, visible);
       }
+      right.set('settings', settings);
       if (textOf(has) !== textOf(right))
         expect(has, `step ${step}, device ${device.id}`).toEqual(right);
     }

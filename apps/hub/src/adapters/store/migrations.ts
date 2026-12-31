@@ -62,6 +62,17 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX action_keys_at ON action_keys (at);
     `,
   },
+  {
+    // A value is JSON, so that a later setting can be a word. The subject has names of fields.
+    onlyAdds: true,
+    sql: `
+      CREATE TABLE settings (
+        name TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      ) STRICT;
+      ALTER TABLE audit ADD COLUMN subject TEXT;
+    `,
+  },
 ];
 
 /** What a store says about itself. */

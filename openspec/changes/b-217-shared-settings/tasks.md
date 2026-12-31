@@ -23,34 +23,33 @@ the scenarios: a test for each. The page is built with the advice of the questio
 
 ## 2. The store
 
-- [ ] 2.1 The third migration (`settings`, `audit.subject`), `onlyAdds`. Tests in `store-migrations.test.ts`: it only
-      adds; a store of layout 2 gets it and keeps its records. `layouts.ts`: a store that a later version left, with an
-      unknown row, a value out of range and two values that cross
-- [ ] 2.2 `adapters/store/settings.ts`: reads the rows of the names it is given, writes some in one transaction, names
+- [x] 2.1 The third migration (`settings`, `audit.subject`), `onlyAdds`. Tests in `store-migrations.test.ts`: it only
+      adds. In `store.test.ts`: a store of layout 2 gets it and keeps its records, and an older hub goes on with it
+- [x] 2.2 `adapters/store/settings.ts`: reads the rows of the names it is given, writes some in one transaction, names
       its columns. In `Store`, `MemoryStore`, `partsOf()` and `tryStore()`. Tests in `store.test.ts`: it is there after
       the store is closed and opened; an unknown row is still there after a write; a write that fails changes no row
-- [ ] 2.3 `subject` in `insertRecord()` and in `begin()` of the action log. Test: the record has it before `finish()`
+- [x] 2.3 `subject` in `insertRecord()` and in `begin()` of the action log. Test: the record has it before `finish()`
 
 ## 3. The settings in the hub
 
-- [ ] 3.1 `app/settings.ts`: the defaults; what a start makes of the rows (the table of "The store" in the design, a
+- [x] 3.1 `app/settings.ts`: the defaults; what a start makes of the rows (the table of "The store" in the design, a
       test for each row, with the line of the log); `change()`: one field at a time, both, none; every
       change writes both limits as they are after it; crossing is `Refused` and writes nothing; a write that throws
       leaves the board as it was. A restart after each case of "A change writes both limits" in the design. Verify:
       `pnpm vitest run apps/hub/test/settings.test.ts`
-- [ ] 3.2 `Entities.settings` and its amount in `domain/view.ts`; `putSettings()` in `app/board.ts`; the snapshot in
+- [x] 3.2 `Entities.settings` and its amount in `domain/view.ts`; `putSettings()` in `app/board.ts`; the snapshot in
       `app/stream.ts`. Tests in `view.test.ts`, `stream.test.ts`: the snapshot has them, `null` without `status`; a
       change reaches every stream once, also its sender; one that changes nothing sends nothing; a client that comes
       back gets what it missed. `stream-model.test.ts` gets the step "change a limit"
-- [ ] 3.3 The subject of an action: `api.ts` takes the names of the fields of the checked body, without the key, in the
+- [x] 3.3 The subject of an action: `api.ts` takes the names of the fields of the checked body, without the key, in the
       order of the schema of the route. `Actions.run()` hands it to `begin()`. Tests in `actions.test.ts`: the names and
       no value, whatever the order in the request; empty for a body with nothing but its key
-- [ ] 3.4 The handler `changeSettings` in `index.ts`; `hub.ts` reads the settings after the store is open and puts them
-      on the board before the server listens; `compose.ts` and `handlersOf` as they need. Tests in `api.test.ts`: every
-      scenario of "An action changes the settings field by field" and "The alert limit stays below the takeover limit";
+- [x] 3.4 The handler `changeSettings` in `index.ts`; `hub.ts` reads the settings after the store is open and puts them
+      on the board before the server listens; `compose.ts` and `handlersOf` as they need. Tests in `settings.test.ts`,
+      through the real API and the real SQL: every scenario of "An action changes the settings field by field" and "The alert limit stays below the takeover limit";
       the command line gets 403, and neither the store nor the audit has anything of it
-- [ ] 3.5 `check.ts`: the three lines of the design. Tests in `check.test.ts`: it passes; it fails without the route
-- [ ] 3.6 A real process, in `test/hub-store.int.test.ts`: a changed limit is there after a stop and a start, and after
+- [x] 3.5 `check.ts`: the three lines of the design. Tests in `check.test.ts`: it passes; it fails without the route
+- [x] 3.6 A real process, in `test/hub-store.int.test.ts`: a changed limit is there after a stop and a start, and after
       a kill; the audit names the limit and not its value; a demo hub and a real hub of one home do not share it.
       Verify: `pnpm vitest run test/hub-store.int.test.ts`
 

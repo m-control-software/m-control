@@ -35,6 +35,13 @@ const ROUTES = {
     body: Action.extend({ text: z.string() }),
     response: z.object({ run: z.number() }),
   },
+  bare: {
+    method: 'POST',
+    path: '/api/test/bare',
+    scope: 'control',
+    body: Action,
+    response: z.object({}),
+  },
   open: {
     method: 'POST',
     path: '/api/test/open',
@@ -71,7 +78,13 @@ function start(): void {
   };
   api = createApi(
     ROUTES,
-    { act, other: act, open: () => ({}), read: () => ({}) },
+    {
+      act,
+      other: act,
+      bare: () => ({}),
+      open: () => ({}),
+      read: () => ({}),
+    },
     {
       // The credential of a device is its number.
       find: (text): Device => ({
@@ -451,6 +464,33 @@ describe('what is kept of an action', () => {
         scopes: 'control',
       },
     ]);
+  });
+});
+
+describe('what an action was about', () => {
+  const subjects = () => store.rows('audit').map(({ subject }) => subject);
+
+  it('is the names of what the request has, as its schema has them', async () => {
+    const [one, two] = [randomUUID(), randomUUID()];
+    await send(`{"text":"MARKER","idempotencyKey":"${one}"}`);
+    await send(
+      `{"deep":{"b":[1],"a":2},"idempotencyKey":"${two}","text":"MARKER"}`
+    );
+    expect(subjects()).toEqual(['text', 'text deep']);
+  });
+
+  it('is there before the action has ended', async () => {
+    work = () => new Promise(() => undefined);
+    void send(newBody());
+    await vi.waitFor(() => expect(runs).toBe(1));
+    expect(store.rows('audit')).toMatchObject([
+      { subject: 'text', outcome: null },
+    ]);
+  });
+
+  it('is nothing for a request with nothing but its key', async () => {
+    await send({ idempotencyKey: randomUUID() }, { path: '/api/test/bare' });
+    expect(subjects()).toEqual(['']);
   });
 });
 
