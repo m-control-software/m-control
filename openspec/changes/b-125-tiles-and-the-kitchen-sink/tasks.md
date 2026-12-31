@@ -78,3 +78,4 @@ names it. Group 8 is questions 2 and 6 and is built last, or not at all.
 - [x] 10.3 The focus of a tile whose session goes
 - [x] 10.4 "Made up, to look at" stays in view
 - [x] 10.5 Questions 8 and 9, the sizes and the seconds in `design.md`
+- [x] 10.6 The board of a new window in its first frame, also when Chrome tells its size later

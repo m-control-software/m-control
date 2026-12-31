@@ -2,6 +2,8 @@
 // demo hub with twenty sessions runs, and this Chrome has the scroll bar that Playwright hides.
 //
 //   1. In every window of WINDOWS no status and no time is cut or covered, wherever the board is scrolled to.
+//      Also in the first frame after a resize, before Chrome has told the page that the board has another
+//      size: it can do that a frame or two later. And whatever stands on the board, the page never scrolls.
 //   2. A name that is cut is shown in full under the mouse and with the keyboard, also when the board has
 //      to scroll to it, and not after a tap. It is shortened again when the time beside it grows. With
 //      long names everywhere, the ones of every tile fit into the window, and very long ones scroll.
@@ -98,6 +100,58 @@ async function checkWindows(tab) {
   // Or the scroll bar and the scrolling were in none of them.
   assert.ok(scrolled.includes('844×300'), scrolled.join());
   assert.ok(!scrolled.includes('2560×720'), scrolled.join());
+}
+
+/** In the page, before anything else: from `isHeld` on, nobody hears that something has another size. */
+function holdObservers() {
+  const { ResizeObserver } = window;
+  window.isHeld = false;
+  window.ResizeObserver = class extends ResizeObserver {
+    constructor(tell) {
+      super((...all) => window.isHeld || tell(...all));
+    }
+  };
+}
+
+async function checkFirstFrame(tab) {
+  await tab.evaluate(() => (window.isHeld = true));
+  for (const [width, height] of [...WINDOWS, ...WINDOWS.toReversed()]) {
+    await resize(tab, width, height);
+    const what = `the first frame in ${width} × ${height}`;
+    const pageScrolls = () =>
+      tab.evaluate(() => {
+        const root = document.documentElement;
+        return (
+          root.scrollHeight > root.clientHeight ||
+          root.scrollWidth > root.clientWidth
+        );
+      });
+    assert.equal(await pageScrolls(), false, `${what}: the page scrolls`);
+    await tab.evaluate(() =>
+      document.querySelector('mc-tiles').classList.add('stage')
+    );
+    const { problems } = await tab.evaluate(findProblems, {
+      touch: 0,
+      onTile: 0,
+      decide: 0,
+      textMin: 3.5,
+      minTouchPx: 0,
+    });
+    assert.deepEqual(problems, [], what);
+  }
+  // A board that is wrong for whatever reason.
+  await resize(tab, 640, 240);
+  assert.equal(
+    await tab.evaluate(() => {
+      const board = document.querySelector('.board');
+      board.classList.remove('is-scrolling');
+      board.style.setProperty('--row', '60');
+      const root = document.documentElement;
+      return root.scrollHeight > root.clientHeight;
+    }),
+    false,
+    'a board that is too high: the page scrolls'
+  );
 }
 
 /** Runs in the page: the names that are wider than their place, and what the tile shows of them. */
@@ -382,8 +436,10 @@ export async function checkTiles({
   openTab,
   openFile,
 }) {
-  const visit = async (options, names) => {
-    const opened = await openTab(await newContext(options));
+  const visit = async (options, names, script) => {
+    const context = await newContext(options);
+    if (script) await context.addInitScript(script);
+    const opened = await openTab(context);
     if (names) await renameAll(opened.tab, names);
     await opened.tab.goto(openFile('--demo'));
     await opened.tab.locator('mc-tile').nth(19).waitFor();
@@ -397,16 +453,17 @@ export async function checkTiles({
   for (const { reports } of [mouse, touch])
     assert.deepEqual(reports, [], 'the tiles: the browser reports');
   await touch.tab.context().close();
-  for (const [names, check] of [
+  for (const [names, check, script] of [
+    [null, checkFirstFrame, holdObservers],
     [LONG_NAMES, checkLongNames],
     [
       { ...LONG_NAMES, title: `${LONG_NAMES.title}. `.repeat(40) },
       checkVeryLongNames,
     ],
   ]) {
-    const { tab, reports } = await visit({}, names);
+    const { tab, reports } = await visit({}, names, script);
     await check(tab);
-    assert.deepEqual(reports, [], 'long names: the browser reports');
+    assert.deepEqual(reports, [], `${check.name}: the browser reports`);
     await tab.context().close();
   }
   await checkSilence(mouse.tab, hub);

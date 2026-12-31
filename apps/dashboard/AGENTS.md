@@ -43,6 +43,8 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - **Everything that a tile or the lane can say is on a stage of `#/kitchen-sink`** (`src/kitchen-sink/`), next to the longest text
   that can stand beside it. `pnpm look` checks it there, and nowhere else in every font. No link leads there.
 - A tile does not look like a control and is none until it opens something (B-212).
+- **What follows the size of the window does it in the event `resize`,** and by a `ResizeObserver` only for the rest: Chrome can
+  tell that one a frame or two later, and draws the old sizes until then.
 - **Every time on the page reads the one clock, `src/now.ts`.** Two clocks say two numbers for the same moment.
 - **A time on the page is the clock minus a time,** never a sum of ticks: the machine sleeps, and Chrome slows the timers of a
   hidden tab to one a minute.

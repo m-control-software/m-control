@@ -157,6 +157,7 @@ export class Tiles {
     // At once, and not only when the browser tells the new widths: nobody finds a text that is cut.
     afterRenderEffect(() => {
       this.plan();
+      this.room();
       this.fitter.fitAll();
     });
   }
@@ -248,7 +249,20 @@ export class Tiles {
       font = widthOf(letters);
     });
     for (const one of [this.here, board, ruler, letters]) watch.observe(one);
-    this.destroyed.onDestroy(() => watch.disconnect());
+    // Chrome can tell the observer a frame or two after the window has changed, and would draw the board of
+    // the window before in them. This event comes before the frame.
+    const window = this.here.ownerDocument.defaultView!;
+    const resized = () => {
+      // First the layout of the page, which the size of the board follows.
+      this.app.tick();
+      measure();
+      this.app.tick();
+    };
+    window.addEventListener('resize', resized);
+    this.destroyed.onDestroy(() => {
+      watch.disconnect();
+      window.removeEventListener('resize', resized);
+    });
     measure();
   }
 }

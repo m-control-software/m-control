@@ -428,6 +428,15 @@ describe('the kind of tile', () => {
     expect(kinds()).toEqual(['compact']);
   });
 
+  it('changes with the window before the observers of its size have told', async () => {
+    const { board: element, layout } = await board(many(20));
+    layout.sizes.board = [128, 73];
+    // Chrome can tell them a frame later, and this frame would show the board of the window before.
+    window.dispatchEvent(new Event('resize'));
+    expect(element().style.getPropertyValue('--columns')).toBe('3');
+    expect(element().classList.contains('is-scrolling')).toBe(true);
+  });
+
   it('counts the columns without the scroll bar, and loses the bar when there is room', async () => {
     const { board: element, layout, pass } = await board(many(20));
     const columns = () => element().style.getPropertyValue('--columns');

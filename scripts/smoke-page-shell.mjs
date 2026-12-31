@@ -126,13 +126,10 @@ export async function checkWindow(
     (size) => `${innerWidth}×${innerHeight}` === size,
     `${width}×${height}`
   );
-  await tab.evaluate(() => {
-    document.querySelector('.under').style.display = '';
-    // The board measures itself in the frame that has the new size, before that one is painted.
-    return new Promise((done) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done)))
-    );
-  });
+  // The page follows the window in the event that comes with the next frame.
+  await tab.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+  );
   if (shots)
     await tab.screenshot({
       path: join(shots, `${name.replaceAll(' ', '-')}.png`),
@@ -141,17 +138,27 @@ export async function checkWindow(
   assert.deepEqual(found.faults, [], what);
   assert.equal(found.pageScrolls, false, `${what}: the page scrolls`);
   if (roomy) assert.deepEqual(found.scrolls, [], `${what}: scrolls`);
-  await tab.evaluate((hides) => {
-    document.querySelector('mc-shell').classList.add('stage');
-    if (hides) document.querySelector('.under').style.display = 'none';
-  }, isOver);
-  const { problems, words } = await tab.evaluate(findProblems, {
-    touch: 0,
-    onTile: 0,
-    decide: 0,
-    textMin: 3.5,
-    minTouchPx: 0,
-  });
+  await tab.evaluate(() =>
+    document.querySelector('mc-shell').classList.add('stage')
+  );
+  // What is below a view is away only while this looks: the page never draws a frame without it.
+  const { problems, words } = await tab.evaluate(
+    `(() => {
+      const { style } = document.querySelector('.under');
+      style.display = ${JSON.stringify(isOver ? 'none' : '')};
+      try {
+        return (${findProblems})(${JSON.stringify({
+          touch: 0,
+          onTile: 0,
+          decide: 0,
+          textMin: 3.5,
+          minTouchPx: 0,
+        })});
+      } finally {
+        style.display = '';
+      }
+    })()`
+  );
   assert.ok(words >= 4, what);
   // A text that is scrolled away has a place below what covers it.
   const isScrolled = found.scrolls.length > 0;

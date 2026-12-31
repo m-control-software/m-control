@@ -44,6 +44,10 @@ with the names `<scene>-<strip|desktop|ultrawide|low>-<dark|light>.png`; they go
   lies over it. Names that are higher than the board scroll in it, by the wheel and the up and down keys.
 - **A tile that has the focus and goes gives it to the tile on its spot,** or to the last one, and without a tile to the
   board. The next arrow key goes on from there.
+- **The board follows the window in its `resize` event,** and not only by a `ResizeObserver`. Chrome can deliver that one a
+  frame or two after the window has changed (seen in a log: window at 844 × 300, the old board, a look at 396 px of height,
+  and only then the observer). The page scrolled in that frame, and CI was red for it in one run of eight. The frame of
+  the page also cuts off what is higher than the window. `smoke-page` holds the observers back and looks.
 - "Made up, to look at" stays above the stages of the kitchen sink while they scroll.
 
 **What it costs.** The page: 771 kB before and 811 kB now, 189 and 205 kB gzip (JavaScript and CSS). CI, in seconds, the
@@ -56,7 +60,7 @@ shortest and the longest of six runs of `main` and of four of this branch, befor
 | `look`, Ubuntu and Windows | 5 to 8, 6 to 9 | 9 to 16, 14 to 21 |
 | `smoke-page`, Ubuntu and Windows | 48 to 61, 36 to 52 | 61 to 72, 47 to 60 |
 
-The repairs add some 15 to 20 s to `smoke-page`. The last runs are in the pull request.
+The repairs add some 20 s to `smoke-page`. The last runs are in the pull request.
 
 ### 7. Where a browser says since when it is signed in, and as which device
 

@@ -78,6 +78,10 @@ columns and SHALL scroll, and the page as a whole SHALL NOT.
 - **WHEN** the hub has twenty sessions and the page is shown in a window of 844 × 300
 - **THEN** no status and no time is cut or covered, and the board scrolls
 
+#### Scenario: The first moment after a resize
+- **WHEN** a window with twenty sessions gets smaller, from 1920 × 1080 to 640 × 480
+- **THEN** the board is that of the new window as soon as that one is drawn, and the page does not scroll in any moment
+
 #### Scenario: The smallest window
 - **WHEN** the same page is shown in a window of 640 × 240
 - **THEN** no status and no time is cut or covered
