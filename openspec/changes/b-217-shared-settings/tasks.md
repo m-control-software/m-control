@@ -10,14 +10,14 @@ the scenarios: a test for each. The page is built with the advice of the questio
 
 ## 1. The contract
 
-- [ ] 1.1 `packages/contracts/src/settings.ts`: `SharedSettings`, `SettingsChange`, `SETTING_DEFAULTS`; exported from
+- [x] 1.1 `packages/contracts/src/settings.ts`: `SharedSettings`, `SettingsChange`, `SETTING_DEFAULTS`; exported from
       `index.ts`. Samples in `test/samples.ts`, valid and not: 0, 1440 and 7.5 for the alert limit, 1441 for the
       takeover limit, an unknown field in a change, a change with no setting. Verify:
       `pnpm vitest run packages/contracts`
-- [ ] 1.2 `TOPICS.settings`, `ROUTES.changeSettings`, `settings` in `StreamSnapshot`, `SettingsChanged` in the list of
+- [x] 1.2 `TOPICS.settings`, `ROUTES.changeSettings`, `settings` in `StreamSnapshot`, `SettingsChanged` in the list of
       `changed` by `topic`. Tests in `shapes.test.ts`: a `changed` of `settings` without a limit and a `gone` of
       `settings` are refused; the public routes are still two
-- [ ] 1.3 `CONTRACT_VERSION` 8, `pnpm contracts`. **Look at `openapi.json`:** if it cannot say an optional field of a
+- [x] 1.3 `CONTRACT_VERSION` 8, `pnpm contracts`. **Look at `openapi.json`:** if it cannot say an optional field of a
       body, the two fields become `nullable()` with `null` for "leave it", and the design and the delta say so. Verify:
       `pnpm vitest run packages/contracts test/contracts`
 
