@@ -276,6 +276,8 @@ async function checkBrightness({ address, newContext, openTab }) {
     );
   const darkLogo = await logoOf(tab);
 
+  // Chrome gives a tab behind another one hardly a frame, and every step would wait for some.
+  await tab.bringToFront();
   // By touch or mouse to the settings, and by keyboard there.
   await tab.getByRole('link', { name: 'Settings' }).click();
   await tab

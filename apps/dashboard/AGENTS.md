@@ -72,7 +72,8 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - A change in `hub.ts` can break where two things happen at once. `hub-model.test.ts` runs a page and a made-up hub in random order:
   try other seeds there, and keep `fake-hub.ts` as slow and as unfair as the real ones.
 - **Playwright keeps every tab visible and awake.** A test of a hidden or a frozen tab passes there for the wrong reason: use the
-  bare connection in `scripts/smoke-page-stream.mjs`.
+  bare connection in `scripts/smoke-page-stream.mjs`. A tab behind another one still gets only some two frames a second, and
+  every click waits for frames: `bringToFront()` first.
 - Tests are in `apps/dashboard/test/`, named `*.test.ts`, and run in jsdom with `pnpm --filter @m-control/dashboard test`.
   `pnpm test:unit` runs them too. That script and `typecheck` build the tokens first, because the page compiles
   against their `dist/`. They get no styles, so what something looks like is not tested here:
