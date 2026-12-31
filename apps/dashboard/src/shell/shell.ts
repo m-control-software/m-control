@@ -140,6 +140,7 @@ export class Shell {
     // From the start, for the colour of the bar of an installed app.
     inject(Appearance);
     this.followPlaces();
+    this.followLayout();
   }
 
   /**
@@ -181,6 +182,26 @@ export class Shell {
     });
   }
 
+  /**
+   * The bar and the foot of the lane take each other's place. A control of theirs that has the focus gives it to
+   * "Settings", which both have.
+   */
+  private followLayout() {
+    // This runs before the other one is drawn.
+    effect(() => {
+      this.isStrip();
+      const { activeElement } = this.document;
+      if (!activeElement?.closest('.bar, .lane-foot')) return;
+      afterNextRender(
+        () => {
+          if (!activeElement.isConnected)
+            this.toSettings().nativeElement.focus();
+        },
+        { injector: this.injector }
+      );
+    });
+  }
+
   protected press(event: KeyboardEvent) {
     const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
     if (event.defaultPrevented || altKey || ctrlKey || metaKey) return;
@@ -207,15 +228,19 @@ export class Shell {
    * The arrow keys move between the sessions and the controls, as docs/design/README.md says. In the page of
    * a section, up and down first go to its own controls, and scroll it when there is none: what is above the
    * first one and below the last one has to be reached too. One without any control is a stop itself when it
-   * scrolls, and then up and down only scroll it.
+   * scrolls, and then up and down only scroll it. From the list of the sections, right leads into the page, whatever
+   * is nearer. An open notice keeps the focus: only its own controls get it.
    */
   private move(event: KeyboardEvent) {
     const { key } = event;
     const { activeElement, body, documentElement } = this.document;
     const isShown = (one: HTMLElement) =>
       !one.closest('[inert]') && one.checkVisibility?.() !== false;
+    const notice = this.isCovered()
+      ? this.here.querySelector('[role=dialog]')
+      : null;
     const controls = [
-      ...this.here.querySelectorAll<HTMLElement>(
+      ...(notice ?? this.here).querySelectorAll<HTMLElement>(
         'a[href], button:not(:disabled), .tile'
       ),
       ...[...this.here.querySelectorAll<HTMLElement>('.page')].filter(
@@ -249,6 +274,8 @@ export class Shell {
       // The browser scrolls it.
       if (!to && (from === page || canScroll(page, key))) return;
     }
+    if (key === 'ArrowRight' && from?.closest('.sections'))
+      to = next(controls.filter((one) => one.closest('.page')));
     to ??= next(controls);
     if (!to) return;
     event.preventDefault();

@@ -10,6 +10,7 @@
 //   4. Its commands are those of the demo, and its sessions are there.
 //   5. Chrome would install it under another name than the page of the real hub. Its tab has that name too,
 //      from the first moment and after the page has gone through its places.
+//   6. No key leads out of an opened notice, but the one that closes it.
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -208,6 +209,18 @@ export async function checkDemo({
     const dialog = tab.getByRole('dialog');
     await dialog.getByText('mctl hub status --demo').waitFor();
     await inEveryWindow('notice', { isOver: true });
+    // "Settings" is above it on a desktop, and beside it on a strip.
+    for (const [width, height] of [
+      [1920, 1080],
+      [2560, 720],
+    ]) {
+      await resizeWindow(tab, width, height);
+      for (const key of ['Up', 'Right', 'Down', 'Left', 'Up'])
+        await tab.keyboard.press(`Arrow${key}`);
+      await tab.keyboard.press('?');
+      assert.ok(await dialog.locator(':focus').count(), 'keys under a notice');
+      assert.equal(await tab.evaluate(() => location.hash), '#/');
+    }
     await context.close();
   }
 

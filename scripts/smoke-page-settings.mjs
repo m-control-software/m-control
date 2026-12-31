@@ -714,6 +714,25 @@ async function checkKeys({ address, newContext, openTab }) {
   );
   for (const does of Object.values(DOES)) await does();
 
+  // In a small window the page of the section is below, and a control of the bar is nearer.
+  await resizeWindow(tab, 640, 480);
+  await section(tab, 'appearance');
+  await hasFocus(tab, 'Appearance');
+  await tab.keyboard.press('ArrowRight');
+  assert.ok(await tab.locator('.page :focus').count(), 'into the page');
+  // The bar goes, and comes back.
+  const toSettings = tab.getByRole('link', { name: 'Settings' });
+  await toSettings.focus();
+  for (const [width, height] of [
+    [2560, 720],
+    [1920, 1080],
+  ]) {
+    await resizeWindow(tab, width, height);
+    await tab.waitForFunction(() =>
+      document.activeElement.matches(':is(.bar, .lane-foot) .btn')
+    );
+  }
+
   // Three sections later, one step back leads to the board.
   await section(tab, 'keyboard');
   await tab.getByRole('link', { name: 'Close' }).click();
