@@ -55,8 +55,8 @@ that hangs.
 
 #### Scenario: A hub that is no demo is where the demo should be
 - **WHEN** a hub without `--demo` runs in the folder that `mctl hub stop --demo` uses
-- **THEN** that hub goes on, every file in its folder is as it was, the message says that it is no demo, and the exit
-  code is 1
+- **THEN** that hub goes on, the command has changed no file in its folder, the message says that it is no demo, and the
+  exit code is 1
 
 #### Scenario: A demo that has crashed
 - **WHEN** the process of a demo hub was killed and the user runs `mctl hub status --demo`
