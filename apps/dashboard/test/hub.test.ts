@@ -87,6 +87,19 @@ describe('a page that is signed in', () => {
     expect(tab.is).toBe('silent');
   });
 
+  it('reads its clock with every message, so no time on it is from before that one', async () => {
+    const tab = await live();
+    // Between two ticks of the clock, wherever they are.
+    for (const ms of [1300, 1450, 1700]) {
+      await pass(ms);
+      hub.put(sessionOf(1, { readAt: new Date().toISOString() }));
+      const sent = Date.now();
+      await pass(50);
+      expect(tab.page.sessions()).toHaveLength(1);
+      expect(TestBed.inject(Now).now()).toBeGreaterThanOrEqual(sent);
+    }
+  });
+
   it('has what the hub has, as it changes', async () => {
     hub.put(sessionOf(1));
     const tab = await live();

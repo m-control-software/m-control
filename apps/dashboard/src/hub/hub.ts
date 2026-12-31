@@ -258,6 +258,8 @@ export class Hub {
   private hears(): void {
     this.hearings += 1;
     this.lastHeard.set(Date.now());
+    // A clock that is still a second behind would make what the hub says now younger than it is.
+    this.clock.read();
     this.isQuiet.set(false);
   }
 

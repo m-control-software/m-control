@@ -69,9 +69,15 @@ export const EVERY_STATUS = ALL.map((status, i) =>
     surface: PLACES[i % 3],
     project: PROJECTS[i % PROJECTS.length],
     branch: i % 3 ? 'feature/offline-queue' : 'main',
-    statusSince: status === 'unknown' ? null : ago([8, 2, 6, 26][i % 4] * MIN),
-    readAt: ago(status === 'stale' ? 9 * MIN : 2000),
-    lastStatus: status === 'stale' ? 'working' : null,
+    statusSince: ago([8, 2, 6, 26][i % 4] * MIN),
+    readAt: ago(2000),
+    ...(status === 'unknown' && { statusSince: null }),
+    // Longer than the hub is silent on the stages of a silent one: it keeps its own time there.
+    ...(status === 'stale' && {
+      statusSince: ago(3 * HOUR),
+      readAt: ago(3 * HOUR),
+      lastStatus: 'working',
+    }),
   })
 );
 

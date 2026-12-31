@@ -118,7 +118,12 @@ export function tileWords(session: AgentSession, moment: Moment): TileWords {
   const since = (time: number) => Math.max(1000, now - time) / MIN_MS;
   const statusSince =
     session.statusSince === null ? null : Date.parse(session.statusSince);
-  const timed = isLost ? silentSince : statusSince;
+  // No time is fresher than what it is about. What was not read before the hub went silent goes on from its
+  // own time, and a reading is as old as it is, also when the hub was heard after it.
+  const older = (time: number) => Math.min(time, silentSince ?? time);
+  const isOwn = !isLost || session.status === 'stale';
+  const own = statusSince === null ? null : older(statusSince);
+  const timed = isOwn ? own : silentSince;
   const time = timed === null ? '' : durationText(since(timed));
 
   const words: Forms = [
@@ -133,7 +138,7 @@ export function tileWords(session: AgentSession, moment: Moment): TileWords {
   return {
     status,
     from: surface ? [`${agent} · ${PLACE[surface]}`, agent] : [agent],
-    read: readText(since(silentSince ?? Date.parse(session.readAt))),
+    read: readText(since(older(Date.parse(session.readAt)))),
     project,
     title,
     branch,

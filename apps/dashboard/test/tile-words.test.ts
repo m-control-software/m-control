@@ -198,17 +198,18 @@ describe('while the hub does not answer', () => {
     expect(last).toEqual(['Last seen: probably working', 'Was: Working?']);
   });
 
-  it('what was not read before keeps what it said, and gets the time of the hub', () => {
+  it('what was not read before keeps what it said, and its own, older time', () => {
     const more = {
       status: 'stale',
       lastStatus: 'working',
       statusSince: ago(9 * MIN),
+      readAt: ago(9 * MIN),
     } as const;
     expect(silent(more)).toMatchObject({
       last: ['Last seen: working', 'Was: Working'],
       was: 'Was: Working',
-      time: '3 min',
-      read: 'read 3 min ago',
+      time: '9 min',
+      read: 'read 9 min ago',
     });
     expect(silent({ status: 'stale' })).toMatchObject({
       last: ['Nothing was read before', 'Was: not known'],
@@ -216,13 +217,33 @@ describe('while the hub does not answer', () => {
     });
   });
 
-  it('what was unknown stays as it is, but for the time of the reading', () => {
-    const more = { status: 'unknown', statusSince: null } as const;
-    expect(silent(more)).toEqual({ ...live(more), read: 'read 3 min ago' });
+  it('what was not read before gets no time when nobody knows since when', () => {
+    expect(silent({ status: 'stale', statusSince: null }).time).toBe('');
+  });
+
+  it('what was unknown stays exactly as it is', () => {
+    const more = {
+      status: 'unknown',
+      statusSince: null,
+      readAt: ago(5 * MIN),
+    } as const;
+    expect(silent(more)).toEqual(live(more));
+  });
+
+  it('never says that a reading is fresher than it is', () => {
+    // The hub was heard three minutes ago, and had read this one long before.
+    expect(silent({ readAt: ago(20 * MIN) })).toMatchObject({
+      read: 'read 20 min ago',
+      time: '3 min',
+    });
+    // Not later than the last word of the hub either, whatever a session says.
+    const late = { statusSince: ago(MIN), readAt: ago(MIN) };
+    expect(silent(late).read).toBe('read 3 min ago');
+    expect(silent({ ...late, status: 'stale' }).time).toBe('3 min');
   });
 
   it('counts from 1 s, like every time', () => {
-    expect(silent({}, NOW)).toMatchObject({
+    expect(silent({ readAt: ago(0) }, NOW)).toMatchObject({
       time: '1 s',
       read: 'read 1 s ago',
     });

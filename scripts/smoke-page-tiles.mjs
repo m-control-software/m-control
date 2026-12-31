@@ -338,6 +338,15 @@ async function checkSilence(tab, hub) {
   await resize(tab, 2560, 720);
   const before = await lit(tab);
   assert.ok(before > 0, 'some tiles are lit');
+  /** Which tiles were not read before, and since when. */
+  const old = await tab.evaluate(() =>
+    [...document.querySelectorAll('mc-tile')].flatMap((tile, i) =>
+      tile.dataset.status === 'stale'
+        ? [[i, tile.querySelector('.tile-time').textContent]]
+        : []
+    )
+  );
+  assert.ok(old.length > 0, 'some tiles were not read before');
   hub('stop', '--demo');
   await tab.waitForFunction(
     () => document.querySelectorAll('.tile[data-surface]').length === 0,
@@ -351,26 +360,48 @@ async function checkSilence(tab, hub) {
   assert.deepEqual([...new Set(statuses)].sort(), ['stale', 'unknown']);
   await tab.getByText('The board shows what it said last.').waitFor();
   // Longer than the page waits between two questions to the hub.
-  const times = await tab.evaluate(async () => {
-    const seen = [];
-    for (const end = Date.now() + 7000; Date.now() < end; ) {
-      const lane = /, for (.+?)\. The board/.exec(
-        document.querySelector('.gone').textContent
-      )?.[1];
-      const tile = document.querySelector(
-        '[data-status=stale] .tile-time'
-      ).textContent;
-      seen.push(`${lane} and ${tile}`);
-      await new Promise(requestAnimationFrame);
-    }
-    return [...new Set(seen)];
-  });
+  const times = await tab.evaluate(
+    async (old) => {
+      const seen = new Set();
+      for (const end = Date.now() + 7000; Date.now() < end; ) {
+        const lane = /, for (.+?)\. The board/.exec(
+          document.querySelector('.gone').textContent
+        )?.[1];
+        for (const [i, tile] of document
+          .querySelectorAll('mc-tile')
+          .entries()) {
+          const time = tile.querySelector('.tile-time').textContent;
+          if (tile.dataset.status === 'stale' && !old.includes(i))
+            seen.add(`${lane} and ${time}`);
+        }
+        await new Promise(requestAnimationFrame);
+      }
+      return [...seen];
+    },
+    old.map(([i]) => i)
+  );
   assert.ok(times.length > 5, times.join());
   assert.deepEqual(
     times.filter((one) => !/^(.+) and \1$/.test(one)),
     [],
     'the time in the lane and on a tile'
   );
+  // Minutes and hours, and never the seconds since the hub went.
+  const minutes = (text) =>
+    /^\d+ min$/.test(text)
+      ? parseInt(text)
+      : Number(/^(\d+) h/.exec(text)?.[1] ?? NaN) * 60;
+  for (const [i, before] of old) {
+    const now = await tab
+      .locator('mc-tile')
+      .nth(i)
+      .locator('.tile-time')
+      .textContent();
+    assert.ok(
+      minutes(now) >= minutes(before),
+      `tile ${i + 1} was not read for ${before}, and says ${now}`
+    );
+  }
   hub('start', '--demo=twenty');
   await tab.waitForFunction(
     (count) =>

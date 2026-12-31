@@ -303,7 +303,24 @@ describe('while the hub does not answer', () => {
 });
 
 describe('the time while the hub does not answer', () => {
-  it('is the same in the lane and on every tile, at every moment', async () => {
+  it('goes on from its own, older one on a tile that was not read before', async () => {
+    const old = { statusSince: ago(9 * MIN), readAt: ago(9 * MIN) };
+    const { tiles, hub, pass } = await board([
+      session(1),
+      session(2, { ...old, status: 'stale', lastStatus: 'working' }),
+    ]);
+    const times = () =>
+      tiles().map((tile) => textOf(tile.querySelector('.tile-time')));
+    expect(times()).toEqual(['8 min', '9 min']);
+    hub.state.set(SILENT);
+    await pass(3 * MIN);
+    expect(times()).toEqual(['3 min', '12 min']);
+    expect(textOf(tiles()[1].querySelector('.tile-from'))).toContain(
+      'read 12 min ago'
+    );
+  });
+
+  it('is the same in the lane and on every tile that was read, at every moment', async () => {
     const { tiles, hub, pass, textOf: textIn } = await board(many(2));
     // The page finds out some time after the last word of the hub, and between two of its ticks.
     await pass(1300);
