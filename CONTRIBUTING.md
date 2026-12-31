@@ -77,11 +77,12 @@ Reads PR diff from stdin, calls Claude, emits review as result event.
 
 GitHub Actions runs on every push and pull request targeting `main`. The
 workflow `.github/workflows/ci.yml` runs `scripts/verify.mjs` and nothing
-else, so `pnpm verify` locally is the same check. One job runs all steps on Ubuntu. On
-Windows, three jobs share them: `Windows, checks` runs every step but
-`test-integration`, and `Windows, tests 1 of 2` and `2 of 2` run half of its files each.
-`pnpm verify (Windows)` is their common result, and passes only when all three ran and
-passed. A new step needs no change there. A job that takes longer than 10 minutes is
+else, so `pnpm verify` locally is the same check. On each system, several jobs share the
+steps. `Ubuntu, checks` and `Windows, checks` run every step but `test-integration`.
+`Ubuntu, tests` runs that one, and `Windows, tests 1 of 2` and `2 of 2` run half of its
+files each. `pnpm verify` is the common result of Ubuntu and `pnpm verify (Windows)` the one
+of Windows: each passes only when all jobs of its system ran and passed. A new step needs
+no change there. A job that takes longer than 10 minutes is
 stopped, and GitHub shows it as cancelled: that is the CI budget
 ([ROADMAP §7.5](docs/ROADMAP.md#75-moderation-the-ci-budget)).
 The steps, in order:
@@ -125,8 +126,9 @@ away from yours.
 ### Reading failures
 
 The failing step prints `pnpm verify --from=<step>`; fix and resume there. When
-`pnpm verify (Windows)` fails, look at the three `Windows, …` jobs: the reason is there.
-`pnpm verify --only=test-integration --shard=1/2` runs the files of one of them.
+`pnpm verify` fails in CI, look at the two `Ubuntu, …` jobs, and for `pnpm verify (Windows)`
+at the three `Windows, …` jobs: the reason is there.
+`pnpm verify --only=test-integration --shard=1/2` runs the files of one half of Windows.
 
 **Typecheck fails:** the error names the file and line. Don't reach for `// @ts-ignore` unless the cause is an upstream type bug.
 

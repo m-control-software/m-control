@@ -165,7 +165,7 @@ gh api -X POST $R/pulls -f base=main -f head=<branch> -f title="<title>" -F body
 gh api -X PUT $R/pulls/<n>/update-branch -f expected_head_sha=<checked commit>
 # 2. The commit to merge. The update runs in the background: look again until it changes.
 gh api $R/pulls/<n> --jq .head.sha
-# 3. Both CI jobs, on exactly that commit.
+# 3. The checks of both systems, on exactly that commit.
 gh api $R/commits/<sha>/check-runs --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'
 # 4. Draft to ready. This endpoint exists only in cloud sessions.
 gh api -X POST $R/pulls/<n>/ccr/ready_for_review
@@ -174,9 +174,10 @@ gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash -f sha=<sha>
 ```
 
 - Go on from step 3 only when `pnpm verify` and `pnpm verify (Windows)` are both
-  `completed` and `success`, and the three `Windows, …` checks are both too: after a
-  re-run on the same commit, `pnpm verify (Windows)` is the old one for about three
-  minutes, and for some seconds after the last part has ended. A merge from `main` is a new commit, so an earlier green run does not count.
+  `completed` and `success`, and the two `Ubuntu, …` and three `Windows, …` checks are both
+  too. The first two are common results, which GitHub makes only when the parts have ended:
+  after a re-run on the same commit they are the old ones for some minutes, and for some
+  seconds after the last part has ended. A merge from `main` is a new commit, so an earlier green run does not count.
 - When step 1 reports a conflict, the branch goes back to a fixer, who merges
   `main` into it.
 - When step 5 answers 409, the branch has moved. Look at what is new, then start
