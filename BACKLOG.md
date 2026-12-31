@@ -1400,6 +1400,8 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
 - `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
 - From B-130 (#74): when the built `index.html` ever lacks the exact line of the title, a demo is titled "m-control", and only `smoke-page` notices.
+- From B-111 (#69): with an open notice the arrow keys take the focus out of the dialog to "Settings". When the window changes between strip and bar, the focus of a control of the bar is nobody's. At 640 × 480 the right
+  arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice, and scrolling only in Atkinson at 844 × 300 and 640 × 240.
 - `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
 
