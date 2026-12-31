@@ -117,6 +117,11 @@ describe('the spots', () => {
     expect(sizeOf(9).spots).toBe(SPOTS.many);
   });
 
+  it('go to the end of the last row', () => {
+    // Three columns, so eight sessions leave one.
+    expect(planIn(844, 300, 8)).toMatchObject({ columns: 3, spots: 9 });
+  });
+
   it('are only as many as there is room for, unless a session needs one', () => {
     // Two columns of compact tiles, and two rows on the screen.
     expect(planIn(640, 240, 1)).toMatchObject({ spots: 4, scrolls: false });
@@ -160,7 +165,7 @@ describe('a board without room', () => {
     const before = planIn(2560, 720, 8);
     expect(planIn(2560, 720, 9, false)).toEqual({
       ...before,
-      spots: 9,
+      spots: 12,
       scrolls: true,
     });
     expect(planIn(2560, 720, 8, true)).toEqual(planIn(2560, 720, 9));

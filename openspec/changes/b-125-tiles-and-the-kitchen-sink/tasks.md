@@ -6,67 +6,67 @@ names it. Group 8 is questions 2 and 6 and is built last, or not at all.
 
 ## 1. The plan of the board, in the tokens
 
-- [ ] 1.1 `packages/tokens/src/board.ts`: `boardPlan`, the grids of the three layouts and `TILE_MIN` as data. Tests: the
+- [x] 1.1 `packages/tokens/src/board.ts`: `boardPlan`, the grids of the three layouts and `TILE_MIN` as data. Tests: the
   table of design 1; 8 sessions at 2560 × 720 (large, 4 columns), 1920 × 900, 1720 × 800 and 1100 × 800 (large, fewer
   columns), 844 × 300 (compact); both sides of each smallest size; 0, 1, 8, 9, 20 and 21 sessions; that
   `TILE_MIN.large.width` is at most 67
-- [ ] 1.2 The limits of the wait bar as data
+- [x] 1.2 The limits of the wait bar as data
 
 ## 2. What a tile says
 
-- [ ] 2.1 `tileWords`: every status, inferred with each `statusSource`, each field that is null, a place that is not
+- [x] 2.1 `tileWords`: every status, inferred with each `statusSource`, each field that is null, a place that is not
   known, the times at 0 s, 59 s, 59 min, 9 h 59 and 2 d
-- [ ] 2.2 The same while the hub does not answer: every status, `unknown` stays, the time of the hub on every tile
+- [x] 2.2 The same while the hub does not answer: every status, `unknown` stays, the time of the hub on every tile
   (question 5), an inferred last status, no surface (question 4: the second line of a compact tile)
-- [ ] 2.3 The three short forms, and the one of an inferred status (question 3)
+- [x] 2.3 The three short forms, and the one of an inferred status (question 3)
 
 ## 3. The tile and the board
 
-- [ ] 3.1 The tile with its styles as a file: large and compact, every look of `STATUSES`, the wait bar, `role="group"`
+- [x] 3.1 The tile with its styles as a file: large and compact, every look of `STATUSES`, the wait bar, `role="group"`
   with its label. No look of a control
-- [ ] 3.2 The board: measures its `clientWidth`, follows `boardPlan`, scrolls with a stable gutter, joins tiles of one
+- [x] 3.2 The board: measures its `clientWidth`, follows `boardPlan`, scrolls with a stable gutter, joins tiles of one
   project, asks for the short forms after a render (question 1: A is what `boardPlan` does)
-- [ ] 3.3 One clock of a second; a compact tile changes nothing on the page for a reading that changes no word, with a
+- [x] 3.3 One clock of a second; a compact tile changes nothing on the page for a reading that changes no word, with a
   test that counts
-- [ ] 3.4 More than 20 sessions: the last spot, and how many of the hidden ones wait
-- [ ] 3.5 The board in the place of `<mc-board-says>`, for `live` and `silent` only; `boardWords` loses its sentences
+- [x] 3.4 More than 20 sessions: the last spot, and how many of the hidden ones wait
+- [x] 3.5 The board in the place of `<mc-board-says>`, for `live` and `silent` only; `boardWords` loses its sentences
   about sessions; the arrow keys reach a tile
 
 ## 4. While the hub does not answer
 
-- [ ] 4.1 The board stays while `silent`, with `heard()`; the sentence in `goneWords`
-- [ ] 4.2 `smoke-page`: after `hub stop`, no tile has a surface, and they are back after `hub start`
+- [x] 4.1 The board stays while `silent`, with `heard()`; the sentence in `goneWords`
+- [x] 4.2 `smoke-page`: after `hub stop`, no tile has a surface, and they are back after `hub start`
 
 ## 5. Names
 
-- [ ] 5.1 `fitName`: the middle of project and branch, whole letters, only the start below 7; run by a `ResizeObserver`
+- [x] 5.1 `fitName`: the middle of project and branch, whole letters, only the start below 7; run by a `ResizeObserver`
   on the names, and never by a reading. Tests: a time that grows next to a name; a name of emoji
-- [ ] 5.2 The tooltip: mouse (`pointerType`), keyboard (`:focus-visible`), never after a tap, only what is cut, inside of
+- [x] 5.2 The tooltip: mouse (`pointerType`), keyboard (`:focus-visible`), never after a tap, only what is cut, inside of
   the board, Esc, placed anew after a scroll
 
 ## 6. The kitchen sink and `pnpm look`
 
-- [ ] 6.1 `#/kitchen-sink` with the stages of design 6, and its sentence on top
-- [ ] 6.2 `pnpm look`: the second part on the built page; ends with 2 without a build, with a status that is missing, or
+- [x] 6.1 `#/kitchen-sink` with the stages of design 6, and its sentence on top
+- [x] 6.2 `pnpm look`: the second part on the built page; ends with 2 without a build, with a status that is missing, or
   when it does not find its planted mistakes. `look` behind `build` in `verify-steps.mjs`, with its test
-- [ ] 6.3 Find `TILE_MIN` and the short forms with the stages, in every font. Nothing is cut, and no tile on the strip
+- [x] 6.3 Find `TILE_MIN` and the short forms with the stages, in every font. Nothing is cut, and no tile on the strip
   gets narrower for it
-- [ ] 6.4 `smoke-page`: `#/kitchen-sink` from the hub without a report, with its sentence; `twenty` in every window,
+- [x] 6.4 `smoke-page`: `#/kitchen-sink` from the hub without a report, with its sentence; `twenty` in every window,
   with `findProblems` on the board alone at three places of its scrolling (design 7)
 
 ## 7. What moves
 
-- [ ] 7.1 A tile that starts to wait pulses three times, and not with reduced motion
-- [ ] 7.2 The kind of tile changes with the number only after 10 seconds without a touch, and the board scrolls until
+- [x] 7.1 A tile that starts to wait pulses three times, and not with reduced motion
+- [x] 7.2 The kind of tile changes with the number only after 10 seconds without a touch, and the board scrolls until
   then; with the window at once
 
 ## 8. The top of the lane (question 2, B; question 6, B)
 
-- [ ] 8.1 In `lane-top`, as an `h2`: the count and "read clearly"; "Nothing needs you" with the names; "Can't tell";
+- [x] 8.1 In `lane-top`, as an `h2`: the count and "read clearly"; "Nothing needs you" with the names; "Can't tell";
   nothing while the hub does not answer. Its cases in the kitchen sink
-- [ ] 8.2 "These sessions are made up." on the page of a demo
+- [x] 8.2 "These sessions are made up." on the page of a demo
 
 ## 9. Documents
 
-- [ ] 9.1 `docs/design/README.md`, the two guides, `CHANGELOG.md`, as `design.md` lists them
-- [ ] 9.2 Remove `pictures/` before the archive
+- [x] 9.1 `docs/design/README.md`, the two guides, `CHANGELOG.md`, as `design.md` lists them
+- [ ] 9.2 Remove `pictures/` and `built/` before the archive, after the answers of the owner

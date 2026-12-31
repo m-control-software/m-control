@@ -34,7 +34,7 @@ export interface BoardPlan {
   density: Exclude<DensityId, 'mini'>;
   /** In units. */
   rowHeight: number;
-  /** How many spots are drawn, with those that no session has. */
+  /** How many spots are drawn, with those that no session has: up to the end of the last row. */
   spots: number;
   scrolls: boolean;
 }
@@ -89,7 +89,7 @@ export function boardPlan(
       columns,
       density,
       rowHeight,
-      spots: Math.max(count, Math.min(spots, rows * columns)),
+      spots: needed * columns,
       scrolls: needed * (rowHeight + BOARD_GAP) - BOARD_GAP > height + 0.01,
     };
   };

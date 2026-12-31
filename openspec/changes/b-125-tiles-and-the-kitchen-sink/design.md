@@ -22,6 +22,35 @@ served by a demo hub or opened as `pnpm look` will open it. Five have something 
 one: `q2-b-lane-every-case`, `q4-a`, `q4-b`, `q5-b`, `q6-a`, `q6-b`, `hub-gone-twenty-low-dark`. The others were checked
 by the measurement only.
 
+## As built, and what differs from this design
+
+Built in the night to 2026-12-31. Pictures of the built page, half as large as on the screen, are in [built/](built/),
+with the names `<scene>-<strip|desktop|ultrawide|low>-<dark|light>.png`; they go before the merge too.
+
+- **A board has empty spots,** as the approved [picture of one session](../../../docs/design/images/strip-one-session.png)
+  has them. This design had overlooked it, and one session would have been a tile over the whole height. So the number of
+  sessions changes the size of a tile only between 8 and 9.
+- `TILE_MIN` is 63 × 44 and 38 × 23, proven in five fonts. Three more texts needed a shorter form: "Answer in the app",
+  "Cannot say if it waits", and "No name" or "?" for "Project unknown".
+- **The short forms are not an attribute.** A script writes a text into its place, a name without its middle or the first
+  form that fits, all of them measured in one layout (`src/tile/fit.ts`).
+- With nothing that waits the lane also says "4 working, 1 idle, 1 done", as the approved picture has it.
+- `no-eval` is imported by `hub.ts` too: a place that is loaded later moved zod in front of it, and the policy of the hub
+  refused what zod does then. Only `smoke-page` could see that.
+- `pnpm look` ends with 2 also when the built page is older than its sources.
+
+### 7. Where a browser says since when it is signed in, and as which device
+
+Found while building. Until now the place of the board says "This browser is signed in since 30 December, as 3f9a1c2e",
+which is how you find your line in `mctl hub devices` (B-126). Tiles take that place.
+
+- **A: only while the hub has no session. This is built.** No real hub has a session before B-109, so only the demo loses
+  it today. Leads to: with sessions, the page of a browser does not say any more which device it is.
+- **B: also in the settings, under About** (B-111), which has the versions already. Leads to: it is always there, one tap
+  away. **One line** there, once that page exists.
+
+**Advice: A now, and B with B-111.**
+
 ## Questions for the owner
 
 ### 1. A low window with more sessions than fit
