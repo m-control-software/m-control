@@ -88,6 +88,10 @@ A process list that could not be read SHALL NOT end a session.
 - **WHEN** a later session runs with the PID of a session that has ended
 - **THEN** it is another session, with another id
 
+#### Scenario: An ended session is read again
+- **WHEN** a source still lists a session whose process was reported as gone
+- **THEN** it stays `ended`
+
 #### Scenario: The process list fails
 - **WHEN** the processes cannot be listed
 - **THEN** no session is `ended` because of that
@@ -160,11 +164,16 @@ have the status `failed`.
 ### Requirement: One reading decides the status of a session
 When several sources report the same session, the status SHALL come from one of their readings: a verified one before
 an inferred one, and among those the one that was read last. The session SHALL name that source. A reading that is too
-old SHALL NOT decide. A process that any current reading reports as gone or replaced SHALL end the session.
+old SHALL NOT decide, and one that cannot tell the status SHALL decide only when no other one can. A process that
+any current reading reports as gone or replaced SHALL end the session.
 
 #### Scenario: A log and a registry disagree
 - **WHEN** a log lets a session look idle and a registry says that it waits
 - **THEN** the session waits, and names the registry as its source
+
+#### Scenario: One source sees nothing and another one sees a wait
+- **WHEN** a verified reading cannot say whether a turn runs, and a log shows an open request
+- **THEN** the session waits, marked as not verified, and names the log as its source
 
 #### Scenario: Only the inferred one is current
 - **WHEN** the reading of the registry is too old and the one from the log is not

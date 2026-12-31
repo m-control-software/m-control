@@ -189,6 +189,8 @@ One pure function. The first row that fits decides. "Fresh" is in decision 6.
 - **Row 12:** a request stops a turn, so a session without a turn is taken for idle, and says "Probably".
 - **`unknown` and `ended` claim nothing, so they are never inferred** (B-113). `ended` comes from a process list that
   was read, and a list that could not be read gives `null` and never `gone`.
+- **`ended` is final.** No later reading brings such a session back, and an old reading does not make it `stale`.
+  The model keeps it until the hub says that it is not shown any more; B-109 decides after which time.
 - **`lastStatus`** is what rows 3 to 12 gave at the last good reading, and `null` when that was row 13 or 8.
 - **`statusSince`:** with a request, since the oldest open one. Otherwise `since` of the reading, or the time of the
   read at which the model saw the status change. A status that the hub found when it first saw the session, without a
@@ -205,6 +207,8 @@ One pure function. The first row that fits decides. "Fresh" is in decision 6.
 among equals the one that was read last. `statusSource` is the source of that reading. One exception: `gone` or
 `replaced` from any fresh reading ends the session, because a process that is gone runs no turn.
 
+- **A reading that only gives `unknown` (rows 8 and 13) decides when no other fresh reading says more.** Otherwise a
+  source that sees nothing would cover one that sees a wait.
 - A source that cannot say a fact does not get its gap filled from another one. Mixed facts would need a `statusSource`
   for each, and the contract has one.
 - **This rule is not enough for hooks, and that is left to B-202.** A registry is read every two seconds and a hook
