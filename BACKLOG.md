@@ -56,7 +56,10 @@ holds that item back.
 - [x] **O-4** · Market research in separate agents. Done 2026-12-22: four reports,
   merged in B-029.
 - [x] **O-5** · Decide D-02 and D-03. Done 2026-12-22: Node 24 LTS and pnpm.
-- [ ] **O-6** · Connect the Xeneon and look at the approved design on it, before B-108 starts. Moved
+- [x] **O-6** · **Done on 2026-12-31,** on the real Xeneon with the demo of f2ab688, with a browser in full screen: a finger hits every button; the smallest text is readable from the chair; in a dark room it is a little too bright, by day
+  and with a light on it is right (I-27); the pulse helps, and is a little weak in strong light, which may be better so (O-17); everything in the settings fits without scrolling. **A tap takes the focus from the window that he types
+  in** (B-108). The red alert and the second before Approve are not built yet, so B-209 and B-303 show them again.
+  Connect the Xeneon and look at the approved design on it, before B-108 starts. Moved
   on 2026-12-27 from B-102: the owner connects the screen when there is something to run on it, and
   sizes, brightness and motion are tokens, so what is wrong gets corrected in one place. If the
   dashboard already runs by then, judge that instead of the mockup: best after B-111, when it has tiles and the settings. For the mockup, any
@@ -1446,7 +1449,10 @@ file in the session of the orchestrator, and a model that did not write the scri
 Done when: the owner can record every situation of the list in one go, the check fails on a planted path, address and token, and B-109 and B-203 can use the result.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`todo` · S · deps: B-116, B-123, O-6
+`todo` · M · deps: B-116, B-123, O-6
+**The first question is answered (O-6, 2026-12-31): a tap in a browser on the Xeneon takes the focus,** and the letters no longer reach the window that the owner types in. So a plain browser is not enough, and this is an M: a proposal
+first, with the ways side by side and a trial of each on the owner's machine before one is chosen. A native window is the first compiled Windows program of this repository: who builds it, how an install gets it, and what a company laptop
+says to an unsigned one belong into the proposal, and into an ADR.
 A full-screen window on the Xeneon, which Windows treats as an ordinary touch
 monitor, so iCUE is not required. Settle one question first: does tapping a
 browser kiosk take focus from the window you are typing in? If it does, use a
@@ -2247,3 +2253,8 @@ starts. It needs a third topic with one entry for each source. After B-109, and 
 `idea` · S
 Found with B-130 (#74), and older than it. Every fault of a start is "not found on PATH", also a file without the right to run it. A runtime that is a wrapper leaves its child running after the 10 s,
 and one that ignores the end signal holds `doctor` until it ends by itself.
+
+### I-27 · Dim a screen in the evening
+`idea` · S
+From the owner (O-6, 2026-12-31): in a dark room the Xeneon is a little too bright, by day it is right. Two ways. The page draws itself darker, by one more choice in Appearance or by the hour: easy, works everywhere, and the light behind
+the panel stays as it is. Or the hub sets the brightness of the monitor itself, which Windows can do for monitors that allow it (DDC/CI): nobody has tried whether the Xeneon does. The buttons of the monitor work until then.
