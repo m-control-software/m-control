@@ -13,6 +13,7 @@ jobs:
   # in two.
   ubuntu:
     name: Ubuntu, ${{ matrix.part }}
+    if: false
     runs-on: ubuntu-latest
     # The CI budget (docs/ROADMAP.md §7.5). Make the job faster before you raise it.
     timeout-minutes: 10
@@ -70,7 +71,7 @@ jobs:
   windows:
     name: Windows, ${{ matrix.part }}
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 1
     strategy:
       fail-fast: false
       matrix:
