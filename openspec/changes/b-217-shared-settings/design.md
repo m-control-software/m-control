@@ -215,7 +215,7 @@ who may read the settings does not depend on what they are. A change is one entr
 
 ### What it shows
 
-As [the mockup](../../../docs/design/images/strip-settings-alerts.png), left column only. The right column of the mockup
+As the mockup (`docs/design/images/strip-settings-alerts.png`), left column only. The right column of the mockup
 (what a failure does, sound, quiet hours) comes with B-209 and B-210.
 
 ```
