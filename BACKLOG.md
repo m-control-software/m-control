@@ -228,10 +228,9 @@ holds that item back.
 - [x] **O-14** · Done 2026-12-28. Push the tag `v0.4.0`: a cloud session cannot. In the checkout, on any computer:
   `git switch main`, `git pull --ff-only`, `git tag -a v0.4.0 a11e4d0 -m "m-control v0.4.0"`,
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
-- [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
+- [x] **O-15** · **All eleven parts are done on 2026-12-31;** one fault found, the ring of the keyboard focus in the settings (B-134). **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
-  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too. **Parts 5 to 10 are done** (the same day; the tiles look good to the owner).
-  **Part 11 is left,** best with one set of installs, before B-108.
+  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too. **Parts 5 to 11 are done** (the same day, part 11 on f2ab688; the tiles look good to the owner).
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -1411,11 +1410,14 @@ Done when: nothing stays behind after Ctrl+C, with a test; the journey fails whe
 ### B-134 · The rest of the kitchen sink, and faults of the keyboard
 `todo` · S · deps: B-111, B-131
 Cut from B-131 on 2026-12-31.
+- **First, found by the owner on Windows (O-15 part 11): the ring of the keyboard focus is cut in the list of the sections.** `.sections-list` in `apps/dashboard/src/shell/places.css` scrolls, so it cuts what lies outside of its own box:
+  the left and right side of every ring, the top of the first one and the bottom of the last one. The board has the same case solved (`.board.is-scrolling` in `tile.css`). No check saw it, nor the verifier: `smoke-page` has to look at
+  the ring of every control, in every place and window, and find one that something cuts or covers.
 - The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
 - From B-111 (#69): with an open notice the arrow keys take the focus out of the dialog to "Settings" (since B-124). When the window changes between strip and bar, the focus of a control of the bar is nobody's. At
   640 × 480 the right arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice.
 - In 640 × 240 the tooltip can lie over the time of its own tile (B-125).
-Done when: every component of the page is in the kitchen sink, and each fault of the keyboard has a test.
+Done when: every component of the page is in the kitchen sink, each fault of the keyboard has a test, and a ring that is cut anywhere on the page fails `smoke-page`.
 
 ### B-132 · Divide the Ubuntu job of CI
 `done` · S · deps: B-117
