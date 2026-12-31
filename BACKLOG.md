@@ -230,15 +230,14 @@ holds that item back.
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
-  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Parts 2 and 5 to 10 are left,** best with one set of installs, before B-108.
+  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too.
+  **Parts 5 to 10 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
   2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
-     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
-     now that B-118 is merged. Do it before B-108. B-105 is merged, so do part 5 with the same
-     installs.
+     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. **Done.** Git Bash gives
+     the prompt back after `hub start` and after the installer.
   3. **B-114:** the steps under "Check by hand on Windows" in #49, from a checkout of `main`. The hub refuses a foreign
      address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. **Done.**
   4. **B-118:** the four commands under "Check by hand on Windows" in #55, from a checkout of `main`. A hub writes a
@@ -1427,11 +1426,12 @@ is about personal data in a public repository.
   and its request; a menu opened and closed, a new chat in the same terminal, a normal end, a killed window; in a terminal, in the desktop app, and in VS Code with a permission prompt open.
 - A reused PID cannot be recorded. Whoever makes one from a recording says so in the file.
 Proposal in #75, attacked with the real Claude Code on Linux and corrected on 2026-12-31. It is an M now: 21 situations in three parts, one of them the short run that B-109 needs. The reader of recordings for tests and
-the made-up reused PID went to B-109. **It waits for the owner's answers.**
+the made-up reused PID went to B-109. **Answered by the owner on 2026-12-31, as advised:** 1 A (a private Windows computer, if it has Claude Code), 2 A (he attaches the
+file in the session of the orchestrator, and a model that did not write the script reads it before the commit), 3 A (the script asks him about a word that it does not know), 4 A (all of it, in two parts with a break). No hooks.
 Done when: the owner can record every situation of the list in one go, the check fails on a planted path, address and token, and B-109 and B-203 can use the result.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`todo` · S · deps: B-116, B-123, O-6; O-15 part 2 first
+`todo` · S · deps: B-116, B-123, O-6
 A full-screen window on the Xeneon, which Windows treats as an ordinary touch
 monitor, so iCUE is not required. Settle one question first: does tapping a
 browser kiosk take focus from the window you are typing in? If it does, use a
@@ -1441,8 +1441,8 @@ display id, and place it again after sleep. Start the hub at logon without a
 console window or admin rights. Decide also what starts it again after a crash: since B-104, nothing does.
 Decide with it what becomes of the exception in the `cli` spec: a program that reads the output of Windows PowerShell
 5.1, or of a pipeline in PowerShell 7, waits until a hub started there ends. A hidden PowerShell in between solves it in
-0.4 s and about 40 lines, but looks like malware (#48). A hub that the system starts may not need it. O-15 says whether
-Git Bash has the same fault.
+0.4 s and about 40 lines, but looks like malware (#48). A hub that the system starts may not need it. Git Bash does
+not have that fault (O-15 part 2, 2026-12-31).
 The autostart never starts a demo hub (B-106).
 If B-109 is merged by then, look here at its real sessions on the strip: a start, an end and a permission prompt within about two seconds.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
