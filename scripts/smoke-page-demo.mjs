@@ -8,6 +8,7 @@
 //   3. A page that nobody has told that it is one, as behind a dev server, shows them with the first
 //      message of the stream.
 //   4. Its commands are those of the demo, and its sessions are there.
+//   5. Chrome would install it under another name than the page of the real hub.
 
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -16,6 +17,7 @@ import {
   WINDOWS,
   checkWindow,
   keepOldCredential,
+  resizeWindow,
 } from './smoke-page-shell.mjs';
 
 /** For what is over the page of every window anyway: each layout, a low one, and one higher than wide. */
@@ -23,7 +25,13 @@ const FEW = WINDOWS.filter(([width]) =>
   [2560, 844, 640, 1920, 3440].includes(width)
 );
 const FIRST = 'not signed in';
-const SESSIONS = '20 sessions, not shown yet';
+
+/** The page is signed in, and shows what the demo has. */
+const waitForTiles = (tab, count) =>
+  tab.waitForFunction(
+    (n) => document.querySelectorAll('mc-board mc-tile').length === n,
+    count
+  );
 
 /** Runs in an empty page: what colour a picture has in the middle of each of its edges. */
 async function edgesOf(png) {
@@ -159,7 +167,7 @@ export async function checkDemo({
         });
         const { places } = await isDemo(tab, what);
         if (state !== FIRST) continue;
-        await real.tab.setViewportSize({ width, height });
+        await resizeWindow(real.tab, width, height);
         await real.tab.locator(`html[data-layout=${window[2]}]`).waitFor();
         const seen = await isReal(real.tab, what);
         assert.deepEqual(places, seen.places, `${what}: something has moved`);
@@ -167,7 +175,7 @@ export async function checkDemo({
     };
     await inEveryWindow(FIRST);
     await tab.goto(openFile('--demo'));
-    await tab.getByText(SESSIONS).waitFor();
+    await waitForTiles(tab, 20);
     await inEveryWindow('signed in');
     // The rest is the same frame and the same label in other colours.
     if (colorScheme === 'light') {
@@ -209,8 +217,20 @@ export async function checkDemo({
   await tab.getByText('Not signed in.').waitFor();
   await isReal(tab, 'before the stream');
   await tab.goto(openFile('--demo'));
-  await tab.getByText(SESSIONS).waitFor();
+  await waitForTiles(tab, 20);
   await isDemo(tab, 'after the stream');
   assert.deepEqual(reports, [], 'a page that nobody told: the browser reports');
+
+  // ----- 5. The app -----
+  const cdp = await tab.context().newCDPSession(tab);
+  const appOf = async (at) => {
+    await tab.goto(at);
+    const { errors, data } = await cdp.send('Page.getAppManifest');
+    assert.deepEqual(errors, [], `the manifest of ${at}`);
+    const { name, short_name } = JSON.parse(data);
+    return [name, short_name];
+  };
+  assert.deepEqual(await appOf(demo), ['m-control demo', 'm-control demo']);
+  assert.deepEqual(await appOf(address), ['m-control', 'm-control']);
   await tab.context().close();
 }

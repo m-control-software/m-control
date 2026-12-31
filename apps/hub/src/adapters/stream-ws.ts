@@ -34,6 +34,8 @@ export interface StreamSocketsOptions {
   find(credential: string): Device | undefined;
   /** A stream of this device has begun. */
   onBegun(deviceId: string): void;
+  /** One is over, whoever has ended it. */
+  onEnded(deviceId: string): void;
   onFault(fault: unknown): void;
   limits?: Partial<StreamLimits>;
 }
@@ -226,9 +228,11 @@ class Connection {
   };
 
   private release(): void {
+    const { deviceId } = this;
     clearTimeout(this.timer);
     this.leave?.();
     this.leave = undefined;
     this.deviceId = undefined;
+    if (deviceId !== undefined) this.options.onEnded(deviceId);
   }
 }

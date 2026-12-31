@@ -7,8 +7,8 @@
 //   pnpm verify --skip=look       every step but one
 //   pnpm verify --shard=1/2       the first half of the files of test-integration
 //
-// `--only` and `--skip` can be there more than once. CI divides the Windows job with
-// them; test/agent-config.test.ts proves that its parts together leave nothing out.
+// `--only` and `--skip` can be there more than once. CI divides each system with them;
+// test/agent-config.test.ts proves that its parts together leave nothing out.
 // The steps are in verify-steps.mjs.
 //
 // A step that needs something from outside of npm (ruff, pwsh + PSScriptAnalyzer, or

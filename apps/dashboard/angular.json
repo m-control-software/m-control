@@ -62,6 +62,9 @@
             "buildTarget": "dashboard:build:development",
             "host": "127.0.0.1",
             "proxyConfig": "proxy.conf.json"
+          },
+          "configurations": {
+            "demo": { "proxyConfig": "proxy.demo.conf.json" }
           }
         },
         "test": {

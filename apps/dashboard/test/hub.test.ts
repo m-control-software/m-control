@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CONTRACT_VERSION, type Notice, STREAM } from '@m-control/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Now } from '../src/now';
 import {
   FakeBrowser,
   FakeHub,
@@ -84,6 +85,19 @@ describe('a page that is signed in', () => {
     expect(tab.is).toBe('starting');
     await pass(5000);
     expect(tab.is).toBe('silent');
+  });
+
+  it('reads its clock with every message, so no time on it is from before that one', async () => {
+    const tab = await live();
+    // Between two ticks of the clock, wherever they are.
+    for (const ms of [1300, 1450, 1700]) {
+      await pass(ms);
+      hub.put(sessionOf(1, { readAt: new Date().toISOString() }));
+      const sent = Date.now();
+      await pass(50);
+      expect(tab.page.sessions()).toHaveLength(1);
+      expect(TestBed.inject(Now).now()).toBeGreaterThanOrEqual(sent);
+    }
   });
 
   it('has what the hub has, as it changes', async () => {
@@ -223,7 +237,7 @@ describe('a hub that is gone', () => {
       await pass(180_000);
       expect(tab.is).toBe('silent');
       expect(tab.page.heard()).toBe(heard);
-      expect(tab.page.now()! - heard).toBeGreaterThan(175_000);
+      expect(TestBed.inject(Now).now() - heard).toBeGreaterThan(175_000);
     }
   );
 
@@ -364,7 +378,7 @@ describe('a page that is shown again', () => {
     await pass(20);
     expect(tab.is).toBe('silent');
     expect(tab.page.heard()).toBe(heard);
-    expect(tab.page.now()).toBeGreaterThan(heard! + 600_000);
+    expect(TestBed.inject(Now).now()).toBeGreaterThan(heard! + 600_000);
   });
 
   it('connects at once, whatever the pause', async () => {
@@ -499,6 +513,22 @@ describe('what the end of a stream means', () => {
     hub.closesWith = null;
     await pass(30_000);
     expect(tab.is).toBe('live');
+  });
+
+  it('too many are open, also after it was live: a code that comes meanwhile is kept', async () => {
+    const tab = await live();
+    // The hub goes on without this browser, and is full. No hub of today ends a stream like this.
+    hub.known.clear();
+    hub.closesWith = closeCodes.TOO_MANY;
+    hub.open[0].hangUp(closeCodes.TOO_MANY);
+    await pass(100);
+    expect(tab.is).toBe('full');
+    hub.codes.add('a-code');
+    tab.page.offerCode('a-code');
+    hub.closesWith = null;
+    await pass(1000);
+    expect(tab.is).toBe('live');
+    expect(hub.traded).toEqual(['a-code']);
   });
 
   it('is nothing when the page has closed it', async () => {
@@ -925,6 +955,20 @@ describe('the notices of the hub', () => {
     hub.open[0].hangUp(1006);
     await pass(1000);
     expect(tab.page.notices()).toEqual(['devices-lost']);
+  });
+
+  it('are back when another tab has emptied the storage, as after a reload', async () => {
+    const tab = await live();
+    const other = browser.open();
+    await pass(1000);
+    other.page.close('store-replaced');
+    await pass(50);
+    expect(tab.page.notices()).toEqual(['devices-lost']);
+    browser.storage.clear();
+    // The browser names no key then.
+    tab.window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    expect(tab.page.notices()).toEqual(KINDS);
+    expect(tab.is).toBe('live');
   });
 
   it('stay while the hub does not answer, and go when nobody is signed in', async () => {

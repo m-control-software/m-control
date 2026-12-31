@@ -17,7 +17,12 @@ import { FakeBrowser, FakeHub, sessionOf } from './fake-hub';
  */
 
 const STEPS = 400;
-const SEEDS = [1, 2, 3];
+/** 14 has no full hub in so many steps, and goes on until it had one. */
+const SEEDS = [1, 2, 3, 14];
+/** A run that was never in one of these shows nothing about it. */
+const STATES = ['live', 'silent', 'not-signed-in', 'full', 'unfit'];
+/** Each for more than a second. */
+const ENOUGH = 20;
 const SLICE_MS = 50;
 
 /** mulberry32: the same numbers for the same seed, on every machine. */
@@ -168,7 +173,12 @@ it.each(SEEDS)(
       if (from === TROUBLE) trouble = Date.now();
       from[name]();
     };
-    for (let step = 0; step < STEPS; step += 1) {
+    const missing = () => STATES.filter((is) => (seen.get(is) ?? 0) <= ENOUGH);
+    for (
+      let step = 0;
+      step < STEPS || (missing().length > 0 && step < 5 * STEPS);
+      step += 1
+    ) {
       const what = below(10);
       if (what < 3) pick(TROUBLE);
       else if (what < 5) {
@@ -183,9 +193,7 @@ it.each(SEEDS)(
       }
     }
     tab.close();
-    // Or this would show nothing.
-    for (const is of ['live', 'silent', 'not-signed-in', 'full', 'unfit'])
-      expect(seen.get(is), is).toBeGreaterThan(20);
+    expect(missing()).toEqual([]);
   },
   60_000
 );

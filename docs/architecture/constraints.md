@@ -3,7 +3,7 @@
 The hard rules of m-control. Each one is followed by the current code; if the
 code and this document disagree, one of them is a bug — fix it or amend the
 rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
-`packages/contracts`, `packages/tokens`, `apps/hub`, `apps/mctl` and `tools`, carry the condensed version for day-to-day work.
+`packages/contracts`, `packages/agents`, `packages/tokens`, `apps/hub`, `apps/mctl` and `tools`, carry the condensed version for day-to-day work.
 
 ---
 
@@ -176,11 +176,12 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | Discovery + schema | Manifest shape, runtime, kebab-case id, config-key shape, `timeoutMs`, `tags`; `manifest.v1.schema.json` must agree (`test/manifest-schema.test.ts`) |
 | `test/conformance.int.test.ts` | Per tool: layout, README documents every config key, listed in `AGENTS.md`, smoke config; a malformed request and missing required config both end in a well-formed `error` |
 | `test/docs.int.test.ts` | Relative links resolve; paths quoted in agent docs exist; a section named in quotes right after the path of a Markdown file is a heading there (history is not checked, and without an arrow only a name that starts with a capital letter or a digit is); skills are valid and indexed; each nested `AGENTS.md` has a `CLAUDE.md` that imports it and is named in the root one |
-| `test-support/unit-guard.ts`, `test/test-projects.int.test.ts` | A unit test starts no process and opens no port; every test file is in exactly one Vitest project, and `ng test` runs those of the dashboard |
-| `pnpm mutation` (StrykerJS), `.github/workflows/mutation.yml` | The unit tests notice enough of the changes made to `config.ts`, `discovery.ts` and `tools-roots.ts` of core; the threshold is in `stryker.config.mjs`. Runs for a pull request that changes core. `test/mutation.int.test.ts` checks that it cannot reach the real home folder |
+| `test-support/unit-guard.ts`, `test/test-projects.int.test.ts` | A unit test starts no process and opens no port; every test file is in exactly one Vitest project, `ng test` runs those of the dashboard, and Playwright those in `e2e/` |
+| `pnpm mutation` (StrykerJS), `.github/workflows/mutation.yml` | The unit tests notice enough of the changes made to `config.ts`, `discovery.ts` and `tools-roots.ts` of core, and to `packages/agents`; the thresholds are in `stryker.config.mjs` and `stryker.agents.config.mjs`. Runs for a pull request that changes one of them. `test/mutation.int.test.ts` checks that it cannot reach the real home folder |
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundles of `mctl` and the hub end to end, in a throwaway HOME |
 | `scripts/smoke-page.mjs` | The built page of the dashboard in the installed Chrome, from the built hub: the sign-in, the layouts, the brightness, the places, the app, and that the browser reports nothing |
+| `pnpm e2e` (Playwright), `apps/dashboard/e2e/` | Journeys over the built page with the sessions of a demo hub, in three windows with touch, and that `scripts/ui-shot.mjs` works |
 | `apps/hub/test/page.test.ts`, `test/hub-page.int.test.ts` | What the hub answers outside of `/api`: the page and its files, their headers, and nothing else. It goes on without its version folder |
 | `apps/hub/test/gate.test.ts`, `apps/hub/test/api.test.ts`, `apps/hub/test/server.int.test.ts` | Who gets in, also over a real socket: the address, the origin, the credential, the scope. A route without a scope keeps the hub from starting, and a new public one fails `packages/contracts/test/shapes.test.ts` |
 | `apps/hub/test/devices-file.test.ts` | `devices.json` after a crash, on a full disk and between two versions |

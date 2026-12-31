@@ -13,10 +13,10 @@ const AS = /signed in since [^,]+, as ([0-9a-f]{8})\./;
 const OUT = 'It was removed with mctl hub devices';
 
 export async function checkDevices({ hub, newContext, openTab, openFile }) {
-  /** The page of a browser of its own, for the hub or for its demo. */
-  const visit = async (context, ...demo) => {
+  /** The page of a browser of its own. */
+  const visit = async (context) => {
     const { tab, reports } = await openTab(context);
-    await tab.goto(openFile(...demo));
+    await tab.goto(openFile());
     await tab.getByText(AS).waitFor();
     const [, id] = AS.exec(await tab.locator('mc-shell').innerText());
     // An old page would not have it.
@@ -67,8 +67,14 @@ export async function checkDevices({ hub, newContext, openTab, openFile }) {
   await mine.close();
   await others.close();
 
-  const demo = await visit(await newContext(), '--demo');
-  hub('devices', 'remove', '--demo', demo.id);
+  // It has sessions, and says which device it is only without one.
+  const demo = await openTab(await newContext());
+  await demo.tab.goto(openFile('--demo'));
+  await demo.tab.locator('mc-tile').first().waitFor();
+  const id = await demo.tab.evaluate(() =>
+    JSON.parse(localStorage['m-control.credential']).device.slice(0, 8)
+  );
+  hub('devices', 'remove', '--demo', id);
   await demo.tab.getByText(`${OUT} --demo`).waitFor({ timeout: 1000 });
   assert.deepEqual(demo.reports, []);
   await demo.tab.context().close();

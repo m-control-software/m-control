@@ -124,10 +124,10 @@ This section keeps the detail.
 |------|------|--------|
 | `packages/core` | Tool runtime: discovery, config, runner, events. Unchanged contracts. | yes |
 | `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | yes, with the core of a session; `AttentionItem` comes with B-209, capabilities with B-401 |
-| `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | B-109 with the Claude observer; B-201 adds the session model |
+| `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | yes, with the session model (B-201); B-109 adds the Claude reader |
 | `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), with devices and scopes (B-114), with the event stream (B-115) and with the page of the dashboard (B-105); B-109 brings the first sessions. Its store came with B-119 |
-| `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124) and follows the stream (B-123). B-125 brings the tiles |
+| `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124), follows the stream (B-123) and has a tile for each session (B-125) |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
 | `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601) or a native kiosk window, if B-108 needs one. Talks to the hub only through its API. | when needed |
 | `tools/**` | Tool processes. Providers are tools that declare `provides`. | yes |
@@ -139,10 +139,10 @@ Where agent code goes:
   lists, so also the transcript preview (B-211) and the skills catalog (B-310). **What
   writes to a session is `apps/hub`.** Hook settings are not a session: that code is in
   `packages/agents`, and only the CLI runs it.
-- **Two copies of the Claude reader exist on purpose.** B-109 ports
-  `tools/agents/agent-status/lib/claude-sessions.js` into `packages/agents`. A tool
-  imports nothing from the monorepo, so `agent-status` keeps its own copy until B-213
-  retires it.
+- **Two copies of the Claude reader will exist on purpose.** B-109 ports
+  `tools/agents/agent-status/lib/claude-sessions.js` into `packages/agents`, onto the session
+  model that is there. A tool imports nothing from the monorepo, so `agent-status` keeps
+  its own copy until B-213 retires it.
 
 ### Dependency rules (enforced by dependency-cruiser in `pnpm verify`, B-017)
 
@@ -357,9 +357,9 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Level | Share | Tool | Covers | PR budget |
 |-------|-------|------|--------|-----------|
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
-| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min for each half on Windows |
-| E2E | few | Playwright on the dashboard plus a **demo hub** (`mctl hub start --demo`), where a test sets each frame with `showDemo()` of core | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; a full nightly run is decided with them (§7.5) |
-| Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`) | `core` without the runner; later `contracts`, `agents` parsers and state, `hub/domain` | < 3 min, when a PR changes one of them |
+| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 4 min on Ubuntu (134 to 175 s on 2026-12-31), < 3 min for each half on Windows |
+| E2E | few | Playwright on the dashboard plus a **demo hub** (`mctl hub start --demo`), where a test sets each frame with `showDemo()` of core | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; screenshot baselines (Linux only) when something is worth their upkeep, none so far | < 3 min, the whole set on every PR (§7.5) |
+| Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`), once for each part with a score of its own | `core` without the runner, and `agents`; later `contracts`, `hub/domain` | < 3 min for each part, when a PR changes one of them |
 
 What makes a test unit or integration, and where each kind and the golden fixtures
 go: `docs/ai/CODING-GUIDELINES.md` → "Tests".
@@ -390,7 +390,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 - **Golden fixtures** do the same for the drivers and observers. The first item
   that reads a recording makes it: B-202 the hook payloads, B-203 the registry,
   B-302 the transcripts. Nobody writes one by hand and calls it recorded.
-- **`pnpm ui:shot`** (B-107) writes screenshots at the three viewports in
+- **`pnpm ui:shot`** (B-107) writes screenshots of a demo scene at the three viewports in
   both themes, so an agent can *see* what it built before saying it is done.
 - **Conformance kits** for capabilities. "Done" for a provider is a passing
   kit, not an agent's opinion.
@@ -411,15 +411,20 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   pass; GitHub shows it as cancelled. Ubuntu and Windows run in full on every pull
   request, whatever it changes, because Windows is the main platform.
 - **Windows is divided over three runners** (B-117): the integration tests in two
-  halves, and every other step. In one job it took 293 to 442 s, now the common result
-  is there after 165 to 181 s (three runs of the commit that was merged). When a test job passes
-  4 minutes, a third one is one more entry in `.github/workflows/ci.yml`. More workers
-  on one runner were no way out: not faster, and tests failed (measured in #51).
-- **There is no nightly run**: nobody would see it fail. This is decided again when the
-  Playwright tests come.
+  halves, and every other step. In one job it took 293 to 442 s, then the common result
+  was there after 165 to 181 s (three runs of the commit that was merged). On 2026-12-31 its
+  slowest part, `Windows, checks`, took 254 to 317 s. More workers on one runner were no way
+  out: not faster, and tests failed (measured in #51).
+- **Ubuntu is divided over two runners** (B-132): the integration tests, and every other
+  step. In one job it took 297 to 447 s, now the tests take 164 to 206 s, the other steps
+  220 to 266 s, and the common result is there after 257 to 281 s (three runs on 2026-12-31).
+- **When a test job passes 4 minutes, on either system,** give its tests one more shard: a new
+  entry in `.github/workflows/ci.yml`, and new `--shard` numbers in those that are there.
+- **There is no nightly run** (the owner, 2026-12-31): nobody would see it fail, and the whole
+  e2e set takes 12 s and runs on every pull request.
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its
-  own, and always in full. An incremental mode and a weekly full run come when it
-  takes more than 3 minutes.
+  own, and always in full, with a job for each part, side by side. An incremental mode
+  and a weekly full run come when one of them takes more than 3 minutes.
 - `verify` prints per-step timings. The commit message of a new gate gives its cost
   in seconds and the failure it prevents.
 - **A gate review every three months** (O-13 in `BACKLOG.md`, which has the date of the

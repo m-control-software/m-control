@@ -1,6 +1,9 @@
+import { TestBed } from '@angular/core/testing';
 import type { Notice } from '@m-control/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type HubState } from '../src/hub/hub';
+import { Now } from '../src/now';
+import { sessionOf } from './fake-hub';
 import { openPage, SIGNED_IN, textOf } from './page';
 
 /** What the lane says about the hub, and how a notice is read and closed by mouse and keyboard. */
@@ -66,11 +69,20 @@ describe('a hub that does not answer', () => {
     expect(gone()).not.toContain('Since');
   });
 
+  it('is told with where the board is from, when there is one', async () => {
+    const { hub, gone, settle } = await show({ is: 'silent' });
+    hub.heard.set(NOW - 3 * MIN);
+    hub.sessions.set([sessionOf(1)]);
+    await settle();
+    expect(gone()).toContain('for 3 min. The board shows what it said last. ');
+  });
+
   it('counts on by the clock, and tells a screen reader only once', async () => {
     const { hub, page, gone, settle } = await show({ is: 'silent' });
     hub.heard.set(NOW - 3000);
     await settle();
-    hub.now.set(NOW + 57_000);
+    vi.setSystemTime(NOW + 57_000);
+    TestBed.inject(Now).read();
     await settle();
     expect(gone()).toContain('for 1 min.');
     const age = page.querySelector('mc-hub-gone [aria-live=off]');

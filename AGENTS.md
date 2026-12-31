@@ -17,13 +17,14 @@ processes, growing into a control center for one developer's working day
 |------|------------|
 | `packages/core` | `@m-control/core`, the runtime library. No CLI concerns. |
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
+| `packages/agents` | `@m-control/agents`, the sessions of AI agents: what is known about each, and the status that follows. So far without a reader of a real agent. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
 | `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream and the page of the dashboard. |
 | `apps/dashboard` | `@m-control/dashboard`, the page that the hub serves, in Angular. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
-| `test-support/` | Vitest helpers for the tests of tools and of the event stream, imported as `@m-control/test-support`: an alias, not a package. Also the guard of the unit tests. |
+| `test-support/` | Vitest helpers for the tests of tools and of the event stream, imported as `@m-control/test-support`: an alias, not a package. Also the guard of the unit tests, and `demo-hub.mts`, a demo hub for a browser. |
 | `test/` | Repo-wide tests: conformance of every tool, scripts, docs. |
 | `scripts/` | What the commands below run, the installers, and `launcher/`, which an install puts outside of a version. |
 | `openspec/` | `specs/`: what the system does today. `changes/`: proposals. |
@@ -31,7 +32,7 @@ processes, growing into a control center for one developer's working day
 | `.claude/` | Skills, the verifier agent and hooks. Cursor uses the hooks too. |
 
 **Some folders have a guide of their own. Read it before you change anything
-there:** `packages/core/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/tokens/AGENTS.md`,
+there:** `packages/core/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/agents/AGENTS.md`, `packages/tokens/AGENTS.md`,
 `apps/dashboard/AGENTS.md`, `apps/hub/AGENTS.md`, `apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
 
 ### Tools today
@@ -51,19 +52,21 @@ Always from the repo root (never `pnpm install` inside a package):
 pnpm install
 pnpm verify                 # everything CI checks, in CI order: the definition of green
 pnpm verify --from=lint     # resume after fixing a failed step (--only=<step> runs one)
-pnpm build                  # core, contracts, tokens and the page first, then mctl and the hub
+pnpm build                  # core, contracts, agents, tokens and the page first, then mctl and the hub
 pnpm typecheck              # workspaces and all tests; needs core and contracts built first
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom
 pnpm raw-values             # components take their colours and sizes from packages/tokens
-pnpm look                   # every screen in every font, in the installed Chrome
+pnpm look                   # every screen and the real tiles in every font, in the installed Chrome; after pnpm build
 pnpm contracts              # after a change in packages/contracts: writes its JSON Schema and openapi.json
 pnpm specs                  # every spec and open change in openspec/ is valid
 pnpm openspec <command>     # where a skill says `openspec`, run this
 pnpm test                   # Vitest: test:unit and test:integration run one half
-pnpm mutation               # mutation tests of core, one minute; never start Stryker directly
+pnpm mutation               # mutation tests of core and agents, some minutes; never start Stryker directly
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
 node scripts/smoke-page.mjs # the built page from the built hub, in the installed Chrome
+pnpm e2e                    # journeys on the built page with the demo's sessions; needs pnpm build
+pnpm ui:shot                # builds, and writes pictures of the page: look at them after a change of its looks
 pnpm new:tool --id=… --category=… --runtime=node|python --description="…"
 pnpm new:adr --title="…"
 pnpm backlog                # progress and what can start; also next, show, prompt, set, check
@@ -74,7 +77,7 @@ node apps/mctl/dist/bundle/index.js <init|list|run|doctor|hub>   # the mctl of t
 
 `pnpm verify` must pass before you push. CI runs `scripts/verify.mjs`, so add
 a new check there, never only to a workflow. The one exception is `pnpm mutation`,
-for a pull request that changes core. The commit message of a new check gives its cost
+for a pull request that changes core or agents. The commit message of a new check gives its cost
 in seconds and the failure it prevents. What each step checks: `CONTRIBUTING.md` →
 "CI pipeline".
 

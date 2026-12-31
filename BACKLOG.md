@@ -59,7 +59,7 @@ holds that item back.
 - [ ] **O-6** · Connect the Xeneon and look at the approved design on it, before B-108 starts. Moved
   on 2026-12-27 from B-102: the owner connects the screen when there is something to run on it, and
   sizes, brightness and motion are tokens, so what is wrong gets corrected in one place. If the
-  dashboard already runs by then, judge that instead of the mockup: best after B-125, when it has tiles. For the mockup, any
+  dashboard already runs by then, judge that instead of the mockup: best after B-111, when it has tiles and the settings. For the mockup, any
   Windows computer will do: open `docs/design/mockup.html` in a browser, F for full screen,
   H to hide the bar. Check that a finger hits the smallest buttons, that the smallest text is
   readable from the chair, that a full strip in the evening is not too bright, that the slow
@@ -231,7 +231,7 @@ holds that item back.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
   **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Parts 2 and 5 to 9 are left,** best with one set of installs, before B-108.
+  **Parts 2 and 5 to 10 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -254,8 +254,13 @@ holds that item back.
      says since when the hub does not answer. It never looks as before while the hub is gone.
   8. **B-106:** with the installed hub running, `mctl hub start --demo`, then `mctl hub open --demo`: no console window stays, the page says DEMO and has a light
      frame. The page of the real hub has neither. `mctl hub status` tells of both, `mctl hub stop --demo` ends only the demo.
+     Install the page of the demo as an app too: it is called "m-control demo" in the taskbar (B-129).
   9. **B-126:** with the dashboard open in your browser, `mctl hub devices`: the line with "1 page open" has the number that the page says. `mctl hub open` in a second browser, then
      `mctl hub devices remove` with the number of that one: its page says within a second that it is not signed in, and the first page counts one device less.
+  10. **B-125:** with the installed hub, `mctl hub start --demo`, then `mctl hub open --demo`: eight large tiles, two of them lit. Point at a name that is cut: it is shown in full. Drag the window low and narrow: the tiles
+     become small, the board scrolls at last, and no status and no time is cut. `mctl hub stop --demo`: within two seconds no tile is lit, and each says what it was. The same with `--demo=twenty` and `--demo=long-names`.
+- [ ] **O-16** · **Record the sessions of Claude Code, once B-133 has the script.** One recording for B-109 and B-203: the list is in B-133. In an empty folder, with made-up prompts. Best on a private Windows
+  computer that has Claude Code, because this repository is public. The work machine only for what differs there, which is that a policy blocks hooks.
 
 ---
 
@@ -1271,7 +1276,7 @@ installed as an app.
 Merged on 2026-12-30 as 3832b76 (#60), verified there. By hand: O-15 part 6. Whether the 5 % at the border of a layout feels right, only a hand can say.
 
 ### B-125 · Tiles and the kitchen sink
-`doing` · M · deps: B-124 · branch: b-125-tiles-and-the-kitchen-sink
+`done` · M · deps: B-124
 Part 4 of 4, cut from B-105 on 2026-12-30. The tile, large and compact, in every status; tooltips for names that are cut
 (`docs/design/README.md`, "Names that do not fit"); a kitchen-sink place that shows every component in every state, which `pnpm look`
 then checks instead of its specimen, or real components are not covered. A tile that is too low for all its lines becomes the compact
@@ -1283,6 +1288,9 @@ The owner on 2026-12-30: build it in the same night after its proposal (#66), fo
 pictures of the built page. The mockup and `docs/design/README.md` decide how a tile looks.
 Done when: `pnpm look` checks the real components in every theme and font, and in a low window (844 × 300, where the spike cut the
 minutes) no status and no time is cut.
+Built in the night to 2026-12-31 at d80a3e7 (#66), verified there, three runs of CI green. **Answered by the owner on 2026-12-31, as advised:** 1 A, 2 B, 3 A, 4 A, **5 B (a tile that was already "No reading" keeps
+its own, older time: a change of what is built)**, 6 B, 7 A now and B with B-111, 8 the sentences stay, 9 A. 
+Merged on 2026-12-31 as e5ae3de (#66), verified there. By hand: O-15 part 10, and O-6 on the Xeneon. What is left for later is in B-131.
 
 ### B-126 · List and remove signed-in devices
 `done` · S · deps: B-105
@@ -1314,7 +1322,7 @@ Merged on 2026-12-30 as c82588a (#63), verified there. The build writes a list o
 silent when `mctl` itself had stood still: repaired. The other flaky tests were wrong, each with its measured cause in #63.
 
 ### B-128 · Leftovers of the page that follows the stream
-`doing` · S · deps: B-123 · branch: b-128-leftovers-of-the-page-that-follows-the-str
+`done` · S · deps: B-123
 Found by the verifier of B-123, none of it urgent; the details are in its verdict in #62.
 - `scripts/smoke-page-stream.mjs`: the step with the frozen tab passes without a freeze, and the one with the hidden tab stops the hub, which a
   hidden tab hears anyway. Nothing in CI covers a tab that is shown again while the hub hangs. It works: tried by hand.
@@ -1323,6 +1331,7 @@ Found by the verifier of B-123, none of it urgent; the details are in its verdic
 - Two gaps that no hub of today can reach: after a stream that ends with 1013 a code that comes meanwhile is dropped, and an emptied storage in
   another tab is not read again for the closed notices.
 Done when: undoing the wake-up of the page fails a test in CI; the times look the same in every language; the other two have a test.
+Merged on 2026-12-31 as 35b1954 (#68), verified there. The clock has 24 hours in every language. What was found is in B-130.
 
 ### B-106 · Demo mode
 `done` · M · deps: B-115
@@ -1338,7 +1347,7 @@ Merged on 2026-12-30 as b641381 (#61), verified there. The label stands below th
 The contract has version 6. By hand: O-15 part 8. What the verifier found is B-129.
 
 ### B-129 · Leftovers of the demo and of the list of devices
-`doing` · S · deps: B-106, B-126 · branch: b-129-leftovers-of-the-demo-and-of-the-list-of-d
+`done` · S · deps: B-106, B-126
 Found by the verifiers of B-106 and B-126, none of it urgent; the details are in their verdicts in #61 and #64.
 - With `M_CONTROL_STATE_DIR` on the folder of a demo, `mctl hub stop` and `open` without `--demo` mean the demo, and `start` refuses it. All three the same way.
 - `mctl hub status --demo` on a real hub that hangs, reached through a link, names a command that leaves that hub alone. A demo that cannot have its port says "The hub did not start".
@@ -1351,9 +1360,24 @@ Found by the verifiers of B-106 and B-126, none of it urgent; the details are in
 - "Last here" is noted once an hour, so a browser that was here just after midnight can show the day before. A refusal of the hub in a race is told as "The hub stops", whatever it was.
 Done when: every command without `--demo` leaves a demo alone, also there; every credential that works can be removed, but not that of the command line; the messages are true; the two questions are
 answered and built.
+Merged on 2026-12-31 as 58ec947 (#67), verified there. `mctl hub status` and `devices` refuse the folder of a demo too, as the other commands do: before, `status`
+described the demo there. By hand: O-15 part 8. What the verifier found is in B-130.
+
+### B-130 · Leftovers of B-128 and B-129
+`doing` · S · deps: B-128, B-129 · branch: b-130-leftovers-of-b-128-and-b-129
+Found by their implementers and verifiers, none of it urgent; the details are in #67 and #68.
+- `mctl hub stop --demo` where the folder `demo` leads to a real hub deletes the `open.html` of that hub before it says "It was left alone".
+- A removed entry that somebody gave the id of the command line also ends a stream that was opened with the credential of the command line. Nothing opens one today.
+- "Let it name the folder above" is wrong when the variable names a link to the folder of a demo.
+- `mctl doctor` says '"powershell" not found on PATH' when PowerShell needs longer than 10 s to answer (`doctor.ts`). It made CI on Windows red once (run 52852464805, attempt 1).
+  Most likely the same slow start: `apps/hub/test/server.int.test.ts`, "waits for a program that has the file", ran into its 20 s (run 52878549360, attempt 2). Measure how long PowerShell takes there.
+- `test/mutation.int.test.ts` can leave a Stryker behind: after a run of the integration tests on a loaded machine, one was still there three hours later, in a folder that was gone.
+- **The owner on 2026-12-31: correct the sentence.** The spec `dashboard` wants a tab that is shown again to say within one second that the hub does not answer. With a last answer younger than 7 s it takes two.
+- The tab of a demo is titled "m-control", as the real one. **The owner on 2026-12-31:** "m-control demo", as its app.
+Done when: the first and the fourth have a test, the sentences are true, and the tab of a demo has its own title.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
-`todo` · S · deps: B-106, B-124; better after B-125, with something on the page
+`done` · S · deps: B-106, B-124; better after B-125, with something on the page
 A smoke e2e set at the three viewports with touch emulation, plus a
 `ui:shot` script that writes screenshots in both themes for agents to look
 at. Screenshot baselines are Linux only.
@@ -1361,6 +1385,44 @@ at. Screenshot baselines are Linux only.
 `showDemo()` of `packages/core` sets a frame of the demo at a fixed time. Playwright hides and freezes no tab (B-123). Before B-125 there is nothing on the board, so no baseline of it.
 Done when: the PR smoke set stays within budget; `ui:shot` works locally and
 in CI, and its smoke set runs on `mctl hub start --demo`.
+Merged on 2026-12-31 as e50e1d7 (#71), verified there. `pnpm e2e` has two journeys that `smoke-page` cannot make, 10 to 12 s in CI, and `pnpm ui:shot` writes one scene of the demo in three
+windows. No baseline. **The owner on 2026-12-31:** no nightly run (ROADMAP §7.5). What the verifier found is in B-131.
+
+### B-131 · Leftovers of the e2e set, and the rest of the kitchen sink
+`todo` · S · deps: B-107, B-125
+Found by the implementers and verifiers of B-107 and B-125; the details are in #71 and #66.
+- Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
+- `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
+- From B-132 (#73): `test/agent-config.test.ts` does not see a second YAML anchor `&steps` in the name of a part, which would give the jobs of Windows other steps. Check that `&` and `*` are in `ci.yml` once each.
+- The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
+- "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
+- `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
+- From B-130 (#74): when the built `index.html` ever lacks the exact line of the title, a demo is titled "m-control", and only `smoke-page` notices.
+- `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
+Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
+
+### B-132 · Divide the Ubuntu job of CI
+`done` · S · deps: B-117
+Cut from B-131 on 2026-12-31. The job takes 368 to 447 s of its 600 with B-125, 297 to 397 s before, and B-111 adds to `smoke-page`.
+Measured in seven runs of that day: `test-integration` 134 to 175 s, `smoke-page` 57 to 88 s, `test-unit` 26 to 37 s, the rest of the steps below 25 s each.
+Divide it as Windows is (B-117): one part with `test-integration`, one with every other step. By those numbers the slowest run would take about 260 and 195 s.
+`pnpm verify` stays the name of the common result, because a merge looks at it. ROADMAP §7.2 promises less than 2 minutes for the integration tests on Ubuntu, which is not true any more.
+Done when: no part of Ubuntu takes more than 6 minutes in three runs, `test/agent-config.test.ts` proves that nothing is left out or done twice on either system, and the common result fails when a part fails, is cancelled or is skipped.
+Merged on 2026-12-31 as 106fc2d (#73), verified there. The parts take 220 to 268 s and 163 to 207 s. A test job gets one more shard when it passes 4 minutes: `Ubuntu, tests` and `Windows, tests 2 of 2` are close to it.
+
+### B-133 · Record the session files of Claude Code, without anything personal
+`doing` · S · deps: B-201 · branch: b-133-record-claude-sessions
+Cut from B-109 and B-203 on 2026-12-31: both read the same recording, and every fixture of today is invented. The proposal comes first, because this
+is about personal data in a public repository.
+- A script that the owner runs on his own machine. It writes only fields that a list names, and replaces ids, paths and names **while it records**, so no raw copy is ever written. It never opens
+  the `<pid>.<hash>.key` files, and the credential field of the session files cannot reach the output.
+- The end of the log of a session goes with it, for what "finished" and Esc leave there (B-203): never the text of a message.
+- The start time of each process, and the version of Claude Code.
+- A check in `pnpm verify` for personal paths, addresses and tokens in fixtures. A second pair of eyes that is not the author's, and the owner looks before he hands it over.
+- The list of what to record, in an empty folder and with made-up prompts: a new session, a turn to its end, Esc in a turn; a permission given and one denied, a question, two requests at once, a subagent
+  and its request; a menu opened and closed, a new chat in the same terminal, a normal end, a killed window; in a terminal, in the desktop app, and in VS Code with a permission prompt open.
+- A reused PID cannot be recorded. Whoever makes one from a recording says so in the file.
+Done when: the owner can record every situation of the list in one go, the check fails on a planted path, address and token, and B-109 and B-203 can use the result.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
 `todo` · S · deps: B-116, B-123, O-6; O-15 part 2 first
@@ -1376,34 +1438,46 @@ Decide with it what becomes of the exception in the `cli` spec: a program that r
 0.4 s and about 40 lines, but looks like malware (#48). A hub that the system starts may not need it. O-15 says whether
 Git Bash has the same fault.
 The autostart never starts a demo hub (B-106).
+If B-109 is merged by then, look here at its real sessions on the strip: a start, an end and a permission prompt within about two seconds.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
 ### B-109 · First real slice: Claude sessions as tiles
-`todo` · S · deps: B-031, B-108, B-123, B-125
+`todo` · S · deps: B-031, B-123, B-125, B-133, B-201, O-16
 Watch Claude's session registry with the reader from B-031 and show read-only
 tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
 on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they hold
-credentials. This item starts `packages/agents`: port the reader from
-`tools/agents/agent-status/lib/claude-sessions.js` into it. The tool keeps its own copy until
+credentials. This item adds the reader to `packages/agents`, which B-201 starts: port it from
+`tools/agents/agent-status/lib/claude-sessions.js`. It reads one file after another, not all at once, and lists at most 1,000 sessions and requests (#70).
+The package then belongs into the step `build-core`, the session-start hook and `copilot-setup-steps.yml`, and the hub asks for `sessions()` from time to time: a session gets old without an event. The tool keeps its own copy until
 B-213 (ADR-0015).
 Two times to decide here (B-113). How long may the hub hold back a new `readAt`? Sent at once, 20 sessions are 10 full
 messages a second, all day; "read 2 s ago" may be a little too old, but never too fresh. And how long does the hub show
 an ended session? It is `changed` to `ended` first, and `gone` only when the hub stops showing it.
 A demo hub reads no real session: the reader starts in the one place that the demo takes instead (B-106).
+From the verifier of B-201: the timer of the sources must not keep the hub alive when it stops; what a source throws goes into the log and never to a client; and the reader ends its read when the
+signal is aborted, or it is not read again until the hub restarts.
+It sets the three times of its source: `freshMs` has to be more than `everyMs` plus `limitMs`, or the source is refused (the design advises 10 s). For each held session that is not in the list any more
+it says what it knows of the process, or a killed session never ends. An answer above the limit of 1,000 fails as a whole, so the reader leaves out old files itself.
+**The owner on 2026-12-31:** it does not wait for B-108 and the Xeneon any more. What it does is seen in a browser on the real machine; B-108 looks at it on the strip.
+Its proposal has to say where the start time of a process comes from on Windows. The helper process for it is written down in B-203, and without a start time every tile says "Probably working".
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
-in it, show up on the Xeneon within about two seconds.
+in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
 
 ### B-111 · Settings page
-`todo` · M · deps: B-119, B-123, B-124
+`doing` · M · deps: B-119, B-123, B-124 · branch: b-111-settings-page
 Sections on the left and one page on the right, as in `docs/design/`. The lane stays visible,
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
-This item brings the table, the shape and the topic of the shared settings too (#54, decision 2).
+The shared settings (#54, decision 2) are B-217 since 2026-12-31: none exists yet that does something.
 Left by B-124: in Inter, Atkinson and Sofia Sans the heading "Appearance" is cut in a window of 640 px, which can be seen as soon as this item lets
 one choose a font. After Esc or "Close" the focus is nowhere, and belongs back on the button "Settings".
-Done when: the three sections work by touch, mouse and keyboard on all three screens; a
-shared setting reaches the other screens at once, and a screen's own setting does not.
+Done when: the three sections work by touch, mouse and keyboard on all three screens, and a
+screen's own setting stays on that screen.
+Proposal in #69, attacked and corrected in the night to 2026-12-31. **Answered by the owner on 2026-12-31, as advised:** 1 D (the shared settings are an item of their own,
+B-217), 2 A (About: the version of the page, this screen with since when it is signed in and as which device, and the licences). Next: build it on its branch, after B-125 and B-132.
+**Before the merge the owner sees the built page next to the drawings** (2026-12-31). Found by reading before the start: `document.fonts.load()` without a text loads only the Latin file, so a Polish letter can still be missing;
+the requirement "The page says which device it is" of `dashboard` would stay next to the new one and contradict it; the tests hold a hub with `SIGSTOP`, which Windows does not have; and nobody has said how a section without a control scrolls by keyboard.
 
 ### B-112 · Remove `minimumReleaseAgeExclude`
 `done` · S · deps: B-021
@@ -1413,7 +1487,7 @@ Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-129
+`todo` · S · deps: B-101 to B-109, B-111 to B-133
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
@@ -1422,7 +1496,7 @@ machine.
 ## Phase 2 · Agent observability and attention (the core problem)
 
 ### B-201 · Agents package, session model and status machine
-`todo` · M · deps: B-115, B-013, B-016 to B-018
+`done` · M · deps: B-115, B-013, B-016 to B-018
 `packages/agents`; the `AgentSession` spec; a status machine with source and
 `verified`. Keep facts apart: process alive, turn running, a **set** of open
 requests, unread result, and the age of the last good read. The shown status is
@@ -1433,8 +1507,12 @@ blind the others (the lesson of B-023).
 B-109 says that it starts `packages/agents`. If this item comes first, it starts the package, and its proposal says what is left for B-109. The contract of a session is there
 already (`packages/contracts/src/session.ts`), and the demo makes every status of it (`apps/hub/src/app/demo-scenes.ts`).
 Done when: specified in OpenSpec, unit-tested, mutation threshold met; six
-situations are tested for every agent (working, waiting, idle, killed, reused PID,
-subagent), plus two requests open at once.
+situations are tested for every kind of source (working, waiting, idle, killed, reused PID,
+subagent), plus two requests open at once. Each item that brings a reader (B-109, B-203 to B-206) runs the same
+table on its recording. (The owner, 2026-12-31: "for every agent" before, but no other reader exists yet.)
+Proposal and code in #70, built in the night to 2026-12-31 as a draft. **Answered by the owner on 2026-12-31, as advised:** "Done, not read" appears only when a hook or the end of the log
+says that the agent has finished (D), so until B-203 a finished turn is "Idle".
+Merged on 2026-12-31 as ef00272 (#70), verified there.
 
 ### B-202 · Hook ingest and `mctl hub hooks install`
 `todo` · M · deps: B-201
@@ -1459,12 +1537,14 @@ in `.claude/hooks`. Add a rule for the folder where these scripts live.
 Its proposal says what is recorded as a golden fixture, on which machine, how it is scrubbed, and who proves that nothing
 personal is left (from B-106). The first item that records brings a check for personal paths, addresses and tokens in fixtures.
 A demo hub refuses the ingest route.
+Left by B-201 (#70): the rule for two sources of one session and the key that joins them, and the number of open requests in the contract, with the line "2 requests are open".
+The tile says "The process is gone" for `ended`, which is wrong for a session that ends by the word of its source.
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
 
 ### B-203 · Claude Code observer
-`todo` · M · deps: B-201, B-031
+`todo` · M · deps: B-201, B-031, B-133, O-16
 Base source: the session registry (B-031), watched, with a rescan every 2 s.
 Cross-check with `claude agents --json` rarely and on doubt: it is documented but
 slow, and one open report says it can leave Git processes behind on Windows. Show
@@ -1479,9 +1559,11 @@ each time. Where hooks are allowed (B-202) they add detail:
 `Stop` does not fire on an interrupt. Preview from the transcript tail.
 Its proposal says what is recorded as a golden fixture, on which machine, how it is scrubbed, and who proves that nothing
 personal is left (from B-106). A demo hub starts no observer.
+Left by B-201 (#70): read the end of the log when a turn ends, which alone says "finished" without a hook, and record what Esc leaves there. The cases to decide are in the archived
+design of B-201, "What it cannot tell": a menu that opens and closes between two reads, a session that was never read, a reused PID without a start time, a new chat in the same terminal.
 Done when: golden-fixture tests cover each transition, it works with hooks
-blocked, and it matches reality on the real machine, including a VS Code session
-at a permission prompt (not seen yet).
+blocked, the table of situations of B-201 runs on its recordings, and it matches reality on the real machine,
+including a VS Code session at a permission prompt (not seen yet).
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
@@ -1494,6 +1576,7 @@ idle. HTTP hooks to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`; otherwise u
 the shim. Add our own file under `~/.copilot/hooks/`; never edit someone else's.
 VS Code's older local chat does not use this folder as far as we know: show "not
 visible" for it.
+Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: sessions from both show the correct status, also when the open request is
 far back in a long log.
 
@@ -1513,6 +1596,7 @@ not trust that reader's zero. Take the newest ids from `composerHeaders` by
 exact key, then check `hasBlockingPendingActions` while a command waits for approval.
 Do not take every process with the bare word `cursor` in its command line for a running Cursor, as
 `agent-status` does: in O-12 a shell that only named it counted.
+Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
 
@@ -1524,6 +1608,7 @@ sees history, not another server's live waits. Do not parse rollout files: newer
 versions moved history to SQLite. Codex is not installed on the work machine, the
 only one that uses m-control for now: ask the owner whether this item is still
 wanted before starting it.
+Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI sessions show the correct status; tested with two servers that
 share one home.
 
@@ -1540,14 +1625,22 @@ Several config homes per agent (for example a private and a work Claude
 profile), labelled, each with its own hooks and status.
 Done when: two profiles of one agent show as separate, labelled sessions.
 
+### B-217 · Shared settings
+`todo` · S · deps: B-111, B-119, B-125
+Cut from B-111 on 2026-12-31 (the owner, #69): the table, the shape, the topic and the route of the settings that all screens share (#54, decision 2), with the first two that do
+something, the limits of an alert and of the takeover, and the first real action. The design of B-111 has what a shared setting needs: scope, audit, a hub of another version, the last
+one wins for each field, a new and a removed device, a damaged store. Right before B-209, which uses the limits; until then they move the marks on the wait bars.
+Done when: a shared setting reaches the other screens at once, survives a restart of the hub, and is refused for a device without the scope.
+
 ### B-209 · Attention engine and the "Needs me" lane
-`todo` · M · deps: B-203
+`todo` · M · deps: B-203, B-217
 An `AttentionItem` spec; severity and ordering rules; dedupe; acknowledge and
 snooze; "Needs me" as a lane and as a filter on the agents view (waiting for
 input, waiting for permission, finished, failed). The rules are in `docs/design/README.md`:
 the alert and takeover limits come from settings, and a failed session raises an alert.
 **"A new device has signed in" becomes one of these items too** (the owner, 2026-12-29): one tap closes it on every screen.
 Until then each browser remembers for itself what it has shown (B-105, B-115).
+Its lane says "a source has failed", which the contract cannot say yet: I-25 comes first.
 The design left these open; decided on 2026-12-24, and the brief is updated with this item:
 - An alert is due for the oldest wait that is **not covered** by "Got it" or "Remind me".
 - The latest tap wins, for every wait that the alert or the takeover named.
@@ -2104,3 +2197,23 @@ up the config, the hooks, the providers (B-404) and the adapters of I-21, and wr
 - Start as a skill for the coding agent that the user already has, so that m-control needs no model and no key of its own.
 - It shows each file and each hook before it changes it, and all of it can be undone.
 Not before B-404. `docs/VISION.md` says that m-control is no product: decide that again before others get it.
+
+### I-23 · The page says when a newer hub has taken over
+`idea` · S
+Found with the attack on B-111 (#69). A page that stays open keeps its own version when the hub is updated and the contract is the same: the page said 0.4.0 next to a
+hub of 0.5.0. It loads itself again only for another contract. The start of the stream could name the version, and the page could load itself again when nobody touches it.
+
+### I-24 · The board in the forced colours of Windows
+`idea` · S
+Found by the verifier of B-125 (#66). With a contrast theme of Windows, every tile is black without an edge, a lit one looks like the others, and the wait bar is gone but
+for its mark. Words and icons stay. The theme "High contrast" of m-control is not affected.
+
+### I-25 · The stream says how each source is doing
+`idea` · S
+Found with the proposal of B-201 (#70). The design has "a source has failed" and "no sources set up", and the contract cannot say either: `notices` are fixed when the hub
+starts. It needs a third topic with one entry for each source. After B-109, and before B-209, whose lane says it.
+
+### I-26 · `mctl doctor` and a runtime that cannot be started, or does not end
+`idea` · S
+Found with B-130 (#74), and older than it. Every fault of a start is "not found on PATH", also a file without the right to run it. A runtime that is a wrapper leaves its child running after the 10 s,
+and one that ignores the end signal holds `doctor` until it ends by itself.

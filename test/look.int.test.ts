@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -38,6 +39,35 @@ function look(chrome: string, ...args: string[]) {
     env: { ...process.env, LOOK_CHROME: chrome },
   });
 }
+
+describe('the built page that it looks at', async () => {
+  const { whyNotBuilt } = (await import(
+    pathToFileURL(path.resolve(__dirname, '../scripts/look/kitchen-sink.mjs'))
+      .href
+  )) as { whyNotBuilt: (root: string) => string | undefined };
+
+  it('has to be there, and not to be older than its sources', () => {
+    const root = path.join(dir, 'repo');
+    const source = path.join(root, 'apps/dashboard/src/tile/tile.css');
+    const page = path.join(root, 'apps/dashboard/dist/browser/index.html');
+    for (const file of [
+      source,
+      page,
+      path.join(root, 'packages/tokens/src/sizes.ts'),
+    ]) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '');
+    }
+    const later = new Date(Date.now() + 60_000);
+    fs.utimesSync(page, later, later);
+    expect(whyNotBuilt(root)).toBeUndefined();
+    fs.utimesSync(source, later, new Date(later.getTime() + 1000));
+    expect(whyNotBuilt(root)).toContain('tile.css');
+    expect(whyNotBuilt(root)).toContain("Run 'pnpm build' first");
+    fs.rmSync(page);
+    expect(whyNotBuilt(root)).toContain('there is no built page');
+  });
+});
 
 describe('pnpm look', () => {
   it('has no Chrome to use when the file is not there', () => {

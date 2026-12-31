@@ -1,5 +1,5 @@
-// `pnpm look`: the specimen page (scripts/look/specimen.mjs) in the installed Chrome,
-// in every font. It fails when
+// `pnpm look`: the specimen page (scripts/look/specimen.mjs) and the real tiles of the built
+// page (scripts/look/kitchen-sink.mjs) in the installed Chrome, in every font. It fails when
 //   - a text of m-control is cut off, leaves its area or lies over another text,
 //   - a text is smaller than the smallest size, or a control than a finger,
 //   - two colours meet that packages/tokens/src/contrast.ts does not check,
@@ -79,6 +79,8 @@ const { SCREENS } = await import('./look/specimen.mjs');
 const { computedLooks, findPairs, findProblems, shortenNames } =
   await import('./look/measure.mjs');
 const { specimenPage } = await import('./look/page.mjs');
+const { lookAtKitchenSink, whyNotBuilt } =
+  await import('./look/kitchen-sink.mjs');
 const { FONTS, GRAPHIC_PAIRS, POINTER, TEXT_MIN, TEXT_PAIRS, THEMES, TOUCH } =
   tokens;
 
@@ -90,6 +92,8 @@ if (target) {
   console.log(`look: open ${target} in a browser.`);
   process.exit(0);
 }
+const reason = whyNotBuilt();
+if (reason) cannotRun(reason);
 /** The sizes of the screens. The strip has the three scales of Windows. */
 const SIZES = {
   strip: { '100 %': [2560, 720], '125 %': [2048, 576], '150 %': [1707, 480] },
@@ -315,10 +319,11 @@ const allowed = {
   text: listed(TEXT_PAIRS),
   icon: listed([...TEXT_PAIRS, ...GRAPHIC_PAIRS]),
 };
-const unknown = Object.entries(pairs).filter(([key]) => {
+const isAllowed = (key) => {
   const [kind, pair] = key.split(': ');
-  return !allowed[kind].includes(pair);
-});
+  return allowed[kind].includes(pair);
+};
+const unknown = Object.entries(pairs).filter(([key]) => !isAllowed(key));
 if (!unknown.some(([, where]) => where.startsWith('mistakes')))
   cannotRun('it does not find a planted pair of colours.');
 for (const [key, where] of unknown) {
@@ -361,6 +366,19 @@ for (const round of ROUNDS.filter((r) => r.layout !== 'strip')) {
   for (const p of withoutPlanted(found.problems, ['too small to touch']))
     add(p.kind, `“${p.what}”`, p.by, 'With a touch screen', p.screen);
 }
+
+// ----- The real components -----
+const real = await lookAtKitchenSink({
+  browser,
+  fonts: checked,
+  rounds: ROUNDS,
+  mistakes: MISTAKES,
+  roles: colours,
+  isAllowed,
+  ask,
+  report: add,
+  cannotRun,
+});
 await browser.close();
 
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
@@ -386,5 +404,5 @@ if (problems.size > 0) {
   process.exit(1);
 }
 console.log(
-  `look: ${SCREENS.length} screens, ${words} texts in ${fontList}: nothing is cut off, too small or without a limit for its contrast. ${seconds} s.`
+  `look: ${SCREENS.length} screens and ${real.tiles} tiles of the built page, ${words + real.words} texts in ${fontList}: nothing is cut off, too small or without a limit for its contrast. ${seconds} s.`
 );

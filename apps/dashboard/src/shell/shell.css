@@ -13,6 +13,8 @@ mc-shell {
   min-width: calc(var(--u) * 160);
   height: 100%;
   min-height: calc(var(--u) * 60);
+  /* Nothing in it makes the page larger than the window, whatever it has measured. */
+  overflow: clip;
   padding: var(--sp-1);
   background: var(--c-grout);
 }
@@ -108,8 +110,8 @@ mc-shell.is-stacked .lane:not(:has(h2, button)) .lane-body {
 
 /*
  * The label comes after the version when there is room, and below it when there is not. It takes no
- * room from the rest and no height, so it moves nothing: with "PM" or a long version, the lane of a
- * strip has no room for it.
+ * room from the rest and no height, so it moves nothing: with a long version, the lane of a strip
+ * has no room for it.
  */
 .names {
   display: flex;
@@ -184,10 +186,6 @@ mc-shell.is-stacked .lane:not(:has(h2, button)) .lane-body {
   white-space: nowrap;
 }
 
-.clock-half {
-  font-size: var(--fs-meta);
-}
-
 /* ── the lane ── */
 .lane {
   display: flex;
@@ -210,7 +208,7 @@ mc-shell.is-stacked .lane:not(:has(h2, button)) .lane-body {
   padding: var(--sp-2);
 }
 
-/* Two lines when it does not fit in one: a narrow window, or a clock with "PM". */
+/* Two lines when it does not fit in one: a narrow window, or a long version. */
 .lane-foot {
   display: flex;
   flex-wrap: wrap;

@@ -5,6 +5,7 @@ import type { AgentSession, StreamMessage } from '@m-control/contracts';
 import {
   type HubStatus,
   askHub,
+  askHubForDevices,
   askHubForSecret,
   hubDemoMark,
   hubLogFile,
@@ -230,6 +231,7 @@ describe('a demo next to a real hub', { timeout: LIMIT }, () => {
       extra: { M_CONTROL_DEMO_PORT: String(port) },
     });
     expect(status).toBe(1);
+    expect(stderr).toMatch(/^The demo hub did not start/);
     expect(stderr).toContain(`Port ${port} is in use`);
     expect(stderr).toContain('M_CONTROL_DEMO_PORT');
     expect(stderr).not.toContain('M_CONTROL_HUB_PORT');
@@ -500,16 +502,60 @@ describe('the folder of the other', { timeout: LIMIT }, () => {
     expect((await box.status())?.pid).toBe(pid);
   });
 
-  it('is told while a demo runs in it, however it was found', async () => {
+  it('is refused by every command of the real hub, while a demo runs in it and when it hangs', async () => {
     const box = newBox();
-    const { pid } = await startDemo(box);
+    const { pid, port } = await startDemo(box);
+    const credential = await signIn(box.demo, port);
+    const listed = await askHubForDevices(box.demo);
+    const [, browser] = 'devices' in listed ? listed.devices : [];
     const extra = { M_CONTROL_STATE_DIR: box.demo };
-    const status = await box.mctl(['hub', 'status'], { extra });
-    expect(status.stdout).toMatch(/^The demo hub runs\. Its sessions are/);
-    const start = await box.mctl(['hub', 'start'], { extra });
-    expect(start.status).toBe(1);
-    expect(start.stderr).toContain('belongs to a demo');
+    const refuses = async (...args: string[]) => {
+      const { status, stdout, stderr } = await box.mctl(['hub', ...args], {
+        extra,
+      });
+      const what = args.join(' ');
+      expect({ status, stdout }, what).toEqual({ status: 1, stdout: '' });
+      expect(stderr, what).toContain(`${box.demo} belongs to a demo hub`);
+      expect(stderr, what).toContain('use --demo');
+    };
+    for (const command of ['start', 'stop', 'status', 'open', 'devices'])
+      await refuses(command);
+    await refuses('open', '--no-browser');
+    await refuses('devices', 'remove', browser.id);
     expect((await statusOf(box.demo))?.pid).toBe(pid);
+    expect((await get(port, '/api/none', { credential })).status).toBe(404);
+    expect(fs.existsSync(path.join(box.demo, 'open.html'))).toBe(false);
+
+    await hang({ state: box.demo, status: () => statusOf(box.demo) });
+    await refuses('stop');
+    await refuses('status');
+    for (const command of ['start', 'stop'])
+      expect(
+        await box.mctl(['hub', command, '--after-switch'], { extra })
+      ).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    expect(await isHubAlive(box.demo, pid)).toBe(true);
+  });
+
+  it('is told of a real hub that hangs in it, without a command that leaves it alone', async () => {
+    const box = newBox();
+    const { pid } = await box.started();
+    const parent = path.join(box.work, 'other');
+    fs.mkdirSync(parent);
+    fs.symlinkSync(box.state, path.join(parent, 'demo'), 'junction');
+    const extra = { M_CONTROL_STATE_DIR: parent };
+    await hang(box);
+    const { status, stdout, stderr } = await box.mctl(
+      ['hub', 'status', '--demo'],
+      { extra }
+    );
+    expect({ status, stdout }).toEqual({ status: 1, stdout: '' });
+    expect(stderr).toContain('has the state of a hub that is no demo');
+    expect(stderr).toContain('does not answer');
+    expect(stderr).not.toContain('mctl hub');
+    const stop = await box.mctl(['hub', 'stop', '--demo'], { extra });
+    expect(stop.status).toBe(1);
+    expect(stop.stderr).toContain('no demo');
+    expect(await isHubAlive(box.state, pid)).toBe(true);
   });
 });
 

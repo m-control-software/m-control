@@ -7,13 +7,27 @@ on:
     branches: [main]
 
 jobs:
-  ci:
-    name: pnpm verify
+  # One system in one job took too long, so each is divided over runners of its own:
+  # `verify` holds the arguments of a part. Every part always runs.
+  # test/agent-config.test.ts fails when a step or a shard is in no part of a system, or
+  # in two.
+  ubuntu:
+    name: Ubuntu, ${{ matrix.part }}
     runs-on: ubuntu-latest
     # The CI budget (docs/ROADMAP.md §7.5). Make the job faster before you raise it.
     timeout-minutes: 10
+    strategy:
+      # A failure in one part must not hide what the others find.
+      fail-fast: false
+      matrix:
+        include:
+          - part: checks
+            verify: --skip=test-integration
+          - part: tests
+            verify: --only=install --only=test-integration
 
-    steps:
+    # The parts of Windows have the same steps: `*steps` below stands for this list.
+    steps: &steps
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -46,22 +60,18 @@ jobs:
       # On Windows, the drive of runner.temp is faster than the one of the default
       # temp folder: the integration tests take a tenth less time there.
       - name: Verify
-        run: node scripts/verify.mjs
+        run: node scripts/verify.mjs ${{ matrix.verify }}
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
 
   # The Windows-only tool tests (stream-deck, chrome-bridge, logi-options) skip on Ubuntu;
-  # these jobs are where they run. They always run, like the one above. In one job it all
-  # took 5 to 7 minutes, so it is divided over three runners: `verify` holds the arguments
-  # of each. test/agent-config.test.ts fails when a step or a shard is in none of them, or
-  # in two, and when the steps below are not the ones above.
+  # these jobs are where they run.
   windows:
     name: Windows, ${{ matrix.part }}
     runs-on: windows-latest
     timeout-minutes: 10
     strategy:
-      # A failure in one part must not hide what the others find.
       fail-fast: false
       matrix:
         include:
@@ -72,39 +82,27 @@ jobs:
           - part: tests 2 of 2
             verify: --only=install --only=test-integration --shard=2/2
 
+    steps: *steps
+
+  # One result for the parts of a system, under the name that a merge looks for.
+  # `always()`, because GitHub skips a job whose `needs` failed, and a skipped check counts
+  # as passed. The result is `success` only when every part ran and passed. Each system is
+  # a job with a matrix of its own, because `needs` has one result for a whole matrix.
+  ci-ubuntu:
+    name: pnpm verify
+    needs: ubuntu
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          install: false
-          node-version-file: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: 'pnpm'
-
-      - name: Setup Python
-        uses: actions/setup-python@v7
-        with:
-          python-version-file: .python-version
-
-      - name: Setup linters
-        run: node scripts/setup-linters.mjs
-
-      - name: Verify
-        run: node scripts/verify.mjs ${{ matrix.verify }}
+      - name: Every part passed
+        run: |
+          echo "The Ubuntu parts together: $RESULT"
+          test "$RESULT" = success
         env:
-          TEMP: ${{ runner.temp }}
-          TMP: ${{ runner.temp }}
+          RESULT: ${{ needs.ubuntu.result }}
 
-  # One result for the three, under the name that a merge looks for. `always()`, because
-  # GitHub skips a job whose `needs` failed, and a skipped check counts as passed. The
-  # result is `success` only when every part ran and passed.
   ci-windows:
     name: pnpm verify (Windows)
     needs: windows

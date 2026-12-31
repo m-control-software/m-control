@@ -12,6 +12,7 @@
  *   data-motion="reduced"   on the root: no motion, as when the system asks for it.
  */
 
+import { WAIT_LIMITS } from './board.js';
 import { ICON_STROKE, ICON_STROKE_LARGE } from './icons.js';
 import {
   DEFAULT_FONT,
@@ -131,6 +132,7 @@ const sizes: Declarations = {
   '--tile-join': units(TILE_JOIN),
   '--wait-mark': units(WAIT_MARK.gap),
   '--wait-mark-side': units(WAIT_MARK.side),
+  '--wait-mark-at': `${(WAIT_LIMITS.alertMin / WAIT_LIMITS.takeoverMin) * 100}%`,
   ...each('touch', TOUCH, units),
   '--touch': units(TOUCH.min),
   '--touch-tile': units(TOUCH.min),

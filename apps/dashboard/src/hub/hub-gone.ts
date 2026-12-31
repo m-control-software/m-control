@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { Now } from '../now';
 import { Hub } from './hub';
 import { TodoText } from './todo';
 import { goneWords } from './words';
@@ -30,9 +31,10 @@ import { goneWords } from './words';
 })
 export class HubGone {
   private readonly hub = inject(Hub);
+  private readonly now = inject(Now).now;
   protected readonly words = computed(() =>
     this.hub.state().is === 'silent'
-      ? goneWords(this.hub.heard(), this.hub.now())
+      ? goneWords(this.hub.heard(), this.now(), this.hub.sessions().length > 0)
       : null
   );
 }

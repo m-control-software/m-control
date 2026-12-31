@@ -77,11 +77,12 @@ Reads PR diff from stdin, calls Claude, emits review as result event.
 
 GitHub Actions runs on every push and pull request targeting `main`. The
 workflow `.github/workflows/ci.yml` runs `scripts/verify.mjs` and nothing
-else, so `pnpm verify` locally is the same check. One job runs all steps on Ubuntu. On
-Windows, three jobs share them: `Windows, checks` runs every step but
-`test-integration`, and `Windows, tests 1 of 2` and `2 of 2` run half of its files each.
-`pnpm verify (Windows)` is their common result, and passes only when all three ran and
-passed. A new step needs no change there. A job that takes longer than 10 minutes is
+else, so `pnpm verify` locally is the same check. On each system, several jobs share the
+steps. `Ubuntu, checks` and `Windows, checks` run every step but `test-integration`.
+`Ubuntu, tests` runs that one, and `Windows, tests 1 of 2` and `2 of 2` run half of its
+files each. `pnpm verify` is the common result of Ubuntu and `pnpm verify (Windows)` the one
+of Windows: each passes only when all jobs of its system ran and passed. A new step needs
+no change there. A job that takes longer than 10 minutes is
 stopped, and GitHub shows it as cancelled: that is the CI budget
 ([ROADMAP §7.5](docs/ROADMAP.md#75-moderation-the-ci-budget)).
 The steps, in order:
@@ -89,7 +90,7 @@ The steps, in order:
 | Step | What it checks |
 |------|----------------|
 | `install` | Installs with `--frozen-lockfile`: the lockfile matches every `package.json` |
-| `build-core` | `core` and `contracts` compile. `typecheck` and the builds of `mctl` and the hub need their `dist/`, and `smoke`, `smoke-page` and `smoke-install` run that build. `test-unit` needs that of `contracts`. The other steps do not need it |
+| `build-core` | `core` and `contracts` compile. `typecheck` and the builds of `mctl` and the hub need their `dist/`, and `smoke`, `smoke-page`, `e2e` and `smoke-install` run that build. `test-unit` needs that of `contracts`. The other steps do not need it |
 | `typecheck` | The workspaces, and every test file through the root `tsconfig.json`. `apps/dashboard` checks its own tests, with the types of a browser |
 | `lint` | ESLint and Prettier on all TS/JS, tools and scripts included. Also the rules of Angular in `apps/dashboard` |
 | `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |
@@ -99,28 +100,35 @@ The steps, in order:
 | `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |
 | `test-unit` | Vitest, the `*.test.ts` files: no processes and no ports. One of them fails when a generated file of `packages/contracts` is stale. Then `ng test`, the tests of `apps/dashboard` |
 | `test-integration` | Vitest, the `*.int.test.ts` files: tools, scripts and `git` as real processes. Which test goes where: [CODING-GUIDELINES](docs/ai/CODING-GUIDELINES.md#tests) |
-| `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
 | `build` | The page of the dashboard, and the bundles of `mctl` and the hub |
+| `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), and the kitchen sink of the built page, which has the real tiles and the top of the lane in every state, in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
 | `smoke` | The bundles end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python`, and starts and asks the hub, signs a browser in and out, and stops it. The bundle of the hub must run without `node_modules` |
-| `smoke-page` | The built page from the built hub, in the installed Chrome: the file of `mctl hub open` signs the browser in, a second time adds no device, and another page cannot show it in a frame. Nothing is cut, covered or too small in eleven windows, a brightness holds from the first frame on, and Chrome can install the page. The page of a demo hub shows its label and its frame in each window, and the page of the real hub next to it does not. A browser that is removed is out within a second, and another one counts one less. It fails when the browser reports anything at all. The hub sends a content policy with the page, and the dev server does not, so only this step sees what that policy refuses |
+| `smoke-page` | The built page from the built hub, in the installed Chrome: the file of `mctl hub open` signs the browser in, a second time adds no device, and another page cannot show it in a frame. Nothing is cut, covered or too small in eleven windows, a brightness holds from the first frame on, and Chrome can install the page. No status and no time of twenty tiles is cut or covered in any of the windows, wherever the board is scrolled to; a tooltip has the whole name for the mouse and the keyboard, and no tile is lit without a hub. The page of a demo hub shows its label and its frame in each window, and the page of the real hub next to it does not. A browser that is removed is out within a second, and another one counts one less. It fails when the browser reports anything at all. The hub sends a content policy with the page, and the dev server does not, so only this step sees what that policy refuses |
+| `e2e` | Playwright, the `*.spec.ts` files, in the installed Chrome at 2560×720, 1920×1080 and 3440×1440 with touch: the board of a demo hub fills and empties in an open page, and a finger alone gets to the settings and back. It fails when the browser reports anything. Also runs the script of `pnpm ui:shot` |
 | `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back. A hub that runs must follow both, with the page of its version, next to one of the checkout, and must not hold the output of `install.mjs` |
 
 The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
-setup:linters` installs them. `look` and `smoke-page` need Google Chrome and download no browser.
+setup:linters` installs them. `look`, `smoke-page` and `e2e` need Google Chrome and download no browser.
 Locally, a step whose program is missing is skipped with a warning; in CI it fails.
 
 A second workflow, `.github/workflows/mutation.yml`, runs `pnpm mutation` for a pull
-request that changes `packages/core` or the mutation setup. StrykerJS changes the code
-of core in some 500 places, one at a time, and the unit tests must notice: a score
-below `break` in `stryker.config.mjs` fails. The report is an artifact of the run, and
-locally it is `reports/mutation/mutation.html`. Never start Stryker directly: the tests
-write a config into the home folder, and only the script moves that away from yours.
+request that changes `packages/core`, `packages/agents` or the mutation setup. StrykerJS
+changes the code of core in some 500 places and the one of agents in some 900, one at a
+time, and the unit tests must notice. Each of the two has a run and a score of its own, or
+the good tests of one would hide what the other loses: a score below `break` in
+`stryker.config.mjs` or `stryker.agents.config.mjs` fails. In CI each has a job, side by
+side. Locally, `pnpm mutation` runs one after the other and stops at the first that fails,
+and `pnpm mutation --only=agents` runs one. The reports are artifacts of the run, and locally they are
+`reports/mutation/mutation.html` and `reports/mutation/agents.html`. Never start Stryker
+directly: the tests write a config into the home folder, and only the script moves that
+away from yours.
 
 ### Reading failures
 
 The failing step prints `pnpm verify --from=<step>`; fix and resume there. When
-`pnpm verify (Windows)` fails, look at the three `Windows, …` jobs: the reason is there.
-`pnpm verify --only=test-integration --shard=1/2` runs the files of one of them.
+`pnpm verify` fails in CI, look at the two `Ubuntu, …` jobs, and for `pnpm verify (Windows)`
+at the three `Windows, …` jobs: the reason is there.
+`pnpm verify --only=test-integration --shard=1/2` runs the files of one half of Windows.
 
 **Typecheck fails:** the error names the file and line. Don't reach for `// @ts-ignore` unless the cause is an upstream type bug.
 
@@ -130,11 +138,13 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there. When
 
 **The JSON Schema or `openapi.json` is stale:** run `pnpm contracts` and commit both files. It refuses a change until `CONTRACT_VERSION` is raised, and its message says when `--same-version` is right. A merge conflict in that file means that two branches raised the version: take the file of `main`, run the command, and raise once more.
 
-**Look fails:** it names the text, the font and the screen. Make the font narrower with `width` in `packages/tokens/src/fonts.ts`, or shorten the text. `pnpm look --page=<file.html>` writes all screens into one file to look at.
+**Look fails:** it names the text, the font and the screen. Make the font narrower with `width` in `packages/tokens/src/fonts.ts`, or shorten the text. `pnpm look --page=<file.html>` writes all screens into one file to look at. A place that begins with "built page" is a stage of `#/kitchen-sink`, so open that in the page of a hub. The last form of a text in `apps/dashboard/src/tile/words.ts` has to fit the smallest tile.
 
 **Build fails:** usually a missing import or build order; `packages/core/dist/` and `packages/contracts/dist/` must exist before `mctl` and the hub build, and the page of the dashboard before the hub.
 
 **Smoke-page fails:** the message has what the browser said. `node scripts/smoke-page.mjs` repeats it after `pnpm build`, and with `--shots=<folder>` it writes a picture of every window. A style in a component, or an import that moved above `./no-eval`, works on the dev server and fails here: `apps/dashboard/AGENTS.md`.
+
+**E2e fails:** after `pnpm build`, `pnpm e2e` repeats it, and `pnpm e2e --project=strip` only one window. Next to the message, `reports/e2e/` has a picture of the page and what was on it as text.
 
 **Mutation fails:** a survivor in the report is a change that no test noticed. Write that test, or leave it when the change makes no difference. When the score rises for good, raise `break`; never lower it.
 
