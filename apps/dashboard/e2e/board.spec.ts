@@ -1,5 +1,7 @@
-import { expect } from '@playwright/test';
+import { type Page, expect } from '@playwright/test';
 import { noAgents, test } from './page.ts';
+
+const tiles = (page: Page) => page.locator('mc-board mc-tile');
 
 test('the board fills and empties while the page stays open', async ({
   board,
@@ -10,12 +12,27 @@ test('the board fills and empties while the page stays open', async ({
 
   await demo.show({ scene: 'day' });
   await expect(noAgents(board)).toBeHidden();
-  await expect(board.locator('mc-board')).toHaveText(/\S/);
+  await expect(tiles(board)).toHaveCount(8);
   await expect(lane).not.toContainText('No agents');
 
   await demo.show({ scene: 'empty' });
   await expect(noAgents(board)).toBeVisible();
   await expect(lane).toContainText('No agents');
+});
+
+test('a session that begins to wait says so on its tile', async ({
+  board,
+  demo,
+}) => {
+  await demo.show({ scene: 'day', frame: 1 });
+  // What somebody reads there, and not what its label says to a screen reader.
+  const status = tiles(board)
+    .filter({ hasText: 'Offline queue for uploads' })
+    .locator('.tile-status');
+  await expect(status).toHaveText('Working');
+
+  await demo.show({ scene: 'day', frame: 2 });
+  await expect(status).toHaveText(/^(Needs an answer|Question)$/);
 });
 
 test('by finger alone: another brightness, and back to a board that went on', async ({
@@ -30,7 +47,7 @@ test('by finger alone: another brightness, and back to a board that went on', as
 
   await demo.show({ scene: 'day' });
   await board.getByRole('link', { name: 'Close' }).tap();
-  await expect(board.locator('mc-board')).toHaveText(/\S/);
+  await expect(tiles(board)).toHaveCount(8);
   await expect(noAgents(board)).toBeHidden();
   await expect(root).toHaveAttribute('data-mode', 'light');
 });

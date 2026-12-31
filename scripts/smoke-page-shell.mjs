@@ -1,6 +1,6 @@
 // The shell of the page, for smoke-page.mjs: what only a real browser with the built page can show.
 //
-//   1. In every window of WINDOWS the right layout, and nothing cut, covered or too small.
+//   1. In every window of WINDOWS the right layout, and nothing cut, covered, too small or past the edge.
 //   2. A brightness that is not the one of the system: from the first frame on, in every window of
 //      the browser, and in the colour for the bar of an installed app.
 //   3. The places after `#`, and codes that come into an open page.
@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LIMIT } from './chrome.mjs';
 import { findProblems } from './look/measure.mjs';
 
 /** `roomy`: everything has its place there, and no part of the page scrolls. */
@@ -36,6 +37,37 @@ const WORDS = {
 };
 /** The smallest text, in pixels, in every window. */
 const TEXT_MIN_PX = 14;
+
+/**
+ * Runs in the page: what reaches past the inside of the shell. The shell cuts it off, so the page never scrolls
+ * for it. A part that cuts off or scrolls its own has a place for that, and only its edges count.
+ */
+export function reachesPast() {
+  const shell = document.querySelector('mc-shell');
+  const { left, right, top, bottom } = shell.getBoundingClientRect();
+  const space = parseFloat(getComputedStyle(shell).paddingTop);
+  const faults = [];
+  const lookInto = (part) => {
+    for (const el of part.children) {
+      const box = el.getBoundingClientRect();
+      // One with `display: contents` has no box, and its children have.
+      const isThere = box.width > 0 || box.height > 0;
+      const past = Math.max(
+        left + space - box.left,
+        box.right - (right - space),
+        top + space - box.top,
+        box.bottom - (bottom - space)
+      );
+      if (isThere && past > 0.5)
+        faults.push(
+          `${el.localName}.${[...el.classList].join('.')} reaches ${past.toFixed(1)} px past the shell`
+        );
+      else if (getComputedStyle(el).overflow === 'visible') lookInto(el);
+    }
+  };
+  lookInto(shell);
+  return faults;
+}
 
 /** Runs in the page. A text that is too small, a control that is, and what scrolls. */
 function measure(textMin) {
@@ -111,20 +143,36 @@ export function keepOldCredential() {
  * new size already, and send the event with the next one, so neither a frame nor `innerWidth` says that.
  */
 export async function resizeWindow(tab, width, height) {
-  await tab.evaluate((size) => {
-    const isIt = () => `${innerWidth}×${innerHeight}` === size;
-    window.isTold = new Promise((done) => {
-      if (isIt()) return done();
-      // Behind those of the page, so the page has done what it does.
-      addEventListener('resize', function told() {
-        if (!isIt()) return;
-        removeEventListener('resize', told);
-        done();
+  const resize = async () => {
+    await tab.evaluate((size) => {
+      const isIt = () => `${innerWidth}×${innerHeight}` === size;
+      window.isTold = new Promise((done) => {
+        if (isIt()) return done();
+        // Behind those of the page, so the page has done what it does.
+        addEventListener('resize', function told() {
+          if (!isIt()) return;
+          removeEventListener('resize', told);
+          done();
+        });
       });
-    });
-  }, `${width}×${height}`);
-  await tab.setViewportSize({ width, height });
-  await tab.evaluate(() => window.isTold);
+    }, `${width}×${height}`);
+    await tab.setViewportSize({ width, height });
+    await tab.evaluate(() => window.isTold);
+  };
+  // `evaluate` waits without a limit.
+  let timer;
+  const tooLate = new Promise((_done, fail) => {
+    timer = setTimeout(
+      () =>
+        fail(
+          new Error(
+            `The window did not get ${width} × ${height}, or the page got no event 'resize' for it, in ${LIMIT / 1000} s.`
+          )
+        ),
+      LIMIT
+    );
+  });
+  await Promise.race([resize(), tooLate]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -150,6 +198,7 @@ export async function checkWindow(
     await tab.screenshot({
       path: join(shots, `${name.replaceAll(' ', '-')}.png`),
     });
+  assert.deepEqual(await tab.evaluate(reachesPast), [], what);
   const found = await tab.evaluate(measure, TEXT_MIN_PX);
   assert.deepEqual(found.faults, [], what);
   assert.equal(found.pageScrolls, false, `${what}: the page scrolls`);

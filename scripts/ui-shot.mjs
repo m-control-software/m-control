@@ -6,16 +6,17 @@
 //   pnpm ui:shot                             builds first, then the scene `day`
 //   pnpm ui:shot --scene=twenty,long-names   a wrong name is answered with all of them
 //   pnpm ui:shot --frame=2                   a later frame of the scene. The first one is 0
-//   pnpm ui:shot --place=settings/appearance  what is after `#/` in the address
+//   pnpm ui:shot --place=settings/appearance  what is after `#/` in the address. A wrong one is
+//                                            answered with all of them
 //   pnpm ui:shot --out=<folder>              default: reports/ui-shot, which git ignores
 //   node scripts/ui-shot.mjs                 the same without a build
 //
 // The clock of the page stands still, so the times in two pictures of one frame are the same.
 //
-// Exit codes: 0 fine, 1 no such scene, or the page or the browser had a problem, 2 wrong arguments,
+// Exit codes: 0 fine, 1 no such scene or place, or the page or the browser had a problem, 2 wrong arguments,
 // 130 after Ctrl+C. Its hub, its browser and their folders are gone then too.
 
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -25,6 +26,9 @@ import { Started } from './started.mjs';
 
 const reportsFolder = fileURLToPath(
   new URL('../reports/ui-shot', import.meta.url)
+);
+const routesFile = fileURLToPath(
+  new URL('../apps/dashboard/src/shell/routes.ts', import.meta.url)
 );
 
 function readArguments() {
@@ -53,6 +57,19 @@ function readArguments() {
     );
     process.exit(2);
   }
+}
+
+/** What `--place` can be: the paths of the routes, and of those inside of another one. */
+function placesOf(routes) {
+  const places = [];
+  let above = '';
+  for (const [, path, opens] of routes.matchAll(
+    /path: '(.*?)'|(children: \[)|\]/g
+  ))
+    if (opens) above = `${places.at(-1)}/`;
+    else if (path === undefined) above = '';
+    else if (path !== '' && path !== '**') places.push(above + path);
+  return places;
 }
 
 /** Until the page has drawn what it knows. The board measures itself in the first of the two frames. */
@@ -121,6 +138,10 @@ async function shoot() {
     if (place) {
       await tab.evaluate((to) => (location.hash = `#/${to}`), place);
       await board.waitFor({ state: 'detached' });
+      if (await tab.locator('mc-no-such-place').count())
+        throw new Error(
+          `the page has no place '${place}'. It has ${placesOf(readFileSync(routesFile, 'utf8')).join(', ')}.`
+        );
     }
     await forEachLook(async (screen, colorScheme, size) => {
       await tab.setViewportSize(size);
