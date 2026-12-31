@@ -69,7 +69,7 @@ Both pictures are drawings. **Advice: a.** Another answer changes one component.
 
 | What | How | Why |
 |---|---|---|
-| A choice that is not chosen | Has a thin line around it, in every theme ([High contrast, dark](pictures/appearance-strip-contrast-dark.png), [light](pictures/appearance-strip-contrast-light.png)) | In High contrast a choice had the colour of its ground, so eight of eleven looked like plain text. "What looks like a button is one" needs the reverse too. One rule, no new colour. It differs from the mockup, and changes the brightness row of today |
+| A choice that is not chosen | Has a thin line around it, in every theme ([High contrast, dark](pictures/appearance-strip-hc-dark.png), [light](pictures/appearance-strip-hc-light.png)) | In High contrast a choice had the colour of its ground, so eight of eleven looked like plain text. "What looks like a button is one" needs the reverse too. One rule, no new colour. It differs from the mockup, and changes the brightness row of today |
 | The check of the chosen theme | In the upper corner of its tile, on a small plate, and not beside the name | "High contrast" and a check do not fit beside each other in a tile of the strip in any font. The other way is a shorter name, "Contrast": one word in the tokens. In High contrast the plate has the colour of the swatch below it, and the check still shows |
 | Motion has "Full" and "Reduced", as approved | When the system asks for less motion, nothing moves with either, and a line under the row says so | "Full" must not claim otherwise |
 | "System" is offered as a font on every system | As approved. On Linux it is whatever the system has: here Inter, and nothing was cut with it | Its width was made for Segoe UI. Windows is not checked here |
@@ -96,12 +96,12 @@ add. Taken in Chrome for Testing 159 on Linux. I opened each of the 34. Pictures
 | Keyboard | [dark](pictures/keyboard-strip-dark.png) · [light](pictures/keyboard-strip-light.png) | [dark](pictures/keyboard-desktop-dark.png) · [light](pictures/keyboard-desktop-light.png) | [dark](pictures/keyboard-ultrawide-dark.png) · [light](pictures/keyboard-ultrawide-light.png) | [dark](pictures/keyboard-low-dark.png) · [light](pictures/keyboard-low-light.png) |
 | About (2 a) | [dark](pictures/about-strip-dark.png) · [light](pictures/about-strip-light.png) | [dark](pictures/about-desktop-dark.png) · [light](pictures/about-desktop-light.png) | [dark](pictures/about-ultrawide-dark.png) · [light](pictures/about-ultrawide-light.png) | [dark](pictures/about-low-dark.png) · [light](pictures/about-low-light.png) |
 
-- High contrast chosen: [strip, dark](pictures/appearance-strip-contrast-dark.png), [strip,
-  light](pictures/appearance-strip-contrast-light.png), [960 × 480](pictures/appearance-960x480-contrast-dark.png),
-  [640 × 700, the lane above](pictures/appearance-640x700-contrast-light.png). [Signal with
-  Atkinson](pictures/appearance-strip-signal-atkinson.png).
-- The smallest window, 640 × 240: [Appearance](pictures/appearance-smallest-atkinson.png) and
-  [About](pictures/about-smallest-atkinson.png) in Atkinson, [Keyboard](pictures/keyboard-smallest-dark.png). About at
+- High contrast chosen: [strip, dark](pictures/appearance-strip-hc-dark.png), [strip,
+  light](pictures/appearance-strip-hc-light.png), [960 × 480](pictures/appearance-960x480-hc.png),
+  [640 × 700, the lane above](pictures/appearance-640x700-hc.png). [Signal with
+  Atkinson](pictures/appearance-signal.png).
+- The smallest window, 640 × 240: [Appearance](pictures/appearance-640x240.png) and
+  [About](pictures/about-640x240.png) in Atkinson, [Keyboard](pictures/keyboard-640x240.png). About at
   [640 × 700](pictures/about-640x700-dark.png).
 - [About as in the mockup (2 b)](pictures/q-about-b-strip.png).
 
