@@ -195,7 +195,7 @@ tag ends in HTTP 403. Do not look for a way around it: give the owner the comman
 and finish the rest.
 
 `BACKLOG.md` status changes are the one thing you may commit to `main`
-without asking: `chore(backlog): …`, after `pnpm backlog check`.
+without asking: `chore(backlog): …`, after `pnpm backlog check` and `pnpm leaks`.
 
 ## 6. Hand over to a new session
 
