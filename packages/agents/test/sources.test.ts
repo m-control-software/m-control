@@ -4,7 +4,6 @@ import {
   type Fault,
   type Found,
   type HeldSession,
-  type Reading,
   type Source,
   Sources,
 } from '../src/index';
@@ -310,8 +309,6 @@ describe('a source that fails, next to one that is well', () => {
 });
 
 describe('an answer that is too large', () => {
-  const many = (n: number, one: (i: number) => Partial<Reading>) =>
-    Array.from({ length: n }, (_, i) => reading(one(i)));
   // Counted before anything is looked at, so the same one again and again is enough.
   const HUGE = 200_000;
   const sessions = (n: number) => Array(n).fill(reading({ pid: 13 }));
