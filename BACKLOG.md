@@ -1366,6 +1366,7 @@ Found by their implementers and verifiers, none of it urgent; the details are in
 - "Let it name the folder above" is wrong when the variable names a link to the folder of a demo.
 - `mctl doctor` says '"powershell" not found on PATH' when PowerShell needs longer than 10 s to answer (`doctor.ts`). It made CI on Windows red once (run 52852464805, attempt 1).
   Most likely the same slow start: `apps/hub/test/server.int.test.ts`, "waits for a program that has the file", ran into its 20 s (run 52878549360, attempt 2). Measure how long PowerShell takes there.
+- `test/mutation.int.test.ts` can leave a Stryker behind: after a run of the integration tests on a loaded machine, one was still there three hours later, in a folder that was gone.
 - The spec `dashboard` wants a tab that is shown again to say within one second that the hub does not answer. With a last answer younger than 7 s it takes two. Correct
   the sentence, or let the page wait less.
 - **For the owner:** the tab of a demo is titled "m-control", as the real one. "m-control demo", as its app?
