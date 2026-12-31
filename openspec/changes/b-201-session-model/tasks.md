@@ -13,21 +13,21 @@ No task changes the contract, the hub, the dashboard or `agent-status`.
 
 ## 1. The package
 
-- [ ] 1.1 `packages/agents` as the workspace `@m-control/agents`, built like `packages/core`: `package.json`,
+- [x] 1.1 `packages/agents` as the workspace `@m-control/agents`, built like `packages/core`: `package.json`,
   `tsconfig.json`, `src/index.ts`, and it depends on `core` and `contracts` only
-- [ ] 1.2 Its place in `pnpm build` (after core and contracts, before `mctl` and the hub), in `typecheck`, and in the
+- [x] 1.2 Its place in `pnpm build` (after core and contracts, before `mctl` and the hub), in `typecheck`, and in the
   aliases of `vitest.config.mts` and the `paths` of `tsconfig.json`
-- [ ] 1.3 `packages/agents/AGENTS.md` with its `CLAUDE.md`, and the list of guides in the root `AGENTS.md`: what is in
+- [x] 1.3 `packages/agents/AGENTS.md` with its `CLAUDE.md`, and the list of guides in the root `AGENTS.md`: what is in
   the package, that nothing in it writes to a session, and the two limits of decision 6 as rules for a reader (one
   file read at a time; a child process for what can block). A line for them in `REVIEW.md`
-- [ ] 1.4 `pnpm boundaries` passes with the first file in the folder, and fails for a file in `src/` that imports zod
+- [x] 1.4 `pnpm boundaries` passes with the first file in the folder, and fails for a file in `src/` that imports zod
   (in `test/` it does not fail, and need not)
 
 ## 2. Facts and the table
 
-- [ ] 2.1 The types of a reading and of its facts (decision 2), with `null` for "cannot say" in each, and the entry
+- [x] 2.1 The types of a reading and of its facts (decision 2), with `null` for "cannot say" in each, and the entry
   "there, and not read"
-- [ ] 2.2 The table as one pure function (decision 3). Test: each of the 3,200 combinations gets exactly one row, and
+- [x] 2.2 The table as one pure function (decision 3). Test: each of the 3,200 combinations gets exactly one row, and
   the row of the table, which the test has a second time as data
 - [ ] 2.3 `statusSince`, `lastStatus` and the number of open requests, with a test for each sentence of decision 3
 

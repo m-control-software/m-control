@@ -4,7 +4,7 @@
   "version": "0.4.0",
   "description": "Michał's personal command center — monorepo",
   "scripts": {
-    "build": "pnpm --filter @m-control/core --filter @m-control/contracts run build && pnpm --filter @m-control/tokens run build && pnpm --filter @m-control/dashboard run build && pnpm --filter @m-control/mctl --filter @m-control/hub run build",
+    "build": "pnpm --filter @m-control/core --filter @m-control/contracts run build && pnpm --filter @m-control/agents --filter @m-control/tokens run build && pnpm --filter @m-control/dashboard run build && pnpm --filter @m-control/mctl --filter @m-control/hub run build",
     "lint": "pnpm --recursive run lint && eslint test test-support tools templates scripts .claude/hooks vitest.config.mts vitest.mutation.config.mts eslint.config.mjs stryker.config.mjs",
     "boundaries": "node scripts/boundaries.mjs",
     "raw-values": "node scripts/raw-values.mjs",

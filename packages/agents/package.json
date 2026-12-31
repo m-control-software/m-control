@@ -1,0 +1,22 @@
+{
+  "name": "@m-control/agents",
+  "version": "0.4.0",
+  "description": "m-control sessions of AI agents: what is known about each, the status that follows from it, and the sources it is read from",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint src test",
+    "format": "prettier --write \"{src,test}/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "openspec": "node ../../scripts/openspec.mjs"
+  },
+  "dependencies": {
+    "@m-control/contracts": "workspace:*",
+    "@m-control/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5"
+  },
+  "license": "MIT"
+}

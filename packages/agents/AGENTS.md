@@ -1,0 +1,38 @@
+# packages/agents — Agent Guide
+
+For work in this folder, on top of the root `AGENTS.md`. It turns what can be read about a session of an AI agent into
+the one status on its tile: facts go in, a status comes out. What it promises is the spec `agent-sessions`.
+
+## What is in it
+
+| File | What it does |
+|---|---|
+| `packages/agents/src/facts.ts` | The shapes: what a source says about a session |
+| `packages/agents/src/status.ts` | The table: facts in, status out. One pure function |
+
+There is no reader of a real agent here yet. B-109 brings the first.
+
+## Rules
+
+- **Nothing here writes to a session,** starts an agent or changes a file of one. It only looks.
+- **It opens no port, prints nothing and logs nothing.** A fault goes to the function that the hub hands in. The text of
+  an error can hold a path or a credential, so it is in no state that a client can get.
+- It imports the types of `contracts`, `core` for its errors, and Node built-ins. No zod: `pnpm boundaries` refuses it.
+- **`null` means "the source cannot say".** It is never the same as "no", "none" or "over". A new fact gets a `null` too.
+- **A status comes from the table only.** A reader hands in facts and never a status.
+- **Only a process that is gone, or the word of the source, ends a session.** A session that is missing from a list, a
+  folder that is not there and a read that failed say nothing about it.
+
+## Rules for a reader
+
+A time limit protects the other sources only from one that waits. Nothing checks these two, so a review has to:
+
+- **One file read open at a time.** Node reads files with four threads that the whole hub shares. Four reads that hang,
+  such as on a share that does not answer, stop every other one, also after they were aborted.
+- **What can block runs in a process of its own,** which is ended at the limit: a foreign database, a file of unknown
+  size, a path that is not on a local disk. Code that does not give the thread back stops the hub, and then no timer
+  runs either.
+
+## Checks
+
+- `pnpm vitest run packages/agents`: needs no build.

@@ -48,7 +48,7 @@ pnpm build
 
 This runs:
 1. `packages/core` and `packages/contracts` — TypeScript → their `dist/`
-2. `packages/tokens`, then `apps/dashboard` — the page, with Angular → `dist/browser/`
+2. `packages/agents` and `packages/tokens`, then `apps/dashboard` — the page, with Angular → `dist/browser/`
 3. `apps/mctl` and `apps/hub` — TypeScript, then one file each via ncc → `dist/bundle/index.js`. The hub takes a
    copy of the page into `dist/bundle/page/`
 

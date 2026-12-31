@@ -17,6 +17,7 @@ processes, growing into a control center for one developer's working day
 |------|------------|
 | `packages/core` | `@m-control/core`, the runtime library. No CLI concerns. |
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
+| `packages/agents` | `@m-control/agents`, the sessions of AI agents: what is known about each, and the status that follows. So far without a reader of a real agent. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
 | `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream and the page of the dashboard. |
 | `apps/dashboard` | `@m-control/dashboard`, the page that the hub serves, in Angular. |
@@ -31,7 +32,7 @@ processes, growing into a control center for one developer's working day
 | `.claude/` | Skills, the verifier agent and hooks. Cursor uses the hooks too. |
 
 **Some folders have a guide of their own. Read it before you change anything
-there:** `packages/core/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/tokens/AGENTS.md`,
+there:** `packages/core/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/agents/AGENTS.md`, `packages/tokens/AGENTS.md`,
 `apps/dashboard/AGENTS.md`, `apps/hub/AGENTS.md`, `apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
 
 ### Tools today
@@ -51,7 +52,7 @@ Always from the repo root (never `pnpm install` inside a package):
 pnpm install
 pnpm verify                 # everything CI checks, in CI order: the definition of green
 pnpm verify --from=lint     # resume after fixing a failed step (--only=<step> runs one)
-pnpm build                  # core, contracts, tokens and the page first, then mctl and the hub
+pnpm build                  # core, contracts, agents, tokens and the page first, then mctl and the hub
 pnpm typecheck              # workspaces and all tests; needs core and contracts built first
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom
