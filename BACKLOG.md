@@ -1426,6 +1426,8 @@ an ended session? It is `changed` to `ended` first, and `gone` only when the hub
 A demo hub reads no real session: the reader starts in the one place that the demo takes instead (B-106).
 From the verifier of B-201: the timer of the sources must not keep the hub alive when it stops; what a source throws goes into the log and never to a client; and the reader ends its read when the
 signal is aborted, or it is not read again until the hub restarts.
+It sets the three times of its source: `freshMs` has to be more than `everyMs` plus `limitMs`, or the source is refused (the design advises 10 s). For each held session that is not in the list any more
+it says what it knows of the process, or a killed session never ends. An answer above the limit of 1,000 fails as a whole, so the reader leaves out old files itself.
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up on the Xeneon within about two seconds; the reader runs the table of situations of B-201 on its recording.
 
@@ -1522,8 +1524,8 @@ each time. Where hooks are allowed (B-202) they add detail:
 `Stop` does not fire on an interrupt. Preview from the transcript tail.
 Its proposal says what is recorded as a golden fixture, on which machine, how it is scrubbed, and who proves that nothing
 personal is left (from B-106). A demo hub starts no observer.
-Left by B-201 (#70): read the end of the log when a turn ends, which alone says "finished" without a hook, and record what Esc leaves there. Two cases to decide are in its hand-off:
-a menu that opens and closes between two reads, and a session that was never read.
+Left by B-201 (#70): read the end of the log when a turn ends, which alone says "finished" without a hook, and record what Esc leaves there. The cases to decide are in the archived
+design of B-201, "What it cannot tell": a menu that opens and closes between two reads, a session that was never read, a reused PID without a start time, a new chat in the same terminal.
 Done when: golden-fixture tests cover each transition, it works with hooks
 blocked, the table of situations of B-201 runs on its recordings, and it matches reality on the real machine,
 including a VS Code session at a permission prompt (not seen yet).
@@ -1539,6 +1541,7 @@ idle. HTTP hooks to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`; otherwise u
 the shim. Add our own file under `~/.copilot/hooks/`; never edit someone else's.
 VS Code's older local chat does not use this folder as far as we know: show "not
 visible" for it.
+Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: sessions from both show the correct status, also when the open request is
 far back in a long log.
 
@@ -1558,6 +1561,7 @@ not trust that reader's zero. Take the newest ids from `composerHeaders` by
 exact key, then check `hasBlockingPendingActions` while a command waits for approval.
 Do not take every process with the bare word `cursor` in its command line for a running Cursor, as
 `agent-status` does: in O-12 a shell that only named it counted.
+Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
 
@@ -1569,6 +1573,7 @@ sees history, not another server's live waits. Do not parse rollout files: newer
 versions moved history to SQLite. Codex is not installed on the work machine, the
 only one that uses m-control for now: ask the owner whether this item is still
 wanted before starting it.
+Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI sessions show the correct status; tested with two servers that
 share one home.
 
@@ -1600,6 +1605,7 @@ input, waiting for permission, finished, failed). The rules are in `docs/design/
 the alert and takeover limits come from settings, and a failed session raises an alert.
 **"A new device has signed in" becomes one of these items too** (the owner, 2026-12-29): one tap closes it on every screen.
 Until then each browser remembers for itself what it has shown (B-105, B-115).
+Its lane says "a source has failed", which the contract cannot say yet: I-25 comes first.
 The design left these open; decided on 2026-12-24, and the brief is updated with this item:
 - An alert is due for the oldest wait that is **not covered** by "Got it" or "Remind me".
 - The latest tap wins, for every wait that the alert or the takeover named.
