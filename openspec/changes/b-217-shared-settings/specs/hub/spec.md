@@ -16,21 +16,43 @@ that nobody changed SHALL have its default, and a start SHALL write nothing for 
 - **THEN** the alert limit is 15
 
 ### Requirement: A change of the settings is kept in full or not at all
-A change of several settings SHALL be kept in full or not at all. When a change cannot be written, the hub SHALL
+With every change the hub SHALL keep both limits as they are after it, also the one that the request does not name, and
+in full or not at all. So after a restart the limits SHALL be the ones that the screens showed. When a change cannot be written, the hub SHALL
 answer with a fault, the settings SHALL stay as they were, and no client SHALL be told of a change.
 
 #### Scenario: Two limits in one request
 - **WHEN** the hub is killed while it writes a change of both limits, and is started again
 - **THEN** it has both new limits or both old ones
 
-#### Scenario: The store cannot be written
+#### Scenario: Another program holds the store
 - **WHEN** another program holds the store for longer than the hub waits, and a browser sends a change
-- **THEN** the answer is 500 with `INTERNAL`, no stream gets a message, and the settings are as before
+- **THEN** the answer is 500 with `INTERNAL` and says that nothing was done, no stream gets a message, and the same
+  request works when the store is free again
+
+#### Scenario: The settings cannot be written
+- **WHEN** the action has begun and the settings cannot be written
+- **THEN** the answer is 500 with `INTERNAL`, no stream gets a message, and the settings are as before, also after a
+  restart
+
+#### Scenario: The alert limit after two values that crossed
+- **WHEN** the store has an alert limit of 40 and a takeover limit of 20, so that the hub says 10 and 30, a browser sets
+  the alert limit to 15, and the hub is started again
+- **THEN** it says 15 and 30
+
+#### Scenario: The takeover limit after two values that crossed
+- **WHEN** the store has an alert limit of 40 and a takeover limit of 20, so that the hub says 10 and 30, a browser sets
+  the takeover limit to 60, and the hub is started again
+- **THEN** it says 10 and 60
+
+#### Scenario: Another default in a later version
+- **WHEN** a browser sets the alert limit to 15 while the takeover limit is the default of 30, and a version with
+  another default for the takeover limit is started
+- **THEN** it says 15 and 30
 
 ### Requirement: The audit says what an action was about
-The record of an action SHALL say what the action was about, in words from a closed list of that action, and never in
-a value. For a change of the settings it SHALL be the names of the settings that the request names. It SHALL be written
-before the action runs.
+The record of an action SHALL say what the action was about: the names of the fields that the request has, as the
+contract knows them, without the key and never with a value. For a change of the settings these are the names of the
+settings that the request names. It SHALL be written before the action runs.
 
 #### Scenario: A changed limit
 - **WHEN** a browser sets the alert limit to 15
@@ -43,7 +65,8 @@ before the action runs.
 ### Requirement: Settings of another version do no harm
 The hub SHALL leave alone a setting in its store that it does not know, and SHALL still find its own. For a value that
 it cannot use, because it is not what the contract allows or because the two limits would cross, it SHALL use the
-default, SHALL NOT write anything back, and SHALL name the setting, without its value, in its log. The change of the
+default, SHALL NOT write anything back before somebody changes a limit, and SHALL name the setting, without its value,
+in its log. The change of the
 layout that brings the settings SHALL only add, so that an older hub goes on with the store.
 
 #### Scenario: A rollback

@@ -44,9 +44,8 @@ is, and a press SHALL lead to the next step.
 
 ### Requirement: The section shows what the hub has, and says when a change did not happen
 After every answer of the hub the section SHALL show the limits of the hub. When two screens change the same limit at
-the same moment, both SHALL end with the value of the hub. When a change was refused, failed or got no answer, the row
-SHALL show the value of the hub and SHALL say in a sentence what happened; the page SHALL NOT send the change again by
-itself.
+the same moment, both SHALL end with the value of the hub. When a change was refused, failed or got no answer, both
+rows SHALL show the values of the hub, and the section SHALL say in a sentence what happened.
 
 #### Scenario: Two screens at the same moment
 - **WHEN** one screen sets the alert limit to 15 and another one sets it to 20 at the same moment
@@ -55,11 +54,25 @@ itself.
 #### Scenario: The limits would cross
 - **WHEN** this screen shows 10 and 30, another screen has just set the takeover limit to 15, and the user here taps
   "more" of the alert limit before the page has heard of it
-- **THEN** the row shows 10 min, and says that the limit was not changed and why
+- **THEN** the row shows 10 min, and the section says that the limit was not changed and why
 
 #### Scenario: A fault of the hub
 - **WHEN** the hub answers a change with a fault
-- **THEN** the row shows the value of the hub, and says that it could not be saved
+- **THEN** the row shows the value of the hub, and the section says that it could not be saved
+
+### Requirement: The page asks for one change of the settings at a time
+The page SHALL have one request for a change of the settings on its way at most, for both limits together, and SHALL
+send what was chosen meanwhile after the answer. After a refusal, a fault or no answer it SHALL drop what was chosen
+meanwhile. It SHALL NOT send a change again by itself.
+
+#### Scenario: Both limits before the hub answers
+- **WHEN** the hub says 10 and 30, and the user sets the alert limit to 25 and right after that taps "more" of the
+  takeover limit twice, before the hub has answered
+- **THEN** the hub ends with 25 and 40, and the page says nothing about another screen
+
+#### Scenario: No answer
+- **WHEN** the hub does not answer a change within two seconds, and the user has tapped once more meanwhile
+- **THEN** the row shows the value of the hub, the section says that the hub did not answer, and nothing is sent any more
 
 ### Requirement: The limits cannot be changed while the hub does not answer
 While the hub does not answer, both rows of the section Alerts SHALL look unavailable, SHALL do nothing and SHALL say
@@ -76,7 +89,6 @@ so, with the limits that were known last. They SHALL work again when the hub ans
 ### Requirement: The wait bars follow the limits of the hub
 The wait bar of a tile SHALL be full when the wait is as long as the takeover limit of the hub, and SHALL have its mark
 where the alert limit is. After a change of a limit every wait bar SHALL follow, on every screen, without a reload.
-While the hub does not answer, the bars SHALL keep the limits that were known last.
 
 #### Scenario: The takeover limit is doubled
 - **WHEN** a session has waited for 15 minutes, the limits are 10 and 30, and the takeover limit is set to 60
@@ -98,8 +110,9 @@ limits do to the wait bars, and SHALL say in a sentence that no alert comes yet.
 ### Requirement: Nothing of the section Alerts is cut in any font
 In every window of at least 640 × 240 pixels and in every font, every text and every button of the section Alerts
 SHALL be shown in full or be reached by scrolling the page of the section, with the longest value that can be chosen.
-A button SHALL NOT move when its value gets longer. Where a row has no room for its name and its buttons side by side,
-the buttons SHALL go below the name.
+A button SHALL NOT move when its value gets longer, or when the section says what happened to a change. Where a row has
+no room for its name and its buttons side by side, the buttons SHALL go below the name, and the name MAY break into
+lines.
 
 #### Scenario: The longest value
 - **WHEN** the takeover limit is 120 minutes, in the widest font, in a window of 640 × 240
@@ -109,18 +122,16 @@ the buttons SHALL go below the name.
 - **WHEN** the section is shown in a window of 2560 × 720
 - **THEN** every button is at least as large as a finger needs, and nothing scrolls
 
-## MODIFIED Requirements
-
-### Requirement: The settings have a section for each thing that works
+### Requirement: The settings have a section for each thing that does something
 The settings SHALL show their sections on the left and the page of one section on the right, with the lane beside
 them in every layout. They SHALL have the sections Alerts, Appearance, Keyboard and About, each with an address of its
 own, and SHALL show no section whose settings do nothing yet. Opening the settings SHALL show the first section. Every
 section SHALL be reached and used by touch, by mouse and by the keyboard alone. A change SHALL apply at once, without a
 button that saves it.
 
-#### Scenario: The three sections
+#### Scenario: The four sections
 - **WHEN** the user opens the settings
-- **THEN** the page lists Appearance, Keyboard and About, marks the one that is open, and does not list Agents
+- **THEN** the page lists Alerts, Appearance, Keyboard and About, marks the one that is open, and does not list Agents
 
 #### Scenario: Alerts comes first
 - **WHEN** the user opens the settings
@@ -137,3 +148,10 @@ button that saves it.
 #### Scenario: The lane stays
 - **WHEN** a section is open on the strip, on the desktop or on the ultrawide
 - **THEN** the lane is where it was and can be read
+
+## REMOVED Requirements
+
+### Requirement: The settings have a section for each thing that works
+**Reason**: There are four sections now, and Alerts is the first. It is the requirement "The settings have a section for
+each thing that does something" in this change, with every scenario of before.
+**Migration**: None.

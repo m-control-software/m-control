@@ -61,6 +61,10 @@ and SHALL change nothing.
 - **WHEN** a request sends the takeover limit 1441, or a setting that the contract does not have
 - **THEN** the answer is 400 with `INVALID_REQUEST`, and its key is not used up
 
+#### Scenario: No field
+- **WHEN** a request names no setting
+- **THEN** the answer is 200 with the settings as they are, and no stream gets a message
+
 #### Scenario: Without admin
 - **WHEN** the command line, which has `status` and not `admin`, sends a change
 - **THEN** the answer is 403 with `NOT_ALLOWED`, and the settings are as they were

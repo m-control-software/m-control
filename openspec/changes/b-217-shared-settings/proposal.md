@@ -15,6 +15,10 @@ an action was about.
 its mark at the alert limit (`--wait-mark-at` of the tokens). So both limits move something that a person sees, on every
 tile that waits. The lane has no bar yet, and nothing raises an alert or takes over before B-209.
 
+So "they do something today" means this and no more: they set the scale of the bars of the sessions that wait. In a demo
+hub those are the sessions of its scene. In a real hub there are none until B-109 is merged, which puts the real
+sessions on the board, and from then on they are the real ones.
+
 ## What Changes
 
 - **The hub keeps two settings for all screens:** the alert limit and the takeover limit, in minutes, 10 and 30 until
@@ -22,10 +26,11 @@ tile that waits. The lane has no bar yet, and nothing raises an alert or takes o
 - **Every screen has them at once.** They come with the snapshot of the stream, and a new topic `settings` sends the
   whole state after each change.
 - **One route changes them,** `POST /api/settings`, with the scope `admin`: the first real action. It names only the
-  fields that it changes, and the last change wins for each field. The alert limit stays below the takeover limit.
+  fields that it changes, and the last change wins for each field. The alert limit stays below the takeover limit. The hub
+  writes both limits with every change, so what a screen shows is what a restart finds.
 - **The audit says which settings an action changed,** and never their values.
 - **The settings get the section Alerts,** with the two limits and a wait bar that moves with them. Its words say what
-  the limits do today ([question 1](design.md#questions-for-the-owner)).
+  the limits do today ([the question](design.md#the-question-for-the-owner)).
 - **The wait bars of the tiles follow the limits** of the hub, on every screen, without a reload.
 - **The contract gets version 8.** Everything is added: no field, route or message of today changes.
 
@@ -49,15 +54,15 @@ this list:
    with a minus, a value and a plus.
 2. A tap on a plus changes the value, the mark or the length of the bar in the section, and every wait bar on the
    board of this screen and of every other screen, within a second and without a reload.
-3. After `mctl hub stop` and `mctl hub start` the values are as they were left.
+3. After `mctl hub stop` and `mctl hub start` the values are as they were left, in a demo hub too.
 4. The alert limit cannot reach the takeover limit: the button that would do it is dimmed and does nothing.
 5. While the hub does not answer, the two rows are dimmed and say so. They work again when it is back.
 6. In the built page nothing of the section is cut in any font, in the windows that `smoke-page` checks.
 
-## Questions for the owner
+## The question for the owner
 
-Three, in [design.md](design.md#questions-for-the-owner), with the advice and what another answer costs. The page is
-built with the advice, so that the pictures show it.
+One, in [design.md](design.md#the-question-for-the-owner): what the section says before B-209. It has the advice and what
+another answer costs. The page is built with the advice, so that the pictures show it.
 
 ## The size
 
@@ -80,7 +85,7 @@ packages. [The design](design.md#the-size) has the count.
 - `apps/hub`: `adapters/store/` (a migration, `settings.ts`), `app/settings.ts` (new), `app/actions.ts`, `app/board.ts`,
   `app/stream.ts`, `domain/view.ts`, `adapters/api.ts`, `compose.ts`, `hub.ts`, `check.ts`, `index.ts`, their tests.
 - `apps/dashboard`: `src/hub/` (the board, `hub.ts`, the request, the words), `src/shell/settings/` (the section and
-  its stepper), `src/tile/` (the bar), `src/kitchen-sink/`, the styles, their tests, `e2e/`.
+  its stepper), `src/board/` and `src/tile/` (the bars), `src/kitchen-sink/`, the styles, their tests.
 - `scripts/smoke-page-settings.mjs`, `scripts/look/`, `test/` (the hub with a real process).
 - `docs/design/README.md`, `CHANGELOG.md`, `apps/hub/AGENTS.md`, `packages/contracts/AGENTS.md`,
   `apps/dashboard/AGENTS.md`.
