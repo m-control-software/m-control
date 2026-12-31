@@ -181,7 +181,7 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | Runner | Timeout, output size, and event-count guardrails |
 | `scripts/smoke.mjs` | The built bundles of `mctl` and the hub end to end, in a throwaway HOME |
 | `scripts/smoke-page.mjs` | The built page of the dashboard in the installed Chrome, from the built hub: the sign-in, the layouts, the settings and the look of a screen, the places, the app, and that the browser reports nothing |
-| `pnpm e2e` (Playwright), `apps/dashboard/e2e/` | Journeys over the built page with the sessions of a demo hub, in three windows with touch, and that `scripts/ui-shot.mjs` works |
+| `pnpm e2e` (Playwright), `apps/dashboard/e2e/` | Journeys over the built page with the sessions of a demo hub, in three windows with touch, that `scripts/ui-shot.mjs` works, and that nothing stays behind after Ctrl+C in it or in `scripts/smoke-page.mjs` |
 | `apps/hub/test/page.test.ts`, `test/hub-page.int.test.ts` | What the hub answers outside of `/api`: the page and its files, their headers, and nothing else. It goes on without its version folder |
 | `apps/hub/test/gate.test.ts`, `apps/hub/test/api.test.ts`, `apps/hub/test/server.int.test.ts` | Who gets in, also over a real socket: the address, the origin, the credential, the scope. A route without a scope keeps the hub from starting, and a new public one fails `packages/contracts/test/shapes.test.ts` |
 | `apps/hub/test/devices-file.test.ts` | `devices.json` after a crash, on a full disk and between two versions |

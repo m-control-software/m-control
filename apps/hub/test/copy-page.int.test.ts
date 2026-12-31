@@ -4,11 +4,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { REPLACED } from '../apps/hub/src/adapters/page';
+import { REPLACED } from '../src/adapters/page';
 
-/** scripts/copy-page.mjs: the built page, into the bundle folder of the hub. */
+/** scripts/copy-page.mjs, the last step of the build of the hub: the built page, into its bundle folder. */
 
-const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'copy-page.mjs');
+const SCRIPT = path.resolve(__dirname, '../../../scripts/copy-page.mjs');
 let root: string;
 
 beforeEach(() => {

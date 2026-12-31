@@ -79,7 +79,7 @@ GitHub Actions runs on every push and pull request targeting `main`. The
 workflow `.github/workflows/ci.yml` runs `scripts/verify.mjs` and nothing
 else, so `pnpm verify` locally is the same check. On each system, several jobs share the
 steps. `Ubuntu, checks` and `Windows, checks` run every step but `test-integration`.
-`Ubuntu, tests` runs that one, and `Windows, tests 1 of 2` and `2 of 2` run half of its
+`Ubuntu, tests` runs that one, and `Windows, tests 1 of 3` to `3 of 3` run a third of its
 files each. `pnpm verify` is the common result of Ubuntu and `pnpm verify (Windows)` the one
 of Windows: each passes only when all jobs of its system ran and passed. A new step needs
 no change there. A job that takes longer than 10 minutes is
@@ -100,11 +100,11 @@ The steps, in order:
 | `lint-powershell` | PSScriptAnalyzer checks every `.ps1` against Windows PowerShell 5.1 |
 | `test-unit` | Vitest, the `*.test.ts` files: no processes and no ports. One of them fails when a generated file of `packages/contracts` is stale. Then `ng test`, the tests of `apps/dashboard` |
 | `test-integration` | Vitest, the `*.int.test.ts` files: tools, scripts and `git` as real processes. Which test goes where: [CODING-GUIDELINES](docs/ai/CODING-GUIDELINES.md#tests) |
-| `build` | The page of the dashboard, and the bundles of `mctl` and the hub |
+| `build` | The page of the dashboard, and the bundles of `mctl` and the hub. It fails when the page has not what the hub replaces in it, such as the line of the title |
 | `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), and the kitchen sink of the built page, which has the real tiles and the top of the lane in every state, in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
 | `smoke` | The bundles end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python`, and starts and asks the hub, signs a browser in and out, and stops it. The bundle of the hub must run without `node_modules` |
-| `smoke-page` | The built page from the built hub, in the installed Chrome: the file of `mctl hub open` signs the browser in, a second time adds no device, and another page cannot show it in a frame. Nothing is cut, covered or too small in eleven windows, a brightness and a theme hold from the first frame on, and Chrome can install the page. Every section of the settings is shown in full in every font, and scrolls by keyboard, wheel and finger where it has no room; a font whose files do not come takes no text off the page, looked at in every frame. No status and no time of twenty tiles is cut or covered in any of the windows, wherever the board is scrolled to; a tooltip has the whole name for the mouse and the keyboard, and no tile is lit without a hub. The page of a demo hub shows its label and its frame in each window, and the page of the real hub next to it does not. A browser that is removed is out within a second, and another one counts one less. It fails when the browser reports anything at all. The hub sends a content policy with the page, and the dev server does not, so only this step sees what that policy refuses |
-| `e2e` | Playwright, the `*.spec.ts` files, in the installed Chrome at 2560×720, 1920×1080 and 3440×1440 with touch: the board of a demo hub fills and empties in an open page, and a finger alone gets to the settings and back. It fails when the browser reports anything. Also runs the script of `pnpm ui:shot` |
+| `smoke-page` | The built page from the built hub, in the installed Chrome: the file of `mctl hub open` signs the browser in, a second time adds no device, and another page cannot show it in a frame. Nothing is cut, covered, too small or past the edge in eleven windows, a brightness and a theme hold from the first frame on, and Chrome can install the page. Every section of the settings is shown in full in every font, and scrolls by keyboard, wheel and finger where it has no room; a font whose files do not come takes no text off the page, looked at in every frame. No status and no time of twenty tiles is cut or covered in any of the windows, wherever the board is scrolled to; a tooltip has the whole name for the mouse and the keyboard, and no tile is lit without a hub. The page of a demo hub shows its label and its frame in each window, and the page of the real hub next to it does not. A browser that is removed is out within a second, and another one counts one less. It fails when the browser reports anything at all. The hub sends a content policy with the page, and the dev server does not, so only this step sees what that policy refuses |
+| `e2e` | Playwright, the `*.spec.ts` files, in the installed Chrome at 2560×720, 1920×1080 and 3440×1440 with touch: the board of a demo hub fills and empties in an open page, a session that begins to wait says so on its tile, and a finger alone gets to the settings and back. It fails when the browser reports anything. Also runs the script of `pnpm ui:shot`, and interrupts that one and `smoke-page` as Ctrl+C does: no hub, no browser and no folder may stay |
 | `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back. A hub that runs must follow both, with the page of its version, next to one of the checkout, and must not hold the output of `install.mjs` |
 
 The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
@@ -127,8 +127,8 @@ away from yours.
 
 The failing step prints `pnpm verify --from=<step>`; fix and resume there. When
 `pnpm verify` fails in CI, look at the two `Ubuntu, …` jobs, and for `pnpm verify (Windows)`
-at the three `Windows, …` jobs: the reason is there.
-`pnpm verify --only=test-integration --shard=1/2` runs the files of one half of Windows.
+at the four `Windows, …` jobs: the reason is there.
+`pnpm verify --only=test-integration --shard=1/3` runs the files of one of the three.
 
 **Typecheck fails:** the error names the file and line. Don't reach for `// @ts-ignore` unless the cause is an upstream type bug.
 
