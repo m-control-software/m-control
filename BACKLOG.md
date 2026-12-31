@@ -1427,7 +1427,7 @@ Merged on 2026-12-31 as 8b3cffa (#78), verified there. A push also looks at anno
 another AI tool is refused until its address is on the list. The hook on Windows was only read: the owner sees "commits: N to push" at his next push (O-18).
 
 ### B-134 · The rest of the kitchen sink, and faults of the keyboard
-`todo` · S · deps: B-111, B-131
+`doing` · S · deps: B-111, B-131 · branch: b-134-the-rest-of-the-kitchen-sink-and-faults-of
 Cut from B-131 on 2026-12-31.
 - **First, found by the owner on Windows (O-15 part 11): the ring of the keyboard focus is cut in the list of the sections.** `.sections-list` in `apps/dashboard/src/shell/places.css` scrolls, so it cuts what lies outside of its own box:
   the left and right side of every ring, the top of the first one and the bottom of the last one. The board has the same case solved (`.board.is-scrolling` in `tile.css`). No check saw it, nor the verifier: `smoke-page` has to look at
@@ -1472,7 +1472,7 @@ Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the
 force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops a made-up address in a comment when its domain is none for examples.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`todo` · M · deps: B-116, B-123, O-6
+`doing` · M · deps: B-116, B-123, O-6 · branch: b-108-xeneon-kiosk-window-and-autostart-on-windo
 **The first question is answered (O-6, 2026-12-31): a tap in a browser on the Xeneon takes the focus,** and the letters no longer reach the window that the owner types in. So a plain browser is not enough, and this is an M: a proposal
 first, with the ways side by side and a trial of each on the owner's machine before one is chosen. A native window is the first compiled Windows program of this repository: who builds it, how an install gets it, and what a company laptop
 says to an unsigned one belong into the proposal, and into an ADR.
@@ -1493,7 +1493,7 @@ Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
 ### B-109 · First real slice: Claude sessions as tiles
-`todo` · S · deps: B-031, B-123, B-125, B-133, B-201, O-16
+`doing` · S · deps: B-031, B-123, B-125, B-133, B-201, O-16 · branch: b-109-first-real-slice-claude-sessions-as-tiles
 Watch Claude's session registry with the reader from B-031 and show read-only
 tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
 on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they hold
