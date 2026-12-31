@@ -8,18 +8,18 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 1. From a file to facts
 
-- [ ] 1.1 `packages/agents/src/claude-file.ts`: the text of one session file to its picked fields, with the licence text
+- [x] 1.1 `packages/agents/src/claude-file.ts`: the text of one session file to its picked fields, with the licence text
       of the port at its top. Tests: only the fields of the list come out; a text marked as secret in every value and
       every key of a file is in nothing that comes out; half a file, an empty one, a list and a number are "not
       readable", and nothing of them is in what is thrown or returned. Verify:
       `pnpm vitest run packages/agents/test/claude-file.test.ts`
-- [ ] 1.2 The same file: picked fields to a `Reading`, as the table of decision 1 says. Tests: one for each row of that
+- [x] 1.2 The same file: picked fields to a `Reading`, as the table of decision 1 says. Tests: one for each row of that
       table, with `turn` `null` for `dialog open` and `verified` `false` for `shell`; each `entrypoint`; the project
       of a path with `/` and with `\`, and `~` for the home folder; a title only for `nameSource` `user`, none for
       `derived` and for any other word, and one of 300 characters is cut; a `statusUpdatedAt` of 9e15, of 0 and of a
       text gives `since` `null`; a `procStart` that is no number. Every result passes `checked()`. Verify: the same
       command
-- [ ] 1.3 `packages/agents/src/processes.ts`: the table of decision 3, and the start time from a line of
+- [x] 1.3 `packages/agents/src/processes.ts`: the table of decision 3, and the start time from a line of
       `/proc/<pid>/stat`. Tests: each row; on Windows a start time that is no FILETIME of 2000 to 2100, on either
       side, is `unchecked` and never `replaced`; a program whose name has `) ` in it; the state `Z`; a line that is
       too short. Verify: `pnpm vitest run packages/agents/test/processes.test.ts`
