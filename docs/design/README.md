@@ -55,7 +55,7 @@ Solid means known. Hatched means not known. Colour always comes with an icon and
 | `working` | Working | Plain tile, coloured icon that turns |
 | `starting` | Starting | Plain tile, dashed icon |
 | `idle` | Idle | Plain tile, muted text |
-| `stale` | No reading | Hatched, dashed edge, "Last seen working" |
+| `stale` | No reading | Hatched, dashed edge, "Last seen: working" |
 | `unknown` | Status unknown | Hatched, dashed edge, "It cannot say if it waits" |
 | `ended` | Ended | Outline only |
 
@@ -132,8 +132,10 @@ Approved with B-123. The page asks the hub every five seconds and whenever it is
   clock, never from counting. The page goes on by itself.
 - **Every tile becomes "No reading"**, hatched, keeps its spot and says what it was last. The time on it is how long ago the hub was
   heard. So no tile is lit: the strongest colour is not for something that nobody knows. A tile that cannot say its status stays as it
-  is. This is a rule for B-125; `Hub.isOld()` and `Hub.heard()` in `apps/dashboard/src/hub/hub.ts` say when it applies.
-- Until there are tiles, the place of the board is empty then.
+  is.
+- **"Last seen: needs permission"**, with a colon, on a large tile. A compact one says "Was: Permission" in the place of the title. A
+  status that was inferred stays one: "Last seen: probably working", "Was: Working?".
+- The lane adds "The board shows what it said last."
 
 ## Notices of the hub
 
@@ -154,8 +156,8 @@ Approved with B-106. The sessions of `mctl hub start --demo` are made up, and no
 - **The label DEMO next to the version**, below it when there is no room, and **a frame around the whole screen**, in the gap
   that is there anyway. Both have the colour of a button (`plate`), never the one for "needs you".
 - **Nothing moves and nothing is covered**, so a picture of the demo is a picture of the real layout.
-- **Where the page counts sessions, it calls them made up:** "8 made-up sessions". The installed app of a demo is called
-  "m-control demo", with the same icon. Both approved with B-129.
+- **The lane says "These sessions are made up."** The installed app of a demo is called
+  "m-control demo", with the same icon. The name was approved with B-129, and the sentence takes the place of "8 made-up sessions" from there.
 - The label and the frame are there in every layout and all the time: before the sign-in, over the settings, and while the hub does not answer.
 
 ## Layout per screen
@@ -181,16 +183,20 @@ Approved with B-106. The sessions of `mctl hub start --demo` are made up, and no
 - **The bar has one tab for each place that exists.** It starts with "Agents" alone; Today, Reviews and Tools come with
   the items that make them. The strip has no tabs.
 
+- **A smaller window gets fewer columns first, then compact tiles, and then a board that scrolls** (`boardPlan` in
+  `packages/tokens/src/board.ts`, B-125). In 844 × 300 a board has three compact tiles in a row.
+- **A board has 8 spots, or 20,** and those without a session are there too, as in the picture of
+  [one session](images/strip-one-session.png). So no tile changes its size when another session comes or goes.
 - **Tiles never sort themselves.** They sit by project and keep their spot. Only the
   lane sorts, oldest wait first.
 - The board changes between large and compact only when nobody has touched it for
-  10 seconds. The spot of an ended session stays empty for a while.
+  10 seconds. Until then a ninth session is below the others, and the board scrolls. The spot of an ended session stays empty for a while.
 - A tile that is too low for all its lines, as on a phone held sideways, is a compact one with
   any number of sessions. Its status and time are never cut or covered.
 - In the lane, a session is named by its project, and also by its title if the project has
   more than one. With more than three names, a project with several is counted: "gantry (2)".
-- More than 20 sessions is not designed. The last spot should then say how many are
-  not shown.
+- With more than 20 sessions the last spot says how many are not shown, and how many of those
+  need you: "4 not shown", "1 of them needs you."
 
 ## Acting on a session
 
@@ -229,7 +235,7 @@ mouse and Enter alike:
 
 **What m-control says itself is never cut off**, in any font. `pnpm look` checks it. Names
 from your work may be: the project, the title, the branch, a file. Project and branch lose
-their middle, because both ends say something.
+their middle, because both ends say something. Where fewer than seven letters fit, only the start stays.
 
 - **With a mouse or the keyboard, a tooltip shows the whole name**, on mouse-over and on
   focus, and only when the name is really cut. The code measures that at this moment,
@@ -382,6 +388,18 @@ details can differ. For the layout of a component, the mockup and this README de
 | "Nothing needs you", "Can’t tell", "No agents" | The same size in every font | They follow the width factor | "Nothing needs you" went on to a second line in Sofia Sans, Atkinson and Iosevka |
 | Name on a compact tile | Leaves 14 for the time | Leaves 15 | Room for "9 h 59" |
 
+**Texts on a tile that has no room for them** (B-125). A tile takes the first form that fits, measured in the browser, because
+the font decides it.
+
+| Long | Shorter |
+|------|---------|
+| "Needs permission", "Probably needs permission" | "Permission", "Permission?" |
+| "Grok Build · Terminal" | "Grok Build" |
+| "Last seen: needs permission" | "Was: Permission" |
+| "Answer in the desktop app" | "Answer in the app" |
+| "It cannot say if it waits" | "Cannot say if it waits" |
+| "Project unknown" | "No name", and "?" on the smallest tile |
+
 **Too small to notice**
 
 - Text of several lines has one line height, 1.3. It was 1.2 to 1.4, and 0.95 for the
@@ -403,7 +421,6 @@ texts are not made to fit there.
 |------|-------------|
 | B-105 | The logo and the version label. |
 | B-111, B-124 | A settings page with sections, and the way to it. |
-| B-125 | Tooltips for names that are cut. |
 | B-209 | A failure raises an alert. The limits come from settings. What "Got it" and "Remind me" silence, and for how long, is defined above. |
 | B-210 | Sound and quiet hours have a place in the settings. |
 | B-212 | "Attention first" is the lane's job. Tiles keep their spot until you [move them](#moving-a-tile). |

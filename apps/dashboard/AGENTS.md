@@ -14,8 +14,9 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
     `<style>`: Angular puts all of these into the page. A binding such as `[style.width.%]` is fine.
   - No inline script and no `data:` address. An icon is a file, or an `<svg>` in a template.
   - Text from outside is shown with `{{ }}`. No `[innerHTML]` and no `bypassSecurityTrust…`.
-- **`import './no-eval'` stays the first import of `src/main.ts`.** It has to run before anything
-  that makes a schema.
+- **`import './no-eval'` stays the first import of `src/main.ts`, and of `src/hub/hub.ts`.** It has to run before anything
+  that makes a schema. A place that is loaded only when it is opened puts what it shares with the rest into a file of its own,
+  which runs before `main.ts`.
 - **One copy of zod.** Its range in `package.json` is the one of the contracts. With two, the
   page is twice as large and `no-eval.ts` reaches only one of them.
 - No path alias: relative imports. It may import `contracts`, `tokens` and its npm packages.
@@ -34,7 +35,14 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - In CSS, `url()` to a file of `public/` starts with `/`. Without it the build looks for the file and fails.
 - **Only `Hub` (`src/hub/hub.ts`) touches the stream, the health, and what the browser keeps of the sign-in and of closed notices.** Everything else reads its signals.
   Never show what `sessions()` or `devices()` have as current while `isOld()`.
-- Every sentence about the hub is in `src/hub/words.ts`.
+- Every sentence about the hub is in `src/hub/words.ts`, of a tile in `src/tile/words.ts`, and of the lane about all sessions
+  in `src/lane/words.ts`.
+- **A text on a tile goes through `[mcFit]`** (`src/tile/fit.ts`), which measures it: a name of the user loses its middle, and a
+  text of the page is a list of forms, of which the last one fits the smallest tile in every font. The element is as wide as its
+  room, not as its text, and nothing else writes into it. A name has `data-user`; what the page says in the place of one has not.
+- **Everything that a tile or the lane can say is on a stage of `#/kitchen-sink`** (`src/kitchen-sink/`), next to the longest text
+  that can stand beside it. `pnpm look` checks it there, and nowhere else in every font. No link leads there.
+- A tile does not look like a control and is none until it opens something (B-212).
 - **A time on the page is the clock minus a time,** never a sum of ticks: the machine sleeps, and Chrome slows the timers of a
   hidden tab to one a minute.
 - A time of day is written with `timeOfDay()` of `src/time.ts`, never in the way of the browser's language.
