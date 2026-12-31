@@ -15,8 +15,31 @@ import { expect, test } from '@playwright/test';
  * the console brings it there is for a person to try.
  */
 const IS_WINDOWS = process.platform === 'win32';
-const ON_MESSAGE =
-  'data:text/javascript,process.on("message",()=>process.emit("SIGINT"))';
+
+/**
+ * Runs in the script, before it. The script has a group of its own, so Ctrl+C in `pnpm e2e` does not reach it, and
+ * Playwright ends this worker without the `finally` below. So the script does what it does after Ctrl+C when its
+ * channel to the worker is gone, and it always takes its temp folder away itself, with a word of what was in it.
+ */
+const BEFORE_THE_SCRIPT = `
+  import { readdirSync, rmSync, writeSync } from 'node:fs';
+  const temp = process.env.TMPDIR;
+  // Before the script listens there is nothing to end.
+  const interrupt = () => process.emit('SIGINT') || process.exit(130);
+  process.on('message', interrupt);
+  process.on('disconnect', interrupt);
+  // Or a script that is done would wait for the worker.
+  process.channel.unref();
+  process.on('exit', () => {
+    try {
+      const left = readdirSync(temp);
+      rmSync(temp, { recursive: true, force: true, maxRetries: 10 });
+      writeSync(1, '\\nLEFT ' + JSON.stringify(left) + '\\n');
+    } catch {
+      // Nobody reads it any more, or the test misses that line and fails.
+    }
+  });
+`;
 
 const scriptAt = (name: string) =>
   fileURLToPath(new URL(`../../../scripts/${name}`, import.meta.url));
@@ -47,7 +70,10 @@ async function interrupt(
   const temp = await mkdtemp(join(tmpdir(), 'interrupted-'));
   const run = fork(scriptAt(script), args, {
     env: { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp },
-    execArgv: IS_WINDOWS ? ['--import', ON_MESSAGE] : [],
+    execArgv: [
+      '--import',
+      `data:text/javascript,${encodeURIComponent(BEFORE_THE_SCRIPT)}`,
+    ],
     // A group of its own, as a terminal gives to each command.
     detached: !IS_WINDOWS,
     silent: true,
@@ -55,7 +81,8 @@ async function interrupt(
   let said = '';
   for (const stream of [run.stdout, run.stderr])
     stream?.on('data', (text) => (said += text));
-  const exit = new Promise((resolve) => run.on('exit', resolve));
+  // With all that it said.
+  const exit = new Promise((resolve) => run.on('close', resolve));
   try {
     await expect
       .poll(() => run.exitCode !== null || isTime(temp, said), {
@@ -67,15 +94,16 @@ async function interrupt(
     if (IS_WINDOWS) run.send('Ctrl+C');
     else process.kill(-run.pid!, 'SIGINT');
     const exitCode = await exit;
+    const [, left] = /^LEFT (.+)$/m.exec(said) ?? [];
     return {
       before,
       after: {
         exitCode,
-        said: said.replace(/^.*\.png$/gm, '').trim(),
+        said: said.replace(/^(.*\.png|LEFT .*)$/gm, '').trim(),
         processes: processesOf(temp).map(({ command }) => command),
         // Chrome can leave some of its own on Windows.
-        folders: readdirSync(temp).filter((name) =>
-          /^(demo hub|smoke page|playwright)/.test(name)
+        folders: (JSON.parse(left ?? '["not known"]') as string[]).filter(
+          (name) => /^(demo hub|smoke page|playwright|not known)/.test(name)
         ),
       },
     };

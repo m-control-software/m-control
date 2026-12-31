@@ -14,7 +14,7 @@
 // The clock of the page stands still, so the times in two pictures of one frame are the same.
 //
 // Exit codes: 0 fine, 1 no such scene or place, or the page or the browser had a problem, 2 wrong arguments,
-// 130 after Ctrl+C. Its hub, its browser and their folders are gone then too.
+// 130 after Ctrl+C, of which `pnpm ui:shot` makes 0. Its hub, its browser and their folders are gone then too.
 
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';

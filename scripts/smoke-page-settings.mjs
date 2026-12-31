@@ -34,6 +34,8 @@ const JUDGED = FONTS.filter(
 );
 const THEMES = ['panel', 'signal', 'pine', 'plum', 'harbour', 'contrast'];
 const SECTIONS = ['appearance', 'keyboard', 'about'];
+/** The family of the font that is chosen by hand. */
+const ATKINSON = 'Atkinson Hyperlegible Next';
 const NARROW = 640;
 /** How wide the three screens of the design are. */
 const THE_SCREENS = [2560, 1920, 3440];
@@ -267,9 +269,23 @@ async function checkScrolling({ newContext, openTab, openFile }) {
   await context.close();
 }
 
-/** Runs in the page, before anything else: when somebody chose something last, and when each part of the look changed. */
+/**
+ * Runs in the page, before anything else: when somebody chose something last, when each part of the look changed, and
+ * when the last file of each font came.
+ */
 function recordChoices() {
   window.changedAt_ = {};
+  window.filesAt_ = {};
+  const { load } = FontFace.prototype;
+  FontFace.prototype.load = function () {
+    const loading = load.call(this);
+    // Before the page hears of it. A file that fails is a matter of the page.
+    loading.then(
+      () => (window.filesAt_[this.family.replaceAll('"', '')] = Date.now()),
+      () => undefined
+    );
+    return loading;
+  };
   for (const type of ['click', 'keydown'])
     addEventListener(type, () => (window.chosenAt_ = Date.now()), true);
   new MutationObserver((changes) => {
@@ -277,12 +293,16 @@ function recordChoices() {
       window.changedAt_[attributeName] = Date.now();
   }).observe(document, {
     subtree: true,
-    attributeFilter: ['data-theme', 'data-motion'],
+    attributeFilter: ['data-theme', 'data-motion', 'data-font'],
   });
 }
 
-/** What was chosen last in the first of these tabs is in all of them, and was there at once. */
-async function isInAll(tabs, attribute, value) {
+/**
+ * What was chosen last in the first of these tabs is in all of them, and was there at once. A font needs its files: with
+ * `family`, the time counts in each window from the moment when that one has all of them. That the font is not shown
+ * earlier is in checkFontOnItsWay.
+ */
+async function isInAll(tabs, attribute, value, family) {
   for (const tab of tabs)
     await tab.locator(`html[${attribute}=${value}]`).waitFor();
   const chosenAt = await tabs[0].evaluate(() => window.chosenAt_);
@@ -291,10 +311,16 @@ async function isInAll(tabs, attribute, value) {
       (one) => window.changedAt_[one],
       attribute
     );
-    const took = changedAt - chosenAt;
+    let from = chosenAt;
+    if (family) {
+      const filesAt = await tab.evaluate((one) => window.filesAt_[one], family);
+      assert.ok(filesAt, `no file of ${family} has come`);
+      from = Math.max(chosenAt, filesAt);
+    }
+    const took = changedAt - from;
     assert.ok(
       took >= 0 && took <= AT_ONCE_MS,
-      `${attribute}=${value} came ${took} ms after the choice`
+      `${attribute}=${value} came ${took} ms after ${family ? 'its last file' : 'the choice'}`
     );
   }
 }
@@ -326,8 +352,7 @@ async function checkChoices({ address, newContext, openTab }) {
     pine
   );
   await radio(tab, 'Font', 'Atkinson').click();
-  for (const one of [tab, other.tab])
-    await one.locator('html[data-font=atkinson]').waitFor();
+  await isInAll([tab, other.tab], 'data-font', 'atkinson', ATKINSON);
   await radio(tab, 'Motion', 'Full').focus();
   await tab.keyboard.press('ArrowRight');
   await tab.keyboard.press('Enter');
