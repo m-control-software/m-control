@@ -784,7 +784,7 @@ describe('the sign-in', () => {
     async () => {
       const file = path.join(state, 'devices.json');
       // Windows does not care which process has it, so it is this one. A PowerShell that did it starts
-      // in 0.3 to 2.1 s, and once not within 20. The flag is that of libuv for "nobody else": Node
+      // in 0.3 to 3 s, and once not within 20. The flag is that of libuv for "nobody else": Node
       // passes it on and has no name for it.
       const held = fs.openSync(file, fs.constants.O_RDONLY | 0x10000000);
       let isHeld = true;
