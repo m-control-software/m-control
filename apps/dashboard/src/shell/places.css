@@ -188,8 +188,9 @@ mc-settings h3 {
   gap: var(--sp-2) var(--sp-4);
 }
 
-/* The name of a section can be long, so it follows the width of the font. */
+/* The name of a section can be long. */
 .page header h2 {
+  /* tokens-ok: the size of a title, and no title of the tokens follows the width of the font. */
   font-size: calc(var(--fs-title) * var(--fit));
 }
 
@@ -274,7 +275,7 @@ mc-settings h3 {
 .theme-colours {
   display: grid;
   grid-template-columns: 1.1fr 1fr 1fr;
-  gap: calc(var(--u) * 0.8);
+  gap: var(--sp-1);
   padding: var(--sp-2) var(--sp-2) 0;
 }
 
