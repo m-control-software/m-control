@@ -1392,6 +1392,7 @@ windows. No baseline. **The owner on 2026-12-31:** no nightly run (ROADMAP §7.5
 Found by the implementers and verifiers of B-107 and B-125; the details are in #71 and #66.
 - Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
+- **The Ubuntu job of CI has less room:** 368 to 447 s of its 600 with B-125, 297 to 397 s before (`smoke-page` alone takes 83 to 88 s). Divide it, as Windows is, or make `smoke-page` shorter, before an item adds to it (B-111 does).
 - The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
 - `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
