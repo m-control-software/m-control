@@ -57,6 +57,7 @@ pnpm typecheck              # workspaces and all tests; needs core and contracts
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom
 pnpm raw-values             # components take their colours and sizes from packages/tokens
+pnpm leaks                  # no path with a user's folder, no mail address, no token in any file
 pnpm look                   # every screen and the real tiles in every font, in the installed Chrome; after pnpm build
 pnpm contracts              # after a change in packages/contracts: writes its JSON Schema and openapi.json
 pnpm specs                  # every spec and open change in openspec/ is valid
@@ -182,7 +183,7 @@ session without a role simply does what the user asks.
   Never print, log, copy or commit one
   (ADR-0009, rule 4; `docs/architecture/constraints.md` §3).
 - This repo is public. Personal and client data (packs, names, paths) lives in
-  directories that the config points to, never here.
+  directories that the config points to, never here. `pnpm leaks` finds paths, addresses and tokens, and no names.
 - TypeScript is strict; `any` only with a comment saying why.
 
 ## Decisions and docs
