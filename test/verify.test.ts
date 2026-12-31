@@ -36,6 +36,7 @@ describe('scripts/verify-steps.mjs', async () => {
         'build',
         'smoke',
         'smoke-page',
+        'e2e',
         'smoke-install',
       ]);
     });

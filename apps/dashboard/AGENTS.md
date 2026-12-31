@@ -59,3 +59,8 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
   `pnpm test:unit` runs them too. That script and `typecheck` build the tokens first, because the page compiles
   against their `dist/`. They get no styles, so what something looks like is not tested here:
   `node scripts/smoke-page.mjs --shots=<folder>` measures every layout and writes a picture of each.
+- **After a change of how the page looks, run `pnpm ui:shot` and look at the pictures** before you say that it is done:
+  one scene of the demo in three windows, dark and light. `--scene=every-status,long-names` has the hard cases, and
+  `--place=settings/appearance` another place. Its header has the rest.
+- `e2e/` has the journeys that `pnpm e2e` runs (`docs/ai/CODING-GUIDELINES.md` → "Tests"). `board` in `e2e/page.ts` is a page that is
+  signed in to a demo hub.
