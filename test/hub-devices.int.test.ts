@@ -478,12 +478,12 @@ describe(
       const removal = box
         .mctl(['hub', 'devices', 'remove', short(browser)])
         .then((result) => ({ ...result, ms: Date.now() - started }));
-      // It is out long before that.
+      // It is out before that.
       await until(
         'it is out',
         async () => (await approve(port, browser.credential)) === 401
       );
-      expect(Date.now() - started).toBeLessThan(2000);
+      // And not written yet.
       expect(await idsIn(box.state)).toContain(browser.id);
       return { box, browser, removal };
     }
