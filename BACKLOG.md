@@ -1393,23 +1393,25 @@ windows. No baseline. **The owner on 2026-12-31:** no nightly run (ROADMAP §7.5
 Found by the implementers and verifiers of B-107 and B-125; the details are in #71 and #66.
 - Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
-- The room of the Ubuntu job of CI is B-132 since 2026-12-31.
+- From B-132 (#73): `test/agent-config.test.ts` does not see a second YAML anchor `&steps` in the name of a part, which would give the jobs of Windows other steps. Check that `&` and `*` are in `ci.yml` once each.
 - The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
 - `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
+- From B-130 (#74): when the built `index.html` ever lacks the exact line of the title, a demo is titled "m-control", and only `smoke-page` notices.
 - `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
 
 ### B-132 · Divide the Ubuntu job of CI
-`doing` · S · deps: B-117 · branch: b-132-divide-the-ubuntu-job
+`done` · S · deps: B-117
 Cut from B-131 on 2026-12-31. The job takes 368 to 447 s of its 600 with B-125, 297 to 397 s before, and B-111 adds to `smoke-page`.
 Measured in seven runs of that day: `test-integration` 134 to 175 s, `smoke-page` 57 to 88 s, `test-unit` 26 to 37 s, the rest of the steps below 25 s each.
 Divide it as Windows is (B-117): one part with `test-integration`, one with every other step. By those numbers the slowest run would take about 260 and 195 s.
 `pnpm verify` stays the name of the common result, because a merge looks at it. ROADMAP §7.2 promises less than 2 minutes for the integration tests on Ubuntu, which is not true any more.
 Done when: no part of Ubuntu takes more than 6 minutes in three runs, `test/agent-config.test.ts` proves that nothing is left out or done twice on either system, and the common result fails when a part fails, is cancelled or is skipped.
+Merged on 2026-12-31 as 106fc2d (#73), verified there. The parts take 220 to 268 s and 163 to 207 s. A test job gets one more shard when it passes 4 minutes: `Ubuntu, tests` and `Windows, tests 2 of 2` are close to it.
 
 ### B-133 · Record the session files of Claude Code, without anything personal
-`todo` · S · deps: B-201
+`doing` · S · deps: B-201 · branch: b-133-record-claude-sessions
 Cut from B-109 and B-203 on 2026-12-31: both read the same recording, and every fixture of today is invented. The proposal comes first, because this
 is about personal data in a public repository.
 - A script that the owner runs on his own machine. It writes only fields that a list names, and replaces ids, paths and names **while it records**, so no raw copy is ever written. It never opens
@@ -2210,3 +2212,8 @@ for its mark. Words and icons stay. The theme "High contrast" of m-control is no
 `idea` · S
 Found with the proposal of B-201 (#70). The design has "a source has failed" and "no sources set up", and the contract cannot say either: `notices` are fixed when the hub
 starts. It needs a third topic with one entry for each source. After B-109, and before B-209, whose lane says it.
+
+### I-26 · `mctl doctor` and a runtime that cannot be started, or does not end
+`idea` · S
+Found with B-130 (#74), and older than it. Every fault of a start is "not found on PATH", also a file without the right to run it. A runtime that is a wrapper leaves its child running after the 10 s,
+and one that ignores the end signal holds `doctor` until it ends by itself.
