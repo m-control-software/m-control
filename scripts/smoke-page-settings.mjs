@@ -348,6 +348,7 @@ function watchTexts() {
     if (window.looks_.at(-1) !== now) window.looks_.push(now);
     window.lookCount_ = (window.lookCount_ ?? 0) + 1;
   };
+  window.look_ = look;
   const inEveryFrame = () => {
     look();
     requestAnimationFrame(inEveryFrame);
@@ -408,7 +409,11 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
   const forget = () =>
     Promise.all(
       [tab, other].map((one) =>
-        one.evaluate(() => (window.looks_ = window.looks_.slice(-1)))
+        one.evaluate(() => {
+          // First as it is now: the last look can be of before the last change.
+          window.look_();
+          window.looks_ = window.looks_.slice(-1);
+        })
       )
     );
   /** Or the page does it by itself, in up to five seconds. */
