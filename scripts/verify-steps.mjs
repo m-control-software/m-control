@@ -72,6 +72,7 @@ export const steps = [
     run: ['node', 'scripts/smoke-page.mjs'],
     needs: CHROME,
   },
+  { name: 'e2e', run: ['pnpm', 'e2e'], needs: CHROME },
   { name: 'smoke-install', run: ['node', 'scripts/smoke-install.mjs'] },
 ];
 

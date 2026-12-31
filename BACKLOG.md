@@ -1369,7 +1369,7 @@ Found by their implementers and verifiers, none of it urgent; the details are in
 Done when: the first and the fourth have a test, the sentences are true, and the question is answered.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
-`doing` · S · deps: B-106, B-124; better after B-125, with something on the page · branch: b-107-playwright-e2e-harness-and-ui-shot
+`done` · S · deps: B-106, B-124; better after B-125, with something on the page
 A smoke e2e set at the three viewports with touch emulation, plus a
 `ui:shot` script that writes screenshots in both themes for agents to look
 at. Screenshot baselines are Linux only.
@@ -1377,6 +1377,16 @@ at. Screenshot baselines are Linux only.
 `showDemo()` of `packages/core` sets a frame of the demo at a fixed time. Playwright hides and freezes no tab (B-123). Before B-125 there is nothing on the board, so no baseline of it.
 Done when: the PR smoke set stays within budget; `ui:shot` works locally and
 in CI, and its smoke set runs on `mctl hub start --demo`.
+Merged on 2026-12-31 as e50e1d7 (#71), verified there. `pnpm e2e` has two journeys that `smoke-page` cannot make, 10 to 12 s in CI, and `pnpm ui:shot` writes one scene of the demo in three
+windows. No baseline. **For the owner:** a nightly run or not (ROADMAP §7.5). The options and the advice (none) are in #71. What the verifier found is in B-131.
+
+### B-131 · Leftovers of the e2e set, and the rest of the kitchen sink
+`todo` · S · deps: B-107, B-125
+Found by the implementers and verifiers of B-107 and B-125; the details are in #71 and #66.
+- Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
+- `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
+- The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
+Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
 `todo` · S · deps: B-116, B-123, O-6; O-15 part 2 first
@@ -1429,7 +1439,7 @@ Done when: they are gone, and `pnpm verify` is green on Ubuntu and Windows.
 Merged on 2026-12-30 as 4586998 (#56).
 
 ### B-110 · Close Phase 1 and tag v0.5.0
-`todo` · S · deps: B-101 to B-109, B-111 to B-130
+`todo` · S · deps: B-101 to B-109, B-111 to B-131
 Done when: the Phase 1 exit criterion in ROADMAP §4 holds on the real
 machine.
 
@@ -1438,7 +1448,7 @@ machine.
 ## Phase 2 · Agent observability and attention (the core problem)
 
 ### B-201 · Agents package, session model and status machine
-`todo` · M · deps: B-115, B-013, B-016 to B-018
+`doing` · M · deps: B-115, B-013, B-016 to B-018 · branch: b-201-agents-package-session-model-and-status-ma
 `packages/agents`; the `AgentSession` spec; a status machine with source and
 `verified`. Keep facts apart: process alive, turn running, a **set** of open
 requests, unread result, and the age of the last good read. The shown status is

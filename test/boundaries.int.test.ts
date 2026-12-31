@@ -452,6 +452,7 @@ describe('tests', () => {
     'packages/tokens/test/x.test.ts',
     'apps/hub/test/x.test.ts',
     'apps/dashboard/test/x.test.ts',
+    'apps/dashboard/e2e/x.spec.ts',
     'apps/mctl/test/x.test.ts',
     'tools/misc/one/test/x.test.ts',
     'templates/node-tool/test/x.test.ts',
