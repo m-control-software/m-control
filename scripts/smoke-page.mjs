@@ -22,7 +22,8 @@
 // Isolation: as in smoke.mjs, a throwaway HOME, and ports that were free a moment ago. Each hub keeps
 // its own over a new start.
 //
-// Exit codes: 0 fine, 1 a problem, 2 the check could not run.
+// Exit codes: 0 fine, 1 a problem, 2 the check could not run, 130 after Ctrl+C. Its hubs, its browsers and
+// its folder are gone then too.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -39,6 +40,7 @@ import { checkSettings } from './smoke-page-settings.mjs';
 import { checkShell } from './smoke-page-shell.mjs';
 import { checkStream } from './smoke-page-stream.mjs';
 import { checkTiles } from './smoke-page-tiles.mjs';
+import { Started } from './started.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const mctlFile = join(repoRoot, 'apps', 'mctl', 'dist', 'bundle', 'index.js');
@@ -62,7 +64,26 @@ async function freePort() {
   return port;
 }
 
-const sandbox = mkdtempSync(join(tmpdir(), 'smoke page-'));
+const started = new Started();
+/** Ctrl+C a second time ends this command too, and not the hub. */
+function stopHub(...which) {
+  try {
+    hub('stop', ...which);
+  } catch {
+    hub('stop', ...which);
+  }
+}
+const sandbox = started.add(
+  () => mkdtempSync(join(tmpdir(), 'smoke page-')),
+  (folder) => {
+    try {
+      stopHub('--demo');
+      stopHub();
+    } finally {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
+    }
+  }
+);
 const env = {
   ...process.env,
   HOME: sandbox,
@@ -74,6 +95,8 @@ delete env.M_CONTROL_STATE_DIR;
 
 /** Runs a command of `mctl hub`, and gives what it printed. */
 function hub(...args) {
+  // Nothing starts again behind its end.
+  if (args[0] !== 'stop') started.signal.throwIfAborted();
   const r = spawnSync(process.execPath, [mctlFile, 'hub', ...args], {
     cwd: sandbox,
     env,
@@ -145,13 +168,15 @@ async function frameOf(address) {
   };
 }
 
-const started = Date.now();
+const began = Date.now();
 const debugPort = await freePort();
-const browser = await launchChrome({ debugPort }).catch((err) =>
-  cannotRun(err.message)
-);
-let exitCode = 0;
-try {
+let isRunning = false;
+async function check() {
+  const browser = await started.add(
+    () => launchChrome({ debugPort, leavesSignals: true }),
+    (one) => one.close()
+  );
+  isRunning = true;
   const [address] = /http:\/\/127\.0\.0\.1:\d+/.exec(hub('start'));
   const contextIn = async (one, options) => {
     const context = await one.newContext(options);
@@ -212,34 +237,30 @@ try {
     shots,
   });
   // The demo still runs.
-  const windowed = await launchChrome({ hasScrollBars: true });
-  try {
-    await checkTiles({
-      address,
-      hub,
-      newContext: (options) => contextIn(windowed, options),
-      openTab,
-      openFile,
-    });
-  } finally {
-    await windowed.close();
-  }
+  const windowed = await started.add(
+    () => launchChrome({ hasScrollBars: true, leavesSignals: true }),
+    (one) => one.close()
+  );
+  await checkTiles({
+    address,
+    hub,
+    newContext: (options) => contextIn(windowed, options),
+    openTab,
+    openFile,
+  });
+  await windowed.close();
   await checkDevices({ hub, newContext, openTab, openFile });
 
-  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  const seconds = ((Date.now() - began) / 1000).toFixed(1);
   console.log(
     `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, says when that one is a demo, shows every session in every window, is out when it is removed, and Chrome reports nothing. ${seconds} s.`
   );
-} catch (err) {
-  console.error(`smoke-page: FAILED. ${err.stack}`);
-  exitCode = 1;
-} finally {
-  await browser.close();
-  try {
-    hub('stop', '--demo');
-    hub('stop');
-  } finally {
-    rmSync(sandbox, { recursive: true, force: true, maxRetries: 10 });
-  }
 }
-process.exit(exitCode);
+try {
+  await started.during(check);
+} catch (err) {
+  if (!isRunning) cannotRun(err.message);
+  console.error(`smoke-page: FAILED. ${err.stack}`);
+  process.exit(1);
+}
+process.exit(0);

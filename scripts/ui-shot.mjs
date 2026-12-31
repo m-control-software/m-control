@@ -12,7 +12,8 @@
 //
 // The clock of the page stands still, so the times in two pictures of one frame are the same.
 //
-// Exit codes: 0 fine, 1 no such scene, or the page or the browser had a problem, 2 wrong arguments.
+// Exit codes: 0 fine, 1 no such scene, or the page or the browser had a problem, 2 wrong arguments,
+// 130 after Ctrl+C. Its hub, its browser and their folders are gone then too.
 
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -20,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DEMO_TIME, SCREENS, startDemoHub } from '../test-support/demo-hub.mts';
 import { LIMIT, launchChrome } from './chrome.mjs';
+import { Started } from './started.mjs';
 
 const reportsFolder = fileURLToPath(
   new URL('../reports/ui-shot', import.meta.url)
@@ -78,12 +80,15 @@ async function forEachLook(act) {
       await act(screen, colorScheme, size);
 }
 
-let demo;
-let browser;
 const reports = [];
-try {
-  demo = await startDemoHub();
-  browser = await launchChrome();
+const started = new Started();
+/** Everything between the start and the end of its hub and its browser. */
+async function shoot() {
+  const demo = await started.add(startDemoHub, (hub) => hub.stop());
+  const browser = await started.add(
+    () => launchChrome({ leavesSignals: true }),
+    (one) => one.close()
+  );
   const context = await browser.newContext({
     hasTouch: true,
     locale: 'en-US',
@@ -128,11 +133,11 @@ try {
     });
   }
   if (reports.length > 0) throw new Error('the browser reports something.');
+}
+try {
+  await started.during(shoot);
 } catch (err) {
   console.error(`ui-shot: ${err.message}`);
   for (const report of reports) console.error(`  ${report}`);
   process.exitCode = 1;
-} finally {
-  await browser?.close();
-  await demo?.stop();
 }
