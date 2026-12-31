@@ -6,6 +6,7 @@ import { HubGone } from '../hub/hub-gone';
 import { LaneNeeds } from '../lane/needs';
 import { Now } from '../now';
 import { Tiles } from '../tile/tiles';
+import { MadeUpPage, PAGES } from './pages';
 import {
   boardsOf,
   EVERY_STATUS,
@@ -84,6 +85,13 @@ const SMALLEST_COMPACT = [
   wide(5, compact.width) + HAIR,
   wide(4, compact.height) + HAIR,
 ] as const;
+
+/** A whole window of each design, in units. */
+const WHOLE = {
+  strip: [355.5, 100],
+  desktop: [470, 264],
+  ultrawide: [780, 326],
+} as const;
 
 interface Case {
   name: string;
@@ -194,12 +202,12 @@ const GROUPS: Group[] = [
 ];
 
 /**
- * Every tile and the top of the lane in every state, with sessions that are made up and a time that stands
+ * Every tile, the top of the lane and the whole page around them in every state, with sessions that are made up and a time that stands
  * still. `pnpm look` checks it in every font. It needs no hub and no sign-in, and nothing leads here.
  */
 @Component({
   selector: 'mc-kitchen-sink',
-  imports: [LaneNeeds, LaneOfASilentHub, Stage, Tiles],
+  imports: [LaneNeeds, LaneOfASilentHub, MadeUpPage, Stage, Tiles],
   template: `
     <h2>Made up, to look at. None of these sessions is real.</h2>
     <div class="stages">
@@ -234,6 +242,18 @@ const GROUPS: Group[] = [
           </mc-stage>
         }
       }
+      @for (layout of layouts; track layout) {
+        <h3>The page around it: {{ layout }}</h3>
+        @for (page of pages[layout]; track page.name) {
+          <mc-stage
+            [name]="'page-' + layout + '-' + page.name"
+            [layout]="layout"
+            [size]="whole[layout]"
+          >
+            <mc-made-up-page [page]="page" [layout]="layout" />
+          </mc-stage>
+        }
+      }
     </div>
   `,
 })
@@ -246,4 +266,7 @@ export class KitchenSink {
     [64, 66],
   ] as const;
   protected readonly groups = GROUPS;
+  protected readonly layouts = ['strip', 'desktop', 'ultrawide'] as const;
+  protected readonly pages = PAGES;
+  protected readonly whole = WHOLE;
 }
