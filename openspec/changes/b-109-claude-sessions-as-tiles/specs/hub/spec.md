@@ -5,7 +5,7 @@
 ### Requirement: A real hub shows the sessions that it reads
 A hub without `--demo` SHALL read the sessions of Claude Code of this machine as `claude-sessions` says, from its
 start on and without any setting, and SHALL put every session that is read on its board. A demo hub SHALL NOT read a
-session file, look at a process of a session, or start a helper for that. The hub SHALL start and serve its clients
+session file, look at a process of a session, or start a helper for that, whatever its environment says. The hub SHALL start and serve its clients
 also when no session can be read.
 
 #### Scenario: A session starts
@@ -42,8 +42,8 @@ reading time that is told SHALL never be later than the reading that it is about
 
 #### Scenario: Nothing changes
 - **WHEN** twenty sessions are read every second for an hour and nothing but their reading times changes
-- **THEN** each client gets at most 14,400 messages about them in that hour, and no reading time that it has is more
-  than 6 seconds older than the last good reading
+- **THEN** each client gets at most 14,400 messages about them in that hour after the first one of each, and no
+  reading time that it has is more than 6 seconds older than the last good reading
 
 ### Requirement: A session gets old without a read
 The hub SHALL look at what its sessions are at least once a second, also when no read ends, so that a session whose
@@ -55,8 +55,9 @@ reading is too old is told as `stale` within about a second of becoming so.
 
 ### Requirement: An ended session is shown for five minutes
 A session that has ended SHALL stay on the board as `ended` for 5 minutes, and SHALL then be gone for the clients. It
-SHALL NOT come back while its file is still there. A session that never showed anything but `starting` or `unknown`
-SHALL be gone at once when it ends. After a start of the hub, no session that ended before it SHALL be shown.
+SHALL NOT come back while its file is still there and its process id is free. A session that never showed anything
+but `starting` SHALL be gone at once when it ends. After a start of the hub, no session that ended before it SHALL be
+shown.
 
 #### Scenario: A closed terminal
 - **WHEN** the session of a terminal ends
@@ -72,9 +73,22 @@ SHALL be gone at once when it ends. After a start of the hub, no session that en
 - **THEN** the first session is `starting` and then gone, without ever being `ended` on the board, and the second one
   is shown
 
+#### Scenario: A session that could never be read ends
+- **WHEN** a session that only ever was `unknown` ends
+- **THEN** the clients get it as `ended`, and as gone 5 minutes later
+
 #### Scenario: The hub is started again
 - **WHEN** a session ended two minutes ago and the hub is stopped and started
 - **THEN** the new hub does not show that session
+
+### Requirement: One session that cannot be shown costs only itself
+The hub SHALL take a session off its board only when the reading of sessions put it there. A session that the
+contract refuses SHALL NOT be shown, the log SHALL say so once with its process id, and every other session of that
+read SHALL be shown.
+
+#### Scenario: One of three is refused
+- **WHEN** a read gives three sessions and the contract refuses one of them
+- **THEN** the clients get the other two, and the log has one line with the process id of the third
 
 ### Requirement: What goes wrong with reading is in the log, without content
 When reading the sessions fails, when a single session file cannot be used, and when start times cannot be read, the
@@ -97,7 +111,7 @@ SHALL still take at most 5 seconds in all. The timers of the reading SHALL NOT k
 
 #### Scenario: A stop
 - **WHEN** a hub on Windows that reads start times is stopped with `mctl hub stop`
-- **THEN** the hub ends as fast as one that reads none, and its helper is gone within some seconds
+- **THEN** the hub ends as fast as one that started none, and its helper is gone within some seconds
 
 #### Scenario: The hub is killed
 - **WHEN** the process of that hub is ended by force
