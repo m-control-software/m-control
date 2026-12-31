@@ -16,6 +16,23 @@
   the real style sheets of the shell, measured in Chrome. Nobody has clicked anything in them.
 - A second model attacked the first version. Its points are answered in a comment of the pull request and are in here.
 
+## Corrected while it was built
+
+What the proposal had wrong, or did not say. The sections below are corrected where they said something else.
+
+| What | How it is |
+|---|---|
+| A font "is loaded" | `document.fonts.load()` without a text loads only the files that a space needs, so "ł" had none yet. And a face of the styles that failed once has failed for as long as the page is open: tried in Chrome 159, no later `load()` asks for the file again, so "tries again when the hub answers" could never work. The page makes faces of its own from the rules of the styles, a new one for each try, with every file of the font (`src/shell/fonts.ts`) |
+| Sizes | Opening Appearance fetches 96 kB on top of the 46 kB of Barlow. Choosing a font then fetches the rest of it, with the letters of Polish: Sofia Sans 19 kB, Inter Tight 98, Atkinson 28, Iosevka 19 |
+| The names in the list of the fonts | Each is in the font of the page until its own file is there. In its own from the start, it would be no text at all while the hub hangs |
+| "The page says which device it is" | Is removed from the spec: it said the opposite, that the id is shown only while the hub has no session. The board of such a hub still says "This browser is signed in.", because the first visit has to say that it worked |
+| "The back button leads to the place before", and the colour of the bar of the app | Two more requirements that this changes: the sections count as one place, and the bar follows the theme too |
+| Esc and "Close" | Lead to the place that was there before, as the back button does, and not always to the board |
+| A section without a control | See "The arrows in the page of a section" |
+| The narrowest page | The name of a section was 14 px too wide at 640 × 240 in the font "System" of Linux, and up to 6 px in three others. The space at its sides is at most 6 % of the page now |
+| The list of the keys at 640 × 240 | "sessions" had no room beside "Arrows" in Atkinson. There every text goes below its key |
+| The test with a hub that hangs | The files hang in the browser and not in a frozen hub: Windows cannot freeze one. The case of a hub that is stopped is tested too |
+
 ## Questions for the owner
 
 ### 1. Which setting do all screens share, as of this item?
@@ -48,8 +65,8 @@ down here, so nothing is lost.
 
 | | What you see | Picture |
 |---|---|---|
-| **a** | "This page" with its version, "This screen" with since when it is signed in and as which device, and two sentences on the licences | [about-strip-dark.png](pictures/about-strip-dark.png) |
-| **b** | As the mockup: "Dashboard" and "Hub" with a version each, and one sentence on the fonts | [q-about-b-strip.png](pictures/q-about-b-strip.png) |
+| **a** | "This page" with its version, "This screen" with since when it is signed in and as which device, and two sentences on the licences | `about-strip-dark` |
+| **b** | As the mockup: "Dashboard" and "Hub" with a version each, and one sentence on the fonts | `q-about-b-strip` |
 
 Both pictures are drawings. **Advice: a.** Another answer changes one component.
 
@@ -69,11 +86,11 @@ Both pictures are drawings. **Advice: a.** Another answer changes one component.
 
 | What | How | Why |
 |---|---|---|
-| A choice that is not chosen | Has a thin line around it, in every theme ([High contrast, dark](pictures/appearance-strip-hc-dark.png), [light](pictures/appearance-strip-hc-light.png)) | In High contrast a choice had the colour of its ground, so eight of eleven looked like plain text. "What looks like a button is one" needs the reverse too. One rule, no new colour. It differs from the mockup, and changes the brightness row of today |
+| A choice that is not chosen | Has a thin line around it, in every theme (High contrast, dark, light) | In High contrast a choice had the colour of its ground, so eight of eleven looked like plain text. "What looks like a button is one" needs the reverse too. One rule, no new colour. It differs from the mockup, and changes the brightness row of today |
 | The check of the chosen theme | In the upper corner of its tile, on a small plate, and not beside the name | "High contrast" and a check do not fit beside each other in a tile of the strip in any font. The other way is a shorter name, "Contrast": one word in the tokens. In High contrast the plate has the colour of the swatch below it, and the check still shows |
 | Motion has "Full" and "Reduced", as approved | When the system asks for less motion, nothing moves with either, and a line under the row says so | "Full" must not claim otherwise |
 | "System" is offered as a font on every system | As approved. On Linux it is whatever the system has: here Inter, and nothing was cut with it | Its width was made for Segoe UI. Windows is not checked here |
-| Each font's name is written in that font | As the mockup. Opening Appearance loads one weight of each, 141 kB from this machine | You see what you choose |
+| Each font's name is written in that font | As the mockup. Opening Appearance loads one weight of each, 96 kB more from this machine | You see what you choose |
 | A font that is chosen | Shows only when its files are loaded, in every window. Until then the old one stays, also while the hub does not answer | The attack tried the first version: with a hub that hangs, the whole page had no text for three seconds |
 | Keyboard has four lines | "Move between buttons", "Press the button", "Close what is open", "Show this list". After B-125 the first is "Move between sessions and buttons" | The item: only keys that work. N and the sentence on Approve come with what they are about |
 | `?` | Opens Settings → Keyboard from every place. Not while a text is typed, and not while something lies over the board, such as a notice | The mockup does it, and the list promises it |
@@ -86,24 +103,12 @@ Both pictures are drawings. **Advice: a.** Another answer changes one component.
 
 ## Pictures
 
-All are **drawings**: a static page with the built `tokens.css`, the fonts, and `controls.css`, `shell.css` and
-`places.css` of `main`, plus [drawing/settings.css](drawing/settings.css), which is every rule that this change would
-add. Taken in Chrome for Testing 159 on Linux. I opened each of the 34. Pictures and CSS are removed before the merge.
-
-| | Strip 2560 × 720 | Desktop 1920 × 1080 | Ultrawide 3440 × 1440 | Low 844 × 300 |
-|---|---|---|---|---|
-| Appearance | [dark](pictures/appearance-strip-dark.png) · [light](pictures/appearance-strip-light.png) | [dark](pictures/appearance-desktop-dark.png) · [light](pictures/appearance-desktop-light.png) | [dark](pictures/appearance-ultrawide-dark.png) · [light](pictures/appearance-ultrawide-light.png) | [dark](pictures/appearance-low-dark.png) · [light](pictures/appearance-low-light.png) |
-| Keyboard | [dark](pictures/keyboard-strip-dark.png) · [light](pictures/keyboard-strip-light.png) | [dark](pictures/keyboard-desktop-dark.png) · [light](pictures/keyboard-desktop-light.png) | [dark](pictures/keyboard-ultrawide-dark.png) · [light](pictures/keyboard-ultrawide-light.png) | [dark](pictures/keyboard-low-dark.png) · [light](pictures/keyboard-low-light.png) |
-| About (2 a) | [dark](pictures/about-strip-dark.png) · [light](pictures/about-strip-light.png) | [dark](pictures/about-desktop-dark.png) · [light](pictures/about-desktop-light.png) | [dark](pictures/about-ultrawide-dark.png) · [light](pictures/about-ultrawide-light.png) | [dark](pictures/about-low-dark.png) · [light](pictures/about-low-light.png) |
-
-- High contrast chosen: [strip, dark](pictures/appearance-strip-hc-dark.png), [strip,
-  light](pictures/appearance-strip-hc-light.png), [960 × 480](pictures/appearance-960x480-hc.png),
-  [640 × 700, the lane above](pictures/appearance-640x700-hc.png). [Signal with
-  Atkinson](pictures/appearance-signal.png).
-- The smallest window, 640 × 240: [Appearance](pictures/appearance-640x240.png) and
-  [About](pictures/about-640x240.png) in Atkinson, [Keyboard](pictures/keyboard-640x240.png). About at
-  [640 × 700](pictures/about-640x700-dark.png).
-- [About as in the mockup (2 b)](pictures/q-about-b-strip.png).
+34 **drawings** were in this folder until the merge: a static page with the built `tokens.css`, the fonts, and
+`controls.css`, `shell.css` and `places.css` of `main`, plus every rule that this change would add. They and that style
+sheet are in [the history of the pull
+request](https://github.com/m-control-software/m-control/tree/230bc2e/openspec/changes/b-111-settings-page). Taken in
+Chrome for Testing 159 on Linux: each section in four windows, dark and light, High contrast and Signal chosen, and
+640 × 240 and 640 × 700. The built page was compared with each of them.
 
 **Measured in the drawing, and only there:** Keyboard, About, and Appearance with Panel and with High contrast chosen, in
 six fonts and seven windows (2560 × 720, 1920 × 1080, 3440 × 1440, 844 × 300, 640 × 240, 960 × 480, 640 × 700), 168
@@ -152,13 +157,13 @@ plain links, and back led through Keyboard and Appearance.
   import the tokens, so it has the lists of ids, and the test that runs its text compares them with `THEMES` and `FONTS`.
 - **A font is shown only when it is loaded.** The faces have `font-display: block`, so an attribute for a font that is
   not there empties every text for up to three seconds, and a third font follows. So in every window, also the one that
-  hears of the choice through `storage`: `document.fonts.load()` for both weights, and the attribute only when both
-  resolved with a face. Until then the entry has the choice and the page the old font. It tries again when the hub
+  hears of the choice through `storage`: every file of the font, as faces of our own, and the attribute only when all
+  of them are there. Until then the entry has the choice and the page the old font. It tries again when the hub
   answers again (`Hub`), and when the page is shown again. At the load there is no old font: the head script sets the
   attribute, and the text waits for its file, as the text of Barlow does today.
 - **Sizes.** `packages/tokens/fonts` is 334 kB in 17 files, all in the build today. A browser fetches a file when a text
-  needs it: Barlow 46 kB today. Opening Appearance loads weight 700 of the others, 141 kB (the attack measured it);
-  choosing one loads its other weight.
+  needs it: Barlow 46 kB today. Opening Appearance loads weight 700 of the others in Latin, 96 kB; choosing one loads
+  the rest of it, 19 to 98 kB.
 - **Two windows of one browser** are one screen (B-114): they share the entry and follow at once. An installed app shares
   it with its browser. "This screen only" stays the word for it.
 - **Motion.** `main` has no animation and no transition in the page today; the first come with `tile.css` of B-125. So
@@ -170,6 +175,13 @@ plain links, and back led through Keyboard and Appearance.
 handled where the arrows are (`shell.ts`): not while a text is typed, not when something has taken the key, and not
 while `NoticesView.isOpen`, because the place below a notice would change unseen.
 
+**The arrows in the page of a section.** Up and down first go to the next control inside of the page. When there is
+none that way and the page can still scroll, the browser scrolls it, so what stands above the first control and below
+the last one is reached too. Only at the end do they go on to the rest of the screen. The page of a section that scrolls
+and has no control is a stop of the arrows itself: right leads into it from the list, up and down scroll it and never
+leave it, left leads out. It gets no `tabindex`: Chrome gives the focus to a part that scrolls and has no control, and
+only then, so there is no stop where nothing scrolls.
+
 ### 4. The focus
 
 `shell.ts` knows every change of place.
@@ -178,8 +190,8 @@ while `NoticesView.isOpen`, because the place below a notice would change unseen
   control of a section, which is gone afterwards.
 - Out of them by Esc, "Close" or the back button: the link "Settings" that is shown (the bar's, or the foot's).
 - Out of them by a control that is still there, such as the tab "Agents": the focus stays where it is.
-- So the rule is: when the element that had the focus is not in the page after a change of place, focus the open
-  section, or "Settings" when no section is open.
+- So the rule is: into the settings and between their sections always the open section. Out of them "Settings", unless
+  somebody pressed a control that is still there. Not while a notice lies over the place, and not when the page is loaded.
 
 Chrome shows the ring after a key and not after a tap. Reasoning; `smoke-page` has to show it.
 
@@ -190,8 +202,7 @@ Chrome shows the ring after a key and not after a tap. Reasoning; `smoke-page` h
 
 ### 6. Styles
 
-[drawing/settings.css](drawing/settings.css) has every rule of the drawings and says in its head which markup it is
-for. Each rule goes to `places.css`, and the line around a choice to `controls.css`, from the tokens only
+`drawing/settings.css` had every rule of the drawings. Each rule goes to `places.css`, and the line around a choice to `controls.css`, from the tokens only
 (`pnpm raw-values`). What it taught:
 
 1. `.pick` centres its content, so a theme, which is a grid, needs `align-items: stretch` or its colours have no height.
@@ -213,8 +224,8 @@ for. Each rule goes to `places.css`, and the line around a choice to `controls.c
   scroll there; Appearance scrolls at 844 × 300, 960 × 480, 640 × 480 and 640 × 700. Nothing else of the settings
   scrolls there.
 - A theme, a font and motion chosen by touch, by mouse and by keyboard; the first frame after a reload; a second tab;
-  another context stays as it was; a font chosen while the hub is held (`SIGSTOP` of the test's own hub) keeps the old
-  one and shows text all the time.
+  another context stays as it was; a font chosen while its files hang, while only some come, and while the hub is
+  stopped keeps the old one and shows text all the time.
 - `?` from the board, from a control of Appearance, and under an open notice; the focus after Esc, "Close", back and
   the tab; back after three sections.
 

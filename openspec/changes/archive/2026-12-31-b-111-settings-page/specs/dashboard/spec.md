@@ -34,14 +34,6 @@ its first frame, and its text never in another font than the chosen one.
 - **WHEN** the user chooses the theme Pine and loads the page again
 - **THEN** the page has the colours of Pine, and never had those of another theme on the way
 
-#### Scenario: A font
-- **WHEN** the user chooses the font Atkinson
-- **THEN** every text of the page is in that font, and none was shown in a third font or not at all meanwhile
-
-#### Scenario: A font while the hub does not answer
-- **WHEN** the user chooses a font whose files the page does not have yet, and the hub does not answer
-- **THEN** every text stays as it was, in every window of that browser, and changes to the chosen font when the hub answers again
-
 #### Scenario: Two windows
 - **WHEN** the page is open in two windows of one browser and the user chooses a theme in one
 - **THEN** the other one has that theme too, without a reload
@@ -53,6 +45,27 @@ its first frame, and its text never in another font than the chosen one.
 #### Scenario: Reduced motion
 - **WHEN** the user chooses "Reduced"
 - **THEN** nothing on the page moves any more
+
+### Requirement: A font is shown only when all of it is there
+The page SHALL show a chosen font only when it has all of its files: for every letter that the font has, and in both
+weights. Until then every text SHALL stay as it was, in every window of that browser, and the page SHALL try again
+whenever the hub answers.
+
+#### Scenario: A font
+- **WHEN** the user chooses the font Atkinson
+- **THEN** every text of the page is in that font, and none was shown in a third font or not at all meanwhile
+
+#### Scenario: A font while the hub does not answer
+- **WHEN** the user chooses a font whose files the page does not have yet, and the hub does not answer
+- **THEN** every text stays as it was, in every window of that browser, and changes to the chosen font when the hub answers again
+
+#### Scenario: Only some of the files come
+- **WHEN** the user chooses a font, the letters of English come, and the ones that Polish has besides or one of the weights do not
+- **THEN** every text stays as it was, also a name such as "Zażółć", until the rest has come
+
+#### Scenario: The names in the list of the fonts
+- **WHEN** the section Appearance is opened while the hub does not answer
+- **THEN** the name of every font can be read, in the font of the page until its own is there
 
 ### Requirement: A choice of the look never claims more than is true
 While the system asks for less motion, nothing SHALL move with either choice, and the page SHALL say so next to the
@@ -86,30 +99,40 @@ while something lies over the board.
 
 ### Requirement: The page says what it is and which device it is
 The section About SHALL show the version of the page, SHALL name the licence of m-control and the licence of its
-fonts with the name of each font, and SHALL say since when this browser is signed in and as which device, with the id
-that `mctl hub devices` lists. A browser that is not signed in SHALL be told so there.
+fonts with the name of each font, and SHALL say since when this browser is signed in and as which device, with the first
+eight characters of its id, as `mctl hub devices` lists it. It SHALL do so whether the hub has a session or not. A
+browser that is not signed in SHALL be told so there, and while the hub does not answer the section SHALL say that this
+is not known.
 
 #### Scenario: Which device
-- **WHEN** a browser that is signed in shows the section About
-- **THEN** the section names the id under which `mctl hub devices` lists that browser
+- **WHEN** two browsers are signed in at a hub, and the user looks at the section About of one
+- **THEN** the id there is the beginning of exactly one line of `mctl hub devices`
+
+#### Scenario: A hub with sessions
+- **WHEN** a signed-in page of `mctl hub start --demo` shows the section About
+- **THEN** the section says since when this browser is signed in and as which device
+
+#### Scenario: The hub does not answer
+- **WHEN** the hub is stopped while a page shows the section About
+- **THEN** the section says that it is not known while the hub does not answer, and names no id
 
 #### Scenario: Not signed in
 - **WHEN** a browser that is not signed in shows the section About
 - **THEN** the section says that this browser is not signed in, and names no id
 
 ### Requirement: Leaving the settings leads to where the user was
-The back button of the browser SHALL lead from any section of the settings to the place that was shown before the
-settings were opened, however many sections were opened meanwhile.
+Esc, "Close" and the back button of the browser SHALL each lead from any section of the settings to the place that was
+shown before the settings were opened, however many sections were opened meanwhile.
 
 #### Scenario: Three sections and back
 - **WHEN** the user opens the settings from the board, then Keyboard, then About, and presses the back button once
 - **THEN** the page shows the board
 
 ### Requirement: The focus follows the settings
-When the settings are opened, the keyboard focus SHALL be on the section that is open. When they are left by Esc, by
-"Close" or by the back button, the focus SHALL be on the control that opens the settings. A control that is still
-shown after a change of place SHALL keep the focus, and when the control that had it is gone, the focus SHALL be on
-the section that is open.
+When the settings are opened, or another section of them, the keyboard focus SHALL be on the section that is open. When
+they are left by Esc, by "Close" or by the back button, the focus SHALL be on the control that opens the settings. A
+tab that the user pressed to leave them SHALL keep the focus. A notice that lies over the place SHALL keep it too, and
+a page that is loaded SHALL set none.
 
 #### Scenario: Esc and Enter
 - **WHEN** the user presses Esc in the settings and then Enter
@@ -122,6 +145,20 @@ the section that is open.
 #### Scenario: The question mark inside of a section
 - **WHEN** the focus is on a choice of Appearance and the user presses `?`
 - **THEN** the page shows Keyboard, and the focus is on that section in the list
+
+### Requirement: The page of a section can be read with the keyboard alone
+In the page of a section, the up and down arrows SHALL first lead to its next control, which SHALL come into view as a
+whole, and SHALL scroll the page where it has no further control that way and is not at its end. The page of a section
+that scrolls and has no control SHALL be reached with the right arrow from the list of the sections; the up and down
+arrows SHALL then scroll it and SHALL NOT leave it, and the left arrow SHALL lead out of it.
+
+#### Scenario: A text without a control
+- **WHEN** the section About is open in a window of 640 × 240, and the user presses the right arrow and then the down arrow until nothing moves any more
+- **THEN** the last line of the section is in view
+
+#### Scenario: From control to control
+- **WHEN** the section Appearance is open in a window of 844 × 300, and the user presses the down arrow until nothing moves any more
+- **THEN** each control that got the focus was in view as a whole, and the last line of the section is in view
 
 ### Requirement: Nothing of the settings is cut in any font
 In every font that can be chosen and in every layout, down to a window of 640 × 240 pixels, no heading, name or
@@ -136,7 +173,7 @@ SHALL stay in view.
 
 #### Scenario: A low window
 - **WHEN** the section Appearance is shown in a window of 844 × 300
-- **THEN** the page of the section scrolls, and the sections, "Close" and the lane are in view
+- **THEN** the page of the section scrolls by a finger, by the wheel of a mouse and by the keyboard, and the sections, "Close" and the lane are in view
 
 #### Scenario: The smallest window
 - **WHEN** the section About is shown in a window of 640 × 240
@@ -145,3 +182,47 @@ SHALL stay in view.
 #### Scenario: High contrast
 - **WHEN** the theme High contrast is chosen
 - **THEN** every choice of Appearance has a line around it, and the mark of the chosen theme does not touch its name
+
+## MODIFIED Requirements
+
+### Requirement: A place of the page has an address
+Every place of the page SHALL have an address of its own, which differs from the address of the page only after `#`.
+Opening that address SHALL lead to the place, and the back button of the browser SHALL lead to the place before. For
+the back button the sections of the settings SHALL be one place. An address that names no place SHALL lead to a
+statement that says so and offers the board.
+
+#### Scenario: The settings by their address
+- **WHEN** the user opens the address of the page with `#/settings` at its end
+- **THEN** the page shows the settings
+
+#### Scenario: Back
+- **WHEN** the user goes from the board to the settings and presses the back button of the browser
+- **THEN** the page shows the board
+
+#### Scenario: No such place
+- **WHEN** the user opens an address of the page that names no place
+- **THEN** the page says that there is no such place, and one tap leads to the board
+
+### Requirement: The page can be installed as an app
+The page SHALL name a manifest with the name m-control, or "m-control demo" when its hub is a demo, and its icons, so that a browser which installs pages offers to
+install it. No worker SHALL be registered for that. The installed app SHALL open the page of its hub in a window of its
+own, and the colour that the page names for that window SHALL follow the brightness and the theme.
+
+#### Scenario: Chrome is asked
+- **WHEN** Chrome has loaded the page of a hub and is asked whether it can be installed
+- **THEN** it names nothing that is in the way
+
+#### Scenario: The window of the app
+- **WHEN** the installed app runs and the user changes the brightness or the theme
+- **THEN** the bar of its window changes with the page
+
+#### Scenario: The app of a demo
+- **WHEN** Chrome has loaded the page of a demo hub
+- **THEN** it offers to install an app with the name "m-control demo"
+
+## REMOVED Requirements
+
+### Requirement: The page says which device it is
+**Reason**: It was on the board, only while the hub had no session. The section About says it now, with sessions too.
+**Migration**: "The page says what it is and which device it is". The board of a hub without a session still says that
+this browser is signed in, without a day and an id.
