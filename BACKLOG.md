@@ -1449,7 +1449,7 @@ the made-up reused PID went to B-109. **Answered by the owner on 2026-12-31, as 
 file in the session of the orchestrator, and a model that did not write the script reads it before the commit), 3 A (the script asks him about a word that it does not know), 4 A (all of it, in two parts with a break). No hooks.
 Done when: the owner can record every situation of the list in one go, the check fails on a planted path, address and token, and B-109 and B-203 can use the result.
 Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the real Claude Code on Linux. The recording itself is O-16. Left, for whoever touches it next: `docs/architecture/constraints.md` names the known gap for a session that was "ended by
-force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops `user@host.tld` in a comment.
+force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops a made-up address in a comment when its domain is none for examples.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
 `todo` · M · deps: B-116, B-123, O-6
