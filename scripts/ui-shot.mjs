@@ -1,5 +1,5 @@
 // `pnpm ui:shot`: pictures of the page with the sessions of the demo, for whoever changes how it
-// looks. One scene in the three windows of the design, dark and light: six pictures in some ten seconds.
+// looks. One scene in the three windows of the design, dark and light: six pictures in some five seconds.
 // It judges nothing. `node scripts/smoke-page.mjs --shots=<folder>` does, and its pictures are those of
 // every window and every state of the hub, of one scene, in two minutes.
 //
