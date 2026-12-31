@@ -404,6 +404,11 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
         one.evaluate(() => (window.looks_ = window.looks_.slice(-1)))
       )
     );
+  /** Or the page does it by itself, in up to five seconds. */
+  const askTheHub = async () => {
+    for (const one of [tab, other])
+      await one.evaluate(() => void dispatchEvent(new Event('online')));
+  };
   const looksOf = (one) => one.evaluate(() => window.looks_);
   const isAsBefore = async (what) => {
     for (const one of [tab, other]) {
@@ -446,12 +451,20 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
     namesBefore.map((one) => one.split(' ')[0]),
     ['', '', '', '', '', 'system']
   );
-  const picture = () => other.locator('.lane').screenshot();
+  // Playwright waits for every font before it takes a picture.
+  const cdp = await context.newCDPSession(other);
+  const { x, y, width, height } = await other.locator('.lane').boundingBox();
+  const picture = async () =>
+    (
+      await cdp.send('Page.captureScreenshot', {
+        clip: { x, y, width, height, scale: 1 },
+      })
+    ).data;
   const pictureBefore = await picture();
   await radio(tab, 'Font', 'Inter Tight').click();
   const end = Date.now() + HANG_MS;
   while (Date.now() < end) {
-    assert.ok(pictureBefore.equals(await picture()), 'the lane has changed');
+    assert.ok(pictureBefore === (await picture()), 'the lane has changed');
     await pause(50);
   }
   assert.ok(hanging.length >= 4, `${hanging.length} files hang`);
@@ -468,8 +481,7 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
 
   // ----- The hub is heard again. -----
   setFate(() => 'comes');
-  for (const one of [tab, other])
-    await one.evaluate(() => void dispatchEvent(new Event('online')));
+  await askTheHub();
   await hasChangedOnce('inter', 'after the files hung');
   for (const one of [tab, other]) {
     const count = await one.evaluate(() => window.lookCount_);
@@ -482,14 +494,16 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
   await forget();
   hub('stop');
   try {
+    await askTheHub();
     for (const one of [tab, other])
       await one.getByText('The hub does not answer.').waitFor();
     await radio(tab, 'Font', 'Iosevka').click();
-    await pause(1000);
+    await pause(500);
     await isAsBefore('the hub is stopped');
   } finally {
     hub('start');
   }
+  await askTheHub();
   await hasChangedOnce('iosevka', 'after the hub was stopped');
   for (const { reports } of tabs)
     for (const report of reports) assert.match(report, NOT_THERE);
