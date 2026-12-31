@@ -187,14 +187,19 @@ export class Devices {
     return this.list.hubId;
   }
 
+  /** The one of `mctl`, also when another entry of the file has the id of the command line. */
+  isOfCommandLine(credential: string): boolean {
+    return this.options.secrets.digest(credential) === this.cliDigest;
+  }
+
   /** The device that a credential belongs to. */
   find(credential: string): Device | undefined {
-    const digest = this.options.secrets.digest(credential);
-    if (digest === this.cliDigest) {
+    if (this.isOfCommandLine(credential)) {
       const cli = this.list.devices.find(isCommandLine);
       // What the file says about it does not count.
       return cli && this.device(cli, CLI_SCOPES);
     }
+    const digest = this.options.secrets.digest(credential);
     const found = this.list.devices.find((entry) => entry.digest === digest);
     return found && this.trusted(found);
   }

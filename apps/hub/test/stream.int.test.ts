@@ -63,7 +63,10 @@ let made: Pick<
 let streams: { readonly size: number };
 let removed: string[];
 
-async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
+async function start(
+  limits: Partial<StreamLimits> = {},
+  more: StoredDevice[] = []
+): Promise<void> {
   board = new Board();
   faults = [];
   notResumed = [];
@@ -78,6 +81,7 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
         stored(3, 'this-machine', 'ingest'),
         stored(4, 'this-machine', 'admin'),
         stored(5, 'this-machine', 'status'),
+        ...more,
       ],
     },
     save: () => Promise.resolve(),
@@ -99,6 +103,7 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
       all: () => devices.all(),
       remove: (id) => devices.remove(id),
       seen: (ids) => devices.seen(ids),
+      isOfCommandLine: (credential) => devices.isOfCommandLine(credential),
     },
     onRemoved: ({ id }) => removed.push(id),
     actionLog: openMemoryStore().actions,
@@ -119,9 +124,12 @@ async function start(limits: Partial<StreamLimits> = {}): Promise<void> {
   server = await startServer(composed.api, 0, made.streams);
   own = `127.0.0.1:${server.port}`;
 }
-async function restart(limits: Partial<StreamLimits>): Promise<void> {
+async function restart(
+  limits: Partial<StreamLimits>,
+  more: StoredDevice[] = []
+): Promise<void> {
   await server.stop(100);
-  await start(limits);
+  await start(limits, more);
 }
 
 /** The clients of a test, which end with it. */
@@ -824,6 +832,26 @@ describe('a device that is removed', () => {
       expect(board.listeners).toBe(0);
       await restart({ streams: 200 });
     }
+  });
+
+  it('is not the command line, when somebody gave it the id of that one', async () => {
+    const browser = stored(9, 'this-machine', 'status');
+    await restart({}, [{ ...browser, client: 'cli', digest: null }, browser]);
+    const [page, admin] = [await signedIn('mctl_9'), await signedIn(ADMIN)];
+    const mine = await signedIn(devices.cliCredential);
+    for (const stream of [page, mine, admin]) await stream.until(2);
+
+    // Only the page of the browser counts, because that is what the user is told.
+    expect(await remove(9)).toBe(1);
+    expect(await page.closed).toEqual({ code: 4401, reason: '' });
+    board.putSession(sessionOf(1));
+    expect((await mine.until(3))[2]).toMatchObject({ topic: 'sessions' });
+    expect((await admin.until(3))[2]).toMatchObject({
+      type: 'changed',
+      topic: 'devices',
+      entity: { id: idOf(9), client: 'cli' },
+    });
+    expect(made.removeDevice(idOf(9))).toBe('IS_THE_COMMAND_LINE');
   });
 
   it('counts a stream only from its hello to its end', async () => {

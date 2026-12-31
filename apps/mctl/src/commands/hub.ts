@@ -6,6 +6,7 @@ import {
   HubRecord,
   HubStatus,
   Installation,
+  SET_FOR_DEMO,
   askHub,
   askHubForDevices,
   askHubForSecret,
@@ -280,6 +281,7 @@ async function alreadyThere(copy: Copy, hub: HubStatus): Promise<number> {
   // One that has no state yet: with some, `start` has seen it before.
   if (isOfOtherKind(copy.stateDir, { outcome: 'answered', status: hub }))
     return fail(otherKind(copy.stateDir));
+  removeOpenFile(copy.stateDir);
   if (isSameFolder(hub.root, copy.root)) {
     const [, scene] = /^--demo=(.*)$/s.exec(copy.demo ?? '') ?? [];
     if (scene !== undefined) {
@@ -322,7 +324,7 @@ function otherKind(stateDir: string, answer?: HubAnswer): string {
   if (!isDemo)
     return (
       `${stateDir} belongs to a demo hub, whose sessions are made up. It was left alone.\n` +
-      `${correct} For the demo, unset it or let it name the folder above, and use --demo.`
+      `${correct} For the demo, ${SET_FOR_DEMO}, and use --demo.`
     );
   if (answer === undefined || answer.outcome === 'answered')
     return `The hub that runs in ${stateDir} is no demo. It was left alone.\n${correct}`;
@@ -356,7 +358,6 @@ async function start(copy: Copy): Promise<number> {
   // The hub looks by itself too. Here it is before anything is written into that folder.
   const why = whyNotThisFolder(copy.stateDir, isDemo);
   if (why !== undefined) return fail(`${why}\nNothing was started.`);
-  removeOpenFile(copy.stateDir);
   const stderrFile = hubStderrFile(copy.stateDir);
   try {
     fs.mkdirSync(path.dirname(stderrFile), { recursive: true });
@@ -431,6 +432,7 @@ async function waitForHub(
     if (answer.outcome === 'nobody' && !attempt?.isRunning()) {
       // The second time: it found another hub, which is on its way or has just ended too.
       if (attempt) await pause(250);
+      removeOpenFile(copy.stateDir);
       attempt = new Attempt(copy, stderrFile);
     }
     await pause(25);
@@ -597,8 +599,10 @@ async function waitForProcess(pid: number): Promise<void> {
 }
 
 async function stop({ stateDir }: Copy): Promise<number> {
-  removeOpenFile(stateDir);
-  const ended = await endHub(stateDir);
+  const first = await askHub(stateDir, 'status');
+  // Not before that is known: the file can be the one of a hub that is left alone.
+  if (!isOfOtherKind(stateDir, first)) removeOpenFile(stateDir);
+  const ended = await endHub(stateDir, first);
   if (ended === 'nobody') say(`No ${hubName()} runs.`);
   if (typeof ended === 'object') return fail(foreignHub(stateDir, ended));
   return ended === 'failed' ? 1 : 0;
@@ -607,13 +611,16 @@ async function stop({ stateDir }: Copy): Promise<number> {
 /**
  * Ends the hub of a state folder, and says how. "nobody": there was none. For a foreign one it
  * says nothing: the caller knows what else to say.
+ *
+ * @param given what the hub has just said, when the caller has asked it already
  */
 async function endHub(
-  stateDir: string
+  stateDir: string,
+  given?: HubAnswer
 ): Promise<'nobody' | 'ended' | 'failed' | ForeignHub> {
   const end = Date.now() + STOP_MS;
   // Only a hub that has proven itself is told to stop, or one that hangs.
-  const first = await askHub(stateDir, 'status');
+  const first = given ?? (await askHub(stateDir, 'status'));
   if (first.outcome === 'nobody') return 'nobody';
   if (isOfOtherKind(stateDir, first)) {
     fail(otherKind(stateDir, first));
