@@ -137,39 +137,107 @@ describe('a reading and a session that is held', () => {
 });
 
 describe('a reading and a session that has ended', () => {
-  it.each<[string, Parts, Parts, boolean]>([
+  it.each<[PerProcess, string, Parts, Parts, boolean]>([
     [
+      'one',
       'its file is still there',
       parts(12, START, 'a'),
       parts(12, START, 'a'),
       true,
     ],
     [
+      'one',
+      'its file, with another chat',
+      parts(12, START, 'a'),
+      parts(12, START, 'b'),
+      true,
+    ],
+    [
+      'one',
+      'its file, with an id at last',
+      parts(12, START),
+      parts(12, START, 'a'),
+      true,
+    ],
+    [
+      'one',
       'its file, without the start',
       parts(12, START, 'a'),
       parts(12, null, 'a'),
       true,
     ],
     [
+      'one',
       'its file, with a start at last',
       parts(12, null, 'a'),
       parts(12, START, 'a'),
       true,
     ],
-    ['its file cannot be read', parts(12, START, 'a'), parts(12), true],
-    ['another process', parts(12, START, 'a'), parts(12, LATER, 'a'), false],
-    ['another PID', parts(12, START, 'a'), parts(13, START, 'a'), false],
-    // A tile that is over must not swallow one that lives and that it knows less about.
-    ['more is known than of it', parts(12), parts(12, START, 'a'), false],
-    ['a start that it never had', parts(12), parts(12, START), false],
+    ['one', 'its file cannot be read', parts(12, START, 'a'), parts(12), true],
+    ['one', 'it never had a start or an id', parts(12), parts(12), true],
     [
+      'one',
+      'another process',
+      parts(12, START, 'a'),
+      parts(12, LATER, 'a'),
+      false,
+    ],
+    ['one', 'another PID', parts(12, START, 'a'), parts(13, START, 'a'), false],
+    // A tile that is over must not swallow one that lives and that it knows less about.
+    [
+      'one',
+      'more is known than of it',
+      parts(12),
+      parts(12, START, 'a'),
+      false,
+    ],
+    ['one', 'a start that it never had', parts(12), parts(12, START), false],
+    ['one', 'an id that it never had', parts(12), parts(12, null, 'a'), false],
+    [
+      'one',
+      'an id that it never had, no start now',
+      parts(12, START),
+      parts(12, null, 'a'),
+      false,
+    ],
+    [
+      'one',
       'another chat with the old PID',
       parts(12, START, 'a'),
       parts(12, null, 'b'),
       false,
     ],
-  ])('%s', (_what, ended, now, same) => {
-    expect(isSameAsEnded(ended, now)).toBe(same);
+
+    [
+      'one',
+      'its id is gone, and it has a start that it never had',
+      parts(12, null, 'a'),
+      parts(12, START),
+      false,
+    ],
+    [
+      'many',
+      'its entry, without the id',
+      parts(12, START, 'a'),
+      parts(12, START),
+      true,
+    ],
+    [
+      'many',
+      'its entry is still there',
+      parts(12, START, 'a'),
+      parts(12, START, 'a'),
+      true,
+    ],
+    [
+      'many',
+      'another chat of its process',
+      parts(12, START, 'a'),
+      parts(12, START, 'b'),
+      false,
+    ],
+  ])('%s session in a process, %s', (per, _what, ended, now, same) => {
+    expect(isSameAsEnded(per, ended, now)).toBe(same);
   });
 });
 

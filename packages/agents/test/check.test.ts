@@ -25,6 +25,14 @@ describe('what a source gave', () => {
     );
   });
 
+  it('can have two requests, or none that it could see', () => {
+    const given = found([
+      reading({ requests: [request(), request({ key: 'r2' })] }),
+      reading({ requests: null }),
+    ]);
+    expect(checked(given)).toEqual({ found: given, faults: [] });
+  });
+
   it('has only the fields of a reading', () => {
     const { found: taken } = checked(found([wrong({ token: 'x' })]));
     expect(JSON.stringify(taken)).not.toContain('token');
@@ -58,7 +66,14 @@ describe('what a source gave', () => {
     ],
     ['the same, when nothing is set up', { absent: true }],
   ])('is refused as a whole when it is %s', (_what, given) => {
-    expect(() => checked(given)).toThrow(/packages\/agents\/src\/facts\.ts/);
+    expect(() => checked(given)).toThrow(
+      expect.objectContaining({
+        code: 'AGENT_SOURCE_INVALID',
+        message: expect.stringMatching(
+          /not `Found`.*packages\/agents\/src\/facts\.ts/
+        ),
+      })
+    );
   });
 });
 

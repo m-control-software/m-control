@@ -62,7 +62,7 @@ pnpm contracts              # after a change in packages/contracts: writes its J
 pnpm specs                  # every spec and open change in openspec/ is valid
 pnpm openspec <command>     # where a skill says `openspec`, run this
 pnpm test                   # Vitest: test:unit and test:integration run one half
-pnpm mutation               # mutation tests of core, one minute; never start Stryker directly
+pnpm mutation               # mutation tests of core and agents, some minutes; never start Stryker directly
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
 node scripts/smoke-page.mjs # the built page from the built hub, in the installed Chrome
 pnpm e2e                    # journeys on the built page with the demo's sessions; needs pnpm build
@@ -77,7 +77,7 @@ node apps/mctl/dist/bundle/index.js <init|list|run|doctor|hub>   # the mctl of t
 
 `pnpm verify` must pass before you push. CI runs `scripts/verify.mjs`, so add
 a new check there, never only to a workflow. The one exception is `pnpm mutation`,
-for a pull request that changes core. The commit message of a new check gives its cost
+for a pull request that changes core or agents. The commit message of a new check gives its cost
 in seconds and the failure it prevents. What each step checks: `CONTRIBUTING.md` →
 "CI pipeline".
 

@@ -11,10 +11,18 @@ import { createVitest } from 'vitest/node';
  * `pnpm mutation` runs tests and mutants that write a config into the home folder,
  * where the real one holds tokens. These checks keep it away from there. Stryker
  * itself runs in .github/workflows/mutation.yml, not here.
+ *
+ * It runs once for each part of the code, with a score, a config and a report for each.
  */
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const CONFIG = path.join(REPO_ROOT, 'vitest.mutation.config.mts');
+const RUNS = [
+  { stryker: 'stryker.config.mjs', vitest: 'vitest.mutation.config.mts' },
+  {
+    stryker: 'stryker.agents.config.mjs',
+    vitest: 'vitest.mutation.agents.config.mts',
+  },
+];
 const posix = (file: string) => file.replace(/\\/g, '/');
 const read = (rel: string) =>
   fs.readFileSync(path.join(REPO_ROOT, rel), 'utf-8');
@@ -83,7 +91,10 @@ describe('scripts/mutation.mjs', () => {
     ).toBe(MARKER);
   }
 
-  it.each([0, 1])('gives Stryker an empty home, and exits with its %i', (n) => {
+  /** The config of each start of Stryker, in order. */
+  const configs = RUNS.map((run) => run.stryker);
+
+  it('starts Stryker once for each config, all in one home that was empty', () => {
     fakeStryker(`
       const { HOME, USERPROFILE, M_CONTROL_MUTATION_HOME } = process.env;
       console.log(JSON.stringify({
@@ -91,16 +102,32 @@ describe('scripts/mutation.mjs', () => {
         homes: [os.homedir(), HOME, USERPROFILE, M_CONTROL_MUTATION_HOME],
         found: fs.readdirSync(os.homedir()),
       }));
-      fs.mkdirSync(path.dirname(config));
-      fs.writeFileSync(config, 'from a mutant');
-      process.exitCode = ${n};`);
+      fs.mkdirSync(path.dirname(config), { recursive: true });
+      fs.writeFileSync(config, 'from a mutant');`);
     const r = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
-    expect(r.status, r.stderr).toBe(n);
-    const { args, homes, found } = JSON.parse(r.stdout);
-    expect(args).toEqual(['run']);
+    expect(r.status, r.stderr).toBe(0);
+    const starts = r.stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(starts.map((s) => s.args)).toEqual(configs.map((c) => ['run', c]));
+    const homes = starts.flatMap((s) => s.homes);
     expect(new Set(homes).size).toBe(1);
     expect(path.dirname(homes[0])).toBe(temp);
-    expect(found).toEqual([]);
+    expect(starts[0].found).toEqual([]);
+    expectNothingLeft();
+  });
+
+  it.each(configs)('stops at %s when that fails, with its exit code', (one) => {
+    fakeStryker(`
+      const given = process.argv[3];
+      console.log(given);
+      process.exitCode = given === '${one}' ? 7 : 0;`);
+    const r = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(7);
+    expect(r.stdout.trim().split('\n')).toEqual(
+      configs.slice(0, configs.indexOf(one) + 1)
+    );
     expectNothingLeft();
   });
 
@@ -146,8 +173,13 @@ describe('scripts/mutation.mjs', () => {
     // Ctrl+C goes to every process of the terminal, so to the whole group.
     ['SIGINT', 'group', 130],
     ['SIGTERM', 'script', 143],
-  ] as const)('%s to the %s: waits for Stryker', async (signal, to, code) => {
-    fakeStryker(`
+    // Stryker can also have finished its work when the signal comes.
+    ['SIGINT', 'group', 0],
+    ['SIGTERM', 'script', 0],
+  ] as const)(
+    '%s to the %s: waits for Stryker, which ends with %i, and starts no next one',
+    async (signal, to, code) => {
+      fakeStryker(`
       let count = 0;
       process.on('${signal}', () => {
         count++;
@@ -161,28 +193,35 @@ describe('scripts/mutation.mjs', () => {
       });
       setInterval(() => {}, 1000);
       console.log('ready');`);
-    const child = spawn(process.execPath, [script], {
-      env,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'inherit'],
-    });
-    let output = '';
-    child.stdout.on('data', (data) => {
-      output += data;
-      if (String(data).includes('ready')) {
-        process.kill(to === 'group' ? -child.pid! : child.pid!, signal);
-      }
-    });
-    const [status] = await once(child, 'close');
-    expect(status).toBe(code);
-    expect(output).toContain('signals: 1');
-    expectNothingLeft();
-  });
+      const child = spawn(process.execPath, [script], {
+        env,
+        detached: true,
+        stdio: ['ignore', 'pipe', 'inherit'],
+      });
+      let output = '';
+      child.stdout.on('data', (data) => {
+        output += data;
+        if (String(data).includes('ready')) {
+          process.kill(to === 'group' ? -child.pid! : child.pid!, signal);
+        }
+      });
+      const [status] = await once(child, 'close');
+      // Not all was run, so it is no success.
+      expect(status).toBe(code || (signal === 'SIGINT' ? 130 : 143));
+      expect(output).toContain('signals: 1');
+      expect(output.match(/ready/g)).toHaveLength(1);
+      expectNothingLeft();
+    }
+  );
 });
 
-describe('vitest.mutation.config.mts', () => {
+describe.each(RUNS)('$vitest', ({ vitest: file }) => {
   const load = () =>
-    createVitest('test', { root: REPO_ROOT, config: CONFIG, watch: false });
+    createVitest('test', {
+      root: REPO_ROOT,
+      config: path.join(REPO_ROOT, file),
+      watch: false,
+    });
 
   it.each([
     ['nothing says that the home is a throwaway one', undefined],
@@ -192,7 +231,7 @@ describe('vitest.mutation.config.mts', () => {
     await expect(load()).rejects.toThrow('Use `pnpm mutation`');
   });
 
-  it('runs the unit tests of core, with their guard and sources', async () => {
+  it('runs the unit tests of its package, with their guard and sources', async () => {
     vi.stubEnv('HOME', dir);
     vi.stubEnv('USERPROFILE', dir);
     vi.stubEnv('M_CONTROL_MUTATION_HOME', dir);
@@ -202,12 +241,7 @@ describe('vitest.mutation.config.mts', () => {
       expect(others).toEqual([]);
       const relative = (file: string) => posix(path.relative(REPO_ROOT, file));
       const { testFiles } = await project.globTestFiles();
-      expect(testFiles.map(relative).sort()).toEqual([
-        'packages/core/test/config.test.ts',
-        'packages/core/test/discovery.test.ts',
-        'packages/core/test/repo-manifests.test.ts',
-        'packages/core/test/tools-roots.test.ts',
-      ]);
+      expect(testFiles.map(relative).sort()).toEqual(TESTS[file]);
       expect(project.config.setupFiles.map(relative)).toEqual([
         'test-support/unit-guard.ts',
       ]);
@@ -219,6 +253,56 @@ describe('vitest.mutation.config.mts', () => {
       await vitest.close();
     }
   }, 60_000);
+});
+
+/** Everything in packages/agents/test but the model, which takes seconds for each mutant. */
+const TESTS: Record<string, string[]> = {
+  'vitest.mutation.config.mts': [
+    'packages/core/test/config.test.ts',
+    'packages/core/test/discovery.test.ts',
+    'packages/core/test/repo-manifests.test.ts',
+    'packages/core/test/tools-roots.test.ts',
+  ],
+  'vitest.mutation.agents.config.mts': fs
+    .readdirSync(path.join(REPO_ROOT, 'packages/agents/test'))
+    .filter((name) => name.endsWith('.test.ts') && name !== 'model.test.ts')
+    .map((name) => `packages/agents/test/${name}`)
+    .sort(),
+};
+
+describe('the configs of Stryker', () => {
+  const load = async (run: (typeof RUNS)[number]) =>
+    (await import(pathToFileURL(path.join(REPO_ROOT, run.stryker)).href))
+      .default;
+
+  it.each(RUNS)(
+    '$stryker runs with $vitest and has a threshold',
+    async (run) => {
+      const config = await load(run);
+      expect(config.vitest.configFile).toBe(run.vitest);
+      expect(config.thresholds.break).toBeGreaterThan(70);
+    }
+  );
+
+  it('copy the same files, so that the check below is for both', async () => {
+    const [core, agents] = await Promise.all(RUNS.map(load));
+    expect(agents.ignorePatterns).toEqual(core.ignorePatterns);
+  });
+
+  // A report that another run writes over, or that nobody uploads, is lost.
+  it('write a report each, and CI uploads them all', async () => {
+    const reports = (await Promise.all(RUNS.map(load))).map(
+      // Stryker's default.
+      (c) => c.htmlReporter?.fileName ?? 'reports/mutation/mutation.html'
+    );
+    expect(new Set(reports).size).toBe(RUNS.length);
+    const uploaded = [
+      ...read('.github/workflows/mutation.yml').matchAll(
+        /^ {10}path: (reports\S+)$/gm
+      ),
+    ].map(([, file]) => file);
+    expect(uploaded).toEqual(reports);
+  });
 });
 
 describe('stryker.config.mjs', () => {
@@ -309,7 +393,13 @@ describe('.github/workflows/mutation.yml', () => {
   // A moved file would switch the check off without a word.
   it('starts for files that exist', () => {
     const paths = [...workflow.matchAll(/^ {6}- (\S+)$/gm)].map((m) => m[1]);
-    expect(paths).toContain('packages/core/**');
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'packages/core/**',
+        'packages/agents/**',
+        ...RUNS.flatMap((run) => [run.stryker, run.vitest]),
+      ])
+    );
     for (const p of paths) {
       const file = path.join(REPO_ROOT, p.replace(/\/\*\*$/, ''));
       expect(fs.existsSync(file), p).toBe(true);

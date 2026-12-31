@@ -79,7 +79,7 @@ export class Sessions {
         this.takeUnread(entry, at);
       const listed: Parts[] = [...found.sessions, ...found.notRead];
       this.hidden = this.hidden.filter((ended) =>
-        listed.some((entry) => isSameAsEnded(ended, entry))
+        listed.some((entry) => isSameAsEnded(this.of.perProcess, ended, entry))
       );
     }
     for (const { id, process } of found.missing) {
@@ -148,7 +148,7 @@ export class Sessions {
       }
       if (fresh.includes(held)) {
         this.list = this.list.filter(
-          (h) => h.seen !== null || h.end !== null || !this.isIt(h, reading)
+          (h) => h.end !== null || !this.isIt(h, reading)
         );
         this.list.push(held);
       }
@@ -200,7 +200,7 @@ export class Sessions {
     return [
       ...this.hidden,
       ...this.list.filter((h) => h.end !== null).map((h) => h.parts),
-    ].some((ended) => isSameAsEnded(ended, entry));
+    ].some((ended) => isSameAsEnded(this.of.perProcess, ended, entry));
   }
 
   private start(from: Parts, at: Moment): Held {

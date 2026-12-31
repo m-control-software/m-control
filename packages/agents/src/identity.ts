@@ -31,28 +31,31 @@ const contradict = (a: string | null, b: string | null) =>
 export function isSame(per: PerProcess, held: Parts, now: Parts): boolean {
   if (held.pid !== now.pid || contradict(held.startTime, now.startTime))
     return false;
-  const idCounts =
-    per === 'many' || held.pid === null || held.startTime === null;
+  const idCounts = per === 'many' || held.startTime === null;
   return !(idCounts && contradict(held.agentId, now.agentId));
 }
 
 /**
  * The same for a session that has ended, whose file can still be there. It takes less: a tile that
- * is over must never swallow a session that lives. So it does not take a reading that knows more
- * than it does, unless the agent's id is the same.
+ * is over must never swallow a session that lives. So without the same process or the same id of
+ * the agent, it takes no reading that knows more than it does.
  */
-export function isSameAsEnded(ended: Parts, now: Parts): boolean {
-  if (
-    ended.pid !== now.pid ||
-    contradict(ended.startTime, now.startTime) ||
-    contradict(ended.agentId, now.agentId)
-  )
+export function isSameAsEnded(
+  per: PerProcess,
+  ended: Parts,
+  now: Parts
+): boolean {
+  if (ended.pid !== now.pid || contradict(ended.startTime, now.startTime))
     return false;
-  const sameId = ended.agentId !== null && ended.agentId === now.agentId;
-  const knowsMore =
+  const isSameProcess =
+    ended.startTime !== null && ended.startTime === now.startTime;
+  if (per === 'one' && isSameProcess) return true;
+  if (contradict(ended.agentId, now.agentId)) return false;
+  if (ended.agentId !== null && now.agentId !== null) return true;
+  return !(
     (ended.startTime === null && now.startTime !== null) ||
-    (ended.agentId === null && now.agentId !== null);
-  return sameId || !knowsMore;
+    (ended.agentId === null && now.agentId !== null)
+  );
 }
 
 /** Whose sessions these are. */
@@ -77,5 +80,5 @@ export function idOf({ hubId, agent, profile }: Owner, name: Parts): string {
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   return bytes
     .toString('hex')
-    .replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+    .replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5');
 }

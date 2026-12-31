@@ -68,11 +68,11 @@ No task changes the contract, the hub, the dashboard or `agent-status`.
 
 ## 6. The mutation tests, and the documents
 
-- [ ] 6.1 The second Stryker config and its Vitest config. `scripts/mutation.mjs` starts Stryker once for each config
+- [x] 6.1 The second Stryker config and its Vitest config. `scripts/mutation.mjs` starts Stryker once for each config
   and stops at the first that fails; each run has its own report file. `test/mutation.int.test.ts` changes with it:
   each start with `run` and its config, SIGTERM during the first, and the throwaway home for both
-- [ ] 6.2 The three first scores and the threshold in the config; `packages/agents/**` and the new files in
+- [x] 6.2 The three first scores and the threshold in the config; `packages/agents/**` and the new files in
   `mutation.yml`, which uploads both reports. The commit message gives the time of the run in seconds and what it
   prevents
-- [ ] 6.3 `docs/ROADMAP.md` §3 and §7.2, `CONTRIBUTING.md`, `CHANGELOG.md`, as "Documents" of the design lists them
+- [x] 6.3 `docs/ROADMAP.md` §3 and §7.2, `CONTRIBUTING.md`, `CHANGELOG.md`, as "Documents" of the design lists them
 - [ ] 6.4 `pnpm verify` passes, and `pnpm mutation` meets both thresholds

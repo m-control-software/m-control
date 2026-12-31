@@ -1,16 +1,20 @@
 name: Mutation
 
-# Changes core on purpose and checks that its unit tests notice (stryker.config.mjs).
+# Changes core and packages/agents on purpose and checks that their unit tests notice
+# (stryker.config.mjs, stryker.agents.config.mjs).
 # Not a step of `pnpm verify`: a minute more in each run is not worth it.
 on:
   pull_request:
     branches: [main]
     paths:
+      - packages/agents/**
       - packages/core/**
       - .github/workflows/mutation.yml
       - scripts/mutation.mjs
+      - stryker.agents.config.mjs
       - stryker.config.mjs
       - vitest.config.mts
+      - vitest.mutation.agents.config.mts
       - vitest.mutation.config.mts
       - test-support/unit-guard.ts
       # Another version of Stryker or Vitest.
@@ -49,11 +53,20 @@ jobs:
         run: pnpm mutation
 
       # Most of all when the score is too low. Not zipped, so that the browser
-      # shows it.
-      - name: Upload the report
+      # shows it: then each file needs a step.
+      - name: Upload the report of core
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           path: reports/mutation/mutation.html
           archive: false
           if-no-files-found: error
+
+      - name: Upload the report of packages/agents
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: reports/mutation/agents.html
+          archive: false
+          # There is none when the score of core is too low.
+          if-no-files-found: warn

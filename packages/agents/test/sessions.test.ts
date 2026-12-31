@@ -116,15 +116,27 @@ describe('since when', () => {
         working,
         permission,
         { requests: [request(), second] },
+        { requests: [second, request()] },
         { requests: [second] }
       ).map((s) => s.statusSince)
-    ).toEqual([null, at('08:00:04'), at('08:00:04'), at('08:00:06')]);
+    ).toEqual([null, ...Array(3).fill(at('08:00:04')), at('08:00:06')]);
   });
 
   it('takes the time of the reading for a new request that has none', () => {
     expect(
       story(working, { ...permission, since: at('08:00:03') })[1].statusSince
     ).toBe(at('08:00:03'));
+  });
+
+  it('is the first read that could see requests at all', () => {
+    expect(
+      story({ requests: null }, permission).map((s) => s.statusSince)
+    ).toEqual([null, at('08:00:04')]);
+  });
+
+  it('is what the source says, when it cannot see requests', () => {
+    const since = at('07:00:00');
+    expect(story({ requests: null, since })[0].statusSince).toBe(since);
   });
 
   it('is not known for a request that was open at the first look', () => {
@@ -162,6 +174,11 @@ describe('since when', () => {
       story({}, { ended: true, since: at('08:00:03') })[1].statusSince
     ).toBe(at('08:00:03'));
     expect(story({}, { ended: true })[1].statusSince).toBe(at('08:00:04'));
+    // Not since the request that was open at the end.
+    const requests = [request({ since: at('07:00:00') })];
+    expect(
+      story({}, { ended: true, since: at('08:00:03'), requests })[1].statusSince
+    ).toBe(at('08:00:03'));
   });
 });
 
@@ -311,6 +328,11 @@ describe('a dialog', () => {
     ['during a turn', [working, dialog], ['working', 'awaiting-input?']],
     ['in an idle session', [{}, dialog], ['idle', 'idle?']],
     ['at the first look', [dialog], ['idle?']],
+    [
+      'after a first look that says nothing about the turn',
+      [{ turn: null }, dialog],
+      ['unknown', 'idle?'],
+    ],
     ['at the first look, in a turn', [{ ...dialog, ...working }], ['idle?']],
     // It says that a turn ran in the reading before, so now it stopped one.
     [
@@ -327,6 +349,11 @@ describe('a dialog', () => {
       'after a read that says nothing about the turn',
       [working, { turn: null }, dialog],
       ['working', 'unknown', 'awaiting-input?'],
+    ],
+    [
+      'after a wait of which the turn is not known',
+      [{ ...permission, turn: null }, dialog],
+      ['awaiting-permission', 'awaiting-input?'],
     ],
     [
       'and the turn finishes',
@@ -408,6 +435,9 @@ describe('the end of a session', () => {
 
   it('needs a process, or the word of the source', () => {
     const cloud = { pid: null, startTime: null } as const;
+    expect(only(new Watched().read({ ...cloud, process: 'gone' })).status).toBe(
+      'idle'
+    );
     const watched = new Watched();
     watched.read({ ...cloud, process: null });
     // A source that has no PID cannot say that the PID is gone.
@@ -464,6 +494,14 @@ describe('a session that is not in the list', () => {
       });
     }
   );
+
+  it('has ended when that was first seen, and not later', () => {
+    const watched = new Watched();
+    const { id } = only(watched.read({}));
+    const what = found([], { missing: [{ id, process: 'gone' }] });
+    watched.took(what);
+    expect(only(watched.took(what)).statusSince).toBe(at('08:00:04'));
+  });
 
   it('gets old when nobody says anything about it', () => {
     const watched = new Watched();
@@ -530,12 +568,20 @@ describe('an ended session that is not shown any more', () => {
     expect(watched.sessions.dismiss(id)).toBe(true);
     expect(watched.all()).toEqual([]);
     for (let i = 0; i < 3; i += 1) {
-      expect(watched.read({ process: 'gone' })).toEqual([]);
       // Whatever its source says: the end was final.
       expect(watched.read(working)).toEqual([]);
+      expect(watched.read({ process: 'gone' })).toEqual([]);
       expect(watched.took(found([], { notRead: [notRead()] }))).toEqual([]);
       expect(watched.took({ absent: true, missing: [] })).toEqual([]);
     }
+  });
+
+  it('takes no other session with it', () => {
+    const watched = new Watched();
+    watched.read({}, { pid: 13 });
+    const [first, second] = watched.read({ process: 'gone' }, { pid: 13 });
+    expect(watched.sessions.dismiss(first.id)).toBe(true);
+    expect(only(watched.all()).id).toBe(second.id);
   });
 
   it('is forgotten with its file', () => {
@@ -574,6 +620,24 @@ describe('which session it is', () => {
     );
     expect(both.map((s) => s.status)).toEqual(['ended', 'working']);
     expect(both[1].id).not.toBe(old.id);
+  });
+
+  it('is another one with a reused PID and no start time, by its id', () => {
+    const watched = new Watched();
+    watched.read({});
+    watched.read({ process: 'gone' });
+    const next = { ...permission, startTime: null, agentId: 'b' };
+    expect(watched.read(next).map((s) => s.status)).toEqual([
+      'ended',
+      'awaiting-permission',
+    ]);
+  });
+
+  it('is never two with one id, also when an ended process starts a new chat', () => {
+    const watched = new Watched();
+    watched.read({});
+    watched.read({ process: 'gone' });
+    expect(only(watched.read({ agentId: 'b' })).status).toBe('ended');
   });
 
   it('is the same without the start time in one read, as a guess', () => {
@@ -631,11 +695,18 @@ describe('which session it is', () => {
       { startTime: null, agentId: 'a' },
       { startTime: null, agentId: 'b' }
     );
+    const now = { ...working, startTime: null, agentId: null };
+    const told = (list: ReturnType<typeof watched.read>) =>
+      list.map((s) => [s.id, s.status]);
+    watched.read({ startTime: null, agentId: 'b' });
+    expect(told(watched.read(now))).toEqual([
+      [a.id, 'idle'],
+      [b.id, 'working'],
+    ]);
     watched.read({ startTime: null, agentId: 'a' });
-    const after = watched.read({ ...working, startTime: null, agentId: null });
-    expect(after.map((s) => [s.id, s.status])).toEqual([
+    expect(told(watched.read(now))).toEqual([
       [a.id, 'working'],
-      [b.id, 'idle'],
+      [b.id, 'working'],
     ]);
   });
 });

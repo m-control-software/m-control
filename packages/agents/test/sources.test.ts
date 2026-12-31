@@ -568,7 +568,14 @@ describe('what is refused', () => {
   });
 
   it('with an error of core', () => {
-    expect(() => hub(source(), source())).toThrow(MControlError);
-    expect(() => hub(source({ everyMs: 0 }))).toThrow(MControlError);
+    for (const refused of [
+      () => hub(source(), source()),
+      () => hub(source({ everyMs: 0 })),
+    ]) {
+      expect(refused).toThrow(MControlError);
+      expect(refused).toThrow(
+        expect.objectContaining({ code: 'AGENT_SOURCE_INVALID' })
+      );
+    }
   });
 });

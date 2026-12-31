@@ -19,13 +19,15 @@ interface KnownOpenRequest {
 }
 
 /** The last turn of which the source said anything. */
-interface LastTurn {
-  readonly is: Turn;
-  readonly since: number | null;
-  /** It was not over yet at the first look at this session. */
-  readonly seenToEnd: boolean;
-  readonly finished: boolean | null;
-}
+type LastTurn =
+  | { readonly is: Exclude<Turn, 'over'> }
+  | {
+      readonly is: 'over';
+      readonly since: number | null;
+      /** It was not over yet at the first look at this session. */
+      readonly seenToEnd: boolean;
+      readonly finished: boolean | null;
+    };
 
 /** What is known of a session after its last good reading. */
 export interface Seen {
@@ -97,25 +99,22 @@ function known(
 ): KnownOpenRequest {
   const { key } = request;
   const open = before?.requests?.find((r) => r.key === key);
-  const kind =
-    request.kind === 'dialog' ? dialogIs(before, open?.kind) : request.kind;
   const firstSeen = open
     ? open.since
     : (ms(reading.since) ?? (before ? at.wall : null));
-  return { key, kind, since: ms(request.since) ?? firstSeen };
+  return {
+    key,
+    kind: request.kind === 'dialog' ? dialogIs(before) : request.kind,
+    since: ms(request.since) ?? firstSeen,
+  };
 }
 
 /**
  * A dialog that opened while a turn ran stopped that turn, so the agent waits, for as long as it
  * is open. Any other one is a menu of the user.
  */
-function dialogIs(
-  before: Seen | undefined,
-  wasOpenAs: KnownRequest | undefined
-): KnownRequest {
-  return wasOpenAs === 'unknown' || before?.lastTurn?.is === 'running'
-    ? 'unknown'
-    : 'menu';
+function dialogIs(before: Seen | undefined): KnownRequest {
+  return before?.lastTurn?.is === 'running' ? 'unknown' : 'menu';
 }
 
 function turnAfter(
@@ -124,21 +123,25 @@ function turnAfter(
   requests: Seen['requests']
 ): LastTurn | null {
   const last = before?.lastTurn ?? null;
-  const notOver = { since: null, seenToEnd: false, finished: null };
-  // Whoever waits is in a turn, whatever the source says about that.
-  if (waits(requests).length > 0) return { is: 'running', ...notOver };
+  // Whoever waits is in a turn, whatever the source says about that. So a dialog that stopped a
+  // turn stays a question until it is closed.
+  if (waits(requests).length > 0) return { is: 'running' };
   if (turn === null) return last;
-  if (turn !== 'over') return { is: turn, ...notOver };
+  if (turn !== 'over') return { is: turn };
 
   // While a menu is open and after it was closed, the time of the reading is about the menu.
-  const isMenuOpen = (requests ?? []).length > 0;
+  const isMenuOpen = Boolean(requests?.length);
   const overSince = isMenuOpen ? null : ms(since);
-  const isAnother =
-    last !== null &&
-    (last.is !== 'over' ||
-      (last.since !== null && overSince !== null && last.since !== overSince));
-  if (isAnother || last === null)
-    return { is: turn, since: overSince, seenToEnd: isAnother, finished };
+  if (last?.is !== 'over')
+    return {
+      is: turn,
+      since: overSince,
+      // Not at the first look: what was over before is not news.
+      seenToEnd: last !== null,
+      finished,
+    };
+  if (last.since !== null && overSince !== null && last.since !== overSince)
+    return { is: turn, since: overSince, seenToEnd: true, finished };
   return {
     is: turn,
     since: isMenuOpen ? null : (last.since ?? overSince),
