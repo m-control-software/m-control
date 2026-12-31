@@ -230,8 +230,8 @@ holds that item back.
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
-  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too.
-  **Parts 5 to 10 are left,** best with one set of installs, before B-108.
+  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too. **Part 5 is done** (the same day).
+  **Parts 6 to 11 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -258,6 +258,8 @@ holds that item back.
      `mctl hub devices remove` with the number of that one: its page says within a second that it is not signed in, and the first page counts one device less.
   10. **B-125:** with the installed hub, `mctl hub start --demo`, then `mctl hub open --demo`: eight large tiles, two of them lit. Point at a name that is cut: it is shown in full. Drag the window low and narrow: the tiles
      become small, the board scrolls at last, and no status and no time is cut. `mctl hub stop --demo`: within two seconds no tile is lit, and each says what it was. The same with `--demo=twenty` and `--demo=long-names`.
+  11. **B-111:** needs an install of a `main` with B-111. `mctl hub open`, Settings → Appearance: the font "System" looks right (Segoe UI) and nothing is cut in a narrow window. Choose a theme and a font: a second window of the same
+     browser follows, another browser does not. `mctl hub stop`, choose another font: no text disappears, and it comes after `mctl hub start` by itself.
 - [ ] **O-16** · **Record the sessions of Claude Code, once B-133 has the script.** One recording for B-109 and B-203: the list is in B-133. In an empty folder, with made-up prompts. Best on a private Windows
   computer that has Claude Code, because this repository is public. The work machine only for what differs there, which is that a policy blocks hooks.
 
@@ -1389,7 +1391,7 @@ Merged on 2026-12-31 as e50e1d7 (#71), verified there. `pnpm e2e` has two journe
 windows. No baseline. **The owner on 2026-12-31:** no nightly run (ROADMAP §7.5). What the verifier found is in B-131.
 
 ### B-131 · Leftovers of the e2e set, and the rest of the kitchen sink
-`todo` · S · deps: B-107, B-125
+`doing` · S · deps: B-107, B-125 · branch: b-131-leftovers-of-the-e2e-set
 Found by the implementers and verifiers of B-107 and B-125; the details are in #71 and #66.
 - Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
@@ -1399,7 +1401,7 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
 - `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
 - From B-130 (#74): when the built `index.html` ever lacks the exact line of the title, a demo is titled "m-control", and only `smoke-page` notices.
-- From B-111 (#69): with an open notice the arrow keys take the focus out of the dialog to "Settings". When the window changes between strip and bar, the focus of a control of the bar is nobody's. At 640 × 480 the right
+- From B-111 (#69): `scripts/smoke-page-settings.mjs` waits 1 to 2 s at most in some places, which a slow runner may not hold. With an open notice the arrow keys take the focus out of the dialog to "Settings". When the window changes between strip and bar, the focus of a control of the bar is nobody's. At 640 × 480 the right
   arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice, and scrolling only in Atkinson at 844 × 300 and 640 × 240.
 - `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
@@ -1475,7 +1477,7 @@ Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
 
 ### B-111 · Settings page
-`doing` · M · deps: B-119, B-123, B-124 · branch: b-111-settings-page
+`done` · M · deps: B-119, B-123, B-124
 Sections on the left and one page on the right, as in `docs/design/`. The lane stays visible,
 and a change applies at once. Now: Appearance, Keyboard and About. Agents comes with the
 observers (Phase 2) and Alerts with B-209 and B-210: do not show a section before it works.
@@ -1488,6 +1490,7 @@ Proposal in #69, attacked and corrected in the night to 2026-12-31. **Answered b
 B-217), 2 A (About: the version of the page, this screen with since when it is signed in and as which device, and the licences). Next: build it on its branch, after B-125 and B-132.
 **Before the merge the owner sees the built page next to the drawings** (2026-12-31). Found by reading before the start: `document.fonts.load()` without a text loads only the Latin file, so a Polish letter can still be missing;
 the requirement "The page says which device it is" of `dashboard` would stay next to the new one and contradict it; the tests hold a hub with `SIGSTOP`, which Windows does not have; and nobody has said how a section without a control scrolls by keyboard.
+Merged on 2026-12-31 as 0900a84 (#69), with the owner's yes to the pictures, verified there. `smoke-page` takes about 100 to 109 s on Ubuntu now. By hand: O-6 on the Xeneon, and O-15 part 11. What is left is in B-131.
 
 ### B-112 · Remove `minimumReleaseAgeExclude`
 `done` · S · deps: B-021
