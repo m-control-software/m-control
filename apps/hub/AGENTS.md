@@ -99,8 +99,14 @@ it are in `apps/mctl/src/commands/hub.ts`.
   - **What an action answers is kept for a day, so it names ids and states:** never a title, a branch, a text or a
     credential. The same goes for the message of a `Refused`. An answer above 16 kB is a fault.
   - An action that fails has failed for that key. So a `Refused` is for what trying again with the same key cannot change.
-  - A record of the audit has no field for what an action was about. The first real action adds one, with a list of
-    what may be in it.
+  - The audit says what an action was about: the names of the fields of its body, without the key, as the schema of the
+    route has them (`subjectOf()` in `api.ts`). A route has nothing to do for it, and no value ever gets in.
+- **The settings that all screens share are one object for each hub,** and `app/settings.ts` is the only one that changes
+  them: the store first, then the board, which tells every stream. A new one is a field of `SharedSettings` and of
+  `SettingsChange`, a default in `SETTING_DEFAULTS`, and a row in the table `settings`, never a column.
+  - **A change writes all of them as they are after it,** also what the request does not name. Otherwise a restart can show a
+    value that nobody chose: a start replaces what it cannot use with a default, and a later version can have another default.
+  - A start writes nothing back. What this hub cannot use is there when the version that wrote it comes back.
 - **What was wrong at a start, although the hub runs, is a notice** (`app/notices.ts`): the user is told without asking,
   in the log, in the first message of the stream, and by `sayWhatWasWrong()` of `mctl` for `start` and `status`. A new kind is a
   change of the contract.

@@ -238,13 +238,14 @@ describe.concurrent('a shared setting', { timeout: LIMIT }, () => {
     onTestFinished,
   }) => {
     const box = newBox(onTestFinished);
-    let { port, pid } = await box.started();
+    let { port } = await box.started();
     const credential = await signIn(box.state, port);
     expect(await limitsOf(port, credential)).toEqual([10, 30]);
     await change(port, credential, { takeoverMin: 47 });
     await stop(box);
 
-    ({ port, pid } = await box.started());
+    const second = await box.started();
+    ({ port } = second);
     expect(await limitsOf(port, credential)).toEqual([10, 47]);
     // Killed as soon as somebody else has heard of it.
     const other = openStream(port);
@@ -252,7 +253,7 @@ describe.concurrent('a shared setting', { timeout: LIMIT }, () => {
     await other.until(2);
     const sent = change(port, credential, { alertMin: 13 }).catch(() => null);
     await other.until(3);
-    await end(box.state, pid);
+    await end(box.state, second.pid);
     await sent;
 
     ({ port } = await box.started());

@@ -10,7 +10,7 @@ behaviour, so it starts as an OpenSpec change.
   `pnpm contracts` writes `packages/contracts/schemas/contracts.schema.json`, and from that
   `openapi.json` next to it. Never edit these files.
 - **Everything that `src/index.ts` exports is in that file:** the schemas, and the tables
-  (`ROUTES`, `TOPICS`, `ERROR_STATUS`, `SESSION_CONTENT`). A table names a schema by its
+  (`ROUTES`, `TOPICS`, `ERROR_STATUS`, `SESSION_CONTENT`, `SETTING_DEFAULTS`). A table names a schema by its
   export, so export every schema that a route or a topic uses. A function cannot be
   exported.
 - **After a change of any of it:** raise `CONTRACT_VERSION`, run `pnpm contracts`, and
@@ -18,7 +18,8 @@ behaviour, so it starts as an OpenSpec change.
 - `pnpm contracts --same-version` keeps the number. Use it only when the version is not on
   `main` yet, for a corrected description, or when an update of zod changes the file.
 - **Every field is always present.** `null` says that something is not known. No default:
-  it would hide that nobody set the value.
+  it would hide that nobody set the value. The one exception is a change that names only what it changes, such as
+  `SettingsChange`: there a field is `optional()`, and one that is left out stays as it is. Never in what the hub sends.
 - **What the hub sends is a `z.object`,** which drops a field that it does not know. **What
   it receives is strict** and refuses it: an action extends `Action`. The sign-in is the one body that
   does not: nobody is signed in yet whom a key could belong to.
