@@ -262,7 +262,8 @@ holds that item back.
      become small, the board scrolls at last, and no status and no time is cut. `mctl hub stop --demo`: within two seconds no tile is lit, and each says what it was. The same with `--demo=twenty` and `--demo=long-names`.
   11. **B-111:** needs an install of a `main` with B-111. `mctl hub open`, Settings → Appearance: the font "System" looks right (Segoe UI) and nothing is cut in a narrow window. Choose a theme and a font: a second window of the same
      browser follows, another browser does not. `mctl hub stop`, choose another font: no text disappears, and it comes after `mctl hub start` by itself.
-- [ ] **O-16** · **Record the sessions of Claude Code, once B-133 has the script.** One recording for B-109 and B-203: the list is in B-133. In an empty folder, with made-up prompts. Best on a private Windows
+- [ ] **O-16** · **Record the sessions of Claude Code. The script is ready since 2026-12-31 (B-133):** `node scripts/record-claude-sessions.mjs` in a checkout of `main`, or that one file alone with Node 20 or newer, in PowerShell. 19 steps in
+  the terminal, about an hour (an estimate), then `--part=apps` for the desktop app and VS Code. Attach the file in the session of the orchestrator; a model that did not write the script reads it before the commit. One recording for B-109 and B-203: the list is in B-133. In an empty folder, with made-up prompts. Best on a private Windows
   computer that has Claude Code, because this repository is public. The work machine only for what differs there, which is that a policy blocks hooks.
 - [ ] **O-17** · **A round of feedback after real work, before B-209 and B-212 start.** From the owner (2026-12-31): with made-up sessions he cannot say yet what matters most to him in real work. So after about a week with the real
   sessions of B-109: what did he look for and not find, what was in the way, what was too small or too loud, which sessions did he miss? The orchestrator asks, holds the answers against `docs/design/README.md`, and changes
@@ -1432,7 +1433,7 @@ Done when: no part of Ubuntu takes more than 6 minutes in three runs, `test/agen
 Merged on 2026-12-31 as 106fc2d (#73), verified there. The parts take 220 to 268 s and 163 to 207 s. A test job gets one more shard when it passes 4 minutes: `Ubuntu, tests` and `Windows, tests 2 of 2` are close to it.
 
 ### B-133 · Record the session files of Claude Code, without anything personal
-`doing` · M · deps: B-201 · branch: b-133-record-claude-sessions
+`done` · M · deps: B-201
 Cut from B-109 and B-203 on 2026-12-31: both read the same recording, and every fixture of today is invented. The proposal comes first, because this
 is about personal data in a public repository.
 - A script that the owner runs on his own machine. It writes only fields that a list names, and replaces ids, paths and names **while it records**, so no raw copy is ever written. It never opens
@@ -1447,6 +1448,8 @@ Proposal in #75, attacked with the real Claude Code on Linux and corrected on 20
 the made-up reused PID went to B-109. **Answered by the owner on 2026-12-31, as advised:** 1 A (a private Windows computer, if it has Claude Code), 2 A (he attaches the
 file in the session of the orchestrator, and a model that did not write the script reads it before the commit), 3 A (the script asks him about a word that it does not know), 4 A (all of it, in two parts with a break). No hooks.
 Done when: the owner can record every situation of the list in one go, the check fails on a planted path, address and token, and B-109 and B-203 can use the result.
+Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the real Claude Code on Linux. The recording itself is O-16. Left, for whoever touches it next: `docs/architecture/constraints.md` names the known gap for a session that was "ended by
+force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops `user@host.tld` in a comment.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
 `todo` · M · deps: B-116, B-123, O-6
@@ -1490,7 +1493,8 @@ it says what it knows of the process, or a killed session never ends. An answer 
 From B-133 it gets the reader of recordings for tests, and the made-up recording of a reused PID.
 Seen on Linux on 2026-12-31 with Claude Code 2.1.358 and a made-up service (the attack in #75), so not yet on Windows: the first version of each session file has no `status`, and 1 of 109 looks found
 half a file; a status `shell` while a command runs in the background with no turn; two requests show as `waiting`, 70 ms `busy`, `waiting`, never as two; a new chat keeps the file and `statusUpdatedAt` and changes
-`sessionId`; a closed window removes the file, a forced kill leaves it until the next start of Claude Code.
+`sessionId`; a closed window removes the file, a forced kill leaves it until the next start of Claude Code;
+after a helper or a command in the background has ended, the file says `idle` for 4 to 10 ms and then `busy` again; `permissionDecision` in a log is an object, and "No" and Esc at a permission leave the same lines.
 Its proposal has to say where the start time of a process comes from on Windows. The helper process for it is written down in B-203, and without a start time every tile says "Probably working".
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
