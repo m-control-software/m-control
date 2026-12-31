@@ -1438,7 +1438,7 @@ machine.
 ## Phase 2 · Agent observability and attention (the core problem)
 
 ### B-201 · Agents package, session model and status machine
-`todo` · M · deps: B-115, B-013, B-016 to B-018
+`doing` · M · deps: B-115, B-013, B-016 to B-018 · branch: b-201-agents-package-session-model-and-status-ma
 `packages/agents`; the `AgentSession` spec; a status machine with source and
 `verified`. Keep facts apart: process alive, turn running, a **set** of open
 requests, unread result, and the age of the last good read. The shown status is
