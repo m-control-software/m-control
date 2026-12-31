@@ -132,7 +132,7 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 6. The page and the docs
 
-- [ ] 6.1 The two texts of an empty board in `apps/dashboard`, and their place in the kitchen sink. Verify:
+- [x] 6.1 The two texts of an empty board in `apps/dashboard`, and their place in the kitchen sink. Verify:
       `pnpm test:unit`, and `pnpm look` after `pnpm build`
 - [ ] 6.2 What looks for the old text: `scripts/smoke-page-stream.mjs`, `scripts/ui-shot.mjs`,
       `apps/dashboard/e2e/page.ts`, `apps/dashboard/test/app.test.ts`. Verify: `node scripts/smoke-page.mjs` and

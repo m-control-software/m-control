@@ -121,7 +121,7 @@ async function shoot() {
   // With words on it, the board knows what the hub has.
   const board = tab.locator('mc-board', { hasText: /\S/ });
   await tab.goto(await demo.signInFile());
-  await tab.getByText('No agents yet').waitFor();
+  await tab.getByText('The hub sees no agent session now').waitFor();
 
   mkdirSync(out, { recursive: true });
   // First of all, so that no old picture passes for a new one when something fails.

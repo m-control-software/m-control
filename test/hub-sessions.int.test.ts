@@ -54,7 +54,7 @@ const QUIET = '-ErrorAction SilentlyContinue';
 function startOf(pid: number): string {
   if (WINDOWS)
     return ask(
-      `$p = Get-Process -Id ${pid} ${QUIET}; if ($p) { $p.StartTime.ToFileTimeUtc() }`
+      `$p = Get-Process -Id ${pid} ${QUIET}; if ($p) { $p.StartTime.ToFileTimeUtc() }; exit 0`
     );
   const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf-8');
   return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];

@@ -41,4 +41,4 @@ export const test = base.extend<Fixtures, { demo: DemoHub }>({
 
 /** Only the board of a hub without a session says this. */
 export const noAgents = (page: Page) =>
-  page.locator('mc-board').getByText('No agents yet');
+  page.locator('mc-board').getByText('No sessions');
