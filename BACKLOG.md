@@ -2131,3 +2131,18 @@ up the config, the hooks, the providers (B-404) and the adapters of I-21, and wr
 - Start as a skill for the coding agent that the user already has, so that m-control needs no model and no key of its own.
 - It shows each file and each hook before it changes it, and all of it can be undone.
 Not before B-404. `docs/VISION.md` says that m-control is no product: decide that again before others get it.
+
+### I-23 · The page says when a newer hub has taken over
+`idea` · S
+Found with the attack on B-111 (#69). A page that stays open keeps its own version when the hub is updated and the contract is the same: the page said 0.4.0 next to a
+hub of 0.5.0. It loads itself again only for another contract. The start of the stream could name the version, and the page could load itself again when nobody touches it.
+
+### I-24 · The board in the forced colours of Windows
+`idea` · S
+Found by the verifier of B-125 (#66). With a contrast theme of Windows, every tile is black without an edge, a lit one looks like the others, and the wait bar is gone but
+for its mark. Words and icons stay. The theme "High contrast" of m-control is not affected.
+
+### I-25 · The stream says how each source is doing
+`idea` · S
+Found with the proposal of B-201 (#70). The design has "a source has failed" and "no sources set up", and the contract cannot say either: `notices` are fixed when the hub
+starts. It needs a third topic with one entry for each source. After B-109, and before B-209, whose lane says it.
