@@ -79,7 +79,8 @@ export async function startDemoHub(): Promise<DemoHub> {
   };
   const stop = async () => {
     try {
-      await hub('stop');
+      // Ctrl+C a second time ends this command too, and not the hub.
+      await hub('stop').catch(() => hub('stop'));
     } finally {
       // Windows lets go of the files a moment after the process has ended.
       await rm(home, { recursive: true, force: true, maxRetries: 10 });

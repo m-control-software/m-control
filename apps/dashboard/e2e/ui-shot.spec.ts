@@ -37,3 +37,18 @@ test('ui:shot writes a picture of each screen, dark and light', async () => {
   });
   expect(pictures.size, 'dark and light are not the same').toBe(6);
 });
+
+test('ui:shot names the places when there is none of that name', async () => {
+  const out = test.info().outputPath('shots');
+  const run = promisify(execFile)(process.execPath, [
+    SCRIPT,
+    '--place=nowhere',
+    `--out=${out}`,
+  ]);
+  await expect(run).rejects.toMatchObject({
+    code: 1,
+    stderr:
+      "ui-shot: the page has no place 'nowhere'. It has settings, settings/appearance, settings/keyboard, settings/about, kitchen-sink.\n",
+  });
+  expect(await readdir(out), 'pictures of nothing').toEqual([]);
+});

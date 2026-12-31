@@ -52,6 +52,11 @@ const TITLE = '<title>m-control</title>';
  * sets a title later, or this one would be gone.
  */
 const DEMO_NAME = 'm-control demo';
+/**
+ * What asServed() looks for in the page. Without one of them it would serve the page all the same, and say nothing:
+ * a hub does not fail for a title. So scripts/copy-page.mjs, which has the same list, fails the build.
+ */
+export const REPLACED = [TITLE, VERSION, DEMO];
 
 /**
  * What a browser may do with the page: nothing that is not a file of this hub. No inline script and

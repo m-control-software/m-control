@@ -174,7 +174,7 @@ gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash -f sha=<sha>
 ```
 
 - Go on from step 3 only when `pnpm verify` and `pnpm verify (Windows)` are both
-  `completed` and `success`, and the two `Ubuntu, …` and three `Windows, …` checks are both
+  `completed` and `success`, and the three `Ubuntu, …` and four `Windows, …` checks are
   too. The first two are common results, which GitHub makes only when the parts have ended.
   After a re-run on the same commit they are missing until then, or still the old ones, and
   also for some seconds after the last part has ended. A merge from `main` is a new commit, so an earlier green run does not count.
@@ -195,7 +195,7 @@ tag ends in HTTP 403. Do not look for a way around it: give the owner the comman
 and finish the rest.
 
 `BACKLOG.md` status changes are the one thing you may commit to `main`
-without asking: `chore(backlog): …`, after `pnpm backlog check`.
+without asking: `chore(backlog): …`, after `pnpm backlog check` and `pnpm leaks`.
 
 ## 6. Hand over to a new session
 

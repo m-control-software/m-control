@@ -23,8 +23,10 @@ jobs:
         include:
           - part: checks
             verify: --skip=test-integration
-          - part: tests
-            verify: --only=install --only=test-integration
+          - part: tests 1 of 2
+            verify: --only=install --only=test-integration --shard=1/2
+          - part: tests 2 of 2
+            verify: --only=install --only=test-integration --shard=2/2
 
     # The parts of Windows have the same steps: `*steps` below stands for this list.
     steps: &steps
@@ -77,10 +79,12 @@ jobs:
         include:
           - part: checks
             verify: --skip=test-integration
-          - part: tests 1 of 2
-            verify: --only=install --only=test-integration --shard=1/2
-          - part: tests 2 of 2
-            verify: --only=install --only=test-integration --shard=2/2
+          - part: tests 1 of 3
+            verify: --only=install --only=test-integration --shard=1/3
+          - part: tests 2 of 3
+            verify: --only=install --only=test-integration --shard=2/3
+          - part: tests 3 of 3
+            verify: --only=install --only=test-integration --shard=3/3
 
     steps: *steps
 

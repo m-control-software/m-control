@@ -5,7 +5,8 @@ import { defineConfig } from '@playwright/test';
 import { CHROME, LIMIT } from './scripts/chrome.mjs';
 import { SCREENS } from './test-support/demo-hub.mts';
 
-const UI_SHOT = '*/e2e/ui-shot.spec.ts';
+/** They start a script, and it opens its own windows. */
+const OF_SCRIPTS = ['*/e2e/ui-shot.spec.ts', '*/e2e/interrupt.spec.ts'];
 
 export default defineConfig({
   testDir: 'apps',
@@ -29,10 +30,9 @@ export default defineConfig({
   projects: [
     ...Object.entries(SCREENS).map(([name, viewport]) => ({
       name,
-      testIgnore: UI_SHOT,
+      testIgnore: OF_SCRIPTS,
       use: { viewport },
     })),
-    // It opens all three itself.
-    { name: 'ui:shot', testMatch: UI_SHOT },
+    { name: 'scripts', testMatch: OF_SCRIPTS },
   ],
 });

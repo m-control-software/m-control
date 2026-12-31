@@ -64,7 +64,7 @@ const COPIES = ['one', 'two'];
 /** What the build of the dashboard leaves, in small. */
 const DASHBOARD = {
   'browser/index.html':
-    '<meta content="%M_CONTROL_VERSION%"><meta name="m-control-demo" content="%M_CONTROL_DEMO%"><script src="main.js"></script>',
+    '<title>m-control</title><meta content="%M_CONTROL_VERSION%"><meta name="m-control-demo" content="%M_CONTROL_DEMO%"><script src="main.js"></script>',
   'browser/main.js': 'the script',
   '3rdpartylicenses.txt': 'MIT',
 };

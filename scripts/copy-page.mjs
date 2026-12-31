@@ -7,7 +7,8 @@
 // content. The trial of a version compares the two, so a page with a missing font is never
 // switched to. The hub does not serve the list, and one that runs does not read it.
 //
-// It fails when the page is not built: so a hub without a page is one whose folder somebody
+// It fails when the page is built without a line that the hub replaces, such as the title: the hub itself
+// would not notice. It fails too when the page is not built: so a hub without a page is one whose folder somebody
 // has deleted, and never one that was built so.
 
 import { createHash } from 'node:crypto';
@@ -29,6 +30,12 @@ const built = join(root, 'apps', 'dashboard', 'dist');
 const bundle = join(root, 'apps', 'hub', 'dist', 'bundle');
 const page = join(bundle, 'page');
 const list = join(bundle, 'page-files.json');
+/** What the hub writes something else for, as REPLACED in apps/hub/src/adapters/page.ts. */
+const REPLACED = [
+  '<title>m-control</title>',
+  '%M_CONTROL_VERSION%',
+  '%M_CONTROL_DEMO%',
+];
 
 if (!existsSync(join(built, 'browser', 'index.html'))) {
   console.error(
@@ -37,6 +44,14 @@ if (!existsSync(join(built, 'browser', 'index.html'))) {
   process.exit(1);
 }
 const browser = join(built, 'browser');
+const html = readFileSync(join(browser, 'index.html'), 'utf8');
+for (const part of REPLACED)
+  if (!html.includes(part)) {
+    console.error(
+      `copy-page: the built index.html has no ${part}, and the hub would replace nothing. Correct apps/dashboard/src/index.html, or what looks for it: REPLACED in apps/hub/src/adapters/page.ts and in scripts/copy-page.mjs.`
+    );
+    process.exit(1);
+  }
 const licences = '3rdpartylicenses.txt';
 /** Where each file of the page comes from. */
 const sources = new Map([[licences, join(built, licences)]]);
