@@ -56,7 +56,10 @@ holds that item back.
 - [x] **O-4** · Market research in separate agents. Done 2026-12-22: four reports,
   merged in B-029.
 - [x] **O-5** · Decide D-02 and D-03. Done 2026-12-22: Node 24 LTS and pnpm.
-- [ ] **O-6** · Connect the Xeneon and look at the approved design on it, before B-108 starts. Moved
+- [x] **O-6** · **Done on 2026-12-31,** on the real Xeneon with the demo of f2ab688, with a browser in full screen: a finger hits every button; the smallest text is readable from the chair; in a dark room it is a little too bright, by day
+  and with a light on it is right (I-27); the pulse helps, and is a little weak in strong light, which may be better so (O-17); everything in the settings fits without scrolling. **A tap takes the focus from the window that he types
+  in** (B-108). The red alert and the second before Approve are not built yet, so B-209 and B-303 show them again.
+  Connect the Xeneon and look at the approved design on it, before B-108 starts. Moved
   on 2026-12-27 from B-102: the owner connects the screen when there is something to run on it, and
   sizes, brightness and motion are tokens, so what is wrong gets corrected in one place. If the
   dashboard already runs by then, judge that instead of the mockup: best after B-111, when it has tiles and the settings. For the mockup, any
@@ -228,10 +231,9 @@ holds that item back.
 - [x] **O-14** · Done 2026-12-28. Push the tag `v0.4.0`: a cloud session cannot. In the checkout, on any computer:
   `git switch main`, `git pull --ff-only`, `git tag -a v0.4.0 a11e4d0 -m "m-control v0.4.0"`,
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
-- [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
+- [x] **O-15** · **All eleven parts are done on 2026-12-31;** one fault found, the ring of the keyboard focus in the settings (B-134). **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
-  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too. **Part 5 is done** (the same day).
-  **Parts 6 to 11 are left,** best with one set of installs, before B-108.
+  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too. **Parts 5 to 11 are done** (the same day, part 11 on f2ab688; the tiles look good to the owner).
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -260,8 +262,12 @@ holds that item back.
      become small, the board scrolls at last, and no status and no time is cut. `mctl hub stop --demo`: within two seconds no tile is lit, and each says what it was. The same with `--demo=twenty` and `--demo=long-names`.
   11. **B-111:** needs an install of a `main` with B-111. `mctl hub open`, Settings → Appearance: the font "System" looks right (Segoe UI) and nothing is cut in a narrow window. Choose a theme and a font: a second window of the same
      browser follows, another browser does not. `mctl hub stop`, choose another font: no text disappears, and it comes after `mctl hub start` by itself.
-- [ ] **O-16** · **Record the sessions of Claude Code, once B-133 has the script.** One recording for B-109 and B-203: the list is in B-133. In an empty folder, with made-up prompts. Best on a private Windows
+- [ ] **O-16** · **Record the sessions of Claude Code. The script is ready since 2026-12-31 (B-133):** `node scripts/record-claude-sessions.mjs` in a checkout of `main`, or that one file alone with Node 20 or newer, in PowerShell. 19 steps in
+  the terminal, about an hour (an estimate), then `--part=apps` for the desktop app and VS Code. Attach the file in the session of the orchestrator; a model that did not write the script reads it before the commit. One recording for B-109 and B-203: the list is in B-133. In an empty folder, with made-up prompts. Best on a private Windows
   computer that has Claude Code, because this repository is public. The work machine only for what differs there, which is that a policy blocks hooks.
+- [ ] **O-17** · **A round of feedback after real work, before B-209 and B-212 start.** From the owner (2026-12-31): with made-up sessions he cannot say yet what matters most to him in real work. So after about a week with the real
+  sessions of B-109: what did he look for and not find, what was in the way, what was too small or too loud, which sessions did he miss? The orchestrator asks, holds the answers against `docs/design/README.md`, and changes
+  the brief before the attention engine and the order of the tiles are built.
 
 ---
 
@@ -1408,11 +1414,14 @@ Done when: nothing stays behind after Ctrl+C, with a test; the journey fails whe
 ### B-134 · The rest of the kitchen sink, and faults of the keyboard
 `todo` · S · deps: B-111, B-131
 Cut from B-131 on 2026-12-31.
+- **First, found by the owner on Windows (O-15 part 11): the ring of the keyboard focus is cut in the list of the sections.** `.sections-list` in `apps/dashboard/src/shell/places.css` scrolls, so it cuts what lies outside of its own box:
+  the left and right side of every ring, the top of the first one and the bottom of the last one. The board has the same case solved (`.board.is-scrolling` in `tile.css`). No check saw it, nor the verifier: `smoke-page` has to look at
+  the ring of every control, in every place and window, and find one that something cuts or covers.
 - The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
 - From B-111 (#69): with an open notice the arrow keys take the focus out of the dialog to "Settings" (since B-124). When the window changes between strip and bar, the focus of a control of the bar is nobody's. At
   640 × 480 the right arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice.
 - In 640 × 240 the tooltip can lie over the time of its own tile (B-125).
-Done when: every component of the page is in the kitchen sink, and each fault of the keyboard has a test.
+Done when: every component of the page is in the kitchen sink, each fault of the keyboard has a test, and a ring that is cut anywhere on the page fails `smoke-page`.
 
 ### B-132 · Divide the Ubuntu job of CI
 `done` · S · deps: B-117
@@ -1424,7 +1433,7 @@ Done when: no part of Ubuntu takes more than 6 minutes in three runs, `test/agen
 Merged on 2026-12-31 as 106fc2d (#73), verified there. The parts take 220 to 268 s and 163 to 207 s. A test job gets one more shard when it passes 4 minutes: `Ubuntu, tests` and `Windows, tests 2 of 2` are close to it.
 
 ### B-133 · Record the session files of Claude Code, without anything personal
-`doing` · M · deps: B-201 · branch: b-133-record-claude-sessions
+`done` · M · deps: B-201
 Cut from B-109 and B-203 on 2026-12-31: both read the same recording, and every fixture of today is invented. The proposal comes first, because this
 is about personal data in a public repository.
 - A script that the owner runs on his own machine. It writes only fields that a list names, and replaces ids, paths and names **while it records**, so no raw copy is ever written. It never opens
@@ -1439,9 +1448,14 @@ Proposal in #75, attacked with the real Claude Code on Linux and corrected on 20
 the made-up reused PID went to B-109. **Answered by the owner on 2026-12-31, as advised:** 1 A (a private Windows computer, if it has Claude Code), 2 A (he attaches the
 file in the session of the orchestrator, and a model that did not write the script reads it before the commit), 3 A (the script asks him about a word that it does not know), 4 A (all of it, in two parts with a break). No hooks.
 Done when: the owner can record every situation of the list in one go, the check fails on a planted path, address and token, and B-109 and B-203 can use the result.
+Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the real Claude Code on Linux. The recording itself is O-16. Left, for whoever touches it next: `docs/architecture/constraints.md` names the known gap for a session that was "ended by
+force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops `user@host.tld` in a comment.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`todo` · S · deps: B-116, B-123, O-6
+`todo` · M · deps: B-116, B-123, O-6
+**The first question is answered (O-6, 2026-12-31): a tap in a browser on the Xeneon takes the focus,** and the letters no longer reach the window that the owner types in. So a plain browser is not enough, and this is an M: a proposal
+first, with the ways side by side and a trial of each on the owner's machine before one is chosen. A native window is the first compiled Windows program of this repository: who builds it, how an install gets it, and what a company laptop
+says to an unsigned one belong into the proposal, and into an ADR.
 A full-screen window on the Xeneon, which Windows treats as an ordinary touch
 monitor, so iCUE is not required. Settle one question first: does tapping a
 browser kiosk take focus from the window you are typing in? If it does, use a
@@ -1479,7 +1493,8 @@ it says what it knows of the process, or a killed session never ends. An answer 
 From B-133 it gets the reader of recordings for tests, and the made-up recording of a reused PID.
 Seen on Linux on 2026-12-31 with Claude Code 2.1.358 and a made-up service (the attack in #75), so not yet on Windows: the first version of each session file has no `status`, and 1 of 109 looks found
 half a file; a status `shell` while a command runs in the background with no turn; two requests show as `waiting`, 70 ms `busy`, `waiting`, never as two; a new chat keeps the file and `statusUpdatedAt` and changes
-`sessionId`; a closed window removes the file, a forced kill leaves it until the next start of Claude Code.
+`sessionId`; a closed window removes the file, a forced kill leaves it until the next start of Claude Code;
+after a helper or a command in the background has ended, the file says `idle` for 4 to 10 ms and then `busy` again; `permissionDecision` in a log is an object, and "No" and Esc at a permission leave the same lines.
 Its proposal has to say where the start time of a process comes from on Windows. The helper process for it is written down in B-203, and without a start time every tile says "Probably working".
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
@@ -1662,6 +1677,7 @@ An `AttentionItem` spec; severity and ordering rules; dedupe; acknowledge and
 snooze; "Needs me" as a lane and as a filter on the agents view (waiting for
 input, waiting for permission, finished, failed). The rules are in `docs/design/README.md`:
 the alert and takeover limits come from settings, and a failed session raises an alert.
+**Before its proposal: O-17,** what the owner has learned from a week with real sessions.
 **"A new device has signed in" becomes one of these items too** (the owner, 2026-12-29): one tap closes it on every screen.
 Until then each browser remembers for itself what it has shown (B-105, B-115).
 Its lane says "a source has failed", which the contract cannot say yet: I-25 comes first.
@@ -1701,7 +1717,7 @@ taps.
 
 ### B-212 · Agent tiles: grouping, ordering and touch gestures
 `todo` · M · deps: B-209
-Tiles grouped by project. They keep their spot and never sort themselves: "attention first"
+**Before it starts: O-17.** Tiles grouped by project. They keep their spot and never sort themselves: "attention first"
 is the job of the lane (`docs/design/`). A tap opens the chat of a managed session and the
 details of an observed one. A long press lifts a tile to move it to another spot (`docs/design/`,
 "Moving a tile"). The tile is inserted: only the tiles from the new spot towards the old one, up to
@@ -2241,3 +2257,8 @@ starts. It needs a third topic with one entry for each source. After B-109, and 
 `idea` · S
 Found with B-130 (#74), and older than it. Every fault of a start is "not found on PATH", also a file without the right to run it. A runtime that is a wrapper leaves its child running after the 10 s,
 and one that ignores the end signal holds `doctor` until it ends by itself.
+
+### I-27 · Dim a screen in the evening
+`idea` · S
+From the owner (O-6, 2026-12-31): in a dark room the Xeneon is a little too bright, by day it is right. Two ways. The page draws itself darker, by one more choice in Appearance or by the hour: easy, works everywhere, and the light behind
+the panel stays as it is. Or the hub sets the brightness of the monitor itself, which Windows can do for monitors that allow it (DDC/CI): nobody has tried whether the Xeneon does. The buttons of the monitor work until then.

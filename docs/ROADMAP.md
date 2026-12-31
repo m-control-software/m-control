@@ -387,9 +387,10 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 - **Demo mode** (B-106). `mctl hub start --demo` is a second hub with made-up
   sessions, the same in every run. So agents can build and test the UI
   without real agents, accounts or network.
-- **Golden fixtures** do the same for the drivers and observers. The first item
-  that reads a recording makes it: B-202 the hook payloads, B-203 the registry,
-  B-302 the transcripts. Nobody writes one by hand and calls it recorded.
+- **Golden fixtures** do the same for the drivers and observers. The registry and the end of the logs
+  of Claude Code are recorded once, for B-109 and B-203, with the script of B-133. For the rest, the first
+  item that reads a recording makes it: B-202 the hook payloads, B-302 the transcripts. Nobody writes
+  one by hand and calls it recorded.
 - **`pnpm ui:shot`** (B-107) writes screenshots of a demo scene at the three viewports in
   both themes, so an agent can *see* what it built before saying it is done.
 - **Conformance kits** for capabilities. "Done" for a provider is a passing
