@@ -32,7 +32,13 @@ function isAllowed(address) {
  * them any more: `{ commit, reason }`, with the full hash. The reason says how it got there,
  * and never the address.
  */
-export const EXCEPTIONS = [];
+export const EXCEPTIONS = [
+  {
+    commit: 'acb596afe6923a09c29992a72e26532601df34f8',
+    reason:
+      'GitHub made it for the merge of #81, and did not hide the address of the account.',
+  },
+];
 
 /** Not a mailbox but where Git finds a repository, `git@github.com:<owner>/<repo>`. */
 const isRepository = (address) => address.toLowerCase() === 'git@github.com';

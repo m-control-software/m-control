@@ -573,7 +573,9 @@ describe.runIf(windows)('on Windows', () => {
         expect(ms).toBeLessThanOrEqual(after + 50);
         expect(await helper.ask(child.pid!)).toBe(start);
         await ended(child);
-        expect(await helper.ask(child.pid!)).toBeNull();
+        // Windows can have given its number to another program already.
+        expect(await helper.ask(child.pid!)).not.toBe(start);
+        expect(await helper.ask(2 ** 30)).toBeNull();
         expect(await helper.ask(process.pid)).toMatch(/^\d{18}$/);
       } finally {
         helper.stop();

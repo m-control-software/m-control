@@ -28,8 +28,8 @@ import { MINUTE_MS, cleanEveryHour, every } from './cleaning';
 import { compose } from './compose';
 
 /** How long a stop lets requests run, and how long it may take in all. */
-const REQUESTS_MS = 3000;
-const STOP_MS = 5000;
+export const REQUESTS_MS = 3000;
+export const STOP_MS = 5000;
 
 /** Exit codes. `mctl hub start` reads the last one: it waits for the other hub then. */
 export const EXIT = { clean: 0, failed: 1, otherHub: 3 } as const;

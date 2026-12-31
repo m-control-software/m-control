@@ -1439,9 +1439,17 @@ Cut from B-131 on 2026-12-31.
 - The spec `dashboard` says that a choice of the look applies "at once"; for a font that is true as soon as its files are there (#76). Correct the sentence.
 - From B-131 (#76): `checkScrolling` failed once in some thirty runs with "Keyboard is not whole", and nobody knows why. The brightness in another window, a removed browser and the unlit tiles still have limits of 1 to 2 s that measure the
   runner too. `Windows, checks` is the longest job of CI, up to 373 s of its 600: whoever adds to `smoke-page` says what it costs there.
-- **First of all: `main` was red three times on the evening of 2026-12-31, on commits that changed no code of it.** On Ubuntu, "ends with the hub, in time" in `hub-stream.int.test.ts` took 3,010 ms of 2,900 (e92491a). Twice on Windows: `checkSilence` in `smoke-page-tiles.mjs` wants more than five different times in 7 s and got five, without "3 s", on e6c3d56: it measures the runner. "reports a killed session as
-  closed" in `claude-sessions.int.test.ts` of `agent-status` found the session still open on e1cb9b2: first find out whether that is the test or the tool.
+- **Done first, merged on 2026-12-31 as acb596a (#81), three full attempts of CI:** the three checks that made `main` red wait for what they mean, and nine more places of the same kind. "A killed session" was a fault of
+  the test, not of the tool: Windows gives the PID of a process that has just ended to another one, within a second. What is left of that kind is B-136.
 Done when: every component of the page is in the kitchen sink, each fault of the keyboard has a test, and a ring that is cut anywhere on the page fails `smoke-page`.
+
+### B-136 · Integration tests that measure the runner, or trust a PID
+`todo` · S · deps: B-134
+Cut from B-134 on 2026-12-31 (#81 has the way to do it, and the full list). Each one can turn `main` red on a slow runner, without a fault in the code.
+- A limit that holds the start of a whole process: `hub-lock.int.test.ts:380` (`mctl hub status` in 3 s) and `install.int.test.ts:313` (a hook in 1.5 s) first; then `hub-demo.int.test.ts:301`, `hub-trust.int.test.ts:259`.
+- The PID of a process that has ended, taken for free, on Windows: `process-runner.int.test.ts:237` also ends whoever has it by then; `runner-lifecycle.int.test.ts:273`, `621`, `785`, `runner-diagnostics.int.test.ts:505`,
+  `install-update.int.test.ts:234`. Where a test needs a PID that nobody has: `2 ** 30`.
+Done when: none of these places has a limit that a slow machine can pass without a fault, or acts on the PID of a process that has ended, and each test was seen failing with what it is there for.
 
 ### B-132 · Divide the Ubuntu job of CI
 `done` · S · deps: B-117
@@ -1493,7 +1501,7 @@ Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
 ### B-109 · First real slice: Claude sessions as tiles
-`doing` · S · deps: B-031, B-123, B-125, B-133, B-201, O-16 · branch: b-109-first-real-slice-claude-sessions-as-tiles
+`doing` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16 · branch: b-109-first-real-slice-claude-sessions-as-tiles
 Watch Claude's session registry with the reader from B-031 and show read-only
 tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
 on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they hold
