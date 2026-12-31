@@ -215,9 +215,9 @@ export class Shell {
     else if (isArrow(key) && !shiftKey) this.move(event);
   }
 
-  /** Not under a notice: the place would change where nobody sees it. */
+  /** Not under a notice: the place would change where nobody sees it. Nor from a page of the kitchen sink. */
   private showKeys(event: KeyboardEvent) {
-    if (this.isCovered()) return;
+    if (this.isCovered() || this.here.closest('[inert]')) return;
     event.preventDefault();
     void this.router.navigateByUrl(KEYBOARD, {
       replaceUrl: this.places.inSettings(),

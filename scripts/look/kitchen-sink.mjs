@@ -1,4 +1,4 @@
-// The second part of `pnpm look`: the real tiles and the top of the lane, in the built page at
+// The second part of `pnpm look`: the real tiles, the top of the lane and the whole pages, in the built page at
 // #/kitchen-sink (apps/dashboard/src/kitchen-sink). No hub runs and no port is opened: this answers every
 // request from the files of the build, and refuses the ones to the hub.
 //
@@ -45,6 +45,18 @@ export function whyNotBuilt(repo = root) {
     newer &&
     `the built page is older than ${newer}. Run 'pnpm build' first, or this looks at the page of before.`
   );
+}
+
+/** The names of all components of the page, but for those of the kitchen sink itself. */
+function componentsOf(repo) {
+  const sources = join(repo, 'apps', 'dashboard', 'src');
+  return readdirSync(sources, { recursive: true })
+    .filter((name) => name.endsWith('.ts') && !name.startsWith('kitchen-sink'))
+    .flatMap((name) => {
+      const text = readFileSync(join(sources, name), 'utf-8');
+      return [...text.matchAll(/^  selector: '(mc-[\w-]+)',$/gm)];
+    })
+    .map(([, name]) => name);
 }
 
 const ORIGIN = 'http://look.invalid';
@@ -134,6 +146,15 @@ export async function lookAtKitchenSink({
     .filter((one) => !seen.includes(one));
   if (missing.length > 0)
     cannotRun(`#/kitchen-sink has no such tile: ${missing.join(', ')}.`);
+  const absent = await ask(
+    tab,
+    (names) => names.filter((one) => !document.querySelector(`.stage ${one}`)),
+    componentsOf(root)
+  );
+  if (absent.length > 0)
+    cannotRun(
+      `#/kitchen-sink does not show ${absent.join(', ')}. Put it on a stage in apps/dashboard/src/kitchen-sink.`
+    );
 
   await ask(
     tab,
