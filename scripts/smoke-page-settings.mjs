@@ -601,17 +601,10 @@ async function checkKeys({ address, newContext, openTab }) {
   await tab.context().close();
 }
 
-export async function checkSettings(use, only) {
-  for (const check of [
-    checkKeys,
-    checkChoices,
-    checkScrolling,
-    checkFontOnItsWay,
-    checkSections,
-  ]) {
-    if (only && !only.split(',').includes(check.name)) continue;
-    const t = Date.now();
-    await check(use);
-    if (process.env.ONLY !== undefined) console.log(check.name, Date.now() - t);
-  }
+export async function checkSettings(use) {
+  await checkKeys(use);
+  await checkChoices(use);
+  await checkScrolling(use);
+  await checkFontOnItsWay(use);
+  await checkSections(use);
 }
