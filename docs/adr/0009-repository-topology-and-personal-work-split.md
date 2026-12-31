@@ -68,7 +68,7 @@ Forces at play:
 
 | Bucket | What belongs in it | Where it lives |
 |--------|--------------------|----------------|
-| Generic | Useful to anyone, and names nobody | `m-control`: this repo, public, MIT |
+| Generic | Useful to anyone, and names nobody | `m-control`: this repo, public |
 | Personal | The owner's own, unrelated to a client | `m-control-personal`: a private repo |
 | Client | Shows a client's or an employer's names, repos, environments, endpoints or process | The client's own directories, never in a repo of ours |
 
@@ -88,8 +88,7 @@ deleting config lines.
    hundreds of MB to every clone. The proposal said the same of the agent dashboard and the
    notification center; ADR-0015 replaced that. How mctl starts such an app is open in ADR-0010.
    *(2026-12-25: answered there. mctl does not start it; a shortcut or a Stream Deck key does.)*
-3. **`m-control` stays free of personal and client material, in every commit.** It is public under
-   MIT, in the [`m-control-software`](https://github.com/m-control-software) organization, so its
+3. **`m-control` stays free of personal and client material, in every commit.** It is public, in the [`m-control-software`](https://github.com/m-control-software) organization, so its
    whole history is published.
 4. **Credentials stay in plaintext in `~/.m-control/config.json` for now, and the hub never copies
    or syncs them.** This also holds for a project's `.m-control/config.json`.
@@ -203,6 +202,7 @@ The numbers are those of the proposal.
    in use (D-01 in the [ROADMAP](../ROADMAP.md#5-decision-register)), nothing has to travel yet.
 2. ~~**Org name.**~~ **Answered 2026-08-08:** `m-control-software`.
 3. ~~**Is `m-control` public or private at the start?**~~ **Answered: public, under MIT.** Rule 3.
+   *(2026-12-31: still public, now under PolyForm Shield: [ADR-0019](0019-the-code-is-under-the-polyform-shield-licence.md).)*
 4. ~~**Transfer timing.**~~ **Done:** the repo is in the organization.
 5. ~~**How are sibling roots assembled?**~~ **Answered 2026-12-24: by hand, rule 5.** The options
    were git submodules inside `m-control`, independent clones with a `mctl sync` command that reads

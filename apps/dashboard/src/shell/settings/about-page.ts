@@ -30,7 +30,7 @@ const SHIPPED = new Intl.ListFormat('en-GB').format(
         <dd>{{ screen() }}</dd>
       </div>
     </dl>
-    <p>m-control is under the MIT License.</p>
+    <p>m-control is under the PolyForm Shield License 1.0.0.</p>
     <p>The fonts {{ shipped }} are under the SIL Open Font License 1.1.</p>
   `,
 })

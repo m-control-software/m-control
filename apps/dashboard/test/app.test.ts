@@ -245,7 +245,9 @@ describe('the section About', () => {
   it('says what the page is, and names the licence of each font', async () => {
     const { page, textOf } = await openAbout();
     expect(textOf('.facts div')).toBe('This page v1.2.3-dev');
-    expect(textOf('.page')).toContain('m-control is under the MIT License.');
+    expect(textOf('.page')).toContain(
+      'm-control is under the PolyForm Shield License 1.0.0.'
+    );
     expect(textOf('.page')).toContain(
       'The fonts Barlow, Sofia Sans, Inter Tight, Atkinson and Iosevka are under the SIL Open Font License 1.1.'
     );
