@@ -14,3 +14,7 @@ within one second when that answer is older than seven seconds.
 #### Scenario: A tab that the browser froze
 - **WHEN** the browser freezes the tab of a signed-in page, a second browser signs in meanwhile, and the tab runs again
 - **THEN** the page counts that device within ten seconds
+
+#### Scenario: Back after a moment
+- **WHEN** a tab with a signed-in page is hidden, the hub begins to hang, and three seconds later the tab is shown
+- **THEN** within three seconds the page says that the hub does not answer
