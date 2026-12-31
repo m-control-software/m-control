@@ -9,6 +9,7 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 |---|---|
 | `packages/agents/src/facts.ts` | The shapes: what a source says about a session |
 | `packages/agents/src/status.ts` | The table: facts in, status out. One pure function |
+| `packages/agents/src/identity.ts` | What names a session, when a reading belongs to one, and its id for the clients |
 
 There is no reader of a real agent here yet. B-109 brings the first.
 

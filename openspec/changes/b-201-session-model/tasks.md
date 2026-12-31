@@ -33,9 +33,9 @@ No task changes the contract, the hub, the dashboard or `agent-status`.
 
 ## 3. Who a session is
 
-- [ ] 3.1 The key for `one` and `many`, in every row of the table of decision 5; "not enough" gives no session
-- [ ] 3.2 A key never gets weaker: a part that is missing joins, a part that contradicts makes another session
-- [ ] 3.3 The id from the `hubId` and the key. Tests: the same after a second start, another one for another hub, for a
+- [x] 3.1 The key for `one` and `many`, in every row of the table of decision 5; "not enough" gives no session
+- [x] 3.2 A key never gets weaker: a part that is missing joins, a part that contradicts makes another session
+- [x] 3.3 The id from the `hubId` and the key. Tests: the same after a second start, another one for another hub, for a
   reused PID and for another profile; valid as `Id` of the contract; no part of the key can be found in it
 
 ## 4. Sessions over time
