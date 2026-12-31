@@ -1,6 +1,6 @@
 // The settings of the page, for smoke-page.mjs: what only a real browser with the built page can show.
 //
-//   1. Each section in every window of WINDOWS: nothing cut, too small or outside of its part. In all six
+//   1. Each section in every window of WINDOWS: nothing cut, too small or outside of its part. In all
 //      fonts in the narrowest windows and in two elsewhere, and with High contrast in each. Only the page of
 //      a section scrolls, and in the lowest window the list of the sections.
 //   2. In a low window the page of a section scrolls by keyboard, wheel and finger, down to its last line.
@@ -24,6 +24,10 @@ import {
 } from './smoke-page-shell.mjs';
 
 const FONTS = ['barlow', 'sofia', 'inter', 'atkinson', 'iosevka', 'system'];
+/** As `pnpm look`: the font of the system has its width for Segoe UI, and is any font on another system. */
+const JUDGED = FONTS.filter(
+  (font) => font !== 'system' || process.platform === 'win32'
+);
 const THEMES = ['panel', 'signal', 'pine', 'plum', 'harbour', 'contrast'];
 const SECTIONS = ['appearance', 'keyboard', 'about'];
 const NARROW = 640;
@@ -133,7 +137,7 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
     };
     for (const window of WINDOWS) {
       const fonts =
-        window[0] === NARROW ? FONTS : isFirst ? ['barlow', 'atkinson'] : [];
+        window[0] === NARROW ? JUDGED : isFirst ? ['barlow', 'atkinson'] : [];
       // Touch makes the controls larger, and that matters where there is the least room.
       const isAll = isFirst || window[1] === 240;
       if (isAll)
@@ -514,8 +518,18 @@ async function checkKeys({ address, newContext, openTab }) {
   const { tab, reports } = await openTab(await newContext());
   await tab.goto(address);
   await tab.getByRole('status').getByText('Not signed in.').waitFor();
-  const isOpen = (component) =>
-    tab.locator(component).waitFor({ timeout: 2000 });
+  /** The focus is set in the frame after the place is there, and a key that is faster would lose it again. */
+  const isOpen = async (component) => {
+    await tab.locator(component).waitFor({ timeout: 2000 });
+    await tab.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => setTimeout(done))
+          )
+        )
+    );
+  };
   await tab.keyboard.press('?');
   await isOpen('mc-keyboard-page');
   await hasFocus(tab, 'Keyboard');
