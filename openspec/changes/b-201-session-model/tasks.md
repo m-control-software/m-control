@@ -75,4 +75,4 @@ No task changes the contract, the hub, the dashboard or `agent-status`.
   `mutation.yml`, which uploads both reports. The commit message gives the time of the run in seconds and what it
   prevents
 - [x] 6.3 `docs/ROADMAP.md` §3 and §7.2, `CONTRIBUTING.md`, `CHANGELOG.md`, as "Documents" of the design lists them
-- [ ] 6.4 `pnpm verify` passes, and `pnpm mutation` meets both thresholds
+- [x] 6.4 `pnpm verify` passes, and `pnpm mutation` meets both thresholds

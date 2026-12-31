@@ -14,5 +14,5 @@ export default {
   // Not the file of core: CI uploads both.
   htmlReporter: { fileName: 'reports/mutation/agents.html' },
   // As in stryker.config.mjs: the lowest of the first three scores, rounded down, minus 5.
-  thresholds: { high: 95, low: 93, break: 92 },
+  thresholds: { high: 98, low: 95, break: 93 },
 };

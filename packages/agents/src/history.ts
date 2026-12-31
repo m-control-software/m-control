@@ -156,7 +156,7 @@ function turnAfter(
  * **The owner's question of B-201** ("Done, not read": when does the band appear, and when does it
  * go?) is this one rule. It is built as its advice, d: only when a source says that the agent
  * finished. It goes with the next turn and with the end of the session. With his answer a, "not
- * known" counts too: `finished !== false`.
+ * known" counts too, `finished !== false`, and `done` is not verified then.
  */
 function isUnread(turn: LastTurn | null): boolean {
   return turn?.is === 'over' && turn.seenToEnd && turn.finished === true;
