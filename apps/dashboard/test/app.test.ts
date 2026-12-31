@@ -28,16 +28,7 @@ const NOT_SIGNED_IN: HubState = { is: 'not-signed-in', wasBefore: false };
 
 describe('the place of the board', () => {
   it.each<[HubState, string]>([
-    [
-      { ...SIGNED_IN, since: '2025-03-01T10:00:00Z' },
-      'This browser is signed in since 1 March 2025, as 3f9a1c2e.',
-    ],
-    [{ ...SIGNED_IN, since: 'x' }, 'This browser is signed in as 3f9a1c2e.'],
-    [
-      { ...SIGNED_IN, device: 'x' },
-      'This browser is signed in since 30 December.',
-    ],
-    [{ ...SIGNED_IN, since: 'x', device: '' }, 'This browser is signed in.'],
+    [SIGNED_IN, 'This browser is signed in.'],
     [NOT_SIGNED_IN, 'Not signed in. Run mctl hub open in a terminal.'],
     [
       { is: 'not-signed-in', wasBefore: true },
@@ -81,7 +72,7 @@ describe('the place of the board', () => {
   it('says on the first day that no agent can be read, and promises nothing', async () => {
     const { page, textOf } = await openPage();
     expect(textOf('.says')).toBe(
-      'No agents yet This version of m-control cannot read an agent session yet. When it can, each session gets its place here. The hub knows no session, and 2 devices. This browser is signed in since 30 December, as 3f9a1c2e.'
+      'No agents yet This version of m-control cannot read an agent session yet. When it can, each session gets its place here. The hub knows no session, and 2 devices. This browser is signed in.'
     );
     expect(textOf('.lane h2')).toBe('No agents');
     expect(textOf('.lane-body p')).toBe('This version reads none yet.');
@@ -218,6 +209,47 @@ describe('the shell', () => {
     await settle();
     expect(textOf('.clock')).toBe(clockAt(now));
     expect(textOf('mc-hub-gone')).toContain(`Since ${clockAt(now)}, for`);
+  });
+});
+
+describe('the section About', () => {
+  const openAbout = (state: HubState = SIGNED_IN) =>
+    openPage({ at: '/#/settings/about', state });
+
+  it.each<[HubState, string]>([
+    [SIGNED_IN, 'Signed in since 30 December, as 3f9a1c2e.'],
+    [
+      { ...SIGNED_IN, since: '2025-03-01T10:00:00Z' },
+      'Signed in since 1 March 2025, as 3f9a1c2e.',
+    ],
+    // Somebody has changed the storage.
+    [{ ...SIGNED_IN, since: 'x' }, 'Signed in as 3f9a1c2e.'],
+    [{ ...SIGNED_IN, device: 'x' }, 'Signed in since 30 December.'],
+    [{ ...SIGNED_IN, since: 'x', device: '' }, 'Signed in.'],
+    [NOT_SIGNED_IN, 'Not signed in.'],
+    [{ is: 'not-signed-in', wasBefore: true }, 'Not signed in.'],
+    [{ is: 'code-refused' }, 'Not signed in.'],
+    [{ is: 'sign-in-failed' }, 'Not signed in.'],
+    [{ is: 'not-allowed' }, 'The hub lets this browser see nothing.'],
+    [{ is: 'full' }, 'The hub has too many pages open. This one tries again.'],
+    [{ is: 'unfit' }, 'This page and the hub do not fit together.'],
+    [{ is: 'silent' }, 'Not known while the hub does not answer.'],
+    [{ is: 'starting' }, ''],
+  ])('says for %j which device this screen is: %s', async (state, text) => {
+    const { textOf } = await openAbout(state);
+    expect(textOf('.facts div:nth-child(2)')).toBe(
+      `This screen ${text}`.trim()
+    );
+  });
+
+  it('says what the page is, and names the licence of each font', async () => {
+    const { page, textOf } = await openAbout();
+    expect(textOf('.facts div')).toBe('This page v1.2.3-dev');
+    expect(textOf('.page')).toContain('m-control is under the MIT License.');
+    expect(textOf('.page')).toContain(
+      'The fonts Barlow, Sofia Sans, Inter Tight, Atkinson and Iosevka are under the SIL Open Font License 1.1.'
+    );
+    expect(page.querySelector('.page [role=img]')).not.toBeNull();
   });
 });
 

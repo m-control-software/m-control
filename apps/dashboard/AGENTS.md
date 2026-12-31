@@ -30,8 +30,13 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - What fills the lane or lies over the board goes into a place of `mc-shell`, by its attribute:
   `lane-top`, `lane-list`, `lane-calm`, `over-board`. What takes Esc or an arrow key itself calls
   `preventDefault`.
-- `public/appearance.js` sets the brightness before the first frame, and `src/shell/appearance.ts`
-  does it afterwards. Change the two together; `apps/dashboard/test/appearance.test.ts` runs both.
+- `public/appearance.js` sets the look of the screen before the first frame, and `src/shell/appearance.ts`
+  does it afterwards. Change the two together; `apps/dashboard/test/appearance.test.ts` runs both, and compares the ids of
+  the themes and fonts in the first one with the tokens.
+- **Nothing shows a font before `Fonts` (`src/shell/fonts.ts`) has all of it**, or its texts are gone for three seconds while the
+  hub hangs. Never `document.fonts.load()`: a file that failed once is never asked for again.
+- A section of the settings is one line in `src/shell/settings/sections.ts` and its route, and not before it works. A key gets its line in
+  `keys.ts` with the item that makes it work. A page of a section has the class `page`: it is what scrolls, and where up and down stay.
 - In CSS, `url()` to a file of `public/` starts with `/`. Without it the build looks for the file and fails.
 - **Only `Hub` (`src/hub/hub.ts`) touches the stream, the health, and what the browser keeps of the sign-in and of closed notices.** Everything else reads its signals.
   Never show what `sessions()` or `devices()` have as current while `isOld()`.
@@ -67,7 +72,8 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - A change in `hub.ts` can break where two things happen at once. `hub-model.test.ts` runs a page and a made-up hub in random order:
   try other seeds there, and keep `fake-hub.ts` as slow and as unfair as the real ones.
 - **Playwright keeps every tab visible and awake.** A test of a hidden or a frozen tab passes there for the wrong reason: use the
-  bare connection in `scripts/smoke-page-stream.mjs`.
+  bare connection in `scripts/smoke-page-stream.mjs`. A tab behind another one still gets only some two frames a second, and
+  every click waits for frames: `bringToFront()` first.
 - Tests are in `apps/dashboard/test/`, named `*.test.ts`, and run in jsdom with `pnpm --filter @m-control/dashboard test`.
   `pnpm test:unit` runs them too. That script and `typecheck` build the tokens first, because the page compiles
   against their `dist/`. They get no styles, so what something looks like is not tested here:

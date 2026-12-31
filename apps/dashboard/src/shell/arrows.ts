@@ -35,3 +35,11 @@ export function nextTo(from: Box, others: Box[], key: string): number {
   }
   return best;
 }
+
+/** Whether it can still scroll the way of this key. */
+export function canScroll(part: Element, key: string): boolean {
+  const { scrollTop, scrollHeight, clientHeight } = part;
+  if (key === 'ArrowUp') return scrollTop > 0;
+  // A scrolled part is never at an exact pixel.
+  return key === 'ArrowDown' && scrollTop + clientHeight < scrollHeight - 1;
+}

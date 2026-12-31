@@ -197,7 +197,7 @@ nothing more:
 The shapes that a client sees are in `packages/contracts` since B-113: device, scopes, sensitivity,
 cursor and idempotency key. The audit record and the interface of the transport are not among them.
 The second one is the line between `app/stream.ts` and `adapters/stream-ws.ts` of the hub since B-115, and
-the first one is in the store of the hub since B-119, with the keys of the actions. No real action exists yet: B-111 or
+the first one is in the store of the hub since B-119, with the keys of the actions. No real action exists yet: B-217 or
 B-209 brings the first. The hub keeps each seam from the item in the second column on. Since B-114, one gate
 stands before every route: the address, the origin, the credential of a device and its scope.
 

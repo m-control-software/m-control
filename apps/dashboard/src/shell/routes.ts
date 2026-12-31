@@ -1,15 +1,21 @@
 import type { Routes } from '@angular/router';
 import { Board } from './board';
 import { NoSuchPlace } from './no-such-place';
-import { Settings } from './settings';
+import { AboutPage } from './settings/about-page';
+import { AppearancePage } from './settings/appearance-page';
+import { KeyboardPage } from './settings/keyboard-page';
+import { Settings } from './settings/settings';
 
 export const ROUTES: Routes = [
   { path: '', pathMatch: 'full', component: Board },
   {
     path: 'settings',
+    component: Settings,
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'appearance' },
-      { path: 'appearance', component: Settings },
+      { path: 'appearance', component: AppearancePage },
+      { path: 'keyboard', component: KeyboardPage },
+      { path: 'about', component: AboutPage },
     ],
   },
   // To look at every tile and lane in every state. Nothing leads there, and it is loaded only then.
