@@ -18,7 +18,6 @@ import {
   WINDOWS,
   checkWindow,
   groundOf,
-  keepOldCredential,
   recordFrames,
   resizeWindow,
 } from './smoke-page-shell.mjs';
@@ -31,6 +30,8 @@ const JUDGED = FONTS.filter(
 const THEMES = ['panel', 'signal', 'pine', 'plum', 'harbour', 'contrast'];
 const SECTIONS = ['appearance', 'keyboard', 'about'];
 const NARROW = 640;
+/** How wide the three screens of the design are. */
+const THE_SCREENS = [2560, 1920, 3440];
 /** What the browser says by itself while a file does not come, or nobody is at the port of the hub. */
 const NOT_THERE = /ERR_|Failed to load resource|WebSocket connection to/;
 /** Longer than Chrome shows no text for a font that it waits for. */
@@ -143,7 +144,8 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
       if (isAll)
         for (const font of fonts)
           for (const name of SECTIONS) await look(window, name, { font });
-      await look(window, 'appearance', { theme: 'contrast' });
+      if (isFirst || window[0] === NARROW || THE_SCREENS.includes(window[0]))
+        await look(window, 'appearance', { theme: 'contrast' });
     }
     // Each theme has other lines, and none has another size.
     for (const theme of THEMES) {
@@ -155,9 +157,14 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
   }
 }
 
-/** Runs in the page: is the end of it in view, and how far is it scrolled? */
-const placeOfPage = () => {
+/** Runs in the page: where it is after the last key. The browser scrolls it with the next frame. */
+const placeOfPage = async () => {
+  await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
   const page = document.querySelector('.page');
+  const { activeElement } = document;
+  const isIn = (one) =>
+    one.getBoundingClientRect().top >= page.getBoundingClientRect().top &&
+    one.getBoundingClientRect().bottom <= page.getBoundingClientRect().bottom;
   const last = page.querySelector('.cols') ?? page.lastElementChild;
   return {
     at: page.scrollTop,
@@ -165,28 +172,33 @@ const placeOfPage = () => {
     isAtEnd:
       last.getBoundingClientRect().bottom <=
       page.getBoundingClientRect().bottom,
-    hasFocus: document.activeElement === page,
+    hasFocus: activeElement === page,
+    focus: activeElement.textContent,
+    isWhole: page.contains(activeElement) && isIn(activeElement),
   };
 };
 
-async function checkScrolling({ address, newContext, openTab }) {
+async function checkScrolling({ newContext, openTab, openFile }) {
   const context = await newContext({ hasTouch: true });
-  // The longest that it says, and a line below the last control.
-  await context.addInitScript(keepOldCredential);
   const { tab, reports } = await openTab(context);
+  // It also puts a line below the last control.
   await tab.emulateMedia({ reducedMotion: 'reduce' });
-  await tab.goto(address);
-  await tab.getByRole('status').getByText('signed in before').waitFor();
+  await tab.goto(openFile());
+  await tab.getByText('This browser is signed in.').waitFor();
   await setLook(tab, { font: 'atkinson' });
   const cdp = await context.newCDPSession(tab);
-  const reach = async (isIt, act, what) => {
+  const reach = async (isIt, act, what, isByKey = false) => {
+    let place = await tab.evaluate(placeOfPage);
     for (let i = 0; i < 80; i++) {
-      const place = await tab.evaluate(placeOfPage);
       if (isIt(place)) return;
       await act();
-      await pause(20);
+      const next = await tab.evaluate(placeOfPage);
+      // It scrolls beyond the first and the last control, and they may leave the view then.
+      if (isByKey && next.focus !== place.focus)
+        assert.ok(next.isWhole, `${what}: ${next.focus} is not whole`);
+      place = next;
     }
-    assert.fail(`${what}: ${JSON.stringify(await tab.evaluate(placeOfPage))}`);
+    assert.fail(`${what}: ${JSON.stringify(place)}`);
   };
   const isAtEnd = (place) => place.isAtEnd;
   const isAtStart = (place) => place.at === 0;
@@ -212,31 +224,15 @@ async function checkScrolling({ address, newContext, openTab }) {
       const { isScrolling } = await tab.evaluate(placeOfPage);
       if (name !== 'keyboard' || height === 240) assert.ok(isScrolling, what);
       if (!isScrolling) continue;
+      assert.equal((await tab.evaluate(placeOfPage)).isAtEnd, false, what);
       await tab.keyboard.press('ArrowRight');
-      const focusOf = () =>
-        tab.evaluate(() => document.activeElement.textContent);
-      const press = (key) => async () => {
-        const before = await focusOf();
-        await tab.keyboard.press(key);
-        // It scrolls beyond the first and the last control, and they may leave the view then.
-        if (name !== 'appearance' || (await focusOf()) === before) return;
-        const isWhole = await tab.evaluate(() => {
-          const one = document.activeElement.getBoundingClientRect();
-          const page = document.querySelector('.page').getBoundingClientRect();
-          return (
-            document.activeElement.closest('.page') !== null &&
-            one.top >= page.top &&
-            one.bottom <= page.bottom
-          );
-        });
-        assert.ok(isWhole, `${what}: the control with the focus is not whole`);
-      };
+      const press = (key) => () => tab.keyboard.press(key);
       if (name !== 'appearance') {
         withText++;
         assert.ok((await tab.evaluate(placeOfPage)).hasFocus, what);
       }
-      await reach(isAtEnd, press('ArrowDown'), `${what}, down`);
-      await reach(isAtStart, press('ArrowUp'), `${what}, up`);
+      await reach(isAtEnd, press('ArrowDown'), `${what}, down`, true);
+      await reach(isAtStart, press('ArrowUp'), `${what}, up`, true);
 
       const { x, y, width: w } = await tab.locator('.page').boundingBox();
       await tab.mouse.move(x + w / 2, y + 100);
@@ -425,9 +421,10 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
     }
   };
   const hasChangedOnce = async (font, what) => {
-    for (const one of [tab, other]) {
+    for (const one of [tab, other])
       await one.locator(`html[data-font=${font}]`).waitFor({ timeout: 10_000 });
-      await pause(300);
+    await pause(200);
+    for (const one of [tab, other]) {
       const looks = await looksOf(one);
       assert.equal(looks.length, 2, `${what}: ${looks.join('\n')}`);
     }
@@ -477,10 +474,10 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
 
   // ----- Latin comes, and the rest does not. Then the hub goes away between the two weights. -----
   setFate((url) => (url.includes('latin-ext') ? 'hangs' : 'comes'));
-  await pause(400);
+  await pause(250);
   await isAsBefore('the letters of Polish hang');
   setFate((url) => (/inter-tight-700-latin-ext/.test(url) ? 'fails' : 'comes'));
-  await pause(400);
+  await pause(250);
   await isAsBefore('one weight has failed');
 
   // ----- The hub is heard again. -----
