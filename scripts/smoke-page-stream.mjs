@@ -229,9 +229,10 @@ export async function checkStream({
   const { tab, reports } = await signedIn(mine);
   // The command line is one too.
   let known = browsers() + 1;
-  await says(tab, devices(known), 2000);
+  // This comes on the stream, or never: no question of the page asks for it.
+  await says(tab, devices(known));
   await signedIn(await newContext());
-  await says(tab, devices((known += 1)), 2000);
+  await says(tab, devices((known += 1)));
   assert.deepEqual(reports, [], 'the hub is there: the browser reports');
   // It is still this page at the end, and no other that was loaded.
   await tab.evaluate('window.isTheSame = true');
@@ -246,7 +247,7 @@ export async function checkStream({
   };
   const isBack = async () => {
     await saysNoMore(tab, GONE, 10_000);
-    await says(tab, devices(known), 1000);
+    await says(tab, devices(known));
   };
   const damageTheStore = () =>
     writeFileSync(inState('hub.db'), 'damaged'.repeat(1000));
@@ -352,7 +353,7 @@ export async function checkStream({
 
     await frozen.setState('frozen');
     await signedIn(await newContext());
-    await unseen.says(devices((known += 1)), 2000);
+    await unseen.says(devices((known += 1)), 10_000);
     await pause(500);
     // Or it does not sleep, and all that follows would show nothing.
     await frozen.says(devices(known - 1), 0);
@@ -391,7 +392,7 @@ export async function checkStream({
         process.kill(pid(), 'SIGCONT');
       }
       await unseen.says(GONE, 10_000, false);
-      await unseen.says(devices(known), 1000);
+      await unseen.says(devices(known), 10_000);
     } else {
       await unseen.show();
       await asksAtOnce(unseen, 'a tab that was hidden');

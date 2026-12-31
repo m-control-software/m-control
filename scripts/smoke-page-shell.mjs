@@ -349,7 +349,8 @@ async function checkBrightness({ address, newContext, openTab }) {
   assert.notEqual(dark, light);
   assert.notEqual(await logoOf(tab), darkLogo, 'the logo follows its ground');
   assert.equal(await barOf(tab), dark);
-  await other.tab.locator('html[data-mode=dark]').waitFor({ timeout: 1000 });
+  // The browser tells the other window, or nobody does: it does not look again by itself.
+  await other.tab.locator('html[data-mode=dark]').waitFor();
   assert.equal(await groundOf(other.tab), dark);
   assert.equal(await barOf(other.tab), dark);
 

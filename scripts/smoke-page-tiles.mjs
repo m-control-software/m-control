@@ -495,6 +495,21 @@ async function checkKitchenSink({ address, newContext, openTab }) {
       assert.ok(isSeen, `"Made up" in ${width} × ${height}, scrolled by ${y}`);
     }
   }
+  // Its settings are those of nobody.
+  await tab
+    .locator('mc-kitchen-sink .theme[data-theme=signal]')
+    .first()
+    .click({ force: true });
+  await settle(tab);
+  assert.deepEqual(
+    await tab.evaluate(() => [
+      document.documentElement.dataset.theme,
+      document.activeElement.localName,
+      localStorage.length,
+    ]),
+    [undefined, 'body', 0],
+    'a click in the kitchen sink'
+  );
   assert.deepEqual(reports, [], 'the kitchen sink: the browser reports');
   await tab.context().close();
 }
