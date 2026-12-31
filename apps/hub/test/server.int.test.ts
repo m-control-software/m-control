@@ -784,6 +784,7 @@ describe('the sign-in', () => {
     'waits for a program that has the file',
     async () => {
       const file = path.join(state, 'devices.json').replaceAll("'", "''");
+      const began = Date.now(); // MEASURE
       const holder = spawn(
         'powershell',
         [
@@ -796,11 +797,59 @@ describe('the sign-in', () => {
       );
       const ended = new Promise((resolve) => holder.once('close', resolve));
       await new Promise((resolve) => holder.stdout.once('data', resolve));
+      console.log(`MEASURE holder ${Date.now() - began} ms`);
       expect(() => fs.readFileSync(path.join(state, 'devices.json'))).toThrow();
       const answer = await signIn({ code: devices.newCode() });
       expect(answer).toMatch(/^HTTP\/1\.1 200 /);
       await ended;
       expect(saved()).toHaveLength(3);
     }
+  );
+
+  // MEASURE: taken out again.
+  it.runIf(process.platform === 'win32')(
+    'MEASURE',
+    async () => {
+      const took = async (args: string[]) => {
+        const began = Date.now();
+        const child = spawn('powershell', args, {
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'inherit'],
+        });
+        const ended = new Promise((resolve) => child.once('close', resolve));
+        await new Promise((resolve) => child.stdout.once('data', resolve));
+        const first = Date.now() - began;
+        await ended;
+        return `${first}/${Date.now() - began}`;
+      };
+      const say = '[Console]::WriteLine(1)';
+      for (let i = 0; i < 4; i++)
+        console.log(
+          `MEASURE bare ${await took(['-NoProfile', '-Command', say])}, doctor ${await took(['-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.Major'])} ms`
+        );
+      const all = await Promise.all(
+        [1, 2, 3, 4].map(() => took(['-NoProfile', '-Command', say]))
+      );
+      console.log(`MEASURE four at once ${all.join(', ')} ms`);
+      const file = path.join(state, 'devices.json');
+      const held = fs.openSync(file, fs.constants.O_RDONLY | 0x10000000);
+      const codes = [
+        () => fs.readFileSync(file),
+        () => {
+          fs.writeFileSync(`${file}.x`, 'x');
+          fs.renameSync(`${file}.x`, file);
+        },
+      ].map((act) => {
+        try {
+          act();
+          return 'worked';
+        } catch (err) {
+          return (err as NodeJS.ErrnoException).code;
+        }
+      });
+      fs.closeSync(held);
+      console.log(`MEASURE held by this process: ${codes.join(', ')}`);
+    },
+    120_000
   );
 });
