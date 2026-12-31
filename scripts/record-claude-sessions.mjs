@@ -214,6 +214,7 @@ const SAW = [
   'new-session',
   'file-gone',
   'process-gone',
+  'failed',
 ];
 
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -1337,7 +1338,7 @@ export function startTimeHelper(program = 'powershell.exe') {
 // ----- The situations ---------------------------------------------------------------------
 
 const YES =
-  'choose the first line, "Yes". Not the one with "don\'t ask again".';
+  'choose the first line, which is only "Yes". Not a longer one that begins with "Yes".';
 const LONG = 'Write a story of 3000 words about a ship. Do not use any tool.';
 
 /**
@@ -1547,7 +1548,7 @@ export const SITUATIONS = [
   {
     name: 'failed-turn',
     title: 'An answer that fails',
-    sees: ['new-file', 'idle', 'process-gone'],
+    sees: ['new-file', 'failed', 'process-gone'],
     steps: [
       'In the second window, type these two lines. The model in them does not exist, and that is the point:',
       ['{cd}', '{claude} --model no-such-model'],
@@ -1635,8 +1636,10 @@ const NOT_SEEN = {
   busy: 'It never worked on an answer. Did you send the text?',
   waiting:
     'It never waited for you. Did it ask? If it did not, somebody allowed it before, such as with "don\'t ask again".',
-  idle: 'It has not finished. Does it still work, or wait for you?',
+  idle: 'It is not ready for you yet. Does it still work? Does it wait for an answer? Is a menu open?',
   shell: 'No command in the background.',
+  failed:
+    'No answer failed. Was the line with "no-such-model" the one that started it?',
   'file-gone': 'Its session file is still there.',
   'process-gone': 'It still runs. Is it really closed?',
 };
@@ -1645,7 +1648,8 @@ const NAMES = {
   'new-session': 'a new chat',
   busy: 'working',
   waiting: 'waiting for you',
-  idle: 'finished',
+  idle: 'ready for you',
+  failed: 'an answer that failed',
   shell: 'a command in the background',
   'file-gone': 'the session file is gone',
   'process-gone': 'the program has ended',
@@ -1670,10 +1674,12 @@ class Watcher {
       return add('process-gone');
     }
     if (line.log) {
-      const modes = (line.lines ?? [])
+      const lines = line.lines ?? [];
+      const modes = lines
         .map((l) => l.permissionMode)
         .filter((m) => typeof m === 'string');
       this.mode = modes.at(-1) ?? this.mode;
+      if (lines.some((l) => l.isApiErrorMessage === true)) return add('failed');
     }
     if (!line.file) return undefined;
     if (line.seen === 'missing') {
@@ -1798,7 +1804,7 @@ class Guide {
     if (mode && mode !== 'default' && !this.#warned) {
       this.#warned = true;
       this.#say(
-        '\n>> This session may not ask you before it does something. Choose the mode in which it asks: in a window with PowerShell, press Shift+Tab in Claude Code until no mode is shown under the input line. Then play this step again: type r here.'
+        '\n>> This session may not ask you before it does something. Choose the mode in which it asks: in a window with PowerShell, press Shift+Tab in Claude Code until it shows the manual mode, or no mode, under the input line. Then play this step again: type r here.'
       );
     } else if (mode === 'default') this.#warned = false;
   }
@@ -1861,65 +1867,65 @@ class Guide {
 
   /** From the start of a situation to its end: 'r' to play it again, or STOP. */
   async #finish(s, attempt) {
+    let key = await this.#keys.ask(
+      '[Enter] I have done all of it   [r] again from the start   [s] skip it   [q] stop',
+      ['', 'r', 's']
+    );
     for (;;) {
-      const key = await this.#keys.ask(
-        '[Enter] I have done all of it   [r] again from the start   [s] skip it   [q] stop',
-        ['', 'r', 's']
-      );
       if (key === 'r') return key;
-      if (key !== '') {
+      if (key === 's' || key === STOP) {
         this.#recorder.mark('skipped', s.name, attempt);
         this.results.set(s.name, { skipped: true });
         return key;
       }
-      const missed = await this.#settle(s.sees);
-      let answer = 'k';
-      if (missed.length > 0) {
-        this.#say(
-          [
-            '',
-            'Something is missing:',
-            ...[...new Set(missed)].map((what) =>
-              what === 'waiting' && this.#watcher.saw.includes('waiting')
-                ? '  - It waited for you once, and not twice.'
-                : `  - ${NOT_SEEN[what]}`
-            ),
-            '',
-            'If you were not finished yet, do the rest and press Enter then.',
-            'If something went wrong, type r. If you did it all, twice, and I still do not see it, type k: then that is what we wanted to know.',
-          ].join('\n')
-        );
-        answer = await this.#keys.ask(
-          '[Enter] go on with this try   [r] again from the start   [k] keep it as it is   [q] stop',
-          ['', 'r', 'k']
-        );
+      const missed = await this.#settle(key === 'k' ? [] : s.sees);
+      if (missed.length === 0) {
+        const { saw } = this.#watcher;
+        const left = this.#watcher.missed(s.sees);
+        this.#recorder.mark('end', s.name, attempt, { saw, missed: left });
+        this.results.set(s.name, { missed: left });
+        const names = [...new Set(saw)].map((what) => NAMES[what]);
+        this.#say(`Recorded. I saw: ${names.join(', ') || 'nothing'}.`);
+        return 'done';
       }
-      if (answer === '') continue;
-      if (answer === 'r') return answer;
-      if (answer === STOP) {
-        this.#recorder.mark('skipped', s.name, attempt);
-        this.results.set(s.name, { skipped: true });
-        return STOP;
-      }
-      const { saw } = this.#watcher;
-      this.#recorder.mark('end', s.name, attempt, { saw, missed });
-      this.results.set(s.name, { missed });
       this.#say(
-        `Recorded. I saw: ${[...new Set(saw)].map((w) => NAMES[w]).join(', ') || 'nothing'}.`
+        [
+          '',
+          'Something is missing:',
+          ...[...new Set(missed)].map((what) =>
+            what === 'waiting' && this.#watcher.saw.includes('waiting')
+              ? '  - It waited for you once, and not twice.'
+              : `  - ${NOT_SEEN[what]}`
+          ),
+          '',
+          'If you were not finished yet: do the rest, and press Enter then.',
+          'If something went wrong: type r.',
+          'If you did it all, played it twice, and this comes again: type k. Then this computer is different, and that is what we wanted to know.',
+        ].join('\n')
       );
-      return 'done';
+      key = await this.#keys.ask(
+        '[Enter] now I have done all of it   [r] again from the start   [k] keep it as it is   [q] stop',
+        ['', 'r', 'k']
+      );
     }
   }
 
   /** The files can come a moment after what is on the screen. */
   async #settle(sees) {
     const missed = () => this.#watcher.missed(sees);
-    const seconds = missed().includes('new-file')
-      ? this.#wait.file
-      : this.#wait.other;
-    if (missed().length > 0) this.#say('Looking ...');
-    for (let i = 0; i < seconds * 5 && missed().length > 0; i++)
+    if (missed().length > 0)
+      this.#say(
+        missed().includes('new-file')
+          ? 'Looking for the new session. This can take a minute ...'
+          : 'Looking ...'
+      );
+    for (let waited = 0; missed().length > 0; waited += 0.2) {
+      const limit = missed().includes('new-file')
+        ? this.#wait.file
+        : this.#wait.other;
+      if (waited >= limit) break;
       await new Promise((resolve) => setTimeout(resolve, 200));
+    }
     return missed();
   }
 }
