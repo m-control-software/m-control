@@ -268,6 +268,8 @@ holds that item back.
 - [ ] **O-17** · **A round of feedback after real work, before B-209 and B-212 start.** From the owner (2026-12-31): with made-up sessions he cannot say yet what matters most to him in real work. So after about a week with the real
   sessions of B-109: what did he look for and not find, what was in the way, what was too small or too loud, which sessions did he miss? The orchestrator asks, holds the answers against `docs/design/README.md`, and changes
   the brief before the attention engine and the order of the tiles are built.
+- [ ] **O-18** · **Commit with the `noreply` address of GitHub, before B-135 is merged.** On github.com, under Settings → Emails: "Keep my email addresses private" and "Block command line pushes that expose my email". A merge
+  on the site or by an agent then gets that address too. In every checkout of this repository: `git config user.email <the noreply address from that page>`. After the merge of B-135 also `git config core.hooksPath .githooks`.
 
 ---
 
@@ -1412,6 +1414,15 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; no test job of CI passes 4 minutes in three runs.
 Merged on 2026-12-31 as 2a356a5 (#76), verified there; the last two commits after the verdict were read by the orchestrator. CI has nine check runs now: three of Ubuntu, four of Windows, two common results. By hand, whenever
 the owner builds in a checkout on Windows: a real Ctrl+C, the three steps are in #76.
+
+### B-135 · Check the mail addresses of new commits
+`todo` · S · deps: B-133, O-18
+`pnpm leaks` reads files. The author, the committer and the text of a commit are published too, and a push cannot be taken back. Asked for by the owner on 2026-12-31.
+- **A list of what is allowed, never of what is not:** only addresses that belong to no person, such as the `noreply` ones of GitHub and Anthropic and what Dependabot signs with. A list of forbidden ones would publish them.
+- **Looked at:** author, committer and every address in the message (`Co-authored-by`, `Signed-off-by`), of every commit since the check began.
+- **What it prints:** the hash, which of the three it is and what to do. Never the address, nor a part of it: the output of CI is public.
+- **Where:** a `pre-push` hook, because after a push it is too late, and a step of `pnpm verify`, for a checkout without the hook and for a merge on GitHub. CI fetches one commit today, so it needs the history, without the files.
+Done when: a commit with another address in any of the three places stops a push and fails `pnpm verify`, a test proves it for each, a checkout without the history it needs fails with what to do instead of passing, and CI is not slower by more than a few seconds.
 
 ### B-134 · The rest of the kitchen sink, and faults of the keyboard
 `todo` · S · deps: B-111, B-131
