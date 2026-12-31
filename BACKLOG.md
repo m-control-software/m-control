@@ -1397,7 +1397,7 @@ Merged on 2026-12-31 as e50e1d7 (#71), verified there. `pnpm e2e` has two journe
 windows. No baseline. **The owner on 2026-12-31:** no nightly run (ROADMAP §7.5). What the verifier found is in B-131.
 
 ### B-131 · Leftovers of the e2e set and of its CI
-`doing` · S · deps: B-107, B-125 · branch: b-131-leftovers-of-the-e2e-set
+`done` · S · deps: B-107, B-125
 Found by the implementers and verifiers of B-107 and B-125; the details are in #71 and #66.
 - Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
@@ -1410,6 +1410,8 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 - From B-111 (#69): `scripts/smoke-page-settings.mjs` waits 1 to 2 s at most in some places, which a slow runner may not hold.
 - `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. 
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; no test job of CI passes 4 minutes in three runs.
+Merged on 2026-12-31 as 2a356a5 (#76), verified there; the last two commits after the verdict were read by the orchestrator. CI has nine check runs now: three of Ubuntu, four of Windows, two common results. By hand, whenever
+the owner builds in a checkout on Windows: a real Ctrl+C, the three steps are in #76.
 
 ### B-134 · The rest of the kitchen sink, and faults of the keyboard
 `todo` · S · deps: B-111, B-131
@@ -1421,6 +1423,9 @@ Cut from B-131 on 2026-12-31.
 - From B-111 (#69): with an open notice the arrow keys take the focus out of the dialog to "Settings" (since B-124). When the window changes between strip and bar, the focus of a control of the bar is nobody's. At
   640 × 480 the right arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice.
 - In 640 × 240 the tooltip can lie over the time of its own tile (B-125).
+- The spec `dashboard` says that a choice of the look applies "at once"; for a font that is true as soon as its files are there (#76). Correct the sentence.
+- From B-131 (#76): `checkScrolling` failed once in some thirty runs with "Keyboard is not whole", and nobody knows why. The brightness in another window, a removed browser and the unlit tiles still have limits of 1 to 2 s that measure the
+  runner too. `Windows, checks` is the longest job of CI, up to 373 s of its 600: whoever adds to `smoke-page` says what it costs there.
 Done when: every component of the page is in the kitchen sink, each fault of the keyboard has a test, and a ring that is cut anywhere on the page fails `smoke-page`.
 
 ### B-132 · Divide the Ubuntu job of CI
