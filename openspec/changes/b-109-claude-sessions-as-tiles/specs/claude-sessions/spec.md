@@ -290,11 +290,16 @@ answer that comes late SHALL never be taken for the answer to a later question.
 ### Requirement: A helper that fails is ended and started again, five times at most
 A helper that has answered before and is silent for 10 seconds, one that gives no first answer within 60 seconds, and
 one that answers something that is no answer to what was asked, SHALL be ended. It SHALL be started again at most
-once a minute, and after five failures in a row not again until the hub is started again; the log SHALL say that.
+once a minute, and after five failures in a row not again until the hub is started again; the log SHALL say that. A
+helper that has answered for ten minutes SHALL end the row of failures before it; one that ends sooner SHALL NOT.
 
 #### Scenario: PowerShell never works
 - **WHEN** the helper fails at every start
 - **THEN** it is started five times within some minutes and then never again by that hub, and the log says so once
+
+#### Scenario: Something ends every helper soon after its first answer
+- **WHEN** each helper answers for the hub, and is ended within a minute
+- **THEN** it is started five times and then never again by that hub
 
 #### Scenario: The helper hangs
 - **WHEN** the helper stops answering for good

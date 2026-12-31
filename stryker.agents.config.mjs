@@ -7,6 +7,8 @@ import core from './stryker.config.mjs';
 
 export default {
   ...core,
+  // `src/node/` is not in it: a few lines each over real files and processes. Their tests start processes, which
+  // no unit test may, so every mutant there would survive.
   mutate: ['packages/agents/src/*.ts', '!packages/agents/src/index.ts'],
   vitest: { ...core.vitest, configFile: 'vitest.mutation.agents.config.mts' },
   // Twice the mutants of core. A runner of GitHub has four cores.

@@ -26,73 +26,73 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 2. The source
 
-- [ ] 2.1 `packages/agents/src/claude-registry.ts`: a `Source` over files and processes that are handed in. Tests with
+- [x] 2.1 `packages/agents/src/claude-registry.ts`: a `Source` over files and processes that are handed in. Tests with
       made-up ones: no folder is `absent`; a listing that throws is a failed read; only names of the pattern count,
       and a `.key` file fails the test when it is opened; a file is opened only when its PID is there, after a look
       that says it is a regular file of at most 64 kB, so no link and no FIFO; never two files open at once; a file
       that goes away after the listing is not listed; half a file is tried once more and then "there, and not read";
       the three times, and that `Sources` accepts the source. Verify:
       `pnpm vitest run packages/agents/test/claude-registry.test.ts`
-- [ ] 2.2 The answer for `held`: a held session without a file that was read is `gone`, `replaced`, or what its
+- [x] 2.2 The answer for `held`: a held session without a file that was read is `gone`, `replaced`, or what its
       process is; `replaced` also when the file of its PID now names another start time, and, for a held session
       without a start time, another `sessionId`. The start time is asked for before the look whether the PID is
       there. Tests for each, run through `Sources`, so that the tile is what `claude-sessions` says: closed terminal,
       forced end, reused PID, the file is gone and the process stays, `/clear` with and without a start time.
       Verify: the same command
-- [ ] 2.3 The signal: a read that is aborted opens no further file and ends. Test: a file that never answers, the
+- [x] 2.3 The signal: a read that is aborted opens no further file and ends. Test: a file that never answers, the
       limit passes, and the next read of `Sources` starts. Verify: the same command
-- [ ] 2.4 The model on what the reader gives, through `Sources`: a menu in an idle session is "Probably idle" at ten
+- [x] 2.4 The model on what the reader gives, through `Sources`: a menu in an idle session is "Probably idle" at ten
       reads in a row; a dialog after `busy` waits at ten reads in a row; 2,000 files of dead processes and 3 live
       ones open 3 files and give 3 sessions. Verify: the same command
-- [ ] 2.5 `Sources` gets the optional `onRead`. Tests in `sources.test.ts`: told once after a read that was taken,
+- [x] 2.5 `Sources` gets the optional `onRead`. Tests in `sources.test.ts`: told once after a read that was taken,
       one that threw and one that was late; a function that throws makes that source `failed` and stops nothing; the
       rule of one read at a time holds as before. Verify: `pnpm vitest run packages/agents/test/sources.test.ts`
 
 ## 3. Start times
 
-- [ ] 3.1 `packages/agents/src/start-times.ts`, the protocol over a child that is handed in, with clocks that are
+- [x] 3.1 `packages/agents/src/start-times.ts`, the protocol over a child that is handed in, with clocks that are
       handed in. Tests with a made-up child: nothing is started before the first question; the first question is the
       PID of the hub, and nothing else is written before its answer; `ready` only for a FILETIME, with up to 60 s for
       it; one batch at a time, matched in order; an answer for another PID than the next one is nonsense, as a line
       of 100 characters is; a read goes on after 2 s, and no later read asks while that batch is open; an answer that
       comes after 3 s is thrown away and never given to a later question. Verify:
       `pnpm vitest run packages/agents/test/start-times.test.ts`
-- [ ] 3.2 The same file, the life of the helper. Tests: ended after 10 s of silence and not after 2; a child that
+- [x] 3.2 The same file, the life of the helper. Tests: ended after 10 s of silence and not after 2; a child that
       ends; one that cannot start; started again after a minute; not again after five failures in a row, told once;
       `ready` and each failure are told once; `stop()` closes the input, kills, and waits for nothing; turned off, it
       starts nothing and says so once. Verify: the same command
-- [ ] 3.3 The files of the first read wait: given when the helper is `ready` or has failed, when it is off, or after
+- [x] 3.3 The files of the first read wait: given when the helper is `ready` or has failed, when it is off, or after
       10 s; a file that comes later is given at once; on Linux nothing waits. Tests in `claude-registry.test.ts` with
       a made-up helper and clock: 20 stale files with reused PIDs are never given when the helper answers after 3 s.
       Verify: the command of 2.1
-- [ ] 3.4 `packages/agents/src/node/files.ts` and `proc.ts`, a few lines each. Integration tests: a temporary folder
+- [x] 3.4 `packages/agents/src/node/files.ts` and `proc.ts`, a few lines each. Integration tests: a temporary folder
       (no folder, a link, a broken link, a file that goes away, a FIFO and a link with the name of a session file);
       on Linux a child process that is there with the start time of `/proc`, and gone after its end. Verify:
       `pnpm vitest run packages/agents/test/claude-node.int.test.ts`
-- [ ] 3.5 `packages/agents/src/node/powershell.ts`: the command of decision 5 exactly, by the full path below
+- [x] 3.5 `packages/agents/src/node/powershell.ts`: the command of decision 5 exactly, by the full path below
       `SystemRoot`, with an environment without `PSModulePath`; no helper without `SystemRoot`. Integration tests
       with a made-up program in its place: it answers, hangs and ends, and it is gone after its parent was killed.
       A unit test holds the command line and the environment. Verify: the same file
-- [ ] 3.6 `claudeSource()` in `index.ts` puts everything together, by the platform: `/proc` on Linux, the helper on
+- [x] 3.6 `claudeSource()` in `index.ts` puts everything together, by the platform: `/proc` on Linux, the helper on
       Windows, nothing elsewhere. The folder: `CLAUDE_CONFIG_DIR`, else `.claude` in the home folder as core finds
       it; a path that starts with `\\` after it was normalised is not read, with a notice. `M_CONTROL_START_TIMES`:
-      `off`, not set, and a value that is refused. Tests for each, with a made-up environment. Verify: the command
-      of 2.1
-- [ ] 3.7 `stryker.agents.config.mjs` leaves `node/` out and says why; `packages/agents/AGENTS.md` has the new files
+      `off`, not set, and a value that is refused. Tests for each, with a made-up environment. Verify:
+      `pnpm vitest run packages/agents/test/claude-source.test.ts`
+- [x] 3.7 `stryker.agents.config.mjs` leaves `node/` out and says why; `packages/agents/AGENTS.md` has the new files
       and loses "no reader yet". Verify: `pnpm mutation --only=agents` meets its threshold, and
       `pnpm verify --only=boundaries`
 
 ## 4. The recordings
 
-- [ ] 4.1 `packages/agents/test/recording.ts`: a recording to "the files and processes at time t", with made-up PIDs,
+- [x] 4.1 `packages/agents/test/recording.ts`: a recording to "the files and processes at time t", with made-up PIDs,
       folders and start times in the place of the stand-ins. Test: it gives the file of line 10 at its time, nothing
       before it, and the process of line 14. Verify: `pnpm vitest run packages/agents/test/recording.test.ts`
-- [ ] 4.2 `packages/agents/test/claude-recorded.test.ts`: the real source on both recordings through `Sources`, one
+- [x] 4.2 `packages/agents/test/claude-recorded.test.ts`: the real source on both recordings through `Sources`, one
       look a second at ten offsets, and one look at every recorded change. It names what a tile shows after each
       situation that decision 10 lists, that the menu of lines 185 to 187 never waits and the dialog of 198 to 205
       does, and that no look ever gives a status that the table of decision 1 does not allow for what the file said.
       Verify: that file
-- [ ] 4.3 `claude-code-sessions-windows-reused-pid.made-up.jsonl`, made from `forced-end`, with `madeUp` saying what
+- [x] 4.3 `claude-code-sessions-windows-reused-pid.made-up.jsonl`, made from `forced-end`, with `madeUp` saying what
       was changed, and its line in the README of the fixtures. The table of `situations.ts` runs on the recordings
       for the kind `everything`. Verify: 4.2 has the rows, and `pnpm verify --only=leaks` accepts the new file
 

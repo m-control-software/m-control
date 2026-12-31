@@ -708,3 +708,116 @@ describe('what is refused', () => {
     }
   });
 });
+
+describe('whoever runs the sources', () => {
+  /** What was shown each time when it was told, and what it throws then. */
+  function told(read: Read, onTold: () => void = () => {}) {
+    const clock = new FakeClock();
+    const faults: Fault[] = [];
+    const heard: { at: number; shown: string[] }[] = [];
+    const all: Sources = new Sources({
+      hubId: HUB,
+      sources: [source({ read })],
+      clock,
+      onFault: (fault) => faults.push(fault),
+      onRead: () => {
+        heard.push({
+          at: clock.elapsed() - 5000,
+          shown: all.sessions().map((s) => s.status),
+        });
+        onTold();
+      },
+    });
+    all.start();
+    return { clock, faults, heard, all };
+  }
+
+  it('is told right after each read that was taken', async () => {
+    const h = told(
+      inTurn(async () => found([reading({ turn: 'running' })]), good)
+    );
+    await h.clock.pass(2000);
+    expect(h.heard).toEqual([
+      { at: 0, shown: ['working'] },
+      { at: 2000, shown: ['awaiting-permission'] },
+    ]);
+  });
+
+  it('is told once after one that failed, and nothing has changed', async () => {
+    const h = told(inTurn(good, bad));
+    await h.clock.pass(2000);
+    expect(h.heard.map(({ at }) => at)).toEqual([0, 2000]);
+    expect(h.heard[1].shown).toEqual(['awaiting-permission']);
+  });
+
+  it('is told once after one that was late, and not when it ends after that', async () => {
+    let end = (_: Found) => {};
+    const h = told(
+      inTurn(
+        () => new Promise((resolve) => (end = resolve)),
+        () => never()
+      )
+    );
+    await h.clock.pass(5000);
+    expect(h.heard).toEqual([{ at: 5000, shown: [] }]);
+    end(found([permission]));
+    await h.clock.pass(500);
+    expect(h.heard).toHaveLength(1);
+  });
+
+  it('is not told after a stop', async () => {
+    let end = (_: Found) => {};
+    const h = told(() => new Promise((resolve) => (end = resolve)));
+    h.all.stop();
+    end(found([permission]));
+    await h.clock.pass(10_000);
+    expect(h.heard).toEqual([]);
+  });
+
+  it('throws: the source has failed since then, told once, and is read as before', async () => {
+    let isBroken = true;
+    const error = new Error('the board is broken');
+    const h = told(good, () => {
+      if (isBroken) throw error;
+    });
+    await h.clock.pass(6000);
+    expect(h.heard).toHaveLength(4);
+    expect(h.all.states()[0]).toMatchObject({
+      state: 'failed',
+      reason: 'threw',
+      since: at('08:00:00'),
+    });
+    expect(h.faults).toEqual([
+      {
+        source: 'claude at home',
+        reason: 'threw',
+        pid: null,
+        field: null,
+        error,
+      },
+    ]);
+    isBroken = false;
+    await h.clock.pass(2000);
+    expect(h.all.states()[0]).toMatchObject({
+      state: 'ok',
+      since: at('08:00:08'),
+    });
+  });
+
+  it('never makes two reads of one', async () => {
+    let open = 0;
+    let most = 0;
+    const h = told(async () => {
+      await null;
+      most = Math.max(most, ++open);
+      await new Promise<void>((resolve) => h.clock.after(3000, resolve));
+      open -= 1;
+      return found([permission]);
+    });
+    await h.clock.pass(20_000);
+    expect(most).toBe(1);
+    expect(h.heard.map(({ at }) => at)).toEqual([
+      3000, 7000, 11_000, 15_000, 19_000,
+    ]);
+  });
+});
