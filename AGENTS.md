@@ -57,6 +57,7 @@ pnpm typecheck              # workspaces and all tests; needs core and contracts
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom
 pnpm raw-values             # components take their colours and sizes from packages/tokens
+pnpm leaks                  # no path with a user's folder, no mail address, no token in any file
 pnpm look                   # every screen and the real tiles in every font, in the installed Chrome; after pnpm build
 pnpm contracts              # after a change in packages/contracts: writes its JSON Schema and openapi.json
 pnpm specs                  # every spec and open change in openspec/ is valid

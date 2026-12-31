@@ -3,7 +3,15 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 /**
  * scripts/record-claude-sessions.mjs: what gets into a recording and, above all, what does
@@ -40,18 +48,16 @@ interface Script {
   ): Array<{ line: number; what: string }>;
   describeError(err: unknown): { code: string; line?: number };
 }
-const {
-  Recorder,
-  DROPPED,
-  placeOf,
-  problemsOf,
-  problemsOfRecording,
-  describeError,
-} = (await import(
-  pathToFileURL(
-    path.resolve(__dirname, '..', 'scripts', 'record-claude-sessions.mjs')
-  ).href
-)) as Script;
+let script: Script;
+beforeAll(async () => {
+  const file = path.resolve(
+    __dirname,
+    '..',
+    'scripts',
+    'record-claude-sessions.mjs'
+  );
+  script = (await import(pathToFileURL(file).href)) as Script;
+});
 
 const T0 = Date.UTC(2026, 11, 31, 9, 0, 0);
 const FILETIME_1970 = 116_444_736_000_000_000n;
@@ -80,7 +86,7 @@ class World {
       path.join(this.projects, 'other'),
     ])
       fs.mkdirSync(d, { recursive: true });
-    this.recorder = new Recorder({
+    this.recorder = new script.Recorder({
       config: path.join(this.dir, 'config'),
       play: this.play,
       write: (t: string) => (this.text += t),
@@ -442,7 +448,7 @@ describe('only the sessions of the empty folder', () => {
     expect(alone.text).toContain('a new word');
     expect(alone.text).toContain('S1/A1');
     expect(w.text).toBe(alone.text);
-    expect(problemsOfRecording(alone.text, 'x.jsonl')).toEqual([]);
+    expect(script.problemsOfRecording(alone.text, 'x.jsonl')).toEqual([]);
   });
 
   it('tells what it held back once the session is ours, with its own time', async () => {
@@ -516,13 +522,14 @@ describe('only the sessions of the empty folder', () => {
 });
 
 describe('where a session runs', () => {
-  const win = placeOf('C:\\Users\\someone\\m-control-recording\\play-1', {
-    platform: 'win32',
-    realpath: (s) =>
-      s.toLowerCase().startsWith('x:\\link')
-        ? s.replace(/^x:\\link/i, 'C:\\Users\\someone\\m-control-recording')
-        : s,
-  });
+  const win = () =>
+    script.placeOf('C:\\Users\\someone\\m-control-recording\\play-1', {
+      platform: 'win32',
+      realpath: (s) =>
+        s.toLowerCase().startsWith('x:\\link')
+          ? s.replace(/^x:\\link/i, 'C:\\Users\\someone\\m-control-recording')
+          : s,
+    });
   it.each([
     ['C:\\Users\\someone\\m-control-recording\\play-1', 'play'],
     ['c:\\users\\SOMEONE\\m-control-recording\\play-1\\', 'play'],
@@ -537,11 +544,11 @@ describe('where a session runs', () => {
     ['', undefined],
     [7, undefined],
   ])('on Windows: %s', (cwd, where) => {
-    expect(win(cwd)).toBe(where);
+    expect(win()(cwd)).toBe(where);
   });
 
   it('is not the same in another case on Linux', () => {
-    const linux = placeOf('/x/play-1', {
+    const linux = script.placeOf('/x/play-1', {
       platform: 'linux',
       realpath: (s) => s,
     });
@@ -551,7 +558,7 @@ describe('where a session runs', () => {
 
   it('asks the disk only about a folder that has the name of ours', () => {
     const asked: string[] = [];
-    const where = placeOf('/x/play-1', {
+    const where = script.placeOf('/x/play-1', {
       platform: 'linux',
       realpath: (s) => {
         asked.push(s);
@@ -777,7 +784,7 @@ describe('nothing personal', () => {
     const key = `4242.${MARK}.key`;
     w.write(key, `${MARK} credential`);
     w.recorder.folder('rename', key);
-    for (const more of known([...FILE.split(' '), ...DROPPED.file])) {
+    for (const more of known([...FILE.split(' '), ...script.DROPPED.file])) {
       w.write(4242, { ...session(w), ...marked(2), ...more });
       await w.after(250);
     }
@@ -785,10 +792,10 @@ describe('nothing personal', () => {
     await w.after(250);
     w.write(4242, `{"${MARK}`);
     await w.after(250);
-    for (const more of known([...LOG.split(' '), ...DROPPED.log]))
+    for (const more of known([...LOG.split(' '), ...script.DROPPED.log]))
       w.log('one', `${ID}.jsonl`, { ...marked(2), ...more });
     for (const more of [
-      ...known(['content', 'model', 'stop_reason', ...DROPPED.message]),
+      ...known(['content', 'model', 'stop_reason', ...script.DROPPED.message]),
       { content: `[${MARK}]` },
       { content: [{ type: 'text', text: `[${MARK}]` }, marked(1)] },
       { content: [{ type: 'tool_use', name: MARK, input: marked(1) }] },
@@ -822,7 +829,7 @@ describe('nothing personal', () => {
     expect(w.text).not.toContain('Users');
     expect(w.text).not.toContain(path.basename(w.dir));
     expect(w.text).not.toContain('refused');
-    expect(problemsOfRecording(w.text, 'x.jsonl')).toEqual([]);
+    expect(script.problemsOfRecording(w.text, 'x.jsonl')).toEqual([]);
   });
 
   it('never opens a .key file, and nothing outside of what it needs', async () => {
@@ -870,8 +877,7 @@ describe('nothing personal', () => {
     );
   });
 
-  it('is written, even when a function that makes values is wrong', () => {
-    // The rules that stand between a line and the file.
+  it('is allowed by the rules that stand between a line and the file', () => {
     for (const line of [
       {
         at: 1,
@@ -903,20 +909,28 @@ describe('nothing personal', () => {
       { at: 1 },
       'x',
     ])
-      expect(problemsOf(line), JSON.stringify(line)).not.toEqual([]);
+      expect(script.problemsOf(line), JSON.stringify(line)).not.toEqual([]);
+  });
+
+  it('gets into the file when the rules refuse a line', async () => {
+    const w = await started();
+    w.recorder.mark('begin', `${MARK} is no situation`, 1);
+    expect(w.lines.at(-1)).toEqual({ at: 100, refused: 'mark.situation' });
   });
 
   it('of an error is told but its code and a line of the script', () => {
-    const err = Object.assign(new Error('no /home/zebra/x'), {
-      code: 'ENOENT',
+    // In parts, or `pnpm leaks` would find it here.
+    const secret = ['', 'home', MARK, 'x'].join('/');
+    const err = Object.assign(new Error(`no ${secret}`), { code: 'ENOENT' });
+    err.stack = `Error: no ${secret}\n    at f (file://${secret}/record-claude-sessions.mjs:12:3)`;
+    expect(script.describeError(err)).toEqual({ code: 'ENOENT', line: 12 });
+    expect(
+      script.describeError(new SyntaxError('"zebra" is no JSON')).code
+    ).toBe('UNKNOWN');
+    expect(script.describeError({ code: 'zebra' })).toEqual({
+      code: 'UNKNOWN',
     });
-    err.stack = `Error: no /home/zebra/x\n    at f (file:///home/zebra/record-claude-sessions.mjs:12:3)`;
-    expect(describeError(err)).toEqual({ code: 'ENOENT', line: 12 });
-    expect(describeError(new SyntaxError('"zebra" is no JSON')).code).toBe(
-      'UNKNOWN'
-    );
-    expect(describeError({ code: 'zebra' })).toEqual({ code: 'UNKNOWN' });
-    expect(describeError(undefined)).toEqual({ code: 'UNKNOWN' });
+    expect(script.describeError(undefined)).toEqual({ code: 'UNKNOWN' });
   });
 
   it('is lost when one look fails: the next one goes on', async () => {
@@ -1008,6 +1022,6 @@ describe('what is not on the list', () => {
     }
     expect(w.lines.at(-1)!.fields!.status).toBe('other-more');
     w.recorder.end();
-    expect(problemsOfRecording(w.text, 'x.jsonl')).toEqual([]);
+    expect(script.problemsOfRecording(w.text, 'x.jsonl')).toEqual([]);
   });
 });

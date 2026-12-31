@@ -2131,9 +2131,9 @@ async function main() {
   say(
     [
       '',
-      'This records what Claude Code writes about its sessions, while you play',
-      `${situations.length} small steps in an empty folder. No text that you or Claude write, no name`,
-      'and no folder gets into the recording, and nothing about other sessions.',
+      'This records what Claude Code writes about its sessions, while you play small',
+      `steps in an empty folder (steps: ${situations.length}). No text that you or Claude write, no name and`,
+      'no folder gets into the recording, and nothing about other sessions.',
       '',
       '  - Read a step to its end before you start it. Then do it line by line.',
       '  - The texts further to the right are for you to copy or to type.',
