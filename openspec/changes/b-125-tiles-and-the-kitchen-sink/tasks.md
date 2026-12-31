@@ -70,3 +70,11 @@ names it. Group 8 is questions 2 and 6 and is built last, or not at all.
 
 - [x] 9.1 `docs/design/README.md`, the two guides, `CHANGELOG.md`, as `design.md` lists them
 - [ ] 9.2 Remove `pictures/` and `built/` before the archive, after the answers of the owner
+
+## 10. After the verdict on ccda4b6
+
+- [x] 10.1 One clock for the page: the lane and the tiles say the same time
+- [x] 10.2 The tooltip stays in the window, or scrolls
+- [x] 10.3 The focus of a tile whose session goes
+- [x] 10.4 "Made up, to look at" stays in view
+- [x] 10.5 Questions 8 and 9, the sizes and the seconds in `design.md`

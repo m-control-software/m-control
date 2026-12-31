@@ -3,9 +3,12 @@
 //
 //   1. In every window of WINDOWS no status and no time is cut or covered, wherever the board is scrolled to.
 //   2. A name that is cut is shown in full under the mouse and with the keyboard, also when the board has
-//      to scroll to it, and not after a tap. It is shortened again when the time beside it grows.
-//   3. While the hub does not answer no tile is lit, and all are as before when it is back.
-//   4. #/kitchen-sink comes from the hub, without a sign-in, and says that it is made up.
+//      to scroll to it, and not after a tap. It is shortened again when the time beside it grows. With
+//      long names everywhere, the ones of every tile fit into the window, and very long ones scroll.
+//   3. While the hub does not answer no tile is lit, the lane and the tiles say the same time, and all are
+//      as before when it is back.
+//   4. #/kitchen-sink comes from the hub, without a sign-in, and says that it is made up, also when it is
+//      scrolled.
 
 import assert from 'node:assert/strict';
 import { findProblems } from './look/measure.mjs';
@@ -177,6 +180,104 @@ async function checkNames(tab, touchTab) {
   assert.deepEqual(await tab.evaluate(tooWide), [], 'beside a wider time');
 }
 
+const LONG_NAMES = {
+  project: 'quillbase-document-renderer-service',
+  title: 'Tables overflow the page when a cell has more than one paragraph',
+  branch: 'feature/1482-rate-limit-headers-and-retry-after',
+};
+
+/** Every session on this page gets these names, on the way from the hub. */
+const renameAll = (tab, names) =>
+  tab.routeWebSocket(/\/api\/stream/, (page) => {
+    const server = page.connectToServer();
+    page.onMessage((message) => server.send(message));
+    server.onMessage((text) => {
+      const message = JSON.parse(text);
+      message.sessions = message.sessions?.map((one) => ({ ...one, ...names }));
+      if (message.topic === 'sessions' && message.entity)
+        Object.assign(message.entity, names);
+      page.send(JSON.stringify(message));
+    });
+  });
+
+/** Runs in the page: gives the focus to one tile after the other, and tells what is wrong with its names. */
+async function walkTips() {
+  const faults = [];
+  const root = document.documentElement;
+  for (const [i, tile] of [...document.querySelectorAll('mc-tile')].entries()) {
+    tile.focus();
+    for (let n = 0; n < 2; n++) await new Promise(requestAnimationFrame);
+    const say = (what) => faults.push(`tile ${i + 1}: ${what}`);
+    if (!tile.matches(':focus-visible')) say('has no ring');
+    const tip = document.querySelector('[role=tooltip]');
+    if (!tip) {
+      say('has no tooltip');
+      continue;
+    }
+    const { left, top, right, bottom } = tip.getBoundingClientRect();
+    if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight)
+      say(
+        `the names are outside: ${[left, top, right, bottom].map(Math.round)}`
+      );
+    if (tip.scrollHeight > tip.clientHeight + 1) say('the names are cut');
+    if (
+      root.scrollHeight > root.clientHeight ||
+      root.scrollWidth > root.clientWidth
+    )
+      say('the page scrolls');
+  }
+  return faults;
+}
+
+async function checkLongNames(tab) {
+  await tab.keyboard.press('Tab');
+  for (const [width, height] of WINDOWS) {
+    if (width > 1920 && height > 720) continue;
+    await resize(tab, width, height);
+    assert.deepEqual(
+      await tab.evaluate(walkTips),
+      [],
+      `long names in ${width} × ${height}, tile by tile`
+    );
+  }
+}
+
+/** Names that no board has room for: the arrow keys and the wheel go through them, and then on. */
+async function checkVeryLongNames(tab) {
+  await tab.keyboard.press('Tab');
+  await resize(tab, 640, 240);
+  const seen = () =>
+    tab.evaluate(() => {
+      const tip = document.querySelector('[role=tooltip]');
+      const { top, bottom } = tip.getBoundingClientRect();
+      return {
+        isInside: top >= 0 && bottom <= innerHeight,
+        isAtEnd: tip.scrollTop + tip.clientHeight >= tip.scrollHeight - 1,
+        at: [...document.querySelectorAll('mc-tile')].indexOf(
+          document.activeElement
+        ),
+      };
+    });
+  await tab.locator('mc-tile').nth(2).focus();
+  await settle(tab);
+  assert.deepEqual(await seen(), { isInside: true, isAtEnd: false, at: 2 });
+  for (let i = 0; i < 200 && !(await seen()).isAtEnd; i++)
+    await tab.keyboard.press('ArrowDown');
+  assert.deepEqual(await seen(), { isInside: true, isAtEnd: true, at: 2 });
+  await tab.keyboard.press('ArrowDown');
+  await settle(tab);
+  assert.deepEqual(await seen(), { isInside: true, isAtEnd: false, at: 4 });
+  await tab.locator('mc-tile').nth(4).hover();
+  await tab.mouse.wheel(0, 100);
+  await settle(tab);
+  assert.ok(
+    await tab.evaluate(
+      () => document.querySelector('[role=tooltip]').scrollTop > 0
+    ),
+    'the wheel scrolls the names'
+  );
+}
+
 const lit = (tab) => tab.locator('.tile[data-surface]').count();
 
 async function checkSilence(tab, hub) {
@@ -195,6 +296,27 @@ async function checkSilence(tab, hub) {
   assert.equal(statuses.length, 20, 'every tile is still there');
   assert.deepEqual([...new Set(statuses)].sort(), ['stale', 'unknown']);
   await tab.getByText('The board shows what it said last.').waitFor();
+  // Longer than the page waits between two questions to the hub.
+  const times = await tab.evaluate(async () => {
+    const seen = [];
+    for (const end = Date.now() + 7000; Date.now() < end; ) {
+      const lane = /, for (.+?)\. The board/.exec(
+        document.querySelector('.gone').textContent
+      )?.[1];
+      const tile = document.querySelector(
+        '[data-status=stale] .tile-time'
+      ).textContent;
+      seen.push(`${lane} and ${tile}`);
+      await new Promise(requestAnimationFrame);
+    }
+    return [...new Set(seen)];
+  });
+  assert.ok(times.length > 5, times.join());
+  assert.deepEqual(
+    times.filter((one) => !/^(.+) and \1$/.test(one)),
+    [],
+    'the time in the lane and on a tile'
+  );
   hub('start', '--demo=twenty');
   await tab.waitForFunction(
     (count) =>
@@ -206,11 +328,48 @@ async function checkSilence(tab, hub) {
 async function checkKitchenSink({ address, newContext, openTab }) {
   const { tab, reports } = await openTab(await newContext());
   await tab.goto(`${address}/#/kitchen-sink`);
-  await tab
-    .getByText('Made up, to look at. None of these sessions is real.')
-    .waitFor();
+  const madeUp = tab.getByText(
+    'Made up, to look at. None of these sessions is real.'
+  );
+  await madeUp.waitFor();
   await tab.locator('mc-kitchen-sink mc-tile').first().waitFor();
-  await settle(tab);
+  for (const [width, height] of [
+    [2560, 720],
+    [640, 240],
+  ]) {
+    await resize(tab, width, height);
+    for (const [x, y] of [
+      [0, 0],
+      [0, 0.5],
+      [1, 1],
+    ]) {
+      const hasScrolled = await tab.evaluate(
+        ([right, down]) => {
+          const place = [
+            ...document.querySelectorAll('mc-kitchen-sink, mc-kitchen-sink *'),
+          ].find((one) => /auto/.test(getComputedStyle(one).overflowY));
+          place.scrollTo(place.scrollWidth * right, place.scrollHeight * down);
+          return place.scrollTop > 0;
+        },
+        [x, y]
+      );
+      assert.equal(hasScrolled, y > 0);
+      await settle(tab);
+      const isSeen = await madeUp.evaluate((sentence) => {
+        const range = document.createRange();
+        range.selectNodeContents(sentence);
+        return [...range.getClientRects()].every(
+          ({ left, right, top, bottom }) =>
+            [left + 1, right - 1].every((at) =>
+              sentence.contains(
+                document.elementFromPoint(at, (top + bottom) / 2)
+              )
+            )
+        );
+      });
+      assert.ok(isSeen, `"Made up" in ${width} × ${height}, scrolled by ${y}`);
+    }
+  }
   assert.deepEqual(reports, [], 'the kitchen sink: the browser reports');
   await tab.context().close();
 }
@@ -223,8 +382,9 @@ export async function checkTiles({
   openTab,
   openFile,
 }) {
-  const visit = async (options) => {
+  const visit = async (options, names) => {
     const opened = await openTab(await newContext(options));
+    if (names) await renameAll(opened.tab, names);
     await opened.tab.goto(openFile('--demo'));
     await opened.tab.locator('mc-tile').nth(19).waitFor();
     await opened.tab.evaluate(() => document.fonts.ready);
@@ -237,6 +397,18 @@ export async function checkTiles({
   for (const { reports } of [mouse, touch])
     assert.deepEqual(reports, [], 'the tiles: the browser reports');
   await touch.tab.context().close();
+  for (const [names, check] of [
+    [LONG_NAMES, checkLongNames],
+    [
+      { ...LONG_NAMES, title: `${LONG_NAMES.title}. `.repeat(40) },
+      checkVeryLongNames,
+    ],
+  ]) {
+    const { tab, reports } = await visit({}, names);
+    await check(tab);
+    assert.deepEqual(reports, [], 'long names: the browser reports');
+    await tab.context().close();
+  }
   await checkSilence(mouse.tab, hub);
   await mouse.tab.context().close();
   await checkKitchenSink({ address, newContext, openTab });

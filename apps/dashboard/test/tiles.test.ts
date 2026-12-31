@@ -302,6 +302,91 @@ describe('while the hub does not answer', () => {
   });
 });
 
+describe('the time while the hub does not answer', () => {
+  it('is the same in the lane and on every tile, at every moment', async () => {
+    const { tiles, hub, pass, textOf: textIn } = await board(many(2));
+    // The page finds out some time after the last word of the hub, and between two of its ticks.
+    await pass(1300);
+    hub.state.set(SILENT);
+    await pass();
+    const seen = new Set<string>();
+    for (let i = 0; i < 260; i++) {
+      const lane = /, for (.+?)\. The board/.exec(textIn('.gone')!)?.[1];
+      for (const tile of tiles())
+        expect(textOf(tile.querySelector('.tile-time'))).toBe(lane);
+      seen.add(lane!);
+      await pass(250);
+    }
+    // Every second is there, and then the minute.
+    expect([...seen].slice(0, 3)).toEqual(['1 s', '2 s', '3 s']);
+    expect(seen.size).toBe(60);
+    expect(seen).toContain('1 min');
+  });
+});
+
+describe('a tile that has the focus, and whose session goes', () => {
+  /** Where the focus is: the number of a tile, or what else has it. */
+  const focused = (tiles: HTMLElement[]) => {
+    const at = tiles.indexOf(document.activeElement as HTMLElement);
+    return at < 0 ? document.activeElement?.localName : at;
+  };
+
+  it.each([
+    ['the first', 0, 0],
+    ['one in the middle', 1, 1],
+    ['the last', 3, 2],
+  ])('gives it to a neighbour: %s', async (_name, gone, next) => {
+    const all = many(4);
+    const { tiles, show } = await board(all);
+    tiles()[gone].focus();
+    await show(all.toSpliced(gone, 1));
+    expect(focused(tiles())).toBe(next);
+  });
+
+  it('gives it to the last tile when it is one of those without a spot now', async () => {
+    const { tiles, show } = await board(many(20));
+    tiles()[19].focus();
+    await show(many(21));
+    expect(focused(tiles())).toBe(18);
+  });
+
+  it('gives it to the board when there is no tile left', async () => {
+    const { tiles, hub, show, pass } = await board(many(2));
+    tiles()[1].focus();
+    await show([]);
+    expect(focused([])).toBe('mc-board');
+    await show(many(2));
+    tiles()[1].focus();
+    hub.state.set({ is: 'full' });
+    await pass();
+    expect(focused([])).toBe('mc-board');
+  });
+
+  it('keeps it when only the order is another one, or another session goes', async () => {
+    const all = many(4);
+    const { tiles, show } = await board(all);
+    const tile = tiles()[0];
+    tile.focus();
+    await show([all[1], all[2], all[0], all[3]]);
+    expect(document.activeElement).toBe(tile);
+    await show([all[2], all[0], all[3]]);
+    expect(document.activeElement).toBe(tile);
+  });
+
+  it('takes it from nobody else', async () => {
+    const all = many(3);
+    const { show, page } = await board(all);
+    page.querySelector<HTMLElement>('a[href]')!.focus();
+    await show(all.slice(1));
+    await show([]);
+    expect(document.activeElement?.localName).toBe('a');
+    (document.activeElement as HTMLElement).blur();
+    await show(all);
+    await show(all.slice(1));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 describe('the kind of tile', () => {
   it('changes at once on a board that nobody touches', async () => {
     const { kinds, show } = await board(many(8));

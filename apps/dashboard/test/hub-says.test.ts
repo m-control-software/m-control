@@ -1,6 +1,8 @@
+import { TestBed } from '@angular/core/testing';
 import type { Notice } from '@m-control/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type HubState } from '../src/hub/hub';
+import { Now } from '../src/now';
 import { sessionOf } from './fake-hub';
 import { openPage, SIGNED_IN, textOf } from './page';
 
@@ -79,7 +81,8 @@ describe('a hub that does not answer', () => {
     const { hub, page, gone, settle } = await show({ is: 'silent' });
     hub.heard.set(NOW - 3000);
     await settle();
-    hub.now.set(NOW + 57_000);
+    vi.setSystemTime(NOW + 57_000);
+    TestBed.inject(Now).read();
     await settle();
     expect(gone()).toContain('for 1 min.');
     const age = page.querySelector('mc-hub-gone [aria-live=off]');

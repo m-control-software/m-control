@@ -30,7 +30,6 @@ export function hubOf(state: HubState) {
   return {
     state: signal(state),
     heard: signal<number | null>(null),
-    now: signal(Date.now()),
     sessions: signal([sessionOf(1)].slice(1)),
     devices: signal([deviceOf(1), deviceOf(2)]),
     isDemo: signal(false),

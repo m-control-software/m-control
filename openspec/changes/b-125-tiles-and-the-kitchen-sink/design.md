@@ -38,6 +38,25 @@ with the names `<scene>-<strip|desktop|ultrawide|low>-<dark|light>.png`; they go
 - `no-eval` is imported by `hub.ts` too: a place that is loaded later moved zod in front of it, and the policy of the hub
   refused what zod does then. Only `smoke-page` could see that.
 - `pnpm look` ends with 2 also when the built page is older than its sources.
+- **The page has one clock** (`src/now.ts`), which ticks once a second. The lane had read one of the hub, every five
+  seconds, and said another time than the tiles while the hub was silent. The time of day reads the same one.
+- **The tooltip is placed by its own size and stays in the place of the board.** Where there is no room beside the tile it
+  lies over it. Names that are higher than the board scroll in it, by the wheel and the up and down keys.
+- **A tile that has the focus and goes gives it to the tile on its spot,** or to the last one, and without a tile to the
+  board. The next arrow key goes on from there.
+- "Made up, to look at" stays above the stages of the kitchen sink while they scroll.
+
+**What it costs.** The page: 771 kB before and 811 kB now, 189 and 205 kB gzip (JavaScript and CSS). CI, in seconds, the
+shortest and the longest of six runs of `main` and of four of this branch, before the repairs after the verdict:
+
+| | `main` | This branch |
+|---|---|---|
+| All steps, Ubuntu | 274 to 372 | 274 to 385 |
+| All steps, Windows "checks" | 137 to 226 | 168 to 226 |
+| `look`, Ubuntu and Windows | 5 to 8, 6 to 9 | 9 to 16, 14 to 21 |
+| `smoke-page`, Ubuntu and Windows | 48 to 61, 36 to 52 | 61 to 72, 47 to 60 |
+
+The repairs add some 15 to 20 s to `smoke-page`. The last runs are in the pull request.
 
 ### 7. Where a browser says since when it is signed in, and as which device
 
@@ -50,6 +69,23 @@ which is how you find your line in `mctl hub devices` (B-126). Tiles take that p
   away. **One line** there, once that page exists.
 
 **Advice: A now, and B with B-111.**
+
+### 8. Sentences that are in no approved picture
+
+"Not confirmed" (inferred, and not from a log) · "Nothing was read before", "Was: not known" · "Project unknown", "No
+name", "?" · "Answer in the app" · "Cannot say if it waits" · "4 not shown", "1 of them needs you." They are in
+[the kitchen sink](built/README.md#kitchen-sink) or in `src/tile/words.ts`.
+
+**Built as they are.** Another one is a word there, and `pnpm look` says if it fits.
+
+### 9. A ninth session on a board that nobody touches
+
+- **A: the tiles become compact at once. This is built.** The 10 seconds of the README count from the last touch. Leads to:
+  a session that comes and goes turns all tiles large and compact each time.
+- **B: always wait for 10 seconds.** Leads to: on the strip a ninth session is below the view for that long, also when
+  nobody is there.
+
+**Advice: A,** because it is what the README says. B changes **a line**.
 
 ## Questions for the owner
 
@@ -137,7 +173,7 @@ sentence. What still says it: the label DEMO, the frame around the screen, and `
 | A last status that was inferred | "Last seen: probably working", short "Was: Working?" | The contract: with `stale`, `verified` is about the last status |
 | The limits of the wait bar | 10 and 30 minutes as data in the tokens | The settings are B-111 and B-209 |
 | More than 20 sessions | 19 tiles. The last spot says how many are not shown, and how many of them wait | The README. Without the second, a lit board looks complete |
-| Where the kitchen sink lives | In the page that everybody installs, loaded only when its address is opened (2.5 kB), no link to it. It says "Made up, to look at" on top | A second build for tests would be checked in place of the one that runs |
+| Where the kitchen sink lives | In the page that everybody installs, loaded only when its address is opened (7.6 kB, 3.2 kB gzip), no link to it. It says "Made up, to look at" on top | A second build for tests would be checked in place of the one that runs |
 
 ## Left out, and who has it
 

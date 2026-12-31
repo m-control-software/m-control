@@ -4,6 +4,7 @@ import { BOARD_GAP, SPOTS, TILE_MIN, type LayoutId } from '@m-control/tokens';
 import { Hub } from '../hub/hub';
 import { HubGone } from '../hub/hub-gone';
 import { LaneNeeds } from '../lane/needs';
+import { Now } from '../now';
 import { Tiles } from '../tile/tiles';
 import {
   boardsOf,
@@ -30,11 +31,11 @@ import {
       useValue: {
         state: signal({ is: 'silent' }),
         heard: signal(LAST_NIGHT),
-        now: signal(NOW),
         sessions: signal(ONE),
         isDemo: signal(true),
       },
     },
+    { provide: Now, useValue: { now: signal(NOW) } },
   ],
   template: '<mc-hub-gone />',
 })
@@ -201,37 +202,39 @@ const GROUPS: Group[] = [
   imports: [LaneNeeds, LaneOfASilentHub, Stage, Tiles],
   template: `
     <h2>Made up, to look at. None of these sessions is real.</h2>
-    <h3>The top of the lane</h3>
-    <div class="lanes">
-      @for (size of laneSizes; track size[0]) {
-        @for (lane of lanes; track lane.name; let i = $index) {
-          <mc-stage [name]="'lane-' + size[0] + '-' + i" [size]="size">
-            <div class="lane">
-              <div class="lane-body">
-                <mc-lane-needs [sessions]="lane.sessions" [isDemo]="true" />
+    <div class="stages">
+      <h3>The top of the lane</h3>
+      <div class="lanes">
+        @for (size of laneSizes; track size[0]) {
+          @for (lane of lanes; track lane.name; let i = $index) {
+            <mc-stage [name]="'lane-' + size[0] + '-' + i" [size]="size">
+              <div class="lane">
+                <div class="lane-body">
+                  <mc-lane-needs [sessions]="lane.sessions" [isDemo]="true" />
+                </div>
               </div>
+            </mc-stage>
+          }
+          <mc-stage [name]="'lane-' + size[0] + '-silent'" [size]="size">
+            <div class="lane">
+              <div class="lane-body"><mc-lane-of-a-silent-hub /></div>
             </div>
           </mc-stage>
         }
-        <mc-stage [name]="'lane-' + size[0] + '-silent'" [size]="size">
-          <div class="lane">
-            <div class="lane-body"><mc-lane-of-a-silent-hub /></div>
-          </div>
-        </mc-stage>
+      </div>
+      @for (group of groups; track group.title) {
+        <h3>{{ group.title }}</h3>
+        @for (one of group.cases; track one.name) {
+          <mc-stage [name]="one.name" [layout]="one.layout" [size]="one.size">
+            <mc-tiles
+              [sessions]="one.sessions"
+              [now]="now"
+              [silentSince]="one.silentSince"
+            />
+          </mc-stage>
+        }
       }
     </div>
-    @for (group of groups; track group.title) {
-      <h3>{{ group.title }}</h3>
-      @for (one of group.cases; track one.name) {
-        <mc-stage [name]="one.name" [layout]="one.layout" [size]="one.size">
-          <mc-tiles
-            [sessions]="one.sessions"
-            [now]="now"
-            [silentSince]="one.silentSince"
-          />
-        </mc-stage>
-      }
-    }
   `,
 })
 export class KitchenSink {

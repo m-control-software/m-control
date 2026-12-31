@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   afterRenderEffect,
   computed,
@@ -95,6 +96,7 @@ export class Tiles {
   private readonly here =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly app = inject(ApplicationRef);
+  private readonly injector = inject(Injector);
   private readonly fitter = inject(Fitter);
   private readonly destroyed = inject(DestroyRef);
   protected readonly rulerUnits = RULER;
@@ -150,6 +152,7 @@ export class Tiles {
 
   constructor() {
     this.followNumber();
+    this.keepFocus();
     afterNextRender(() => this.followRoom());
     // At once, and not only when the browser tells the new widths: nobody finds a text that is cut.
     afterRenderEffect(() => {
@@ -188,6 +191,31 @@ export class Tiles {
     for (const type of TOUCHES)
       this.here.addEventListener(type, touch, { capture: true, passive: true });
     this.destroyed.onDestroy(() => clearTimeout(later));
+  }
+
+  /**
+   * A tile that has the focus gives it to the one that is on its spot then, or to the last one. Without
+   * that it would be nobody's, and the next arrow key would begin at the top of the page.
+   */
+  private keepFocus(): void {
+    const { ownerDocument } = this.here;
+    const tiles = () => [...this.here.querySelectorAll<HTMLElement>('mc-tile')];
+    // This runs before the tiles are drawn anew.
+    effect(() => {
+      this.shown();
+      const { activeElement } = ownerDocument;
+      const at = tiles().findIndex((tile) => tile === activeElement);
+      if (at < 0) return;
+      const tile = tiles()[at];
+      afterNextRender(
+        () => {
+          // It also loses it when it only gets another spot.
+          if (ownerDocument.activeElement === tile) return;
+          (tile.isConnected ? tile : (tiles()[at] ?? tiles().at(-1)))?.focus();
+        },
+        { injector: this.injector }
+      );
+    });
   }
 
   /** Measures the board now, and whenever its size, the size of a unit or the font changes. */

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CONTRACT_VERSION, type Notice, STREAM } from '@m-control/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Now } from '../src/now';
 import {
   FakeBrowser,
   FakeHub,
@@ -223,7 +224,7 @@ describe('a hub that is gone', () => {
       await pass(180_000);
       expect(tab.is).toBe('silent');
       expect(tab.page.heard()).toBe(heard);
-      expect(tab.page.now()! - heard).toBeGreaterThan(175_000);
+      expect(TestBed.inject(Now).now() - heard).toBeGreaterThan(175_000);
     }
   );
 
@@ -364,7 +365,7 @@ describe('a page that is shown again', () => {
     await pass(20);
     expect(tab.is).toBe('silent');
     expect(tab.page.heard()).toBe(heard);
-    expect(tab.page.now()).toBeGreaterThan(heard! + 600_000);
+    expect(TestBed.inject(Now).now()).toBeGreaterThan(heard! + 600_000);
   });
 
   it('connects at once, whatever the pause', async () => {

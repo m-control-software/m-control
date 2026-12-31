@@ -1,4 +1,5 @@
 import type { Notice } from '@m-control/contracts';
+import { durationText } from '@m-control/tokens';
 import type { HubState } from './hub';
 import { timeOfDay } from '../time';
 
@@ -40,18 +41,8 @@ function timeOf(at: Date, now: Date): string {
     : `${time} on ${dayOf(at, now)}`;
 }
 
-/** As the design has it: "12 s", "3 min", "1 h 05", from ten hours on "12 h", from two days on "3 d". */
-export function ageOf(ms: number): string {
-  // A clock that was set back would make it less than nothing.
-  const seconds = Math.max(1, Math.floor(ms / 1000));
-  const minutes = Math.floor(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  if (minutes < 1) return `${seconds} s`;
-  if (hours < 1) return `${minutes} min`;
-  if (hours < 10) return `${hours} h ${String(minutes % 60).padStart(2, '0')}`;
-  if (hours < 48) return `${hours} h`;
-  return `${Math.floor(hours / 24)} d`;
-}
+/** As a tile says it. A clock that was set back would make it less than nothing. */
+const ageOf = (ms: number) => durationText(Math.max(1000, ms) / 60_000);
 
 /**
  * "This browser is signed in since 30 December, as 3f9a1c2e." The id as `mctl hub devices` lists it.

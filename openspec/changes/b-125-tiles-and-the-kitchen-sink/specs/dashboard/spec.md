@@ -86,6 +86,13 @@ columns and SHALL scroll, and the page as a whole SHALL NOT.
 The time of a status and the age of a reading SHALL be the clock of the browser minus the time that the hub gave, and
 SHALL go on without a message of the hub.
 
+Every time on the page SHALL come from one clock: while the hub does not answer, the lane and the tiles SHALL say the
+same time at every moment.
+
+#### Scenario: The hub has not answered for a while
+- **WHEN** the hub has stopped, and the page is looked at in any moment after that
+- **THEN** the lane and every tile that says "No reading" have the same number
+
 #### Scenario: A minute without a message
 - **WHEN** a tile says "8 min" and the hub sends nothing about that session for a minute
 - **THEN** the tile says "9 min"
@@ -115,6 +122,26 @@ shortened again when its room changes.
 #### Scenario: An arrow key to a tile that is scrolled away
 - **WHEN** an arrow key moves the focus to a tile with a cut name that the board has to scroll to
 - **THEN** the whole name is shown next to that tile
+
+### Requirement: The names in full stay in the window
+The names that are shown in full SHALL be inside of the place of the board, in every window of at least 640 × 240 pixels,
+and the page as a whole SHALL NOT scroll for them. When they are higher than that place they SHALL scroll in it.
+
+#### Scenario: Two long names in the smallest window
+- **WHEN** a tile with a long project and a long title gets the keyboard focus in a window of 640 × 240
+- **THEN** both names are shown whole and inside of the window, for every tile of the board
+
+### Requirement: The focus stays on the board when its tile goes
+When the session of the tile that has the focus goes, the focus SHALL go to the tile that is on its spot then, or to the
+last one, and to the board when there is no tile left.
+
+#### Scenario: One of four goes
+- **WHEN** the second of four tiles has the focus and its session goes
+- **THEN** the tile that is the second one now has the focus
+
+#### Scenario: The last one goes
+- **WHEN** the only tile has the focus and its session goes
+- **THEN** the board has the focus
 
 ### Requirement: No tile is lit while the hub does not answer
 While the hub does not answer, every tile whose status is known SHALL say "No reading", SHALL look as a session that
@@ -187,6 +214,13 @@ link to it.
 #### Scenario: Without a hub
 - **WHEN** a browser opens `#/kitchen-sink` of a page whose hub does not answer
 - **THEN** every status is shown as a large and as a compact tile, below a sentence that says that they are made up
+
+### Requirement: Nobody takes a made-up tile for a real session
+The sentence that everything at `#/kitchen-sink` is made up SHALL stay in view wherever that place is scrolled to.
+
+#### Scenario: At the end of the place
+- **WHEN** `#/kitchen-sink` is scrolled to its end in a window of 640 × 240
+- **THEN** the sentence is still shown
 
 ### Requirement: The page says that the board is old while the hub does not answer
 While the hub does not answer and the board still shows sessions, the lane SHALL say, next to since when, that the

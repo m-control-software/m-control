@@ -1,12 +1,14 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   afterRenderEffect,
   effect,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 interface Tip {
@@ -14,9 +16,10 @@ interface Tip {
   /** It goes with the mouse, or with the focus of the keyboard. */
   by: 'mouse' | 'keyboard';
   names: readonly string[];
-  /** Where it is in the board, in per cent: below or above the tile, from its left or its right end. */
-  at: Partial<Record<'top' | 'bottom' | 'left' | 'right', number>>;
 }
+
+/** So far one key or one turn of the wheel moves names that are higher than the board. */
+const STEP_PX = 40;
 
 let count = 0;
 
@@ -24,21 +27,15 @@ let count = 0;
  * The whole names of a tile, where they are cut: for the mouse over it and for the keyboard on it. Never
  * for a finger, which would cover it and has no way to be only over something.
  *
- * One for the whole board, beside what scrolls in it.
+ * One for the whole board, beside what scrolls in it, and never outside of that place: it lies over its own
+ * tile before it is cut off. Names that are higher than the whole board scroll in it, by the wheel and by
+ * the arrow keys, before the board does.
  */
 @Component({
   selector: 'mc-tile-tip',
   template: `
     @if (tip(); as shown) {
-      <div
-        class="tip"
-        role="tooltip"
-        [id]="id"
-        [style.top.%]="shown.at.top"
-        [style.bottom.%]="shown.at.bottom"
-        [style.left.%]="shown.at.left"
-        [style.right.%]="shown.at.right"
-      >
+      <div #box class="tip" role="tooltip" [id]="id">
         @for (name of shown.names; track $index) {
           <p data-user>{{ name }}</p>
         }
@@ -54,7 +51,13 @@ export class TileTip {
   readonly sessions = input.required<unknown>();
 
   protected readonly id = `mc-tip-${++count}`;
-  protected readonly tip = signal<Tip | null>(null);
+  protected readonly tip = signal<Tip | null>(null, {
+    equal: (a, b) =>
+      a?.tile === b?.tile &&
+      a?.by === b?.by &&
+      a?.names.join('\n') === b?.names.join('\n'),
+  });
+  private readonly boxOf = viewChild<ElementRef<HTMLElement>>('box');
 
   constructor() {
     const listening = new AbortController();
@@ -81,11 +84,31 @@ export class TileTip {
       });
       on('focusout', () => this.hide());
       on('scroll', () => this.scrolled());
+      // These two are not only listened to: they do nothing else as long as the names scroll.
+      board.addEventListener(
+        'wheel',
+        (event) => {
+          if (this.scrollNames(Math.sign(event.deltaY))) event.preventDefault();
+        },
+        { signal }
+      );
+      board.addEventListener(
+        'keydown',
+        (event) => {
+          const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+          if (by && this.scrollNames(by)) event.preventDefault();
+        },
+        { signal }
+      );
+      const moved = new ResizeObserver(() => this.refresh());
+      moved.observe(board.parentElement!);
+      signal.addEventListener('abort', () => moved.disconnect());
     });
     // After the names have been fitted: see fit.ts.
     afterRenderEffect({
       read: () => {
         this.sessions();
+        this.tip();
         untracked(() => this.refresh());
       },
     });
@@ -105,32 +128,55 @@ export class TileTip {
 
   private refresh(): void {
     const tip = this.tip();
-    if (tip) this.show(tip.tile.isConnected ? tip.tile : null, tip.by);
+    if (!tip) return;
+    this.show(tip.tile.isConnected ? tip.tile : null, tip.by);
+    this.place();
   }
 
   private show(tile: HTMLElement | null, by: Tip['by']): void {
     const names = tile ? cutNames(tile) : [];
     if (!tile || names.length === 0) return this.hide();
-    if (this.tip()?.tile !== tile) this.hide();
-    const { left, right, top, bottom, width, height } =
-      this.board().parentElement!.getBoundingClientRect();
-    const box = tile.getBoundingClientRect();
-    const isBelow = bottom - box.bottom >= box.top - top;
-    const isLeft = box.left - left <= right - box.right;
-    this.tip.set({
-      tile,
-      by,
-      names,
-      at: {
-        ...(isBelow
-          ? { top: ((box.bottom - top) / height) * 100 }
-          : { bottom: ((bottom - box.top) / height) * 100 }),
-        ...(isLeft
-          ? { left: ((box.left - left) / width) * 100 }
-          : { right: ((right - box.right) / width) * 100 }),
-      },
-    });
+    if (this.tip()?.tile !== tile) {
+      this.hide();
+      this.boxOf()?.nativeElement.scrollTo?.(0, 0);
+    }
+    this.tip.set({ tile, by, names });
     tile.setAttribute('aria-describedby', this.id);
+  }
+
+  /**
+   * Below or above the tile, from its left or its right end: where there is more room. It is known only
+   * now how large the names are.
+   */
+  private place(): void {
+    const box = this.boxOf()?.nativeElement;
+    const tile = this.tip()?.tile;
+    if (!box || !tile) return;
+    const area = this.board().parentElement!.getBoundingClientRect();
+    const at = tile.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(box).marginTop) || 0;
+    const [width, height] = [box.offsetWidth, box.offsetHeight + 2 * gap];
+    const isBelow = area.bottom - at.bottom >= at.top - area.top;
+    const isLeft = at.left - area.left <= area.right - at.right;
+    const inside = (from: number, most: number) =>
+      `${Math.max(0, Math.min(from, most))}px`;
+    box.style.top = inside(
+      (isBelow ? at.bottom : at.top - height) - area.top,
+      area.height - height
+    );
+    box.style.left = inside(
+      (isLeft ? at.left : at.right - width) - area.left,
+      area.width - width
+    );
+  }
+
+  /** Whether there was still something to scroll to on that side. */
+  private scrollNames(by: number): boolean {
+    const box = this.boxOf()?.nativeElement;
+    if (!box) return false;
+    const before = box.scrollTop;
+    box.scrollTop += by * STEP_PX;
+    return box.scrollTop !== before;
   }
 
   private hide(): void {

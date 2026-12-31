@@ -1,8 +1,17 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+} from '@angular/core';
 import { BoardSays } from '../hub/board-says';
 import { Hub } from '../hub/hub';
 import { TodoText } from '../hub/todo';
 import { wordsFor } from '../hub/words';
+import { Now } from '../now';
 import { Tiles } from '../tile/tiles';
 
 /**
@@ -13,6 +22,7 @@ import { Tiles } from '../tile/tiles';
 @Component({
   selector: 'mc-board',
   imports: [BoardSays, Tiles, TodoText],
+  host: { tabindex: '-1' },
   template: `
     @if (hasTiles()) {
       <mc-tiles
@@ -39,6 +49,7 @@ import { Tiles } from '../tile/tiles';
 export class Board {
   private readonly hub = inject(Hub);
   private readonly state = this.hub.state;
+  protected readonly now = inject(Now).now;
   protected readonly sessions = this.hub.sessions;
   protected readonly isSignedIn = computed(() => this.state().is === 'live');
   protected readonly hasTiles = computed(
@@ -51,11 +62,15 @@ export class Board {
     this.state().is === 'silent' ? (this.hub.heard() ?? this.now()) : null
   );
 
-  /** The one clock of the board. It asks for the time at every tick, and never counts them. */
-  protected readonly now = signal(Date.now());
-
   constructor() {
-    const ticks = setInterval(() => this.now.set(Date.now()), 1000);
-    inject(DestroyRef).onDestroy(() => clearInterval(ticks));
+    const here = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const injector = inject(Injector);
+    // This runs before the tiles go. One that has the focus would leave it to nobody, and the next key
+    // would begin at the top of the page.
+    effect(() => {
+      if (this.hasTiles() || !here.contains(here.ownerDocument.activeElement))
+        return;
+      afterNextRender(() => here.focus({ preventScroll: true }), { injector });
+    });
   }
 }

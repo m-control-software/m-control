@@ -138,7 +138,7 @@ export async function lookAtKitchenSink({
   await ask(
     tab,
     (html) => {
-      const sink = document.querySelector('mc-kitchen-sink');
+      const sink = document.querySelector('mc-kitchen-sink .stages');
       sink.insertAdjacentHTML('beforeend', html);
       // The specimen has rules for this, and the page has none.
       const stage = document.getElementById('mistakes');

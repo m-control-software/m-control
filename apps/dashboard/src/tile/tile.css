@@ -292,8 +292,11 @@ mc-tile-tip {
   position: absolute;
   z-index: 5;
   box-sizing: border-box;
-  max-width: calc(var(--u) * 130);
+  width: max-content;
+  max-width: min(calc(var(--u) * 130), 100%);
+  max-height: calc(100% - 2 * var(--sp-1));
   margin-block: var(--sp-1);
+  overflow-y: auto;
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-button);
   background: var(--c-plate);
