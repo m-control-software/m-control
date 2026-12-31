@@ -30,6 +30,6 @@ Only after the owner has answered the four questions of the proposal. Test first
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/ai/CODING-GUIDELINES.md` ("Golden fixtures"), `docs/architecture/constraints.md` §3, `REVIEW.md`
+- [ ] 4.1 `docs/ai/CODING-GUIDELINES.md`, where it has the golden fixtures; `docs/architecture/constraints.md` §3; `REVIEW.md`
 - [ ] 4.2 `CONTRIBUTING.md` ("CI pipeline"), `AGENTS.md` (the command), `docs/ROADMAP.md` §7, `CHANGELOG.md`
 - [ ] 4.3 The HANDOFF says what only Windows and the real recording can show (O-16)
