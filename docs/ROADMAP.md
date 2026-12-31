@@ -410,14 +410,16 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   `timeout-minutes` of the job. One that takes longer is stopped and its check does not
   pass; GitHub shows it as cancelled. Ubuntu and Windows run in full on every pull
   request, whatever it changes, because Windows is the main platform.
-- **Windows is divided over three runners** (B-117): the integration tests in two
-  halves, and every other step. In one job it took 293 to 442 s, then the common result
-  was there after 165 to 181 s (three runs of the commit that was merged). On 2026-12-31 its
-  slowest part, `Windows, checks`, took 254 to 317 s. More workers on one runner were no way
+- **Windows is divided over four runners** (B-117, B-131): the integration tests in three
+  parts, and every other step. In one job it took 293 to 442 s. With the tests in two halves the
+  slower one took 203 s as the median of 126 runs and up to 260 s, because Vitest divides the files
+  and not their seconds. In three parts they took 131 to 146 s in the first run. The slowest job
+  is now `Windows, checks` with 226 to 349 s. More workers on one runner were no way
   out: not faster, and tests failed (measured in #51).
 - **Ubuntu is divided over two runners** (B-132): the integration tests, and every other
   step. In one job it took 297 to 447 s, now the tests take 164 to 206 s, the other steps
-  220 to 266 s, and the common result is there after 257 to 281 s (three runs on 2026-12-31).
+  220 to 266 s, and the common result is there after 257 to 281 s (three runs on 2026-12-31). The
+  tests took 235 s at most in 39 runs of that day, so they have one runner.
 - **When a test job passes 4 minutes, on either system,** give its tests one more shard: a new
   entry in `.github/workflows/ci.yml`, and new `--shard` numbers in those that are there.
 - **There is no nightly run** (the owner, 2026-12-31): nobody would see it fail, and the whole
