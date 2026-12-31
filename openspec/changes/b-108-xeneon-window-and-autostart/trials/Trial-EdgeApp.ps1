@@ -1,4 +1,4 @@
-# TRIAL of B-108, trial 1. Deleted after the owner has chosen a way.
+# TRIAL of B-108, trial 3. Deleted after the owner has chosen a way.
 #
 # The cheapest way: the Edge that Windows has, in a window without tabs, and a helper that
 # changes that window from outside. Three steps, each with the same question: you type in

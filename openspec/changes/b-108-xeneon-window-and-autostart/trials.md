@@ -1,161 +1,170 @@
 # Trials on the owner's Windows computer
 
-Five small trials for [design.md](design.md). Each takes a few minutes. They answer what no document can: what a tap does on
-this screen, and what this Windows lets a program do. **Everything in `trials/` is a trial and is deleted after the decision**
-(task 1.3).
+For the two questions in [design.md](design.md). **Trials 0 and 1 are enough to answer them**: about 20 minutes with the
+preparation. The others are there for when trial 1 fails, or when you are curious.
 
-**Nobody has run any of this.** It was written on Linux, where there is no PowerShell and no C# compiler. The C# was checked by
-eye against the documentation files inside the WebView2 SDK, and that is all. An error of a script or of the compiler is a
-result: paste it, and the trial gets fixed.
+| Trial | What it answers | When | Time |
+|-------|------|------|------|
+| **0** | What this computer has | Always | 1 minute |
+| **1** | Does a window of our own leave the keyboard alone, and does Windows let it run? | Always | 10 minutes |
+| 2 | The same window without a program on the disk | Only if Windows blocked trial 1 | 5 minutes |
+| 3 | Can Edge do it, with a helper? | Only if you would rather have no window of ours | 5 minutes |
+| 4 | Can the Task Scheduler start the hub and start it again? | Only if trial 1 fails, so there is no window to do it | 3 runs of 3 minutes |
+
+**What was checked, and what was not.** CI compiles the scripts and the window in Windows PowerShell 5.1, runs trial 0, and opens
+and closes the window with a stand-in for WebView2 (`test/trials-b108.int.test.ts`). Nobody has run trials 1 to 4 with a Xeneon,
+a finger, the real WebView2 or the Task Scheduler. An error is a result: paste it, and the trial gets fixed.
+
+Everything here is deleted after the decision (task 1.3).
 
 ## What the trials do to the computer
 
-- They need no administrator rights. Run them in a shell that is **not** elevated, or trial 4 proves nothing.
-- They install no program. **Trials 2 and 3 download one file, and ask first:** the WebView2 SDK of Microsoft, version
-  1.0.4191.47, 9 MB, from nuget.org. A window of our own cannot talk to the browser engine of Windows without its three DLLs. The
-  script checks the hash of the download and that Microsoft has signed the DLLs.
-- They change nothing in the installed m-control, and use only the **demo hub of the checkout**, so real sessions play no part.
-- Everything they write is in one folder, `%LOCALAPPDATA%\m-control-trial-b108`. Trial 4 registers a task and removes it
-  before it ends. They write no key in the registry and no shortcut.
-- Trial 3 leaves an unsigned program, `TrialWindow.exe`, in that folder until you remove it.
+- No administrator rights, no installation. Use a shell that is **not** opened as administrator.
+- **Trial 1 downloads one file, and asks first:** the WebView2 SDK of Microsoft, 9 MB, from nuget.org. The script checks its hash,
+  and that Microsoft has signed the three DLLs that it uses.
+- They do not touch the installed m-control or its hub. They use the **demo hub of the checkout**, with made-up sessions.
+- They write into one folder, `%LOCALAPPDATA%\m-control-trial-b108`, and the scripts write nothing into the registry. The demo hub
+  keeps its made-up state in `.m-control\state-dev\demo` of your home folder. Trial 4 registers a task and removes it at its end.
+- **What an antivirus may say.** Trial 1 makes a program that nobody has signed and starts it. Trial 2 lets PowerShell compile
+  code. Trial 4 with `Headless` uses a switch that malware uses too. On a private Windows 11 most likely nothing happens, but each
+  of them can set off an alarm of Defender or of Smart App Control. **If so, allow nothing and switch nothing off.** Note the
+  words of the message: that is the answer of the trial.
 
-## Before the first trial
+## 1. Prepare (5 minutes, most of it waiting)
 
-In a checkout of this branch, with Node 24 on the PATH as for every build, in **Windows PowerShell** (`powershell.exe`, not `pwsh`: trial 2 needs the .NET Framework that only
-that one has):
+In your checkout, in the shell that you always use for it. Each trial starts the right PowerShell by itself.
 
 ```powershell
 git fetch origin
 git switch b-108-xeneon-kiosk-window-and-autostart-on-windo
 pnpm install --frozen-lockfile
 pnpm build
-node apps\mctl\dist\bundle\index.js hub start --demo
 ```
 
-The last line says that the sessions are made up, and gives the address `http://127.0.0.1:29643`. Trial 4 stops this demo hub, so
-start it again after it.
+Stay in this folder for all that follows.
 
-If `powershell -File …` answers that running scripts is disabled, add `-ExecutionPolicy RemoteSigned` after `powershell`. That
-holds for this one process and changes no setting.
-
-`$t` below is only shorter to type:
+## 2. Trial 0: what this computer has
 
 ```powershell
-$t = 'openspec\changes\b-108-xeneon-window-and-autostart\trials'
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-Facts.ps1
 ```
 
-## The trials
+**You should see** about fifteen lines, and one for each monitor, such as
+`\\.\DISPLAY2  2560x720 at 0,1440  scale 100%  model [CRXED00]`. It only reads, and shows no user name and no serial number.
+**Paste all of it.**
 
-### 0. What this computer has (1 minute, changes nothing)
+Three lines decide how to go on:
+
+- `Smart App Control ON`: trial 1 will probably be blocked. Run it all the same, the block is the answer. Then run trial 2.
+- `Language mode` is not `FullLanguage`: stop here, no other trial can run.
+- The Xeneon has another model than `CRXED00`: add `-Display '\\.\DISPLAY2'`, with its name from the list, to trials 1 to 3.
+
+## 3. Trial 1: a window of our own
+
+It makes a program on your computer and starts it, so see "What an antivirus may say" above.
 
 ```powershell
-powershell -File $t\Trial-Facts.ps1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-Window.ps1 -Mode Exe
 ```
 
-**You should see** about twelve lines: versions, `Language mode FullLanguage`, and one line for each monitor, such as
-`\\.\DISPLAY2  2560x720 at 0,1440  scale 100%  model [CRXED00]`. It shows no user name and no serial number. **Paste all of it.**
-If the Xeneon has another model id than `CRXED00`, or a scale other than 100 %, that changes the design.
+It asks about the download (`y`), and then has two parts:
 
-Look also at Windows Security → App & browser control → Smart App Control, and note whether it is On, Evaluation or Off.
+1. The program starts the demo hub. **Watch for a black console window.** None should appear, also not for a moment. The script
+   then says `THE PROGRAM STARTED THE HUB.`
+2. The window covers the Xeneon and shows the demo. The script lists six things to try. **The first one is the question of the
+   whole item:** type in Notepad, tap a tile on the Xeneon, type on. Do the letters arrive in Notepad?
 
-This is the one trial that is worth running on the other laptop too, some day: it only reads. Whether to run anything there is
-yours to decide.
+At the end it prints a log. **Paste the log.** The line that counts is the last one: `This window had the keyboard 0 time(s).`
 
-### 1. The Edge of Windows, changed from outside (5 minutes)
+Only if the letters arrive, but the page does not react to your finger: run it again with ` -MouseOnly` at the end.
 
-```powershell
-powershell -File $t\Trial-EdgeApp.ps1
-```
+## 4. What you saw
 
-**You should see** Edge without tabs on the Xeneon, with the demo. The script then asks the same thing three times: type in
-Notepad, tap a tile, type on. A is Edge as it is (the letters should be lost, as in O-6). B is with the style "do not activate"
-set from outside. C gives the keyboard back each time, and ends with two numbers.
+Copy this into your answer. "?" is an answer too, and so is a line of your own words.
 
-### 2. A window of our own, run by PowerShell (5 minutes)
-
-```powershell
-powershell -File $t\Trial-Window.ps1 -Mode AddType
-```
-
-**You should see** the question about the download, then a window without a border that covers the Xeneon and shows the demo,
-signed in. The script lists six things to try, and prints the log of the window at the end. The line to look for:
-`This window had the keyboard 0 time(s).`
-
-Only if a tap still took the keyboard, run it once more with `-Pointer` at the end.
-
-### 3. The same window as a program of its own (3 minutes)
-
-```powershell
-powershell -File $t\Trial-Window.ps1 -Mode Exe
-```
-
-**You should see** `Compiled …\TrialWindow.exe (… bytes, not signed)`, then the same window. Try the same six things. What counts
-here is also what Windows says to an unsigned program that was made on this computer: a question of SmartScreen, a notice of the
-antivirus, or nothing.
-
-### 4. A task that starts the hub (3 runs, 2 to 4 minutes each)
-
-```powershell
-powershell -File $t\Trial-Autostart.ps1 -Way Start -Console Direct
-powershell -File $t\Trial-Autostart.ps1 -Way Start -Console Headless
-powershell -File $t\Trial-Autostart.ps1 -Way Foreground -Console Headless
-node apps\mctl\dist\bundle\index.js hub start --demo
-```
-
-**You should see**, each time: `REGISTERED the task …`, then after Enter `The demo hub answered after … s`. Watch for a black
-console window: with `Direct` one is expected for a moment, with `Headless` none. The third run kills the hub and says
-`STARTED AGAIN after … s` or `NOT STARTED AGAIN`. The task is removed at the end of each run.
-
-One thing by hand, for the Run key and the Startup folder, which start a program just as Win+R does. Stop the demo hub
-(`node apps\mctl\dist\bundle\index.js hub stop --demo`), press Win+R, and paste this with the path of your checkout:
-
-```
-node "C:\path\to\m-control\apps\mctl\dist\bundle\index.js" hub start --demo
-```
-
-Does a console window appear, and for how long?
-
-## What you saw
-
-Copy this table into your answer and fill in the last column. "?" is an answer too.
-
-| # | Question | What you saw |
+| | Question | What you saw |
 |---|----------|--------------|
-| 0a | The lines of `Trial-Facts.ps1` (paste them below the table) | |
-| 0b | Smart App Control: On, Evaluation or Off | |
-| 1A | Edge as it is: do the letters reach Notepad after a tap? | |
-| 1B | With the style set (`"Do not activate" is set: True`?): do the letters reach Notepad? Does a tap still press, a finger still scroll? | |
-| 1C | Giving back: the two numbers. Letters lost? Flicker? | |
-| 2a | Window by PowerShell: did it compile and show the demo, signed in? | |
-| 2b | Do the letters reach Notepad after a tap? `had the keyboard … time(s)` | |
-| 2c | Does a tap press, a finger scroll? | |
-| 2d | Taskbar covered, nothing cut? The line `the page sees …` | |
-| 2e | After Win+L and sign-in: still there and right? | |
-| 2f | Cable out and in (if tried): on no other monitor, back within 10 s? | |
-| 2g | Only if 2b failed: the same with `-Pointer` | |
-| 3a | Program: did csc.exe compile it? Did Windows or the antivirus say anything? | |
-| 3b | The same as 2b to 2e, if anything differs | |
-| 3c | `WebView2 ran in … processes with … MB` | |
-| 4a | `Start` + `Direct`: registered without rights? Console window? The task's state and result | |
-| 4b | `Start` + `Headless`: console window? | |
-| 4c | `Foreground` + `Headless`: console window? Started again after the kill, after how long? | |
-| 4d | Win+R: console window, how long? | |
+| 0 | All lines of trial 0 | |
+| 1a | Did Windows or an antivirus say or block anything? The exact words | |
+| 1b | Part 1: a console window, also for a moment? | |
+| 1c | **Do the letters arrive in Notepad after a tap?** | |
+| 1d | Does a tap press what it hits, and does a finger scroll? | |
+| 1e | Taskbar covered, nothing cut at an edge? | |
+| 1f | After Win+L and signing in again: still there and right? | |
+| 1g | Cable out and in, if you tried it: on no other monitor, back within 10 seconds? | |
+| 1h | The log at the end | |
 
-## Removing everything
+**How to read it.** 1c yes, and nothing under 1a: answer `1A`. Something blocked it: run trial 2. 1c no: no window of ours helps,
+so run trials 3 and 4 before you answer.
+
+## 5. Remove everything
 
 ```powershell
-powershell -File $t\Remove-Trials.ps1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Remove-Trials.ps1
 git switch main
 ```
 
-**You should see** two lines that end in `False`: the task and the folder are gone. The script also stops the demo hub. The branch
-itself can go with `git branch -D b-108-xeneon-kiosk-window-and-autostart-on-windo` once the decision is made.
+**You should see** two lines that end in `False`. It also stops the demo hub. After `git switch main`, run
+`pnpm install --frozen-lockfile` and `pnpm build` again before you use the checkout.
+
+## Only when needed
+
+Trials 2 and 3 need a demo hub. Trial 1 leaves one running. After trial 4 or `Remove-Trials.ps1`, start it again:
+
+```powershell
+node apps\mctl\dist\bundle\index.js hub start --demo=twenty
+```
+
+### Trial 2: the same window, run by PowerShell
+
+PowerShell compiles code and calls Windows here, which an antivirus may report.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-Window.ps1 -Mode AddType
+```
+
+**You should see** the same window, and the same six things to try. Note the same as for 1a and 1c to 1h.
+
+### Trial 3: Edge, changed from outside
+
+```powershell
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-EdgeApp.ps1
+```
+
+**You should see** Edge without tabs on the Xeneon, with the demo. Its window has a title bar, and an address may show: that does
+not matter here. The script asks the same thing three times: type in Notepad, tap a tile, type on.
+
+| | Question | What you saw |
+|---|----------|--------------|
+| 3 A | Edge as it is: do the letters arrive? (No is expected, as in O-6) | |
+| 3 B | With "do not activate" set from outside: do they arrive? Does a tap press, and a finger scroll? | |
+| 3 C | The keyboard is given back each time: the two numbers, letters lost, anything that flickers | |
+
+If the second number of step C is 0, Windows does not let a helper give the keyboard back. That is an answer.
+
+### Trial 4: a task that starts the hub
+
+The task exists only while the script runs. `Headless` is the switch that an antivirus may report. Leave the second and third
+command out if you do not want that.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-Autostart.ps1 -Way Start -Console Direct
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-Autostart.ps1 -Way Start -Console Headless
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-Autostart.ps1 -Way Foreground -Console Headless
+```
+
+**You should see**, each time: `REGISTERED the task …`, and after Enter `The demo hub answered after … s`. With `Direct`, a console
+window is expected. The third run kills the demo hub, waits up to two minutes, and says `STARTED AGAIN` or `NOT STARTED AGAIN`. If
+not, run it once with `-Way Foreground -Console Direct`: `conhost` may have hidden the crash from the scheduler.
+
+| | Question | What you saw |
+|---|----------|--------------|
+| 4 a | `Start` and `Direct`: registered? A console window, for how long? | |
+| 4 b | `Start` and `Headless`: a console window? Did an antivirus say anything? | |
+| 4 c | `Foreground` and `Headless`: started again, after how long? | |
 
 ## What is not tried, and why
 
-- **.NET 10, Tauri and Electron** each need a toolchain installed first. Nothing that they would show about a tap differs from
-  trial 3: Tauri and a .NET 10 window use the same WebView2 and the same window style.
-- **The iCUE widget** cannot show the page at all while the hub forbids every frame, see design.md.
-- **The keyboard for a chat box** is B-3xx. Trial 2 and 3 show the base that it needs.
-- **A real logon.** Trial 4 runs the task by hand. That the trigger fires at logon is documented, and the first real install
-  shows it.
+- **The ways that design.md rules out** show nothing about a tap that trials 1 and 3 do not.
+- **The keyboard for a chat box** is B-3xx.
+- **A real logon.** Trial 1 shows what the entry at logon would start, and the first real install shows the logon itself.

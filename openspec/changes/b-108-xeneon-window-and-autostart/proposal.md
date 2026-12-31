@@ -8,16 +8,17 @@ repository: too much to choose without seeing it on the real screen.
 
 ## What Changes
 
-**Tonight, nothing in the product.** This change is a proposal with trials, and the owner chooses.
+**Nothing in the product yet.** This change is a proposal with trials, and the owner chooses.
 
 - **The ways side by side** in [design.md](design.md): a window of our own with WebView2, in three ways to build and run it; the
   Edge of Windows with a helper; Tauri and Electron; the widget of iCUE. For each: what a tap does, who builds and signs it, how
   an install gets it, what the guards of Windows say, what it costs.
-- **Five trials** that the owner runs on a Windows computer in minutes, in [trials.md](trials.md), with their scripts in
-  `trials/`. They are deleted after the decision.
+- **Five trials** for a Windows computer, in [trials.md](trials.md), with their scripts in `trials/`. Two of them are enough to
+  choose, in about 20 minutes. All are deleted after the decision, with `test/trials-b108.int.test.ts`, which runs in CI what
+  needs no Xeneon.
 - **[ADR-0020](../../../docs/adr/0020-a-window-for-the-xeneon-that-takes-no-focus-and-a-hub-that-s.md)**, `Proposed`, with the
   options and an advice.
-- **Seven questions for the owner** in design.md, each with its options.
+- **Two questions for the owner** in design.md, and a list of what we take without asking, because it can be changed later.
 - **What a user can rely on, whichever way is chosen**, as two new specs.
 
 **After the choice**, the tasks build: a window on the Xeneon that a tap does not make the active one, placed again after sleep
@@ -37,7 +38,7 @@ rights; and what starts it again after a crash, if anything. Nothing that starts
 ### Modified Capabilities
 
 None yet. The commands that turn the autostart on and off change `cli`, and a way that changes how the hub is started can
-take the exception about Windows PowerShell 5.1 out of it. Both wait for the choice (questions 4 and 6), and get their deltas
+take the exception about Windows PowerShell 5.1 out of it. Both wait for the choice, and get their deltas
 then.
 
 ## Impact

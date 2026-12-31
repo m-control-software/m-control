@@ -1,4 +1,4 @@
-# TRIAL of B-108, trials 2 and 3. Deleted after the owner has chosen a way.
+# TRIAL of B-108, trials 1 (Exe) and 2 (AddType). Deleted after the owner has chosen a way.
 #
 # A window of our own that shows the page in WebView2 and never becomes the active window
 # (TrialWindow.cs). The same source runs in two ways, because who runs it is half of the question:

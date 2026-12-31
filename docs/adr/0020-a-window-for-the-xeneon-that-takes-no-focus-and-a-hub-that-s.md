@@ -72,9 +72,10 @@ Of the advice. They change with the choice.
 
 ## Alternatives Considered
 
-The full comparison, with sources, is in the design of the change.
+The full comparison, with sources and with more ways that were ruled out, is in the design of the change. The number behind a
+way is its answer to question 1 there.
 
-### Option A: The same window in .NET 10, built in CI
+### The same window in .NET 10, built in CI (1B)
 
 **Pros:** modern C#, tests, the tools that SideCrab uses for the same job.
 
@@ -84,7 +85,7 @@ signing is closed to this licence, and Microsoft's own is open to single develop
 
 **Open:** the better choice once the old compiler becomes a burden.
 
-### Option B: The same window, compiled in memory by PowerShell at each start
+### The same window, compiled in memory by PowerShell at each start (1C)
 
 **Pros:** no program of ours on the disk.
 
@@ -93,7 +94,7 @@ PowerShell into Constrained Language Mode refuses it entirely.
 
 **Open:** trial 2 runs it.
 
-### Option C: Edge in `--app` or `--kiosk` mode, with a helper that changes its window from outside
+### Edge in `--app` or `--kiosk` mode, with a helper that changes its window from outside (1D)
 
 **Pros:** no engine and no window of ours.
 
@@ -101,23 +102,23 @@ PowerShell into Constrained Language Mode refuses it entirely.
 set, and one report agrees. Giving the keyboard back afterwards is allowed to a helper only by luck. How Chromium treats a click
 is no promise to anybody.
 
-**Open:** trial 1 runs both. If the style works for a finger, this is the cheapest way.
+**Open:** for a finger the source leaves it to Windows, and trial 3 shows it. If the style works there, this is the cheapest way.
 
-### Option D: Tauri or Electron
+### Tauri or Electron
 
 **Pros:** a window option for exactly this.
 
-**Cons:** Tauri is option A with Rust. Electron brings its own Chromium, 100 MB and more, to show a page that Windows can show.
+**Cons:** Tauri is the window built in CI, with Rust. Electron brings its own Chromium, 100 MB and more, to show a page that Windows can show.
 
-**Why not tried:** each needs a toolchain installed first, and a tap would show nothing that trial 3 does not.
+**Why not tried:** each needs a toolchain installed first, and a tap would show nothing that trial 1 does not.
 
-### Option E: The iFrame widget of iCUE
+### The iFrame widget of iCUE
 
 **Cons:** needs iCUE, which B-108 wants to do without, and the hub forbids every frame, on purpose.
 
 **Why not tried:** it would need a hole in the protection of the hub first.
 
-### Option F: Nothing. The browser stays
+### Nothing. The browser stays (1E)
 
 **Pros:** no code.
 
@@ -130,13 +131,11 @@ is no promise to anybody.
 The owner answers them, with the results of the trials. The options and what each leads to are in the design of the change,
 under "Questions for the owner".
 
-1. Which way for the window?
-2. Which computer does it have to work on first, and what happens where a policy refuses it?
-3. What starts it at logon: the Run key, a task, or the Startup folder?
-4. Who turns the autostart on: the user with a command, or the installer?
-5. What starts the hub again after a crash: nobody, the window, or the Task Scheduler?
-6. What becomes of the exception about Windows PowerShell 5.1 in the spec `cli`?
-7. May a monitor of the same size stand in for the Xeneon?
+1. What shows the dashboard on the Xeneon?
+2. On which computer does it have to work first, and what happens where a policy refuses it?
+
+What starts it at logon, who turns that on, and what happens after a crash are in points 3 and 4 above. They can be changed
+later without losing anything, so they are not asked. The owner can still say otherwise.
 
 ## Related Decisions
 

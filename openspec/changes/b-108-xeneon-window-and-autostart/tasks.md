@@ -1,18 +1,18 @@
 # Tasks
 
 Nothing below group 1 starts before the owner has answered the questions in design.md. Groups 2 to 5 are written for the
-advised answers (`1A 2A 3A 4A 5B 6A 7A`) and are rewritten for any other answer. A test comes first in each group, and is seen
+advised answers (`1A 2A`) and for what design.md takes without asking, and are rewritten for any other answer. A test comes first in each group, and is seen
 failing.
 
 ## 1. Trials and the choice
 
-- [ ] 1.1 The owner runs the trials of trials.md on a Windows computer and fills in the table. Done when the table is in the pull
-  request or in the backlog, with the lines of trial 0
-- [ ] 1.2 The owner answers the seven questions. ADR-0020 becomes `Accepted` with the answers and what the trials showed, and
+- [ ] 1.1 The owner runs trials 0 and 1 of trials.md on a Windows computer, and another one where that guide says so. Done when the
+  filled table is in the pull request or in the backlog, with the lines of trial 0
+- [ ] 1.2 The owner answers the two questions. ADR-0020 becomes `Accepted` with the answers and what the trials showed, and
   ROADMAP §3 names the folder of the client. Done when `test/adr.int.test.ts` passes and the ADR has no open question
-- [ ] 1.3 Delete `trials/` and `trials.md`, and rewrite design.md, the specs and these tasks for the chosen way: the deltas for
-  `cli` (the commands of the autostart, and the exception about Windows PowerShell 5.1 if question 6 changes it), and what
-  question 5 adds to `autostart`. Done when `pnpm specs` passes and nothing in the change points to a trial
+- [ ] 1.3 Delete `trials/`, `trials.md` and `test/trials-b108.int.test.ts`, and rewrite design.md, the specs and these tasks for the chosen way: the deltas for
+  `cli` (the commands of the autostart, and the exception about Windows PowerShell 5.1 if it changes), and what the
+  restart after a crash adds to `autostart`. Done when `pnpm specs` passes and nothing in the change points to a trial
 
 ## 2. The window
 
@@ -64,5 +64,5 @@ failing.
 ## Workflow follow-up
 
 - Archive the change on the branch, with the specs synced.
-- If question 6 is answered with B or C, the orchestrator adds the item for it.
+- If the owner wants the exception about Windows PowerShell 5.1 gone, the orchestrator adds an item for it.
 - Tell the orchestrator what B-3xx gets from design.md: how the chat box asks the window for the keyboard.
