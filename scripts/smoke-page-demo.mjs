@@ -17,6 +17,7 @@ import {
   WINDOWS,
   checkWindow,
   keepOldCredential,
+  resizeWindow,
 } from './smoke-page-shell.mjs';
 
 /** For what is over the page of every window anyway: each layout, a low one, and one higher than wide. */
@@ -166,7 +167,7 @@ export async function checkDemo({
         });
         const { places } = await isDemo(tab, what);
         if (state !== FIRST) continue;
-        await real.tab.setViewportSize({ width, height });
+        await resizeWindow(real.tab, width, height);
         await real.tab.locator(`html[data-layout=${window[2]}]`).waitFor();
         const seen = await isReal(real.tab, what);
         assert.deepEqual(places, seen.places, `${what}: something has moved`);

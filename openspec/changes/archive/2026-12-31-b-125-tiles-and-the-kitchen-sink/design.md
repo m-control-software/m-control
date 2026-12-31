@@ -42,7 +42,9 @@ Where the parts below say something else, this one and the answers are right.
 - **The board follows the window in its `resize` event,** and not only by a `ResizeObserver`. Chrome can deliver that one a
   frame or two after the window has changed (seen in a log: window at 844 × 300, the old board, a look at 396 px of height,
   and only then the observer). The page scrolled in that frame, and CI was red for it in one run of eight. The frame of
-  the page also cuts off what is higher than the window. `smoke-page` holds the observers back and looks.
+  the page also cuts off what is higher than the window. `smoke-page` holds the observers back and looks. The event is not
+  always in time either: Chrome can draw one frame with the new size and send it 1 to 20 ms later. No script can know it
+  then; the old board is cut off for that frame, and no scroll bar comes. So a check waits for the event, not for a frame.
 - **The clock is read with every message of the hub.** It could be a second behind, so a session that was 2 min old when
   it came said "1 min" for a moment: in the demo, which renews its times, 75 times in 25 s.
 - "Made up, to look at" stays above the stages of the kitchen sink while they scroll.

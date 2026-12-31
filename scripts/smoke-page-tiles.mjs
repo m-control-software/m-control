@@ -2,7 +2,7 @@
 // demo hub with twenty sessions runs, and this Chrome has the scroll bar that Playwright hides.
 //
 //   1. In every window of WINDOWS no status and no time is cut or covered, wherever the board is scrolled to.
-//      Also in the first frame after a resize, before Chrome has told the page that the board has another
+//      Also as soon as the page hears of a resize, before Chrome has told it that the board has another
 //      size: it can do that a frame or two later. And whatever stands on the board, the page never scrolls.
 //   2. A name that is cut is shown in full under the mouse and with the keyboard, also when the board has
 //      to scroll to it, and not after a tap. It is shortened again when the time beside it grows. With
@@ -14,9 +14,9 @@
 
 import assert from 'node:assert/strict';
 import { findProblems } from './look/measure.mjs';
-import { WINDOWS } from './smoke-page-shell.mjs';
+import { WINDOWS, resizeWindow } from './smoke-page-shell.mjs';
 
-/** Two frames: the board measures itself in the first one that has the new size. */
+/** Two frames: what the first one has moved is drawn in the second. */
 const settle = (tab) =>
   tab.evaluate(
     () =>
@@ -28,11 +28,7 @@ const settle = (tab) =>
   );
 
 async function resize(tab, width, height) {
-  await tab.setViewportSize({ width, height });
-  await tab.waitForFunction(
-    (size) => `${innerWidth}×${innerHeight}` === size,
-    `${width}×${height}`
-  );
+  await resizeWindow(tab, width, height);
   await settle(tab);
 }
 
@@ -113,11 +109,11 @@ function holdObservers() {
   };
 }
 
-async function checkFirstFrame(tab) {
+async function checkJustResized(tab) {
   await tab.evaluate(() => (window.isHeld = true));
   for (const [width, height] of [...WINDOWS, ...WINDOWS.toReversed()]) {
     await resize(tab, width, height);
-    const what = `the first frame in ${width} × ${height}`;
+    const what = `just after a resize to ${width} × ${height}`;
     const pageScrolls = () =>
       tab.evaluate(() => {
         const root = document.documentElement;
@@ -485,7 +481,7 @@ export async function checkTiles({
     assert.deepEqual(reports, [], 'the tiles: the browser reports');
   await touch.tab.context().close();
   for (const [names, check, script] of [
-    [null, checkFirstFrame, holdObservers],
+    [null, checkJustResized, holdObservers],
     [LONG_NAMES, checkLongNames],
     [
       { ...LONG_NAMES, title: `${LONG_NAMES.title}. `.repeat(40) },

@@ -108,6 +108,27 @@ export function keepOldCredential() {
 }
 
 /**
+ * Gives the window this size, and waits until the page has been told. Chrome can draw a frame that has the
+ * new size already, and send the event with the next one, so neither a frame nor `innerWidth` says that.
+ */
+export async function resizeWindow(tab, width, height) {
+  await tab.evaluate((size) => {
+    const isIt = () => `${innerWidth}×${innerHeight}` === size;
+    window.isTold = new Promise((done) => {
+      if (isIt()) return done();
+      // Behind those of the page, so the page has done what it does.
+      addEventListener('resize', function told() {
+        if (!isIt()) return;
+        removeEventListener('resize', told);
+        done();
+      });
+    });
+  }, `${width}×${height}`);
+  await tab.setViewportSize({ width, height });
+  await tab.evaluate(() => window.isTold);
+}
+
+/**
  * What the page shows now, in this window: the right layout, and nothing cut, covered or too small.
  *
  * @param isOver a view lies over the board, so what is below it does not count
@@ -118,15 +139,10 @@ export async function checkWindow(
   what,
   { shots, name, isOver = false }
 ) {
-  await tab.setViewportSize({ width, height });
+  await resizeWindow(tab, width, height);
   // The layout of a new page: none of these windows is close enough to a border for the layout
   // before it to hold.
   await tab.locator(`html[data-layout=${layout}]`).waitFor();
-  await tab.waitForFunction(
-    (size) => `${innerWidth}×${innerHeight}` === size,
-    `${width}×${height}`
-  );
-  // The page follows the window in the event that comes with the next frame.
   await tab.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
   );

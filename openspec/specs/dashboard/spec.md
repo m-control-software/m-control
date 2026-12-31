@@ -518,7 +518,8 @@ columns and SHALL scroll, and the page as a whole SHALL NOT.
 
 #### Scenario: The first moment after a resize
 - **WHEN** a window with twenty sessions gets smaller, from 1920 × 1080 to 640 × 480
-- **THEN** the board is that of the new window as soon as that one is drawn, and the page does not scroll in any moment
+- **THEN** the board is that of the new window as soon as the browser tells the page its size, and the page does not scroll
+  in any moment, also not before that
 
 #### Scenario: The smallest window
 - **WHEN** the same page is shown in a window of 640 × 240

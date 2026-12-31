@@ -250,7 +250,7 @@ export class Tiles {
     });
     for (const one of [this.here, board, ruler, letters]) watch.observe(one);
     // Chrome can tell the observer a frame or two after the window has changed, and would draw the board of
-    // the window before in them. This event comes before the frame.
+    // the window before in them. This event is the first that the page hears of it.
     const window = this.here.ownerDocument.defaultView!;
     const resized = () => {
       // First the layout of the page, which the size of the board follows.
