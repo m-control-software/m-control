@@ -49,12 +49,15 @@ export function laneWords(all: readonly AgentSession[]): LaneWords {
       `${does && `${does}. `}${clearly}.`,
       ...(unclear.length > 0
         ? [
-            `${listed(namesOf(unclear, all))} cannot say if ${unclear.length === 1 ? 'it waits' : 'they wait'}. Look there yourself.`,
+            `${asStart(listed(namesOf(unclear, all)))} cannot say if ${unclear.length === 1 ? 'it waits' : 'they wait'}. Look there yourself.`,
           ]
         : []),
     ],
   };
 }
+
+/** A name of the user is never written in another way. */
+const asStart = (text: string) => text.replace(/^a session/, 'A session');
 
 const listed = (names: readonly string[]) =>
   names.length === 1
@@ -81,4 +84,4 @@ function namesOf(some: readonly AgentSession[], all: readonly AgentSession[]) {
   });
 }
 const nameless = (count: number) =>
-  count === 1 ? 'A session without a name' : `${count} sessions without a name`;
+  count === 1 ? 'a session without a name' : `${count} sessions without a name`;

@@ -9,12 +9,13 @@ mc-kitchen-sink {
   background: var(--c-panel);
 }
 
-mc-kitchen-sink :is(h2, h3) {
+/* Only its own: what it shows looks as everywhere else. */
+mc-kitchen-sink > :is(h2, h3) {
   margin: var(--sp-5) 0 var(--sp-2);
   font-size: var(--fs-item);
 }
 
-mc-kitchen-sink h2 {
+mc-kitchen-sink > h2 {
   margin-top: 0;
   font-size: var(--fs-title);
 }

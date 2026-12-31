@@ -89,6 +89,22 @@ describe('laneWords', () => {
       })),
     ]);
     expect(two.at(-1)).toMatch(/^4 sessions without a name cannot say/);
+    const [first, second, third, nameless] = sessions(
+      'moss: stale',
+      'moss: stale',
+      'moss: stale',
+      'unknown'
+    );
+    const { more: last } = laneWords([
+      clear,
+      first,
+      second,
+      third,
+      { ...nameless, project: null },
+    ]);
+    expect(last.at(-1)).toMatch(
+      /^moss \(3\) and a session without a name cannot/
+    );
   });
 
   it('cannot tell when nobody can be read, and never says that nothing needs you', () => {
