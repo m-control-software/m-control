@@ -134,22 +134,17 @@ describe('the sessions of a machine', () => {
     }
   );
 
-  it.each(['linux', 'win32'] as const)(
-    'are not verified on %s when start times are off',
-    async (platform) => {
-      write();
-      const env = { M_CONTROL_START_TIMES: 'off' };
-      // The paths of this system, whatever it is.
-      if (platform === 'win32' && process.platform !== 'win32') return;
-      expect(await shown(env, platform)).toEqual({
-        notices: [
-          { about: 'folder', is: 'home' },
-          { about: 'start-times', is: 'off' },
-        ],
-        sessions: [{ project: '~', verified: false }],
-      });
-    }
-  );
+  it('are not verified on this system when start times are off', async () => {
+    write();
+    const env = { M_CONTROL_START_TIMES: 'off' };
+    expect(await shown(env, process.platform)).toEqual({
+      notices: [
+        { about: 'folder', is: 'home' },
+        { about: 'start-times', is: 'off' },
+      ],
+      sessions: [{ project: '~', verified: false }],
+    });
+  });
 
   it.runIf(process.platform !== 'win32')(
     'are not verified on another system, and nothing is started',

@@ -98,36 +98,36 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 5. The hub
 
-- [ ] 5.1 What the hub needs before any of its code: `@m-control/agents` in `apps/hub/package.json`;
+- [x] 5.1 What the hub needs before any of its code: `@m-control/agents` in `apps/hub/package.json`;
       `test/hub-sandbox.ts` compiles `packages/agents` for the trial hub; the step `build-core`,
       `.claude/hooks/session-start.mjs` and `.github/workflows/copilot-setup-steps.yml` build `@m-control/agents`
       too, and `CONTRIBUTING.md` says so. Verify: `test/agent-config.test.ts`, `test/hooks.int.test.ts`,
       `pnpm verify --only=boundaries`, `pnpm verify --only=typecheck`, and one of the `test/hub-*.int.test.ts`
-- [ ] 5.2 `apps/hub/src/app/sessions.ts`: the use case between the sources and the board, with clocks handed in.
+- [x] 5.2 `apps/hub/src/app/sessions.ts`: the use case between the sources and the board, with clocks handed in.
       Tests: a change of a status is put at once; a `readAt` alone at most every 5 s, and 20 sessions give at most
       14,400 changes in an hour after the first one of each; `stale` within a second without a read; an ended
       session is put once, and gone after 5 minutes by either clock; one that only was `starting` is gone at once,
       and one that only was `unknown` after 5 minutes; a dismissed one does not come back; nothing is put with a
       sensitivity; a session that somebody else put on the board is never removed; a put that throws is told once
       with the PID, and the other sessions are put. Verify: `pnpm vitest run apps/hub/test/sessions.test.ts`
-- [ ] 5.3 `runHub()`: the source as the `else` of the demo, with `M_CONTROL_START_TIMES` from the environment, the log
+- [x] 5.3 `runHub()`: the source as the `else` of the demo, with `M_CONTROL_START_TIMES` from the environment, the log
       lines of decision 6, and the stop first in `stop()` and in the `catch` of a start. Unit tests for the log
       lines: none has a folder, a project or a title. Verify: `pnpm vitest run apps/hub`, and
       `pnpm verify --only=typecheck`
-- [ ] 5.4 `test/hub-sessions.int.test.ts`, with a home of its own: a made-up file for a real child process is on the
+- [x] 5.4 `test/hub-sessions.int.test.ts`, with a home of its own: a made-up file for a real child process is on the
       stream within 2 s; its status changes; the child is killed and the session is `ended`; a demo hub started next
       to it has none of it; the log has neither the folder nor the title; `mctl hub stop` takes no longer than
       without sessions; a hub with a wrong `M_CONTROL_START_TIMES` does not start. Verify: that file
-- [ ] 5.5 `check.ts`: one read of made-up files in memory, through the same use case, to the stream of the command
+- [x] 5.5 `check.ts`: one read of made-up files in memory, through the same use case, to the stream of the command
       line. Tests in `check.test.ts`: it passes; it fails for a source that is refused and for a reader that gives
       nothing; it reads no folder and starts no process (the unit guard fails it otherwise). Verify:
       `pnpm vitest run apps/hub/test/check.test.ts`
-- [ ] 5.6 Every place that starts a hub in a throwaway home takes `CLAUDE_CONFIG_DIR` and `M_CONTROL_START_TIMES`
+- [x] 5.6 Every place that starts a hub in a throwaway home takes `CLAUDE_CONFIG_DIR` and `M_CONTROL_START_TIMES`
       away: `test/hub-sandbox.ts`, `test/install-sandbox.ts`, `test-support/demo-hub.mts`, `scripts/smoke.mjs`,
       `scripts/smoke-page.mjs`, `scripts/smoke-install.mjs`, and the hub of `pnpm e2e`. Test: with the first variable
       set to a folder that has a session file, a hub of the sandbox shows no session. Verify:
       `test/hub-sessions.int.test.ts`
-- [ ] 5.7 The licence text of the port ships next to the bundle of the hub. Verify: `pnpm verify --only=build`, and
+- [x] 5.7 The licence text of the port ships next to the bundle of the hub. Verify: `pnpm verify --only=build`, and
       `pnpm smoke` finds the text in the built version
 
 ## 6. The page and the docs
@@ -149,14 +149,14 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 These run in CI on Windows, and are skipped elsewhere by `runIf`. Write them with the others; CI decides. The commit
 says what they add to the Windows job in seconds.
 
-- [ ] 7.1 W1 and W2 of the design, in `test/hub-sessions.int.test.ts`: a hub started by `mctl hub start`, a made-up
+- [x] 7.1 W1 and W2 of the design, in `test/hub-sessions.int.test.ts`: a hub started by `mctl hub start`, a made-up
       file for a real child with its real start time, and the session is verified within 60 s; the helper has no
       window; before the file was there, the hub had started no PowerShell. Verify: the Windows job of the pull
       request
-- [ ] 7.2 W3 and W4: the PID of the helper from the log; gone within 5 s of `mctl hub stop`, and within 10 s of a
+- [x] 7.2 W3 and W4: the PID of the helper from the log; gone within 5 s of `mctl hub stop`, and within 10 s of a
       kill of the hub. With `M_CONTROL_START_TIMES=off`: the session is shown as not verified, and no PowerShell
       belongs to the hub. Verify: the same
-- [ ] 7.3 W6: the script with the language mode set to constrained is told as a helper that failed, and the sessions
+- [x] 7.3 W6: the script with the language mode set to constrained is told as a helper that failed, and the sessions
       are read as not verified. Verify: the same
 - [ ] 7.4 The HANDOFF has the steps for the owner from `design.md`, and the seven claims W1 to W7 as a list for the
       verifier, with what CI showed for each. It says plainly that nothing here ran on Windows

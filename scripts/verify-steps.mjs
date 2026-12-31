@@ -26,6 +26,8 @@ export const steps = [
       '@m-control/core',
       '--filter',
       '@m-control/contracts',
+      '--filter',
+      '@m-control/agents',
       'build',
     ],
   },

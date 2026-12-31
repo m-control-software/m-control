@@ -28,7 +28,7 @@ agree to the change.
    licence asks everyone to pass on.
 2. Everything published before that commit, the tags `v0.3.0` and `v0.4.0` included, stays under MIT.
 3. Code of others keeps its licence and its notice, in the file or next to it: the parser from Seshboard (MIT) in
-   `tools/agents/agent-status/lib/claude-sessions.js`, the `openspec*` skills that OpenSpec generates (MIT), and the fonts (SIL
+   `tools/agents/agent-status/lib/claude-sessions.js` and `packages/agents/src/claude-file.ts`, the `openspec*` skills that OpenSpec generates (MIT), and the fonts (SIL
    Open Font License 1.1). Taking code under MIT, BSD or Apache 2.0 stays possible in the same way. The icons of other products
    in `tools/artifacts/stream-deck/specs/icons/` belong to their owners.
 4. The name and the logo stay outside of the licence, as before (`apps/dashboard/public/brand/NOTICE.txt`).

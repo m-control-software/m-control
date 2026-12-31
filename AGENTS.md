@@ -53,7 +53,7 @@ pnpm install
 pnpm verify                 # everything CI checks, in CI order: the definition of green
 pnpm verify --from=lint     # resume after fixing a failed step (--only=<step> runs one)
 pnpm build                  # core, contracts, agents, tokens and the page first, then mctl and the hub
-pnpm typecheck              # workspaces and all tests; needs core and contracts built first
+pnpm typecheck              # workspaces and all tests; needs core, contracts and agents built first
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom
 pnpm raw-values             # components take their colours and sizes from packages/tokens

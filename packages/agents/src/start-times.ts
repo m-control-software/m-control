@@ -16,6 +16,7 @@ const MOST_FAILURES = 5;
 /** One that has worked for so long ends the row of failures before it. */
 const WORKED_MS = 600_000;
 
+/** Of a line that has no end yet. */
 const LONGEST_LINE = 64;
 const ANSWER = /^(\d{1,10}) (\d{0,20})$/;
 
@@ -92,9 +93,8 @@ export class StartTimes {
     if (pids.length === 0 || this.isOver) return NOTHING;
     const { helper } = this;
     if (helper === null) this.startIfDue();
-    // An answer that is still to come would be taken for one to this question.
-    if (!helper || helper.readyAt === null || helper.asked.length > 0)
-      return NOTHING;
+    // It owes an answer, the first one too, which would be taken for one to this question.
+    if (!helper || helper.asked.length > 0) return NOTHING;
     return new Promise((resolve) => {
       const answers = new Map<number, Started>();
       const stopWaiting = this.patiently(WAIT_MS, () => helper.reader?.letGo());
@@ -170,7 +170,6 @@ export class StartTimes {
 
   /** false: this is no answer to what was asked. */
   private take(helper: Helper, line: string): boolean {
-    if (line.length > LONGEST_LINE) return false;
     const [, pid, start] = ANSWER.exec(line.replace(/\r$/, '')) ?? [];
     if (pid === undefined || Number(pid) !== helper.asked.shift()) return false;
     if (helper.readyAt === null) {
