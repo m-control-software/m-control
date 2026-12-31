@@ -7,11 +7,11 @@
 #   B  The helper sets the style "do not activate" on the window of Edge.
 #   C  The helper gives the keyboard back to the window before, each time that Edge takes it.
 #
-#   powershell -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-EdgeApp.ps1
+#   powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-EdgeApp.ps1
 #   ... -Display '\\.\DISPLAY2'      when the Xeneon is not found by its model id
 #
 # It installs nothing. Edge gets a profile of its own in the folder of the trial, so your own
-# Edge, its tabs and its settings are not touched. Written on Linux and never run.
+# Edge, its tabs and its settings are not touched. Nobody has run this with a real Xeneon.
 
 param([string]$Display = 'CRXED00')
 

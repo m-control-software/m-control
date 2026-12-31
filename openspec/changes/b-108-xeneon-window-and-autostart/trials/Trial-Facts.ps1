@@ -1,9 +1,9 @@
 # TRIAL of B-108, trial 0. Deleted after the owner has chosen a way.
 #
 # Reads what this computer has, and changes nothing. Run it like this, in the checkout:
-#   powershell -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-Facts.ps1
+#   powershell -NoProfile -ExecutionPolicy RemoteSigned -File openspec\changes\b-108-xeneon-window-and-autostart\trials\Trial-Facts.ps1
 # Paste all that it prints. It shows no user name and no serial number.
-# Written on Linux and never run: an error is a result too. Please paste it.
+# An error is a result too. Please paste it.
 
 Write-Host "PowerShell        $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition))"
 $mode = $ExecutionContext.SessionState.LanguageMode
@@ -52,6 +52,11 @@ Write-Host "Edge              $(if ($edge) { (Get-Item -LiteralPath $edge).Versi
 
 $node = Get-Command node -ErrorAction SilentlyContinue
 Write-Host "Node              $(if ($node) { & node --version } else { 'not on the PATH' })"
+
+# What Windows Security shows under "Smart App Control". 1: it blocks unsigned programs.
+$sac = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction SilentlyContinue
+$sacStates = @{ 0 = 'Off'; 1 = 'ON'; 2 = 'Evaluation' }
+Write-Host "Smart App Control $(if ($sac) { $sacStates[[int]$sac.VerifiedAndReputablePolicyState] } else { 'not found' })"
 
 # A hint only: rules of AppLocker for programs are kept here when a company has set some.
 Write-Host "AppLocker rules   $(Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\SrpV2\Exe')"

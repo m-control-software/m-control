@@ -3,8 +3,7 @@
 // What the PowerShell scripts of the trials cannot do themselves: ask Windows for its
 // monitors with their model ids, and read or change a window. C# 5 only, so that both
 // Add-Type of Windows PowerShell 5.1 and the csc.exe of .NET Framework 4.8 compile it.
-// It was written on Linux and has never been compiled: an error of the compiler is a
-// result of the trial too. Please paste it.
+// test/trials-b108.int.test.ts compiles it with both on Windows.
 
 using System;
 using System.Collections.Generic;

@@ -5,15 +5,18 @@
 // the window that you type in, after a tap on this one?
 //
 // C# 5 only, so that both Add-Type of Windows PowerShell 5.1 and the csc.exe of .NET Framework
-// 4.8 compile it. It was written on Linux and has never been compiled: an error of the compiler
-// is a result of the trial too. Please paste it.
+// 4.8 compile it. test/trials-b108.int.test.ts compiles it with both, against a stand-in for
+// WebView2. No finger has touched it yet: that is the trial.
 //
-// It opens no port, starts no program and changes no setting. It writes its log, and WebView2
-// writes its profile, into the folder of the trial. It never logs the code that signs the page in.
+// It opens no port and changes no setting. As a program it can also start the demo hub (Main). It
+// writes its log, and WebView2 writes its profile, into the folder of the trial. It never logs the
+// code that signs the page in, and no folder of the user.
 
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -33,10 +36,13 @@ namespace MControlTrial
         /// <summary>The folder with WebView2Loader.dll.</summary>
         public string Sdk = "";
         public string Log = "";
-        /// <summary>Also answer "do not activate" to a finger, not only to the mouse. For a second try.</summary>
-        public bool Pointer;
+        /// <summary>Answer "do not activate" only to the mouse, not to a finger. For a second try.</summary>
+        public bool MouseOnly;
         /// <summary>The window closes itself after so many minutes, whatever happens.</summary>
-        public int Minutes = 10;
+        public int Minutes = 30;
+
+        /// <summary>The window closes itself when this file is there. So a script can end it, and the log gets its last line.</summary>
+        public string StopFile { get { return Log + ".stop"; } }
     }
 
     public sealed class TrialForm : Form
@@ -50,6 +56,8 @@ namespace MControlTrial
         private const int WS_EX_TOPMOST = 0x00000008;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         private const int WS_EX_NOACTIVATE = 0x08000000;
+        private const int WM_ACTIVATE = 0x0006;
+        private const int WM_GETMINMAXINFO = 0x0024;
         private const int WM_MOUSEACTIVATE = 0x0021;
         private const int MA_NOACTIVATE = 3;
         private const int WM_POINTERACTIVATE = 0x024B;
@@ -68,6 +76,9 @@ namespace MControlTrial
         private string placedOn = "";
         private bool hadForeground;
         private int timesForeground;
+        private int askedForMouse;
+        private int askedForFinger;
+        private bool finished;
 
         public TrialForm(TrialOptions options)
         {
@@ -79,7 +90,7 @@ namespace MControlTrial
             everyFiveSeconds.Interval = 5000;
             everyFiveSeconds.Tick += delegate { Place("timer"); CloseWhenLate(); };
             everyQuarterSecond.Interval = 250;
-            everyQuarterSecond.Tick += delegate { WatchForeground(); };
+            everyQuarterSecond.Tick += delegate { WatchForeground(); CloseWhenAsked(); };
             // The work starts when the message loop runs, also when the window is never shown.
             startTimer.Interval = 1;
             startTimer.Tick += delegate { StartOnce(); };
@@ -109,15 +120,30 @@ namespace MControlTrial
             // and it passes the question up to this window. This is the answer.
             if (m.Msg == WM_MOUSEACTIVATE)
             {
+                askedForMouse++;
                 m.Result = (IntPtr)MA_NOACTIVATE;
                 return;
             }
-            if (m.Msg == WM_POINTERACTIVATE && options.Pointer)
+            if (m.Msg == WM_POINTERACTIVATE)
             {
-                m.Result = (IntPtr)PA_NOACTIVATE;
-                return;
+                askedForFinger++;
+                if (!options.MouseOnly)
+                {
+                    m.Result = (IntPtr)PA_NOACTIVATE;
+                    return;
+                }
             }
+            // The low half says whether the window becomes the active one. Counted here and not only
+            // by the timer, which would miss a moment between two looks.
+            if (m.Msg == WM_ACTIVATE) NoteKeyboard((m.WParam.ToInt64() & 0xFFFF) != 0);
             base.WndProc(ref m);
+            // Windows caps a window at about the size of the primary monitor, and that one can be
+            // narrower than the Xeneon. The two numbers are ptMaxTrackSize of MINMAXINFO.
+            if (m.Msg == WM_GETMINMAXINFO)
+            {
+                Marshal.WriteInt32(m.LParam, 32, 16000);
+                Marshal.WriteInt32(m.LParam, 36, 16000);
+            }
             if (m.Msg == WM_DISPLAYCHANGE) Place("WM_DISPLAYCHANGE");
         }
 
@@ -130,7 +156,7 @@ namespace MControlTrial
         private void StartOnce()
         {
             startTimer.Stop();
-            Write("started. Handles a finger too: " + options.Pointer);
+            Write("started. Says no to a finger too: " + !options.MouseOnly);
             Place("start");
             everyFiveSeconds.Start();
             everyQuarterSecond.Start();
@@ -173,11 +199,14 @@ namespace MControlTrial
             placedOn = now;
         }
 
-        // The proof that does not depend on anybody's eyes: was this window ever the one with
-        // the keyboard?
+        // The proof that does not depend on anybody's eyes: did this window ever have the keyboard?
         private void WatchForeground()
         {
-            bool has = IsHandleCreated && GetForegroundWindow() == Handle;
+            NoteKeyboard(IsHandleCreated && GetForegroundWindow() == Handle);
+        }
+
+        private void NoteKeyboard(bool has)
+        {
             if (has && !hadForeground)
             {
                 timesForeground++;
@@ -186,11 +215,28 @@ namespace MControlTrial
             hadForeground = has;
         }
 
+        private void CloseWhenAsked()
+        {
+            if (File.Exists(options.StopFile)) Finish("closed by the script");
+        }
+
         private void CloseWhenLate()
         {
-            if ((DateTime.Now - started).TotalMinutes < options.Minutes) return;
-            Write("closing by itself after " + options.Minutes + " minutes");
+            if ((DateTime.Now - started).TotalMinutes >= options.Minutes) Finish("closed by itself after " + options.Minutes + " minutes");
+        }
+
+        private void Finish(string why)
+        {
+            if (finished) return;
+            finished = true;
+            everyFiveSeconds.Stop();
+            everyQuarterSecond.Stop();
+            Write("Windows asked " + askedForMouse + " time(s) for the mouse and " + askedForFinger
+                + " time(s) for a finger whether to activate this window.");
+            Write(why + ". This window had the keyboard " + timesForeground + " time(s).");
             Close();
+            // A window that was never shown has nothing that Close could end.
+            Application.ExitThread();
         }
 
         private async void StartPage()
@@ -224,7 +270,8 @@ namespace MControlTrial
             try
             {
                 // Without what follows '#': that is where the code is.
-                string address = web.Source == null ? "?" : web.Source.GetLeftPart(UriPartial.Path);
+                string address = web.Source == null ? "?"
+                    : web.Source.IsFile ? "the file that signs in" : web.Source.GetLeftPart(UriPartial.Path);
                 Write("loaded " + address + ", success: " + isSuccess);
                 string size = await web.ExecuteScriptAsync(
                     "innerWidth + 'x' + innerHeight + ' css px, device pixel ratio ' + devicePixelRatio");
@@ -236,85 +283,116 @@ namespace MControlTrial
             }
         }
 
-        protected override void OnFormClosed(FormClosedEventArgs e)
-        {
-            everyFiveSeconds.Stop();
-            everyQuarterSecond.Stop();
-            Write("closed. This window had the keyboard " + timesForeground + " time(s).");
-            base.OnFormClosed(e);
-        }
-
         private void Write(string line)
         {
-            try
-            {
-                System.IO.File.AppendAllText(options.Log,
-                    DateTime.Now.ToString("HH:mm:ss.fff") + " " + line + Environment.NewLine);
-            }
-            catch (IOException)
-            {
-                // The script may be reading the log at this moment. One line less does no harm.
-            }
+            TrialWindow.Write(options.Log, line);
         }
     }
 
     public static class TrialWindow
     {
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+
+        private static readonly IntPtr PER_MONITOR_AWARE_V2 = new IntPtr(-4);
         private static Thread thread;
-        private static TrialForm form;
 
         /// <summary>Opens the window on a thread of its own and comes back at once.</summary>
         public static void Start(TrialOptions options)
         {
             if (thread != null && thread.IsAlive) throw new InvalidOperationException("The window of the trial is open already.");
+            // When PowerShell compiles this, the DLLs of WebView2 are loaded but not found again from
+            // code that was compiled in memory, and PowerShell helps only on its own thread.
+            AppDomain.CurrentDomain.AssemblyResolve += delegate(object sender, ResolveEventArgs wanted)
+            {
+                foreach (Assembly one in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    if (one.FullName == wanted.Name) return one;
+                }
+                return null;
+            };
             thread = new Thread(delegate()
             {
                 try
                 {
                     TrialNative.SeeRealPixels();
                     Application.EnableVisualStyles();
-                    form = new TrialForm(options);
-                    Application.Run(form);
+                    Application.Run(new TrialForm(options));
                 }
                 catch (Exception fault)
                 {
-                    System.IO.File.AppendAllText(options.Log, "THE WINDOW FAILED: " + fault + Environment.NewLine);
+                    Write(options.Log, "THE WINDOW FAILED: " + fault);
                 }
             });
             // WebView2 and Windows Forms need this kind of thread.
             thread.SetApartmentState(ApartmentState.STA);
-            thread.IsBackground = false;
+            // When the script dies, the window goes with it.
+            thread.IsBackground = true;
             thread.Start();
         }
 
-        /// <summary>Closes the window and waits until it is gone.</summary>
-        public static void Stop()
+        /// <summary>Waits until the window is gone. The file StopFile asks it to go.</summary>
+        public static bool WaitForEnd(int milliseconds)
         {
-            TrialForm open = form;
-            if (open != null && open.IsHandleCreated && !open.IsDisposed)
-            {
-                try { open.BeginInvoke(new Action(open.Close)); }
-                catch (InvalidOperationException) { /* It closed in this moment. */ }
-            }
-            if (thread != null) thread.Join(10000);
+            return thread == null || thread.Join(milliseconds);
         }
 
-        /// <summary>For the compiled program: TrialWindow.exe display file profile sdk log [pointer]</summary>
+        /// <summary>One line in the log, without the folder of the user: people paste the log.</summary>
+        public static void Write(string log, string line)
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (home.Length > 0) line = line.Replace(home, "%USERPROFILE%");
+            try
+            {
+                System.IO.File.AppendAllText(log, DateTime.Now.ToString("HH:mm:ss.fff") + " " + line + Environment.NewLine);
+            }
+            catch (IOException)
+            {
+                // The script may be reading the log at this moment. One line less does no harm.
+            }
+        }
+
+        // What the advised way would do at logon: a program without a console starts Node, and Node gets
+        // no console window either. It waits for `mctl hub start`, which ends when the hub answers.
+        private static int StartHub(string node, string mctl, string log)
+        {
+            ProcessStartInfo how = new ProcessStartInfo(node, "\"" + mctl + "\" hub start --demo=twenty");
+            how.UseShellExecute = false;
+            how.CreateNoWindow = true;
+            using (Process started = Process.Start(how))
+            {
+                if (!started.WaitForExit(60000))
+                {
+                    Write(log, "'mctl hub start' did not end within 60 seconds");
+                    return 1;
+                }
+                Write(log, "'mctl hub start' ended with " + started.ExitCode);
+                return started.ExitCode;
+            }
+        }
+
+        /// <summary>
+        /// For the compiled program: TrialWindow.exe hub node mctl log
+        /// or TrialWindow.exe window display file profile sdk log [mouse-only]
+        /// </summary>
         [STAThread]
         public static int Main(string[] args)
         {
-            if (args.Length < 5)
+            if (args.Length == 4 && args[0] == "hub") return StartHub(args[1], args[2], args[3]);
+            if (args.Length < 6 || args[0] != "window")
             {
-                MessageBox.Show("TrialWindow.exe <display> <file> <profile> <sdk> <log> [pointer]. Trial-Window.ps1 starts it.");
+                MessageBox.Show("Trial-Window.ps1 starts this program. It does nothing by itself.");
                 return 2;
             }
+            // Before the first window: the whole program, and so WebView2 too, sees real pixels.
+            SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2);
             TrialOptions options = new TrialOptions();
-            options.Display = args[0];
-            options.File = args[1];
-            options.Profile = args[2];
-            options.Sdk = args[3];
-            options.Log = args[4];
-            options.Pointer = args.Length > 5 && args[5] == "pointer";
+            options.Display = args[1];
+            options.File = args[2];
+            options.Profile = args[3];
+            options.Sdk = args[4];
+            options.Log = args[5];
+            options.MouseOnly = args.Length > 6 && args[6] == "mouse-only";
             Start(options);
             thread.Join();
             return 0;
