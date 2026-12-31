@@ -638,6 +638,31 @@ describe('only the sessions of the empty folder', () => {
     ]);
   });
 
+  it('has a log from its start when it is younger than the program', async () => {
+    const w = world();
+    w.alive.add(4242);
+    const old = 'an-old-chat-of-somebody';
+    w.log('one', `${old}.jsonl`, { type: 'user' });
+    w.now += 1000;
+    const startedAt = w.now;
+    // The log is there before the first look finds the session, and the clock of the disk
+    // is a moment behind.
+    w.now -= 10;
+    w.log('one', `${ID}.jsonl`, { type: 'mode' });
+    w.write(4242, session(w, { startedAt }));
+    await w.after(210);
+    await w.after(1000);
+    // Then it opens an old chat.
+    w.write(4242, session(w, { startedAt, sessionId: old }));
+    await w.after(1000);
+    w.log('one', `${old}.jsonl`, { type: 'assistant' });
+    await w.after(1000);
+    expect(w.lines.filter((l) => l.log)).toMatchObject([
+      { log: 'S1', lines: [{ type: 'mode' }] },
+      { log: 'S2', lines: [{ type: 'assistant' }] },
+    ]);
+  });
+
   it('has the last lines of a log, and none that somebody adds later', async () => {
     const w = await started();
     w.log('one', `${ID}.jsonl`, { type: 'user' });

@@ -42,6 +42,9 @@ const FILETIME_2000 = 125_911_584_000_000_000n;
 const FILETIME_2100 = 157_469_184_000_000_000n;
 const DAY_100NS = 864_000_000_000n;
 
+/** How far the clock of a disk can be behind the one of a program. */
+const CLOCK_MS = 100;
+
 const MAX_SESSION_FILE = 64 * 1024;
 const MAX_LOG_READ = 4 * 1024 * 1024;
 const MAX_LOG_LINES = 5000;
@@ -793,6 +796,10 @@ class Gate {
     return this.#known.get(pid)?.ours === true;
   }
 
+  isElsewhere(pid) {
+    return this.#known.get(pid)?.ours === false;
+  }
+
   /** The PID is free again: whoever has it next has to be looked at first. */
   forget(pid) {
     this.#known.delete(pid);
@@ -1104,11 +1111,15 @@ export class Recorder {
     const at = this.#at;
     if (raw && typeof raw.cwd === 'string') {
       const ours = this.#place(raw.cwd) !== undefined;
-      this.#gate.decide(pid, ours);
-      if (!ours) this.#leave(pid);
+      // Its stay in `play` began with the program, unless it was seen elsewhere before.
+      const since =
+        this.#gate.isElsewhere(pid) || !(raw.startedAt <= this.#now())
+          ? this.#now()
+          : Math.max(raw.startedAt - CLOCK_MS, this.#startedAt);
       // Before the line is written: who hears of it asks for the PID.
-      else if (!this.#processes.has(pid))
-        this.#processes.set(pid, { since: this.#now() });
+      if (!ours) this.#leave(pid);
+      else if (!this.#processes.has(pid)) this.#processes.set(pid, { since });
+      this.#gate.decide(pid, ours);
     }
     this.#gate.tell(pid, () => ({
       at,
