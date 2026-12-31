@@ -26,12 +26,13 @@ agree to the change.
 
 1. `LICENSE` has the text of the licence without a change. Above it is one `Required Notice:` line with the copyright, which the
    licence asks everyone to pass on.
-2. Everything before that commit, the tags `v0.3.0` and `v0.4.0` included, stays under MIT.
+2. Everything published before that commit, the tags `v0.3.0` and `v0.4.0` included, stays under MIT.
 3. Code of others keeps its licence and its notice, in the file or next to it: the parser from Seshboard (MIT) in
-   `tools/agents/agent-status/lib/claude-sessions.js`, and the fonts (SIL Open Font License 1.1). Taking code under MIT, BSD or
-   Apache 2.0 stays possible in the same way.
+   `tools/agents/agent-status/lib/claude-sessions.js`, the `openspec*` skills that OpenSpec generates (MIT), and the fonts (SIL
+   Open Font License 1.1). Taking code under MIT, BSD or Apache 2.0 stays possible in the same way. The icons of other products
+   in `tools/artifacts/stream-deck/specs/icons/` belong to their owners.
 4. The name and the logo stay outside of the licence, as before (`apps/dashboard/public/brand/NOTICE.txt`).
-5. The `license` field of each `package.json` says `LicenseRef-PolyForm-Shield-1.0.0`, because SPDX has no identifier for this
+5. The `license` field of each workspace package says `LicenseRef-PolyForm-Shield-1.0.0`, because SPDX has no identifier for this
    licence.
 
 ## Consequences
@@ -49,6 +50,7 @@ agree to the change.
 - ❌ "Competes" is a matter of judgment. Where someone is not sure, they have to ask
 - ❌ A change from somebody else comes under this licence too, which would tie the owner's hands. Before the first one is merged,
   its author has to allow the owner to license it in other ways
+  (`CONTRIBUTING.md`)
 - ❌ A licence is as strong as the copyright behind it, and how far that reaches for code that an AI wrote is not settled
 
 ### Neutral
@@ -85,7 +87,7 @@ too strict.
 
 **Pros:** nothing can be copied.
 
-**Cons:** nobody can read it, and the CI minutes cost money.
+**Cons:** nobody can read it, and CI minutes are limited there, and cost money beyond that.
 
 **Why rejected:** the owner wants the code to be readable.
 

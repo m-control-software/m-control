@@ -53,6 +53,12 @@ Trunk-based on `main` (ADR-0012, superseding ADR-0005):
    and run the installer.
 5. `develop` is retired: don't branch from it or merge it.
 
+## A change from somebody else
+
+Ask first, before you write it. The code is under PolyForm Shield, and before a change of yours can be merged, you have to allow
+the owner to license it in other ways too
+([ADR-0019](docs/adr/0019-the-code-is-under-the-polyform-shield-licence.md)).
+
 ## Commit conventions
 
 No strict format enforced yet, but aim for:
