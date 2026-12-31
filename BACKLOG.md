@@ -1411,7 +1411,7 @@ Done when: no part of Ubuntu takes more than 6 minutes in three runs, `test/agen
 Merged on 2026-12-31 as 106fc2d (#73), verified there. The parts take 220 to 268 s and 163 to 207 s. A test job gets one more shard when it passes 4 minutes: `Ubuntu, tests` and `Windows, tests 2 of 2` are close to it.
 
 ### B-133 · Record the session files of Claude Code, without anything personal
-`todo` · S · deps: B-201
+`doing` · S · deps: B-201 · branch: b-133-record-claude-sessions
 Cut from B-109 and B-203 on 2026-12-31: both read the same recording, and every fixture of today is invented. The proposal comes first, because this
 is about personal data in a public repository.
 - A script that the owner runs on his own machine. It writes only fields that a list names, and replaces ids, paths and names **while it records**, so no raw copy is ever written. It never opens
