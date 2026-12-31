@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A tile for each session on the dashboard**, so far for the made-up ones of a demo hub, because no agent is read yet. It says
+  the project, the title, the status and for how long, and with up to 8 sessions also the agent, the branch, where to answer and
+  how old the reading is. A session that waits for you is lit and has a bar that fills until 30 minutes. The lane counts them; when
+  nothing waits, it names every session that cannot say if it does. While the hub does not answer no tile is lit: each says "No
+  reading", what it was last, and since when the hub is silent, or its own time when it was not read for longer.
+  A small window gets fewer tiles in a row, then smaller ones, and then the board scrolls; a status and a time are never cut. A name that is cut is shown in full under the mouse and with the keyboard. A tap on a tile does
+  nothing yet. While there are tiles, the page does not say since when the browser is signed in and which device it is:
+  `mctl hub devices` lists all of them. For who works on the page: `#/kitchen-sink` shows every tile and the lane in every state, and
+  `pnpm look` checks it in every font, so it needs `pnpm build` first. The spec is `dashboard`.
+
 - **The rules for the status of a session, in `packages/agents`.** Nothing of it is on a screen yet: B-109 brings the first real
   session. Facts are kept apart, and one table makes the status from them: whether the process is there, whether a turn runs, which
   requests are open, whether a result is unread, and how old the last good reading is. A wait is never hidden, what a source cannot
@@ -22,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credential works no more, also after a restart or a rollback, and every other page counts one device less. All ids are
   looked up first, and nothing is removed when one of them is wrong. The command line itself cannot be removed. When the list
   of devices cannot be written, as on a full disk, the browser is out all the same, `mctl` says so and exits with 1, and the hub
-  tries again every minute. The page of a browser says which device it is, such as "as 3f9a1c2e". With `--demo` it is about the
+  tries again every minute. The page of a browser says which device it is, such as "as 3f9a1c2e", while the hub has no session. With `--demo` it is about the
   demo hub. A browser that was signed in before this version has "not known" for when it was last here, until it is back. A copy of
   `devices.json` from before a removal that is put back brings the browser back. New on the stream is `gone` for the topic `devices`:
   the contract has version 7. The specs are `hub`, `hub-api`, `cli` and `dashboard`.
@@ -31,15 +41,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the real hub, with the folder `demo` in the state folder and the port 29642, 29643 for a checkout, or
   `M_CONTROL_DEMO_PORT`. Each of the two refuses to start on the state of the other. Its page says DEMO below the
   version, or next to it where there is room, and has a frame around the screen, in every layout and all the time, and every
-  command that it names is one of the demo. It calls its sessions made up, and its installed app is called "m-control demo".
+  command that it names is one of the demo. It says that its sessions are made up, and its installed app is called "m-control demo".
   `mctl hub status` says in one line when a demo runs too. It has six scenes (`--demo=twenty`, `every-status`, `long-names`, …),
   the same in every run; in `day`, which is shown without a name, something changes every five seconds. A test sets the board to one frame at
-  one time, with `showDemo()` of core. The trial of a version makes every frame. Until there are tiles, the page only counts the
-  sessions. New in the first message of the stream is `demo`: the contract has version 6. The specs are `hub`, `hub-api`,
+  one time, with `showDemo()` of core. The trial of a version makes every frame. New in the first message of the stream is `demo`: the contract has version 6. The specs are `hub`, `hub-api`,
   `cli` and `dashboard`.
 
 - **The dashboard follows its hub, and says when it is gone.** A page that is open shows what the hub knows as it changes,
-  so far how many sessions and devices. When the hub stops, the page says within two seconds that it does not answer, when it
+  so far the sessions of a demo and, without a session, how many devices. When the hub stops, the page says within two seconds that it does not answer, when it
   hangs within ten, and since when; it goes on by itself, without a reload and without a new code. It asks again at the moment
   when its tab is shown or the machine wakes up, so it never looks calm with old data. After an update of the hub the page loads itself
   again, once. What was wrong at the start of the hub, a damaged store or list of devices, is a row in the lane that opens over

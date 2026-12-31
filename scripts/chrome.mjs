@@ -12,10 +12,14 @@ export const CHROME = process.env.LOOK_CHROME
   ? { executablePath: process.env.LOOK_CHROME }
   : { channel: 'chrome' };
 
-/** `debugPort`: for a second connection to the same browser, beside that of Playwright. */
-export const launchChrome = ({ debugPort } = {}) =>
+/**
+ * `debugPort`: for a second connection to the same browser, beside that of Playwright.
+ * `hasScrollBars`: as Chrome on Windows has them. Playwright hides them.
+ */
+export const launchChrome = ({ debugPort, hasScrollBars = false } = {}) =>
   chromium.launch({
     ...CHROME,
+    ignoreDefaultArgs: hasScrollBars ? ['--hide-scrollbars'] : [],
     args: debugPort ? [`--remote-debugging-port=${debugPort}`] : [],
     timeout: LIMIT,
   });

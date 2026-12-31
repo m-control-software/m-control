@@ -12,5 +12,11 @@ export const ROUTES: Routes = [
       { path: 'appearance', component: Settings },
     ],
   },
+  // To look at every tile and lane in every state. Nothing leads there, and it is loaded only then.
+  {
+    path: 'kitchen-sink',
+    loadComponent: () =>
+      import('../kitchen-sink/kitchen-sink').then((one) => one.KitchenSink),
+  },
   { path: '**', component: NoSuchPlace },
 ];

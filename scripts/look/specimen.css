@@ -204,7 +204,7 @@
 .wait::after {
   content: '';
   position: absolute;
-  inset: 0 auto 0 33.3%;
+  inset: 0 auto 0 var(--wait-mark-at);
   box-sizing: content-box;
   width: var(--wait-mark);
   background: var(--c-wait-empty);

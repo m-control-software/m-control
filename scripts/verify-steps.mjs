@@ -60,12 +60,13 @@ export const steps = [
   },
   { name: 'test-unit', run: ['pnpm', 'test:unit'] },
   { name: 'test-integration', run: ['pnpm', 'test:integration'] },
+  { name: 'build', run: ['pnpm', 'build'] },
+  // Behind the build: it looks at the built page too.
   {
     name: 'look',
     run: ['pnpm', 'look'],
     needs: CHROME,
   },
-  { name: 'build', run: ['pnpm', 'build'] },
   { name: 'smoke', run: ['node', 'scripts/smoke.mjs'] },
   {
     name: 'smoke-page',

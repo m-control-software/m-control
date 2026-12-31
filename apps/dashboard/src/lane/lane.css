@@ -1,0 +1,56 @@
+/* What the lane says about all sessions: needs.ts. */
+
+mc-lane-needs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-label);
+}
+
+mc-lane-needs :is(h2, p) {
+  margin: 0;
+}
+
+mc-lane-needs p {
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+  line-height: var(--lh-read);
+  overflow-wrap: anywhere;
+}
+
+/* The number is beside the words, and above them where they have no room. */
+.needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-label) var(--sp-3);
+}
+
+.needs-count {
+  color: var(--c-count);
+  font-size: var(--fs-count);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-solid);
+  text-box: trim-both cap alphabetic;
+}
+
+.needs-words {
+  flex: 1 1 min-content;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.needs h2 {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
+}
+
+.needs:not(.is-calm) h2 {
+  white-space: nowrap;
+}
+
+.needs.is-calm h2 {
+  font-size: var(--fs-head);
+}

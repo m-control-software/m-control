@@ -1,3 +1,5 @@
+// Before the contracts, and also where the kitchen sink brings this file without main.ts: see there.
+import '../no-eval';
 import {
   DestroyRef,
   Injectable,
@@ -18,6 +20,7 @@ import { askHealth } from './health';
 import { LoadedAgain, forInvalid, forVersion } from './loaded-again';
 import { signIn } from './sign-in';
 import { BEGIN_MS, type End, openStream } from './stream';
+import { Now } from '../now';
 import { DEMO_PAGE } from '../version';
 
 /** The hub has answered, and this is why the page shows nothing of it. */
@@ -86,6 +89,7 @@ const STARTING: HubState = { is: 'starting' };
 @Injectable({ providedIn: 'root' })
 export class Hub {
   private readonly browser = inject(BROWSER);
+  private readonly clock = inject(Now);
   private readonly store = new CredentialStore(this.browser.window);
   private readonly closedNotices = new ClosedNotices(this.browser.window);
   private readonly loadedAgain = new LoadedAgain(this.browser.window);
@@ -109,7 +113,6 @@ export class Hub {
   } | null>(null);
   private readonly closed = signal<readonly string[]>([]);
   private readonly lastHeard = signal<number | null>(null);
-  private readonly clock = signal(Date.now());
   private readonly isMadeUp = signal(inject(DEMO_PAGE));
 
   // ----- What the page shows -----
@@ -127,8 +130,6 @@ export class Hub {
   readonly isOld = computed(() => this.state().is !== 'live');
   /** When the hub was last heard, by the clock of this browser. null: not in this visit. */
   readonly heard = this.lastHeard.asReadonly();
-  /** The time as the page counts with it: anew every few seconds, and whenever it wakes up. */
-  readonly now = this.clock.asReadonly();
   readonly sessions = computed(() => this.board().sessions);
   readonly devices = computed(() => this.board().devices);
   /**
@@ -203,7 +204,7 @@ export class Hub {
     const now = Date.now();
     const hasSlept = now - this.lastTick > ASK_EVERY_MS + LATE_MS;
     this.lastTick = now;
-    this.clock.set(now);
+    this.clock.read();
     if (hasSlept) this.wakeUp();
     else this.ask();
   }
@@ -212,7 +213,7 @@ export class Hub {
   private wakeUp(): void {
     if (this.isOver) return;
     const heard = this.lastHeard();
-    this.clock.set(Date.now());
+    this.clock.read();
     this.ask(heard !== null && Date.now() - heard > FRESH_MS);
     this.goOn();
   }
@@ -223,7 +224,7 @@ export class Hub {
     const stop = new AbortController();
     const noAnswer = () => {
       if (this.isOver || this.hearings !== before) return;
-      this.clock.set(Date.now());
+      this.clock.read();
       this.isQuiet.set(true);
     };
     const limit = setTimeout(() => {
@@ -257,6 +258,8 @@ export class Hub {
   private hears(): void {
     this.hearings += 1;
     this.lastHeard.set(Date.now());
+    // A clock that is still a second behind would make what the hub says now younger than it is.
+    this.clock.read();
     this.isQuiet.set(false);
   }
 
@@ -377,7 +380,7 @@ export class Hub {
 
   private sayLost(): void {
     this.settle();
-    this.clock.set(Date.now());
+    this.clock.read();
     this.isLost.set(true);
   }
 
@@ -496,7 +499,7 @@ export class Hub {
   /** For a sign-in: when nothing is known in time, the page says so, and the sign-in goes on. */
   private expectSoon(): void {
     this.lateness ??= setTimeout(() => {
-      this.clock.set(Date.now());
+      this.clock.read();
       this.isLate.set(true);
     }, BEGIN_MS);
   }

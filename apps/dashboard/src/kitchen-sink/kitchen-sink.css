@@ -1,0 +1,53 @@
+/* The made-up tiles and lanes to look at: kitchen-sink.ts. */
+
+/* Its first sentence stays in view wherever one scrolls to: nobody takes one of these for a real session. */
+mc-kitchen-sink {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--c-panel);
+}
+
+.stages {
+  overflow: auto;
+  padding: 0 var(--sp-4) var(--sp-4);
+}
+
+/* Only its own: what it shows looks as everywhere else. */
+mc-kitchen-sink > h2 {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-title);
+}
+
+.stages > h3 {
+  margin: var(--sp-5) 0 var(--sp-2);
+  font-size: var(--fs-item);
+}
+
+.stages > h3:first-child {
+  margin-top: var(--sp-2);
+}
+
+mc-kitchen-sink .lanes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+mc-stage {
+  display: block;
+  margin-bottom: var(--sp-2);
+}
+
+/* A unit as on the Xeneon at 150 %, until the check sets another one. */
+.stage-in {
+  --u: 4.8px;
+  display: grid;
+  width: calc(var(--u) * var(--wide));
+  height: calc(var(--u) * var(--high));
+  background: var(--c-grout);
+  /* Each board measures itself. Without this, every one of them would lay out all the others too. */
+  contain: size layout style;
+}

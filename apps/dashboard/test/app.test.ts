@@ -94,12 +94,10 @@ describe('the place of the board', () => {
       const { page, hub, settle, textOf } = await openPage();
       hub.sessions.set(Array.from({ length: n }, (_, i) => sessionOf(i)));
       await settle();
-      const sessions = n === 1 ? '1 session' : `${n} sessions`;
-      expect(textOf('.says')).toBe(
-        `${sessions}, not shown yet This version of m-control cannot draw a session. The hub knows ${sessions}, and 2 devices. This browser is signed in since 30 December, as 3f9a1c2e.`
-      );
+      expect(page.querySelectorAll('mc-tile')).toHaveLength(n);
+      expect(textOf('.says')).toBe('');
       expect(page.textContent).not.toMatch(/no agents|no session/i);
-      expect(textOf('.lane-body')).toBe('');
+      expect(textOf('.lane h2')).toBe('Nothing needs you');
       hub.sessions.set([]);
       await settle();
       expect(textOf('.lane h2')).toBe('No agents');
@@ -272,23 +270,6 @@ describe('the page of a demo', () => {
       expect(page.querySelector('mc-shell')?.classList).toContain('is-demo');
     }
   );
-
-  it.each([
-    [8, '8 made-up sessions'],
-    [1, '1 made-up session'],
-  ])('calls its sessions made up when it has %d', async (n, made) => {
-    const { hub, settle, textOf } = await openDemo();
-    hub.sessions.set(Array.from({ length: n }, (_, i) => sessionOf(i)));
-    await settle();
-    expect(textOf('.says')).toMatch(
-      new RegExp(
-        `^${made}, not shown yet .* The hub knows ${made}, and 2 devices\\.`
-      )
-    );
-    hub.isDemo.set(false);
-    await settle();
-    expect(textOf('.says')).not.toContain('made-up');
-  });
 
   it.each<HubState>([
     { is: 'starting' },

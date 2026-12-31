@@ -203,7 +203,7 @@ export function findPairs(roles) {
       if (data.trim() !== '' && !el.closest('svg'))
         note('text', el, data.trim());
     }
-    for (const svg of stage.querySelectorAll('svg.i'))
+    for (const svg of stage.querySelectorAll('svg.i, svg.icon'))
       note('icon', svg, 'an icon');
   }
   return pairs;

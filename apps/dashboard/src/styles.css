@@ -4,6 +4,9 @@
 @import './shell/shell.css';
 @import './shell/places.css';
 @import './hub/hub.css';
+@import './tile/tile.css';
+@import './lane/lane.css';
+@import './kitchen-sink/kitchen-sink.css';
 
 html {
   height: 100%;

@@ -108,6 +108,27 @@ export function keepOldCredential() {
 }
 
 /**
+ * Gives the window this size, and waits until the page has been told. Chrome can draw a frame that has the
+ * new size already, and send the event with the next one, so neither a frame nor `innerWidth` says that.
+ */
+export async function resizeWindow(tab, width, height) {
+  await tab.evaluate((size) => {
+    const isIt = () => `${innerWidth}×${innerHeight}` === size;
+    window.isTold = new Promise((done) => {
+      if (isIt()) return done();
+      // Behind those of the page, so the page has done what it does.
+      addEventListener('resize', function told() {
+        if (!isIt()) return;
+        removeEventListener('resize', told);
+        done();
+      });
+    });
+  }, `${width}×${height}`);
+  await tab.setViewportSize({ width, height });
+  await tab.evaluate(() => window.isTold);
+}
+
+/**
  * What the page shows now, in this window: the right layout, and nothing cut, covered or too small.
  *
  * @param isOver a view lies over the board, so what is below it does not count
@@ -118,14 +139,13 @@ export async function checkWindow(
   what,
   { shots, name, isOver = false }
 ) {
-  await tab.setViewportSize({ width, height });
+  await resizeWindow(tab, width, height);
   // The layout of a new page: none of these windows is close enough to a border for the layout
   // before it to hold.
   await tab.locator(`html[data-layout=${layout}]`).waitFor();
-  await tab.evaluate(() => {
-    document.querySelector('.under').style.display = '';
-    return new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-  });
+  await tab.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+  );
   if (shots)
     await tab.screenshot({
       path: join(shots, `${name.replaceAll(' ', '-')}.png`),
@@ -134,17 +154,27 @@ export async function checkWindow(
   assert.deepEqual(found.faults, [], what);
   assert.equal(found.pageScrolls, false, `${what}: the page scrolls`);
   if (roomy) assert.deepEqual(found.scrolls, [], `${what}: scrolls`);
-  await tab.evaluate((hides) => {
-    document.querySelector('mc-shell').classList.add('stage');
-    if (hides) document.querySelector('.under').style.display = 'none';
-  }, isOver);
-  const { problems, words } = await tab.evaluate(findProblems, {
-    touch: 0,
-    onTile: 0,
-    decide: 0,
-    textMin: 3.5,
-    minTouchPx: 0,
-  });
+  await tab.evaluate(() =>
+    document.querySelector('mc-shell').classList.add('stage')
+  );
+  // What is below a view is away only while this looks: the page never draws a frame without it.
+  const { problems, words } = await tab.evaluate(
+    `(() => {
+      const { style } = document.querySelector('.under');
+      style.display = ${JSON.stringify(isOver ? 'none' : '')};
+      try {
+        return (${findProblems})(${JSON.stringify({
+          touch: 0,
+          onTile: 0,
+          decide: 0,
+          textMin: 3.5,
+          minTouchPx: 0,
+        })});
+      } finally {
+        style.display = '';
+      }
+    })()`
+  );
   assert.ok(words >= 4, what);
   // A text that is scrolled away has a place below what covers it.
   const isScrolled = found.scrolls.length > 0;

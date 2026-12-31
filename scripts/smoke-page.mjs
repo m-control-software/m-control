@@ -13,7 +13,8 @@
 //   4. What is in smoke-page-shell.mjs: the layouts, the brightness, the places and the app.
 //   5. What is in smoke-page-stream.mjs: the page follows a hub that ends, hangs and comes back.
 //   6. What is in smoke-page-demo.mjs: the page of a demo hub, next to the real one, says that it is one.
-//   7. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
+//   7. What is in smoke-page-tiles.mjs: the tiles of the board, in every window.
+//   8. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
 //
 // --shots=<folder> writes a picture of each layout, for somebody to look at.
 //
@@ -35,6 +36,7 @@ import { checkDemo } from './smoke-page-demo.mjs';
 import { checkDevices } from './smoke-page-devices.mjs';
 import { checkShell } from './smoke-page-shell.mjs';
 import { checkStream } from './smoke-page-stream.mjs';
+import { checkTiles } from './smoke-page-tiles.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const mctlFile = join(repoRoot, 'apps', 'mctl', 'dist', 'bundle', 'index.js');
@@ -149,11 +151,12 @@ const browser = await launchChrome({ debugPort }).catch((err) =>
 let exitCode = 0;
 try {
   const [address] = /http:\/\/127\.0\.0\.1:\d+/.exec(hub('start'));
-  const newContext = async (options) => {
-    const context = await browser.newContext(options);
+  const contextIn = async (one, options) => {
+    const context = await one.newContext(options);
     await context.addInitScript(tellViolations);
     return context;
   };
+  const newContext = (options) => contextIn(browser, options);
   const openFile = (...more) =>
     pathToFileURL(hub('open', '--no-browser', ...more).trim()).href;
 
@@ -206,11 +209,23 @@ try {
     shots,
   });
   // The demo still runs.
+  const windowed = await launchChrome({ hasScrollBars: true });
+  try {
+    await checkTiles({
+      address,
+      hub,
+      newContext: (options) => contextIn(windowed, options),
+      openTab,
+      openFile,
+    });
+  } finally {
+    await windowed.close();
+  }
   await checkDevices({ hub, newContext, openTab, openFile });
 
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(
-    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, says when that one is a demo, is out when it is removed, and Chrome reports nothing. ${seconds} s.`
+    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, says when that one is a demo, shows every session in every window, is out when it is removed, and Chrome reports nothing. ${seconds} s.`
   );
 } catch (err) {
   console.error(`smoke-page: FAILED. ${err.stack}`);

@@ -45,6 +45,17 @@ mc-board-says {
   padding: var(--sp-4) var(--sp-8);
 }
 
+/* It has the focus only when its tiles are gone, and there is nothing to draw it around. */
+mc-board {
+  outline: none;
+}
+
+/* Still there with nothing to say: a screen reader tells only what comes into it. */
+.says:empty {
+  position: absolute;
+  padding: 0;
+}
+
 .says h2 {
   font-size: var(--fs-empty);
   font-weight: var(--fw-strong);

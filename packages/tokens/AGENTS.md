@@ -9,6 +9,8 @@ For work in this folder, on top of the root `AGENTS.md`. What the design is and 
   `packages/tokens/dist/tokens.css` from it. A client that cannot read CSS uses the
   data. Never write a value into css.ts that is not in the data.
 - It imports nothing, not even a Node built-in: it also runs in the browser.
+- How many columns a board has, and which kind of tile, is `boardPlan` in `board.ts`. `TILE_MIN` is the
+  smallest tile in which nothing is cut. The large one is never raised over 67: that is a tile on the Xeneon.
 - A size is in one place, `sizes.ts`. The sizes for fingers and the smallest text on
   the strip are not tried on the Xeneon yet (O-6), so expect them to change.
 - A new colour needs a line in `contrast.ts` that says what it meets and why. Never
@@ -39,6 +41,9 @@ simpler than the design. Do not copy the layout of a component from it: the mock
 ## Checks
 
 - `pnpm vitest run packages/tokens`: contrast in every theme, and the CSS.
-- `pnpm look`: the screens of the specimen in every font, in the installed Chrome. It fails when a
+- `pnpm look`: the screens of the specimen, and the real tiles and lane of the built page
+  (`apps/dashboard/src/kitchen-sink`), in every font, in the installed Chrome. It fails when a
   word of m-control is cut off or covered, and when a control or a text is too small.
-  Run it after a change of a font, a size or a text.
+  Run `pnpm build` and then it after a change of a font, a size or a text.
+- An item that builds a component of the specimen adds it to the kitchen sink, and takes it out of
+  the specimen with the last screen that has it.
