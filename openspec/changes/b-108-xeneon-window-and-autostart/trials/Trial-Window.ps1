@@ -90,7 +90,7 @@ if ($Mode -eq 'AddType') {
     # Both sources at once: TrialNative must not be compiled a second time in this process.
     Add-Type -Path $core
     Add-Type -Path $winForms
-    Add-Type -Path $sources -ReferencedAssemblies @('System.Windows.Forms', 'System.Drawing', $core, $winForms)
+    Add-Type -Path $sources -ReferencedAssemblies @('System.Core', 'System.Windows.Forms', 'System.Drawing', $core, $winForms)
 } else {
     $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     if (-not (Test-Path -LiteralPath $csc)) { throw "There is no $csc. That is a result: say so." }
