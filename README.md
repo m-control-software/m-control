@@ -187,7 +187,18 @@ See `openspec/specs/tool-protocol/spec.md` for the protocol, and
 
 ## License
 
-The code is under the MIT licence (`LICENSE`). The name m-control and the logo, also where
-`docs/design/mockup.html` shows it, belong to Michał Migdałek and are not part of that licence: a
-fork uses its own. The same is written next to the images, in
-`apps/dashboard/public/brand/NOTICE.txt`.
+The code is under the [PolyForm Shield License 1.0.0](LICENSE). In short: read it, use it, also at
+work, change it and pass it on, but do not offer a product that competes with m-control, not even a
+free one. `LICENSE` is what counts, not this summary. This is source-available, not open source, and
+[ADR-0019](docs/adr/0019-the-code-is-under-the-polyform-shield-licence.md) says why.
+
+- Everything published before that decision, the tags `v0.3.0` and `v0.4.0` included, is under the
+  MIT licence and stays under it.
+- Parts from others keep their own licence, which is written in the file or next to it: the parser in
+  `tools/agents/agent-status/lib/claude-sessions.js` (MIT), the `openspec*` skills in
+  `.claude/skills/`, which OpenSpec generates (MIT), and the fonts (SIL Open Font License 1.1).
+- The icons of other products, in `tools/artifacts/stream-deck/specs/icons/`, belong to their owners
+  and are not under this licence.
+- The name m-control and the logo, also where `docs/design/mockup.html` shows it, belong to Michał
+  Migdałek and are not part of that licence: a fork uses its own. The same is written next to the
+  images, in `apps/dashboard/public/brand/NOTICE.txt`.

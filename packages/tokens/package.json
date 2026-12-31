@@ -19,5 +19,5 @@
     "typecheck": "tsc --noEmit",
     "openspec": "node ../../scripts/openspec.mjs"
   },
-  "license": "MIT"
+  "license": "LicenseRef-PolyForm-Shield-1.0.0"
 }
