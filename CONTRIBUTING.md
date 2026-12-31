@@ -115,8 +115,9 @@ request that changes `packages/core`, `packages/agents` or the mutation setup. S
 changes the code of core in some 500 places and the one of agents in some 900, one at a
 time, and the unit tests must notice. Each of the two has a run and a score of its own, or
 the good tests of one would hide what the other loses: a score below `break` in
-`stryker.config.mjs` or `stryker.agents.config.mjs` fails, and the second run starts only
-when the first has passed. The reports are artifacts of the run, and locally they are
+`stryker.config.mjs` or `stryker.agents.config.mjs` fails. In CI each has a job, side by
+side. Locally, `pnpm mutation` runs one after the other and stops at the first that fails,
+and `pnpm mutation --only=agents` runs one. The reports are artifacts of the run, and locally they are
 `reports/mutation/mutation.html` and `reports/mutation/agents.html`. Never start Stryker
 directly: the tests write a config into the home folder, and only the script moves that
 away from yours.

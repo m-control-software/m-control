@@ -11,7 +11,7 @@ export default {
   vitest: { ...core.vitest, configFile: 'vitest.mutation.agents.config.mts' },
   // Twice the mutants of core. A runner of GitHub has four cores.
   concurrency: Math.min(4, availableParallelism()),
-  // Not the file of core: CI uploads both.
+  // Not the file of core, or `pnpm mutation` would leave only one of the two.
   htmlReporter: { fileName: 'reports/mutation/agents.html' },
   // As in stryker.config.mjs: the lowest of the first three scores, rounded down, minus 5.
   thresholds: { high: 98, low: 95, break: 93 },

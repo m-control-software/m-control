@@ -17,8 +17,13 @@ import { createVitest } from 'vitest/node';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const RUNS = [
-  { stryker: 'stryker.config.mjs', vitest: 'vitest.mutation.config.mts' },
   {
+    part: 'core',
+    stryker: 'stryker.config.mjs',
+    vitest: 'vitest.mutation.config.mts',
+  },
+  {
+    part: 'agents',
     stryker: 'stryker.agents.config.mjs',
     vitest: 'vitest.mutation.agents.config.mts',
   },
@@ -158,13 +163,30 @@ describe('scripts/mutation.mjs', () => {
     );
   });
 
-  it('refuses an argument', () => {
-    const r = spawnSync(process.execPath, [script, '--force'], {
+  it.each(RUNS)('starts only $stryker with --only=$part', (run) => {
+    fakeStryker('console.log(process.argv[3]);');
+    const r = spawnSync(process.execPath, [script, `--only=${run.part}`], {
+      env,
+      encoding: 'utf8',
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.trim()).toBe(run.stryker);
+    expectNothingLeft();
+  });
+
+  it.each([
+    [['--force'], '--force'],
+    [['--only=hub'], '--only=hub'],
+    [['--only=core', '--only=agents'], '--only=agents'],
+    [['--only=toString'], '--only=toString'],
+  ])('refuses %j', (args, wrong) => {
+    const r = spawnSync(process.execPath, [script, ...args], {
       env,
       encoding: 'utf8',
     });
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain("unknown argument '--force'");
+    expect(r.stderr).toContain(`unknown argument '${wrong}'`);
+    expect(r.stderr).toContain('--only=core or --only=agents');
     expectNothingLeft();
   });
 
@@ -289,19 +311,26 @@ describe('the configs of Stryker', () => {
     expect(agents.ignorePatterns).toEqual(core.ignorePatterns);
   });
 
-  // A report that another run writes over, or that nobody uploads, is lost.
-  it('write a report each, and CI uploads them all', async () => {
+  // A part that has no job is never checked, and a report that nobody uploads is lost.
+  it('have a job each in CI, side by side, which uploads its own report', async () => {
     const reports = (await Promise.all(RUNS.map(load))).map(
       // Stryker's default.
       (c) => c.htmlReporter?.fileName ?? 'reports/mutation/mutation.html'
     );
     expect(new Set(reports).size).toBe(RUNS.length);
-    const uploaded = [
-      ...read('.github/workflows/mutation.yml').matchAll(
-        /^ {10}path: (reports\S+)$/gm
-      ),
-    ].map(([, file]) => file);
-    expect(uploaded).toEqual(reports);
+    const workflow = read('.github/workflows/mutation.yml');
+    const jobs = [
+      ...workflow.matchAll(/^ +- package: (\S+)\n +report: (\S+)$/gm),
+    ].map(([, part, report]) => ({ part, report }));
+    expect(jobs).toEqual(
+      RUNS.map(({ part }, i) => ({ part, report: reports[i] }))
+    );
+    expect(workflow).toContain(
+      'run: pnpm mutation --only=${{ matrix.package }}\n'
+    );
+    expect(workflow).toContain('path: ${{ matrix.report }}\n');
+    // One that fails must not end the other one.
+    expect(workflow).toContain('fail-fast: false\n');
   });
 });
 

@@ -1,6 +1,6 @@
 // `pnpm mutation`: runs StrykerJS in a throwaway home folder, once for each config
 // below, and passes its exit code on. It stops at the first that fails. It is the only
-// supported way to start Stryker.
+// supported way to start Stryker. `--only=<part>` runs one: CI has a job for each.
 //
 // core keeps its config, which holds tokens, in the home folder. A test that writes
 // a config, or a mutant that puts it in the wrong place, must never reach the real
@@ -16,11 +16,18 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** One for each part with a score of its own. */
-const CONFIGS = ['stryker.config.mjs', 'stryker.agents.config.mjs'];
+const CONFIGS = new Map([
+  ['core', 'stryker.config.mjs'],
+  ['agents', 'stryker.agents.config.mjs'],
+]);
 
-if (process.argv.length > 2) {
+const [argument, ...more] = process.argv.slice(2);
+const only = CONFIGS.get(/^--only=(.+)$/.exec(argument)?.[1]);
+if (argument !== undefined && (!only || more.length > 0)) {
+  const known = [...CONFIGS.keys()].map((part) => `--only=${part}`);
   console.error(
-    `mutation: unknown argument '${process.argv[2]}'. It takes none: change ${CONFIGS.join(' or ')}.`
+    `mutation: unknown argument '${only ? more[0] : argument}'. It takes ${known.join(' or ')}, or ` +
+      `nothing for both. For anything else, change ${[...CONFIGS.values()].join(' or ')}.`
   );
   process.exit(2);
 }
@@ -83,4 +90,4 @@ for (const signal of ['SIGINT', 'SIGHUP', 'SIGTERM']) {
   });
 }
 
-start(CONFIGS);
+start(only ? [only] : [...CONFIGS.values()]);

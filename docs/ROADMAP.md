@@ -359,7 +359,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
 | Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min for each half on Windows |
 | E2E | few | Playwright on the dashboard plus a **demo hub** (`mctl hub start --demo`), where a test sets each frame with `showDemo()` of core | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; screenshot baselines (Linux only) when something is worth their upkeep, none so far | < 3 min smoke on PR; a full nightly run is still to be decided (§7.5) |
-| Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`), once for each part with a score of its own | `core` without the runner, and `agents`; later `contracts`, `hub/domain` | < 3 min, when a PR changes one of them |
+| Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`), once for each part with a score of its own | `core` without the runner, and `agents`; later `contracts`, `hub/domain` | < 3 min for each part, when a PR changes one of them |
 
 What makes a test unit or integration, and where each kind and the golden fixtures
 go: `docs/ai/CODING-GUIDELINES.md` → "Tests".
@@ -418,8 +418,8 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 - **There is no nightly run**: nobody would see it fail. This is to be decided again,
   now that the Playwright tests are there (B-107).
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its
-  own, and always in full. An incremental mode and a weekly full run come when it
-  takes more than 3 minutes.
+  own, and always in full, with a job for each part, side by side. An incremental mode
+  and a weekly full run come when one of them takes more than 3 minutes.
 - `verify` prints per-step timings. The commit message of a new gate gives its cost
   in seconds and the failure it prevents.
 - **A gate review every three months** (O-13 in `BACKLOG.md`, which has the date of the
