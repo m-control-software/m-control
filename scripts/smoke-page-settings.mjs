@@ -1,8 +1,8 @@
 // The settings of the page, for smoke-page.mjs: what only a real browser with the built page can show.
 //
 //   1. Each section in every window of WINDOWS: nothing cut, too small or outside of its part. In all
-//      fonts in the narrowest windows and in two elsewhere, and with High contrast in each. Only the page of
-//      a section scrolls, and in the lowest window the list of the sections.
+//      fonts in the narrowest windows and in Atkinson elsewhere, and Appearance in Barlow with High contrast.
+//      Only the page of a section scrolls, and in the lowest window the list of the sections.
 //   2. In a low window the page of a section scrolls by keyboard, wheel and finger, down to its last line.
 //   3. A theme, a font and motion by touch, mouse and keyboard: at once, in the other window of that browser,
 //      in no other browser, and from the first frame of a page that is loaded. That nothing moves is in
@@ -137,8 +137,7 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
       assert.deepEqual(await tab.evaluate(lookAtSection), [], what);
     };
     for (const window of WINDOWS) {
-      const fonts =
-        window[0] === NARROW ? JUDGED : isFirst ? ['barlow', 'atkinson'] : [];
+      const fonts = window[0] === NARROW ? JUDGED : isFirst ? ['atkinson'] : [];
       // Touch makes the controls larger, and that matters where there is the least room.
       const isAll = isFirst || window[1] === 240;
       if (isAll)

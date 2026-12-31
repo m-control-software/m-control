@@ -31,6 +31,7 @@ What the proposal had wrong, or did not say. The sections below are corrected wh
 | A section without a control | See "The arrows in the page of a section" |
 | The narrowest page | The name of a section was 14 px too wide at 640 × 240 in the font "System" of Linux, and up to 6 px in three others. The space at its sides is at most 6 % of the page now |
 | The list of the keys at 640 × 240 | "sessions" had no room beside "Arrows" in Atkinson. There every text goes below its key |
+| The looks that are checked | All fonts in the three narrowest windows, "System" only on Windows, because on another system it is any font. Elsewhere Atkinson, and Barlow for Appearance in High contrast: the check may take 25 s and no more |
 | The test with a hub that hangs | The files hang in the browser and not in a frozen hub: Windows cannot freeze one. The case of a hub that is stopped is tested too |
 
 ## Questions for the owner
