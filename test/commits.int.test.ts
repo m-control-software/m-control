@@ -35,7 +35,11 @@ function run(command: string, args: string[], cwd = root, input?: string) {
     cwd,
     input,
     encoding: 'utf8',
-    env: { ...env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' },
+    env: {
+      ...env,
+      GIT_CONFIG_GLOBAL: path.join(base, 'no-settings'),
+      GIT_CONFIG_NOSYSTEM: '1',
+    },
   });
 }
 function git(...args: string[]) {
@@ -69,6 +73,8 @@ function setRules(change: (text: string) => string) {
 beforeEach(() => {
   base = fs.mkdtempSync(path.join(os.tmpdir(), 'commits-'));
   root = path.join(base, 'work');
+  // Git for Windows cannot read the NUL device as its settings.
+  fs.writeFileSync(path.join(base, 'no-settings'), '');
   for (const file of COPIED) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.copyFileSync(path.join(REPO_ROOT, file), path.join(root, file));
