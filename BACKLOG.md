@@ -1284,6 +1284,8 @@ The owner on 2026-12-30: build it in the same night after its proposal (#66), fo
 pictures of the built page. The mockup and `docs/design/README.md` decide how a tile looks.
 Done when: `pnpm look` checks the real components in every theme and font, and in a low window (844 × 300, where the spike cut the
 minutes) no status and no time is cut.
+Built in the night to 2026-12-31 at d80a3e7 (#66), verified there, three runs of CI green. **Waits for the owner:** his answers to the nine questions in #66. Then the answers are built, the change is
+archived, `pictures/` and `built/` go, and it is merged. What is left for later is in B-131.
 
 ### B-126 · List and remove signed-in devices
 `done` · S · deps: B-105
@@ -1387,6 +1389,8 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 - Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
 - The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
+- "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
+- `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
