@@ -1,7 +1,8 @@
 // The tiles of the board, for smoke-page.mjs: what only a real browser with the real page can show. The
 // demo hub with twenty sessions runs, and this Chrome has the scroll bar that Playwright hides.
 //
-//   1. In every window of WINDOWS no status and no time is cut or covered, wherever the board is scrolled to.
+//   1. In every window of WINDOWS no status and no time is cut or covered, wherever the board is scrolled to:
+//      in Barlow, and in the narrow ones and on the strip in the widest font of the page too.
 //      Also as soon as the page hears of a resize, before Chrome has told it that the board has another
 //      size: it can do that a frame or two later. And whatever stands on the board, the page never scrolls.
 //   2. A name that is cut is shown in full under the mouse and with the keyboard, also when the board has
@@ -17,7 +18,7 @@
 import assert from 'node:assert/strict';
 import { findProblems } from './look/measure.mjs';
 import { setLook } from './smoke-page-settings.mjs';
-import { WINDOWS, resizeWindow } from './smoke-page-shell.mjs';
+import { WINDOWS, reachesPast, resizeWindow } from './smoke-page-shell.mjs';
 
 /** Two frames: what the first one has moved is drawn in the second. */
 const settle = (tab) =>
@@ -63,11 +64,16 @@ function coveredNow() {
   return { faults, shown };
 }
 
-async function checkWindows(tab) {
+/** The widest letters that the page has, and where a tile has the least room for them. */
+const WIDEST = 'atkinson';
+const NARROW = WINDOWS.filter(([width]) => width <= 960 || width === 2560);
+
+async function checkWindows(tab, windows, font) {
+  await setLook(tab, { font });
   const scrolled = [];
-  for (const [width, height] of WINDOWS) {
+  for (const [width, height] of windows) {
     await resize(tab, width, height);
-    const what = `twenty tiles in ${width} × ${height}`;
+    const what = `twenty tiles in ${width} × ${height}, ${font}`;
     // Nothing is left out here, as smoke-page-shell.mjs does where a part of the page scrolls.
     await tab.evaluate(() =>
       document.querySelector('mc-tiles').classList.add('stage')
@@ -117,6 +123,7 @@ async function checkJustResized(tab) {
   for (const [width, height] of [...WINDOWS, ...WINDOWS.toReversed()]) {
     await resize(tab, width, height);
     const what = `just after a resize to ${width} × ${height}`;
+    assert.deepEqual(await tab.evaluate(reachesPast), [], what);
     const pageScrolls = () =>
       tab.evaluate(() => {
         const root = document.documentElement;
@@ -333,7 +340,8 @@ async function checkVeryLongNames(tab) {
 
 const lit = (tab) => tab.locator('.tile[data-surface]').count();
 
-async function checkSilence(tab, hub) {
+/** @param meanwhile something else to do while this waits. It does not need the demo hub */
+async function checkSilence(tab, hub, meanwhile) {
   await resize(tab, 2560, 720);
   const before = await lit(tab);
   assert.ok(before > 0, 'some tiles are lit');
@@ -359,7 +367,7 @@ async function checkSilence(tab, hub) {
   assert.deepEqual([...new Set(statuses)].sort(), ['stale', 'unknown']);
   await tab.getByText('The board shows what it said last.').waitFor();
   // Longer than the page waits between two questions to the hub.
-  const times = await tab.evaluate(
+  const watched = tab.evaluate(
     async (old) => {
       const seen = new Set();
       for (const end = Date.now() + 7000; Date.now() < end; ) {
@@ -379,6 +387,7 @@ async function checkSilence(tab, hub) {
     },
     old.map(([i]) => i)
   );
+  const [times] = await Promise.all([watched, meanwhile()]);
   assert.ok(times.length > 5, times.join());
   assert.deepEqual(
     times.filter((one) => !/^(.+) and \1$/.test(one)),
@@ -478,7 +487,7 @@ async function checkLook(tab) {
   await tab.emulateMedia({ reducedMotion: 'reduce' });
   await isMoving(false, 'a system that asks for less');
   await tab.emulateMedia({ reducedMotion: 'no-preference' });
-  for (const font of ['atkinson', 'inter', 'barlow']) {
+  for (const font of [WIDEST, 'inter', 'barlow']) {
     await setLook(tab, { font });
     await settle(tab);
     await tab.evaluate(() =>
@@ -515,7 +524,8 @@ export async function checkTiles({
   };
   const mouse = await visit({ colorScheme: 'dark' });
   const touch = await visit({ colorScheme: 'light', hasTouch: true });
-  await checkWindows(mouse.tab);
+  await checkWindows(mouse.tab, NARROW, WIDEST);
+  await checkWindows(mouse.tab, WINDOWS, 'barlow');
   await checkNames(mouse.tab, touch.tab);
   await checkLook(mouse.tab);
   for (const { reports } of [mouse, touch])
@@ -534,7 +544,8 @@ export async function checkTiles({
     assert.deepEqual(reports, [], `${check.name}: the browser reports`);
     await tab.context().close();
   }
-  await checkSilence(mouse.tab, hub);
+  await checkSilence(mouse.tab, hub, () =>
+    checkKitchenSink({ address, newContext, openTab })
+  );
   await mouse.tab.context().close();
-  await checkKitchenSink({ address, newContext, openTab });
 }

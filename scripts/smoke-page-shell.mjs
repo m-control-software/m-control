@@ -60,7 +60,7 @@ export function reachesPast() {
       );
       if (isThere && past > 0.5)
         faults.push(
-          `${el.localName}.${[...el.classList].join('.')} reaches ${past.toFixed(1)} px past the shell`
+          `${[el.localName, ...el.classList].join('.')} reaches ${past.toFixed(1)} px past the shell`
         );
       else if (getComputedStyle(el).overflow === 'visible') lookInto(el);
     }

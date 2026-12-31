@@ -12,9 +12,13 @@
 //      loaded without the files of its font gets them later by itself.
 //   5. Every key of the list does what its line says, and where the focus goes.
 //
+// What the page has to do in a certain time is measured in the page (isInAll). Every other step may take as long
+// as a slow machine needs, up to LIMIT: that it takes long there says nothing about the page.
+//
 // The files of a font hang in the browser and not in a frozen hub, because Windows cannot freeze one.
 
 import assert from 'node:assert/strict';
+import { LIMIT } from './chrome.mjs';
 import {
   WINDOWS,
   checkWindow,
@@ -35,6 +39,10 @@ const NARROW = 640;
 const THE_SCREENS = [2560, 1920, 3440];
 /** What the browser says by itself while a file does not come, or nobody is at the port of the hub. */
 const NOT_THERE = /ERR_|Failed to load resource|WebSocket connection to/;
+/** "At once", in every window of a browser. */
+const AT_ONCE_MS = 1000;
+/** The font of a screen is there so long after the hub answers (openspec/specs/dashboard). */
+const FONT_MS = 10_000;
 /** Longer than Chrome shows no text for a font that it waits for. */
 const HANG_MS = 3500;
 
@@ -49,8 +57,7 @@ const section = async (tab, name) => {
 const hasFocus = (tab, name) =>
   tab.waitForFunction(
     (is) => document.activeElement.textContent.trim() === is,
-    name,
-    { timeout: 2000 }
+    name
   );
 const radio = (tab, group, name) =>
   tab.getByRole('radiogroup', { name: group }).getByRole('radio', { name });
@@ -69,8 +76,8 @@ export async function setLook(tab, look) {
 }
 
 /** Also in a tab that is behind another one: Chrome gives that one hardly a frame. */
-const until = (tab, isIt, timeout = 2000) =>
-  tab.waitForFunction(isIt, null, { polling: 20, timeout });
+const until = (tab, isIt) =>
+  tab.waitForFunction(isIt, null, { polling: 20, timeout: LIMIT });
 
 /** Runs in the page: what the general check of a window does not see. */
 function lookAtSection() {
@@ -260,9 +267,42 @@ async function checkScrolling({ newContext, openTab, openFile }) {
   await context.close();
 }
 
+/** Runs in the page, before anything else: when somebody chose something last, and when each part of the look changed. */
+function recordChoices() {
+  window.changedAt_ = {};
+  for (const type of ['click', 'keydown'])
+    addEventListener(type, () => (window.chosenAt_ = Date.now()), true);
+  new MutationObserver((changes) => {
+    for (const { attributeName } of changes)
+      window.changedAt_[attributeName] = Date.now();
+  }).observe(document, {
+    subtree: true,
+    attributeFilter: ['data-theme', 'data-motion'],
+  });
+}
+
+/** What was chosen last in the first of these tabs is in all of them, and was there at once. */
+async function isInAll(tabs, attribute, value) {
+  for (const tab of tabs)
+    await tab.locator(`html[${attribute}=${value}]`).waitFor();
+  const chosenAt = await tabs[0].evaluate(() => window.chosenAt_);
+  for (const tab of tabs) {
+    const changedAt = await tab.evaluate(
+      (one) => window.changedAt_[one],
+      attribute
+    );
+    const took = changedAt - chosenAt;
+    assert.ok(
+      took >= 0 && took <= AT_ONCE_MS,
+      `${attribute}=${value} came ${took} ms after the choice`
+    );
+  }
+}
+
 async function checkChoices({ address, newContext, openTab }) {
   const context = await newContext({ hasTouch: true, colorScheme: 'dark' });
   await context.addInitScript(recordFrames);
+  await context.addInitScript(recordChoices);
   const { tab, reports } = await openTab(context);
   const other = await openTab(context);
   const stranger = await openTab(await newContext({ colorScheme: 'dark' }));
@@ -275,10 +315,9 @@ async function checkChoices({ address, newContext, openTab }) {
   await tab.bringToFront();
   await tab.getByRole('link', { name: 'Settings' }).tap();
   await radio(tab, 'Theme', 'Pine').tap();
-  await tab.locator('html[data-theme=pine]').waitFor();
+  await isInAll([tab, other.tab], 'data-theme', 'pine');
   const pine = await groundOf(tab);
   assert.notEqual(pine, before);
-  await other.tab.locator('html[data-theme=pine]').waitFor({ timeout: 1000 });
   assert.equal(await groundOf(other.tab), pine);
   assert.equal(
     await tab.evaluate(
@@ -288,16 +327,14 @@ async function checkChoices({ address, newContext, openTab }) {
   );
   await radio(tab, 'Font', 'Atkinson').click();
   for (const one of [tab, other.tab])
-    await one.locator('html[data-font=atkinson]').waitFor({ timeout: 2000 });
+    await one.locator('html[data-font=atkinson]').waitFor();
   await radio(tab, 'Motion', 'Full').focus();
   await tab.keyboard.press('ArrowRight');
   await tab.keyboard.press('Enter');
   await radio(tab, 'Motion', 'Reduced')
     .and(tab.locator('[aria-checked=true]'))
     .waitFor();
-  await other.tab
-    .locator('html[data-motion=reduced]')
-    .waitFor({ timeout: 1000 });
+  await isInAll([tab, other.tab], 'data-motion', 'reduced');
 
   await tab.reload();
   await radio(tab, 'Font', 'Atkinson').waitFor();
@@ -399,8 +436,7 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
         [...document.fonts].filter(
           ({ family, status }) =>
             family.includes('Barlow') && status === 'loaded'
-        ).length >= 6,
-      10_000
+        ).length >= 6
     );
     await one.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
@@ -434,7 +470,12 @@ async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
   };
   const hasChangedOnce = async (font, what) => {
     for (const one of [tab, other])
-      await one.locator(`html[data-font=${font}]`).waitFor({ timeout: 10_000 });
+      await one
+        .locator(`html[data-font=${font}]`)
+        .waitFor({ timeout: FONT_MS });
+    // The texts change with the next look, and then nothing does.
+    for (const one of [tab, other])
+      await until(one, () => window.looks_.length > 1);
     await pause(200);
     for (const one of [tab, other]) {
       const looks = await looksOf(one);
@@ -573,7 +614,7 @@ async function checkFontAtLoad({ address, newContext, openTab }) {
     assert.match(await fontsOf(), /another/, `${font}: every file has come`);
     isLost = () => false;
     await tab.evaluate(() => void dispatchEvent(new Event('online')));
-    const end = Date.now() + 3000;
+    const end = Date.now() + FONT_MS;
     while ((await fontsOf()) !== name) {
       assert.ok(Date.now() < end, `${font}: still ${await fontsOf()}`);
       await pause(20);
@@ -589,7 +630,7 @@ async function checkKeys({ address, newContext, openTab }) {
   await tab.getByRole('status').getByText('Not signed in.').waitFor();
   /** The focus is set in the frame after the place is there, and a key that is faster would lose it again. */
   const isOpen = async (component) => {
-    await tab.locator(component).waitFor({ timeout: 2000 });
+    await tab.locator(component).waitFor();
     await tab.evaluate(
       () =>
         new Promise((done) =>
