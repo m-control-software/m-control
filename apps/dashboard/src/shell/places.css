@@ -168,7 +168,8 @@ mc-settings h3 {
 .page {
   display: block;
   overflow-y: auto;
-  padding: var(--sp-4) var(--sp-5);
+  /* Less at the sides where it is so narrow that the name of the section needs it. */
+  padding: var(--sp-4) min(var(--sp-5), 6%);
   /* A control that gets the focus comes into view with its ring. */
   scroll-padding-block: var(--sp-3);
 }
@@ -220,7 +221,7 @@ mc-settings h3 {
   align-items: start;
 }
 
-[data-layout='ultrawide'] .cols {
+[data-layout='ultrawide'] :is(.page header, .cols) {
   max-width: calc(var(--u) * 330);
 }
 
@@ -261,7 +262,6 @@ mc-settings h3 {
   grid-template-rows: calc(var(--u) * 22) calc(var(--u) * 11);
   align-items: stretch;
   justify-content: stretch;
-  gap: 0;
   padding: 0;
   background: var(--c-panel);
   color: var(--c-ink);
@@ -312,13 +312,13 @@ mc-settings h3 {
 .keys,
 .facts {
   display: grid;
-  margin: var(--sp-5) 0 0;
+  margin: 0;
   font-size: var(--fs-item);
 }
 
 .keys {
-  grid-template-columns: auto 1fr;
-  gap: var(--sp-5) var(--sp-6);
+  gap: var(--sp-5);
+  margin-top: var(--sp-5);
 }
 
 .facts {
@@ -326,15 +326,34 @@ mc-settings h3 {
 }
 
 /* What has no room beside its name goes below it. */
+.keys div,
 .facts div {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-1) var(--sp-5);
 }
 
+/* All of them beside their keys, on more lines if need be, or all below. */
+.keys dt {
+  flex: none;
+  min-width: calc(var(--u) * 15);
+}
+
+.keys dd {
+  flex: 1 0 calc(var(--u) * 28);
+}
+
 .facts dt {
   flex: none;
   min-width: calc(var(--u) * 24);
+}
+
+.page .facts + p {
+  margin-top: var(--sp-5);
+}
+
+.page p + p {
+  margin-top: var(--sp-2);
 }
 
 .keys dt,

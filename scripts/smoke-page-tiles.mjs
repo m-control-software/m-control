@@ -11,9 +11,12 @@
 //      as before when it is back.
 //   4. #/kitchen-sink comes from the hub, without a sign-in, and says that it is made up, also when it is
 //      scrolled.
+//   5. With reduced motion, chosen or asked for by the system, no tile moves. With another font, chosen in
+//      another window, every text has its place again.
 
 import assert from 'node:assert/strict';
 import { findProblems } from './look/measure.mjs';
+import { setLook } from './smoke-page-settings.mjs';
 import { WINDOWS, resizeWindow } from './smoke-page-shell.mjs';
 
 /** Two frames: what the first one has moved is drawn in the second. */
@@ -455,6 +458,43 @@ async function checkKitchenSink({ address, newContext, openTab }) {
   await tab.context().close();
 }
 
+async function checkLook(tab) {
+  await resize(tab, 1920, 1080);
+  const isMoving = async (isIt, what) => {
+    await settle(tab);
+    const count = await tab.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter(({ playState }) => playState === 'running').length
+    );
+    assert.equal(count > 0, isIt, `${what}: ${count} things move`);
+  };
+  await isMoving(true, 'full motion');
+  await setLook(tab, { motion: 'reduced' });
+  await isMoving(false, 'reduced motion');
+  await setLook(tab, { motion: 'full' });
+  await isMoving(true, 'full motion again');
+  await tab.emulateMedia({ reducedMotion: 'reduce' });
+  await isMoving(false, 'a system that asks for less');
+  await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const font of ['atkinson', 'inter', 'barlow']) {
+    await setLook(tab, { font });
+    await settle(tab);
+    await tab.evaluate(() =>
+      document.querySelector('mc-tiles').classList.add('stage')
+    );
+    const { problems } = await tab.evaluate(findProblems, {
+      touch: 0,
+      onTile: 0,
+      decide: 0,
+      textMin: 3.5,
+      minTouchPx: 0,
+    });
+    assert.deepEqual(problems, [], `twenty tiles in ${font}`);
+  }
+}
+
 /** @param newContext in a Chrome that shows its scroll bars */
 export async function checkTiles({
   address,
@@ -477,6 +517,7 @@ export async function checkTiles({
   const touch = await visit({ colorScheme: 'light', hasTouch: true });
   await checkWindows(mouse.tab);
   await checkNames(mouse.tab, touch.tab);
+  await checkLook(mouse.tab);
   for (const { reports } of [mouse, touch])
     assert.deepEqual(reports, [], 'the tiles: the browser reports');
   await touch.tab.context().close();

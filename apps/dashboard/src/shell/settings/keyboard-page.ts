@@ -9,8 +9,10 @@ import { KEYS } from './keys';
     <header><h2>Keyboard</h2></header>
     <dl class="keys">
       @for (one of keys; track one.key) {
-        <dt>{{ one.key }}</dt>
-        <dd>{{ one.does }}</dd>
+        <div>
+          <dt>{{ one.key }}</dt>
+          <dd>{{ one.does }}</dd>
+        </div>
       }
     </dl>
   `,

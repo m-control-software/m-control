@@ -1,7 +1,7 @@
 // A browser that is signed out with `mctl hub devices remove`, for smoke-page.mjs: what two real browsers
 // show then. The words in every window are in smoke-page-shell.mjs and smoke-page-demo.mjs.
 //
-//   1. The page says which device it is, and that is one line of the list.
+//   1. The section About says which device it is, and that is one line of the list.
 //   2. It is out within a second, in each of its tabs, and says so. It stays out after a reload.
 //   3. Another browser counts one device less, without a reload.
 //   4. `mctl hub open` in it signs it in as a new device.
@@ -9,7 +9,9 @@
 
 import assert from 'node:assert/strict';
 
-const AS = /signed in since [^,]+, as ([0-9a-f]{8})\./;
+const AS = /Signed in since [^,]+, as ([0-9a-f]{8})\./;
+const goTo = (tab, place) =>
+  tab.evaluate((to) => (location.hash = `#/${to}`), place);
 const OUT = 'It was removed with mctl hub devices';
 
 export async function checkDevices({ hub, newContext, openTab, openFile }) {
@@ -17,8 +19,12 @@ export async function checkDevices({ hub, newContext, openTab, openFile }) {
   const visit = async (context) => {
     const { tab, reports } = await openTab(context);
     await tab.goto(openFile());
+    await tab.getByText('This browser is signed in.').waitFor();
+    await goTo(tab, 'settings/about');
     await tab.getByText(AS).waitFor();
     const [, id] = AS.exec(await tab.locator('mc-shell').innerText());
+    await goTo(tab, '');
+    await tab.locator('mc-board').waitFor();
     // An old page would not have it.
     await tab.evaluate(() => (window.isSame = true));
     return { tab, reports, id };
@@ -61,19 +67,21 @@ export async function checkDevices({ hub, newContext, openTab, openFile }) {
   const again = await visit(mine);
   assert.notEqual(again.id, gone.id);
   // The other tab hears of it by itself.
+  await goTo(second.tab, 'settings/about');
   await second.tab.getByText(`as ${again.id}.`).waitFor();
   for (const { reports } of [gone, second, stays, again])
     assert.deepEqual(reports, [], 'the devices: the browser reports');
   await mine.close();
   await others.close();
 
-  // It has sessions, and says which device it is only without one.
   const demo = await openTab(await newContext());
   await demo.tab.goto(openFile('--demo'));
   await demo.tab.locator('mc-tile').first().waitFor();
-  const id = await demo.tab.evaluate(() =>
-    JSON.parse(localStorage['m-control.credential']).device.slice(0, 8)
-  );
+  // With sessions too.
+  await goTo(demo.tab, 'settings/about');
+  await demo.tab.getByText(AS).waitFor();
+  const [, id] = AS.exec(await demo.tab.locator('mc-shell').innerText());
+  await goTo(demo.tab, '');
   hub('devices', 'remove', '--demo', id);
   await demo.tab.getByText(`${OUT} --demo`).waitFor({ timeout: 1000 });
   assert.deepEqual(demo.reports, []);

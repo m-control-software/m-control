@@ -28,12 +28,11 @@ export const WINDOWS = [
 ];
 const PLACES = {
   '': 'mc-board',
-  'settings/appearance': 'mc-settings',
   nowhere: 'mc-no-such-place',
 };
 const WORDS = {
   'not signed in': 'signed in before',
-  'signed in': 'is signed in since',
+  'signed in': 'This browser is signed in.',
 };
 /** The smallest text, in pixels, in every window. */
 const TEXT_MIN_PX = 14;
@@ -87,7 +86,7 @@ function measure(textMin) {
   };
 }
 
-const groundOf = (tab) =>
+export const groundOf = (tab) =>
   tab.evaluate(
     () => getComputedStyle(document.documentElement).backgroundColor
   );
@@ -132,12 +131,13 @@ export async function resizeWindow(tab, width, height) {
  * What the page shows now, in this window: the right layout, and nothing cut, covered or too small.
  *
  * @param isOver a view lies over the board, so what is below it does not count
+ * @param mayScroll the classes of what may scroll here. Without it: anything, or nothing in a roomy window
  */
 export async function checkWindow(
   tab,
   [width, height, layout, roomy],
   what,
-  { shots, name, isOver = false }
+  { shots, name, isOver = false, mayScroll = roomy ? [] : null }
 ) {
   await resizeWindow(tab, width, height);
   // The layout of a new page: none of these windows is close enough to a border for the layout
@@ -153,7 +153,12 @@ export async function checkWindow(
   const found = await tab.evaluate(measure, TEXT_MIN_PX);
   assert.deepEqual(found.faults, [], what);
   assert.equal(found.pageScrolls, false, `${what}: the page scrolls`);
-  if (roomy) assert.deepEqual(found.scrolls, [], `${what}: scrolls`);
+  if (mayScroll)
+    assert.deepEqual(
+      found.scrolls.filter((one) => !mayScroll.includes(one)),
+      [],
+      `${what}: scrolls`
+    );
   await tab.evaluate(() =>
     document.querySelector('mc-shell').classList.add('stage')
   );
@@ -246,7 +251,7 @@ async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
 }
 
 /** In the page, before anything else: what each frame of it looks like. */
-function recordFrames() {
+export function recordFrames() {
   window.frames_ = [];
   const record = () => {
     const root = document.documentElement;
@@ -273,7 +278,10 @@ async function checkBrightness({ address, newContext, openTab }) {
 
   // By touch or mouse to the settings, and by keyboard there.
   await tab.getByRole('link', { name: 'Settings' }).click();
-  await tab.getByRole('radio', { name: 'System' }).focus();
+  await tab
+    .getByRole('radiogroup', { name: 'Brightness' })
+    .getByRole('radio', { name: 'System' })
+    .focus();
   await tab.keyboard.press('ArrowRight');
   await tab.keyboard.press('Enter');
   await tab.getByRole('radio', { name: 'Dark', checked: true }).waitFor();
@@ -291,7 +299,10 @@ async function checkBrightness({ address, newContext, openTab }) {
   assert.ok(frames.length > 0);
   assert.deepEqual([...new Set(frames)], [dark], 'every frame after a reload');
 
-  await tab.getByRole('radio', { name: 'System' }).click();
+  await tab
+    .getByRole('radiogroup', { name: 'Brightness' })
+    .getByRole('radio', { name: 'System' })
+    .click();
   assert.equal(await groundOf(tab), light);
   await tab.emulateMedia({ colorScheme: 'dark' });
   await tab.waitForFunction(
@@ -344,7 +355,7 @@ async function checkPlaces({
   await tab.goto(`${address}/${codes[0]}`);
   assert.equal(await hash(), '#/settings/appearance');
   await tab.getByRole('link', { name: 'Close' }).click();
-  await tab.getByText('signed in since').waitFor();
+  await tab.getByText('This browser is signed in.').waitFor();
   assert.equal(browsers(), before + 1, 'devices after three codes');
   for (let i = 0; i < 6; i++) {
     await tab.goBack();

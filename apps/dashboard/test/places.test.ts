@@ -194,7 +194,9 @@ describe('the list of the keys', () => {
   it('is on the page', async () => {
     const { page } = await openPage({ at: '/#/settings/keyboard' });
     expect(
-      [...page.querySelectorAll('.keys > *')].map((one) => one.textContent)
+      [...page.querySelectorAll('.keys :is(dt, dd)')].map(
+        (one) => one.textContent
+      )
     ).toEqual(KEYS.flatMap(({ key, does }) => [key, does]));
   });
 

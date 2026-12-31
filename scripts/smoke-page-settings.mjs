@@ -1,0 +1,589 @@
+// The settings of the page, for smoke-page.mjs: what only a real browser with the built page can show.
+//
+//   1. Each section in every window of WINDOWS: nothing cut, too small or outside of its part. In all six
+//      fonts in the narrowest windows and in two elsewhere, and with High contrast in each. Only the page of
+//      a section scrolls, and in the lowest window the list of the sections.
+//   2. In a low window the page of a section scrolls by keyboard, wheel and finger, down to its last line.
+//   3. A theme, a font and motion by touch, mouse and keyboard: at once, in the other window of that browser,
+//      in no other browser, and from the first frame of a page that is loaded. That nothing moves is in
+//      smoke-page-tiles.mjs, where something does.
+//   4. A font whose files do not come is not shown, and no text goes meanwhile: looked at in every frame,
+//      while the files hang, while only some of them come, and while the hub is stopped.
+//   5. Every key of the list does what its line says, and where the focus goes.
+//
+// The files of a font hang in the browser and not in a frozen hub, because Windows cannot freeze one.
+
+import assert from 'node:assert/strict';
+import {
+  WINDOWS,
+  checkWindow,
+  groundOf,
+  keepOldCredential,
+  recordFrames,
+  resizeWindow,
+} from './smoke-page-shell.mjs';
+
+const FONTS = ['barlow', 'sofia', 'inter', 'atkinson', 'iosevka', 'system'];
+const THEMES = ['panel', 'signal', 'pine', 'plum', 'harbour', 'contrast'];
+const SECTIONS = ['appearance', 'keyboard', 'about'];
+const NARROW = 640;
+/** What the browser says by itself while a file does not come, or nobody is at the port of the hub. */
+const NOT_THERE = /ERR_|Failed to load resource|WebSocket connection to/;
+/** Longer than Chrome shows no text for a font that it waits for. */
+const HANG_MS = 3500;
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const goTo = (tab, place) =>
+  tab.evaluate((to) => (location.hash = `#/${to}`), place);
+const section = async (tab, name) => {
+  await goTo(tab, `settings/${name}`);
+  await tab.locator(`mc-${name}-page`).waitFor();
+};
+/** It goes there a moment after the place is shown. */
+const hasFocus = (tab, name) =>
+  tab.waitForFunction(
+    (is) => document.activeElement.textContent.trim() === is,
+    name,
+    { timeout: 2000 }
+  );
+const radio = (tab, group, name) =>
+  tab.getByRole('radiogroup', { name: group }).getByRole('radio', { name });
+
+/** As another window of this browser does it. Without a font: the one of a page without a choice. */
+export async function setLook(tab, look) {
+  await tab.evaluate((entry) => {
+    localStorage['m-control.appearance'] = JSON.stringify(entry);
+    dispatchEvent(new StorageEvent('storage', { key: 'm-control.appearance' }));
+  }, look);
+  const { font = 'barlow' } = look;
+  await tab.waitForFunction(
+    (is) => (document.documentElement.dataset.font ?? 'barlow') === is,
+    font
+  );
+}
+
+/** Also in a tab that is behind another one: Chrome gives that one hardly a frame. */
+const until = (tab, isIt, timeout = 2000) =>
+  tab.waitForFunction(isIt, null, { polling: 20, timeout });
+
+/** Runs in the page: what the general check of a window does not see. */
+function lookAtSection() {
+  const faults = [];
+  const boxOf = (one) => one.getBoundingClientRect();
+  const isIn = (one, part) =>
+    boxOf(one).top >= boxOf(part).top - 0.5 &&
+    boxOf(one).bottom <= boxOf(part).bottom + 0.5;
+  const list = document.querySelector('.sections-list');
+  const open = list.querySelectorAll('[aria-current=page]');
+  if (open.length !== 1 || !isIn(open[0], list))
+    faults.push('the open section is not in view');
+  const close = boxOf(document.querySelector('.sections > .btn'));
+  if (close.bottom > innerHeight || close.top < boxOf(list).bottom - 0.5)
+    faults.push('"Close" is not in view');
+  const page = document.querySelector('.page');
+  const ground = getComputedStyle(page).backgroundColor;
+  for (const one of page.querySelectorAll('.pick')) {
+    const name = one.textContent.trim();
+    const line = /rgba?\([^)]*\)/.exec(getComputedStyle(one).boxShadow)?.[0];
+    if (!line || line === ground || /^rgba.*, 0\)$/.test(line))
+      faults.push(`${name}: no line around it`);
+    if (boxOf(one).right > boxOf(page).right)
+      faults.push(`${name}: outside of its page`);
+  }
+  const check = page.querySelector('.theme-check');
+  if (check) {
+    const range = document.createRange();
+    range.selectNodeContents(check.parentElement.querySelector('.theme-name'));
+    if (boxOf(check).bottom > boxOf(range).top)
+      faults.push('the check of the theme touches its name');
+    const [inside, tile] = [boxOf(check), boxOf(check.parentElement)];
+    if (inside.right > tile.right || inside.top < tile.top)
+      faults.push('the check of the theme is outside of its tile');
+  }
+  return faults;
+}
+
+async function checkSections({ openTab, newContext, openFile, shots }) {
+  for (const colorScheme of ['dark', 'light']) {
+    const isFirst = colorScheme === 'dark';
+    const context = await newContext({
+      colorScheme,
+      hasTouch: !isFirst,
+      locale: 'en-US',
+      timezoneId: 'UTC',
+    });
+    const { tab, reports } = await openTab(context);
+    await tab.goto(openFile());
+    await tab.getByText('This browser is signed in.').waitFor();
+    // Each font is there once, so that no picture is of another one.
+    for (const font of FONTS) await setLook(tab, { font });
+    const look = async (window, name, looks) => {
+      const [width, height] = window;
+      const what = [`${width}x${height}`, colorScheme, name, looks]
+        .flatMap((one) => (typeof one === 'string' ? one : Object.values(one)))
+        .join('-');
+      await setLook(tab, looks);
+      await section(tab, name);
+      await checkWindow(tab, window, what, {
+        shots,
+        name: what,
+        mayScroll: ['page', ...(height === 240 ? ['sections-list'] : [])],
+      });
+      assert.deepEqual(await tab.evaluate(lookAtSection), [], what);
+    };
+    for (const window of WINDOWS) {
+      const fonts =
+        window[0] === NARROW ? FONTS : isFirst ? ['barlow', 'atkinson'] : [];
+      // Touch makes the controls larger, and that matters where there is the least room.
+      const isAll = isFirst || window[1] === 240;
+      if (isAll)
+        for (const font of fonts)
+          for (const name of SECTIONS) await look(window, name, { font });
+      await look(window, 'appearance', { theme: 'contrast' });
+    }
+    // Each theme has other lines, and none has another size.
+    for (const theme of THEMES) {
+      await setLook(tab, { theme });
+      assert.deepEqual(await tab.evaluate(lookAtSection), [], theme);
+    }
+    assert.deepEqual(reports, [], 'the sections: the browser reports');
+    await context.close();
+  }
+}
+
+/** Runs in the page: is the end of it in view, and how far is it scrolled? */
+const placeOfPage = () => {
+  const page = document.querySelector('.page');
+  const last = page.querySelector('.cols') ?? page.lastElementChild;
+  return {
+    at: page.scrollTop,
+    isScrolling: page.scrollHeight > page.clientHeight,
+    isAtEnd:
+      last.getBoundingClientRect().bottom <=
+      page.getBoundingClientRect().bottom,
+    hasFocus: document.activeElement === page,
+  };
+};
+
+async function checkScrolling({ address, newContext, openTab }) {
+  const context = await newContext({ hasTouch: true });
+  // The longest that it says, and a line below the last control.
+  await context.addInitScript(keepOldCredential);
+  const { tab, reports } = await openTab(context);
+  await tab.emulateMedia({ reducedMotion: 'reduce' });
+  await tab.goto(address);
+  await tab.getByRole('status').getByText('signed in before').waitFor();
+  await setLook(tab, { font: 'atkinson' });
+  const cdp = await context.newCDPSession(tab);
+  const reach = async (isIt, act, what) => {
+    for (let i = 0; i < 80; i++) {
+      const place = await tab.evaluate(placeOfPage);
+      if (isIt(place)) return;
+      await act();
+      await pause(20);
+    }
+    assert.fail(`${what}: ${JSON.stringify(await tab.evaluate(placeOfPage))}`);
+  };
+  const isAtEnd = (place) => place.isAtEnd;
+  const isAtStart = (place) => place.at === 0;
+  let withText = 0;
+  for (const [width, height] of [
+    [844, 300],
+    [640, 240],
+  ])
+    for (const name of SECTIONS) {
+      const what = `${name} in ${width} × ${height}`;
+      await goTo(tab, '');
+      await tab.locator('mc-board').waitFor();
+      await resizeWindow(tab, width, height);
+      // By the keyboard alone, from the board on.
+      await tab.getByRole('link', { name: 'Settings' }).focus();
+      await tab.keyboard.press('Enter');
+      await hasFocus(tab, 'Appearance');
+      for (let i = SECTIONS.indexOf(name); i > 0; i--)
+        await tab.keyboard.press('ArrowDown');
+      await tab.keyboard.press('Enter');
+      await tab.locator(`mc-${name}-page`).waitFor();
+      await tab.locator('.sections a[aria-current=page]:focus').waitFor();
+      const { isScrolling } = await tab.evaluate(placeOfPage);
+      if (name !== 'keyboard' || height === 240) assert.ok(isScrolling, what);
+      if (!isScrolling) continue;
+      await tab.keyboard.press('ArrowRight');
+      const focusOf = () =>
+        tab.evaluate(() => document.activeElement.textContent);
+      const press = (key) => async () => {
+        const before = await focusOf();
+        await tab.keyboard.press(key);
+        // It scrolls beyond the first and the last control, and they may leave the view then.
+        if (name !== 'appearance' || (await focusOf()) === before) return;
+        const isWhole = await tab.evaluate(() => {
+          const one = document.activeElement.getBoundingClientRect();
+          const page = document.querySelector('.page').getBoundingClientRect();
+          return (
+            document.activeElement.closest('.page') !== null &&
+            one.top >= page.top &&
+            one.bottom <= page.bottom
+          );
+        });
+        assert.ok(isWhole, `${what}: the control with the focus is not whole`);
+      };
+      if (name !== 'appearance') {
+        withText++;
+        assert.ok((await tab.evaluate(placeOfPage)).hasFocus, what);
+      }
+      await reach(isAtEnd, press('ArrowDown'), `${what}, down`);
+      await reach(isAtStart, press('ArrowUp'), `${what}, up`);
+
+      const { x, y, width: w } = await tab.locator('.page').boundingBox();
+      await tab.mouse.move(x + w / 2, y + 100);
+      await reach(isAtEnd, () => tab.mouse.wheel(0, 200), `${what}, wheel`);
+      await tab.locator('.page').evaluate((page) => (page.scrollTop = 0));
+      const touch = (type, dy) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints:
+            dy === undefined ? [] : [{ x: x + w / 2, y: y + 200 - dy }],
+        });
+      const swipe = async () => {
+        await touch('touchStart', 0);
+        for (const dy of [40, 80, 120, 160]) await touch('touchMove', dy);
+        await touch('touchEnd');
+      };
+      await reach(isAtEnd, swipe, `${what}, a finger`);
+      assert.equal(
+        await tab.evaluate(() => document.documentElement.scrollTop),
+        0
+      );
+    }
+  assert.equal(withText, 3);
+  assert.deepEqual(reports, [], 'the scrolling: the browser reports');
+  await context.close();
+}
+
+async function checkChoices({ address, newContext, openTab }) {
+  const context = await newContext({ hasTouch: true, colorScheme: 'dark' });
+  await context.addInitScript(recordFrames);
+  const { tab, reports } = await openTab(context);
+  const other = await openTab(context);
+  const stranger = await openTab(await newContext({ colorScheme: 'dark' }));
+  await tab.goto(address);
+  await other.tab.goto(address);
+  await stranger.tab.goto(address);
+  const before = await groundOf(tab);
+
+  // Chrome gives a tab behind another one hardly a frame, and a tap waits for some.
+  await tab.bringToFront();
+  await tab.getByRole('link', { name: 'Settings' }).tap();
+  await radio(tab, 'Theme', 'Pine').tap();
+  await tab.locator('html[data-theme=pine]').waitFor();
+  const pine = await groundOf(tab);
+  assert.notEqual(pine, before);
+  await other.tab.locator('html[data-theme=pine]').waitFor({ timeout: 1000 });
+  assert.equal(await groundOf(other.tab), pine);
+  assert.equal(
+    await tab.evaluate(
+      () => document.querySelector('meta[name=theme-color]').content
+    ),
+    pine
+  );
+  await radio(tab, 'Font', 'Atkinson').click();
+  for (const one of [tab, other.tab])
+    await one.locator('html[data-font=atkinson]').waitFor({ timeout: 2000 });
+  await radio(tab, 'Motion', 'Full').focus();
+  await tab.keyboard.press('ArrowRight');
+  await tab.keyboard.press('Enter');
+  await radio(tab, 'Motion', 'Reduced')
+    .and(tab.locator('[aria-checked=true]'))
+    .waitFor();
+  await other.tab
+    .locator('html[data-motion=reduced]')
+    .waitFor({ timeout: 1000 });
+
+  await tab.reload();
+  await radio(tab, 'Font', 'Atkinson').waitFor();
+  const frames = await tab.evaluate(() => window.frames_);
+  assert.deepEqual([...new Set(frames)], [pine], 'every frame after a reload');
+  assert.deepEqual(
+    await tab.evaluate(() => ({ ...document.documentElement.dataset })),
+    { layout: 'desktop', theme: 'pine', font: 'atkinson', motion: 'reduced' }
+  );
+  assert.equal(await groundOf(stranger.tab), before, 'another browser');
+  assert.equal(await stranger.tab.locator('html[data-font]').count(), 0);
+
+  // The system asks for less motion, and "Full" says that it is so.
+  await radio(tab, 'Motion', 'Full').click();
+  await tab.emulateMedia({ reducedMotion: 'reduce' });
+  await tab.getByText('The system asks for less motion').waitFor();
+  for (const one of [reports, other.reports, stranger.reports])
+    assert.deepEqual(one, [], 'the choices: the browser reports');
+  await context.close();
+  await stranger.tab.context().close();
+}
+
+/**
+ * Runs in the page, and looks at it in every frame from then on, and between them: how wide its texts are. A text that waits
+ * for its font is not drawn and has the width of another font, so each width that is not the one of before
+ * or after is a text that was gone, or in a third font.
+ */
+function watchTexts() {
+  // As the name of a session can be. Latin alone does not have these letters.
+  const name = document.createElement('p');
+  name.textContent = 'Zażółć gęślą jaźń';
+  name.className = 'is-watched';
+  document.querySelector('.lane-body').append(name);
+  const strong = name.cloneNode(true);
+  strong.style.fontWeight = '700';
+  name.after(strong);
+  window.looks_ = [];
+  const range = document.createRange();
+  const look = () => {
+    const texts = document.querySelectorAll(
+      '.is-watched, .version, .tab span, .sections h2, .sections a, .page h3, .page h2'
+    );
+    const widths = [...texts].map((one) => {
+      range.selectNodeContents(one);
+      return range.getBoundingClientRect().width.toFixed(1);
+    });
+    const now = widths.join(' ');
+    if (window.looks_.at(-1) !== now) window.looks_.push(now);
+    window.lookCount_ = (window.lookCount_ ?? 0) + 1;
+  };
+  const inEveryFrame = () => {
+    look();
+    requestAnimationFrame(inEveryFrame);
+  };
+  inEveryFrame();
+  // A tab that is behind another one has hardly a frame.
+  setInterval(look, 10);
+}
+
+async function checkFontOnItsWay({ address, hub, newContext, openTab }) {
+  const context = await newContext({ colorScheme: 'dark' });
+  /** What happens to a file: it comes, it hangs until it may come, or it fails. */
+  let fateOf = () => 'comes';
+  const hanging = [];
+  await context.route('**/media/*.woff2', async (route) => {
+    const fate = fateOf(route.request().url());
+    if (fate === 'fails') return route.abort();
+    if (fate === 'hangs')
+      await new Promise((resolve) => hanging.push({ route, resolve }));
+    return fateOf(route.request().url()) === 'fails'
+      ? route.abort()
+      : route.continue();
+  });
+  const setFate = (next) => {
+    fateOf = next;
+    for (const one of hanging.splice(0)) {
+      if (fateOf(one.route.request().url()) === 'hangs') hanging.push(one);
+      else one.resolve();
+    }
+  };
+  const tabs = [await openTab(context), await openTab(context)];
+  const [{ tab }, { tab: other }] = tabs;
+  for (const one of [tab, other]) {
+    await one.goto(address);
+    await one.getByRole('status').getByText('Not signed in.').waitFor();
+    await one.evaluate(() => document.fonts.ready);
+  }
+  await tab.bringToFront();
+  await section(tab, 'keyboard');
+  for (const one of [tab, other]) {
+    await one.evaluate(watchTexts);
+    // Barlow has those letters in files of their own.
+    await one.evaluate(() => document.fonts.ready);
+    await until(one, () =>
+      [...document.fonts].every(({ status }) => status !== 'loading')
+    );
+    await one.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+    );
+  }
+  const forget = () =>
+    Promise.all(
+      [tab, other].map((one) =>
+        one.evaluate(() => (window.looks_ = window.looks_.slice(-1)))
+      )
+    );
+  const looksOf = (one) => one.evaluate(() => window.looks_);
+  const isAsBefore = async (what) => {
+    for (const one of [tab, other]) {
+      assert.equal((await looksOf(one)).length, 1, `${what}: a text changed`);
+      assert.equal(
+        await one.evaluate(() => document.documentElement.dataset.font),
+        undefined,
+        what
+      );
+    }
+  };
+  const hasChangedOnce = async (font, what) => {
+    for (const one of [tab, other]) {
+      await one.locator(`html[data-font=${font}]`).waitFor({ timeout: 10_000 });
+      await pause(300);
+      const looks = await looksOf(one);
+      assert.equal(looks.length, 2, `${what}: ${looks.join('\n')}`);
+    }
+  };
+  // ----- They hang, all of them. Also the names in the list are there. -----
+  setFate(() => 'hangs');
+  await section(tab, 'appearance');
+  await tab.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+  );
+  await forget();
+  const names = () =>
+    tab.locator('[aria-labelledby=font]').evaluate((list) =>
+      [...list.querySelectorAll('button')].map((one) => {
+        const range = document.createRange();
+        range.selectNodeContents(one.firstChild);
+        return [
+          one.dataset.font ?? '',
+          range.getBoundingClientRect().width.toFixed(1),
+        ].join(' ');
+      })
+    );
+  const namesBefore = await names();
+  assert.deepEqual(
+    namesBefore.map((one) => one.split(' ')[0]),
+    ['', '', '', '', '', 'system']
+  );
+  const picture = () => other.locator('.lane').screenshot();
+  const pictureBefore = await picture();
+  await radio(tab, 'Font', 'Inter Tight').click();
+  const end = Date.now() + HANG_MS;
+  while (Date.now() < end) {
+    assert.ok(pictureBefore.equals(await picture()), 'the lane has changed');
+    await pause(50);
+  }
+  assert.ok(hanging.length >= 4, `${hanging.length} files hang`);
+  await isAsBefore('all files hang');
+  assert.deepEqual(await names(), namesBefore);
+
+  // ----- Latin comes, and the rest does not. Then the hub goes away between the two weights. -----
+  setFate((url) => (url.includes('latin-ext') ? 'hangs' : 'comes'));
+  await pause(400);
+  await isAsBefore('the letters of Polish hang');
+  setFate((url) => (/inter-tight-700-latin-ext/.test(url) ? 'fails' : 'comes'));
+  await pause(400);
+  await isAsBefore('one weight has failed');
+
+  // ----- The hub is heard again. -----
+  setFate(() => 'comes');
+  for (const one of [tab, other])
+    await one.evaluate(() => void dispatchEvent(new Event('online')));
+  await hasChangedOnce('inter', 'after the files hung');
+  for (const one of [tab, other]) {
+    const count = await one.evaluate(() => window.lookCount_);
+    assert.ok(count > 200, `it was looked at only ${count} times`);
+  }
+
+  // ----- The hub is stopped: the files fail at once. -----
+  await setLook(tab, {});
+  await setLook(other, {});
+  await forget();
+  hub('stop');
+  try {
+    for (const one of [tab, other])
+      await one.getByText('The hub does not answer.').waitFor();
+    await radio(tab, 'Font', 'Iosevka').click();
+    await pause(1000);
+    await isAsBefore('the hub is stopped');
+  } finally {
+    hub('start');
+  }
+  await hasChangedOnce('iosevka', 'after the hub was stopped');
+  for (const { reports } of tabs)
+    for (const report of reports) assert.match(report, NOT_THERE);
+  await context.close();
+}
+
+async function checkKeys({ address, newContext, openTab }) {
+  const { tab, reports } = await openTab(await newContext());
+  await tab.goto(address);
+  await tab.getByRole('status').getByText('Not signed in.').waitFor();
+  const isOpen = (component) =>
+    tab.locator(component).waitFor({ timeout: 2000 });
+  await tab.keyboard.press('?');
+  await isOpen('mc-keyboard-page');
+  await hasFocus(tab, 'Keyboard');
+  const DOES = {
+    Arrows: async () => {
+      for (const [key, name] of [
+        ['ArrowDown', 'About'],
+        ['ArrowUp', 'Keyboard'],
+        ['ArrowUp', 'Appearance'],
+        ['ArrowRight', 'Panel'],
+      ]) {
+        // So that there is something on the right.
+        if (key === 'ArrowRight') await tab.keyboard.press('Enter');
+        if (key === 'ArrowRight') await isOpen('mc-appearance-page');
+        await tab.keyboard.press(key);
+        await hasFocus(tab, name);
+      }
+      await tab.keyboard.press('ArrowLeft');
+      assert.ok(await tab.locator('.sections a:focus').count(), 'ArrowLeft');
+    },
+    Enter: async () => {
+      await radio(tab, 'Theme', 'Panel').focus();
+      await tab.keyboard.press('ArrowRight');
+      await tab.keyboard.press('Enter');
+      await tab.locator('html[data-theme=signal]').waitFor();
+    },
+    Esc: async () => {
+      await tab.keyboard.press('Escape');
+      await isOpen('mc-board');
+      await hasFocus(tab, 'Settings');
+      await tab.keyboard.press('Enter');
+      await isOpen('mc-settings');
+      await hasFocus(tab, 'Appearance');
+    },
+    '?': async () => {
+      await radio(tab, 'Theme', 'Pine').focus();
+      await tab.keyboard.press('?');
+      await isOpen('mc-keyboard-page');
+      await hasFocus(tab, 'Keyboard');
+    },
+  };
+  assert.deepEqual(
+    await tab.locator('.keys dt').allInnerTexts(),
+    Object.keys(DOES)
+  );
+  for (const does of Object.values(DOES)) await does();
+
+  // Three sections later, one step back leads to the board.
+  await section(tab, 'keyboard');
+  await tab.getByRole('link', { name: 'Close' }).click();
+  await isOpen('mc-board');
+  await hasFocus(tab, 'Settings');
+  await tab.getByRole('link', { name: 'Settings' }).click();
+  for (const name of ['Keyboard', 'About', 'Appearance'])
+    await tab
+      .getByRole('navigation', { name: 'Settings' })
+      .getByRole('link', { name })
+      .click();
+  await tab.goBack();
+  await isOpen('mc-board');
+  await hasFocus(tab, 'Settings');
+  await tab.keyboard.press('Enter');
+  await isOpen('mc-settings');
+  await tab.getByRole('link', { name: 'Agents' }).focus();
+  await tab.keyboard.press('Enter');
+  await isOpen('mc-board');
+  await hasFocus(tab, 'Agents');
+  assert.deepEqual(reports, [], 'the keys: the browser reports');
+  await tab.context().close();
+}
+
+export async function checkSettings(use, only) {
+  for (const check of [
+    checkKeys,
+    checkChoices,
+    checkScrolling,
+    checkFontOnItsWay,
+    checkSections,
+  ]) {
+    if (only && !only.split(',').includes(check.name)) continue;
+    const t = Date.now();
+    await check(use);
+    if (process.env.ONLY !== undefined) console.log(check.name, Date.now() - t);
+  }
+}

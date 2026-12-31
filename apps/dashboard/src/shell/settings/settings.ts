@@ -1,5 +1,12 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Places } from '../places';
 import { SECTIONS } from './sections';
@@ -12,7 +19,7 @@ import { SECTIONS } from './sections';
   template: `
     <nav class="sections" aria-label="Settings">
       <h2>Settings</h2>
-      <div class="sections-list">
+      <div #list class="sections-list">
         @for (section of sections; track section.at) {
           <!-- In the place of the one before, so that the back button leads out of the settings. -->
           <a
@@ -35,6 +42,23 @@ export class Settings {
   private readonly document = inject(DOCUMENT);
   protected readonly places = inject(Places);
   protected readonly sections = SECTIONS;
+  private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
+
+  constructor() {
+    const destroyed = inject(DestroyRef);
+    // Where the list scrolls, the open section is in view: from the start, and in every window. After a
+    // change of the section the focus brings it there.
+    afterNextRender(() => {
+      const list = this.list().nativeElement;
+      const watch = new ResizeObserver(() =>
+        list
+          .querySelector('[aria-current]')
+          ?.scrollIntoView?.({ block: 'nearest' })
+      );
+      watch.observe(list);
+      destroyed.onDestroy(() => watch.disconnect());
+    });
+  }
 
   /** Not when something that lies over the settings has taken the key. */
   protected leave(event: Event) {
