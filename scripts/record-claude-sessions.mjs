@@ -1838,7 +1838,7 @@ class Guide {
         lines.push('');
       } else lines.push(`  ${++n}. ${this.#fill(step)}`);
     }
-    lines.push(`  ${n + 1}. Press Enter here.`, '');
+    lines.push(`  ${n + 1}. Come back to this window, and press Enter.`, '');
     this.#say(lines.join('\n'));
   }
 
