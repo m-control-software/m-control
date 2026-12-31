@@ -231,7 +231,7 @@ holds that item back.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
   **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Parts 2 and 5 to 9 are left,** best with one set of installs, before B-108.
+  **Parts 2 and 5 to 10 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
@@ -257,6 +257,8 @@ holds that item back.
      Install the page of the demo as an app too: it is called "m-control demo" in the taskbar (B-129).
   9. **B-126:** with the dashboard open in your browser, `mctl hub devices`: the line with "1 page open" has the number that the page says. `mctl hub open` in a second browser, then
      `mctl hub devices remove` with the number of that one: its page says within a second that it is not signed in, and the first page counts one device less.
+  10. **B-125:** with the installed hub, `mctl hub start --demo`, then `mctl hub open --demo`: eight large tiles, two of them lit. Point at a name that is cut: it is shown in full. Drag the window low and narrow: the tiles
+     become small, the board scrolls at last, and no status and no time is cut. `mctl hub stop --demo`: within two seconds no tile is lit, and each says what it was. The same with `--demo=twenty` and `--demo=long-names`.
 
 ---
 
@@ -1272,7 +1274,7 @@ installed as an app.
 Merged on 2026-12-30 as 3832b76 (#60), verified there. By hand: O-15 part 6. Whether the 5 % at the border of a layout feels right, only a hand can say.
 
 ### B-125 · Tiles and the kitchen sink
-`doing` · M · deps: B-124 · branch: b-125-tiles-and-the-kitchen-sink
+`done` · M · deps: B-124
 Part 4 of 4, cut from B-105 on 2026-12-30. The tile, large and compact, in every status; tooltips for names that are cut
 (`docs/design/README.md`, "Names that do not fit"); a kitchen-sink place that shows every component in every state, which `pnpm look`
 then checks instead of its specimen, or real components are not covered. A tile that is too low for all its lines becomes the compact
@@ -1285,7 +1287,8 @@ pictures of the built page. The mockup and `docs/design/README.md` decide how a 
 Done when: `pnpm look` checks the real components in every theme and font, and in a low window (844 × 300, where the spike cut the
 minutes) no status and no time is cut.
 Built in the night to 2026-12-31 at d80a3e7 (#66), verified there, three runs of CI green. **Answered by the owner on 2026-12-31, as advised:** 1 A, 2 B, 3 A, 4 A, **5 B (a tile that was already "No reading" keeps
-its own, older time: a change of what is built)**, 6 B, 7 A now and B with B-111, 8 the sentences stay, 9 A. It may be merged when the verifier accepts the last changes and CI is green. What is left for later is in B-131.
+its own, older time: a change of what is built)**, 6 B, 7 A now and B with B-111, 8 the sentences stay, 9 A. 
+Merged on 2026-12-31 as e5ae3de (#66), verified there. By hand: O-15 part 10, and O-6 on the Xeneon. What is left for later is in B-131.
 
 ### B-126 · List and remove signed-in devices
 `done` · S · deps: B-105
@@ -1391,6 +1394,7 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
 - The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
+- `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
 - `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
 
