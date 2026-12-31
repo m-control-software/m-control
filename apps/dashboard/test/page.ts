@@ -50,7 +50,7 @@ export const SIGNED_IN: Extract<HubState, { is: 'live' }> = {
 export const textOf = (element: Element | null | undefined) =>
   element?.innerHTML
     .replace(/<!--[^]*?-->/g, '')
-    .replace(/<\/(?:p|h2|div|section|button)>/g, ' ')
+    .replace(/<\/(?:p|h2|dt|div|section|button)>/g, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -61,7 +61,7 @@ export async function openPage({
   state = SIGNED_IN as HubState,
   size = [1920, 1080] as [number, number],
 } = {}) {
-  fakeSystem();
+  const system = fakeSystem();
   const layout = fakeLayout();
   resizeTo(...size);
   history.replaceState(null, '', at);
@@ -85,6 +85,7 @@ export async function openPage({
   return {
     page,
     hub,
+    system,
     layout,
     router,
     settle: () => fixture.whenStable(),

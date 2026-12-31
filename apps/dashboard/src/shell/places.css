@@ -98,6 +98,10 @@ mc-settings {
   min-height: 0;
 }
 
+mc-settings > router-outlet {
+  display: none;
+}
+
 mc-settings h2 {
   font-size: var(--fs-title);
   font-weight: var(--fw-strong);
@@ -112,8 +116,8 @@ mc-settings h3 {
 
 .sections,
 .page {
+  min-width: 0;
   min-height: 0;
-  overflow-y: auto;
   background: var(--c-panel);
 }
 
@@ -128,9 +132,21 @@ mc-settings h3 {
   margin: 0 var(--sp-2) var(--sp-2);
 }
 
+/* Where there is no room for all of them they scroll, and "Close" stays below them. */
+.sections-list {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-height: var(--touch-often);
+  overflow-y: auto;
+}
+
 .sections .pick {
+  --pick-line: 0 0 transparent;
   min-height: var(--touch-often);
   flex: none;
+  justify-content: flex-start;
   background: transparent;
   font-size: var(--fs-item);
 }
@@ -148,8 +164,19 @@ mc-settings h3 {
   margin-top: auto;
 }
 
+/* The page of a section. It is the one part of the settings that scrolls in any window without room. */
 .page {
+  display: block;
+  overflow-y: auto;
   padding: var(--sp-4) var(--sp-5);
+  /* A control that gets the focus comes into view with its ring. */
+  scroll-padding-block: var(--sp-3);
+}
+
+/* It has the focus only when it scrolls and has no control. */
+.page:focus-visible {
+  outline: var(--line-focus) solid var(--c-focus);
+  outline-offset: calc(var(--line-focus) * -1);
 }
 
 .page header {
@@ -158,6 +185,11 @@ mc-settings h3 {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--sp-2) var(--sp-4);
+}
+
+/* The name of a section can be long, so it follows the width of the font. */
+.page header h2 {
+  font-size: calc(var(--fs-title) * var(--fit));
 }
 
 .page header span {
@@ -169,9 +201,155 @@ mc-settings h3 {
   margin: var(--sp-5) 0 var(--sp-2);
 }
 
+.page p {
+  max-width: calc(var(--u) * 150);
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-text);
+  color: var(--c-mute);
+  line-height: var(--lh-read);
+}
+
+/* Two columns when each has room for what is in it. */
+.cols {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--u) * 95)), 1fr)
+  );
+  gap: 0 var(--sp-7);
+  align-items: start;
+}
+
+[data-layout='ultrawide'] .cols {
+  max-width: calc(var(--u) * 330);
+}
+
+/* Three in a row, or two where three have no room. */
 .choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(calc(var(--u) * 26), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc(var(--u) * 27), 30%), 1fr)
+  );
   gap: var(--sp-1);
-  max-width: calc(var(--u) * 122);
+}
+
+.choices.is-two {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc(var(--u) * 27), 45%), 1fr)
+  );
+}
+
+.pick[data-font] {
+  font-family: var(--font);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc(var(--u) * 31), 30%), 1fr)
+  );
+  gap: var(--sp-2);
+}
+
+/* In the colours of the theme that it stands for, so its lines are the ones of that theme too. */
+.pick.theme {
+  --pick-line: inset 0 0 0 var(--line-control) var(--c-edge);
+  display: grid;
+  grid-template-rows: calc(var(--u) * 22) calc(var(--u) * 11);
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 0;
+  padding: 0;
+  background: var(--c-panel);
+  color: var(--c-ink);
+}
+
+.pick.theme[aria-checked='true'] {
+  --pick-line: inset 0 0 0 var(--line-selected) var(--c-ink);
+}
+
+.theme-colours {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  gap: calc(var(--u) * 0.8);
+  padding: var(--sp-2) var(--sp-2) 0;
+}
+
+.theme-colours i {
+  border-radius: var(--r-button);
+  background: var(--c-need);
+}
+
+.theme-colours i:nth-child(2) {
+  background: var(--c-tile);
+}
+
+.theme-colours i:nth-child(3) {
+  background: var(--c-plate);
+}
+
+.theme-name {
+  align-self: center;
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-theme);
+  text-align: start;
+}
+
+/* In the corner: "High contrast" leaves no room for it beside the name. */
+.pick .theme-check {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  padding: var(--sp-1);
+  border-radius: var(--r-button);
+  background: var(--c-ink);
+  color: var(--c-panel);
+}
+
+.keys,
+.facts {
+  display: grid;
+  margin: var(--sp-5) 0 0;
+  font-size: var(--fs-item);
+}
+
+.keys {
+  grid-template-columns: auto 1fr;
+  gap: var(--sp-5) var(--sp-6);
+}
+
+.facts {
+  gap: var(--sp-4);
+}
+
+/* What has no room beside its name goes below it. */
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-5);
+}
+
+.facts dt {
+  flex: none;
+  min-width: calc(var(--u) * 24);
+}
+
+.keys dt,
+.facts dt {
+  font-weight: var(--fw-strong);
+}
+
+.keys dd,
+.facts dd {
+  margin: 0;
+  color: var(--c-mute);
+}
+
+.page .logo {
+  width: min(100%, calc(var(--u) * 78));
+  height: auto;
+  margin: var(--sp-5) 0 var(--sp-3);
 }
