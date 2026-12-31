@@ -2,8 +2,8 @@
 //
 // Not found, because nothing tells it from any other word: a name of a person, a client, a
 // project or a machine, and a path without a folder of a user in it, such as
-// `D:\work\<client>`. Nor the name and the address in the data of a commit, which is no
-// file. A reviewer looks for those (REVIEW.md).
+// `D:\work\<client>`. A reviewer looks for those (REVIEW.md). Nor what is in the data of a
+// commit, which is no file: scripts/commits.mjs looks for the addresses there.
 
 import { basename } from 'node:path';
 import { problemsOfRecording, TOKENS } from './record-claude-sessions.mjs';
@@ -23,6 +23,15 @@ const PATH = {
   use: 'a placeholder, such as <name> or "someone"',
   counts: isSomebody,
 };
+
+/**
+ * A mail address, also as it is in a web address: what is in front of the `@`, and the
+ * domain. scripts/commits-rules.mjs looks for the same in a commit.
+ */
+export const MAIL =
+  /(?<![A-Za-z0-9._%+-])([A-Za-z0-9._+-]{1,64})(?:@|%40)((?:[A-Za-z0-9-]{1,63}[.]){1,8}[A-Za-z]{2,24})(?![\w-]|[.]\w)/gi;
+/** Of a program. Only in files: in a commit it can still name a company. */
+const NO_MAILBOX = /^(?:git|no-?reply)@/i;
 
 /** For examples: RFC 2606 and 6761, and addresses that belong to no person. */
 const NO_PERSON =
@@ -69,9 +78,11 @@ const PATTERNS = [
   {
     what: 'a mail address',
     use: 'one at example.com',
-    find: /(?<![A-Za-z0-9._%+-])((?!git@|no-?reply@)[A-Za-z0-9._+-]{1,64})(?:@|%40)((?:[A-Za-z0-9-]{1,63}[.]){1,8}[A-Za-z]{2,24})(?![\w-]|[.]\w)/gi,
-    counts: ([, , domain]) =>
-      !NO_PERSON.test(domain) && !FILE_ENDING.test(domain),
+    find: MAIL,
+    counts: ([text, , domain]) =>
+      !NO_MAILBOX.test(text) &&
+      !NO_PERSON.test(domain) &&
+      !FILE_ENDING.test(domain),
   },
   ...TOKENS.map((find) => ({ ...TOKEN, find })),
   {

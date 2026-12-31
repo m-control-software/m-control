@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`pnpm leaks`, a step of `pnpm verify`:** no file has a path with the folder of a user, a mail address or a token in it. And
   `scripts/record-claude-sessions.mjs`, which records what Claude Code writes about its sessions, for the tests of its reader. A
   guide on the screen leads through it, and nothing personal and nothing about another session gets into the recording.
+- **`pnpm commits`, a step of `pnpm verify`:** no commit has a mail address of a person in it, as its author, as its committer or
+  in its message. `git config core.hooksPath .githooks` turns on a hook that checks it before each push.
 - **The settings of the dashboard have three sections: Appearance, Keyboard and About.** Appearance has six themes, six fonts and
   reduced motion, next to the brightness. A choice applies at once, to this browser only and to all its windows, and from the
   first frame of a page that is loaded. A font shows when all its files are there: while the hub does not answer, the page keeps

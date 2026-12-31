@@ -70,8 +70,10 @@ review on it. Flag these instead:
 - A rule restated in a second doc instead of linked: restated rules go stale.
 - A decision that is hard to reverse, made without an ADR.
 
-- A name or an address in the data of a commit (`git log --format='%an %ae %cn %ce'`). `pnpm leaks` sees only files.
+- A name in the data of a commit (`git log --format='%an %cn %B'`). `pnpm commits` finds only addresses there.
 - A new line in `EXCEPTIONS` of `scripts/leaks-rules.mjs` whose reason does not say why the text belongs to nobody.
+- A new address in `scripts/commits-rules.mjs` that a person or a company reads, or an exception there for a commit that is
+  not in `main` yet: that one can still be corrected.
 
 ## A recording of an agent
 
