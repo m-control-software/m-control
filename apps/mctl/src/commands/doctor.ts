@@ -24,6 +24,9 @@ import { getToolsRoots } from '../paths';
 /** Stand-in when there is no config: every key is missing. */
 const emptyConfig: MControlConfig = { configVersion: 1, tools: {} };
 
+/** Far more than usual: starting PowerShell took up to 5.4 s on a real machine. */
+const ANSWER_MS = 10_000;
+
 /**
  * mctl doctor — diagnose the local setup:
  *   1. Which copy of m-control this is
@@ -37,10 +40,16 @@ const emptyConfig: MControlConfig = { configVersion: 1, tools: {} };
  * reported as not checked, never as a finding, and 5 tries the default commands: one
  * that is not found or too old is a warning, because the config may name another.
  *
+ * A command that starts and says nothing in time is a warning too: it is there, so nobody has to
+ * install it, and a first start can be slow. But nobody has seen it work, so it is not called good.
+ *
  * Exits 1 if any check fails — usable in scripts/CI.
+ *
+ * @param answerMs how long the command of a runtime has to answer
  */
-export function runDoctor(): void {
+export function runDoctor(answerMs = ANSWER_MS): void {
   let failed = false;
+  let gotNoAnswer = false;
   const fail = (msg: string): void => {
     failed = true;
     console.log(`  [FAIL] ${msg}`);
@@ -155,7 +164,16 @@ export function runDoctor(): void {
       fail(err instanceof Error ? err.message : String(err));
       continue;
     }
-    const output = probeRuntime(runtime, command);
+    const output = probeRuntime(runtime, command, answerMs);
+    if (output === TOO_SLOW) {
+      gotNoAnswer = true;
+      warn(
+        `${runtime} -> "${command}" did not answer within ${answerMs / 1000} s, so nobody knows whether it works. ` +
+          `It is there, and its first start can be slow. Run 'mctl doctor' again. If it says the same, ` +
+          `start "${command}" yourself and look at what it waits for`
+      );
+      continue;
+    }
     // Only Python has a version to check: node tools run with the Node.js of mctl.
     const python = parsePythonVersion(output ?? '');
     const notFromConfig =
@@ -227,8 +245,15 @@ export function runDoctor(): void {
     console.log('Doctor found problems — see [FAIL] lines above.');
     process.exit(1);
   }
-  console.log('All checks passed.');
+  console.log(
+    gotNoAnswer
+      ? 'No check failed, but one of them got no answer — see the [warn] lines above.'
+      : 'All checks passed.'
+  );
 }
+
+/** The command was started, and said nothing in time. */
+const TOO_SLOW = Symbol('too slow');
 
 /**
  * What the command prints when it is run with a harmless flag, on stdout and stderr
@@ -236,8 +261,9 @@ export function runDoctor(): void {
  */
 function probeRuntime(
   runtime: ToolRuntime,
-  command: string
-): string | undefined {
+  command: string,
+  timeout: number
+): string | typeof TOO_SLOW | undefined {
   const args =
     runtime === 'powershell'
       ? [
@@ -247,7 +273,9 @@ function probeRuntime(
           '$PSVersionTable.PSVersion.Major',
         ]
       : ['--version'];
-  const res = spawnSync(command, args, { encoding: 'utf-8', timeout: 10_000 });
+  const res = spawnSync(command, args, { encoding: 'utf-8', timeout });
+  if ((res.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT')
+    return TOO_SLOW;
   // ENOENT -> res.error set. A non-zero exit still means the binary exists.
   return res.error === undefined ? res.stdout + res.stderr : undefined;
 }

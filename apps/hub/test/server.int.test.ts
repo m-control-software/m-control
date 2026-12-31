@@ -1,4 +1,3 @@
-import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
@@ -783,73 +782,26 @@ describe('the sign-in', () => {
   it.runIf(process.platform === 'win32')(
     'waits for a program that has the file',
     async () => {
-      const file = path.join(state, 'devices.json').replaceAll("'", "''");
-      const began = Date.now(); // MEASURE
-      const holder = spawn(
-        'powershell',
-        [
-          '-NoProfile',
-          '-Command',
-          // No cmdlet while the file is open: loading its module took longer than the hub waits.
-          `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'None'); [Console]::WriteLine('held'); [Threading.Thread]::Sleep(400); $f.Close()`,
-        ],
-        { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] }
-      );
-      const ended = new Promise((resolve) => holder.once('close', resolve));
-      await new Promise((resolve) => holder.stdout.once('data', resolve));
-      console.log(`MEASURE holder ${Date.now() - began} ms`);
-      expect(() => fs.readFileSync(path.join(state, 'devices.json'))).toThrow();
-      const answer = await signIn({ code: devices.newCode() });
-      expect(answer).toMatch(/^HTTP\/1\.1 200 /);
-      await ended;
+      const file = path.join(state, 'devices.json');
+      // Windows does not care which process has it, so it is this one. A PowerShell that did it starts
+      // in 0.3 to 2.1 s, and once not within 20. The flag is that of libuv for "nobody else": Node
+      // passes it on and has no name for it.
+      const held = fs.openSync(file, fs.constants.O_RDONLY | 0x10000000);
+      let isHeld = true;
+      const letGo = () => {
+        if (isHeld) fs.closeSync(held);
+        isHeld = false;
+      };
+      setTimeout(letGo, 400);
+      try {
+        expect(() => fs.readFileSync(file)).toThrow('EBUSY');
+        const answer = await signIn({ code: devices.newCode() });
+        expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+        expect(isHeld).toBe(false);
+      } finally {
+        letGo();
+      }
       expect(saved()).toHaveLength(3);
     }
-  );
-
-  // MEASURE: taken out again.
-  it.runIf(process.platform === 'win32')(
-    'MEASURE',
-    async () => {
-      const took = async (args: string[]) => {
-        const began = Date.now();
-        const child = spawn('powershell', args, {
-          windowsHide: true,
-          stdio: ['ignore', 'pipe', 'inherit'],
-        });
-        const ended = new Promise((resolve) => child.once('close', resolve));
-        await new Promise((resolve) => child.stdout.once('data', resolve));
-        const first = Date.now() - began;
-        await ended;
-        return `${first}/${Date.now() - began}`;
-      };
-      const say = '[Console]::WriteLine(1)';
-      for (let i = 0; i < 4; i++)
-        console.log(
-          `MEASURE bare ${await took(['-NoProfile', '-Command', say])}, doctor ${await took(['-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.Major'])} ms`
-        );
-      const all = await Promise.all(
-        [1, 2, 3, 4].map(() => took(['-NoProfile', '-Command', say]))
-      );
-      console.log(`MEASURE four at once ${all.join(', ')} ms`);
-      const file = path.join(state, 'devices.json');
-      const held = fs.openSync(file, fs.constants.O_RDONLY | 0x10000000);
-      const codes = [
-        () => fs.readFileSync(file),
-        () => {
-          fs.writeFileSync(`${file}.x`, 'x');
-          fs.renameSync(`${file}.x`, file);
-        },
-      ].map((act) => {
-        try {
-          act();
-          return 'worked';
-        } catch (err) {
-          return (err as NodeJS.ErrnoException).code;
-        }
-      });
-      fs.closeSync(held);
-      console.log(`MEASURE held by this process: ${codes.join(', ')}`);
-    },
-    120_000
   );
 });
