@@ -115,7 +115,7 @@ describe('Copilot setup steps', () => {
   });
 });
 
-describe('CI jobs (.github/workflows/ci.yml)', () => {
+describe('CI jobs (.github/workflows/ci.yml)', async () => {
   /** The workflow without comments and blank lines. */
   const text = read('.github/workflows/ci.yml')
     .replace(/^\s*(#.*)?\n/gm, '')
@@ -127,14 +127,21 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
       .split(/^(?= {2}\S)/m)
       .map((job) => [/^ {2}([\w-]+):/.exec(job)?.[1] ?? job, job])
   );
-  const settings = (job: string) => job.split(/^ {4}steps:\n/m)[0];
-  const steps = (job: string) => job.split(/^ {4}steps:\n/m)[1];
-  const VERIFY = 'run: node scripts/verify.mjs';
+
+  /** A step of `pnpm verify`; `run` is what it starts. */
+  interface Step {
+    name: string;
+    run: string[];
+  }
+  const file = path.join(REPO_ROOT, 'scripts', 'verify-steps.mjs');
+  const { plan, steps: allSteps } = (await import(
+    pathToFileURL(file).href
+  )) as { plan: (argv: string[]) => { run: Step[] }; steps: Step[] };
 
   // To the letter, because there are many ways to weaken a check and YAML has several
   // spellings for each: a filter for paths, `env`, `defaults`, 'if', "continue-on-error".
-  // What is needed is added here.
-  it('has no setting that this test does not know, for all jobs or for one', () => {
+  // What is needed is added here, in this test and in the ones below.
+  it('has no setting that this test does not know, for all jobs', () => {
     expect(head).toBe(
       [
         'name: CI',
@@ -146,44 +153,19 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
         '',
       ].join('\n')
     );
-    expect(Object.keys(jobs)).toEqual(['ci', 'windows', 'ci-windows']);
-    // The CI budget is 10 minutes (docs/ROADMAP.md §7.5). GitHub's own is six hours.
-    expect(settings(jobs.ci)).toBe(
-      [
-        '  ci:',
-        '    name: pnpm verify',
-        '    runs-on: ubuntu-latest',
-        '    timeout-minutes: 10',
-        '',
-      ].join('\n')
-    );
-    const parts = /^ {10}- part: .+\n {12}verify: .+\n/gm;
-    expect(settings(jobs.windows).replace(parts, '')).toBe(
-      [
-        '  windows:',
-        '    name: Windows, ${{ matrix.part }}',
-        '    runs-on: windows-latest',
-        '    timeout-minutes: 10',
-        '    strategy:',
-        '      fail-fast: false', // a failure in one part must not end the others
-        '      matrix:',
-        '        include:',
-        '',
-      ].join('\n')
-    );
+    expect(Object.keys(jobs)).toEqual([
+      'ubuntu',
+      'windows',
+      'ci-ubuntu',
+      'ci-windows',
+    ]);
   });
 
-  // The price of two jobs is two copies of the steps; this keeps them the same.
-  it('runs the same steps on both, and on Windows a part of `verify`', () => {
-    expect(steps(jobs.ci)).toContain(`${VERIFY}\n`);
-    expect(steps(jobs.windows)).toBe(
-      steps(jobs.ci).replace(`${VERIFY}\n`, `${VERIFY} \${{ matrix.verify }}\n`)
-    );
-  });
-
+  // The jobs of Windows have the same ones, by the alias `*steps`.
   it('has no step that can be left out, or that can fail without a word', () => {
+    const steps = jobs.ubuntu.split(/^ {4}steps: &steps\n/m)[1];
     // Without the versions of the actions, which change often.
-    expect(steps(jobs.ci).replace(/(uses: \S+)@\S+$/gm, '$1')).toBe(
+    expect(steps.replace(/(uses: \S+)@\S+$/gm, '$1')).toBe(
       [
         '      - name: Checkout',
         '        uses: actions/checkout',
@@ -204,7 +186,7 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
         '      - name: Setup linters',
         '        run: node scripts/setup-linters.mjs',
         '      - name: Verify',
-        `        ${VERIFY}`,
+        '        run: node scripts/verify.mjs ${{ matrix.verify }}',
         '        env:',
         '          TEMP: ${{ runner.temp }}',
         '          TMP: ${{ runner.temp }}',
@@ -223,20 +205,19 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
     expect(named).toEqual(['ci.yml']);
   });
 
-  describe('the parts of Windows', async () => {
-    /** A step of `pnpm verify`; `run` is what it starts. */
-    interface Step {
-      name: string;
-      run: string[];
-    }
-    const file = path.join(REPO_ROOT, 'scripts', 'verify-steps.mjs');
-    const { plan, steps: allSteps } = (await import(
-      pathToFileURL(file).href
-    )) as { plan: (argv: string[]) => { run: Step[] }; steps: Step[] };
-
-    const entries = jobs.windows
+  describe.each([
+    { system: 'Ubuntu', id: 'ubuntu', result: 'pnpm verify', steps: '&steps' },
+    {
+      system: 'Windows',
+      id: 'windows',
+      result: 'pnpm verify (Windows)',
+      steps: '*steps',
+    },
+  ])('the parts of $system', ({ system, id, result, steps }) => {
+    const settings = jobs[id].split(/^(?= {6}- name:)/m)[0];
+    const entries = settings
       .split(/^ {8}include:\n/m)[1]
-      .split(/^ {4}steps:\n/m)[0];
+      .split(/^ {4}steps:/m)[0];
     const parts = [...entries.matchAll(/- part: (.+)\n +verify: (.+)\n/g)].map(
       ([, name, args]) => {
         const { run } = plan(args.split(' '));
@@ -249,6 +230,25 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
         .find((step) => step.name === 'test-integration')
         ?.run.find((arg) => arg.startsWith('--shard='))
         ?.slice('--shard='.length);
+
+    it('have no setting that this test does not know', () => {
+      const known = /^ {10}- part: .+\n {12}verify: .+\n/gm;
+      expect(settings.replace(known, '')).toBe(
+        [
+          `  ${id}:`,
+          `    name: ${system}, \${{ matrix.part }}`,
+          `    runs-on: ${id}-latest`,
+          // The CI budget (docs/ROADMAP.md §7.5). GitHub's own is six hours.
+          '    timeout-minutes: 10',
+          '    strategy:',
+          '      fail-fast: false', // a failure in one part must not end the others
+          '      matrix:',
+          '        include:',
+          `    steps: ${steps}`,
+          '',
+        ].join('\n')
+      );
+    });
 
     it('are all read by this test', () => {
       expect(parts.length).toBeGreaterThan(1);
@@ -270,39 +270,46 @@ describe('CI jobs (.github/workflows/ci.yml)', () => {
       expect(having.map((part) => part.name)).toHaveLength(1);
     });
 
-    // With all of 1/n to n/n, Vitest runs every file in exactly one of them.
-    it('run every shard of the integration tests once', () => {
+    // With all of 1/n to n/n, Vitest runs every file in exactly one of them. A part that
+    // has the tests for itself runs them all, so it has no shard.
+    it('run every integration test once', () => {
       const testing = parts.filter((p) => p.steps.includes('test-integration'));
-      expect(testing.map((part) => shardOf(part.run)).sort()).toEqual(
-        testing.map((_, i) => `${i + 1}/${testing.length}`)
+      const all = testing.length;
+      expect(
+        testing.map(({ name, run }) => [name, shardOf(run)]).sort()
+      ).toEqual(
+        all === 1
+          ? [['tests', undefined]]
+          : testing.map((_, i) => [
+              `tests ${i + 1} of ${all}`,
+              `${i + 1}/${all}`,
+            ])
       );
-      for (const { name, run } of testing) {
-        expect(name).toBe(`tests ${shardOf(run)?.replace('/', ' of ')}`);
-      }
     });
-  });
 
-  // GitHub skips a job when one that it needs did not pass, and a skipped check counts
-  // as passed. So this one always runs, and asks for the one result that is good.
-  it('sums Windows up under the name that a merge looks for', () => {
-    expect(jobs['ci-windows']).toBe(
-      [
-        '  ci-windows:',
-        '    name: pnpm verify (Windows)',
-        '    needs: windows',
-        '    if: always()',
-        '    runs-on: ubuntu-latest',
-        '    timeout-minutes: 10',
-        '    steps:',
-        '      - name: Every part passed',
-        '        run: |',
-        '          echo "The Windows parts together: $RESULT"',
-        '          test "$RESULT" = success',
-        '        env:',
-        '          RESULT: ${{ needs.windows.result }}',
-        '',
-      ].join('\n')
-    );
+    // GitHub skips a job when one that it needs did not pass, and a skipped check counts
+    // as passed. So this one always runs, and asks for the one result that is good. It
+    // needs the parts of its own system only.
+    it(`are summed up as "${result}", the name that a merge looks for`, () => {
+      expect(jobs[`ci-${id}`]).toBe(
+        [
+          `  ci-${id}:`,
+          `    name: ${result}`,
+          `    needs: ${id}`,
+          '    if: always()',
+          '    runs-on: ubuntu-latest',
+          '    timeout-minutes: 10',
+          '    steps:',
+          '      - name: Every part passed',
+          '        run: |',
+          `          echo "The ${system} parts together: $RESULT"`,
+          '          test "$RESULT" = success',
+          '        env:',
+          `          RESULT: \${{ needs.${id}.result }}`,
+          '',
+        ].join('\n')
+      );
+    });
   });
 });
 

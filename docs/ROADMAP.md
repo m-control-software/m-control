@@ -357,7 +357,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Level | Share | Tool | Covers | PR budget |
 |-------|-------|------|--------|-----------|
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
-| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min for each half on Windows |
+| Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 4 min on Ubuntu (134 to 175 s on 2026-12-31), < 3 min for each half on Windows |
 | E2E | few | Playwright on the dashboard plus a **demo hub** (`mctl hub start --demo`), where a test sets each frame with `showDemo()` of core | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; screenshot baselines (Linux only) when something is worth their upkeep, none so far | < 3 min, the whole set on every PR (§7.5) |
 | Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`), once for each part with a score of its own | `core` without the runner, and `agents`; later `contracts`, `hub/domain` | < 3 min for each part, when a PR changes one of them |
 
@@ -411,10 +411,15 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   pass; GitHub shows it as cancelled. Ubuntu and Windows run in full on every pull
   request, whatever it changes, because Windows is the main platform.
 - **Windows is divided over three runners** (B-117): the integration tests in two
-  halves, and every other step. In one job it took 293 to 442 s, now the common result
-  is there after 165 to 181 s (three runs of the commit that was merged). When a test job passes
-  4 minutes, a third one is one more entry in `.github/workflows/ci.yml`. More workers
-  on one runner were no way out: not faster, and tests failed (measured in #51).
+  halves, and every other step. In one job it took 293 to 442 s, then the common result
+  was there after 165 to 181 s (three runs of the commit that was merged). On 2026-12-31 its
+  slowest part, `Windows, checks`, took 254 to 317 s. More workers on one runner were no way
+  out: not faster, and tests failed (measured in #51).
+- **Ubuntu is divided over two runners** (B-132): the integration tests, and every other
+  step. In one job it took 297 to 447 s, now the tests take 164 to 206 s, the other steps
+  220 to 266 s, and the common result is there after 257 to 281 s (three runs on 2026-12-31).
+- **When a test job passes 4 minutes, on either system,** give its tests one more shard: a new
+  entry in `.github/workflows/ci.yml`, and new `--shard` numbers in those that are there.
 - **There is no nightly run** (the owner, 2026-12-31): nobody would see it fail, and the whole
   e2e set takes 12 s and runs on every pull request.
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its
