@@ -2,7 +2,7 @@
 
 **Build in this order.** A test comes first in each group, and is seen failing. `design.md` has the decision behind each
 task, its traps, and what was measured. Groups 1 to 7 hang on no question: each question changes only the task that
-names it. Group 8 is questions 2 and 6 and is built last, or not at all.
+names it. Group 8 is questions 2 and 6 and is built last, or not at all. The answers are in `design.md`.
 
 ## 1. The plan of the board, in the tokens
 
@@ -69,7 +69,7 @@ names it. Group 8 is questions 2 and 6 and is built last, or not at all.
 ## 9. Documents
 
 - [x] 9.1 `docs/design/README.md`, the two guides, `CHANGELOG.md`, as `design.md` lists them
-- [ ] 9.2 Remove `pictures/` and `built/` before the archive, after the answers of the owner
+- [x] 9.2 Remove `pictures/` and `built/` before the archive, after the answers of the owner
 
 ## 10. After the verdict on ccda4b6
 
@@ -79,3 +79,9 @@ names it. Group 8 is questions 2 and 6 and is built last, or not at all.
 - [x] 10.4 "Made up, to look at" stays in view
 - [x] 10.5 Questions 8 and 9, the sizes and the seconds in `design.md`
 - [x] 10.6 The board of a new window in its first frame, also when Chrome tells its size later
+
+## 11. After the owner's answers
+
+- [x] 11.1 A tile that was not read before the hub went silent keeps its own, older time, and a reading its own age (answer 5)
+- [x] 11.2 The clock of the page is read with every message
+- [x] 11.3 `docs/design/README.md` says what is decided

@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the project, the title, the status and for how long, and with up to 8 sessions also the agent, the branch, where to answer and
   how old the reading is. A session that waits for you is lit and has a bar that fills until 30 minutes. The lane counts them; when
   nothing waits, it names every session that cannot say if it does. While the hub does not answer no tile is lit: each says "No
-  reading" and what it was last. A small window gets fewer tiles in a row, then smaller ones, and then the board scrolls; a
+  reading", what it was last, and since when the hub is silent, or its own time when it was not read for longer. A small window gets fewer tiles in a row, then smaller ones, and then the board scrolls; a
   status and a time are never cut. A name that is cut is shown in full under the mouse and with the keyboard. A tap on a tile does
   nothing yet. While there are tiles, the page does not say since when the browser is signed in and which device it is:
   `mctl hub devices` lists all of them. For who works on the page: `#/kitchen-sink` shows every tile and the lane in every state, and
@@ -40,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cli` and `dashboard`.
 
 - **The dashboard follows its hub, and says when it is gone.** A page that is open shows what the hub knows as it changes,
-  so far how many sessions and devices. When the hub stops, the page says within two seconds that it does not answer, when it
+  so far the sessions of a demo and, without a session, how many devices. When the hub stops, the page says within two seconds that it does not answer, when it
   hangs within ten, and since when; it goes on by itself, without a reload and without a new code. It asks again at the moment
   when its tab is shown or the machine wakes up, so it never looks calm with old data. After an update of the hub the page loads itself
   again, once. What was wrong at the start of the hub, a damaged store or list of devices, is a row in the lane that opens over

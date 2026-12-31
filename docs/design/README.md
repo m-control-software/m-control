@@ -59,7 +59,8 @@ Solid means known. Hatched means not known. Colour always comes with an icon and
 | `unknown` | Status unknown | Hatched, dashed edge, "It cannot say if it waits" |
 | `ended` | Ended | Outline only |
 
-- **Inferred** statuses say so: "Probably working", "Inferred from the log".
+- **Inferred** statuses say so: "Probably working", "Inferred from the log", or "Not confirmed" when it comes from elsewhere. Where the
+  words do not fit, the doubt stays: "Permission?".
 - **Age of the reading** is on every large tile: "read 2 s ago". Compact tiles
   (more than 8 sessions) drop it, and "No reading" still shows how long ago it was.
 - **An hour or more** is "1 h 05", from ten hours on "12 h", and from two days on "3 d". The
@@ -122,6 +123,9 @@ tile stays lit, the lane still counts it, and its bar keeps filling and then sta
 | [No sources set up](images/strip-empty-no-sources.png) | "No agents connected", with the list of agents and a button that opens Settings → Agents |
 | [A source has failed](images/strip-empty-source-failed.png) | "Can't tell", which source is not read since when, and the same names |
 
+Until B-209 brings the list of waits, the lane has the top of these: the count, or "Nothing needs you" with what the sessions do
+and who cannot say, or "Can't tell" when no session can be read.
+
 ## When the hub does not answer
 
 Approved with B-123. The page asks the hub every five seconds and whenever it is shown again.
@@ -133,6 +137,8 @@ Approved with B-123. The page asks the hub every five seconds and whenever it is
 - **Every tile becomes "No reading"**, hatched, keeps its spot and says what it was last. The time on it is how long ago the hub was
   heard. So no tile is lit: the strongest colour is not for something that nobody knows. A tile that cannot say its status stays as it
   is.
+- **No time is fresher than what it is about.** A tile that was "No reading" before keeps its own, older time, and "read 9 min ago" is
+  the age of the reading, not of the hub. The picture has "3 min" on every tile; decided otherwise with B-125.
 - **"Last seen: needs permission"**, with a colon, on a large tile. A compact one says "Was: Permission" in the place of the title. A
   status that was inferred stays one: "Last seen: probably working", "Was: Working?".
 - The lane adds "The board shows what it said last."
@@ -190,7 +196,8 @@ Approved with B-106. The sessions of `mctl hub start --demo` are made up, and no
 - **Tiles never sort themselves.** They sit by project and keep their spot. Only the
   lane sorts, oldest wait first.
 - The board changes between large and compact only when nobody has touched it for
-  10 seconds. Until then a ninth session is below the others, and the board scrolls. The spot of an ended session stays empty for a while.
+  10 seconds. Until then a ninth session is below the others, and the board scrolls. On a board that
+  nobody has touched for so long it changes at once. The spot of an ended session stays empty for a while.
 - A tile that is too low for all its lines, as on a phone held sideways, is a compact one with
   any number of sessions. Its status and time are never cut or covered.
 - In the lane, a session is named by its project, and also by its title if the project has
@@ -382,7 +389,7 @@ details can differ. For the layout of a component, the mockup and this README de
 | What | Was | Is | Why |
 |------|-----|----|-----|
 | Agent on a tile | "Claude Code" | "Claude" | "Claude Code · VS Code" was cut in Atkinson next to "read 9 min ago" |
-| Last known status | "Was working when last read", "Had finished when last read" | "Last seen working", "Last seen done" | Cut in Atkinson, the second also in Iosevka |
+| Last known status | "Was working when last read", "Had finished when last read" | "Last seen: working", "Last seen: done, not read" | Cut in Atkinson, the second also in Iosevka. The colon came with B-125 |
 | An hour or more | "72 min", "read 72 min ago" | "1 h 12", "read 1 h ago"; later "12 h", "3 d" | Three digits did not fit in the lane, on an alert or on a tile. The mockup shows no wait over 55 min |
 | Width factor | Sofia Sans 0.98, Atkinson 0.89, Iosevka 0.92 | 0.965, 0.88, 0.88 | "Needs permission · Terminal" was cut in the lane in all three |
 | "Nothing needs you", "Can’t tell", "No agents" | The same size in every font | They follow the width factor | "Nothing needs you" went on to a second line in Sofia Sans, Atkinson and Iosevka |

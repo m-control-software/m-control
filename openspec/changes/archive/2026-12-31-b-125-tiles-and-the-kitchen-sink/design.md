@@ -13,21 +13,16 @@
 - **A spike ran most of this,** not all: the built page from a demo hub, four scenes, six windows, dark and light, and
   nothing was cut or covered in any of the 48. It is not on the branch. A second model then attacked the proposal with
   that spike in five fonts; what it found is in here.
-- Six questions are yours. Each is a line of code, except question 2, which is one component that is built last.
+- The owner answered the nine questions on 2026-12-31: [below](#the-owners-answers).
 
-Every picture is in [pictures/](pictures/) and goes before the merge. **All are the output of real code:** the spike,
-served by a demo hub or opened as `pnpm look` will open it. Five have something changed afterwards, and say so.
-
-**All were taken again after the attack** (23:41), except `q5-b`, which is from the build before. Looked at again one by
-one: `q2-b-lane-every-case`, `q4-a`, `q4-b`, `q5-b`, `q6-a`, `q6-b`, `hub-gone-twenty-low-dark`. The others were checked
-by the measurement only.
+The pictures of the spike and of the built page were in this folder until the merge. They are in the history of the pull
+request, #66. `pnpm ui:shot` takes new ones.
 
 ## As built, and what differs from this design
 
-Built in the night to 2026-12-31. Pictures of the built page, half as large as on the screen, are in [built/README.md](built/README.md), next to the approved ones,
-with the names `<scene>-<strip|desktop|ultrawide|low>-<dark|light>.png`; they go before the merge too.
+Where the parts below say something else, this one and the answers are right.
 
-- **A board has empty spots,** as the approved [picture of one session](../../../docs/design/images/strip-one-session.png)
+- **A board has empty spots,** as the approved [picture of one session](../../../../docs/design/images/strip-one-session.png)
   has them. This design had overlooked it, and one session would have been a tile over the whole height. So the number of
   sessions changes the size of a tile only between 8 and 9.
 - `TILE_MIN` is 63 × 44 and 38 × 23, proven in five fonts. Three more texts needed a shorter form: "Answer in the app",
@@ -48,6 +43,8 @@ with the names `<scene>-<strip|desktop|ultrawide|low>-<dark|light>.png`; they go
   frame or two after the window has changed (seen in a log: window at 844 × 300, the old board, a look at 396 px of height,
   and only then the observer). The page scrolled in that frame, and CI was red for it in one run of eight. The frame of
   the page also cuts off what is higher than the window. `smoke-page` holds the observers back and looks.
+- **The clock is read with every message of the hub.** It could be a second behind, so a session that was 2 min old when
+  it came said "1 min" for a moment: in the demo, which renews its times, 75 times in 25 s.
 - "Made up, to look at" stays above the stages of the kitchen sink while they scroll.
 
 **What it costs.** The page: 771 kB before and 811 kB now, 189 and 205 kB gzip (JavaScript and CSS). CI, in seconds, the
@@ -62,106 +59,21 @@ shortest and the longest of six runs of `main` and of four of this branch, befor
 
 The repairs add some 20 s to `smoke-page`. The last runs are in the pull request.
 
-### 7. Where a browser says since when it is signed in, and as which device
+## The owner's answers
 
-Found while building. Until now the place of the board says "This browser is signed in since 30 December, as 3f9a1c2e",
-which is how you find your line in `mctl hub devices` (B-126). Tiles take that place.
+On 2026-12-31, after he had seen the pictures of the built page: the advice, in all nine.
 
-- **A: only while the hub has no session. This is built.** No real hub has a session before B-109, so only the demo loses
-  it today. Leads to: with sessions, the page of a browser does not say any more which device it is.
-- **B: also in the settings, under About** (B-111), which has the versions already. Leads to: it is always there, one tap
-  away. **One line** there, once that page exists.
-
-**Advice: A now, and B with B-111.**
-
-### 8. Sentences that are in no approved picture
-
-"Not confirmed" (inferred, and not from a log) · "Nothing was read before", "Was: not known" · "Project unknown", "No
-name", "?" · "Answer in the app" · "Cannot say if it waits" · "4 not shown", "1 of them needs you." They are in
-[the kitchen sink](built/README.md#kitchen-sink) or in `src/tile/words.ts`.
-
-**Built as they are.** Another one is a word there, and `pnpm look` says if it fits.
-
-### 9. A ninth session on a board that nobody touches
-
-- **A: the tiles become compact at once. This is built.** The 10 seconds of the README count from the last touch. Leads to:
-  a session that comes and goes turns all tiles large and compact each time.
-- **B: always wait for 10 seconds.** Leads to: on the strip a ninth session is below the view for that long, also when
-  nobody is there.
-
-**Advice: A,** because it is what the README says. B changes **a line**.
-
-## Questions for the owner
-
-### 1. A low window with more sessions than fit
-
-In a window of 844 × 300, twenty compact tiles do not fit: each would be 26 units wide, and a name would get 5.
-
-- **A: the board scrolls.** Three tiles in a row, each as on the Xeneon, and the rest below. ![A](pictures/q1-a-scroll.png)
-  Leads to: a wait can be out of sight. The count in the lane still has it.
-- **B: a smaller tile without its title,** so four rows fit instead of three. It still scrolls with twenty.
-  ![B](pictures/q1-b-two-lines.png) (The title was hidden afterwards.) Leads to: a third kind of tile, with sizes that
-  nobody has approved.
-
-**Advice: A.** A low window is rare, and B buys one row for a new kind of tile. B changes **one component**.
-
-### 2. What the lane says, now that there are tiles
-
-The list of waits, the alerts and the order belong to B-209. Until then the lane next to a lit board is empty.
-
-- **A: nothing.** ![A](pictures/q2-a-lane-empty-dark.png) (The lane was painted over afterwards.) Leads to: "how many
-  need me" has no answer from the chair, until B-209.
-- **B: the top of the approved lane.** "2 need you" and "6 of 8 read clearly". With no wait: "Nothing needs you", and
-  the name of every session that cannot say if it waits. When none can be read: "Can't tell". No list, no bars.
-  ![B, every case](pictures/q2-b-lane-every-case.png) ![B, light](pictures/q2-b-lane-count-light.png)
-  Leads to: B-209 replaces this component with the real lane.
-
-**Advice: B.** It is the first thing the design promises. It changes **one component**, is built last, and is left out
-with A.
-
-### 3. A status that was only inferred, where its words do not fit
-
-"Probably needs permission" does not fit on the Xeneon: in Barlow it needs 58 units, a large tile has 52 for it and a
-compact one 40. The mockup shows only "Probably working", which fits.
-
-![A and B](pictures/q3-a-b-inferred.png)
-
-- **A: "Permission?"** The short word with a question mark. Leads to: the doubt stays visible.
-- **B: "Permission".** Leads to: an inferred status looks like a read one.
-
-**Advice: A.** Design rule 2: never look surer than it is. B changes **a line**.
-
-### 4. Where a compact tile says what it was last, while the hub does not answer
-
-Approved: every tile says what it was last. A large one has a line for it. A compact one has three lines, all in use.
-
-- **A: in place of the title.** "Was: Permission", and "No reading" stays. ![A](pictures/q4-a-in-place-of-the-title.png)
-- **B: in place of "No reading".** The title stays, and the hatching and the icon say that nothing is read.
-  ![B](pictures/q4-b-in-place-of-the-status.png) (The texts were moved afterwards.)
-
-**Advice: A.** Every tile then says "No reading" in the same place, large or compact. B changes **a line**.
-
-### 5. The time on a tile that was "No reading" before the hub went silent
-
-- **A: as approved,** the time since the hub was heard, on every tile. ![A](pictures/q5-a-time-of-the-hub.png) The tile
-  "gantry" was not read for 9 minutes, and now says "0 s". (The spike is wrong in two details here: a time starts at
-  1 s, and "moss", whose status is unknown, has no time.)
-- **B: its own, older time.** ![B](pictures/q5-b-its-own-older-time.png) (From the build before; the lane has no last
-  sentence there.) "gantry" says 9 min.
-
-**A is built, because it is approved. Advice: B.** A time on the page should never be fresher than what it is about.
-B changes **a line**.
-
-### 6. What says "made up", once the board has tiles
-
-Today the board of a demo says "8 made-up sessions", as you asked on 2026-12-30 (B-129). Tiles take the place of that
-sentence. What still says it: the label DEMO, the frame around the screen, and `mctl hub status --demo`.
-
-- **A: the label and the frame are enough.** ![A](pictures/q6-a-label-and-frame-only.png) (The line was painted over.)
-- **B: the lane says it too:** "These sessions are made up." ![B](pictures/q6-b-the-lane-says-it.png)
-
-**Advice: B,** because you asked for these words today, and a lit tile is more convincing than a count was. It changes
-**a line**, and hangs on question 2: with 2 A there is no place for it.
+| | Question | Decided | Not taken |
+|---|---|---|---|
+| 1 | A low window with more sessions than fit. In 844 × 300, twenty tiles would leave a name 5 units | The board scrolls, three tiles in a row. A wait can be out of sight; the count in the lane has it | A smaller tile without its title: one row more, for a third kind of tile |
+| 2 | What the lane says next to the tiles, until B-209 | The top of the approved lane: "2 need you" and "6 of 8 read clearly", or "Nothing needs you" with who cannot say, or "Can't tell" | Nothing |
+| 3 | An inferred status whose words do not fit | "Permission?". Design rule 2: never look surer than it is | "Permission" |
+| 4 | Where a compact tile says what it was last, while the hub does not answer | "Was: Permission" in the place of the title, so "No reading" is always in the same place | In the place of "No reading" |
+| 5 | The time on a tile that was "No reading" before the hub went silent | **Its own, older time.** A time is never fresher than what it is about, so "read … ago" is the age of the reading too | The time since the hub was heard, as in the approved picture. It was built first |
+| 6 | What says "made up", now that tiles take the place of "8 made-up sessions" (B-129) | The lane: "These sessions are made up." | Only the label DEMO and the frame |
+| 7 | Where a browser says since when it is signed in and as which device (B-126). Tiles take that place | Here only while the hub has no session. **B-111 brings it into Settings → About** | |
+| 8 | Sentences that are in no approved picture: "Not confirmed", "Nothing was read before", "Was: not known", "Project unknown", "No name", "?", "Answer in the app", "Cannot say if it waits", "4 not shown", "1 of them needs you." | As they are | |
+| 9 | A ninth session on a board that nobody touches | The tiles become compact at once. The 10 seconds count from the last touch | Always wait for 10 seconds |
 
 ## Decided without you, and how
 
@@ -193,7 +105,7 @@ sentence. What still says it: the label DEMO, the frame around the screen, and `
 
 ## Next to the mockup
 
-What the pictures of the built page have to be compared with in the morning.
+What the built page was compared with.
 
 | Scene | Compare with (`docs/design/images/`) | Differs on purpose |
 |---|---|---|
@@ -207,19 +119,6 @@ What the pictures of the built page have to be compared with in the morning.
 cannot say; a board that nobody can read; more than 20; a session that goes from the middle; a scene whose times stand
 still (`day` changes after 5 s and has 7 tiles after 15, so take its pictures with a stopped clock). The kitchen sink
 has the first four.
-
-**Pictures.** Strip: [day](pictures/day-strip-dark.png), [twenty](pictures/twenty-strip-dark.png),
-[long names](pictures/long-names-strip-dark.png). Desktop and ultrawide: [day](pictures/day-desktop-dark.png),
-[twenty](pictures/twenty-ultrawide-dark.png). Low: [twenty](pictures/twenty-low-dark.png),
-[day](pictures/day-low-light.png), [640 × 240](pictures/twenty-640x240-dark.png). Every status:
-[large](pictures/every-status-large-strip-dark.png), [the rest](pictures/every-status-large-strip-rest-dark.png),
-[compact](pictures/every-status-compact-strip-dark.png), [light](pictures/every-status-large-strip-light.png). The
-smallest compact tiles: [live](pictures/smallest-compact-dark.png), [hub gone](pictures/smallest-compact-hub-gone-dark.png).
-Hub gone: [day](pictures/hub-gone-day-strip-dark.png), [light](pictures/hub-gone-day-strip-light.png),
-[twenty](pictures/hub-gone-twenty-strip-dark.png), [low](pictures/hub-gone-twenty-low-dark.png). Tooltip:
-[mouse](pictures/tooltip-mouse-strip.png), [focus](pictures/tooltip-focus-desktop.png),
-[none when nothing is cut](pictures/tooltip-none-when-not-cut.png). Each scene:
-`<scene>-<strip|desktop|ultrawide|low>-<dark|light>.png`.
 
 ## For whoever builds it
 
@@ -314,15 +213,15 @@ holds sessions (a full hub, another version). While `silent`, every tile whose s
 
 - looks like `stale`: hatched, the icon and the words of "No reading", no surface, no wait bar, nothing turns;
 - last line "Last seen: needs permission", from the status it had; a tile that was `stale` keeps what it said;
-- "read 3 min ago" and the time: the clock minus `heard()`, on every tile, as approved (question 5).
+- the time: the clock minus `heard()`. A tile that was `stale` keeps its own, older one (answer 5);
+- "read 3 min ago": the clock minus `readAt`, as always.
 
-An `unknown` tile keeps its look and words, and gets the time of the hub in "read … ago". Measured: after
+An `unknown` tile stays as it is. Measured: after
 `mctl hub stop --demo`, no tile has a surface, in six windows, and nothing is cut.
 
-The lane gets "The board shows what it said last." after the times, only when the page has a session. Measured, in
-[this picture](pictures/hub-gone-twenty-low-dark.png). **B-128 and B-129 change `src/hub/` next to this:** take
+The lane gets "The board shows what it said last." after the times, only when the page has a session. **B-128 and B-129 change `src/hub/` next to this:** take
 `words.ts` as it is then. B-129 put "8 made-up sessions" into `boardWords`; that sentence goes with this item
-(question 6).
+(answer 6).
 
 ### 4. Names and the tooltip
 

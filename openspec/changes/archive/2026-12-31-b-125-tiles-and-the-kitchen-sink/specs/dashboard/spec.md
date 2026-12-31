@@ -91,11 +91,15 @@ The time of a status and the age of a reading SHALL be the clock of the browser 
 SHALL go on without a message of the hub.
 
 Every time on the page SHALL come from one clock: while the hub does not answer, the lane and the tiles SHALL say the
-same time at every moment.
+same time since it was heard, at every moment.
 
 #### Scenario: The hub has not answered for a while
 - **WHEN** the hub has stopped, and the page is looked at in any moment after that
-- **THEN** the lane and every tile that says "No reading" have the same number
+- **THEN** the lane and every tile that was read before have the same number
+
+#### Scenario: A message between two ticks of the clock
+- **WHEN** the hub sends a session that has had its status for 2 minutes
+- **THEN** its tile says "2 min", and in no moment "1 min"
 
 #### Scenario: A minute without a message
 - **WHEN** a tile says "8 min" and the hub sends nothing about that session for a minute
@@ -149,9 +153,9 @@ last one, and to the board when there is no tile left.
 
 ### Requirement: No tile is lit while the hub does not answer
 While the hub does not answer, every tile whose status is known SHALL say "No reading", SHALL look as a session that
-cannot be read, SHALL keep its spot, and SHALL say which status it had last, and that it was inferred if it was. Its
-time SHALL be how long ago the hub was heard. No tile SHALL have the colour for "needs you" or for "failed".
-A tile whose status was unknown SHALL stay as it is. The tiles SHALL be as before as soon as the hub answers.
+cannot be read, SHALL keep its spot, and SHALL say which status it had last, and that it was inferred if it was. No tile
+SHALL have the colour for "needs you" or for "failed". A tile whose status was unknown SHALL stay as it is. The tiles
+SHALL be as before as soon as the hub answers.
 
 #### Scenario: The hub is stopped
 - **WHEN** the hub stops while a signed-in page shows a session that waits for permission
@@ -160,6 +164,15 @@ A tile whose status was unknown SHALL stay as it is. The tiles SHALL be as befor
 #### Scenario: The hub is back
 - **WHEN** the hub answers again
 - **THEN** the tile is lit again and says "Needs permission"
+
+### Requirement: No time on a tile is fresher than what it is about
+While the hub does not answer, the time of a tile that was read before SHALL be how long ago the hub was heard, and a
+tile that was not read before SHALL keep its own, older time. The age of a reading SHALL be the one of the reading, also
+when the hub was heard after it.
+
+#### Scenario: A session that was not read before
+- **WHEN** the hub stops, and one session had not been read for nine minutes
+- **THEN** three minutes later its tile says "12 min", and that it was read 12 minutes ago
 
 ### Requirement: A tile promises nothing that it cannot do
 A tile SHALL NOT look or act as a control while a tap on it opens nothing: it SHALL NOT change under the mouse or the
@@ -212,8 +225,8 @@ nothing needs the user.
 The page SHALL have a place at `#/kitchen-sink` that shows a tile in every status, large and compact, inferred, with
 nothing known, with long names, at the smallest size of each kind, and all of these as while the hub does not answer;
 and the top of the lane in each of its cases. It SHALL show them in each layout at once, with a time that stands still,
-and SHALL say on top that everything on it is made up. It SHALL need no hub and no sign-in, and no other place SHALL
-link to it.
+and SHALL say on top that everything on it is made up. It SHALL need no hub and no sign-in, and no other place
+SHALL link to it.
 
 #### Scenario: Without a hub
 - **WHEN** a browser opens `#/kitchen-sink` of a page whose hub does not answer

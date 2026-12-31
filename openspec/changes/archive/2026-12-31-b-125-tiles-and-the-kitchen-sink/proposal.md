@@ -42,4 +42,4 @@ fonts (B-111); real sessions (B-109); pictures as baselines (B-107); a look at i
 
 ## Questions for the owner
 
-They are in [design.md](design.md), with a picture for each option. Each one says how much code another answer changes.
+Answered on 2026-12-31. The answers are in [design.md](design.md#the-owners-answers).
