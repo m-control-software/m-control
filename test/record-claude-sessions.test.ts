@@ -546,6 +546,50 @@ describe('only the sessions of the empty folder', () => {
     ]);
   });
 
+  it.each([
+    ['with the file', 0],
+    ['before the next look', 200],
+    ['before anybody could see that it ended', -1],
+  ])('is not fooled when the program goes %s', async (_, ms) => {
+    const w = await started();
+    const before = w.lines.length;
+    fs.rmSync(w.file(4242));
+    if (ms === 0) w.alive.delete(4242);
+    w.recorder.folder('rename', '4242.json');
+    if (ms > 0) {
+      w.alive.delete(4242);
+      await w.after(ms);
+    }
+    const ended = w.lines.length;
+    // The same number, less than a second later, and a file that does not say where yet.
+    w.alive.add(4242);
+    w.starts.set(4242, filetime(T0 + 300));
+    w.recorder.folder('rename', '4242.99.key');
+    w.write(4242, '{"half');
+    w.recorder.folder('rename', '4242.json');
+    w.write(4242, { pid: 4242, status: 'secret', sessionId: 'somebody-else' });
+    w.log('other', 'somebody-else.jsonl', { type: 'secret' });
+    await w.after(250);
+    w.write(4242, session(w, { cwd: w.elsewhere }));
+    await w.after(1000);
+    await w.after(1000);
+    if (ms >= 0) expect(w.lines).toHaveLength(ended);
+    expect(w.lines.slice(before)).toMatchObject([
+      { folder: 'rename', name: 'P1.json' },
+      { file: 'P1.json', seen: 'missing' },
+      ...(ms < 0 ? [] : [{ process: 'P1', alive: false }]),
+    ]);
+    expect(w.recorder.questions([]).ask).toEqual([]);
+  });
+
+  it('sees within a quarter of a second that a program ended and left its file', async () => {
+    const w = await started();
+    await w.after(1000);
+    w.alive.delete(4242);
+    await w.after(250);
+    expect(w.lines.at(-1)).toMatchObject({ process: 'P1', alive: false });
+  });
+
   it('is not fooled by the file of the program that replaced ours', async () => {
     const w = await started();
     const before = w.lines.length;
@@ -616,6 +660,10 @@ describe('only the sessions of the empty folder', () => {
     w.log('one', `${ID}/subagents/agent-a3.jsonl`, { type: 'attachment' });
     await w.after(1000);
     expect(logs().slice(2)).toEqual([
+      // It says that something is missing before.
+      ['S1', undefined],
+      ['S1/A1', undefined],
+      ['S1/A2', undefined],
       ['S1', [{ type: 'assistant' }]],
       ['S1/A1', [{ type: 'assistant' }]],
       ['S1/A3', [{ type: 'attachment' }]],
@@ -630,10 +678,13 @@ describe('only the sessions of the empty folder', () => {
     await w.after(1000);
     w.write(4242, session(w));
     await w.after(1000);
-    expect(w.lines.filter((l) => l.log)).toEqual([]);
+    expect(w.lines.filter((l) => l.log)).toEqual([
+      { at: 2000, log: 'S1', fromEnd: true },
+    ]);
     w.log('other', `${ID}.jsonl`, { type: 'system' });
     await w.after(1000);
     expect(w.lines.filter((l) => l.log)).toMatchObject([
+      { log: 'S1', fromEnd: true },
       { log: 'S1', lines: [{ type: 'system' }] },
     ]);
   });
@@ -659,7 +710,60 @@ describe('only the sessions of the empty folder', () => {
     await w.after(1000);
     expect(w.lines.filter((l) => l.log)).toMatchObject([
       { log: 'S1', lines: [{ type: 'mode' }] },
+      { log: 'S2', fromEnd: true },
       { log: 'S2', lines: [{ type: 'assistant' }] },
+    ]);
+  });
+
+  // As the session files that were seen on Windows, and a disk that keeps no time of birth.
+  it.each([
+    ['no startedAt', { startedAt: undefined }, true],
+    ['no time of birth', {}, false],
+    ['neither', { startedAt: undefined }, false],
+  ])('has a log from its start also with %s', async (_, more, hasBirth) => {
+    const w = world();
+    w.alive.add(4242);
+    w.now += 5000;
+    const timestamp = (ms: number) => new Date(w.now + ms).toISOString();
+    w.log('one', `${ID}.jsonl`, { type: 'mode' });
+    w.log('one', `${ID}.jsonl`, { type: 'user', timestamp: timestamp(0) });
+    if (!hasBirth) w.born.clear();
+    w.write(4242, session(w, { procStart: filetime(T0 + 4000), ...more }));
+    await w.after(250);
+    await w.after(1000);
+    expect(w.lines.filter((l) => l.log)).toMatchObject([
+      { log: 'S1', lines: [{ type: 'mode' }, { type: 'user' }] },
+    ]);
+  });
+
+  it('has all of a log that was empty at the first look', async () => {
+    const w = world();
+    w.alive.add(4242);
+    w.log('one', `${ID}.jsonl`);
+    w.now += 5000;
+    w.write(4242, session(w, { startedAt: w.now }));
+    await w.after(250);
+    w.log('one', `${ID}.jsonl`, { type: 'mode' });
+    await w.after(1000);
+    expect(w.lines.filter((l) => l.log)).toMatchObject([
+      { log: 'S1', lines: [{ type: 'mode' }] },
+    ]);
+  });
+
+  it.each([
+    ['an old line', { type: 'user', timestamp: new Date(T0).toISOString() }],
+    ['no time in it', { type: 'mode' }],
+  ])('says that it cannot tell when a log began: %s', async (_, line) => {
+    const w = world();
+    w.alive.add(4242);
+    w.log('one', `${ID}.jsonl`, line);
+    w.born.clear();
+    w.now += 5000;
+    w.write(4242, session(w, { startedAt: w.now }));
+    await w.after(250);
+    await w.after(1000);
+    expect(w.lines.filter((l) => l.log)).toMatchObject([
+      { log: 'S1', fromEnd: true },
     ]);
   });
 

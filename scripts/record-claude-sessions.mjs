@@ -354,7 +354,12 @@ const LINES = {
   },
   log: {
     needs: { at, log: like(LOG_NAME) },
-    can: { lines: LOG_RULES, shorter: isTrue, stopped: isTrue },
+    can: {
+      lines: LOG_RULES,
+      fromEnd: isTrue,
+      shorter: isTrue,
+      stopped: isTrue,
+    },
   },
   notKept: { needs: { at, notKept: whole(1, 1_000_000) } },
   fault: {
@@ -949,12 +954,11 @@ export class Recorder {
   #startedAt;
   /** PID -> what was last seen of its file. */
   #files = new Map();
-  /** PID -> `{ since, start, asked }`, only for sessions of ours that are alive. */
+  /** PID -> `{ since, start, asked, askedAt }`, only for sessions of ours that are alive. */
   #processes = new Map();
   /** Id of a session that is in `play` now -> its log. */
   #logs = new Map();
   #logLines = 0;
-  #lastProcesses = -Infinity;
   #lastSearch = -Infinity;
   /** PID, or nothing -> the faults that were told. */
   #faults = new Map();
@@ -1092,8 +1096,7 @@ export class Recorder {
     }
     for (const pid of pids) this.#guarded(pid, () => this.#look(pid, 'timer'));
     this.#lookAtLogs();
-    if (this.#now() - this.#lastProcesses >= PROCESS_MS)
-      this.#lookAtProcesses();
+    this.#lookAtProcesses();
   }
 
   #look(pid, by) {
@@ -1112,10 +1115,11 @@ export class Recorder {
     if (raw && typeof raw.cwd === 'string') {
       const ours = this.#place(raw.cwd) !== undefined;
       // Its stay in `play` began with the program, unless it was seen elsewhere before.
+      const started = raw.startedAt ?? timeOfFiletime(raw.procStart);
       const since =
-        this.#gate.isElsewhere(pid) || !(raw.startedAt <= this.#now())
+        this.#gate.isElsewhere(pid) || !(started <= this.#now())
           ? this.#now()
-          : Math.max(raw.startedAt - CLOCK_MS, this.#startedAt);
+          : Math.max(started - CLOCK_MS, this.#startedAt);
       // Before the line is written: who hears of it asks for the PID.
       if (!ours) this.#leave(pid);
       else if (!this.#processes.has(pid)) this.#processes.set(pid, { since });
@@ -1128,15 +1132,17 @@ export class Recorder {
       seen: raw ? (before ? 'changed' : 'appeared') : seen,
       ...(raw && { fields: shapeOfSession(raw, this.#make) }),
     }));
-    if (!raw || !this.#gate.isOurs(pid)) return;
-    if (typeof raw.sessionId === 'string') this.#follow(pid, raw.sessionId);
+    if (!this.#gate.isOurs(pid)) return;
+    // Its program ends now, or has ended. What comes next under this number can be of
+    // another one, so it is held until a whole file says where that is.
+    if (seen === 'missing') this.#gate.forget(pid);
+    if (typeof raw?.sessionId === 'string') this.#follow(pid, raw.sessionId);
     this.#lookAtProcess(pid);
   }
 
   // ----- Processes
 
   #lookAtProcesses() {
-    this.#lastProcesses = this.#now();
     for (const pid of this.#processes.keys())
       this.#guarded(pid, () => this.#lookAtProcess(pid));
     // What is held about a process that has ended must not wait for the next one with
@@ -1154,8 +1160,9 @@ export class Recorder {
       known.start = null;
       return;
     }
-    if (known.asked) return;
+    if (known.asked || this.#now() - known.askedAt < PROCESS_MS) return;
     known.asked = true;
+    known.askedAt = this.#now();
     this.#startOf(pid).then((start) => {
       known.asked = false;
       if (this.#processes.get(pid) !== known) return;
@@ -1190,19 +1197,20 @@ export class Recorder {
    * last look, for a file and lines that went away with the program, and nothing later.
    */
   #hasEnded(pid, replaced = false) {
+    this.#processes.delete(pid);
     if (!replaced) {
       if (readSession(this.#registry, pid).seen === 'missing')
         this.#look(pid, 'timer');
       this.#lastSearch = -Infinity;
       this.#lookAtLogs();
     }
-    const at = this.#at;
-    this.#gate.tell(pid, () => ({
-      at,
+    // Not through the gate: only a program of ours was in the list.
+    this.#out({
+      at: this.#at,
       process: this.#make.process(pid),
       alive: false,
       start: null,
-    }));
+    });
     this.#gate.forget(pid);
     this.#leave(pid);
   }
@@ -1271,8 +1279,13 @@ export class Recorder {
   #readLog(log) {
     if (log.offset === undefined) {
       // One that is older than the stay of its session in `play` has what it did before.
-      if (this.#bornAt(log.file) >= log.since) log.offset = 0;
-      else this.#toEnd(log);
+      // Not every disk says when a file was made. Then its first line with a time does.
+      const born = this.#bornAt(log.file) || timeOfLog(log.file);
+      if (born >= log.since) log.offset = 0;
+      else {
+        this.#toEnd(log);
+        if (log.skip) this.#out({ at: this.#at, log: log.name, fromEnd: true });
+      }
     }
     const lines = [];
     for (;;) {
@@ -1317,6 +1330,15 @@ export class Recorder {
       ...(this.#logLines >= MAX_LOG_LINES && { stopped: true }),
     });
   }
+}
+
+/** In milliseconds since 1970, or NaN, as a time that is nowhere. */
+function timeOfFiletime(v) {
+  return /^\d{18}$/.test(v) ? Number(BigInt(v) - FILETIME_1970) / 10_000 : NaN;
+}
+function timeOfLog(file) {
+  const begin = readFrom(file, 0, MAX_SESSION_FILE).bytes.toString('latin1');
+  return Date.parse(/"timestamp":"([^"\\]{20,30})"/.exec(begin)?.[1]);
 }
 
 function namesIn(folder) {
@@ -1851,6 +1873,10 @@ class Guide {
       delete this.#live[what];
       this.#say(`\n>> ${this.#fill(text, this.#recorder.running.at(-1))}`);
     }
+    if (line.fromEnd)
+      this.#say(
+        '\n>> The beginning of this chat is not in the recording. Go on with this step, and please say so when you hand the file over.'
+      );
     const { mode } = this.#watcher;
     if (mode && mode !== 'default' && !this.#warned) {
       this.#warned = true;

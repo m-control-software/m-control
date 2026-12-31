@@ -73,7 +73,9 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
   token, and nothing that looks like any other word: names are for the reviewer.
 - **A recording of an agent is made new, never cleaned.** The script writes stand-ins, distances in time and words of a
   list, so no raw copy exists at any moment, and nothing about a session outside of its empty folder leaves the memory:
-  no line, no time, no number, not that it is there. A recording from anywhere else does not get into the repo.
+  no line, no time, no number, not that it is there. One gap is known: a session elsewhere that gets the process
+  number of one that was ended by force, before the script saw that end, can leave lines until its session file says where it is. A
+  recording from anywhere else does not get into the repo.
 - **Credentials are plaintext in `~/.m-control/config.json` today.** OS
   keychain storage is future work; don't build features that make the
   plaintext file more exposed (e.g. syncing it).

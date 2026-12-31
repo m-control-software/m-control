@@ -239,6 +239,12 @@ describe('the guide', () => {
   it('leads through every step in a terminal, and writes the recording', async () => {
     const run = new Run();
     const play = path.join(home, 'm-control-recording', 'play-1');
+    const logs = path.join(config, 'projects', `-${MARK}-play`);
+    fs.mkdirSync(logs, { recursive: true });
+    fs.writeFileSync(
+      path.join(logs, 'second-session.jsonl'),
+      `{"${MARK}":1}\n`
+    );
     await run.see('Step 1 of 19', 90);
     const elsewhere = new Session(
       path.join(home, 'client'),
@@ -277,7 +283,11 @@ describe('the guide', () => {
         await run.see('>> The answer has ended. Wait 5 seconds.');
         await turn(mine!, 'idle');
       },
-      'new-chat': async () => mine!.newChat('second-session'),
+      'new-chat': async () => {
+        // Its log is older than the program.
+        mine!.newChat('second-session');
+        await run.see('>> The beginning of this chat is not in the recording.');
+      },
       'normal-end': () => mine!.end('removed'),
       'failed-turn': async () => {
         const s = start('failed');
@@ -377,7 +387,7 @@ describe('the guide', () => {
     });
     // The folder told of a change, and not only the timer.
     expect(lines.some((l) => l.by === 'folder')).toBe(true);
-    expect(lines.some((l) => l.name === 'P1.x.key')).toBe(true);
+    expect(lines.some((l) => l.name === 'P2.x.key')).toBe(true);
     // Four programs, each with its end.
     expect(
       lines.filter((l) => l.alive === false).map((l) => l.process)
