@@ -1439,7 +1439,7 @@ Cut from B-131 on 2026-12-31.
 - The spec `dashboard` says that a choice of the look applies "at once"; for a font that is true as soon as its files are there (#76). Correct the sentence.
 - From B-131 (#76): `checkScrolling` failed once in some thirty runs with "Keyboard is not whole", and nobody knows why. The brightness in another window, a removed browser and the unlit tiles still have limits of 1 to 2 s that measure the
   runner too. `Windows, checks` is the longest job of CI, up to 373 s of its 600: whoever adds to `smoke-page` says what it costs there.
-- **`main` was red twice on 2026-12-31 (Windows), on commits that changed no code of it.** `checkSilence` in `smoke-page-tiles.mjs` wants more than five different times in 7 s and got five, without "3 s", on e6c3d56: it measures the runner. "reports a killed session as
+- **First of all: `main` was red three times on the evening of 2026-12-31, on commits that changed no code of it.** On Ubuntu, "ends with the hub, in time" in `hub-stream.int.test.ts` took 3,010 ms of 2,900 (e92491a). Twice on Windows: `checkSilence` in `smoke-page-tiles.mjs` wants more than five different times in 7 s and got five, without "3 s", on e6c3d56: it measures the runner. "reports a killed session as
   closed" in `claude-sessions.int.test.ts` of `agent-status` found the session still open on e1cb9b2: first find out whether that is the test or the tool.
 Done when: every component of the page is in the kitchen sink, each fault of the keyboard has a test, and a ring that is cut anywhere on the page fails `smoke-page`.
 
