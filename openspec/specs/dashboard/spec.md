@@ -300,7 +300,8 @@ again within ten seconds, without a reload and without a new code, and SHALL mis
 
 ### Requirement: A page that is shown again does not show old data as current
 When a tab is shown again, a frozen tab runs again or the machine wakes up, the page SHALL ask the hub at that moment.
-When the hub does not answer, the page SHALL say so within one second, with the time of the last answer.
+When that question gets no answer, the page SHALL say so, with the time of the last answer, within three seconds, and
+within one second when that answer is older than seven seconds.
 
 #### Scenario: Back to the tab
 - **WHEN** a tab with a signed-in page is hidden, the hub is stopped, and ten minutes later the tab is shown
@@ -309,6 +310,10 @@ When the hub does not answer, the page SHALL say so within one second, with the 
 #### Scenario: A tab that the browser froze
 - **WHEN** the browser freezes the tab of a signed-in page, a second browser signs in meanwhile, and the tab runs again
 - **THEN** the page counts that device within ten seconds
+
+#### Scenario: Back after a moment
+- **WHEN** a tab with a signed-in page is hidden, the hub begins to hang, and three seconds later the tab is shown
+- **THEN** within three seconds the page says that the hub does not answer
 
 ### Requirement: The page loads itself again once for a hub that it does not fit
 A page that finds a hub of another contract version, or gets a message that its contract does not allow, SHALL load

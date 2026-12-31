@@ -6,6 +6,7 @@ import {
   HubRecord,
   HubStatus,
   Installation,
+  SET_FOR_DEMO,
   askHub,
   askHubForDevices,
   askHubForSecret,
@@ -322,7 +323,7 @@ function otherKind(stateDir: string, answer?: HubAnswer): string {
   if (!isDemo)
     return (
       `${stateDir} belongs to a demo hub, whose sessions are made up. It was left alone.\n` +
-      `${correct} For the demo, unset it or let it name the folder above, and use --demo.`
+      `${correct} For the demo, ${SET_FOR_DEMO}, and use --demo.`
     );
   if (answer === undefined || answer.outcome === 'answered')
     return `The hub that runs in ${stateDir} is no demo. It was left alone.\n${correct}`;
@@ -356,7 +357,37 @@ async function start(copy: Copy): Promise<number> {
   // The hub looks by itself too. Here it is before anything is written into that folder.
   const why = whyNotThisFolder(copy.stateDir, isDemo);
   if (why !== undefined) return fail(`${why}\nNothing was started.`);
-  removeOpenFile(copy.stateDir);
+  const { cancelled, done } = onCancel();
+  try {
+    return await waitForHub(copy, cancelled);
+  } finally {
+    done();
+  }
+}
+
+async function waitForHub(
+  copy: Copy,
+  cancelled: Promise<'cancelled'>
+): Promise<number> {
+  const end = Date.now() + START_MS;
+  const ask = async () => {
+    const answer = await Promise.race([
+      cancelled,
+      askHub(copy.stateDir, 'status'),
+    ]);
+    if (answer !== 'cancelled') return { answer, isCancelled: false };
+    // Once more: when it runs by now, another `start` can have told somebody so already.
+    const limitMs = CANCEL_MS;
+    return {
+      answer: await askHub(copy.stateDir, 'status', { limitMs }),
+      isCancelled: true,
+    };
+  };
+
+  let { answer, isCancelled } = await ask();
+  // Here and nowhere else, before the first way out: the file has a code in it. Not before the answer: it
+  // can be the file of a hub that is left alone. And not later, when `open` can have written the next one.
+  if (!isOfOtherKind(copy.stateDir, answer)) removeOpenFile(copy.stateDir);
   const stderrFile = hubStderrFile(copy.stateDir);
   try {
     fs.mkdirSync(path.dirname(stderrFile), { recursive: true });
@@ -367,33 +398,14 @@ async function start(copy: Copy): Promise<number> {
     );
   }
 
-  const { cancelled, done } = onCancel();
-  try {
-    return await waitForHub(copy, stderrFile, cancelled);
-  } finally {
-    done();
-  }
-}
-
-async function waitForHub(
-  copy: Copy,
-  stderrFile: string,
-  cancelled: Promise<'cancelled'>
-): Promise<number> {
-  const end = Date.now() + START_MS;
   let attempt: Attempt | undefined;
   for (;;) {
-    let answer = await Promise.race([
-      cancelled,
-      askHub(copy.stateDir, 'status'),
-    ]);
-    if (answer === 'cancelled') {
-      // Once more: when it runs by now, another `start` can have told somebody so already.
-      answer = await askHub(copy.stateDir, 'status', { limitMs: CANCEL_MS });
-      if (answer.outcome !== 'answered' || answer.status.phase !== 'running') {
-        await attempt?.end();
-        return fail('Cancelled. Nothing was started.');
-      }
+    if (
+      isCancelled &&
+      (answer.outcome !== 'answered' || answer.status.phase !== 'running')
+    ) {
+      await attempt?.end();
+      return fail('Cancelled. Nothing was started.');
     }
     if (answer.outcome === 'foreign' && !attempt?.isRunning()) {
       return fail(`${foreignHub(copy.stateDir, answer)}\nNothing was started.`);
@@ -434,6 +446,7 @@ async function waitForHub(
       attempt = new Attempt(copy, stderrFile);
     }
     await pause(25);
+    ({ answer, isCancelled } = await ask());
   }
 }
 
@@ -597,8 +610,10 @@ async function waitForProcess(pid: number): Promise<void> {
 }
 
 async function stop({ stateDir }: Copy): Promise<number> {
-  removeOpenFile(stateDir);
-  const ended = await endHub(stateDir);
+  const first = await askHub(stateDir, 'status');
+  // Not before that is known: the file can be the one of a hub that is left alone.
+  if (!isOfOtherKind(stateDir, first)) removeOpenFile(stateDir);
+  const ended = await endHub(stateDir, first);
   if (ended === 'nobody') say(`No ${hubName()} runs.`);
   if (typeof ended === 'object') return fail(foreignHub(stateDir, ended));
   return ended === 'failed' ? 1 : 0;
@@ -607,13 +622,16 @@ async function stop({ stateDir }: Copy): Promise<number> {
 /**
  * Ends the hub of a state folder, and says how. "nobody": there was none. For a foreign one it
  * says nothing: the caller knows what else to say.
+ *
+ * @param given what the hub has just said, when the caller has asked it already
  */
 async function endHub(
-  stateDir: string
+  stateDir: string,
+  given?: HubAnswer
 ): Promise<'nobody' | 'ended' | 'failed' | ForeignHub> {
   const end = Date.now() + STOP_MS;
   // Only a hub that has proven itself is told to stop, or one that hangs.
-  const first = await askHub(stateDir, 'status');
+  const first = given ?? (await askHub(stateDir, 'status'));
   if (first.outcome === 'nobody') return 'nobody';
   if (isOfOtherKind(stateDir, first)) {
     fail(otherKind(stateDir, first));

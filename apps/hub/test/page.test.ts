@@ -384,6 +384,33 @@ describe('a file of the page', () => {
     expect(ofDemo.etag).not.toBe(ofReal.etag);
   });
 
+  it('that is the page titles the tab of a demo as its app, and changes nothing else', async () => {
+    const real = fs.readFileSync(
+      path.join(__dirname, '../../dashboard/src/index.html'),
+      'utf-8'
+    );
+    fs.writeFileSync(path.join(folder, 'index.html'), real);
+    const pageOf = async (isDemo: boolean) => {
+      const page = readPage({ root, version: VERSION }, isDemo);
+      return (await asking(page, isDemo)('/')).text();
+    };
+    const [ofReal, ofDemo] = [await pageOf(false), await pageOf(true)];
+    expect(ofReal).toContain('<title>m-control</title>');
+    expect(ofDemo.split('\n')).toEqual(
+      ofReal
+        .split('\n')
+        .map((line) =>
+          line
+            .replace(
+              '<title>m-control</title>',
+              '<title>m-control demo</title>'
+            )
+            .replace('-demo" content="no"', '-demo" content="yes"')
+        )
+    );
+    expect(ofDemo).toContain('<title>m-control demo</title>');
+  });
+
   it('is refused as a WebSocket, as every route but the stream', async () => {
     const headers = { upgrade: 'websocket' };
     for (const target of ['/', '/main-1.js']) {

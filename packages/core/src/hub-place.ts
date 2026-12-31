@@ -62,6 +62,13 @@ export const hubDemoMark = (stateDir: string) =>
   path.join(stateDir, 'demo.txt');
 
 /**
+ * What to do with M_CONTROL_STATE_DIR when it names the folder of a demo itself. Not "the folder above":
+ * it can name a link, and nobody reaches the demo through the folder above that.
+ */
+export const SET_FOR_DEMO =
+  'set it as it was when that demo was started, or unset it if it was not set';
+
+/**
  * Why a hub must not use this state folder: it has the state of the other kind. undefined: it may.
  * Made-up data never gets into the state of a real hub, and a demo never works with real state.
  */
@@ -74,7 +81,7 @@ export function whyNotThisFolder(
   if (!isDemo)
     return isMarked
       ? `${stateDir} belongs to a demo hub, whose sessions are made up, so no other hub starts there. Nothing in it was changed.\n` +
-          'Correct M_CONTROL_STATE_DIR if you have set it. To start the demo, unset it or let it name the folder above, and use --demo.'
+          `Correct M_CONTROL_STATE_DIR if you have set it. To start the demo, ${SET_FOR_DEMO}, and use --demo.`
       : undefined;
   const real = ['devices.json', 'hub.db'].filter((name) =>
     fs.existsSync(path.join(stateDir, name))

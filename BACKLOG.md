@@ -230,15 +230,14 @@ holds that item back.
   `git push origin v0.4.0`. Then B-021 is done, and B-104 can start.
 - [ ] **O-15** · **Check by hand on Windows, once the hub is in an installed version** (B-116). CI cannot see any of
   this. The orchestrator adds a line for every item that needs one, and gives the commands for one part at a time.
-  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner.
-  **Parts 2 and 5 to 10 are left,** best with one set of installs, before B-108.
+  **Parts 1, 3 and 4 are done** (2026-12-30, on 2f37b0e, with Node 24.21 and Python 3.12): all as expected, says the owner. **Part 2 is done** (2026-12-31, on 14a94bd): all as expected, Git Bash too.
+  **Parts 5 to 10 are left,** best with one set of installs, before B-108.
   1. **B-104:** the six steps under "Check by hand on Windows" in #47, from a checkout of `main`. `mctl hub start`
      opens no console window, also from a Stream Deck key, where none may stay. The hub outlives the terminal. Ctrl+C
      ends a hub in the foreground cleanly. **Done.**
   2. **B-116:** the twelve steps under "Check by hand on Windows" in #48, with real installs. They take 15 minutes and
-     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. Possible
-     now that B-118 is merged. Do it before B-108. B-105 is merged, so do part 5 with the same
-     installs.
+     end on the version of `main`. No window stays, the prompt comes back, and Git Bash gets its output too. **Done.** Git Bash gives
+     the prompt back after `hub start` and after the installer.
   3. **B-114:** the steps under "Check by hand on Windows" in #49, from a checkout of `main`. The hub refuses a foreign
      address and a foreign page, only you can read `devices.json`, and a damaged one does not stop the hub. **Done.**
   4. **B-118:** the four commands under "Check by hand on Windows" in #55, from a checkout of `main`. A hub writes a
@@ -254,7 +253,7 @@ holds that item back.
      says since when the hub does not answer. It never looks as before while the hub is gone.
   8. **B-106:** with the installed hub running, `mctl hub start --demo`, then `mctl hub open --demo`: no console window stays, the page says DEMO and has a light
      frame. The page of the real hub has neither. `mctl hub status` tells of both, `mctl hub stop --demo` ends only the demo.
-     Install the page of the demo as an app too: it is called "m-control demo" in the taskbar (B-129).
+     Install the page of the demo as an app too: it is called "m-control demo" in the taskbar (B-129), and so is the tab of the demo (B-130).
   9. **B-126:** with the dashboard open in your browser, `mctl hub devices`: the line with "1 page open" has the number that the page says. `mctl hub open` in a second browser, then
      `mctl hub devices remove` with the number of that one: its page says within a second that it is not signed in, and the first page counts one device less.
   10. **B-125:** with the installed hub, `mctl hub start --demo`, then `mctl hub open --demo`: eight large tiles, two of them lit. Point at a name that is cut: it is shown in full. Drag the window low and narrow: the tiles
@@ -1364,7 +1363,7 @@ Merged on 2026-12-31 as 58ec947 (#67), verified there. `mctl hub status` and `de
 described the demo there. By hand: O-15 part 8. What the verifier found is in B-130.
 
 ### B-130 · Leftovers of B-128 and B-129
-`doing` · S · deps: B-128, B-129 · branch: b-130-leftovers-of-b-128-and-b-129
+`done` · S · deps: B-128, B-129
 Found by their implementers and verifiers, none of it urgent; the details are in #67 and #68.
 - `mctl hub stop --demo` where the folder `demo` leads to a real hub deletes the `open.html` of that hub before it says "It was left alone".
 - A removed entry that somebody gave the id of the command line also ends a stream that was opened with the credential of the command line. Nothing opens one today.
@@ -1375,6 +1374,7 @@ Found by their implementers and verifiers, none of it urgent; the details are in
 - **The owner on 2026-12-31: correct the sentence.** The spec `dashboard` wants a tab that is shown again to say within one second that the hub does not answer. With a last answer younger than 7 s it takes two.
 - The tab of a demo is titled "m-control", as the real one. **The owner on 2026-12-31:** "m-control demo", as its app.
 Done when: the first and the fourth have a test, the sentences are true, and the tab of a demo has its own title.
+Merged on 2026-12-31 as 90ba8b8 (#74), verified there. `mctl doctor` ends with 0 now when a runtime was only too slow. By hand: O-15 part 8.
 
 ### B-107 · Playwright e2e harness and `ui:shot`
 `done` · S · deps: B-106, B-124; better after B-125, with something on the page
@@ -1394,10 +1394,13 @@ Found by the implementers and verifiers of B-107 and B-125; the details are in #
 - Ctrl+C in `pnpm ui:shot` leaves its demo hub running and its folder in the temp folder. `scripts/smoke-page.mjs` has the same fault. `--place=nowhere` writes six pictures of "no such place" and ends with 0.
 - `apps/dashboard/e2e/board.spec.ts` expects "some text" on the board, which is always true. With tiles: a session found by its name begins to wait, and its tile says so.
 - From B-132 (#73): `test/agent-config.test.ts` does not see a second YAML anchor `&steps` in the name of a part, which would give the jobs of Windows other steps. Check that `&` and `*` are in `ci.yml` once each.
+- `Windows, tests 2 of 2` took 243 s once (#73), above the 4 minutes at which ROADMAP §7.5 asks for one more shard. `Ubuntu, tests` took up to 235 s. Look at the runs of that week and give each that needs it one more.
 - The kitchen sink of B-125 has the tiles and the top of the lane. Missing: the notices, "No agents", the sign-in, the settings, the bar and the foot. With them, `pnpm look` can drop those screens from its specimen.
 - "The page scrolls" in `scripts/smoke-page-shell.mjs` cannot fail any more for what is inside of `mc-shell`, which cuts it off since #66. Check that no part of the shell reaches past it.
 - `resizeWindow()` in `scripts/smoke-page-shell.mjs` waits for the event of the page without a limit: a missing one ends the job after ten minutes without a word. Give it a limit and a message that names the window.
 - From B-130 (#74): when the built `index.html` ever lacks the exact line of the title, a demo is titled "m-control", and only `smoke-page` notices.
+- From B-111 (#69): with an open notice the arrow keys take the focus out of the dialog to "Settings". When the window changes between strip and bar, the focus of a control of the bar is nobody's. At 640 × 480 the right
+  arrow from the open section leads to the bar and not into the page. `smoke-page` does not check `?` under a notice, and scrolling only in Atkinson at 844 × 300 and 640 × 240.
 - `scripts/smoke-page-tiles.mjs` looks at its windows in Barlow only. In 640 × 240 the tooltip can lie over the time of its own tile.
 Done when: nothing stays behind after Ctrl+C, with a test; the journey fails when a tile keeps its old status; every component of the page is in the kitchen sink.
 
@@ -1411,7 +1414,7 @@ Done when: no part of Ubuntu takes more than 6 minutes in three runs, `test/agen
 Merged on 2026-12-31 as 106fc2d (#73), verified there. The parts take 220 to 268 s and 163 to 207 s. A test job gets one more shard when it passes 4 minutes: `Ubuntu, tests` and `Windows, tests 2 of 2` are close to it.
 
 ### B-133 · Record the session files of Claude Code, without anything personal
-`todo` · S · deps: B-201
+`doing` · M · deps: B-201 · branch: b-133-record-claude-sessions
 Cut from B-109 and B-203 on 2026-12-31: both read the same recording, and every fixture of today is invented. The proposal comes first, because this
 is about personal data in a public repository.
 - A script that the owner runs on his own machine. It writes only fields that a list names, and replaces ids, paths and names **while it records**, so no raw copy is ever written. It never opens
@@ -1422,10 +1425,13 @@ is about personal data in a public repository.
 - The list of what to record, in an empty folder and with made-up prompts: a new session, a turn to its end, Esc in a turn; a permission given and one denied, a question, two requests at once, a subagent
   and its request; a menu opened and closed, a new chat in the same terminal, a normal end, a killed window; in a terminal, in the desktop app, and in VS Code with a permission prompt open.
 - A reused PID cannot be recorded. Whoever makes one from a recording says so in the file.
+Proposal in #75, attacked with the real Claude Code on Linux and corrected on 2026-12-31. It is an M now: 21 situations in three parts, one of them the short run that B-109 needs. The reader of recordings for tests and
+the made-up reused PID went to B-109. **Answered by the owner on 2026-12-31, as advised:** 1 A (a private Windows computer, if it has Claude Code), 2 A (he attaches the
+file in the session of the orchestrator, and a model that did not write the script reads it before the commit), 3 A (the script asks him about a word that it does not know), 4 A (all of it, in two parts with a break). No hooks.
 Done when: the owner can record every situation of the list in one go, the check fails on a planted path, address and token, and B-109 and B-203 can use the result.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`todo` · S · deps: B-116, B-123, O-6; O-15 part 2 first
+`todo` · S · deps: B-116, B-123, O-6
 A full-screen window on the Xeneon, which Windows treats as an ordinary touch
 monitor, so iCUE is not required. Settle one question first: does tapping a
 browser kiosk take focus from the window you are typing in? If it does, use a
@@ -1435,8 +1441,8 @@ display id, and place it again after sleep. Start the hub at logon without a
 console window or admin rights. Decide also what starts it again after a crash: since B-104, nothing does.
 Decide with it what becomes of the exception in the `cli` spec: a program that reads the output of Windows PowerShell
 5.1, or of a pipeline in PowerShell 7, waits until a hub started there ends. A hidden PowerShell in between solves it in
-0.4 s and about 40 lines, but looks like malware (#48). A hub that the system starts may not need it. O-15 says whether
-Git Bash has the same fault.
+0.4 s and about 40 lines, but looks like malware (#48). A hub that the system starts may not need it. Git Bash does
+not have that fault (O-15 part 2, 2026-12-31).
 The autostart never starts a demo hub (B-106).
 If B-109 is merged by then, look here at its real sessions on the strip: a start, an end and a permission prompt within about two seconds.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
@@ -1460,6 +1466,10 @@ signal is aborted, or it is not read again until the hub restarts.
 It sets the three times of its source: `freshMs` has to be more than `everyMs` plus `limitMs`, or the source is refused (the design advises 10 s). For each held session that is not in the list any more
 it says what it knows of the process, or a killed session never ends. An answer above the limit of 1,000 fails as a whole, so the reader leaves out old files itself.
 **The owner on 2026-12-31:** it does not wait for B-108 and the Xeneon any more. What it does is seen in a browser on the real machine; B-108 looks at it on the strip.
+From B-133 it gets the reader of recordings for tests, and the made-up recording of a reused PID.
+Seen on Linux on 2026-12-31 with Claude Code 2.1.358 and a made-up service (the attack in #75), so not yet on Windows: the first version of each session file has no `status`, and 1 of 109 looks found
+half a file; a status `shell` while a command runs in the background with no turn; two requests show as `waiting`, 70 ms `busy`, `waiting`, never as two; a new chat keeps the file and `statusUpdatedAt` and changes
+`sessionId`; a closed window removes the file, a forced kill leaves it until the next start of Claude Code.
 Its proposal has to say where the start time of a process comes from on Windows. The helper process for it is written down in B-203, and without a start time every tile says "Probably working".
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
@@ -1551,6 +1561,9 @@ slow, and one open report says it can leave Git processes behind on Windows. Sho
 the wait reason. `dialog open` alone never alarms, because it can be a menu the user
 opened. It can also block a turn (seen in B-031, when auto mode could not run its
 safety check), so treat it as a real wait when the session was `busy` just before.
+**That rule may light up the owner's own menu.** Seen on Linux on 2026-12-31 with Claude Code 2.1.358 and a made-up service (the attack in #75), so not yet on Windows: with `/config` opened in a turn, the file said `busy`
+until the turn ended and then went straight to `waiting` / `dialog open`, twice. B-201 takes that for a wait and shows "Probably needs an answer". The registry alone may not tell the two apart; the log had the end of the turn
+before the dialog, which might (a guess). B-133 records it on Windows, and this item decides the rule. Esc leaves at least three different ends in the log, and with a helper running the main log ends with `end_turn` while the registry says `busy`.
 Skip the `<pid>.<hash>.key` files next to the session files: they hold credentials.
 One registry per profile. Terminal, VS Code and desktop-app sessions are all in it.
 Compare start times through one helper process that stays open, not a new PowerShell

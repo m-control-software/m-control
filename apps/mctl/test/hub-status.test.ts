@@ -4,6 +4,8 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askHub, hubRecordFile } from '@m-control/core';
 import { runHub } from '../src/commands/hub';
+import { openFileOf } from '../src/commands/hub-open';
+import { findRoot } from '../src/installation';
 
 /**
  * `mctl hub status` when no hub answers. A hub can start or end while it is asked, and here
@@ -14,6 +16,11 @@ vi.mock('@m-control/core', async (original) => ({
   ...(await original<typeof import('@m-control/core')>()),
   askHub: vi.fn(),
 }));
+
+vi.mock('../src/installation', async (original) => {
+  const real = await original<typeof import('../src/installation')>();
+  return { ...real, findRoot: vi.fn(real.findRoot) };
+});
 
 let state: string;
 let output: string;
@@ -74,6 +81,78 @@ describe('the hub before', () => {
   });
 });
 
+describe('stop', () => {
+  it.each([
+    { outcome: 'nobody' },
+    { outcome: 'foreign', orHub: null },
+  ] as const)(
+    'deletes the file that led a browser to the hub of this command: %j',
+    async (answer) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.mocked(askHub).mockResolvedValue(answer);
+      fs.writeFileSync(openFileOf(state), 'x');
+      await runHub(['stop']);
+      expect(fs.existsSync(openFileOf(state))).toBe(false);
+    }
+  );
+});
+
+describe('start', () => {
+  let errors: string;
+  beforeEach(() => {
+    errors = '';
+    vi.spyOn(console, 'error').mockImplementation((t) => (errors += `${t}\n`));
+    // A copy with a hub that is never started here.
+    const root = path.join(state, 'copy');
+    const bundle = path.join(root, 'apps/hub/dist/bundle');
+    fs.mkdirSync(bundle, { recursive: true });
+    fs.writeFileSync(path.join(bundle, 'index.js'), '');
+    fs.writeFileSync(path.join(root, 'package.json'), '{"version":"1.0.0"}');
+    vi.mocked(findRoot).mockReturnValue(root);
+    fs.writeFileSync(openFileOf(state), 'with a code');
+  });
+  // The real one again.
+  afterEach(() => void vi.mocked(findRoot).mockReset());
+  const isThere = () => fs.existsSync(openFileOf(state));
+
+  it.each([
+    [{ outcome: 'silent', reason: 'no answer' }, 'does not answer'],
+    [{ outcome: 'unreachable' }, 'cannot be reached'],
+    [{ outcome: 'foreign', orHub: null }, 'Another program has taken'],
+  ] as const)(
+    'leaves no file with a code behind when it starts nothing: %j',
+    async (answer, is) => {
+      vi.mocked(askHub).mockReset().mockResolvedValue(answer);
+      expect(await runHub(['start'])).toBe(1);
+      expect(errors).toContain(is);
+      expect(isThere()).toBe(false);
+      // Asking a hub that hangs takes seconds, so once has to do.
+      expect(askHub).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('leaves none behind either when the hub could not write its log', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
+    fs.writeFileSync(path.join(state, 'logs'), 'no folder');
+    expect(await runHub(['start'])).toBe(1);
+    expect(errors).toContain('The hub cannot write there');
+    expect(isThere()).toBe(false);
+  });
+
+  it('changes nothing for a demo that has lost its mark, whatever it does', async () => {
+    for (const phase of ['stopping', 'running']) {
+      const status = { port: 5, phase, pid: 1, demo: true };
+      vi.mocked(askHub).mockResolvedValueOnce({
+        outcome: 'answered',
+        status,
+      } as never);
+    }
+    expect(await runHub(['start'])).toBe(1);
+    expect(errors).toContain('belongs to a demo hub');
+    expect(fs.readFileSync(openFileOf(state), 'utf-8')).toBe('with a code');
+  });
+});
+
 describe('with --demo, a hub that is no demo', () => {
   let errors: string;
   beforeEach(() => {
@@ -81,7 +160,11 @@ describe('with --demo, a hub that is no demo', () => {
     vi.spyOn(console, 'error').mockImplementation((t) => (errors += `${t}\n`));
     fs.mkdirSync(path.join(state, 'demo'));
     fs.writeFileSync(path.join(state, 'demo', 'devices.json'), '{}');
+    fs.writeFileSync(openFileOf(path.join(state, 'demo')), 'of that hub');
   });
+  const isUntouched = () =>
+    fs.readFileSync(openFileOf(path.join(state, 'demo')), 'utf-8') ===
+    'of that hub';
 
   it.each([
     [{ outcome: 'silent', reason: 'no answer' }, 'does not answer (no answer)'],
@@ -99,7 +182,11 @@ describe('with --demo, a hub that is no demo', () => {
       expect(errors).toContain(is);
       expect(errors).toContain('Correct M_CONTROL_STATE_DIR');
       expect(errors).not.toContain('mctl hub');
-      if (answer.outcome === 'nobody') return;
+      if (answer.outcome === 'nobody') {
+        expect(await runHub(['stop', '--demo'])).toBe(0);
+        expect(isUntouched()).toBe(true);
+        return;
+      }
       // The other commands say the same, and do nothing.
       vi.mocked(askHub).mockClear();
       for (const command of ['stop', 'open', 'devices']) {
@@ -111,6 +198,7 @@ describe('with --demo, a hub that is no demo', () => {
       expect(vi.mocked(askHub).mock.calls.map(([, what]) => what)).toEqual(
         Array(3).fill('status')
       );
+      expect(isUntouched()).toBe(true);
     }
   );
 
@@ -118,10 +206,12 @@ describe('with --demo, a hub that is no demo', () => {
     const status = { port: 5, phase: 'running', pid: 1, demo: true };
     const answer = { outcome: 'answered', status } as never;
     vi.mocked(askHub).mockReset().mockResolvedValue(answer);
+    fs.writeFileSync(openFileOf(state), 'of the demo');
     for (const command of ['stop', 'status', 'devices', 'open']) {
       errors = '';
       expect(await runHub([command])).toBe(1);
       expect(errors, command).toContain('belongs to a demo hub');
+      expect(fs.readFileSync(openFileOf(state), 'utf-8')).toBe('of the demo');
     }
     const asked = vi.mocked(askHub).mock.calls.map(([, what]) => what);
     expect(new Set(asked)).toEqual(new Set(['status']));

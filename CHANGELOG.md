@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the real hub, with the folder `demo` in the state folder and the port 29642, 29643 for a checkout, or
   `M_CONTROL_DEMO_PORT`. Each of the two refuses to start on the state of the other. Its page says DEMO below the
   version, or next to it where there is room, and has a frame around the screen, in every layout and all the time, and every
-  command that it names is one of the demo. It says that its sessions are made up, and its installed app is called "m-control demo".
+  command that it names is one of the demo. It says that its sessions are made up, and its tab and its installed app are called "m-control demo".
   `mctl hub status` says in one line when a demo runs too. It has six scenes (`--demo=twenty`, `every-status`, `long-names`, …),
   the same in every run; in `day`, which is shown without a name, something changes every five seconds. A test sets the board to one frame at
   one time, with `showDemo()` of core. The trial of a version makes every frame. New in the first message of the stream is `demo`: the contract has version 6. The specs are `hub`, `hub-api`,
@@ -159,9 +159,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Every credential in `devices.json` can be removed.** An entry that somebody has written there, that calls itself the command
   line and has a digest, was listed as the command line and refused. Now `mctl hub devices` tells the two apart. Two entries
-  with one id are removed together, with the whole id, and the list says so before. The command line itself still
+  with one id are removed together, with the whole id, and the list says so before. An entry with the id of the command line takes
+  no stream of that one with it. The command line itself still
   cannot be removed. "Last here" shows the right day also around midnight, and a removal that the hub refuses is told with
   its reason. The specs are `hub` and `cli`.
+
+- **`mctl doctor` says when a runtime did not answer in time.** Before, a PowerShell that needed more than 10 seconds to start was
+  "not found on PATH. Install it". Now it is a warning that says to run `mctl doctor` again and what to look at when that does not
+  help, for every runtime. The exit code is 0 then, and the last line says that one check got no answer. The spec is `cli`.
+
+- **A hub that a command leaves alone keeps all of its files.** `mctl hub stop --demo`, where the folder `demo` leads to a real
+  hub, deleted the `open.html` of that hub before it said "It was left alone". `start` did the same where a demo had lost its mark.
+
+- **How to reach a demo when `M_CONTROL_STATE_DIR` names its folder:** set it as it was when that demo was started. "The folder
+  above", as the message said before, is another one when the variable names a link.
 
 - **`mctl` believes only its own hub.** While no hub ran, another user of the computer could take its names and play
   the hub: `mctl hub status` and `start` reported that program as the hub, and `mctl hub stop` ended a process that
