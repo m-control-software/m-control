@@ -57,6 +57,7 @@ export default defineConfig([
       'scripts/look.mjs',
       'scripts/look/*.mjs',
       'scripts/smoke-page*.mjs',
+      'scripts/ui-shot.mjs',
     ],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },

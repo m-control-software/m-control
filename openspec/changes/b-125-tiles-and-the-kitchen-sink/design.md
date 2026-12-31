@@ -24,7 +24,7 @@ by the measurement only.
 
 ## As built, and what differs from this design
 
-Built in the night to 2026-12-31. Pictures of the built page, half as large as on the screen, are in [built/](built/),
+Built in the night to 2026-12-31. Pictures of the built page, half as large as on the screen, are in [built/README.md](built/README.md), next to the approved ones,
 with the names `<scene>-<strip|desktop|ultrawide|low>-<dark|light>.png`; they go before the merge too.
 
 - **A board has empty spots,** as the approved [picture of one session](../../../docs/design/images/strip-one-session.png)

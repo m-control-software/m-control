@@ -89,7 +89,7 @@ The steps, in order:
 | Step | What it checks |
 |------|----------------|
 | `install` | Installs with `--frozen-lockfile`: the lockfile matches every `package.json` |
-| `build-core` | `core` and `contracts` compile. `typecheck` and the builds of `mctl` and the hub need their `dist/`, and `smoke`, `smoke-page` and `smoke-install` run that build. `test-unit` needs that of `contracts`. The other steps do not need it |
+| `build-core` | `core` and `contracts` compile. `typecheck` and the builds of `mctl` and the hub need their `dist/`, and `smoke`, `smoke-page`, `e2e` and `smoke-install` run that build. `test-unit` needs that of `contracts`. The other steps do not need it |
 | `typecheck` | The workspaces, and every test file through the root `tsconfig.json`. `apps/dashboard` checks its own tests, with the types of a browser |
 | `lint` | ESLint and Prettier on all TS/JS, tools and scripts included. Also the rules of Angular in `apps/dashboard` |
 | `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |
@@ -103,10 +103,11 @@ The steps, in order:
 | `look` | Opens the specimen, a test page with the screens of the design (`scripts/look/`), and the kitchen sink of the built page, which has the real tiles and the top of the lane in every state, in the installed Chrome, in every font and at three scales. It fails when a text of m-control is cut off, runs out of the area it belongs to or lies over another text. An icon or a button over a text is not seen. It also fails when a text or a control is too small, when two colours meet without a limit for their contrast, or when something moves with reduced motion. Only Windows checks the font "System", where it is Segoe UI. A Chrome that does not start fails the step, also locally |
 | `smoke` | The bundles end to end, in a throwaway HOME, so never with your real config. `doctor` must fail on a fresh config and pass once the `test/smoke-config.json` of every tool is merged in. Then it runs `hello-world` and `hello-python`, and starts and asks the hub, signs a browser in and out, and stops it. The bundle of the hub must run without `node_modules` |
 | `smoke-page` | The built page from the built hub, in the installed Chrome: the file of `mctl hub open` signs the browser in, a second time adds no device, and another page cannot show it in a frame. Nothing is cut, covered or too small in eleven windows, a brightness holds from the first frame on, and Chrome can install the page. No status and no time of twenty tiles is cut or covered in any of the windows, wherever the board is scrolled to; a tooltip has the whole name for the mouse and the keyboard, and no tile is lit without a hub. The page of a demo hub shows its label and its frame in each window, and the page of the real hub next to it does not. A browser that is removed is out within a second, and another one counts one less. It fails when the browser reports anything at all. The hub sends a content policy with the page, and the dev server does not, so only this step sees what that policy refuses |
+| `e2e` | Playwright, the `*.spec.ts` files, in the installed Chrome at 2560×720, 1920×1080 and 3440×1440 with touch: the board of a demo hub fills and empties in an open page, and a finger alone gets to the settings and back. It fails when the browser reports anything. Also runs the script of `pnpm ui:shot` |
 | `smoke-install` | Installs from a copy of the checkout, also into a throwaway HOME. The tools, the Claude hook and the Chrome host must work without that checkout, and a rollback must go back. A hub that runs must follow both, with the page of its version, next to one of the checkout, and must not hold the output of `install.mjs` |
 
 The Python and PowerShell linters are pinned in `linters.json`, and `pnpm
-setup:linters` installs them. `look` and `smoke-page` need Google Chrome and download no browser.
+setup:linters` installs them. `look`, `smoke-page` and `e2e` need Google Chrome and download no browser.
 Locally, a step whose program is missing is skipped with a warning; in CI it fails.
 
 A second workflow, `.github/workflows/mutation.yml`, runs `pnpm mutation` for a pull
@@ -135,6 +136,8 @@ The failing step prints `pnpm verify --from=<step>`; fix and resume there. When
 **Build fails:** usually a missing import or build order; `packages/core/dist/` and `packages/contracts/dist/` must exist before `mctl` and the hub build, and the page of the dashboard before the hub.
 
 **Smoke-page fails:** the message has what the browser said. `node scripts/smoke-page.mjs` repeats it after `pnpm build`, and with `--shots=<folder>` it writes a picture of every window. A style in a component, or an import that moved above `./no-eval`, works on the dev server and fails here: `apps/dashboard/AGENTS.md`.
+
+**E2e fails:** after `pnpm build`, `pnpm e2e` repeats it, and `pnpm e2e --project=strip` only one window. Next to the message, `reports/e2e/` has a picture of the page and what was on it as text.
 
 **Mutation fails:** a survivor in the report is a change that no test noticed. Write that test, or leave it when the change makes no difference. When the score rises for good, raise `break`; never lower it.
 

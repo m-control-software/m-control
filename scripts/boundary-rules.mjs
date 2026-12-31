@@ -21,8 +21,8 @@ const TOKENS = '^packages/tokens/';
 const NPM = '(^|/)node_modules/';
 
 const TEST_SUPPORT = '^test-support/';
-/** Development code of a workspace: its tests, and at its top the config files of its tools. */
-const DEV = '(?:test/|[^/]+\\.config\\.m?[jt]s$)';
+/** Development code of a workspace: its tests in `test/` and `e2e/`, and at its top the config files of its tools. */
+const DEV = '(?:test/|e2e/|[^/]+\\.config\\.m?[jt]s$)';
 const TESTS = `^((packages|apps)/[^/]+/${DEV}|(templates/[^/]+|tools/[^/]+/[^/]+)/test/)`;
 /** The config of ESLint at the root, which the one of a workspace adds to. */
 const ROOT_CONFIG = '^eslint\\.config\\.mjs$';

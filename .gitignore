@@ -5,7 +5,7 @@ node_modules/
 dist/
 __pycache__/
 
-# Mutation tests: Stryker's copy of the repo, and the report
+# Mutation tests: Stryker's copy of the repo, and the report. Also what e2e and ui:shot write
 .stryker-tmp/
 reports/
 

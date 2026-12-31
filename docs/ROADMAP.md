@@ -127,7 +127,7 @@ This section keeps the detail.
 | `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | B-109 with the Claude observer; B-201 adds the session model |
 | `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), with devices and scopes (B-114), with the event stream (B-115) and with the page of the dashboard (B-105); B-109 brings the first sessions. Its store came with B-119 |
-| `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124) follows the stream (B-123) and has a tile for each session (B-125) |
+| `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124), follows the stream (B-123) and has a tile for each session (B-125) |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
 | `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601) or a native kiosk window, if B-108 needs one. Talks to the hub only through its API. | when needed |
 | `tools/**` | Tool processes. Providers are tools that declare `provides`. | yes |
@@ -358,7 +358,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 |-------|-------|------|--------|-----------|
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
 | Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 2 min on Ubuntu, < 3 min for each half on Windows |
-| E2E | few | Playwright on the dashboard plus a **demo hub** (`mctl hub start --demo`), where a test sets each frame with `showDemo()` of core | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; a few screenshot baselines (Linux only) | < 3 min smoke on PR; a full nightly run is decided with them (§7.5) |
+| E2E | few | Playwright on the dashboard plus a **demo hub** (`mctl hub start --demo`), where a test sets each frame with `showDemo()` of core | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; screenshot baselines (Linux only) when something is worth their upkeep, none so far | < 3 min smoke on PR; a full nightly run is still to be decided (§7.5) |
 | Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`) | `core` without the runner; later `contracts`, `agents` parsers and state, `hub/domain` | < 3 min, when a PR changes one of them |
 
 What makes a test unit or integration, and where each kind and the golden fixtures
@@ -390,7 +390,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 - **Golden fixtures** do the same for the drivers and observers. The first item
   that reads a recording makes it: B-202 the hook payloads, B-203 the registry,
   B-302 the transcripts. Nobody writes one by hand and calls it recorded.
-- **`pnpm ui:shot`** (B-107) writes screenshots at the three viewports in
+- **`pnpm ui:shot`** (B-107) writes screenshots of a demo scene at the three viewports in
   both themes, so an agent can *see* what it built before saying it is done.
 - **Conformance kits** for capabilities. "Done" for a provider is a passing
   kit, not an agent's opinion.
@@ -415,8 +415,8 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   is there after 165 to 181 s (three runs of the commit that was merged). When a test job passes
   4 minutes, a third one is one more entry in `.github/workflows/ci.yml`. More workers
   on one runner were no way out: not faster, and tests failed (measured in #51).
-- **There is no nightly run**: nobody would see it fail. This is decided again when the
-  Playwright tests come.
+- **There is no nightly run**: nobody would see it fail. This is to be decided again,
+  now that the Playwright tests are there (B-107).
 - Mutation testing runs on PRs that change a mutated package, in a workflow of its
   own, and always in full. An incremental mode and a weekly full run come when it
   takes more than 3 minutes.
