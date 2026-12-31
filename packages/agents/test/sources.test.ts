@@ -4,6 +4,7 @@ import {
   type Fault,
   type Found,
   type HeldSession,
+  type Reading,
   type Source,
   Sources,
 } from '../src/index';
@@ -308,6 +309,144 @@ describe('a source that fails, next to one that is well', () => {
   });
 });
 
+describe('an answer that is too large', () => {
+  const many = (n: number, one: (i: number) => Partial<Reading>) =>
+    Array.from({ length: n }, (_, i) => reading(one(i)));
+  const requests = (n: number) =>
+    Array.from({ length: n }, (_, i) => request({ key: `r${i}` }));
+  const HUGE = 200_000;
+
+  it.each<[string, () => Found]>([
+    ['sessions', () => found(many(1001, (i) => ({ pid: i + 1 })))],
+    ['requests', () => found([reading({ requests: requests(1000) })])],
+    [
+      'a huge list of requests',
+      () => found([reading({ requests: requests(HUGE) })]),
+    ],
+    [
+      'sessions without a name',
+      () => found(many(HUGE, () => ({ pid: null, agentId: null }))),
+    ],
+    [
+      'entries that were not read',
+      () => found([], { notRead: Array(1001).fill(notRead()) }),
+    ],
+    [
+      'both together',
+      () =>
+        found(
+          many(500, (i) => ({ pid: i + 1 })),
+          { notRead: Array(501).fill(notRead()) }
+        ),
+    ],
+    [
+      'missing ones',
+      () =>
+        found([], { missing: Array(HUGE).fill({ id: 'x', process: null }) }),
+    ],
+    [
+      'missing ones without its agent',
+      () => ({
+        absent: true,
+        missing: Array(HUGE).fill({ id: 'x', process: null }),
+      }),
+    ],
+  ])('%s: it is invalid, and stops nobody', async (_what, answer) => {
+    const h = hub(
+      source({ read: inTurn(good, async () => answer(), good) }),
+      other()
+    );
+    h.all.start();
+    await h.clock.pass(2000);
+    expect(h.state()).toMatchObject({ state: 'failed', reason: 'invalid' });
+    expect(h.faults).toMatchObject([
+      {
+        reason: 'invalid',
+        error: { message: expect.stringContaining('1000') },
+      },
+    ]);
+    expect(h.shown()).toEqual(['claude awaiting-permission', 'codex working']);
+    await h.clock.pass(2000);
+    expect(h.state().state).toBe('ok');
+  });
+
+  it('is not one of 1000, and a held one can always be answered for', async () => {
+    const asked: number[] = [];
+    const h = hub(
+      source({
+        read: async (_signal, held) => {
+          asked.push(held.length);
+          const missing = held.map(({ id }) => ({ id, process: null }));
+          const first = 1000 * asked.length;
+          return found(
+            many(1000, (i) => ({ pid: first + i })),
+            { missing }
+          );
+        },
+      })
+    );
+    h.all.start();
+    await h.clock.pass(4000);
+    expect(asked).toEqual([0, 1000, 2000]);
+    expect(h.state().state).toBe('ok');
+    expect(h.faults).toEqual([]);
+  });
+});
+
+describe('a function for the faults that throws', () => {
+  const broken = (...all: Source[]) => {
+    const clock = new FakeClock();
+    let calls = 0;
+    const sources = new Sources({
+      hubId: HUB,
+      sources: all,
+      clock,
+      onFault: () => {
+        calls += 1;
+        throw new Error('the disk is full');
+      },
+    });
+    sources.start();
+    return { clock, sources, calls: () => calls };
+  };
+
+  it.each<[string, Read, string]>([
+    ['throws', bad, 'threw'],
+    ['never answers', never, 'late'],
+    ['gives nonsense', (async () => 1) as unknown as Read, 'invalid'],
+  ])(
+    'for a source that %s: only that one has failed',
+    async (_what, read, reason) => {
+      const { clock, sources } = broken(source({ read }), other());
+      await clock.pass(6000);
+      expect(sources.states()).toMatchObject([
+        { state: 'failed', reason, since: at('08:00:00') },
+        { state: 'ok' },
+      ]);
+      expect(sources.sessions()).toMatchObject([
+        { agent: 'codex', status: 'working' },
+      ]);
+    }
+  );
+
+  it('for one entry: the source has failed until the fault can be told', async () => {
+    const read: Read = async () =>
+      found([permission], { notRead: [notRead({ pid: 13 })] });
+    const { clock, sources, calls } = broken(source({ read }), other());
+    await clock.pass(4000);
+    expect(sources.states()).toMatchObject([
+      { state: 'failed', reason: 'threw', since: at('08:00:00') },
+      { state: 'ok' },
+    ]);
+    // Tried again with every read. The sessions were read all the same.
+    expect(calls()).toBe(3);
+    expect(sources.sessions()[0]).toMatchObject({
+      status: 'awaiting-permission',
+      readAt: at('08:00:04'),
+    });
+  });
+});
+
 describe('a read that is still open', () => {
   it('is not joined by a second one, before its limit and after it', async () => {
     let reads = 0;
@@ -554,9 +693,23 @@ describe('what is refused', () => {
         expect(() => hub(source({ [number]: value })), String(value)).toThrow(
           new RegExp(`claude at home.*${number}.*milliseconds`, 's')
         );
-      expect(() => hub(source({ [number]: 2 ** 31 - 1 }))).not.toThrow();
     }
   );
+
+  it('a number that no timer takes, and not the largest one', () => {
+    const longest = 2 ** 31 - 1;
+    expect(() => hub(source({ freshMs: longest }))).not.toThrow();
+    expect(() => hub(source({ freshMs: longest + 1 }))).toThrow(/freshMs/);
+  });
+
+  it('a reading that would be old before the next one can be there', () => {
+    const numbers = { everyMs: 2000, limitMs: 5000 };
+    for (const freshMs of [1, 5000, 6999, 7000])
+      expect(() => hub(source({ ...numbers, freshMs })), `${freshMs}`).toThrow(
+        /claude at home.*freshMs.*7000/s
+      );
+    expect(() => hub(source({ ...numbers, freshMs: 7001 }))).not.toThrow();
+  });
 
   it('a second source for the same agent and profile', () => {
     expect(() => hub(source(), source({ name: 'its log' }))).toThrow(

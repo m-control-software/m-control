@@ -115,7 +115,8 @@ its source, and not an agent whose folder is not there. An ended session SHALL s
 
 ### Requirement: What is over before it was seen is not shown
 A session whose process is gone or replaced when m-control first sees it SHALL NOT be shown. An ended session that
-the hub has stopped showing SHALL NOT come back while its source still lists it.
+the hub has stopped showing SHALL NOT come back while its source still lists it, also when it is missing from the list
+for a few reads.
 
 #### Scenario: Files that killed sessions left behind
 - **WHEN** the hub starts and finds three files of sessions whose processes are gone
@@ -123,6 +124,10 @@ the hub has stopped showing SHALL NOT come back while its source still lists it.
 
 #### Scenario: Dismissed, and the file is still there
 - **WHEN** the hub stops showing an ended session and the next read still finds its file
+- **THEN** the session is not shown again
+
+#### Scenario: Dismissed, and the file is missing for one read
+- **WHEN** its file is not in the list for one read and is back in the next
 - **THEN** the session is not shown again
 
 ### Requirement: A session is named by what tells it from every other one
@@ -170,13 +175,18 @@ session that was read before SHALL keep what it showed and get no new reading. O
 
 ### Requirement: The id of a session survives a restart of the hub
 The id that clients get for a session SHALL be the same for as long as that session lives, and SHALL NOT be given to
-another session. It SHALL be a UUID from which no PID, time, path or name can be read. It SHALL be the same after a
+another session, also when the first one has ended. It SHALL be a UUID from which no PID, time, path or name can be read. It SHALL be the same after a
 restart of the hub when the hub knows the same about the session as at its first look, and the hub SHALL NOT need
 stored data for it.
 
 #### Scenario: After a restart
 - **WHEN** the hub is started again while a session with a known start time runs
 - **THEN** the session has the id that it had before
+
+#### Scenario: Nothing told two sessions apart at first
+- **WHEN** a session was first seen with a PID alone and has ended, and the next one with that PID is read without a start
+  time after an entry that had it
+- **THEN** there are two sessions with two ids, and the second one has the id of its start time
 
 #### Scenario: Two hubs
 - **WHEN** two hubs with different `hubId` see the same process
@@ -276,6 +286,19 @@ is still open. The fault SHALL be reported to the hub, and SHALL NOT be hidden.
 - **WHEN** a source throws on every read
 - **THEN** the other source is still read, and the fault is reported each time it changes the state of the source
 
+### Requirement: What goes wrong with an answer stays with its source
+An error while an answer is taken, or while a fault is reported, SHALL count as a failure of that source and SHALL NOT
+reach the hub. An answer with more than 1000 sessions and requests SHALL count as failed, and nothing of it SHALL be
+used.
+
+#### Scenario: A huge answer
+- **WHEN** a source gives 200,000 sessions
+- **THEN** it counts as failed, its sessions keep what they showed, and the other source is read as before
+
+#### Scenario: A fault cannot be reported
+- **WHEN** the function that takes the faults throws
+- **THEN** the source of the fault counts as failed, and every source is still read
+
 ### Requirement: A source does not hold what the others need
 The time limit protects the other sources only from a source that waits. So a source SHALL NOT have more than one file
 read open at a time, and SHALL read what can block, such as a foreign database or a path that is not on a local disk,
@@ -301,3 +324,11 @@ list of words, and never the text of an error. There SHALL be one source for one
 #### Scenario: A second source for the same agent and profile
 - **WHEN** two sources are given for one agent and one profile
 - **THEN** the second is refused, with an error that says so
+
+### Requirement: A source declares its times
+A source SHALL be refused when it does not say how often it is read, its time limit and for how long a reading is
+fresh, and when the last is not longer than the other two together.
+
+#### Scenario: Readings that get old between two reads
+- **WHEN** a source is read every 2 s with a limit of 5 s, and calls a reading fresh for 7 s
+- **THEN** it is refused, with an error that says so

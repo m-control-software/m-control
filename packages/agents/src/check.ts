@@ -17,6 +17,13 @@ import {
 type Raw = Record<string, unknown>;
 type Check = (value: unknown) => boolean;
 
+/**
+ * The most sessions and requests that one answer may have, together. Someone has some tens of them,
+ * and files that killed sessions left behind may be some hundreds. The work for one answer grows
+ * with the square of this, and nobody else in the hub gets a turn meanwhile.
+ */
+export const MOST_IN_ANSWER = 1000;
+
 const SURFACE = [
   'terminal',
   'vscode',
@@ -109,11 +116,39 @@ const copyOf = (raw: Raw): Reading => {
 /** The parts of it that are right. */
 const partsOf = (raw: Raw) => pick(raw, NOT_READ, null) as unknown as NotRead;
 
+const countOf = (sessions: unknown[]): number =>
+  sessions.reduce<number>(
+    (sum, s) =>
+      sum +
+      1 +
+      (isObject(s) && Array.isArray(s.requests) ? s.requests.length : 0),
+    0
+  );
+
+/** Counted before anything is looked at. A source is asked about `asked` sessions, and may name each. */
+function refuseTooLarge(
+  { sessions, notRead, missing }: Record<string, unknown[]>,
+  asked: number
+): void {
+  const isTooLarge =
+    countOf(sessions) + notRead.length > MOST_IN_ANSWER ||
+    missing.length > MOST_IN_ANSWER + asked;
+  if (isTooLarge)
+    throw new MControlError(
+      `A source of sessions gave more than ${MOST_IN_ANSWER} sessions and requests in one answer. ` +
+        'Let its read() leave out what is over for long.',
+      'AGENT_SOURCE_INVALID'
+    );
+}
+
 /**
  * What one read gave, as a copy, and what is wrong with single entries of it. It throws when the
- * whole is not what a source has to give.
+ * whole is not what a source has to give. `asked` is how many held sessions it was asked about.
  */
-export function checked(given: unknown): {
+export function checked(
+  given: unknown,
+  asked = 0
+): {
   found: Found;
   faults: EntryFault[];
 } {
@@ -129,6 +164,15 @@ export function checked(given: unknown): {
         'returns with packages/agents/src/facts.ts.',
       'AGENT_SOURCE_INVALID'
     );
+
+  refuseTooLarge(
+    {
+      sessions: absent ? [] : (sessions as unknown[]),
+      notRead: absent ? [] : (notRead as unknown[]),
+      missing,
+    },
+    asked
+  );
 
   const faults: EntryFault[] = [];
   const gone: Missing[] = [];

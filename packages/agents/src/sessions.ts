@@ -19,6 +19,12 @@ import {
 } from './identity';
 import { isGone, statusOf } from './status';
 
+/**
+ * For so many reads in a row a session that is over and hidden may be missing from the list before
+ * it is forgotten. One read proves nothing: a file can be missing while it is written.
+ */
+const READS_TO_FORGET = 10;
+
 export interface SessionsOf extends Owner {
   readonly kind: AgentSession['statusSource'];
   readonly perProcess: PerProcess;
@@ -54,7 +60,9 @@ export class Sessions {
    * Sessions that are over and not shown: over at the first look, or dismissed. Remembered for as
    * long as the source lists them, or one read without a start time would bring them back.
    */
-  private hidden: Parts[] = [];
+  private hidden: { readonly parts: Parts; missedReads: number }[] = [];
+  /** Every id that a client may have seen. None is given a second time. */
+  private readonly givenIds = new Set<string>();
   private reads = 0;
 
   constructor(private readonly of: SessionsOf) {}
@@ -78,12 +86,17 @@ export class Sessions {
       for (const entry of [...without, ...found.notRead])
         this.takeUnread(entry, at);
       const listed: Parts[] = [...found.sessions, ...found.notRead];
-      this.hidden = this.hidden.filter((ended) =>
-        listed.some((entry) => isSameAsEnded(this.of.perProcess, ended, entry))
-      );
+      for (const ended of this.hidden)
+        ended.missedReads = listed.some((entry) =>
+          isSameAsEnded(this.of.perProcess, ended.parts, entry)
+        )
+          ? 0
+          : ended.missedReads + 1;
+      this.hidden = this.hidden.filter((h) => h.missedReads < READS_TO_FORGET);
     }
+    const byId = new Map(this.list.map((held) => [held.id, held]));
     for (const { id, process } of found.missing) {
-      const held = this.list.find((h) => h.id === id);
+      const held = byId.get(id);
       if (held && held.lastRead !== this.reads)
         this.endIfGone(held, process, at);
     }
@@ -95,7 +108,7 @@ export class Sessions {
     const held = this.list.find((h) => h.id === id && h.end !== null);
     if (!held) return false;
     this.list = this.list.filter((h) => h !== held);
-    this.hidden.push(held.parts);
+    this.hide(held.parts);
     return true;
   }
 
@@ -129,13 +142,18 @@ export class Sessions {
       if (isOver(reading)) {
         if (!held) {
           // Over before anybody saw it, so nobody is told.
-          this.hidden.push(partsOf(reading));
+          this.hide(partsOf(reading));
           continue;
         }
       } else if (!held || (held.seen === null && !fresh.includes(held))) {
-        // Also instead of one that was never read: that one gives its place to the session that
-        // it turned out to be.
-        held = { ...this.start(name, at), lastRead: this.reads };
+        // Also instead of one that was never read: that one gives its place, and all that was
+        // known of it, to the session that it turned out to be.
+        const parts = held ? joined(held.parts, reading) : partsOf(reading);
+        const id = this.newId(
+          nameOf(this.of.perProcess, parts) ?? name,
+          held?.id
+        );
+        held = { ...this.start(id, parts, at), lastRead: this.reads };
         fresh.push(held);
       }
       whose.set(held, [...(whose.get(held) ?? []), reading]);
@@ -150,7 +168,7 @@ export class Sessions {
         this.list = this.list.filter(
           (h) => h.end !== null || !this.isIt(h, reading)
         );
-        this.list.push(held);
+        this.show(held);
       }
       this.takeReading(held, reading, at);
     }
@@ -160,11 +178,7 @@ export class Sessions {
   private takeReading(held: Held, reading: Reading, at: Moment): void {
     held.lastRead = this.reads;
     held.seen = follow(held.seen ?? undefined, reading, at);
-    held.parts = {
-      pid: held.parts.pid,
-      startTime: reading.startTime ?? held.parts.startTime,
-      agentId: reading.agentId ?? held.parts.agentId,
-    };
+    held.parts = joined(held.parts, reading);
     if (held.seen.status === 'ended')
       held.end = { at, since: held.seen.statusSince ?? at.wall };
   }
@@ -181,7 +195,7 @@ export class Sessions {
       ((this.of.perProcess === 'one' || entry.agentId !== null) &&
         this.hasEnded(entry));
     if (isKnown || entry.pid === null || isGone(entry.process)) return;
-    this.list.push(this.start(entry, at));
+    this.show(this.start(this.newId(entry), partsOf(entry), at));
   }
 
   /** The session of a reading. The one that was read last, when it can be two. */
@@ -198,21 +212,30 @@ export class Sessions {
 
   private hasEnded(entry: Parts): boolean {
     return [
-      ...this.hidden,
+      ...this.hidden.map((h) => h.parts),
       ...this.list.filter((h) => h.end !== null).map((h) => h.parts),
     ].some((ended) => isSameAsEnded(this.of.perProcess, ended, entry));
   }
 
-  private start(from: Parts, at: Moment): Held {
-    const parts = partsOf(from);
-    return {
-      id: idOf(this.of, parts),
-      parts,
-      foundAt: at,
-      seen: null,
-      lastRead: 0,
-      end: null,
-    };
+  /** An id that no other session had. `own` is the one that it has already, if it has one. */
+  private newId(name: Parts, own?: string): string {
+    for (let earlier = 0; ; earlier += 1) {
+      const id = idOf(this.of, name, earlier);
+      if (id === own || !this.givenIds.has(id)) return id;
+    }
+  }
+
+  private start(id: string, parts: Parts, at: Moment): Held {
+    return { id, parts, foundAt: at, seen: null, lastRead: 0, end: null };
+  }
+
+  private show(held: Held): void {
+    this.givenIds.add(held.id);
+    this.list.push(held);
+  }
+
+  private hide(parts: Parts): void {
+    this.hidden.push({ parts, missedReads: 0 });
   }
 
   private endIfGone(held: Held, process: Process | null, at: Moment): void {
@@ -256,6 +279,13 @@ export class Sessions {
     };
   }
 }
+
+/** A name never gets weaker: what this reading lacks is still known. */
+const joined = (known: Parts, now: Parts): Parts => ({
+  pid: known.pid,
+  startTime: now.startTime ?? known.startTime,
+  agentId: now.agentId ?? known.agentId,
+});
 
 const partsOf = ({ pid, startTime, agentId }: Parts): Parts => ({
   pid,

@@ -16,6 +16,8 @@
 - **One question is yours.** The package is built as its advice says, and another answer changes one rule.
 - **Changed after the attack of a second model** ([what changed](#what-the-attack-changed)): no field in the contract,
   no rule for two sources, and new rules for the end of a session.
+- **Built, and completed by that** ([what the building added](#what-the-building-added)), with the cases that it
+  [cannot tell](#what-it-cannot-tell).
 
 ## The question for the owner
 
@@ -129,23 +131,26 @@ One **reading** is what a source says about one session in one read that worked.
 | `since` | Since when the session is as it is, if the source has a time | Not known |
 | `verified` | `false`: the source infers what it says (a log) | Never |
 
-Next to them, a reading carries what a tile names and the model only passes on: `agent`, `surface`, `project`,
-`title`, `branch`, each `null` when not known. `readAt` is not in it: the runner sets it, when the read begins.
+Next to them, a reading carries what a tile names and the model only passes on: `surface`, `project`, `title`,
+`branch`, each `null` when not known. The agent is not in it: it is a field of the source, so the two cannot contradict
+each other. `readAt` is not in it either: the runner sets it, when the read begins.
 
 **A source can also say "this one is there, and I could not read it":** only the parts of a key that it has, such as a
-PID. That session gets no new reading (decision 6). If it was never read, it is shown as `unknown`, and when it can be
-read later, the session with the full key takes its place: the first one is removed, not ended.
+PID, and what it knows of the process, or a killed session with a broken file could never end. That session gets no new reading (decision 6). If it was never read, it is shown as `unknown`, and when it can be
+read later, the session with the full key takes its place, with every part that was known: the first one is removed, not
+ended.
 
 **Two facts are the model's own,** because only it knows what was before:
 
-- **`dialog` becomes `unknown` or a menu.** When the reading just before had a running turn, the dialog stopped that
-  turn: it counts as a request of the kind `unknown`, for as long as it is open. Otherwise, and at the first look, it
+- **`dialog` becomes `unknown` or a menu.** When a turn was running before, by the last reading that could say, the
+  dialog stopped that turn: it counts as a request of the kind `unknown`, for as long as it is open. Otherwise, and at the first look, it
   is a `menu`: no wait, no result, and the status says "Probably" (row 9). This is the rule of B-203, and its reader
   only hands in `dialog`.
 - **Unread result.** True from a reading with turn `over` and `finished: true`, when the reading before was another
   state: the turn was not over, a request was open, or `since` was another time. It ends with the next turn and with
-  the end of the session. Never at the first look at a session: a start is silent. With `finished` `false` or `null`
-  nothing is unread (the advice of the question; with answer a, `null` counts as well).
+  the end of the session. Never at the first look at a session: a start is silent. With `finished` `false` nothing is
+  unread, and `null` makes nothing unread (the advice of the question; with answer a, `null` counts as well). A `null`
+  after a `true` for the same turn takes nothing back, and the `true` can come some reads after the end of the turn.
   **A limit:** a turn that starts and ends between two reads is seen only when the source gives `since`.
 
 ### 3. The table: facts in, status out
@@ -180,7 +185,8 @@ only a `menu` counts as empty in rows 6 and 7, and has its own row 9.
 - **`unknown` and `ended` claim nothing, so they are never inferred** (B-113).
 - **`lastStatus`** is what rows 3 to 12 gave at the last good reading, and `null` when that was row 8 or 13.
 - **`statusSince`:** with a request, since the oldest open one. Otherwise `since` of the reading, or the time of the
-  read at which the model saw the status change. A status that the hub found when it first saw the session, without a
+  read at which the model saw the status change. An end by the process counts since the read that found it, because the
+  time in the file is from when it still lived. A status that the hub found when it first saw the session, without a
   time from the source: `null`. With `stale`: the last good reading.
 - **The number of open requests** is part of what the model gives for a session: the list without a `menu`, `null`
   when `requests` is `null`. Nothing sends it yet (decision 8).
@@ -216,8 +222,9 @@ several** (`many`, as `codex app-server`). An item that brings a reader proves w
 - **In `one`, the agent's id is not part of the key when the start time is known.** A new chat in the same terminal
   is the same tile: the tile is the place where you answer. So an id of the agent that is not known yet, or changes,
   changes nothing there.
-- **In `many`, a session whose id the agent has not given yet is not shown,** and is "there, and not read". Without
-  the id, two chats of one process would be one tile, and the wait of one would be covered by the other (tried).
+- **In `many`, a session whose id the agent has not given yet is "there, and not read",** so its tile says `unknown`,
+  unless it can be a chat of that process that is missing from the same list. Without the id, two chats of one process
+  would be one tile, and the wait of one would be covered by the other (tried).
 - **A key never gets weaker.** A reading of the same source with the same PID that lacks a part which the held session
   has (the start time in one read) is a reading of that session, with `process` `unchecked`. A part that
   **contradicts** (another start time, another id where the key has one) makes another session. Tried on the first
@@ -229,6 +236,9 @@ several** (`many`, as `codex app-server`). An item that brings a reader proves w
 - **A limit:** the id is made at the first look and kept while the hub runs. It is the same after a restart only when
   the same parts of the key are known at that first look too. With the registry on Windows they are.
 - A reused PID gives another key, so another id and another tile. The old session is `ended` (row 1).
+- **An id is given once.** Two sessions can have the same parts at their first look, such as a PID alone. The second one
+  gets another id: the number of earlier ones goes into the hash too. Such a session has another id after a restart.
+  The hub keeps the ids that it gave in memory, some 100 bytes for each.
 - **Cost of another choice later:** once B-212 stores the spot of a tile by its id, a new way of making ids loses the
   spots once.
 - A subagent has no key of its own: a source hands its work in as the turn and the requests of its session.
@@ -240,7 +250,8 @@ process is one session, three numbers, and one function. `read(signal, held)` ge
 model holds of this source. It gives every session that it sees, read or "there, and not read", and for each held one
 that it does not see any more, what it knows about its process. Or it says that nothing is set up (`absent`). The
 numbers: how often it is read, after which time a read counts as failed, and for how long a reading is fresh. **The
-package has no default for them.** A source without them is refused, and the item of each source sets them.
+package has no default for them.** A source without them is refused, and the item of each source sets them. So is one
+whose readings are not fresh for longer than the other two together: its sessions would get old between two good reads.
 
 | What happens | State of the source | Its sessions |
 |---|---|---|
@@ -248,6 +259,8 @@ package has no default for them.** A source without them is refused, and the ite
 | One entry cannot be read or named | `ok` | Only that session gets no new reading. The fault is reported |
 | A held session is not in the list any more | `ok` | `ended` when the source says that its process is `gone` or `replaced`. Otherwise no new reading: it gets old |
 | It says `absent` | `absent` | The same: nothing ends because a folder is not there |
+| Two entries are the same session | `ok` | Neither counts, and the fault is reported |
+| The answer is not of the agreed shape, or has more than 1000 sessions and requests | `failed`, with the reason "invalid" | They keep what they showed. Nothing of the answer is used |
 | It throws, or the list itself cannot be read | `failed`, since the first such read | They keep what they showed, with the old `readAt` |
 | The time limit passes | `failed`, with the reason "late". The signal is aborted | The same. **An answer that comes after the limit is dropped,** also a good one |
 | The old read has not ended when the next is due | still `failed` | No second read is started on top |
@@ -259,7 +272,9 @@ missing entry was enough: a waiting session that was missing for one read stayed
 - **A session that is already over at the first look is not shown.** Files that killed sessions left behind give no
   tiles.
 - **When the hub stops showing an ended session, the model remembers its key** for as long as the source still lists
-  it, so the next read does not bring it back.
+  it, so the next read does not bring it back. It forgets it after ten reads in a row without it: one read proves
+  nothing. **One that was over at the first look is remembered in the same way,** or a read without its start time would
+  show it as alive.
 - **A reading is fresh for the time that its source declares,** measured by two clocks, and both have to agree: the
   clock of the day, in which `readAt` is told, and a clock that only runs forward. A reading from the future is old.
   Tried on the first draft: with the clock of the day alone, a clock set back by 30 minutes kept a dead source
@@ -270,7 +285,16 @@ missing entry was enough: a waiting session that was missing for one read stayed
 - **No alert is raised or ended by a failed read** (research rule 3): a session leaves `stale` only by a good reading.
 - **Each source has its own timer and state.** One that throws changes only its own state. The error goes to a
   function that the hub hands in, which logs it. The state has a reason as a word (`threw`, `late`, `invalid`) and
-  never the text of an error, which can hold a path. The clocks and the timers are handed in.
+  never the text of an error, which can hold a path. Before its first read has ended it has no state (`null`). The
+  clocks and the timers are handed in.
+- **Whatever is thrown while an answer is taken stays with its source,** also by the function that logs. The hub ends
+  itself on an error that nobody catches, so one source would stop all. When a fault cannot be told, the state says it:
+  `failed`, until the function works again.
+- **One answer has at most 1000 sessions and requests together.** The work for it grows with the square, and
+  nobody else in the hub gets a turn meanwhile. Tried: 1000 sessions take 10 to 50 ms for each read, 4000 take 100 to
+  380 ms, 16,000 took 5 s. One person has some tens of sessions, and
+  files that killed ones left behind may be some hundreds. An answer can name 1000 missing ones on top of those that it
+  was asked about.
 
 **What this cannot do,** so "cannot blind the others" has limits, and `packages/agents/AGENTS.md` and the spec say them:
 
@@ -334,13 +358,17 @@ files. It means:
 - **Which files:** all of `packages/agents/src` but `index.ts`.
 - **A second run with its own threshold,** in a second config file. One run over core and agents would have one score:
   a table that is tested completely would lift it, and core could lose tests without anybody seeing.
-- **`scripts/mutation.mjs` then starts Stryker once for each config,** one after the other, in the same throwaway
+- **In CI each run has a job, side by side** (`pnpm mutation --only=core` and `--only=agents`). One after the other they
+  took 122 to 187 s, and the budget is 3 minutes.
+- **The random model of the tests is not part of it.** It touches every line, so it would run for each mutant: with it,
+  the run was not done after 9 minutes.
+- **Without an argument, `scripts/mutation.mjs` starts Stryker once for each config,** one after the other, in the same throwaway
   home, and stops at the first that fails. `test/mutation.int.test.ts` expects one start with exactly `run` today, so
   it changes with the script: each start gets `run` and its config, a SIGTERM reaches the one that runs and starts no
   next one, and each run writes its own report file, or CI uploads only the last.
 - **The threshold** is the first measured score minus 5, as ROADMAP §7.2 says.
 - **Time:** tried with the throwaway code, 239 mutants took 25 s on two cores. The job of core takes 70 to 80 s in CI,
-  so both stay under 3 minutes.
+  so both stay under 3 minutes. Built: some 940 mutants, 84 to 128 s in CI.
 - **CI:** `mutation.yml` also starts for `packages/agents/**` and the new config. `pnpm verify` does not change.
 
 ## What the attack changed
@@ -358,6 +386,46 @@ over, one of them (4) with a correction; the pull request answers each in one li
 | `openRequests` in the contract; `markRead()` | Cut; B-202 and B-211 |
 | A source blind to waits and without a turn: "Probably idle" | `unknown` |
 | Three questions | One, with the option that was missing |
+
+## What the building added
+
+The rules above have all of it. In short, where the first text was silent or two of its sentences did not fit:
+
+1. A session that is over at the first look is remembered too, and nothing is forgotten after one read (decision 6).
+2. A `finished` that is not known takes no result back, and may come late (decision 2).
+3. A turn that is not known is not "another state": the last one that was known counts, for a result and for a dialog
+   (decision 2).
+4. Whoever waits counts as being in a turn, also when the source says "over" or nothing about it. So a result after a
+   wait is new, and a dialog that stopped a turn stays a question.
+5. Next to an open menu, the time of a reading is the one of the menu. It is not used to see a new turn.
+6. An entry that cannot be read can say what is known of its process (decision 2).
+7. A chat without an id, where a process has several, is `unknown` and not left out (decision 5).
+8. An end by the process counts since the read that found it (decision 3).
+9. Two readings of one session in one read: neither counts (decision 6).
+10. The agent is a field of the source, and a source has no state before its first read has ended (decisions 2 and 6).
+11. The random model is no part of the mutation run (decision 10).
+12. After the check of a third model: an id is given once (decision 5); an answer has a limit, what is thrown stays with
+    its source, and `freshMs` has a lower limit (decision 6).
+
+## What it cannot tell
+
+Each needs a reader that knows more, so B-109 and B-203 decide about them. In none of them a wait that can be told apart
+from others is hidden.
+
+- **A reused PID, and neither a start time nor an id of the agent.** The reading belongs to the session that had the PID.
+  If that one has ended, the new session is not shown at all, also when it waits. On Linux this is possible until B-203
+  reads the start time. Without the start time alone, the new one shows up in the old tile until that time is read.
+- **Two entries of one PID where a process is one session, and one of them waits.** They are one session that came twice,
+  so neither counts: a known session gets old, and a new one is `unknown`. The wait is not shown. Claude's registry has
+  one file for each PID, so it cannot give this.
+- **A menu that is opened and closed between two reads** moves the time of an idle session. "Another time" then shows an
+  old result as "Done, not read", if the source still says `finished`.
+- **An entry that was never read, and whose file then goes away,** stays `unknown` for as long as any program has its PID.
+- **A new chat in the same terminal while no start time is known** is a second tile. The first one gets old until the
+  process ends.
+- **A machine that slept and whose clock was then set back by as much.** Both clocks say that no time went by, until the
+  next read.
+- **A source whose read never ends** is not read again until the hub restarts: no second read is started on top.
 
 ## If the owner answers otherwise
 

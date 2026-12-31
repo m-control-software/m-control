@@ -23,15 +23,16 @@ import { found, HUB, reading } from './readings';
  * - never calm with old data, and "old" is by the time that really passed;
  * - a wait that was read is never hidden;
  * - what has ended is really over, and stays so;
- * - one session is one tile with one id, for as long as it lives;
+ * - one session is one tile with one id, for as long as it lives, and no other one ever gets it;
+ * - a session that was dismissed does not return, also when its file was missing for a while;
  * - "done" only for a turn that was seen before its end, and that a source called finished;
  * - the source next to it is never touched;
  * - when all is well again, the tiles are what is true.
  */
 
 const STEPS = 500;
-/** 1 to 300 were tried for both kinds. */
-const SEEDS = [1, 2, 3];
+/** 1 to 300 were tried for both kinds. 9 has two sessions that could have got one id. */
+const SEEDS = [1, 2, 3, 9];
 /** A run that never had one of these shows nothing about it, and goes on until it had. */
 const WANTED = [
   ...['working', 'awaiting-permission', 'awaiting-input', 'idle', 'done'],
@@ -58,7 +59,8 @@ interface Agent {
   name: string;
   pid: number;
   start: string;
-  agentId: string;
+  /** null: this agent gives its sessions no id. */
+  agentId: string | null;
   isKilled: boolean;
   /** Its source says that it is over. */
   isClosed: boolean;
@@ -87,6 +89,8 @@ class World {
   readonly agents: Agent[] = [];
   readonly given = new Map<string, Given[]>();
   slept = 0;
+  sleptAt = -1;
+  setAt = -1;
   mode: 'good' | 'throws' | 'hangs' | 'nonsense' | 'absent' | 'slow' = 'good';
   /** Nothing goes wrong with single files and processes. */
   isCareful = false;
@@ -110,6 +114,11 @@ class World {
   oneOf<T>(list: T[]): T | undefined {
     return list[this.below(list.length)];
   }
+  /** Whether its start time was ever read. */
+  wasNamed(name: string) {
+    const all = this.given.get(name) ?? [];
+    return all.some((g) => g.reading.startTime !== null);
+  }
   isRare(oneIn: number) {
     return !this.isCareful && this.below(oneIn) === 0;
   }
@@ -124,6 +133,11 @@ class World {
     const pid = host?.pid ?? 10 + this.below(6);
     const isTaken = this.agents.some((a) => a.pid === pid && !a.isKilled);
     if (isTaken && !host) return;
+    // One that was read, and never with its start time, cannot be told from the next one with its
+    // PID by anybody: the limit of decision 5.
+    const cannotTell = (a: Agent) =>
+      a.pid === pid && this.given.has(a.name) && !this.wasNamed(a.name);
+    if (!host && this.agents.some(cannotTell)) return;
     this.foreign.delete(pid);
     // There is one file for a PID, and the next session with it writes that anew.
     if (!host)
@@ -132,7 +146,7 @@ class World {
       name: `agent ${n}`,
       pid,
       start: host?.start ?? `${134115264000000000n + BigInt(n)}`,
-      agentId: `id ${n}`,
+      agentId: this.perProcess === 'one' && this.below(2) ? null : `id ${n}`,
       isKilled: false,
       isClosed: false,
       hasFile: true,
@@ -221,24 +235,27 @@ class World {
     const givenNow: [string, Given][] = [];
     const sessions: Reading[] = [];
     const notRead: NotRead[] = [];
+    const listed: Agent[] = [];
     for (const a of mode === 'absent' ? [] : this.agents) {
-      if (!a.hasFile) continue;
-      if (this.living.includes(a) && this.isRare(12)) continue;
+      // Also one that is over, and that nobody shows any more.
+      if (!a.hasFile || this.isRare(12)) continue;
+      listed.push(a);
       if (this.isRare(12)) {
         const agentId = this.perProcess === 'many' ? a.agentId : null;
-        const process = this.processOf(a.pid, a.start);
-        notRead.push({ pid: a.pid, startTime: null, agentId, process });
+        const startTime = this.below(2) ? a.start : null;
+        const process = this.processOf(a.pid, startTime);
+        notRead.push({ pid: a.pid, startTime, agentId, process });
         continue;
       }
-      // Nobody can tell a new session from the last one with its PID by the PID alone.
-      const wasNamed = this.given
-        .get(a.name)
-        ?.some(
-          ({ reading: r }) => r.startTime !== null && r.process === 'running'
-        );
+      // The PID alone does not tell a new session from the last one with it. So the start time is
+      // missing only while the hub knows it from before, also from an entry that was not read, or
+      // when nobody had this PID before.
+      const withPid = held.filter((h) => h.pid === a.pid);
+      const isKnown =
+        withPid.some((h) => h.startTime === a.start) &&
+        withPid.every((h) => (h.startTime ?? a.start) === a.start);
       const isFirst = !this.agents.some((b) => b !== a && b.pid === a.pid);
-      const startTime =
-        this.isRare(8) && (wasNamed || isFirst) ? null : a.start;
+      const startTime = this.isRare(8) && (isKnown || isFirst) ? null : a.start;
       const canSayTurn = !this.isRare(10);
       const one = reading({
         pid: a.pid,
@@ -261,8 +278,11 @@ class World {
     const missing = held
       .filter(
         (h) =>
-          !sessions.some(
-            (s) => s.pid === h.pid && (h.agentId ?? s.agentId) === s.agentId
+          !listed.some(
+            (a) =>
+              a.pid === h.pid &&
+              (h.startTime ?? a.start) === a.start &&
+              (h.agentId ?? a.agentId) === a.agentId
           )
       )
       .map(
@@ -300,7 +320,10 @@ function expectTrue(tile: ObservedSession, world: World) {
   }
   expect(tile.readAt).toBe(last.readAt);
   const isOld = tile.status === 'stale';
-  if (!isOld) expect(world.time - last.at).toBeLessThanOrEqual(FRESH_MS);
+  // When the clock is set back by as much as the machine slept, neither clock can tell.
+  const canTell = world.sleptAt < last.at || world.setAt < last.at;
+  if (!isOld && canTell)
+    expect(world.time - last.at).toBeLessThanOrEqual(FRESH_MS);
   const status = isOld ? tile.lastStatus : tile.status;
 
   // A dialog is a question once a turn was known to run before it. Whoever waits is in a turn.
@@ -421,6 +444,7 @@ it.each(
     const count = (what: string) => seen.set(what, (seen.get(what) ?? 0) + 1);
     const log: string[] = [];
     const idOfAgent = new Map<string, string>();
+    const agentOfId = new Map<string, string>();
     const over = new Set<string>();
     const dismissed = new Set<string>();
     /** The clock was changed, and no read has begun since. */
@@ -446,6 +470,9 @@ it.each(
         const id = idOfAgent.get(tile.project) ?? tile.id;
         expect(tile.id).toBe(id);
         idOfAgent.set(tile.project, id);
+        // Also not after the first one was dismissed.
+        expect(agentOfId.get(id) ?? tile.project).toBe(tile.project);
+        agentOfId.set(id, tile.project);
         try {
           expectTrue(tile, world);
         } catch (error) {
@@ -496,7 +523,7 @@ it.each(
         ])
       ),
       'set the clock': () => {
-        changedAt = world.time;
+        changedAt = world.setAt = world.time;
         // A little back hides a dead source from the clock of the day.
         const most = below(2) ? 3_600_000 : 20_000;
         clock.set((below(2) ? 1 : -1) * below(most));
@@ -504,7 +531,7 @@ it.each(
       sleep: () => {
         const ms = below(600_000);
         world.slept += ms;
-        changedAt = world.time;
+        changedAt = world.sleptAt = world.time;
         clock.sleep(ms);
       },
     };
@@ -537,9 +564,7 @@ it.each(
       // Without a start time nobody can say that a killed one is gone once another program has its
       // PID. So what was never read, or never with that time, may be left over.
       const isNamed = ({ name }: { name: string | null }) =>
-        world.given
-          .get(name ?? '')
-          ?.some((g) => g.reading.startTime !== null) ?? false;
+        world.wasNamed(name ?? '');
       const tiles = sources
         .sessions()
         .filter((t) => t.agent === 'claude' && t.status !== 'ended')

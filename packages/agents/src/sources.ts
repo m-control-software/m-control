@@ -24,7 +24,10 @@ export interface Source {
   readonly everyMs: number;
   /** After which time a read counts as failed. */
   readonly limitMs: number;
-  /** For how long a reading is told as what is now. More than the other two together. */
+  /**
+   * For how long a reading is told as what is now. It has to be more than the other two together:
+   * the next reading can be that late, and the sessions would be old in between.
+   */
   readonly freshMs: number;
   /**
    * Gives every session that it sees, and what it knows about the process of each held one that
@@ -80,7 +83,8 @@ class Runner {
   private cancelNext = () => {};
   /** The read that has not ended yet, also when nobody waits for it any more. */
   private open: { giveUp(): void } | null = null;
-  private entryFaults = new Set<string>();
+  /** What is wrong with single sessions, and was told. */
+  private toldFaults = new Set<string>();
 
   constructor(
     hubId: string,
@@ -133,10 +137,11 @@ class Runner {
     const cancelLimit = clock.after(source.limitMs, beLate);
     this.open = { giveUp };
 
+    const held = this.sessions.held();
     let given: unknown;
     let thrown: { error: unknown } | null = null;
     try {
-      given = await source.read(abort.signal, this.sessions.held());
+      given = await source.read(abort.signal, held);
     } catch (error) {
       thrown = { error };
     }
@@ -146,39 +151,48 @@ class Runner {
     // A thread that was busy has not run the timer yet.
     if (clock.elapsed() - at.elapsed > source.limitMs) return beLate();
     cancelLimit();
-    if (thrown) this.fail('threw', at, thrown.error);
-    else this.take(given, at);
-  }
-
-  private take(given: unknown, at: Moment): void {
-    let answer: ReturnType<typeof checked>;
+    if (thrown) return this.fail('threw', at, thrown.error);
+    // Whatever goes wrong with an answer stays here. Outside, it would end the hub.
     try {
-      answer = checked(given);
+      this.take(given, held.length, at);
     } catch (error) {
       this.fail('invalid', at, error);
-      return;
     }
-    const { found, faults } = answer;
-    faults.push(...this.sessions.take(found, at));
-    this.become(found.absent ? 'absent' : 'ok', null, at);
+  }
+
+  private take(given: unknown, asked: number, at: Moment): void {
+    const { found, faults } = checked(given, asked);
+    const all = [...faults, ...this.sessions.take(found, at)];
 
     // Told when it is new, and not again with every read.
-    const before = this.entryFaults;
-    this.entryFaults = new Set(faults.map((fault) => JSON.stringify(fault)));
-    for (const fault of faults)
-      if (!before.has(JSON.stringify(fault)))
-        this.onFault({ source: this.source.name, ...fault, error: null });
+    const told = new Set<string>();
+    let isAllTold = true;
+    for (const fault of all) {
+      const key = JSON.stringify(fault);
+      const wasTold = this.toldFaults.has(key) || told.has(key);
+      if (wasTold || this.tell({ ...fault, error: null })) told.add(key);
+      else isAllTold = false;
+    }
+    this.toldFaults = told;
+    // A fault that nobody could be told of has to show somewhere.
+    if (isAllTold) this.become(found.absent ? 'absent' : 'ok', null, at);
+    else this.become('failed', 'threw', at);
   }
 
   private fail(reason: FailedBecause, at: Moment, error: unknown): void {
+    // When this cannot be told, the state says it all the same.
     if (this.become('failed', reason, at))
-      this.onFault({
-        source: this.source.name,
-        reason,
-        pid: null,
-        field: null,
-        error,
-      });
+      this.tell({ reason, pid: null, field: null, error });
+  }
+
+  /** false: the function of the hub threw. That is no reason to end the hub, or this source. */
+  private tell(fault: Omit<Fault, 'source'>): boolean {
+    try {
+      this.onFault({ source: this.source.name, ...fault });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Whether anything changed. */
@@ -215,10 +229,11 @@ export class Sources {
     readonly hubId: string;
     readonly sources: readonly Source[];
     readonly clock: Clock;
-    /** For the log. It must not throw. */
+    /** For the log. When it throws, the source of the fault counts as failed. */
     readonly onFault: OnFault;
   }) {
     given.sources.forEach(refuseWithoutNumbers);
+    given.sources.forEach(refuseTooShort);
     refuseTwoOfOne(given.sources);
     this.clock = given.clock;
     this.runners = given.sources.map(
@@ -267,6 +282,17 @@ function refuseWithoutNumbers(source: Source): void {
       'AGENT_SOURCE_INVALID'
     );
   }
+}
+
+function refuseTooShort({ name, everyMs, limitMs, freshMs }: Source): void {
+  const least = everyMs + limitMs;
+  if (freshMs > least) return;
+  throw new MControlError(
+    `The source "${name}" calls a reading fresh for ${freshMs} ms (freshMs), but the next one can take ` +
+      `${least} ms (everyMs and limitMs). Its sessions would get old in between: make freshMs larger ` +
+      `than ${least}.`,
+    'AGENT_SOURCE_INVALID'
+  );
 }
 
 function refuseTwoOfOne(sources: readonly Source[]): void {

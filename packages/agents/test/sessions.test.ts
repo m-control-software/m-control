@@ -584,12 +584,25 @@ describe('an ended session that is not shown any more', () => {
     expect(only(watched.all()).id).toBe(second.id);
   });
 
-  it('is forgotten with its file', () => {
+  it('does not come back when it was missing from the list for a few reads', () => {
     const { watched, id } = ended();
     watched.sessions.dismiss(id);
-    watched.took(found([]));
-    // Nothing tells it from a new one, and its process runs.
-    expect(only(watched.read(working)).status).toBe('working');
+    // Its PID is another program now, and nobody could read a start time.
+    const back = { startTime: null, process: 'unchecked' } as const;
+    for (let i = 0; i < 3; i += 1) {
+      for (let missed = 0; missed < 9; missed += 1) watched.took(found([]));
+      expect(watched.read(back)).toEqual([]);
+    }
+  });
+
+  it('is forgotten when its file is gone for good', () => {
+    const { watched, id } = ended();
+    watched.sessions.dismiss(id);
+    for (let missed = 0; missed < 10; missed += 1) watched.took(found([]));
+    // Nothing tells it from a new one, and its process runs. The id was given once, though.
+    const next = only(watched.read(working));
+    expect(next.status).toBe('working');
+    expect(next.id).not.toBe(id);
   });
 
   it('is not in the way of the next session with its PID', () => {
@@ -631,6 +644,48 @@ describe('which session it is', () => {
       'ended',
       'awaiting-permission',
     ]);
+  });
+
+  it('never gets the id of another one, which had less of a name at first', () => {
+    const watched = new Watched();
+    const less = { startTime: null, agentId: null } as const;
+    const first = only(watched.read(less));
+    watched.read({ agentId: null });
+    watched.read({ agentId: null, process: 'gone' });
+    // The next session with that PID: at first only its start time is read, then all but that.
+    watched.took(
+      found([], {
+        notRead: [notRead({ startTime: LATER, process: 'running' })],
+      })
+    );
+    const both = watched.read({ ...permission, ...less });
+    expect(both.map((s) => [s.status, s.verified])).toEqual([
+      ['ended', true],
+      ['awaiting-permission', false],
+    ]);
+    expect(both[0].id).toBe(first.id);
+    expect(both[1].id).not.toBe(first.id);
+    // It is named by its process, so it is the same one after a restart of the hub.
+    const restarted = new Watched();
+    expect(only(restarted.read({ startTime: LATER, agentId: null })).id).toBe(
+      both[1].id
+    );
+    expect(watched.held).toEqual([
+      { id: both[1].id, pid: 12, startTime: LATER, agentId: null },
+    ]);
+  });
+
+  it('never gets an id that was given before, also of one that is forgotten', () => {
+    const watched = new Watched();
+    const less = { startTime: null, agentId: 'a' } as const;
+    const ids: string[] = [];
+    for (let n = 0; n < 3; n += 1) {
+      ids.push(only(watched.read({ ...less })).id);
+      watched.read({ ...less, process: 'gone' });
+      watched.sessions.dismiss(ids[n]);
+      for (let missed = 0; missed < 10; missed += 1) watched.took(found([]));
+    }
+    expect(new Set(ids).size).toBe(3);
   });
 
   it('is never two with one id, also when an ended process starts a new chat', () => {
@@ -840,6 +895,18 @@ describe('one entry that cannot be read', () => {
     watched.read({});
     const shown = watched.read({ ended: true }, { agentId: null });
     expect(shown.map((s) => s.status)).toEqual(['ended', 'unknown']);
+    // Also when that one is not in the list any more.
+    expect(watched.read({ agentId: null }).map((s) => s.status)).toEqual([
+      'ended',
+      'unknown',
+    ]);
+    const later = new Watched('many');
+    later.read({});
+    later.read({ ended: true });
+    expect(later.read({ agentId: null }).map((s) => s.status)).toEqual([
+      'ended',
+      'unknown',
+    ]);
     // This one is, by its id.
     const broken = found([], { notRead: [notRead({ agentId: 'a' })] });
     const second = new Watched('many');

@@ -54,7 +54,7 @@ export function isSameAsEnded(
   if (ended.agentId !== null && now.agentId !== null) return true;
   return !(
     (ended.startTime === null && now.startTime !== null) ||
-    (ended.agentId === null && now.agentId !== null)
+    now.agentId !== null
   );
 }
 
@@ -69,11 +69,23 @@ export interface Owner {
  * The id that clients get: a UUID of version 8, made from the name. The hub stores nothing for it
  * and still makes the same one after a restart. Another way of making it loses every place on a
  * board that was stored by it (B-212). It is no secret.
+ *
+ * `earlier` is how many other sessions with exactly this name had an id before, because nothing
+ * told them apart. It is 0 for whoever has a start time.
  */
-export function idOf({ hubId, agent, profile }: Owner, name: Parts): string {
+export function idOf(
+  { hubId, agent, profile }: Owner,
+  name: Parts,
+  earlier = 0
+): string {
   const { pid, startTime, agentId } = name;
   const bytes = createHash('sha256')
-    .update(JSON.stringify([hubId, agent, profile, pid, startTime, agentId]))
+    .update(
+      JSON.stringify([
+        ...[hubId, agent, profile, pid, startTime, agentId],
+        ...(earlier > 0 ? [earlier] : []),
+      ])
+    )
     .digest()
     .subarray(0, 16);
   bytes[6] = (bytes[6] & 0x0f) | 0x80;
