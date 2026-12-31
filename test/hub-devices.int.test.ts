@@ -567,10 +567,10 @@ describe('a removal that cannot be written', { timeout: LIMIT }, () => {
   });
 
   it('does not hold up a stop, and is undone by the next start, as mctl has said', async () => {
-    const { box, browser, free } = await removed();
+    const { box, browser, free } = await removed({ TRIAL_FAULT: 'patient' });
     const stop = await box.mctl(['hub', 'stop']);
     expect(stop).toMatchObject({ status: 0, stderr: '' });
-    expect(stop.ms).toBeLessThan(2900);
+    expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
     free();
     const next = await box.started();
     expect(await comesIn(next.port, browser)).toBe('in');

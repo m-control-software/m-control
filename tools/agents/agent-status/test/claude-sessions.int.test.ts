@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import { createRequire } from 'module';
 import * as os from 'os';
@@ -159,9 +159,12 @@ let sandbox: string;
 let sessionsDir: string;
 
 const LIVE_PID = process.pid;
-/** A PID that was real a moment ago and is free now. */
-const deadPid = () =>
-  spawnSync(process.execPath, ['-e', '0'], { stdio: 'ignore' }).pid;
+/**
+ * No process ever gets this one. That of a process that has just ended is not free for long: Windows gives
+ * it to another one at once, and a file without `procStart` cannot show that. Windows takes a number for the
+ * next lower one that can be divided by four, so this is one of those.
+ */
+const DEAD_PID = 2 ** 30;
 
 function writeSession(pid: number, fields: Record<string, unknown>): void {
   fs.mkdirSync(sessionsDir, { recursive: true });
@@ -434,7 +437,7 @@ describe('claude-code with session files', { timeout: 30_000 }, () => {
   });
 
   it('reports a killed session as closed', () => {
-    writeSession(deadPid(), { sessionId: 'dead-0001', status: 'busy' });
+    writeSession(DEAD_PID, { sessionId: 'dead-0001', status: 'busy' });
     writeLog('dead-0001', [USER, AGENT]);
     expect(agentsOf(run())).toEqual([]);
     expect(agentsOf(run({ showIdle: 'true' }))).toEqual([
