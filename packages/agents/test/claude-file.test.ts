@@ -197,7 +197,7 @@ describe('what a file says, as facts', () => {
     [HOME, '~'],
     [`${HOME}/`, '~'],
     [`${HOME}/shop`, 'shop'],
-    ['/home/somebody-else', 'somebody-else'],
+    ['/home/someone', 'someone'],
   ])('names the folder %s as %s', (cwd, project) => {
     expect(read({ cwd }).project).toBe(project);
   });

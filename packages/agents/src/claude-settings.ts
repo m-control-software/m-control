@@ -1,0 +1,34 @@
+import * as path from 'path';
+import { ConfigError } from '@m-control/core';
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** Where the config folder was found. `network`: it is on another computer, so it is not read. */
+export type FolderFrom = 'variable' | 'home' | 'network';
+
+/** The one config folder of Claude Code that is read. */
+export function configDirOf(
+  env: Env,
+  home: string,
+  platform: NodeJS.Platform
+): { readonly dir: string; readonly from: FolderFrom } {
+  const { resolve } = platform === 'win32' ? path.win32 : path.posix;
+  const named = env['CLAUDE_CONFIG_DIR'];
+  const dir = resolve(named || home, named ? '' : '.claude');
+  // A share that does not answer would hold a thread of Node, which has four for all files.
+  if (dir.startsWith('\\\\')) return { dir, from: 'network' };
+  return { dir, from: named ? 'variable' : 'home' };
+}
+
+const START_TIMES = 'M_CONTROL_START_TIMES';
+
+/** For a computer where a PowerShell without a window could raise an alert. */
+export function areStartTimesOff(env: Env): boolean {
+  const value = env[START_TIMES];
+  if (!value) return false;
+  if (value === 'off') return true;
+  // Not the value: nobody knows what it is.
+  throw new ConfigError(
+    `${START_TIMES} takes only the value "off", and it has another one. Set it to "off" to run without the start times of processes, or unset it.`
+  );
+}
