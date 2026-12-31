@@ -18,6 +18,7 @@
 import assert from 'node:assert/strict';
 import { findProblems } from './look/measure.mjs';
 import { setLook } from './smoke-page-settings.mjs';
+import { checkRings } from './smoke-page-ring.mjs';
 import { WINDOWS, reachesPast, resizeWindow } from './smoke-page-shell.mjs';
 
 /** Two frames: what the first one has moved is drawn in the second. */
@@ -292,6 +293,12 @@ async function walkTips() {
         `the names are outside: ${[left, top, right, bottom].map(Math.round)}`
       );
     if (tip.scrollHeight > tip.clientHeight + 1) say('the names are cut');
+    const own = tile.getBoundingClientRect();
+    if (
+      Math.min(right, own.right) - Math.max(left, own.left) > 0.5 &&
+      Math.min(bottom, own.bottom) - Math.max(top, own.top) > 0.5
+    )
+      say('the names lie over their own tile');
     if (
       root.scrollHeight > root.clientHeight ||
       root.scrollWidth > root.clientWidth
@@ -311,6 +318,7 @@ async function checkLongNames(tab) {
       [],
       `long names in ${width} × ${height}, tile by tile`
     );
+    await checkRings(tab, `long names in ${width} × ${height}`);
   }
 }
 

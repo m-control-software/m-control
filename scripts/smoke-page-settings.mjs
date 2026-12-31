@@ -132,7 +132,7 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
     await tab.getByText('This browser is signed in.').waitFor();
     // Each font is there once, so that no picture is of another one.
     for (const font of FONTS) await setLook(tab, { font });
-    const look = async (window, name, looks) => {
+    const look = async (window, name, looks, rings = false) => {
       const [width, height] = window;
       const what = [`${width}x${height}`, colorScheme, name, looks]
         .flatMap((one) => (typeof one === 'string' ? one : Object.values(one)))
@@ -143,6 +143,7 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
         shots,
         name: what,
         mayScroll: ['page', ...(height === 240 ? ['sections-list'] : [])],
+        rings,
       });
       assert.deepEqual(await tab.evaluate(lookAtSection), [], what);
     };
@@ -152,7 +153,8 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
       const isAll = isFirst || window[1] === 240;
       if (isAll)
         for (const font of fonts)
-          for (const name of SECTIONS) await look(window, name, { font });
+          for (const name of SECTIONS)
+            await look(window, name, { font }, font === fonts[0]);
       if (isFirst || window[0] === NARROW || THE_SCREENS.includes(window[0]))
         await look(window, 'appearance', { theme: 'contrast' });
     }

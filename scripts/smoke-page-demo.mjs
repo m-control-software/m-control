@@ -169,6 +169,8 @@ export async function checkDemo({
           shots,
           name: what,
           isOver,
+          // The rest is on the page of the real hub too.
+          rings: colorScheme === 'dark' && /^(signed in|notice)$/.test(state),
         });
         const { places } = await isDemo(tab, what);
         if (state !== FIRST) continue;
