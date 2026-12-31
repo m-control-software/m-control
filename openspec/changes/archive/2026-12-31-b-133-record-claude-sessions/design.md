@@ -80,9 +80,9 @@ given:
 {"at":2950,"log":"S1","lines":[{"type":"assistant","stop_reason":"tool_use","content":["text","tool_use"],"tools":["Write"],"timestamp":2931}]}
 {"at":3010,"file":"P1.json","by":"folder","seen":"changed","fields":{"pid":"P1","sessionId":"S1","cwd":"D1","entrypoint":"cli","kind":"interactive","version":"2.1.0","status":"waiting","waitingFor":"permission prompt","statusUpdatedAt":3002,"procStart":"-18400000"}}
 {"at":8733,"file":"P1.json","by":"folder","seen":"changed","fields":{"pid":"P1","sessionId":"S1","cwd":"D1","entrypoint":"cli","kind":"interactive","version":"2.1.0","status":"busy","statusUpdatedAt":8725,"procStart":"-18400000"}}
-{"at":10480,"log":"S1","lines":[{"type":"user","content":["tool_result"],"permissionDecision":"other-1","timestamp":8730},{"type":"assistant","stop_reason":"end_turn","content":["text"],"timestamp":10391}]}
+{"at":10480,"log":"S1","lines":[{"type":"user","content":["tool_result"],"permissionDecision":"accept","permissionSource":"user_temporary","permissionScope":"once","timestamp":8730},{"type":"assistant","stop_reason":"end_turn","content":["text"],"timestamp":10391}]}
 {"at":13100,"mark":"end","situation":"permission-given","try":1,"saw":["waiting","busy","idle"],"missed":[]}
-{"end":true,"words":{"other-1":"allow"},"names":["someNewField"],"dropped":{"file":["peerProtocol","peerFeatures"],"log":["uuid","parentUuid"],"message":["usage"]},"droppedOther":0}
+{"end":true,"words":{},"names":["someNewField"],"dropped":{"file":["peerFeatures","peerProtocol","someNewField"],"log":["uuid","parentUuid"],"message":["usage"]},"droppedOther":0}
 ```
 
 | Line | Field by field |
@@ -370,6 +370,29 @@ light up after every turn that ends while it is open. B-031 saw the other case o
 turn. The registry alone may not tell the two apart. What might: in the case that was seen, the log has the end of
 the turn before the dialog shows. That is a guess, and situation 14 records it on Windows.
 
+## What the building changed
+
+The script was tried with the real Claude Code 2.1.358 on Linux and a made-up service, all 19 situations of the terminal,
+while a second session worked in another folder. Where a text above says otherwise, this is what was built.
+
+| What | Above | Built | Why |
+|---|---|---|---|
+| A step in which something was not seen | Enter keeps it | Enter looks again, `k` keeps it | Enter pressed too early is the mistake that happens most, and a second Enter must not cost the step |
+| `idle` | It has to appear | It has to appear, and be the last one | Enter can come while the next answer already runs |
+| `q` and Ctrl+C | They end the run | They ask once. A second Ctrl+C ends it | Ctrl+C is also what people press to copy |
+| Situation 17 | A file, `idle` | A file, an error in the log, the process is gone | Without the error, nothing says that the turn failed |
+| `permissionDecision` in a log | A word | An object. Three words of it are kept: `permissionDecision`, `permissionSource`, `permissionScope` | Seen on Linux |
+| The names of tools | Of Claude Code only | `mcp` stands for every tool of a server that the user added | Such a name has the name of the server in it |
+| What is held for a PID that is not known yet | Lines | Functions that would make the lines. They hold raw values, in memory only | A line needs stand-ins, and one for a session elsewhere would leave a number out |
+| A process whose session is not known yet | What it does is held | It is not asked about. When it is gone, what is held about its PID is dropped | The number can come again, for a session of ours |
+| A file that stays after a forced end | Watched to the end of the run | Not after its situation | The next Claude Code removes it, wherever it starts, and when is not ours to write |
+| Links in a `cwd` | Always followed | Only when a part of the path has the name of `play` | The folder of another session can be on a drive of the network that is slow |
+| Who checks a line | `pnpm leaks`, in the repository | The script too, before it writes each line, and once more for the whole file. One set of rules | A fault in a function that makes values then costs a line that says `refused`, and no value |
+| A word with a name of the user or the computer in it | The owner is asked | Never kept, and he is not asked | One question less that can be answered wrongly |
+| The disk | Each line is forced to it | Written at once, forced at the end | Forcing takes as long as some states last. Only a power cut can lose a line |
+| `pnpm leaks` | Files that git has | Also those that it would add, and text in UTF-16 | It says so before the commit. Windows PowerShell 5.1 writes UTF-16 |
+| Exceptions | Two | The same two texts, in five files | |
+
 ## What the attack changed
 
 The attack is a comment in the pull request. All of its "must" and "should" points are taken.
@@ -422,4 +445,5 @@ The attack is a comment in the pull request. All of its "must" and "should" poin
 
 ## Open Questions
 
-- The exact prompts of the guide. The builder writes them, and the first run corrects them.
+- The exact prompts of the guide were tried with a made-up service that knows them. The first run with the real one
+  (O-16) corrects them.

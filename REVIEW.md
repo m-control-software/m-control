@@ -70,6 +70,20 @@ review on it. Flag these instead:
 - A rule restated in a second doc instead of linked: restated rules go stale.
 - A decision that is hard to reverse, made without an ADR.
 
+- A name or an address in the data of a commit (`git log --format='%an %ae %cn %ce'`). `pnpm leaks` sees only files.
+- A new line in `EXCEPTIONS` of `scripts/leaks-rules.mjs` whose reason does not say why the text belongs to nobody.
+
+## A recording of an agent
+
+Somebody who did not write the script reads it before it is committed, because a push cannot be taken back.
+
+- `pnpm leaks` passes with the file in its place. Do that first.
+- The last line, first: `words` and `names` have every text that the owner let through. Each has to be a word or a name of
+  a field that a program would have, and none of a person, a client, a project, a folder or a machine.
+- Every other line has only stand-ins, numbers and words of the lists. Read some of each kind.
+- A change of `WORDS`, of `DROPPED` or of a rule in `scripts/record-claude-sessions.mjs`: what is on the list gets into a
+  public file without a question. The names that are never kept, and why, are written next to the list.
+
 ## Tests
 
 - A behaviour change without a test that would have failed before it.

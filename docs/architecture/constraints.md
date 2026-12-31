@@ -69,7 +69,11 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
   machine paths live in directories the user points a tool at through config
   (e.g. `tools.logi-options.packDirs`, `tools.stream-deck.packDirs`). Client
   data stays in the client's own directories, never in another repo of ours
-  (ADR-0009, three buckets).
+  (ADR-0009, three buckets). `pnpm leaks` finds a path with the folder of a user, a mail address and the shape of a
+  token, and nothing that looks like any other word: names are for the reviewer.
+- **A recording of an agent is made new, never cleaned.** The script writes stand-ins, distances in time and words of a
+  list, so no raw copy exists at any moment, and nothing about a session outside of its empty folder leaves the memory:
+  no line, no time, no number, not that it is there. A recording from anywhere else does not get into the repo.
 - **Credentials are plaintext in `~/.m-control/config.json` today.** OS
   keychain storage is future work; don't build features that make the
   plaintext file more exposed (e.g. syncing it).
@@ -170,6 +174,8 @@ of it runs in `pnpm verify`, which CI runs verbatim, except `pnpm mutation`.
 | TypeScript | `strict` for `packages/`, `apps/`, and (root `tsconfig.json`) every test file and `test-support/` |
 | ESLint + Prettier | All TS/JS: workspaces, tests, scripts, hooks, tool and template JS. `no-explicit-any` warns; `no-console` is **off** (see §1) |
 | `pnpm boundaries` (dependency-cruiser) | All TS/JS: the import rules of §1; the rules are in `scripts/boundary-rules.mjs`. It cannot see a path put together at run time, `createRequire(…)('x')`, `process.getBuiltinModule` reached in a roundabout way (the header of `scripts/boundaries.mjs` has the forms), `importScripts()`, a script started as a process, or what Python and PowerShell tools import; review covers those |
+| `pnpm leaks` | Every text file that git has or would add: no path with the folder of a user, no mail address, no shape of a token. In a recording of Claude Code, a rule for each field. What it cannot see is in the header of `scripts/leaks-rules.mjs` |
+| `test/record-claude-sessions.test.ts`, `test/record-claude-sessions.int.test.ts` | A recording is the same, byte for byte, with and without a session elsewhere; no value and no key of a file that was read is in it; no `.key` file is opened; what is on the screen has no folder of the user |
 | `pnpm specs` (OpenSpec) | Every spec and open change in `openspec/` is well-formed (`openspec validate --all --strict`), and there is at least one. A test fails on an archived change with an open task. Neither compares a spec with the code: tests and review do |
 | ruff | All Python: py311 target, pyflakes, pycodestyle, bugbear, pyupgrade |
 | PSScriptAnalyzer | All `.ps1`: syntax, commands and types checked against Windows PowerShell 5.1; no `Write-Host` in tools |

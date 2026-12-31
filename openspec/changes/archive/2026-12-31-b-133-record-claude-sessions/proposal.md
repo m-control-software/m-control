@@ -1,6 +1,7 @@
 # B-133: Record the session files of Claude Code, without anything personal
 
-**This is a proposal. No code of it exists, and nothing was recorded.** A second model attacked the first draft and
+**Approved by the owner on 2026-12-31, and built.** Nothing was recorded yet: that is O-16. What is different from this
+text is in the design, ["What the building changed"](design.md#what-the-building-changed). A second model attacked the first draft and
 tried much of it with the real Claude Code on Linux; this is the corrected text
 ([what the attack changed](design.md#what-the-attack-changed)). [design.md](design.md) has the details.
 
@@ -20,6 +21,8 @@ tried much of it with the real Claude Code on Linux; this is the corrected text
    write the script reads it there, runs the check on it, and only then commits it.
 
 ## Questions for the owner
+
+Answered on 2026-12-31, as advised: 1a, 2a, 3a, 4a, and no hooks.
 
 ### 1. On which computer do you record?
 

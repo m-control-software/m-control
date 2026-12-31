@@ -183,7 +183,7 @@ session without a role simply does what the user asks.
   Never print, log, copy or commit one
   (ADR-0009, rule 4; `docs/architecture/constraints.md` §3).
 - This repo is public. Personal and client data (packs, names, paths) lives in
-  directories that the config points to, never here.
+  directories that the config points to, never here. `pnpm leaks` finds paths, addresses and tokens, and no names.
 - TypeScript is strict; `any` only with a comment saying why.
 
 ## Decisions and docs

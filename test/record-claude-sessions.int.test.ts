@@ -303,6 +303,12 @@ describe('the guide', () => {
       if (i > 0) await run.see(`Step ${i + 1} of 19`);
       const text = await run.see('[Enter] start this step');
       expect(text).toContain(s.title);
+      if (i === 0)
+        expect(text).toContain(
+          windows
+            ? 'cd $env:USERPROFILE\\m-control-recording\\play-1\n'
+            : 'cd ~/m-control-recording/play-1\n'
+        );
       // Nothing in it that was forgotten to fill in.
       expect(text).not.toMatch(/\{\w+\}|undefined/);
       expect(text).not.toContain('No Claude Code runs in the folder');

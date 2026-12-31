@@ -2021,9 +2021,12 @@ async function main() {
       throw err;
     }
   };
+  // Not `~` on Windows: for PowerShell that can be another folder, such as one on the
+  // drive of a company.
+  const userFolder = windows ? '$env:USERPROFILE' : '~';
   const fill = (text, pid) =>
     text
-      .replace('{cd}', `cd ${shown(play)}`)
+      .replace('{cd}', `cd ${userFolder}${play.slice(home.length)}`)
       .replace(
         '{claude}',
         'claude --permission-mode default --setting-sources project'
@@ -2251,8 +2254,8 @@ function summary({ guide, situations, all, part, notAsked, problems, file }) {
 function howToCleanUp(windows, usual) {
   const [folder, logs] = windows
     ? [
-        'Remove-Item -Recurse ~\\m-control-recording',
-        'Remove-Item -Recurse ~\\.claude\\projects\\*-m-control-recording-play-*',
+        'Remove-Item -Recurse $env:USERPROFILE\\m-control-recording',
+        'Remove-Item -Recurse $env:USERPROFILE\\.claude\\projects\\*-m-control-recording-play-*',
       ]
     : [
         'rm -r ~/m-control-recording',
