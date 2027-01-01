@@ -21,6 +21,7 @@
 /* global devicePixelRatio, document, innerHeight, innerWidth, location */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   closeSync,
   existsSync,
@@ -174,7 +175,12 @@ function startHands() {
       assert.doesNotMatch(value, /^FAILED|ended$/, command);
       return value;
     },
-    end: () => hands.kill(),
+    async end() {
+      const ended = once(hands, 'exit');
+      hands.stdin.end();
+      await Promise.race([ended, pause(5000)]);
+      hands.kill();
+    },
   };
 }
 
@@ -313,6 +319,9 @@ async function check() {
     /^at [1-9]/.test(await page.title())
   );
   const scrolled = assertNoLoss(await hands.do('letters'));
+  from = readLog().length;
+  await hands.do(`screen ${was.replace('x', ' ')}`);
+  await logged(new RegExp(`the window is ${was} at 0,0`), from);
   done(`a finger scrolled, and ${scrolled} of ${scrolled} letters arrived`);
 
   from = readLog().length;
