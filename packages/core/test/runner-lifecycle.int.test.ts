@@ -279,8 +279,8 @@ describe('a consumer that leaves the stream', () => {
 
 describe('a child that keeps the output open', () => {
   const HOLD_MS = 20_000;
-  /** Far below HOLD_MS, far above what a slow CI machine needs. */
-  const SOON_MS = 8_000;
+  /** How far the clock of the runner goes on for a run to end: more than it may wait, far below HOLD_MS. */
+  const SOON_MS = 5_000;
 
   const exits: Array<{ name: string; end: string; events: string[] }> = [
     {
@@ -311,16 +311,15 @@ describe('a child that keeps the output open', () => {
     'does not hold up a run that ended with $name',
     async ({ end, events }) => {
       const seen = warnings();
-      const startedAt = Date.now();
       const got = await run(
         makeTool(
           `${EMIT} ${holdOutputOpen(HOLD_MS)} emit('started', {}); ${end}`
         ),
-        { timeoutMs: 5_000, ...seen }
+        seen
       );
 
       expect(names(got)).toEqual(events);
-      expect(Date.now() - startedAt).toBeLessThan(SOON_MS);
+      // Both only while the child holds the output. How soon that is: see the next test.
       expect(seen.list).toEqual([expect.stringMatching(STILL_OPEN)]);
       expect(isAlive(readPid('child'))).toBe(true); // it may outlive the tool
     },
@@ -364,18 +363,17 @@ describe('a child that keeps the output open', () => {
 
   it('does not hold up a run whose guardrail could not stop it', async () => {
     breakTreeKill(); // stops the tool only
-    const startedAt = Date.now();
     const seen = warnings();
-    const got = await run(
-      makeTool(`
-        ${EMIT} ${holdOutputOpen(HOLD_MS)}
-        emit('started', {});
-        setTimeout(() => {}, 60000);
-      `),
-      { timeoutMs: 1_500, ...seen }
-    );
-    expect(names(got)).toEqual(['started', 'RUNNER_TIMEOUT']);
-    expect(Date.now() - startedAt).toBeLessThan(SOON_MS);
+    const tool = makeTool(`
+      ${EMIT} ${holdOutputOpen(HOLD_MS)}
+      emit('started', {});
+      setTimeout(() => {}, 60000);
+    `);
+    const exit = exitOf(tool);
+    const over = runOnCue(tool, { timeoutMs: 1_500, ...seen }, 1);
+    await exit;
+    vi.advanceTimersByTime(SOON_MS);
+    expect(names(await over)).toEqual(['started', 'RUNNER_TIMEOUT']);
     expect(seen.list.at(-1)).toMatch(STILL_OPEN);
   }, 30_000);
 
@@ -388,18 +386,17 @@ describe('a child that keeps the output open', () => {
       this.emit('error', new Error('kill EPERM'));
       return false;
     });
-    const startedAt = Date.now();
     const seen = warnings();
-    const got = await run(
-      makeTool(`
-        ${EMIT} ${writePid('tool')}
-        emit('started', {});
-        ${stayAlive(60_000)}
-      `),
-      { timeoutMs: 1_500, ...seen }
-    );
-    expect(names(got)).toEqual(['started', 'RUNNER_TIMEOUT']);
-    expect(Date.now() - startedAt).toBeLessThan(SOON_MS);
+    const tool = makeTool(`
+      ${EMIT} ${writePid('tool')}
+      emit('started', {});
+      ${stayAlive(60_000)}
+    `);
+    const over = runOnCue(tool, { timeoutMs: 1_500, ...seen }, 1);
+    // Until the runner knows that neither way of stopping it has worked.
+    while (seen.list.length < 2) await new Promise(setImmediate);
+    vi.advanceTimersByTime(SOON_MS);
+    expect(names(await over)).toEqual(['started', 'RUNNER_TIMEOUT']);
     expect(isAlive(readPid('tool'))).toBe(true);
     expect(seen.list).toEqual([
       expect.stringMatching(/^could not stop the tool's child processes/),
@@ -414,7 +411,10 @@ describe('a run that is over does not keep the caller alive', () => {
   // timer or process handle was left behind.
   const BUDGET_MS = 25_000;
 
-  /** Runs `consumer` (it sees `events`) and returns how long node took to end. */
+  /**
+   * Runs `consumer`, which sees `events` and sets `since` when it has one. Returns how long node took to end
+   * from then on: how long it took to start, and the tool too, says nothing about the runner.
+   */
   function timeCaller(tool: string, consumer: string): number {
     const { entryPath } = makeTool(tool);
     const runner = path.join(compileCore(), 'runner', 'process-runner.js');
@@ -427,16 +427,17 @@ describe('a run that is over does not keep the caller alive', () => {
         { manifest: { id: 'test-tool', runtime: 'node' }, entryPath: ${JSON.stringify(entryPath)} },
         { toolId: 'test-tool', config: {}, workspaceRoot: '/' }, {},
         { timeoutMs: ${BUDGET_MS}, onDiagnostic: () => {} });
+      let since;
+      process.on('exit', () => console.log(Date.now() - since));
       (async () => { ${consumer} })();
       `
     );
-    const startedAt = Date.now();
-    const { status, stderr } = spawnSync(process.execPath, [caller], {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [caller], {
       encoding: 'utf-8',
       timeout: BUDGET_MS,
     });
     expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
-    return Date.now() - startedAt;
+    return Number(stdout);
   }
 
   /** Core's sources as plain CommonJS files in the sandbox. */
@@ -463,15 +464,18 @@ describe('a run that is over does not keep the caller alive', () => {
 
   it('after a child kept the output open', () => {
     const tool = `${EMIT} ${holdOutputOpen(20_000)} emit('result', {}); process.exit(0);`;
-    expect(timeCaller(tool, `for await (const e of events);`)).toBeLessThan(
-      10_000
-    );
+    expect(
+      timeCaller(tool, `for await (const e of events) since = Date.now();`)
+    ).toBeLessThan(10_000);
   }, 30_000);
 
   it('after the consumer left', () => {
     const tool = `${EMIT} emit('started', {}); setTimeout(() => {}, 20000);`;
     expect(
-      timeCaller(tool, `for await (const e of events) break;`)
+      timeCaller(
+        tool,
+        `for await (const e of events) { since = Date.now(); break; }`
+      )
     ).toBeLessThan(10_000);
   }, 30_000);
 
@@ -489,7 +493,10 @@ describe('a run that is over does not keep the caller alive', () => {
         process.kill(Number(require('fs').readFileSync(${pidFile}, 'utf-8')), 0);
       });`;
     expect(
-      timeCaller(tool, `${survivor} for await (const e of events) break;`)
+      timeCaller(
+        tool,
+        `${survivor} for await (const e of events) { since = Date.now(); break; }`
+      )
     ).toBeLessThan(10_000);
   }, 30_000);
 });

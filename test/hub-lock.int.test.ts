@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
+import * as path from 'path';
 import { describe, expect, it, type TestContext } from 'vitest';
 import {
   askHub,
@@ -48,6 +49,27 @@ const startedPids = (box: Box) =>
     .logLines()
     .filter((line) => line.event === 'started')
     .map((line) => line.pid as number);
+
+/**
+ * Like box.mctl(), but `ms` begins when Node runs `mctl`. How long Node takes to start says nothing
+ * about the waits of `mctl`, which is what the limits below are for.
+ */
+async function timed(box: Box, args: string[], extra: NodeJS.ProcessEnv = {}) {
+  const clock = path.join(box.work, 'clock.js').replaceAll('\\', '/');
+  const took = path.join(box.work, 'took');
+  // Without NODE_OPTIONS from then on, or a hub that `mctl` starts writes there too.
+  fs.writeFileSync(
+    clock,
+    `const began = Date.now();
+     delete process.env.NODE_OPTIONS;
+     process.on('exit', () =>
+       require('fs').writeFileSync(${JSON.stringify(took)}, String(Date.now() - began)));`
+  );
+  const result = await box.mctl(args, {
+    extra: { ...extra, NODE_OPTIONS: `--require "${clock}"` },
+  });
+  return { ...result, ms: Number(fs.readFileSync(took, 'utf-8')) };
+}
 
 describe('several starts at the same moment', { timeout: LIMIT }, () => {
   const [AT_ONCE, ROUNDS] = WINDOWS ? [3, 6] : [6, 12];
@@ -120,7 +142,7 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
         const answer = await askHub(box.state, 'status', { limitMs: 200 });
         expect(answer.outcome).toBe('silent');
       }
-      const { status, stderr, ms } = await box.mctl(['hub', 'status']);
+      const { status, stderr, ms } = await timed(box, ['hub', 'status']);
       expect(status).toBe(1);
       expect(stderr).toContain('does not answer');
       expect(ms).toBeLessThan(8000);
@@ -142,7 +164,7 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       const box = newBox(onTestFinished);
       const { pid } = await box.started();
       await hang(box);
-      const { status, stdout, stderr, ms } = await box.mctl(['hub', 'stop']);
+      const { status, stdout, stderr, ms } = await timed(box, ['hub', 'stop']);
       expect(await isHubAlive(box.state, pid)).toBe(false);
       expect({ status, stdout }).toEqual({ status: 0, stdout: '' });
       expect(stderr).toContain(`process ${pid} was ended by force`);
@@ -164,7 +186,10 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       help = 'mctl hub stop'
     ): Promise<void> {
       for (const command of ['status', 'start']) {
-        const { status, stdout, stderr, ms } = await box.mctl(['hub', command]);
+        const { status, stdout, stderr, ms } = await timed(box, [
+          'hub',
+          command,
+        ]);
         expect({ status, stdout }, command).toEqual({ status: 1, stdout: '' });
         expect(stderr, command).toContain(as);
         expect(stderr, command).toContain(help);
@@ -328,8 +353,8 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
       onTestFinished,
     }) => {
       const box = newBox(onTestFinished);
-      const { status, stderr, ms } = await box.mctl(['hub', 'start'], {
-        extra: { TRIAL_FAULT: 'never' },
+      const { status, stderr, ms } = await timed(box, ['hub', 'start'], {
+        TRIAL_FAULT: 'never',
       });
       expect(status).toBe(1);
       expect(stderr).toContain('within 15 seconds');
