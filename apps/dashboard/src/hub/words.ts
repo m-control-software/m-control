@@ -22,6 +22,7 @@ export interface Words {
 const HUB_OPEN = 'mctl hub open';
 const HUB_STATUS = 'mctl hub status';
 const HUB_DEVICES = 'mctl hub devices';
+const DOCTOR = 'mctl doctor';
 
 /** "1 minute", "5 minutes". */
 export const minutes = (n: number) => count(n, 'minute');
@@ -237,6 +238,16 @@ export const NOTICES: Record<Notice['kind'], NoticeWords> = {
     is: 'The hub could not open its list of devices',
     more: 'Nobody can sign in until it is started again.',
     todo: ['', HUB_STATUS, ' says why.'],
+  },
+  'config-not-used': {
+    short: 'config not used',
+    is: 'The hub could not use the config',
+    more: 'So it reads only one config folder of each agent, and sessions can be missing here.',
+    todo: [
+      '',
+      DOCTOR,
+      ' says what is wrong. After you have corrected it, start the hub again.',
+    ],
   },
 };
 

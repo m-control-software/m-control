@@ -70,6 +70,22 @@ describe('a session that the hub reads', () => {
     });
   });
 
+  it.each<[string | null, string | null, string]>([
+    ['work', 'Fix the sync', 'work · Fix the sync'],
+    ['work', null, 'work'],
+    [null, 'Fix the sync', 'Fix the sync'],
+    [null, null, ''],
+  ])(
+    'has with the label %j and the title %j the line "%s", for a screen reader too',
+    (profile, title, line) => {
+      for (const words of [live, silent]) {
+        const { title: shown, label } = words({ profile, title });
+        expect(shown).toBe(line);
+        expect(label.split(', ')[1]).toBe(line || 'main');
+      }
+    }
+  );
+
   it.each<[Partial<AgentSession>, string, string]>([
     [
       { status: 'awaiting-permission' },
