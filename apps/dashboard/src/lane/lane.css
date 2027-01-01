@@ -54,3 +54,242 @@ mc-lane-needs p {
 .needs.is-calm h2 {
   font-size: var(--fs-head);
 }
+
+/* ── who waits: wait-list.ts ── */
+mc-wait-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* All that is left of the lane is its room, and the number of rows follows that. */
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: clip;
+  --waits-row: calc(var(--u) * 12);
+  --waits-more: calc(var(--u) * 6);
+}
+
+mc-wait-list.is-empty {
+  display: none;
+}
+
+/* One line is always there, and the lane scrolls for it if it has to. */
+mc-wait-list.is-low {
+  flex: none;
+  overflow: visible;
+}
+
+/* Above the board a lane is as high as what it says, so the list has a height of its own. */
+mc-shell.is-stacked mc-wait-list:not(.is-empty) {
+  flex: none;
+  height: calc(var(--waits-row) * min(var(--waits), 3));
+}
+
+mc-wait-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.waits-ruler {
+  position: absolute;
+  width: 0;
+  height: var(--waits-row);
+  visibility: hidden;
+}
+
+.waits-ruler.is-more {
+  height: var(--waits-more);
+}
+
+.waits-more {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: var(--waits-more);
+  border-top: var(--line-hair) solid var(--c-edge);
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+}
+
+.waits-row,
+.line-wait {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* As high in every row, so that what fits is known before it is drawn. */
+.waits-row {
+  gap: var(--sp-3);
+  width: 100%;
+  height: var(--waits-row);
+  padding: 0;
+  border-top: var(--line-hair) solid var(--c-edge);
+  background: transparent;
+  color: inherit;
+}
+
+.waits-time {
+  flex: none;
+  min-width: calc(var(--u) * 19);
+  font-size: var(--fs-action);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.waits-words {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lane-words);
+  min-width: 0;
+}
+
+.waits-name,
+.waits-says,
+.line-name,
+.line-says {
+  display: block;
+  min-width: 0;
+  overflow-x: clip;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+}
+
+.waits-name {
+  font-size: var(--fs-item);
+  font-weight: var(--fw-strong);
+}
+
+.waits-says {
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+}
+
+/* The one that is open beside the lane. */
+.waits-row[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: var(--sp-2) auto var(--sp-2) calc(var(--sp-2) * -1);
+  width: var(--line-selected);
+  background: var(--c-ink);
+}
+
+.waits-row::before,
+.line-wait::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  :is(.waits-row, .line-wait):hover::before {
+    opacity: var(--state-hover);
+  }
+}
+
+:is(.waits-row, .line-wait):active::before {
+  opacity: var(--state-press);
+}
+
+/* Inside, as that of a tile: the list ends at its edges. */
+:is(.waits-row, .line-wait):focus-visible {
+  outline: var(--line-focus) solid var(--c-focus);
+  outline-offset: calc((var(--line-focus) + var(--line-focus-halo)) * -1);
+  box-shadow: inset 0 0 0 calc(var(--line-focus) + 2 * var(--line-focus-halo))
+    var(--c-field);
+}
+
+/* ── the same in one line: wait-line.ts ── */
+mc-wait-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+mc-wait-line :is(h2, p) {
+  margin: 0;
+}
+
+.line-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-item);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
+  white-space: nowrap;
+}
+
+.line-count {
+  color: var(--c-count);
+  font-size: var(--fs-head);
+}
+
+.line-more {
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+}
+
+.line-wait {
+  flex: 1 1 calc(var(--u) * 56);
+  gap: var(--sp-2);
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-button);
+  font-size: var(--fs-text);
+  white-space: nowrap;
+}
+
+.line-which {
+  color: var(--c-mute);
+}
+
+.line-name {
+  flex: 1 1 0;
+  font-weight: var(--fw-strong);
+}
+
+.line-says {
+  flex: 1 1 0;
+}
+
+.line-time {
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.line-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-inline-start: auto;
+}
+
+.line-end .demo-label {
+  margin: 0;
+}
+
+/* In the lane each wait has a line of its own. */
+mc-wait-list mc-wait-line {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+mc-wait-list .line-wait {
+  flex: none;
+}

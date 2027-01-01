@@ -141,7 +141,7 @@ describe('the top of the lane', () => {
     expect(textOf(heading)).toBe('need you');
     expect(heading.getAttribute('aria-label')).toBe('2 need you');
     expect(textOf(page.querySelector('.lane-body'))).toBe(
-      '2need you 3 of 3 read clearly Hub: began an empty storeRead'
+      '2need you 3 of 3 read clearly project-0Needs an answer · Terminal project-1Needs permission · Terminal Hub: began an empty storeRead'
     );
   });
 

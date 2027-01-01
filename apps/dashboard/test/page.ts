@@ -6,10 +6,15 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withHashLocation } from '@angular/router';
-import type { Notice, SharedSettings } from '@m-control/contracts';
+import type {
+  ConversationEntry,
+  Notice,
+  SharedSettings,
+} from '@m-control/contracts';
 import { vi } from 'vitest';
 import { App } from '../src/app';
 import type { ChangeResult, LimitsChange } from '../src/hub/change-settings';
+import type { Reason } from '../src/hub/conversation';
 import { Hub, type HubState } from '../src/hub/hub';
 import { ROUTES } from '../src/shell/routes';
 import { VERSION } from '../src/version';
@@ -27,6 +32,20 @@ export function resizeTo(width: number, height: number) {
   vi.stubGlobal('innerWidth', width);
   vi.stubGlobal('innerHeight', height);
   window.dispatchEvent(new Event('resize'));
+}
+
+/** A conversation that is as the test says. */
+export function conversationOf(entries: readonly ConversationEntry[] = []) {
+  const all = signal(entries);
+  return {
+    entries: all,
+    why: signal<Reason | null>(entries.length > 0 ? null : 'reading'),
+    hasOlder: signal(false),
+    isAskingOlder: signal(false),
+    isAtEnd: true,
+    askOlder: vi.fn(),
+    close: vi.fn(() => all.set([])),
+  };
 }
 
 /** A hub that is as the test says. */
@@ -49,6 +68,8 @@ export function hubOf(state: HubState) {
     devices: signal([deviceOf(1), deviceOf(2)]),
     isDemo: signal(false),
     notices,
+    /** One that reads for ever, until a test gives another one. */
+    openConversation: vi.fn((_id: string) => conversationOf()),
     close: vi.fn((kind: Notice['kind']) =>
       notices.update((all) => all.filter((one) => one !== kind))
     ),

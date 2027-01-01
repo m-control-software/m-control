@@ -37,7 +37,9 @@ import { AppearancePage } from '../shell/settings/appearance-page';
 import { KeyboardPage } from '../shell/settings/keyboard-page';
 import { Settings } from '../shell/settings/settings';
 import { WindowLayout } from '../shell/window-layout';
-import { LAST_NIGHT, NOW, ONE } from './sessions';
+import { OpenSession } from '../session/open-session';
+import { conversations, type MadeUpConversation } from './conversations';
+import { LAST_NIGHT, NOW, ONE, WAITS } from './sessions';
 
 /** Whole pages for the kitchen sink: the page as it is, with a hub, a time and a window that are made up. */
 
@@ -55,6 +57,8 @@ export interface PageCase {
   limits?: [alertMin: number, takeoverMin: number];
   /** Somebody has pressed a button of the limits, and this came of it. */
   pressed?: ChangeResult;
+  /** The first session is open, with this conversation. */
+  open?: MadeUpConversation;
 }
 
 const LIVE: HubState = {
@@ -115,9 +119,22 @@ const LIMITS: PageCase[] = (
   sessions: ONE,
   ...more,
 }));
+/** An open session, in every state that it has. */
+const OPEN: PageCase[] = conversations.map((open) => ({
+  name: `open-${open.name}`,
+  state: open.isSilent ? { is: 'silent' } : LIVE,
+  place: [Board],
+  sessions: open.sessions,
+  open,
+}));
+const openIn = (...names: string[]) =>
+  OPEN.filter(({ open }) => names.includes(open!.name));
+
 export const PAGES: Record<LayoutId, PageCase[]> = {
   strip: [
     ...EVERYWHERE,
+    ...OPEN,
+    { name: 'many-wait', state: LIVE, place: [Board], sessions: WAITS },
     ...LIMITS,
     ...NOTICES.map((kind) => ({
       name: `row-${kind}`,
@@ -133,8 +150,8 @@ export const PAGES: Record<LayoutId, PageCase[]> = {
     { name: 'silent', state: { is: 'silent' }, place: [Board] },
     { name: 'nowhere', state: LIVE, place: [NoSuchPlace], at: '/nowhere' },
   ],
-  desktop: EVERYWHERE,
-  ultrawide: EVERYWHERE,
+  desktop: [...EVERYWHERE, ...openIn('question', 'forms', 'whole-window')],
+  ultrawide: [...EVERYWHERE, ...openIn('question', 'whole-window')],
 };
 
 /**
@@ -162,6 +179,7 @@ export class MadeUpPage implements OnInit {
       isOpen,
       limits: [alertMin, takeoverMin] = [10, 120],
       pressed = 'ok',
+      open,
     } = this.page();
     const elementInjector = Injector.create({
       parent: this.injector,
@@ -179,6 +197,7 @@ export class MadeUpPage implements OnInit {
             changeSettings: () => Promise.resolve(pressed),
             notices: signal(notices ?? []),
             close: () => undefined,
+            openConversation: () => open?.conversation,
           },
         },
         { provide: Now, useValue: { now: signal(NOW) } },
@@ -198,9 +217,15 @@ export class MadeUpPage implements OnInit {
           },
         },
         { provide: NoticesView },
+        { provide: OpenSession },
       ],
     });
     if (isOpen) elementInjector.get(NoticesView).open();
+    if (open) {
+      const view = elementInjector.get(OpenSession);
+      view.open(sessions[0].id);
+      view.fillWindow(open.isWhole ?? false);
+    }
     const put = (component: Type<unknown>, into: Element) => {
       // The styles go by its name.
       const { selector } = reflectComponentType(component)!;
@@ -223,9 +248,12 @@ export class MadeUpPage implements OnInit {
           (into, component) => put(component, into),
           this.here.querySelector('.under')!
         );
-        if (this.page().pressed)
+        const press = this.page().pressed
+          ? '.step .btn'
+          : open?.isWholeStory && '.session-switch .pick:last-child';
+        if (press)
           afterNextRender(
-            () => this.here.querySelector<HTMLElement>('.step .btn')?.click(),
+            () => this.here.querySelector<HTMLElement>(press)?.click(),
             { injector: this.injector }
           );
       },

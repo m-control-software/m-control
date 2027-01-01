@@ -114,7 +114,7 @@ describe('calls become short steps', () => {
       'Started a helper: Find the callers and 1 more.',
     ],
     ['a list of what to do', 'plan', [null, null], 'Updated its plan.'],
-    ['an answered question', 'ask', ['Keep it?'], 'Asked you “Keep it?”.'],
+    ['an answered question', 'ask', ['Keep it?'], 'Asked you: “Keep it?”.'],
   ] as const)('%s', (_what, does, abouts, says) => {
     expect(stepsOf(abouts.flatMap((about) => make.did(does, about)))).toEqual([
       says,
@@ -138,6 +138,7 @@ describe('calls become short steps', () => {
     ['edit', 'refused', 'Wanted to edit x. It was not allowed.'],
     ['read', 'failed', 'Tried to read x. It failed.'],
     ['other', 'failed', 'Tried to use Tool. It failed.'],
+    ['ask', 'refused', 'Asked you: “x”. You turned it down.'],
   ] as const)('%s, %s', (does, outcome, says) => {
     expect(stepsOf(make.did(does, 'x', outcome))).toEqual([says]);
   });
@@ -330,7 +331,7 @@ describe('what is lit', () => {
       const { tail, steps } = storyOf([make.ask(KEEP)], status);
       expect(tail).toBeNull();
       expect(texts(steps)).toEqual([
-        `Asked you “${KEEP.text}”. It has no result.`,
+        `Asked you: “${KEEP.text}”. It has no result.`,
       ]);
     }
   );

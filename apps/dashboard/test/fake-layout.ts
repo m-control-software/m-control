@@ -8,6 +8,8 @@ export function fakeLayout() {
   const sizes = {
     /** The board, in units. */
     board: [272.5, 98] as [number, number],
+    /** The room for the waits in the lane. A row is 12 high, and the line that counts the rest 6. */
+    waits: 1000,
     /** The scroll bar, when the board scrolls. */
     bar: 0,
     letter: 1,
@@ -51,9 +53,15 @@ export function fakeLayout() {
   };
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: Element) {
-      return this.matches('mc-tiles')
-        ? new DOMRect(0, 0, ...sizes.board)
-        : new DOMRect(0, 0, widthOf(this), 10);
+      if (this.matches('mc-tiles')) return new DOMRect(0, 0, ...sizes.board);
+      const height = this.matches('mc-wait-list')
+        ? sizes.waits
+        : this.matches('.waits-ruler')
+          ? this.matches('.is-more')
+            ? 6
+            : 12
+          : 10;
+      return new DOMRect(0, 0, widthOf(this), height);
     }
   );
   // jsdom has no such method at all.
