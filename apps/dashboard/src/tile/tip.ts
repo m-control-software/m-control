@@ -145,8 +145,9 @@ export class TileTip {
   }
 
   /**
-   * Below or above the tile, from its left or its right end: where there is more room. It is known only
-   * now how large the names are.
+   * Below or above the tile, from its left or its right end: where there is more room. Names that are too
+   * high for that go beside it, or they would lie over what the tile says. It is known only now how large
+   * the names are.
    */
   private place(): void {
     const box = this.boxOf()?.nativeElement;
@@ -154,20 +155,29 @@ export class TileTip {
     if (!box || !tile) return;
     const area = this.board().parentElement!.getBoundingClientRect();
     const at = tile.getBoundingClientRect();
+    box.style.maxWidth = '';
     const gap = parseFloat(getComputedStyle(box).marginTop) || 0;
+    const [above, below] = [at.top - area.top, area.bottom - at.bottom];
+    const [before, after] = [at.left - area.left, area.right - at.right];
+    const isBelow = below >= above;
+    const isLeft = before <= after;
+    const beside = Math.max(before, after) - gap;
+    const isBeside =
+      box.offsetHeight + 2 * gap > Math.max(above, below) && beside > 0;
+    if (isBeside) box.style.maxWidth = `min(${beside}px, var(--tip-width))`;
     const [width, height] = [box.offsetWidth, box.offsetHeight + 2 * gap];
-    const isBelow = area.bottom - at.bottom >= at.top - area.top;
-    const isLeft = at.left - area.left <= area.right - at.right;
     const inside = (from: number, most: number) =>
       `${Math.max(0, Math.min(from, most))}px`;
-    box.style.top = inside(
-      (isBelow ? at.bottom : at.top - height) - area.top,
-      area.height - height
-    );
-    box.style.left = inside(
-      (isLeft ? at.left : at.right - width) - area.left,
-      area.width - width
-    );
+    const top = isBeside ? at.top : isBelow ? at.bottom : at.top - height;
+    const left = isBeside
+      ? isLeft
+        ? at.right + gap
+        : at.left - gap - width
+      : isLeft
+        ? at.left
+        : at.right - width;
+    box.style.top = inside(top - area.top, area.height - height);
+    box.style.left = inside(left - area.left, area.width - width);
   }
 
   /** Whether there was still something to scroll to on that side. */

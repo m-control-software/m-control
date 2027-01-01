@@ -54,6 +54,14 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **A hub is all demo or all real** (`mctl hub start --demo`, B-106). In a demo hub only `app/demo.ts` puts a session on the
   board: `runHub()` has one place where sessions come from, and a real source is added there as the other case, never next to
   it. Nothing in a demo hub reads, drives or asks a real agent.
+- **The sessions of a real hub come from `apps/hub/src/reading.ts`:** `readRealSessions()` takes the reader of
+  `packages/agents`, and `ShownSessions` in `app/sessions.ts` is the only way from the sources to the board. It tells a change at
+  once and a new `readAt` alone every 5 s, keeps an ended session for 5 minutes, and takes off the board only what it put there.
+  The next source goes into the same `Sources`.
+- **Of the reading, the log has words from lists, numbers and a PID:** `claude-folder`, `start-times`, `source-failed`,
+  `session-not-read`, `session-not-shown` and `session-log-not-read`, which is about the log of a chat. Its word `too-many-folders` comes once. No path, no folder, no title, and of an error only `describeFault()`.
+- **On Windows the reader starts one PowerShell,** with the first session. It ends when the hub ends, in whatever way, because its
+  input ends then: hand that pipe to nobody. A stop waits for nothing of it.
 - **Neither uses the state of the other.** `whyNotThisFolder()` of core decides by the files that are there, and the look
   after the lock is the one that counts. `demo.txt` is the mark: keep its name. A new file with real state that can be there without
   `devices.json` and `hub.db` goes into that function.
@@ -99,8 +107,14 @@ it are in `apps/mctl/src/commands/hub.ts`.
   - **What an action answers is kept for a day, so it names ids and states:** never a title, a branch, a text or a
     credential. The same goes for the message of a `Refused`. An answer above 16 kB is a fault.
   - An action that fails has failed for that key. So a `Refused` is for what trying again with the same key cannot change.
-  - A record of the audit has no field for what an action was about. The first real action adds one, with a list of
-    what may be in it.
+  - The audit says what an action was about: the names of the fields of its body, without the key, as the schema of the
+    route has them (`subjectOf()` in `api.ts`). A route has nothing to do for it, and no value ever gets in.
+- **The settings that all screens share are one object for each hub,** and `app/settings.ts` is the only one that changes
+  them: the store first, then the board, which tells every stream. A new one is a field of `SharedSettings` and of
+  `SettingsChange`, a default in `SETTING_DEFAULTS`, and a row in the table `settings`, never a column.
+  - **A change writes all of them as they are after it,** also what the request does not name. Otherwise a restart can show a
+    value that nobody chose: a start replaces what it cannot use with a default, and a later version can have another default.
+  - A start writes nothing back. What this hub cannot use is there when the version that wrote it comes back.
 - **What was wrong at a start, although the hub runs, is a notice** (`app/notices.ts`): the user is told without asking,
   in the log, in the first message of the stream, and by `sayWhatWasWrong()` of `mctl` for `start` and `status`. A new kind is a
   change of the contract.
@@ -110,7 +124,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
   socket file is no lock. For a moment, a healthy hub has the lock and no channel; keep that moment short.
 - **A new part of the hub is tried in `apps/hub/src/check.ts` too.** The installer runs it with
   `--check` before it switches to a version, while the hub of another one runs. So it opens no
-  port, takes no lock, reads no setting and touches no file outside of its own version: a store is tried in memory.
+  port, takes no lock, reads no setting and touches no file outside of its own version: a store is tried in memory, and so are
+  two reads of two made-up session files and one made-up log, without a look at a process. Its timers keep it alive, or a trial that hangs would pass.
   It is stricter than the hub about the page: a version whose page is not as it was built is never switched to, and a
   hub without one runs and says so at `/`. The build writes the files of the page into `page-files.json`, next to the
   page, for the trial alone: `readWholePage()`. A hub that runs must not need that list, because an older version has none.
@@ -139,6 +154,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
   clients of `test-support/stream-client.ts`.
 - The store is tested with files and without a process in `store.test.ts`, also as a kill at any moment leaves it.
   `layouts.ts` there has what a later version could do with it.
+- What a hub does with real processes of sessions, and all that only Windows can show, is in `test/hub-sessions.int.test.ts`.
 - `test/hub-commands.int.test.ts`, `test/hub-devices.int.test.ts`, `test/hub-lock.int.test.ts`, `test/hub-store.int.test.ts` and `test/hub-stream.int.test.ts` run real
   processes, made from the sources, with `apps/hub/test/trial-hub.ts` in place of `index.ts`. `pnpm smoke` runs the bundles.
 - In a test, set `M_CONTROL_HUB_PORT=0` and a home of its own. Never use the fixed ports: a hub can

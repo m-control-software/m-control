@@ -76,6 +76,9 @@ beforeEach(async () => {
     handlers: {
       health,
       signIn: ({ code }) => devices.signIn(code),
+      changeSettings: () => {
+        throw new Error('not here');
+      },
       ...TEST_HANDLERS,
     },
     onFault: (route, fault) =>
@@ -661,9 +664,8 @@ describe('the gate, over a real socket', () => {
       '400',
     ]);
     await Promise.all(all.map(({ closed }) => closed));
-    const started = Date.now();
-    await server.stop(3000);
-    expect(Date.now() - started).toBeLessThan(1000);
+    // Whoever waits for so long runs into the limit of the test.
+    await server.stop(600_000);
   });
 
   it('looks at each request of a connection', async () => {

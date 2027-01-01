@@ -87,7 +87,12 @@ beforeEach(() => {
   // What was there before the check began does not count.
   commit({ author: BAD, committer: BAD, message: `Old ${BAD}` });
   start = commit({});
-  setRules((text) => text.replace(/(START = ')\w{40}/, `$1${start}`));
+  // The exceptions are of commits that are not in this repository.
+  setRules((text) =>
+    text
+      .replace(/(START = ')\w{40}/, `$1${start}`)
+      .replace(/(EXCEPTIONS = )\[[^]*?\];/, '$1[];')
+  );
   git('push', '--quiet', 'origin', 'main');
   git('config', 'core.hooksPath', '.githooks');
 });

@@ -222,8 +222,12 @@ export function useSandbox(): void {
     const PATH = [standInForPnpm(), process.env.PATH].join(path.delimiter);
     env = {
       // On Windows the name can be `Path`, and only one of the two would count.
+      // With the others a hub would read the real sessions of whoever runs the tests.
       ...Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !/^path$/i.test(key))
+        Object.entries(process.env).filter(
+          ([key]) =>
+            !/^(path|CLAUDE_CONFIG_DIR|M_CONTROL_START_TIMES)$/i.test(key)
+        )
       ),
       PATH,
       HOME: home,

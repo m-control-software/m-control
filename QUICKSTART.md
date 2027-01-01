@@ -124,6 +124,17 @@ mctl hub start             # the hub of the installed version, next to the one o
 mctl hub open              # its dashboard, in your browser
 ```
 
+Every session of Claude Code on this computer has a tile there within about two seconds, without any setting. "Done, not read"
+needs nothing either: it appears when Claude has finished an answer while the hub runs, and goes with your next prompt. When you use
+another config folder, set `CLAUDE_CONFIG_DIR` before `mctl hub start`. On Windows the hub starts one hidden Windows PowerShell with
+the first session. Where that is not welcome, such as on a company computer, turn it off first, and every tile says "Probably …".
+Do it for your whole account, because an update starts the hub again from another terminal:
+
+```powershell
+[Environment]::SetEnvironmentVariable('M_CONTROL_START_TIMES', 'off', 'User')   # then open a new terminal
+mctl hub start
+```
+
 **To see the dashboard without an agent:** `mctl hub start --demo`, then `mctl hub open --demo`. That is a second hub with
 made-up sessions, next to the real one and with an address of its own. Its page says DEMO and has a frame. `--demo=twenty`
 or `--demo=every-status` shows something else, and `mctl hub stop --demo` ends it. Each session has a tile there.

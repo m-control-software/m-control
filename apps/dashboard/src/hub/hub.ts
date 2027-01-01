@@ -14,6 +14,11 @@ import {
 } from '@m-control/contracts';
 import { EMPTY, apply } from './board';
 import { BROWSER, CODE } from './browser';
+import {
+  type ChangeResult,
+  changeSettings,
+  type LimitsChange,
+} from './change-settings';
 import { CLOSED_KEY, ClosedNotices } from './closed-notices';
 import { CREDENTIAL_KEY, CredentialStore, type Kept } from './credential';
 import { askHealth } from './health';
@@ -132,6 +137,8 @@ export class Hub {
   readonly heard = this.lastHeard.asReadonly();
   readonly sessions = computed(() => this.board().sessions);
   readonly devices = computed(() => this.board().devices);
+  /** What all screens share. null: the hub has said none, or not to this browser. */
+  readonly settings = computed(() => this.board().settings);
   /**
    * The sessions are made up, and the page has to say so as long as this is true. It stays as the hub
    * said it last, also while that one does not answer.
@@ -187,6 +194,22 @@ export class Hub {
     if (startedAt === undefined) return;
     this.closedNotices.close(startedAt, kind);
     this.readClosed();
+  }
+
+  /** Asks for other settings. What they are then comes on the stream, as for every other screen. */
+  async changeSettings(change: LimitsChange): Promise<ChangeResult> {
+    const signedIn = this.signedIn();
+    if (!signedIn) return 'not-signed-in';
+    const { fetch } = this.browser;
+    const { credential } = signedIn;
+    const result = await changeSettings(
+      change,
+      credential,
+      this.pageAddress,
+      fetch
+    );
+    if (result !== 'no-answer' && !this.isOver) this.hears();
+    return result;
   }
 
   /** For a code that reaches a page which is open already. One that is signed in needs none. */

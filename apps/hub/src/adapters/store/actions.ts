@@ -7,6 +7,7 @@ import type {
   KnownAction,
 } from '../../app/actions';
 import { insertRecord } from './audit';
+import { together } from './together';
 
 /** How long a key is known. It is a promise of the contract: "at least 24 hours". */
 const KEPT_MS = 24 * 60 * 60 * 1000;
@@ -38,22 +39,32 @@ export class SqliteActionLog implements ActionLog {
     );
   }
 
-  begin({ device, key, action, digest }: ActionRequest, at: Date): number {
-    const record = this.together(() => {
+  begin(
+    { device, key, action, subject, digest }: ActionRequest,
+    at: Date
+  ): number {
+    const record = together(this.db, () => {
       this.db
         .prepare(
           `INSERT INTO action_keys (device_id, key, action, digest, at)
            VALUES (?, ?, ?, ?, ?)`
         )
         .run(device.id, key, action, digest, at.toISOString());
-      return insertRecord(this.db, { at, kind: 'action', device, action, key });
+      return insertRecord(this.db, {
+        at,
+        kind: 'action',
+        device,
+        action,
+        key,
+        subject,
+      });
     });
     this.running.set(record, [device.id, key]);
     return record;
   }
 
   finish(request: ActionRequest, record: number, answer: Answer): void {
-    this.together(() => {
+    together(this.db, () => {
       this.giveUp(request.device.id, request.key, answer);
       this.db
         .prepare('UPDATE audit SET outcome = ? WHERE id = ?')
@@ -90,19 +101,5 @@ export class SqliteActionLog implements ActionLog {
         new Date(now.getTime() - KEPT_MS).toISOString(),
         JSON.stringify([...this.running.values()])
       );
-  }
-
-  /** All of it or nothing. */
-  private together<T>(act: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      const result = act();
-      this.db.exec('COMMIT');
-      return result;
-    } catch (err) {
-      // After some faults, such as a full disk, SQLite has done that already.
-      if (this.db.isTransaction) this.db.exec('ROLLBACK');
-      throw err;
-    }
   }
 }

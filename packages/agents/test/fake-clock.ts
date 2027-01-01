@@ -35,7 +35,8 @@ export class FakeClock implements Clock {
       if (!next) break;
       const [timer, { at, act }] = next;
       this.timers.delete(timer);
-      this.move(at - this.forward);
+      // One that is late because the thread was busy runs now.
+      this.move(Math.max(0, at - this.forward));
       act();
       await settle();
     }

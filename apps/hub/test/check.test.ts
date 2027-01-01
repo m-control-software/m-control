@@ -3,13 +3,16 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ROUTES } from '@m-control/contracts';
+import { type LogFiles, claudeRegistry } from '@m-control/agents';
+import { ROUTES, type SettingsChange } from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
 import { StreamSockets } from '../src/adapters/stream-ws';
 import { Board } from '../src/app/board';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { SCENES } from '../src/app/demo-scenes';
+import { Refused } from '../src/app/refused';
+import { Settings } from '../src/app/settings';
 import { EventStream } from '../src/app/stream';
 import { MIGRATIONS } from '../src/adapters/store/migrations';
 import { checkHub } from '../src/check';
@@ -18,9 +21,10 @@ import { PAGE_FILES, writePage } from './page-folder';
 
 /** What the installer tries before it switches to a version (`--check`). */
 
-const handlers = (devices: Devices) => ({
+const handlers = (devices: Devices, _board: Board, settings: Settings) => ({
   health,
   signIn: ({ code }: { code: string }) => devices.signIn(code),
+  changeSettings: (change: SettingsChange) => settings.change(change),
 });
 
 let root: string;
@@ -56,7 +60,7 @@ describe('checkHub', () => {
     await expect(
       checkHub(
         ROUTES,
-        (devices) => ({ ...handlers(devices), health: broken }),
+        (...parts) => ({ ...handlers(...parts), health: broken }),
         page()
       )
     ).rejects.toThrow('it has no legs');
@@ -67,7 +71,7 @@ describe('checkHub', () => {
     await expect(
       checkHub(
         ROUTES,
-        (devices) => ({ ...handlers(devices), health: odd }),
+        (...parts) => ({ ...handlers(...parts), health: odd }),
         page()
       )
     ).rejects.toThrow();
@@ -126,6 +130,44 @@ describe('checkHub', () => {
     );
   });
 
+  it('is not content without the change of a setting, or with one that says no', async () => {
+    const { health: healthRoute, signIn } = ROUTES;
+    const routes = { health: healthRoute, signIn };
+    await expect(checkHub(routes, handlers, page())).rejects.toThrow(
+      'A browser that changes a limit is answered with 404'
+    );
+    await expect(
+      checkHub(
+        ROUTES,
+        (...parts) => ({
+          ...handlers(...parts),
+          changeSettings: () => {
+            throw new Refused('NOT_FOUND', 'There is no such setting.');
+          },
+        }),
+        page()
+      )
+    ).rejects.toThrow('A browser that changes a limit');
+  });
+
+  it('is not content when the command line may change a setting', async () => {
+    const routes = {
+      ...ROUTES,
+      changeSettings: { ...ROUTES.changeSettings, scope: 'status' as const },
+    };
+    await expect(checkHub(routes, handlers, page())).rejects.toThrow(
+      'The command line that changes a limit is answered with 200'
+    );
+  });
+
+  it('is not content when no other browser hears of a changed setting', async () => {
+    const show = vi.spyOn(Board.prototype, 'putSettings');
+    show.mockReturnValue(undefined);
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'The stream of a browser while a limit changes'
+    );
+  });
+
   it('is not content with a scene of the demo that the contract refuses', async () => {
     const [good] = SCENES.day.first;
     const check = (change: object) =>
@@ -136,6 +178,79 @@ describe('checkHub', () => {
     await expect(check({ status: 'idle' })).resolves.toBeUndefined();
     await expect(check({ status: 'sleeping' })).rejects.toThrow(
       /frame 2 of "odd"/
+    );
+  });
+
+  describe('and the reading of sessions', () => {
+    const check = (read: typeof claudeRegistry) =>
+      checkHub(ROUTES, handlers, page(), MIGRATIONS, SCENES, read);
+
+    it('tries it without a file, a process and a program', async () => {
+      const kill = vi.spyOn(process, 'kill');
+      const list = vi.spyOn(fs.promises, 'readdir');
+      await expect(check(claudeRegistry)).resolves.toBeUndefined();
+      expect(kill).not.toHaveBeenCalled();
+      expect(list).not.toHaveBeenCalled();
+    });
+
+    it('reads the end of a log that is only there', async () => {
+      const open = vi.spyOn(fs.promises, 'open');
+      const logs: string[] = [];
+      await check((of) =>
+        claudeRegistry({
+          ...of,
+          logs: {
+            ...of.logs,
+            readEnd: (folder, name, bytes) => {
+              logs.push(name);
+              return of.logs.readEnd(folder, name, bytes);
+            },
+          },
+        })
+      );
+      expect(logs).toHaveLength(1);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Partial<LogFiles>]>([
+      ['finds no log', { folders: async () => null }],
+      [
+        'finds no end of a turn in it',
+        { readEnd: async () => ({ text: '{}\n', isWhole: true }) },
+      ],
+      ['cannot open it', { readEnd: () => Promise.reject(new Error('zebra')) }],
+    ])('is not content with a reader that %s', async (_what, broken) => {
+      await expect(
+        check((of) =>
+          claudeRegistry({ ...of, logs: { ...of.logs, ...broken } })
+        )
+      ).rejects.toThrow('sessions that were read');
+    });
+
+    it('is not content with a reader that is refused', async () => {
+      await expect(
+        check((of) => ({ ...claudeRegistry(of), freshMs: 1000 }))
+      ).rejects.toThrow('freshMs');
+    });
+
+    it.each<[string, () => Promise<never>]>([
+      [
+        'gives nothing',
+        async () =>
+          ({ absent: false, sessions: [], notRead: [], missing: [] }) as never,
+      ],
+      ['gives no answer that counts', async () => ({}) as never],
+      ['throws', () => Promise.reject(new Error('zebra'))],
+      ['never answers', () => new Promise(() => {})],
+    ])(
+      'is not content with a reader that %s',
+      async (_what, read) => {
+        await expect(
+          check((of) => ({ ...claudeRegistry(of), read }))
+        ).rejects.toThrow('sessions that were read');
+        // The last one has the 5 s of a read.
+      },
+      20_000
     );
   });
 

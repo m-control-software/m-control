@@ -27,6 +27,8 @@ export interface ActionRequest {
   key: string;
   /** The name of the route. */
   action: string;
+  /** What it is about, for the audit: names from the contract, and nothing of the body. */
+  subject: string;
   /** Of the body, which itself is never kept. */
   digest: string;
 }
@@ -82,7 +84,7 @@ export class Actions {
    */
   async run(
     { id, place, scopes }: Device,
-    action: string,
+    { action, subject }: Pick<ActionRequest, 'action' | 'subject'>,
     body: { idempotencyKey: string },
     act: () => Promise<Answer>
   ): Promise<Pick<Answer, 'status' | 'content'>> {
@@ -92,6 +94,7 @@ export class Actions {
       device: { id, place, scopes, client: clientOf(id) },
       key,
       action,
+      subject,
       digest: digest(inFixedOrder(body)),
     };
     const name = `${id} ${key}`;

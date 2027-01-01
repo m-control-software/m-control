@@ -4,9 +4,12 @@ import { NavigationEnd, Router } from '@angular/router';
 
 /** The addresses of the places, after `#`. The routes are in routes.ts. */
 export const BOARD = '/';
-export const SETTINGS = '/settings/appearance';
+export const ALERTS = '/settings/alerts';
+export const APPEARANCE = '/settings/appearance';
 export const KEYBOARD = '/settings/keyboard';
 export const ABOUT = '/settings/about';
+/** Where "Settings" leads: its first section. */
+export const SETTINGS = ALERTS;
 
 export const isSettings = (place: string) =>
   /^\/settings(?![^/?#])/.test(place);

@@ -193,6 +193,17 @@ const isAction = ({ method, scope }: Route) =>
   method === 'POST' && scope !== 'public';
 
 /**
+ * What an action is about: the names of the fields that it has besides its key, as the schema of
+ * its route has them. So nothing that a client made up can be in it, and no value.
+ */
+const subjectOf = ({ body: schema }: Route, body: object) =>
+  schema instanceof z.ZodObject
+    ? Object.keys(schema.shape)
+        .filter((name) => name !== 'idempotencyKey' && name in body)
+        .join(' ')
+    : '';
+
+/**
  * What the compiler does not see: a cast, a table that was put together at run time, and two
  * routes for one request, of which only the first would ever run.
  */
@@ -332,7 +343,12 @@ export function createApi<Routes extends Record<string, Route>>(
         if (!isAction(route) || device === null)
           return send(await answerTo(body));
         return send(
-          await actions.run(device, name, body as Action, () => answerTo(body))
+          await actions.run(
+            device,
+            { action: name, subject: subjectOf(route, body as Action) },
+            body as Action,
+            () => answerTo(body)
+          )
         );
       } catch (err) {
         if (err instanceof Refused) return refuse(err.code, err.message);

@@ -1,6 +1,7 @@
 import type {
   AgentSession,
   KnownDevice,
+  SharedSettings,
   StreamMessage,
   StreamStart,
 } from '@m-control/contracts';
@@ -9,11 +10,18 @@ import type {
 export interface Board {
   readonly sessions: readonly AgentSession[];
   readonly devices: readonly KnownDevice[];
+  /** null: the hub has said none. */
+  readonly settings: SharedSettings | null;
   /** null: a stream that begins now needs a snapshot. */
   readonly cursor: string | null;
 }
 
-export const EMPTY: Board = { sessions: [], devices: [], cursor: null };
+export const EMPTY: Board = {
+  sessions: [],
+  devices: [],
+  settings: null,
+  cursor: null,
+};
 
 type Named = { hubId: string; id: string };
 const isSame = (a: Named) => (b: Named) => a.id === b.id && a.hubId === b.hubId;
@@ -22,6 +30,25 @@ const isSame = (a: Named) => (b: Named) => a.id === b.id && a.hubId === b.hubId;
 function put<T extends Named>(list: readonly T[], one: T): readonly T[] {
   const at = list.findIndex(isSame(one));
   return at < 0 ? [...list, one] : list.with(at, one);
+}
+
+function changed(
+  board: Board,
+  message: Extract<StreamMessage, { type: 'changed' }>
+): Board {
+  const { cursor } = message;
+  switch (message.topic) {
+    case 'sessions':
+      return {
+        ...board,
+        sessions: put(board.sessions, message.entity),
+        cursor,
+      };
+    case 'devices':
+      return { ...board, devices: put(board.devices, message.entity), cursor };
+    case 'settings':
+      return { ...board, settings: message.entity, cursor };
+  }
 }
 
 /**
@@ -35,11 +62,14 @@ export function apply(
   const { cursor } = message;
   switch (message.type) {
     case 'snapshot':
-      return { sessions: message.sessions, devices: message.devices, cursor };
+      return {
+        sessions: message.sessions,
+        devices: message.devices,
+        settings: message.settings,
+        cursor,
+      };
     case 'changed':
-      return message.topic === 'sessions'
-        ? { ...board, sessions: put(board.sessions, message.entity), cursor }
-        : { ...board, devices: put(board.devices, message.entity), cursor };
+      return changed(board, message);
     case 'gone': {
       const isIt = isSame(message);
       return message.topic === 'sessions'

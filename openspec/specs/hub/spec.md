@@ -3,7 +3,7 @@
 ## Purpose
 
 The life of the hub, the process of m-control that runs all day: how many run, where it keeps its files, how it ends,
-and what it leaves behind. The commands are in `cli`, and what it answers to its clients in `hub-api`. What
+what it leaves behind, and what it does with the sessions that it reads. The commands are in `cli`, and what it answers to its clients in `hub-api`. What
 happens to it when the version changes is in `installation`.
 
 ## Requirements
@@ -111,14 +111,18 @@ SHALL be made again while the hub runs.
 - **THEN** every line in the log is a JSON object, and only the first of the two is missing
 
 ### Requirement: The log has no content and no credentials
-The log SHALL NOT hold the body, the headers, the query or the path of a request, a credential, or a title or a branch
-of a session. For a fault while a request is answered, it SHALL hold the route, the kind of the fault and the places in
-the code of the hub and of Node, and no other part of it: not its message, and nothing that does not look like a kind, a
-code or a place.
+The log SHALL NOT hold the body, the headers, the query or the path of a request, a credential, or a title, a branch,
+a project or a folder of a session. For a fault while a request is answered, it SHALL hold the route, the kind of the
+fault and the places in the code of the hub and of Node, and no other part of it: not its message, and nothing that
+does not look like a kind, a code or a place.
 
 #### Scenario: A fault that quotes data
 - **WHEN** answering a request fails with an error whose message has a part of the request in it
 - **THEN** the log names the route and where it failed, and has nothing from the request
+
+#### Scenario: A session in a folder with a name
+- **WHEN** a session is read whose folder and title are names of the user
+- **THEN** no line of the log has either
 
 ### Requirement: The hub remembers its devices without their credentials
 The hub SHALL keep the devices that it issued a lasting credential to in the file `devices.json` in its state folder,
@@ -391,7 +395,7 @@ made from one. The hub SHALL keep a record for one year. A record that cannot be
 For every action that the hub runs it SHALL write one record to the audit: the time, the device that sent it, the name
 of the action, its idempotency key and its outcome. A request that is sent again SHALL add no record, and a request
 that was refused before it ran SHALL add none. The outcome of an action that did not finish SHALL stay open. A record
-SHALL NOT hold the body of the request, a title, a branch or any other content.
+SHALL NOT hold the body of the request, a value of a setting, a title, a branch or any other content.
 
 #### Scenario: The same action twice
 - **WHEN** the same action is sent twice with the same key
@@ -400,6 +404,10 @@ SHALL NOT hold the body of the request, a title, a branch or any other content.
 #### Scenario: A body with content
 - **WHEN** an action whose body holds a text has run
 - **THEN** that text is in no file of the state folder
+
+#### Scenario: Refused by the gate
+- **WHEN** the command line, which has no `admin`, sends a change of a setting
+- **THEN** the audit has no record for it
 
 ### Requirement: The hub holds its page in memory
 The hub SHALL read the page of the dashboard of its own version once, when it starts, and SHALL serve it from memory
@@ -685,3 +693,244 @@ line has opened.
 #### Scenario: A stream of the command line
 - **WHEN** a browser in the file has the id of the command line, each of the two has a stream, and that id is removed
 - **THEN** the stream of the browser is closed, the one of the command line goes on, and the answer counts one stream
+
+### Requirement: A real hub shows the sessions that it reads
+A hub without `--demo` SHALL read the sessions of Claude Code of this machine as `claude-sessions` says, from its
+start on and without any setting, and SHALL put every session that is read on its board. A demo hub SHALL NOT read a
+session file, look at a process of a session, or start a helper for that, whatever its environment says. The hub SHALL start and serve its clients
+also when no session can be read.
+
+#### Scenario: A session starts
+- **WHEN** `claude` is started in a terminal while a real hub runs
+- **THEN** a client of the stream gets the session within about two seconds
+
+#### Scenario: A demo hub next to real sessions
+- **WHEN** a demo hub is started while sessions of Claude Code run on the machine
+- **THEN** its board has only the made-up sessions of its scene, and it has started no other program
+
+#### Scenario: Nothing to read
+- **WHEN** a real hub is started on a machine where the folder of Claude Code cannot be read
+- **THEN** the hub runs, its board has no session, and its log says once that the reading failed
+
+### Requirement: A session that is read stays on this machine
+A session that the hub reads SHALL have the sensitivity `local-only`, until something lets the user say otherwise.
+
+#### Scenario: A browser on this machine
+- **WHEN** a browser of this machine that is signed in follows the stream
+- **THEN** it gets every session that is read, with its project and its title
+
+#### Scenario: A device elsewhere
+- **WHEN** a device that is not of this machine follows the stream
+- **THEN** it gets no session that was read, no count of them and no number for them
+
+### Requirement: A change is told at once, and a reading time alone is held back
+The hub SHALL tell a session to the clients right after the read in which anything of it but the time of its reading
+changed. While nothing else changes, it SHALL tell a new reading time of a session at most once in 5 seconds. A
+reading time that is told SHALL never be later than the reading that it is about.
+
+#### Scenario: A status changes
+- **WHEN** a read finds a session with another status than before
+- **THEN** the clients are told right after that read, with the time of that read
+
+#### Scenario: Nothing changes
+- **WHEN** twenty sessions are read every second for an hour and nothing but their reading times changes
+- **THEN** each client gets at most 14,400 messages about them in that hour after the first one of each, and no
+  reading time that it has is more than 6 seconds older than the last good reading
+
+### Requirement: A session gets old without a read
+The hub SHALL look at what its sessions are at least once a second, also when no read ends, so that a session whose
+reading is too old is told as `stale` within about a second of becoming so.
+
+#### Scenario: The folder cannot be read any more
+- **WHEN** reads fail for longer than a reading is current
+- **THEN** every session is `stale` for the clients, with its last status, about a second after that time
+
+### Requirement: An ended session is shown for five minutes
+A session that has ended SHALL stay on the board as `ended` for 5 minutes, and SHALL then be gone for the clients. It
+SHALL NOT come back while its file is still there and its process id is free. A session that never showed anything
+but `starting`, or `stale` after that, SHALL be gone at once when it ends. After a start of the hub, no session that ended before it SHALL be
+shown.
+
+#### Scenario: A closed terminal
+- **WHEN** the session of a terminal ends
+- **THEN** the clients get it as `ended` first, and as gone 5 minutes later
+
+#### Scenario: A forced end leaves the file
+- **WHEN** a session was killed, its file stays, and the 5 minutes have passed
+- **THEN** the session is gone and does not come back
+
+#### Scenario: The desktop app starts
+- **WHEN** the desktop app writes a session file without a status, removes it after 15 seconds, and writes another one
+  for another process
+- **THEN** the first session is `starting` and then gone, without ever being `ended` on the board, and the second one
+  is shown
+
+#### Scenario: A session that could never be read ends
+- **WHEN** a session that only ever was `unknown` ends
+- **THEN** the clients get it as `ended`, and as gone 5 minutes later
+
+#### Scenario: The hub is started again
+- **WHEN** a session ended two minutes ago and the hub is stopped and started
+- **THEN** the new hub does not show that session
+
+### Requirement: One session that cannot be shown costs only itself
+The hub SHALL take a session off its board only when the reading of sessions put it there. A session that the
+contract refuses SHALL NOT be shown, the log SHALL say so once with its process id, and every other session of that
+read SHALL be shown.
+
+#### Scenario: One of three is refused
+- **WHEN** a read gives three sessions and the contract refuses one of them
+- **THEN** the clients get the other two, and the log has one line with the process id of the third
+
+### Requirement: What goes wrong with reading is in the log, without content
+When reading the sessions fails, when a single session file cannot be used, and when start times cannot be read, the
+log SHALL say so with the kind of the fault as a word, and a process id where the fault is about one session. It SHALL
+say a fault when it begins and not again with every read. It SHALL hold no path, no name of a folder, no text of a
+file, no title, and no message of an error. No client SHALL get a word of such a fault.
+
+#### Scenario: A file with a broken content
+- **WHEN** a session file is no JSON for a minute
+- **THEN** the log has one line about it, with its process id, and nothing of the file
+
+#### Scenario: The same fault for an hour
+- **WHEN** the folder cannot be read for an hour
+- **THEN** the log has one line about that, not one for each read
+
+### Requirement: Whatever the hub started ends with it
+A program that the hub starts to read sessions SHALL end when the hub ends, in whatever way that is: a stop, a fault,
+or a process that is ended from outside without a chance to do anything. A stop SHALL NOT wait for such a program, and
+SHALL still take at most 5 seconds in all. The timers of the reading SHALL NOT keep a hub alive that stops.
+
+#### Scenario: A stop
+- **WHEN** a hub on Windows that reads start times is stopped with `mctl hub stop`
+- **THEN** the hub ends as fast as one that started none, and its helper is gone within some seconds
+
+#### Scenario: The hub is killed
+- **WHEN** the process of that hub is ended by force
+- **THEN** its helper ends by itself within some seconds, and none is left behind
+
+#### Scenario: A hub that is replaced
+- **WHEN** an update replaces a hub that runs
+- **THEN** the helper of the old hub is gone, and the new hub has one of its own
+
+### Requirement: The trial of a version tries the reading of sessions
+`--check` SHALL run two reads of made-up session files and of one made-up log that exist only in memory through
+everything that a real hub runs for a session, and SHALL fail when a session does not reach a client of this machine
+as `hub-api` says, when the session with the log is not `done` after the second read, or when the reader is refused. It
+SHALL read no session file, no log and no folder of an agent, look at no process, and start no program.
+
+#### Scenario: A version whose reader is broken
+- **WHEN** a version is tried whose reader gives nothing that the contract accepts
+- **THEN** `--check` exits with 1, and the installer does not switch to that version
+
+#### Scenario: A version that cannot read the end of a log
+- **WHEN** a version is tried whose reader finds no end of a turn in the made-up log
+- **THEN** `--check` exits with 1, and the installer does not switch to that version
+
+#### Scenario: A trial next to real sessions
+- **WHEN** a version is tried while sessions of Claude Code run on the machine
+- **THEN** the trial reads none of them and starts no PowerShell
+
+### Requirement: The shared settings survive a restart
+The hub SHALL keep every setting that somebody changed in its store, and SHALL have it again after a restart, after a
+crash and after the computer was turned off. A change SHALL be in the store before any client is told of it. A setting
+that nobody changed SHALL have its default, and a start SHALL write nothing for it.
+
+#### Scenario: After a restart
+- **WHEN** a browser sets the takeover limit to 45, and the hub is stopped and started
+- **THEN** the snapshot of every device has the takeover limit 45
+
+#### Scenario: Killed right after a change
+- **WHEN** a client got the message that the alert limit is 15, the process of the hub is killed, and the hub is started
+- **THEN** the alert limit is 15
+
+### Requirement: A change of the settings is kept in full or not at all
+With every change the hub SHALL keep both limits as they are after it, also the one that the request does not name, and
+in full or not at all. So after a restart the limits SHALL be the ones that the screens showed. When a change cannot be written, the hub SHALL
+answer with a fault, the settings SHALL stay as they were, and no client SHALL be told of a change.
+
+#### Scenario: Two limits in one request
+- **WHEN** the hub is killed while it writes a change of both limits, and is started again
+- **THEN** it has both new limits or both old ones
+
+#### Scenario: Another program holds the store
+- **WHEN** another program holds the store for longer than the hub waits, and a browser sends a change
+- **THEN** the answer is 500 with `INTERNAL` and says that nothing was done, no stream gets a message, and the same
+  request works when the store is free again
+
+#### Scenario: The settings cannot be written
+- **WHEN** the action has begun and the settings cannot be written
+- **THEN** the answer is 500 with `INTERNAL`, no stream gets a message, and the settings are as before, also after a
+  restart
+
+#### Scenario: The alert limit after two values that crossed
+- **WHEN** the store has an alert limit of 40 and a takeover limit of 20, so that the hub says 10 and 30, a browser sets
+  the alert limit to 15, and the hub is started again
+- **THEN** it says 15 and 30
+
+#### Scenario: The takeover limit after two values that crossed
+- **WHEN** the store has an alert limit of 40 and a takeover limit of 20, so that the hub says 10 and 30, a browser sets
+  the takeover limit to 60, and the hub is started again
+- **THEN** it says 10 and 60
+
+#### Scenario: Another default in a later version
+- **WHEN** a browser sets the alert limit to 15 while the takeover limit is the default of 30, and a version with
+  another default for the takeover limit is started
+- **THEN** it says 15 and 30
+
+### Requirement: The audit says what an action was about
+The record of an action SHALL say what the action was about: the names of the fields that the request has, as the
+contract knows them, without the key and never with a value. For a change of the settings these are the names of the
+settings that the request names. It SHALL be written before the action runs.
+
+#### Scenario: A changed limit
+- **WHEN** a browser sets the alert limit to 15
+- **THEN** the audit has one record with the id of that browser and the name of the alert limit, and not the value
+
+#### Scenario: Killed while it ran
+- **WHEN** the hub is killed while a change of the takeover limit runs
+- **THEN** the record names the takeover limit, and its outcome is open
+
+### Requirement: Settings of another version do no harm
+The hub SHALL leave alone a setting in its store that it does not know, and SHALL still find its own. For a value that
+it cannot use, because it is not what the contract allows or because the two limits would cross, it SHALL use the
+default, SHALL NOT write anything back before somebody changes a limit, and SHALL name the setting, without its value,
+in its log. The change of the
+layout that brings the settings SHALL only add, so that an older hub goes on with the store.
+
+#### Scenario: A rollback
+- **WHEN** a hub with the settings has changed the store, a limit was changed, and an older hub without them is started
+- **THEN** it runs, and after going forward again the limit is as it was changed
+
+#### Scenario: A setting of a newer version
+- **WHEN** the store has a setting that this hub does not know, next to a takeover limit of 45
+- **THEN** the hub says 45, and the other setting is still in the store after a change of a limit
+
+#### Scenario: A value that this hub cannot use
+- **WHEN** the store has a takeover limit of 5000
+- **THEN** the hub says 30, the store still has 5000, and the log names the takeover limit and no number
+
+#### Scenario: Two values that cross
+- **WHEN** the store has an alert limit of 40 and a takeover limit of 20
+- **THEN** the hub says 10 and 30
+
+#### Scenario: A replaced store
+- **WHEN** the hub replaced a damaged store at its start
+- **THEN** it says 10 and 30, and the notice of the replaced store is told as before
+
+### Requirement: The trial of a version tries a change of a setting
+The trial of a hub before a switch (`--check`) SHALL write and read a setting in its store in memory, and SHALL try, in
+memory, that a browser can change a limit, that the command line is refused, and that another browser hears of the
+change. It SHALL fail when one of them fails.
+
+#### Scenario: A version whose route is missing
+- **WHEN** a version does not answer the change of a setting, and the installer tries it
+- **THEN** the trial fails, and the version in use and its hub stay as they are
+
+### Requirement: A demo hub has settings of its own
+A demo hub SHALL keep its settings in the store of its own state folder, by the same rules as a real hub. A change in
+a demo SHALL NOT change the settings of the real hub, and the other way round.
+
+#### Scenario: Changed in a demo
+- **WHEN** the takeover limit is set to 60 in a demo hub, and the real hub of the same account is asked
+- **THEN** the real hub says what it said before

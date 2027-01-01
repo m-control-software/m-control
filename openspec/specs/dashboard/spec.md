@@ -236,18 +236,23 @@ own, and the colour that the page names for that window SHALL follow the brightn
 - **THEN** it offers to install an app with the name "m-control demo"
 
 ### Requirement: The page claims nothing about agents that it cannot read
-To a browser that is signed in, while the hub has no session, the lane and the place of the board SHALL say that no agent
-can be read yet. They SHALL NOT say so about a hub that has a session, and SHALL NOT say anything about agents to a
-browser that is not signed in. Without a session the page SHALL NOT say that nothing needs the user, and it SHALL NOT
-offer a setting that does not exist.
+To a browser that is signed in, while the hub has no session, the lane and the place of the board SHALL say that the
+hub sees no session now. They SHALL NOT say that no session runs: the page cannot know whether the hub can read them.
+They SHALL NOT say so about a hub that has a session, and SHALL NOT say anything about agents to a browser that is not
+signed in. Without a session the page SHALL NOT say that nothing needs the user, and it SHALL NOT offer a setting that
+does not exist.
 
 #### Scenario: The first day
-- **WHEN** a browser that is signed in opens the page
-- **THEN** the board says that no agent can be read yet, and that this browser is signed in
+- **WHEN** a browser that is signed in opens the page of a hub that has no session
+- **THEN** the board says that the hub sees no session now, and that this browser is signed in
 
 #### Scenario: Before the sign-in
 - **WHEN** a browser that is not signed in opens the page
 - **THEN** neither the lane nor the board says anything about agents
+
+#### Scenario: The first session starts
+- **WHEN** a session of Claude Code starts while that page is open
+- **THEN** its tile takes the place of that text, without a reload
 
 ### Requirement: A code that comes into an open page is used there
 A page that is open already SHALL take a code that arrives after `#` out of its address, and the address SHALL show the
@@ -570,11 +575,16 @@ shortened again when its room changes.
 
 ### Requirement: The names in full stay in the window
 The names that are shown in full SHALL be inside of the place of the board, in every window of at least 640 × 240 pixels,
-and the page as a whole SHALL NOT scroll for them. When they are higher than that place they SHALL scroll in it.
+and the page as a whole SHALL NOT scroll for them. When they are higher than that place they SHALL scroll in it. They SHALL be
+below or above their tile where they have room, and otherwise beside it, and never over it.
 
 #### Scenario: Two long names in the smallest window
 - **WHEN** a tile with a long project and a long title gets the keyboard focus in a window of 640 × 240
 - **THEN** both names are shown whole and inside of the window, for every tile of the board
+
+#### Scenario: The time of the tile
+- **WHEN** a tile with long names gets the keyboard focus in a window of 640 × 240, and the names have no room above or below it
+- **THEN** they are beside the tile, and its status and its time can be read
 
 ### Requirement: The focus stays on the board when its tile goes
 When the session of the tile that has the focus goes, the focus SHALL go to the tile that is on its spot then, or to the
@@ -709,31 +719,10 @@ hub SHALL NOT.
 - **WHEN** a signed-in page of a demo hub has eight sessions
 - **THEN** the lane says "These sessions are made up."
 
-### Requirement: The settings have a section for each thing that works
-The settings SHALL show their sections on the left and the page of one section on the right, with the lane beside
-them in every layout. They SHALL have the sections Appearance, Keyboard and About, each with an address of its own, and
-SHALL show no section whose settings do nothing yet. Every section SHALL be reached and used by touch, by mouse and by
-the keyboard alone. A change SHALL apply at once, without a button that saves it.
-
-#### Scenario: The three sections
-- **WHEN** the user opens the settings
-- **THEN** the page lists Appearance, Keyboard and About, marks the one that is open, and lists neither Alerts nor Agents
-
-#### Scenario: A section by its address
-- **WHEN** the user opens the address of the page with `#/settings/keyboard` at its end
-- **THEN** the page shows the section Keyboard
-
-#### Scenario: By the keyboard alone
-- **WHEN** the user moves to "About" with the arrow keys and presses Enter
-- **THEN** the page shows the section About
-
-#### Scenario: The lane stays
-- **WHEN** a section is open on the strip, on the desktop or on the ultrawide
-- **THEN** the lane is where it was and can be read
-
 ### Requirement: A screen has its own theme, font and motion
 The user SHALL be able to choose one of the themes and one of the fonts of the design, and between full and reduced
-motion. Each choice SHALL apply at once and to this browser only, SHALL be kept in the storage of the browser, and
+motion. A theme and a motion SHALL apply at once, and a font as soon as the page has its files. Each choice SHALL apply
+to this browser only, SHALL be kept in the storage of the browser, and
 SHALL apply to every window of that browser without a reload. A page that is loaded SHALL show the chosen theme from
 its first frame.
 
@@ -912,3 +901,200 @@ SHALL stay in view.
 #### Scenario: High contrast
 - **WHEN** the theme High contrast is chosen
 - **THEN** every choice of Appearance has a line around it, and the mark of the chosen theme does not touch its name
+
+### Requirement: The ring of the keyboard focus is whole
+Every control that has the keyboard focus SHALL have a ring around it or inside of its edge. In every place and every
+window of at least 640 × 240 pixels, nothing SHALL cut that ring and nothing SHALL lie over it: no part of the page that
+scrolls, not the edge of the window, no other control and no name that is shown in full.
+
+#### Scenario: The list of the sections
+- **WHEN** the first, a middle or the last section in the list of the settings gets the keyboard focus
+- **THEN** its ring is shown on all four sides
+
+#### Scenario: A tile at the edge of the window
+- **WHEN** the last tile of the first row gets the keyboard focus on a strip
+- **THEN** its ring is shown on all four sides
+
+### Requirement: An open notice keeps the arrow keys
+While a notice of the hub is open, the arrow keys SHALL lead only to its own controls and to those of the other open
+notices, and where there is none that way they SHALL scroll the notices. The key `?` SHALL do nothing then.
+
+#### Scenario: "Settings" is near
+- **WHEN** a notice is open on a desktop, and the user presses each arrow key
+- **THEN** the focus stays in the notice
+
+### Requirement: The focus outlives a change of the layout
+When the window gets a layout without the control that has the keyboard focus, the focus SHALL be on the control that
+opens the settings. A page on which nobody had the focus SHALL give it to none.
+
+#### Scenario: From a desktop to a strip
+- **WHEN** "Settings" or the tab "Agents" in the bar has the focus and the window becomes a strip
+- **THEN** the focus is on the control of the strip that opens the settings, and it is there also after the way back
+
+### Requirement: Right leads from the sections into the page of the open one
+From the list of the sections, the right arrow SHALL lead to a control of the page beside it, also when a control outside
+of that page is nearer.
+
+#### Scenario: A small window
+- **WHEN** the section Appearance is open in a window of 640 × 480, where "Settings" in the bar is near, and the user presses the right arrow in the list of the sections
+- **THEN** the focus is on a choice of Appearance
+
+### Requirement: The made-up place shows whole pages too
+The place at `#/kitchen-sink` SHALL also show whole pages, so that every part of the page is there: without a session,
+with each notice and with all of them opened, with each reason why the page is not signed in, with each section of the
+settings, and for an address that names no place. A click or a key on one of them SHALL do nothing.
+
+#### Scenario: Without a sign-in
+- **WHEN** a browser that is not signed in opens `#/kitchen-sink`
+- **THEN** every section of the settings, the opened notices and the bar are shown, and a click on one of their controls changes nothing
+
+### Requirement: The section Alerts sets the two limits of all screens
+The section Alerts SHALL show the alert limit and the takeover limit that the hub has, each with a button for less and
+one for more, and a wait bar that shows both. It SHALL say that it applies to all screens. A press SHALL change the
+limit by one step, and the hub SHALL have the new limit. The chosen value SHALL be shown at once, and the wait bar of
+the section SHALL follow it.
+
+#### Scenario: A tap
+- **WHEN** the hub says 10 and 30, and the user taps "more" in the row of the alert limit
+- **THEN** the row says 15 min, the mark of the bar in the section moves, and the hub has the alert limit 15
+
+#### Scenario: Another screen
+- **WHEN** the section is open on two screens, and the user changes the takeover limit to 45 on one of them
+- **THEN** the other one says 45 min within a second, without a reload
+
+#### Scenario: By the keyboard alone
+- **WHEN** the user moves to "more" of the takeover limit with the arrow keys and presses Enter three times
+- **THEN** the hub has the takeover limit 45, and the focus is still on that button
+
+#### Scenario: Taps in a row
+- **WHEN** the user taps "more" three times faster than the hub answers
+- **THEN** the row says 25 min after the third tap, and the hub ends with 25
+
+### Requirement: A limit is chosen in steps, between its ends
+A step SHALL be 5 minutes. The alert limit SHALL go from 5 minutes up to one step below the takeover limit, and the
+takeover limit from one step above the alert limit up to 120 minutes. A button that would lead past that SHALL look
+unavailable, SHALL do nothing, and SHALL keep the keyboard focus. A limit that is not on a step SHALL be shown as it
+is, and a press SHALL lead to the next step.
+
+#### Scenario: At the other limit
+- **WHEN** the hub says 25 and 30
+- **THEN** "more" of the alert limit and "less" of the takeover limit look unavailable, and a press changes nothing
+
+#### Scenario: At the end
+- **WHEN** the takeover limit is 120 minutes and the focus is on its "more"
+- **THEN** a press changes nothing, and the focus stays on that button
+
+#### Scenario: A limit from somewhere else
+- **WHEN** the hub says an alert limit of 7
+- **THEN** the row says 7 min, "less" leads to 5 and "more" to 10
+
+### Requirement: The section shows what the hub has, and says when a change did not happen
+After every answer of the hub the section SHALL show the limits of the hub. When two screens change the same limit at
+the same moment, both SHALL end with the value of the hub. When a change was refused, failed or got no answer, both
+rows SHALL show the values of the hub, and the section SHALL say in a sentence what happened.
+
+#### Scenario: Two screens at the same moment
+- **WHEN** one screen sets the alert limit to 15 and another one sets it to 20 at the same moment
+- **THEN** both show the same value in the end, which is the one that the hub got last
+
+#### Scenario: The limits would cross
+- **WHEN** this screen shows 10 and 30, another screen has just set the takeover limit to 15, and the user here taps
+  "more" of the alert limit before the page has heard of it
+- **THEN** the row shows 10 min, and the section says that the limit was not changed and why
+
+#### Scenario: A fault of the hub
+- **WHEN** the hub answers a change with a fault
+- **THEN** the row shows the value of the hub, and the section says that it could not be saved
+
+### Requirement: The page asks for one change of the settings at a time
+The page SHALL have one request for a change of the settings on its way at most, for both limits together, and SHALL
+send what was chosen meanwhile after the answer. After a refusal, a fault or no answer it SHALL drop what was chosen
+meanwhile. It SHALL NOT send a change again by itself.
+
+#### Scenario: Both limits before the hub answers
+- **WHEN** the hub says 10 and 30, and the user sets the alert limit to 25 and right after that taps "more" of the
+  takeover limit twice, before the hub has answered
+- **THEN** the hub ends with 25 and 40, and the page says nothing about another screen
+
+#### Scenario: No answer
+- **WHEN** the hub does not answer a change within two seconds, and the user has tapped once more meanwhile
+- **THEN** the row shows the value of the hub, the section says that the hub did not answer, and nothing is sent any more
+
+### Requirement: The limits cannot be changed while the hub does not answer
+While the hub does not answer, both rows of the section Alerts SHALL look unavailable, SHALL do nothing and SHALL say
+so, with the limits that were known last. They SHALL work again when the hub answers.
+
+#### Scenario: The hub is stopped
+- **WHEN** the section is open and the hub stops
+- **THEN** both rows look unavailable and say that the hub does not answer, and a press sends nothing
+
+#### Scenario: The hub is back
+- **WHEN** the hub is started again
+- **THEN** the rows work, and show what the hub has
+
+### Requirement: The wait bars follow the limits of the hub
+The wait bar of a tile SHALL be full when the wait is as long as the takeover limit of the hub, and SHALL have its mark
+where the alert limit is. After a change of a limit every wait bar SHALL follow, on every screen, without a reload.
+
+#### Scenario: The takeover limit is doubled
+- **WHEN** a session has waited for 15 minutes, the limits are 10 and 30, and the takeover limit is set to 60
+- **THEN** its bar goes from half to a quarter, and its mark from a third to a sixth
+
+#### Scenario: On the other screen
+- **WHEN** the alert limit is changed on one screen while another screen shows the board
+- **THEN** the mark of every wait bar on the other screen moves within a second
+
+### Requirement: The section promises no alert before one comes
+As long as nothing raises an alert or takes over the screen, the section Alerts SHALL name its two rows by what the
+limits do to the wait bars, and SHALL say in a sentence that no alert comes yet.
+
+#### Scenario: Before the alerts
+- **WHEN** the user opens the section Alerts
+- **THEN** no text of it says that an alert will come or that the strip will be taken over, and one sentence says that
+  no alert comes yet
+
+### Requirement: Nothing of the section Alerts is cut in any font
+In every window of at least 640 × 240 pixels and in every font, every text and every button of the section Alerts
+SHALL be shown in full or be reached by scrolling the page of the section, with the longest value that can be chosen.
+A button SHALL NOT move when its value gets longer, or when the section says what happened to a change. Where a row has
+no room for its name and its buttons side by side, the buttons SHALL go below the name, and the name MAY break into
+lines.
+
+#### Scenario: The longest value
+- **WHEN** the takeover limit is 120 minutes, in the widest font, in a window of 640 × 240
+- **THEN** "120 min" and both buttons of its row are shown in full, and the buttons are where they were at 30 min
+
+#### Scenario: On the strip
+- **WHEN** the section is shown in a window of 2560 × 720
+- **THEN** every button is at least as large as a finger needs, and nothing scrolls
+
+### Requirement: The settings have a section for each thing that does something
+The settings SHALL show their sections on the left and the page of one section on the right, with the lane beside
+them in every layout. They SHALL have the sections Alerts, Appearance, Keyboard and About, each with an address of its
+own, and SHALL show no section whose settings do nothing yet. Opening the settings SHALL show the first section. Every
+section SHALL be reached and used by touch, by mouse and by the keyboard alone. A change SHALL apply at once, without a
+button that saves it.
+
+#### Scenario: The four sections
+- **WHEN** the user opens the settings
+- **THEN** the page lists Alerts, Appearance, Keyboard and About, marks the one that is open, and does not list Agents
+
+#### Scenario: Alerts comes first
+- **WHEN** the user opens the settings
+- **THEN** Alerts is the first section of the list, and it is the one that is shown and marked
+
+#### Scenario: A section by its address
+- **WHEN** the user opens the address of the page with `#/settings/keyboard` at its end
+- **THEN** the page shows the section Keyboard
+
+#### Scenario: By the keyboard alone
+- **WHEN** the user moves to "About" with the arrow keys and presses Enter
+- **THEN** the page shows the section About
+
+#### Scenario: A section that is scrolled away
+- **WHEN** the window is 640 × 240, and the user presses the down arrow from the first section of the list on
+- **THEN** the focus goes through all sections and then to "Close", and each one comes into view
+
+#### Scenario: The lane stays
+- **WHEN** a section is open on the strip, on the desktop or on the ultrawide
+- **THEN** the lane is where it was and can be read

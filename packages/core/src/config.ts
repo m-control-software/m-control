@@ -10,15 +10,18 @@ import { uniqueRoots } from './tools-roots';
 // Paths
 // ---------------------------------------------------------------------------
 
-/** Global config dir: ~/.m-control/ */
-function globalConfigDir(): string {
+/** The home folder of the user. */
+export function homeFolder(): string {
   // On Windows, prefer USERPROFILE over os.homedir() for consistency with
   // existing PowerShell tooling in the project.
-  const home =
-    process.platform === 'win32'
-      ? (process.env['USERPROFILE'] ?? os.homedir())
-      : os.homedir();
-  return path.join(home, '.m-control');
+  return process.platform === 'win32'
+    ? (process.env['USERPROFILE'] ?? os.homedir())
+    : os.homedir();
+}
+
+/** Global config dir: ~/.m-control/ */
+function globalConfigDir(): string {
+  return path.join(homeFolder(), '.m-control');
 }
 
 export function globalConfigPath(): string {

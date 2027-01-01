@@ -276,6 +276,7 @@ export class Sessions {
       statusSource: this.of.kind,
       readAt: iso(at.wall),
       openRequests: end !== null ? 0 : openIn(seen),
+      pid: held.parts.pid,
     };
   }
 }

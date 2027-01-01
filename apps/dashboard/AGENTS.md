@@ -40,6 +40,12 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - In CSS, `url()` to a file of `public/` starts with `/`. Without it the build looks for the file and fails.
 - **Only `Hub` (`src/hub/hub.ts`) touches the stream, the health, and what the browser keeps of the sign-in and of closed notices.** Everything else reads its signals.
   Never show what `sessions()` or `devices()` have as current while `isOld()`.
+- **What the page changes in the hub it asks for with a method of `Hub`,** such as `changeSettings()`, which gives one word for what came
+  of it. The answer puts no value on the page: what all screens share comes on the stream, in the same order for all of them. The page
+  shows what was chosen at once, sends one request at a time for everything that the hub judges together, and sends nothing again by
+  itself (`LimitsChanges`).
+- **A control that does nothing now has `aria-disabled`,** never `disabled`: it would lose the focus, and the next arrow key would begin
+  at the top of the page.
 - Every sentence about the hub is in `src/hub/words.ts`, of a tile in `src/tile/words.ts`, and of the lane about all sessions
   in `src/lane/words.ts`.
 - **A text on a tile goes through `[mcFit]`** (`src/tile/fit.ts`), which measures it: a name of the user loses its middle, and a
@@ -47,6 +53,9 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
   room, not as its text, and nothing else writes into it. A name has `data-user`; what the page says in the place of one has not.
 - **Everything that a tile or the lane can say is on a stage of `#/kitchen-sink`** (`src/kitchen-sink/`), next to the longest text
   that can stand beside it. `pnpm look` checks it there, and nowhere else in every font. No link leads there.
+- **Every component is there too,** or `pnpm look` fails: what is no tile and not of the lane is on a whole page, a line in `pages.ts`.
+- **The ring of the focus is whole.** A new control in a part that scrolls or at an edge has room for it, or has it inside as `.tile`.
+  `scripts/smoke-page-ring.mjs` looks at every one, in every place that `checkWindow()` sees.
 - A tile does not look like a control and is none until it opens something (B-212).
 - **What follows the size of the window does it in the event `resize`,** and by a `ResizeObserver` only for the rest: Chrome can
   tell that one a frame or two later, and draws the old sizes until then. The event too can come a frame after the size, so a check

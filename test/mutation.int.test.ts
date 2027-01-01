@@ -301,7 +301,7 @@ describe.each(RUNS)('$vitest', ({ vitest: file }) => {
   }, 60_000);
 });
 
-/** Everything in packages/agents/test but the model, which takes seconds for each mutant. */
+/** The unit tests in packages/agents/test but two, which would take seconds for each mutant. */
 const TESTS: Record<string, string[]> = {
   'vitest.mutation.config.mts': [
     'packages/core/test/config.test.ts',
@@ -311,7 +311,8 @@ const TESTS: Record<string, string[]> = {
   ],
   'vitest.mutation.agents.config.mts': fs
     .readdirSync(path.join(REPO_ROOT, 'packages/agents/test'))
-    .filter((name) => name.endsWith('.test.ts') && name !== 'model.test.ts')
+    .filter((name) => /(?<!\.int)\.test\.ts$/.test(name))
+    .filter((name) => !/^(model|claude-recorded)\.test\.ts$/.test(name))
     .map((name) => `packages/agents/test/${name}`)
     .sort(),
 };

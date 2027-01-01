@@ -1,6 +1,6 @@
 import { CONTRACT_VERSION, STREAM } from '@m-control/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { FakeBrowser, FakeHub, sessionOf } from './fake-hub';
+import { FakeBrowser, FakeHub, sessionOf, settingsOf } from './fake-hub';
 
 /**
  * A page and its hub in random order, with everything that can go wrong at once: the hub hangs,
@@ -116,6 +116,8 @@ it.each(SEEDS)(
     const NO_TROUBLE: Record<string, () => void> = {
       put: () => hub.put(sessionOf(below(5))),
       remove: () => hub.remove(below(5)),
+      'another screen changes a limit': () =>
+        hub.change(settingsOf(5 + below(20), 30)),
       hide: () => tab.hide(),
       show: wake(() => tab.show()),
       resume: wake(() => tab.resume()),
@@ -162,6 +164,7 @@ it.each(SEEDS)(
         const sort = (list: readonly { id: string }[]) =>
           [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
         expect(sort(tab.page.sessions()), at).toEqual(sort(hub.sessions));
+        expect(tab.page.settings(), at).toEqual(hub.settings);
       }
       expect(tab.reloads, at).toBeLessThanOrEqual(reasons);
     };

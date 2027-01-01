@@ -68,7 +68,9 @@ const short = (messages: StreamMessage[]) =>
       case 'snapshot':
         return `snapshot of ${message.sessions.length} and ${message.devices.length}`;
       case 'changed':
-        return `changed ${message.topic} ${Number(message.entity.id.slice(-12))}`;
+        return message.topic === 'settings'
+          ? 'changed settings'
+          : `changed ${message.topic} ${Number(message.entity.id.slice(-12))}`;
       case 'gone':
         return `gone ${message.topic} ${Number(message.id.slice(-12))}`;
     }
@@ -97,6 +99,8 @@ describe('a client without a cursor', () => {
         cursor: expect.any(String),
         sessions: [sessionOf(1), full(2)],
         devices: [knownOf(5)],
+        // Nobody has put them on this board.
+        settings: null,
       },
     ]);
     board.putSession(full(2, { status: 'idle' }));

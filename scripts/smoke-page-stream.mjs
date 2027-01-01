@@ -17,6 +17,8 @@ import { join } from 'node:path';
 import { WINDOWS, checkWindow } from './smoke-page-shell.mjs';
 
 const GONE = 'The hub does not answer.';
+/** The board of a hub without a session. */
+const NONE = 'The hub sees no agent session now';
 const CAN_FREEZE = process.platform !== 'win32';
 /** What the browser says by itself while nobody is at the port of the hub. */
 const NOBODY_THERE = /ERR_|Failed to load resource|WebSocket connection to/;
@@ -130,6 +132,7 @@ const LOUD = [
       client: 'browser',
       createdAt: null,
     })),
+    settings: { hubId: HUB_ID, alertMin: 10, takeoverMin: 30 },
   },
 ];
 
@@ -219,7 +222,7 @@ export async function checkStream({
     const { tab, reports } = await openTab(context);
     allReports.push(reports);
     await tab.goto(openFile());
-    await says(tab, 'No agents yet');
+    await says(tab, NONE);
     return { tab, reports };
   }
   const devices = (n) => `The hub knows no session, and ${n} devices.`;
@@ -229,9 +232,10 @@ export async function checkStream({
   const { tab, reports } = await signedIn(mine);
   // The command line is one too.
   let known = browsers() + 1;
-  await says(tab, devices(known), 2000);
+  // This comes on the stream, or never: no question of the page asks for it.
+  await says(tab, devices(known));
   await signedIn(await newContext());
-  await says(tab, devices((known += 1)), 2000);
+  await says(tab, devices((known += 1)));
   assert.deepEqual(reports, [], 'the hub is there: the browser reports');
   // It is still this page at the end, and no other that was loaded.
   await tab.evaluate('window.isTheSame = true');
@@ -242,11 +246,11 @@ export async function checkStream({
     const lane = await tab.locator('mc-hub-gone').innerText();
     assert.match(lane, /Since \d\d:\d\d, for \d+ s\./);
     // Nothing on it looks as it did.
-    assert.equal(await tab.getByText('No agents yet').count(), 0);
+    assert.equal(await tab.getByText(NONE).count(), 0);
   };
   const isBack = async () => {
     await saysNoMore(tab, GONE, 10_000);
-    await says(tab, devices(known), 1000);
+    await says(tab, devices(known));
   };
   const damageTheStore = () =>
     writeFileSync(inState('hub.db'), 'damaged'.repeat(1000));
@@ -269,7 +273,7 @@ export async function checkStream({
   const second = (await signedIn(mine)).tab;
   assert.equal(await second.getByText('began an empty store').count(), 0);
   await second.reload();
-  await says(second, 'No agents yet');
+  await says(second, NONE);
   assert.equal(await second.getByText('began an empty store').count(), 0);
 
   process.kill(pid(), 'SIGKILL');
@@ -308,7 +312,7 @@ export async function checkStream({
   const links = [linkOf(openFile()), linkOf(openFile())];
   assert.notEqual(links[0], links[1]);
   await Promise.all(tabs.map((one, i) => one.tab.goto(links[i])));
-  for (const one of tabs) await says(one.tab, 'No agents yet');
+  for (const one of tabs) await says(one.tab, NONE);
   assert.equal(browsers() + 1, (known += 1), 'devices after two tabs at once');
 
   if (CAN_FREEZE) {
@@ -323,7 +327,7 @@ export async function checkStream({
     } finally {
       process.kill(pid(), 'SIGCONT');
     }
-    await says(late.tab, 'No agents yet', 10_000);
+    await says(late.tab, NONE, 10_000);
     assert.equal(browsers() + 1, (known += 1), 'devices after a late answer');
   }
 
@@ -346,13 +350,13 @@ export async function checkStream({
   const bare = await bareBrowser(debugPort);
   try {
     const frozen = await bare.open(openFile());
-    await frozen.says('No agents yet', 5000);
+    await frozen.says(NONE, 5000);
     const unseen = await bare.open(address);
     await unseen.says(devices((known += 1)), 5000);
 
     await frozen.setState('frozen');
     await signedIn(await newContext());
-    await unseen.says(devices((known += 1)), 2000);
+    await unseen.says(devices((known += 1)), 10_000);
     await pause(500);
     // Or it does not sleep, and all that follows would show nothing.
     await frozen.says(devices(known - 1), 0);
@@ -391,7 +395,7 @@ export async function checkStream({
         process.kill(pid(), 'SIGCONT');
       }
       await unseen.says(GONE, 10_000, false);
-      await unseen.says(devices(known), 1000);
+      await unseen.says(devices(known), 10_000);
     } else {
       await unseen.show();
       await asksAtOnce(unseen, 'a tab that was hidden');

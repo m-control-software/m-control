@@ -9,12 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **"Done, not read" and "Failed" for the sessions of Claude Code.** When Claude has finished an answer, the tile says "Done, not read"
+  within one to two seconds, until your next prompt. When a turn ended with an error, such as a limit, a full context or an overloaded
+  service, it says "Failed". After Esc or a denied permission it says "Idle", as before. A dialog that stops a turn, as when auto mode
+  cannot run its check, says "Probably needs an answer" now also when the turn was shorter than a second. After a start of the hub it does
+  so when the log has the call that waits. Claude Code on Linux writes it at once; a terminal on Windows can write it only after your answer,
+  and such a dialog says "Probably idle" after a start of the hub, as before. Your own menu, such as `/config`, almost never says it any more
+  after a turn that has ended: the tile stays as it was. A command that runs on in the background, such as a dev server, no longer makes a session
+  "Probably working": the answer is there, so the tile says so. For all this the hub looks at the end of the log of a chat, only while no
+  turn runs. It takes the kind and the time of the last message and how it stopped, and no text: nothing of what was said is on a screen, in a
+  message or in its log. When a log cannot be read, the session is shown from its session file, as before, and the log of the hub says so
+  with a process id and one word. `node scripts/measure-sessions.mjs --logs` says how far the last messages of your logs are from their
+  ends, in numbers. The specs are `claude-sessions` and `hub`.
+- **The alert limit and the takeover limit are settings that all screens share.** Settings has a fourth section, Alerts, which opens
+  first: each limit has a minus and a plus, in steps of 5 minutes, up to 120. They set the scale of the bar of every session that waits:
+  its mark is at the alert limit, and it is full at the takeover limit. No alert comes yet, and the section says so. A change is on every
+  other screen at once, without a reload, and is kept over a restart of the hub; a demo hub keeps its own. The alert limit stays below the
+  takeover limit: the hub refuses what would change that. While the hub does not answer, the limits cannot be changed. A browser may change
+  them, and the command line may not. The audit says who changed which limit and when, and not to what. The contract has version 8: the
+  settings are in the snapshot and a topic of the stream, and `POST /api/settings` changes them. An older hub goes on with the store. The
+  specs are `hub-api`, `hub` and `dashboard`.
+- **The sessions of Claude Code on the dashboard.** A real hub reads them by itself, once a second: in a terminal, in VS Code
+  and in the desktop app. A tile says the folder, the name that you gave the session, and whether it works, waits for a permission
+  or an answer, or is idle. A change shows within about two seconds, an ended session stays for five minutes, and no other computer
+  gets any of it. The hub reads only the files that Claude Code keeps for the sessions that run, field by field, never a `.key`
+  file, and changes nothing. Nothing of a session is in its log. Whether a file belongs to the process that has its PID now is
+  told by the start time of that process. On Windows one hidden Windows PowerShell answers that. It starts with the first session,
+  ends with the hub, and `M_CONTROL_START_TIMES=off` turns it off. Without a start time a tile says "Probably …". The
+  page says "No sessions" where it said that no agent can be read yet. `CLAUDE_CONFIG_DIR` names another config folder. The specs are
+  `claude-sessions`, `agent-sessions`, `hub` and `dashboard`.
 - **`pnpm leaks`, a step of `pnpm verify`:** no file has a path with the folder of a user, a mail address or a token in it. And
   `scripts/record-claude-sessions.mjs`, which records what Claude Code writes about its sessions, for the tests of its reader. A
   guide on the screen leads through it, and nothing personal and nothing about another session gets into the recording.
 - **`pnpm commits`, a step of `pnpm verify`:** no commit has a mail address of a person in it, as its author, as its committer or
   in its message. `git config core.hooksPath .githooks` turns on a hook that checks it before each push.
-- **The settings of the dashboard have three sections: Appearance, Keyboard and About.** Appearance has six themes, six fonts and
+- **The settings of the dashboard have the sections Appearance, Keyboard and About.** Appearance has six themes, six fonts and
   reduced motion, next to the brightness. A choice applies at once, to this browser only and to all its windows, and from the
   first frame of a page that is loaded. A font shows when all its files are there: while the hub does not answer, the page keeps
   the one that it has. A page that was loaded without some files of its font gets them by itself when the hub answers. Keyboard
@@ -28,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing waits, it names every session that cannot say if it does. While the hub does not answer no tile is lit: each says "No
   reading", what it was last, and since when the hub is silent, or its own time when it was not read for longer.
   A small window gets fewer tiles in a row, then smaller ones, and then the board scrolls; a status and a time are never cut. A name that is cut is shown in full under the mouse and with the keyboard. A tap on a tile does
-  nothing yet. For who works on the page: `#/kitchen-sink` shows every tile and the lane in every state, and
+  nothing yet. For who works on the page: `#/kitchen-sink` shows every tile, the lane and whole pages in every state, and
   `pnpm look` checks it in every font, so it needs `pnpm build` first. The spec is `dashboard`.
 
 - **The rules for the status of a session, in `packages/agents`.** Nothing of it is on a screen yet: B-109 brings the first real
@@ -167,6 +196,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer. Before, an English browser showed "2:29 PM" next to it. The spec is `dashboard`.
 
 ### Fixed
+
+- **The keyboard on the dashboard.** The ring of the focus is whole on every control: it was cut in the list of the settings, on the
+  tiles at the edge of the screen, and in the lane and the notices when they scroll. On a tile it is inside of the tile now. With an
+  open notice the arrow keys stay in it, and no longer lead to "Settings". When the window changes between strip and bar, "Settings"
+  keeps the focus. In a small window, right leads from the list of the settings into the page. And the names that a
+  tile shows in full are beside it when they have no room above or below, and no longer over its time. The spec is `dashboard`.
 
 - **No command without `--demo` touches a demo,** also with `M_CONTROL_STATE_DIR` on the folder of one: `mctl hub stop`,
   `status`, `open` and `devices` refuse it as `start` does and say what to do, and an install leaves such a demo alone also when it

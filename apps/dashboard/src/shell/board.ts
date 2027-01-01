@@ -8,6 +8,7 @@ import {
   inject,
 } from '@angular/core';
 import { BoardSays } from '../hub/board-says';
+import { WAIT_LIMITS } from '@m-control/tokens';
 import { Hub } from '../hub/hub';
 import { TodoText } from '../hub/todo';
 import { wordsFor } from '../hub/words';
@@ -29,6 +30,7 @@ import { Tiles } from '../tile/tiles';
         [sessions]="sessions()"
         [now]="now()"
         [silentSince]="silentSince()"
+        [limits]="limits()"
       />
     }
     <div class="says" role="status">
@@ -51,6 +53,9 @@ export class Board {
   private readonly state = this.hub.state;
   protected readonly now = inject(Now).now;
   protected readonly sessions = this.hub.sessions;
+  protected readonly limits = computed(
+    () => this.hub.settings() ?? WAIT_LIMITS
+  );
   protected readonly isSignedIn = computed(() => this.state().is === 'live');
   protected readonly hasTiles = computed(
     () =>

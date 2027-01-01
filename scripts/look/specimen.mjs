@@ -8,11 +8,9 @@
 
 import {
   durationText,
-  FONTS,
   ICONS,
   readText,
   STATUSES,
-  THEMES,
   wordsOf,
 } from '@m-control/tokens';
 
@@ -341,10 +339,6 @@ const LANES = {
       </div>
       ${cannotSay}`
   ),
-  none: lane(
-    html`<span class="t fs-head">No agents</span>
-      <p class="t long mute">Turn one on in Settings, under Agents.</p>`
-  ),
   alert: lane(ALERT, 'need'),
   failed: lane(FAILED, 'fail'),
   alertTop: litTop(ALERT, 'need'),
@@ -633,14 +627,8 @@ const stepper = (label, value) =>
       ${button('+', 'line often')}
     </div>
   </div>`;
-const keysTable = [
-  ['Arrows', 'Move between sessions and buttons'],
-  ['Enter', 'Open, or press the button'],
-  ['Esc', 'Back to the board'],
-  ['N', 'On the board: jump to the longest wait'],
-  ['?', 'Show this list'],
-];
-
+/** Their names in the list. The page has the others, and the left half of Alerts: they are in the kitchen sink. */
+const SECTIONS = ['Alerts', 'Appearance', 'Agents', 'Keyboard', 'About'];
 const PAGES = {
   Alerts: [
     'All screens',
@@ -660,43 +648,6 @@ const PAGES = {
         ${choice('When a session fails', ['Alert', 'Only turn red'])}
         ${choice('Sound', ['Off', 'Critical', 'Every alert'])}
         ${choice('Quiet hours', ['Off', '22:00 to 07:00'])}
-      </div>`,
-  ],
-  Appearance: [
-    'This screen only',
-    html`<div class="col">
-        ${choice(
-          'Theme',
-          Object.entries(THEMES).map(
-            ([id, { name }]) =>
-              html`<button class="pick theme on" data-theme="${id}">
-                <span class="swatches">
-                  <i style="background: var(--c-need)"></i>
-                  <i style="background: var(--c-tile)"></i>
-                  <i style="background: var(--c-plate)"></i>
-                </span>
-                <span class="row"><span class="t">${name}</span></span>
-              </button>`
-          ),
-          3,
-          'themes'
-        )}
-      </div>
-      <div class="col">
-        ${choice('Brightness', ['System', 'Dark', 'Light'])}
-        ${choice(
-          'Font',
-          Object.entries(FONTS).map(([id, { name }]) =>
-            pick(
-              name,
-              true,
-              '',
-              `data-font="${id}" style="font-family: var(--font)"`
-            )
-          ),
-          3
-        )}
-        ${choice('Motion', ['Full', 'Reduced'])}
       </div>`,
   ],
   Agents: [
@@ -725,44 +676,12 @@ const PAGES = {
       )}
     </div>`,
   ],
-  Keyboard: [
-    '',
-    html`<div class="col full">
-      <div class="shortcuts">
-        ${join(
-          keysTable,
-          ([key, does]) =>
-            html`<span class="t strong">${key}</span>
-              <span class="t mute">${does}</span>`
-        )}
-      </div>
-      <p class="t long mute">
-        No single key approves anything. Move to Approve, then press Enter.
-      </p>
-    </div>`,
-  ],
-  About: [
-    '',
-    html`<div class="col full about">
-      ${logo}
-      <div class="shortcuts">
-        <span class="t strong">Dashboard</span>
-        <span class="t mute">${VERSION}</span>
-        <span class="t strong">Hub</span><span class="t mute">${VERSION}</span>
-      </div>
-      <p class="t long mute">
-        Fonts: Barlow, Sofia Sans, Inter Tight, Atkinson Hyperlegible Next and
-        Iosevka, under the SIL Open Font License 1.1.
-      </p>
-    </div>`,
-  ],
 };
 const settings = (name) =>
   html`<section class="settings">
     <nav class="snav">
       <span class="t fs-title">Settings</span>
-      ${join(Object.keys(PAGES), (p) => pick(p, p === name))}
-      ${button('Close', 'line')}
+      ${join(SECTIONS, (p) => pick(p, p === name))} ${button('Close', 'line')}
     </nav>
     <div class="page">
       <div class="row">
@@ -940,7 +859,7 @@ export const SCREENS = [
     'strip',
     `settings-${p.toLowerCase()}`,
     `Settings: ${p}`,
-    strip((p === 'About' ? LANES.none : LANES.waiting) + settings(p)),
+    strip(LANES.waiting + settings(p)),
   ]),
   ['strip', 'states', 'Touch, mouse, keyboard', strip(states)],
 

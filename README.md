@@ -56,12 +56,18 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
   `mctl hub stop` before you install such a version again.
 - **The dashboard:** `mctl hub start`, then `mctl hub open`. The second command opens the page in your default
   browser and signs that browser in; after that, the address alone is enough. So far the page has
-  its frame and its settings (theme, brightness, font and motion of this screen), and shows no agent yet. It stays connected by itself: when the hub stops or
+  a tile for each session of Claude Code on this computer, its frame and its settings (theme, brightness, font and motion of this screen). It stays connected by itself: when the hub stops or
   hangs, the page says so and since when, and it goes on when the hub is back. Chrome and Edge can install it as an app,
   with the button in the address bar. When no browser opens, open the file that the command names, within a
   minute: a `.html` file can be bound to another program on your computer. Each browser is signed in by itself, and
   the installed hub and the one of a checkout are two addresses. `mctl hub devices` lists the browsers, and
   `mctl hub devices remove <id>` signs one out.
+- **The sessions of Claude Code** show by themselves: in a terminal, in VS Code and in the desktop app. The hub reads the files
+  that Claude Code keeps for them in `~/.claude`, or in the folder of `CLAUDE_CONFIG_DIR` when that is set where you start the
+  hub, and changes nothing there. How a turn ended, "Done, not read" or "Failed", is at the end of the log of the chat: of that the
+  hub takes the kind and the time of the last message, and no text. No other computer gets a session. An ended one stays for five minutes. On Windows the hub keeps
+  one hidden PowerShell open while there are sessions, which tells when a process started. Without it a tile says "Probably …".
+  `M_CONTROL_START_TIMES=off` turns it off: set it for your whole account, because an update starts the hub again.
 - **A demo:** `mctl hub start --demo` starts a second hub with made-up sessions, and `stop`, `status` and `open` take
   `--demo` too. Its page says DEMO and has a frame around it. It keeps everything in the folder `demo` of the state folder,
   which you can delete when it does not run, and an update leaves it alone. Its port is 29642 (29643 for a checkout), or

@@ -270,6 +270,18 @@ holds that item back.
   the brief before the attention engine and the order of the tiles are built.
 - [ ] **O-18** · **Done on GitHub and on the first computer on 2026-12-31; the merges since then have the `noreply` address. Open: the checkout on the second computer.** Commit with the `noreply` address of GitHub, before B-135 is merged. On github.com, under Settings → Emails: "Keep my email addresses private" and "Block command line pushes that expose my email". A merge
   on the site or by an agent then gets that address too. In every checkout of this repository: `git config user.email <the noreply address from that page>`. After the merge of B-135 also `git config core.hooksPath .githooks`.
+- [x] **O-19** · **Done and answered on 2027-01-01 (B-108, #82): 1A, a window of our own that the installer compiles, and 2B, the company laptop first.** Trials 0 and 1 ran there, with the Xeneon. On 2B: the Xeneon is mostly on that laptop, so the window
+  has to work there first, as D-01 says; the private computer comes later.
+  Trial 0: `FullLanguage`, no elevated shell, .NET Framework 4.8.1 with `csc.exe`, WebView2 159, Smart App Control off, AppLocker for programs in audit mode, which blocks nothing and can write an entry in its log.
+  Trial 1, a window compiled there and signed by nobody: letters go on arriving in Notepad after a tap; a tap presses, a finger scrolls; the taskbar is covered and nothing is cut; it is there after Win+L; with the cable out it is on no other monitor, and back within 3 s. No console window, no word of an antivirus.
+  The Xeneon is `CRXED00`, 2560 × 720 at 100 %. Windows asked 32 times for a finger and never for the mouse. WebView2 took 410 MB in 6 processes. **One thing to explain first:** the window had the keyboard once in each of two runs, 57 s and 15 s after its start. The owner noticed nothing, and letters went on arriving. It was not Win+L. A guess from reports of others: the first tap into WebView2, which then takes the focus by itself.
+- [x] **O-20** · **Done on 2027-01-01, on the company laptop,** from a checkout of `main`, with pictures: a real session in a terminal went through "Idle", "Needs permission", "Working" and "Ended", and the page said "1 of 1 read clearly", so the helper for start times works there. The owner is very happy
+  with it. Not reported, and no reason to wait: `/clear`, a forced end, the desktop app and VS Code, and that the helper is gone after a stop.
+- [ ] **O-24** · **See "Done, not read" on the company laptop (B-203), on `main`, about 10 minutes.** The steps are in #86. First of all: a finished answer says "Done, not read"; `/config` after it changes nothing; a command that runs on in the background does not keep it at "Working". Then `node scripts\measure-sessions.mjs --logs`,
+  which prints numbers only. The week of O-17 can begin after that.
+- [x] **O-21** · **Done on 2027-01-01:** the owner was sent the pictures of B-217 (#85) and gave the merge free. He named no letter for its question, so the words are those of the advice, a, until he says otherwise.
+- [x] **O-22** · **Answered on 2027-01-01 (B-203, #86): 1A, 2A.** "Done, not read" at once, also while a command still runs, and no line of text on a tile. The third question, when the week of O-17 begins, is not answered yet and holds nothing up.
+- [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 
 ---
 
@@ -1427,7 +1439,7 @@ Merged on 2026-12-31 as 8b3cffa (#78), verified there. A push also looks at anno
 another AI tool is refused until its address is on the list. The hook on Windows was only read: the owner sees "commits: N to push" at his next push (O-18).
 
 ### B-134 · The rest of the kitchen sink, and faults of the keyboard
-`doing` · S · deps: B-111, B-131 · branch: b-134-the-rest-of-the-kitchen-sink-and-faults-of
+`done` · S · deps: B-111, B-131
 Cut from B-131 on 2026-12-31.
 - **First, found by the owner on Windows (O-15 part 11): the ring of the keyboard focus is cut in the list of the sections.** `.sections-list` in `apps/dashboard/src/shell/places.css` scrolls, so it cuts what lies outside of its own box:
   the left and right side of every ring, the top of the first one and the bottom of the last one. The board has the same case solved (`.board.is-scrolling` in `tile.css`). No check saw it, nor the verifier: `smoke-page` has to look at
@@ -1439,9 +1451,27 @@ Cut from B-131 on 2026-12-31.
 - The spec `dashboard` says that a choice of the look applies "at once"; for a font that is true as soon as its files are there (#76). Correct the sentence.
 - From B-131 (#76): `checkScrolling` failed once in some thirty runs with "Keyboard is not whole", and nobody knows why. The brightness in another window, a removed browser and the unlit tiles still have limits of 1 to 2 s that measure the
   runner too. `Windows, checks` is the longest job of CI, up to 373 s of its 600: whoever adds to `smoke-page` says what it costs there.
-- **First of all: `main` was red three times on the evening of 2026-12-31, on commits that changed no code of it.** On Ubuntu, "ends with the hub, in time" in `hub-stream.int.test.ts` took 3,010 ms of 2,900 (e92491a). Twice on Windows: `checkSilence` in `smoke-page-tiles.mjs` wants more than five different times in 7 s and got five, without "3 s", on e6c3d56: it measures the runner. "reports a killed session as
-  closed" in `claude-sessions.int.test.ts` of `agent-status` found the session still open on e1cb9b2: first find out whether that is the test or the tool.
+- **Done first, merged on 2026-12-31 as acb596a (#81), three full attempts of CI:** the three checks that made `main` red wait for what they mean, and nine more places of the same kind. "A killed session" was a fault of
+  the test, not of the tool: Windows gives the PID of a process that has just ended to another one, within a second. What is left of that kind is B-136.
 Done when: every component of the page is in the kitchen sink, each fault of the keyboard has a test, and a ring that is cut anywhere on the page fails `smoke-page`.
+Merged on 2027-01-01 as 618499b (#84), verified there. The ring of the focus is inside of every tile now, and whole. `smoke-page` looks at the ring of every control, and compares pictures for a ring that is inside. "Keyboard is not whole" was not seen again and has no
+cause yet. Left: the list of the stages with a ring inside (`INSIDE` in `scripts/smoke-page-ring.mjs`) is kept by hand; no check measures any more that a second browser is counted within two seconds.
+
+### B-136 · Integration tests that measure the runner, or trust a PID
+`done` · S · deps: B-134
+Cut from B-134 on 2026-12-31 (#81 has the way to do it, and the full list). Each one can turn `main` red on a slow runner, without a fault in the code.
+- A limit that holds the start of a whole process: `hub-lock.int.test.ts:380` (`mctl hub status` in 3 s) and `install.int.test.ts:313` (a hook in 1.5 s) first; then `hub-demo.int.test.ts:301`, `hub-trust.int.test.ts:259`.
+- The PID of a process that has ended, taken for free, on Windows: `process-runner.int.test.ts:237` also ends whoever has it by then; `runner-lifecycle.int.test.ts:273`, `621`, `785`, `runner-diagnostics.int.test.ts:505`,
+  `install-update.int.test.ts:234`. Where a test needs a PID that nobody has: `2 ** 30`.
+- `scripts/setup-linters.mjs` asks the PowerShell Gallery once: one 502 from there made `main` red on 2027-01-01 (7441e58), without a fault of ours.
+Done when: none of these places has a limit that a slow machine can pass without a fault, or acts on the PID of a process that has ended, and each test was seen failing with what it is there for.
+Merged on 2027-01-01 as 0a1810e (#88), verified there. What is left is B-138.
+
+### B-138 · The last tests of the runner and the lock that can be too slow
+`todo` · S · deps: B-136
+Found in B-136 (#88, "Found on the way"). Two tests of `runner-lifecycle.int.test.ts` fail when the start of Node takes 3 s longer: "does not hold up a run whose guardrail could not stop it" and "ends in time when the tool itself cannot be stopped"
+(`timeoutMs` of 1.5 s for a tool to start). Less likely: the 8 s and 10 s for a whole run there, and the 8, 10, 20 and 25 s in `hub-lock.int.test.ts`.
+Done when: the two tests pass with 3 s added to the start of Node, and the others are changed or named as fine, with the reason.
 
 ### B-132 · Divide the Ubuntu job of CI
 `done` · S · deps: B-117
@@ -1472,7 +1502,7 @@ Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the
 force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops a made-up address in a comment when its domain is none for examples.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`doing` · M · deps: B-116, B-123, O-6 · branch: b-108-xeneon-kiosk-window-and-autostart-on-windo
+`doing` · M · deps: B-116, B-123, O-6, O-19 · branch: b-108-xeneon-kiosk-window-and-autostart-on-windo
 **The first question is answered (O-6, 2026-12-31): a tap in a browser on the Xeneon takes the focus,** and the letters no longer reach the window that the owner types in. So a plain browser is not enough, and this is an M: a proposal
 first, with the ways side by side and a trial of each on the owner's machine before one is chosen. A native window is the first compiled Windows program of this repository: who builds it, how an install gets it, and what a company laptop
 says to an unsigned one belong into the proposal, and into an ADR.
@@ -1489,11 +1519,12 @@ Decide with it what becomes of the exception in the `cli` spec: a program that r
 not have that fault (O-15 part 2, 2026-12-31).
 The autostart never starts a demo hub (B-106).
 If B-109 is merged by then, look here at its real sessions on the strip: a start, an end and a permission prompt within about two seconds.
+**The owner chose on 2027-01-01 (O-19): a window of our own, and the company laptop first.** The proposal, ADR-0020 (`Proposed`) and the trials are in #82, attacked and corrected. CI on Windows compiles the trials and runs the first one; nobody has tried a finger or the real WebView2.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
 ### B-109 · First real slice: Claude sessions as tiles
-`doing` · S · deps: B-031, B-123, B-125, B-133, B-201, O-16 · branch: b-109-first-real-slice-claude-sessions-as-tiles
+`done` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16
 Watch Claude's session registry with the reader from B-031 and show read-only
 tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
 on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they hold
@@ -1524,6 +1555,17 @@ after a helper or a command in the background has ended, the file says `idle` fo
 Its proposal has to say where the start time of a process comes from on Windows. The helper process for it is written down in B-203, and without a start time every tile says "Probably working".
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
+Merged on 2027-01-01 as 7441e58 (#80), verified there; three full attempts of CI. The real machine is O-20. With the real Claude Code on Linux a start, a prompt and an end showed within a second. Twenty sessions cost about 35 s of CPU and 14,400 messages
+in an hour; the helper on Windows takes 83 MB. It reads once a second and watches nothing. Its files of the first look wait for the helper, at most 10 s; a session that only ever said "Starting" leaves no "Ended". What is left is B-137.
+
+### B-137 · Leftovers of B-109
+`todo` · S · deps: B-109
+From its verifier (#80).
+- No test notices when the timers of the reading keep the hub alive (`.unref()` in `apps/hub/src/reading.ts`), or when a stop leaves the reading on (`reading?.stop()` in `hub.ts`). It works today, because a stop ends the process.
+- The test that the helper on Windows is gone after a stop waits 15 s, where the design says 5 s, and nothing compares a stop with and without it. Mind B-136: wait for what it means, and do not measure the runner.
+- The CHANGELOG does not say that a session that only said "Starting" leaves no "Ended", and that after a start of the hub on Windows the sessions that run already can take up to 10 s.
+- A file of a running process that can never be read stays "Status unknown" for ever, without a name and with its first reading time. Decide whether it should be shown at all.
+Done when: each of the four is done or decided.
 
 ### B-111 · Settings page
 `done` · M · deps: B-119, B-123, B-124
@@ -1606,7 +1648,7 @@ in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
 
 ### B-203 · Claude Code observer
-`todo` · M · deps: B-201, B-031, B-133, O-16
+`done` · M · deps: B-201, B-031, B-133, O-16, O-22
 Base source: the session registry (B-031), watched, with a rescan every 2 s.
 Cross-check with `claude agents --json` rarely and on doubt: it is documented but
 slow, and one open report says it can leave Git processes behind on Windows. Show
@@ -1626,17 +1668,28 @@ before the dialog, which might (a guess). B-133 records it on Windows, and this 
 - The logs of the desktop app and VS Code have no `turn_duration`, so it cannot be the sign of the end of a turn.
 Skip the `<pid>.<hash>.key` files next to the session files: they hold credentials.
 One registry per profile. Terminal, VS Code and desktop-app sessions are all in it.
-Compare start times through one helper process that stays open, not a new PowerShell
-each time. Where hooks are allowed (B-202) they add detail:
+The helper process for start times came with B-109, and so did reading once a second: whether a watcher of the folder is needed at all is for this item to say. Where hooks are allowed (B-202) they add detail:
 `PermissionRequest`, `Notification`, `Stop`, `StopFailure`, `Interrupt`. Note that
 `Stop` does not fire on an interrupt. Preview from the transcript tail.
 Its proposal says what is recorded as a golden fixture, on which machine, how it is scrubbed, and who proves that nothing
 personal is left (from B-106). A demo hub starts no observer.
 Left by B-201 (#70): read the end of the log when a turn ends, which alone says "finished" without a hook, and record what Esc leaves there. The cases to decide are in the archived
 design of B-201, "What it cannot tell": a menu that opens and closes between two reads, a session that was never read, a reused PID without a start time, a new chat in the same terminal.
+**The owner answered 1A and 2A on 2027-01-01 (O-22).** The proposal is in #86, attacked with the real Claude Code on Linux and corrected. It reads one new thing, the end of the log of a session, and no text of it. It needs no watcher and no `claude agents --json`, and the preview goes to B-211.
+In auto mode a dialog can stop a turn without a word of the registry; the tool call at the end of the log tells it, on Linux.
 Done when: golden-fixture tests cover each transition, it works with hooks
 blocked, the table of situations of B-201 runs on its recordings, and it matches reality on the real machine,
 including a VS Code session at a permission prompt (recorded in O-16).
+Merged on 2027-01-01 as 382d390 (#86), verified twice; three full attempts of CI. On Linux with the real Claude Code it matched; on Windows it has only run on the recordings (O-24). Two waits can stay calm, both only in made-up timelines: a dialog up to a second after an answer, and a
+turn shorter than a second of which the log has nothing. What is left is B-139.
+
+### B-139 · Leftovers of B-203
+`todo` · S · deps: B-203
+From its verifier (#86).
+- A read of a file that hangs makes every session of Claude "No reading" after 13 s, and the stop of the hub is forced after 10 s, where a stop should fit into five. It is so since B-109; B-203 adds places where it can happen.
+- A second log of a session is looked for through all folders for 5 s after every change of a status without a write to the log. Bound it, for instance by a number in a minute.
+- The CHANGELOG and the design do not say that a menu of the user that opens within a second after Esc or a denied permission lights up. And after a start of the hub, a dialog in a turn younger than a second is a wait also without the call in the log: the CHANGELOG says "Probably idle".
+Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; and the texts say what the code does.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
@@ -1693,16 +1746,19 @@ Done when: cloud sessions appear alongside local ones with a `cloud` badge
 and open in their web UI.
 
 ### B-208 · Profiles and accounts per agent
-`todo` · S · deps: B-201
+`doing` · M · deps: B-201, B-203, O-23 · branch: b-208-profiles-and-accounts-per-agent
 Several config homes per agent (for example a private and a work Claude
 profile), labelled, each with its own hooks and status.
+**The owner answered A on 2027-01-01 (O-23); it is built after B-203.** The proposal is in #87, attacked and corrected: the folders are named in the config of `mctl`, the word of a folder is content like a title, and one helper on Windows serves all. The hooks for each profile are B-202's. Best built after B-217 and B-203.
 Done when: two profiles of one agent show as separate, labelled sessions.
 
 ### B-217 · Shared settings
-`todo` · S · deps: B-111, B-119, B-125
+`done` · M · deps: B-111, B-119, B-125, O-21
 Cut from B-111 on 2026-12-31 (the owner, #69): the table, the shape, the topic and the route of the settings that all screens share (#54, decision 2), with the first two that do
 something, the limits of an alert and of the takeover, and the first real action. The design of B-111 has what a shared setting needs: scope, audit, a hub of another version, the last
 one wins for each field, a new and a removed device, a damaged store. Right before B-209, which uses the limits; until then they move the marks on the wait bars.
+**Merged on 2027-01-01 as 4be0d86 (#85),** verified there. It is contract 8 and the third migration. For Phase 7, or sooner: when the answer of a change gets
+to the page before the message of the stream, the row steps back for a moment and a tap in that gap is lost (`limits-changes.ts`). It could not be made to happen on one machine.
 Done when: a shared setting reaches the other screens at once, survives a restart of the hub, and is refused for a device without the scope.
 
 ### B-209 · Attention engine and the "Needs me" lane
@@ -1746,6 +1802,7 @@ A timeline of messages and tool calls, files touched, branch and diff stat.
 Links to open the terminal window, the IDE, the Remote Control URL or the
 cloud page. Transcripts are read on demand, never stored by the hub. The project, the title
 and the branch are there in full, because tiles cut them and touch has no tooltip.
+From B-203 (2027-01-01): the preview from the end of the log is this item's, because it reads the text of a message.
 Done when: opening any observed session shows what it is doing in at most two
 taps.
 
@@ -2296,3 +2353,8 @@ and one that ignores the end signal holds `doctor` until it ends by itself.
 `idea` · S
 From the owner (O-6, 2026-12-31): in a dark room the Xeneon is a little too bright, by day it is right. Two ways. The page draws itself darker, by one more choice in Appearance or by the hour: easy, works everywhere, and the light behind
 the panel stays as it is. Or the hub sets the brightness of the monitor itself, which Windows can do for monitors that allow it (DDC/CI): nobody has tried whether the Xeneon does. The buttons of the monitor work until then.
+
+### I-28 · What the night of 2026-12-31 taught about running agents
+`idea` · S
+For `.claude/skills/orchestrate/cloud.md` and `SKILL.md`, section 5. A merge through the API gets the address of the account that GitHub gives at that moment: look at the author of `merge_commit_sha` of the pull request first, because the address of
+#81 came from a setting that had changed after its CI (acb596a). A restart of the process can also stop the agents; those that were running go on with a message to their id. And `pnpm verify` is red on every pull request while one commit in `main` fails `commits`, so that comes before any other work.

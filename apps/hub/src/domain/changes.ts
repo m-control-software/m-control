@@ -61,7 +61,8 @@ export function newsFor(
     entity && viewOf(device, topic, entity);
   const [had, has] = [see(before), see(after)];
   if (has === undefined) {
-    if (had === undefined) return undefined;
+    // The settings have no id, and are never gone.
+    if (had === undefined || !('id' in had)) return undefined;
     const { hubId, id } = had;
     return { type: 'gone', topic, hubId, id } as WithoutCursor<News>;
   }

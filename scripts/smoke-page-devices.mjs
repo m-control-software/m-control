@@ -49,11 +49,9 @@ export async function checkDevices({ hub, newContext, openTab, openFile }) {
     Number(/and (\d+) devices?\./.exec(await stays.tab.innerText('body'))[1]);
   const before = await countOf();
   assert.match(hub('devices', 'remove', gone.id), /It had 2 pages open/);
-  for (const { tab } of [gone, second])
-    await tab.getByText(OUT).waitFor({ timeout: 1000 });
-  await stays.tab
-    .getByText(`and ${before - 1} device`)
-    .waitFor({ timeout: 1000 });
+  // The hub says it on the stream, or nobody does: a question of the page asks for nothing of this.
+  for (const { tab } of [gone, second]) await tab.getByText(OUT).waitFor();
+  await stays.tab.getByText(`and ${before - 1} device`).waitFor();
   for (const { tab } of [gone, second, stays])
     assert.equal(await tab.evaluate(() => window.isSame), true, 'a reload');
   assert.deepEqual(linesOf(gone.id), []);
@@ -83,7 +81,7 @@ export async function checkDevices({ hub, newContext, openTab, openFile }) {
   const [, id] = AS.exec(await demo.tab.locator('mc-shell').innerText());
   await goTo(demo.tab, '');
   hub('devices', 'remove', '--demo', id);
-  await demo.tab.getByText(`${OUT} --demo`).waitFor({ timeout: 1000 });
+  await demo.tab.getByText(`${OUT} --demo`).waitFor();
   assert.deepEqual(demo.reports, []);
   await demo.tab.context().close();
 }

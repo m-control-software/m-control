@@ -29,8 +29,15 @@ review on it. Flag these instead:
   what a user does after a rollback. Or one that is on `main` already and was edited.
 - An action whose answer, or the message of its `Refused`, has a title, a branch, a text or a credential: it is kept for a day.
 - Something new in the store that is a title, a branch, a text of the user, a credential or made from one.
-- A source in `packages/agents` that has more than one file read open at a time, or that reads a foreign database, a file
+- A source in `packages/agents` that has more than one file read open at a time, or that reads a foreign database, the whole of a file
   of unknown size or a path that is not on a local disk outside of a child process: one that hangs stops all the others.
+- A reader of an agent's files that opens a file by another name than the listed pattern, takes a whole object over instead of
+  single fields, or passes on an error of a file or of a parse: those files hold credentials.
+- Code that takes more from a log of Claude Code than the six things in `packages/agents/AGENTS.md`, or hands on a text of one: it
+  is all that the user and the agent said to each other.
+- A change that lets the log of a session take a wait away, without a test that has a dialog in it that stops a turn.
+- A line in the log of the hub about a session with anything but words from a list, numbers and a PID.
+- A test or a script that starts a hub and does not take `CLAUDE_CONFIG_DIR` away: it reads the sessions of whoever runs it.
 - A cast such as `(globalThis as any)` in `packages/contracts` or `packages/tokens`: it
   gets past everything that keeps Node out of the browser.
 - A tool-specific type or key added to core (config is an open schema).

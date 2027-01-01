@@ -1,6 +1,7 @@
 // The shell of the page, for smoke-page.mjs: what only a real browser with the built page can show.
 //
-//   1. In every window of WINDOWS the right layout, and nothing cut, covered, too small or past the edge.
+//   1. In every window of WINDOWS the right layout, and nothing cut, covered, too small or past the edge. The ring
+//      of the keyboard focus is whole on every control (smoke-page-ring.mjs).
 //   2. A brightness that is not the one of the system: from the first frame on, in every window of
 //      the browser, and in the colour for the bar of an installed app.
 //   3. The places after `#`, and codes that come into an open page.
@@ -12,6 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIMIT } from './chrome.mjs';
 import { findProblems } from './look/measure.mjs';
+import { checkRings, checkTheCheck } from './smoke-page-ring.mjs';
 
 /** `roomy`: everything has its place there, and no part of the page scrolls. */
 export const WINDOWS = [
@@ -180,12 +182,13 @@ export async function resizeWindow(tab, width, height) {
  *
  * @param isOver a view lies over the board, so what is below it does not count
  * @param mayScroll the classes of what may scroll here. Without it: anything, or nothing in a roomy window
+ * @param rings false where only colours or letters are others than in a window that was looked at
  */
 export async function checkWindow(
   tab,
   [width, height, layout, roomy],
   what,
-  { shots, name, isOver = false, mayScroll = roomy ? [] : null }
+  { shots, name, isOver = false, mayScroll = roomy ? [] : null, rings = true }
 ) {
   await resizeWindow(tab, width, height);
   // The layout of a new page: none of these windows is close enough to a border for the layout
@@ -237,11 +240,13 @@ export async function checkWindow(
     [],
     what
   );
+  if (rings) await checkRings(tab, what);
 }
 
 async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
   if (shots) mkdirSync(shots, { recursive: true });
   // Both ways to use it. The languages have 12 hours, and one has digits of its own.
+  let isTested = false;
   for (const [colorScheme, hasTouch, states, locale] of [
     ['dark', false, ['not signed in', 'signed in'], 'en-US'],
     ['light', true, ['signed in'], 'ar-EG'],
@@ -260,6 +265,8 @@ async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
       await tab.getByRole('status').getByText(WORDS[state]).waitFor();
       assert.equal(await tab.locator('mc-clock').innerText(), '12:48');
       await tab.evaluate(() => document.fonts.ready);
+      if (!isTested) await checkTheCheck(tab);
+      isTested = true;
       for (const one of WINDOWS) {
         const [width, height] = one;
         for (const [place, component] of Object.entries(PLACES)) {
@@ -269,6 +276,8 @@ async function checkLayouts({ address, newContext, openTab, openFile, shots }) {
           await checkWindow(tab, one, what, {
             shots,
             name: `${width}x${height}-${colorScheme}-${state}-${component}`,
+            // In the other rounds the controls are the same.
+            rings: colorScheme === 'dark' && state === 'signed in',
           });
         }
       }
@@ -329,6 +338,7 @@ async function checkBrightness({ address, newContext, openTab }) {
   await tab.bringToFront();
   // By touch or mouse to the settings, and by keyboard there.
   await tab.getByRole('link', { name: 'Settings' }).click();
+  await tab.getByRole('link', { name: 'Appearance' }).click();
   await tab
     .getByRole('radiogroup', { name: 'Brightness' })
     .getByRole('radio', { name: 'System' })
@@ -340,7 +350,8 @@ async function checkBrightness({ address, newContext, openTab }) {
   assert.notEqual(dark, light);
   assert.notEqual(await logoOf(tab), darkLogo, 'the logo follows its ground');
   assert.equal(await barOf(tab), dark);
-  await other.tab.locator('html[data-mode=dark]').waitFor({ timeout: 1000 });
+  // The browser tells the other window, or nobody does: it does not look again by itself.
+  await other.tab.locator('html[data-mode=dark]').waitFor();
   assert.equal(await groundOf(other.tab), dark);
   assert.equal(await barOf(other.tab), dark);
 
@@ -379,8 +390,8 @@ async function checkPlaces({
   await tab.goto(`${address}/#/nowhere`);
   await tab.getByText('No such place').waitFor();
   await goTo('#/settings');
-  await tab.getByRole('heading', { name: 'Appearance' }).waitFor();
-  assert.equal(await hash(), '#/settings/appearance');
+  await tab.getByRole('heading', { name: 'Alerts' }).waitFor();
+  assert.equal(await hash(), '#/settings/alerts');
   await tab.goBack();
   await tab.getByText('No such place').waitFor();
   await tab.getByRole('link', { name: 'Go to the board' }).click();
@@ -401,10 +412,10 @@ async function checkPlaces({
     location.hash = one;
     location.hash = two;
   }, codes);
-  assert.equal(await hash(), '#/settings/appearance');
+  assert.equal(await hash(), '#/settings/alerts');
   // By a navigation too, as from the address bar.
   await tab.goto(`${address}/${codes[0]}`);
-  assert.equal(await hash(), '#/settings/appearance');
+  assert.equal(await hash(), '#/settings/alerts');
   await tab.getByRole('link', { name: 'Close' }).click();
   await tab.getByText('This browser is signed in.').waitFor();
   assert.equal(browsers(), before + 1, 'devices after three codes');

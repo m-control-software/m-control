@@ -11,7 +11,7 @@ import * as http from 'http';
 import * as path from 'path';
 import { z } from 'zod';
 import { health } from '../src/app/health';
-import { placeOf, runHub } from '../src/hub';
+import { REQUESTS_MS, STOP_MS, placeOf, runHub } from '../src/hub';
 import { type Next, layoutsWith } from './layouts';
 import { TEST_HANDLERS, TEST_ROUTES } from './routes';
 
@@ -53,7 +53,7 @@ const routes = {
     body: Action.extend({ text: z.string(), ends: z.boolean() }),
     response: z.object({ runs: z.number() }),
   },
-  /** Puts a session on the board. Nothing that is shipped does that before B-109. */
+  /** Puts a session on the board that nobody has read, so that a test decides what it is. */
   session: {
     method: 'POST',
     path: '/api/test/session',
@@ -122,6 +122,16 @@ async function main(): Promise<void> {
     const later = path.join(process.cwd(), 'a-day-later');
     Date.now = () => now() + (fs.existsSync(later) ? 24 * 60 * 60 * 1000 : 0);
   }
+  if (fault === 'patient') {
+    // Whoever gets the time of a request, or more, gets a minute. So a stop that waits until that is over
+    // never comes to its end: the log says 'stop-too-slow' and not 'stopped', however slow the machine is.
+    const set = setTimeout;
+    globalThis.setTimeout = ((act: () => void, ms: number) =>
+      set(
+        act,
+        ms >= REQUESTS_MS && ms < STOP_MS ? 60_000 : ms
+      )) as typeof setTimeout;
+  }
   if (fault === 'slow-disk') {
     // As when a scanner has the file, from the moment when the test says so.
     const rename = fs.promises.rename;
@@ -156,9 +166,10 @@ async function main(): Promise<void> {
             forgotten: { ...routes.slow, scope: undefined as never },
           }
         : routes,
-    handlersOf: (devices, board) => ({
+    handlersOf: (devices, board, settings) => ({
       health,
       signIn: ({ code }) => devices.signIn(code),
+      changeSettings: (change) => settings.change(change),
       ...TEST_HANDLERS,
       hang: () => {
         setTimeout(hang, 20);

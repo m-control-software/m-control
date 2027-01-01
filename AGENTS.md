@@ -17,9 +17,9 @@ processes, growing into a control center for one developer's working day
 |------|------------|
 | `packages/core` | `@m-control/core`, the runtime library. No CLI concerns. |
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
-| `packages/agents` | `@m-control/agents`, the sessions of AI agents: what is known about each, and the status that follows. So far without a reader of a real agent. |
+| `packages/agents` | `@m-control/agents`, the sessions of AI agents: what is known about each, and the status that follows. It reads Claude Code. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
-| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream and the page of the dashboard. |
+| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream, the settings that all screens share, the page of the dashboard and the sessions of Claude Code. |
 | `apps/dashboard` | `@m-control/dashboard`, the page that the hub serves, in Angular. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
@@ -53,7 +53,7 @@ pnpm install
 pnpm verify                 # everything CI checks, in CI order: the definition of green
 pnpm verify --from=lint     # resume after fixing a failed step (--only=<step> runs one)
 pnpm build                  # core, contracts, agents, tokens and the page first, then mctl and the hub
-pnpm typecheck              # workspaces and all tests; needs core and contracts built first
+pnpm typecheck              # workspaces and all tests; needs core, contracts and agents built first
 pnpm lint                   # ESLint + Prettier on all TS/JS; `pnpm format` fixes formatting
 pnpm boundaries             # who may import whom
 pnpm raw-values             # components take their colours and sizes from packages/tokens
@@ -67,6 +67,7 @@ pnpm test                   # Vitest: test:unit and test:integration run one hal
 pnpm mutation               # mutation tests of core and agents, some minutes; never start Stryker directly
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
 node scripts/smoke-page.mjs # the built page from the built hub, in the installed Chrome
+node scripts/measure-sessions.mjs # what reading the sessions costs on this machine; needs pnpm build
 pnpm e2e                    # journeys on the built page with the demo's sessions; needs pnpm build
 pnpm ui:shot                # builds, and writes pictures of the page: look at them after a change of its looks
 pnpm new:tool --id=… --category=… --runtime=node|python --description="…"

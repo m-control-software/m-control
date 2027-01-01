@@ -18,6 +18,7 @@
 import assert from 'node:assert/strict';
 import { findProblems } from './look/measure.mjs';
 import { setLook } from './smoke-page-settings.mjs';
+import { checkInsideRings, checkRings } from './smoke-page-ring.mjs';
 import { WINDOWS, reachesPast, resizeWindow } from './smoke-page-shell.mjs';
 
 /** Two frames: what the first one has moved is drawn in the second. */
@@ -292,6 +293,12 @@ async function walkTips() {
         `the names are outside: ${[left, top, right, bottom].map(Math.round)}`
       );
     if (tip.scrollHeight > tip.clientHeight + 1) say('the names are cut');
+    const own = tile.getBoundingClientRect();
+    if (
+      Math.min(right, own.right) - Math.max(left, own.left) > 0.5 &&
+      Math.min(bottom, own.bottom) - Math.max(top, own.top) > 0.5
+    )
+      say('the names lie over their own tile');
     if (
       root.scrollHeight > root.clientHeight ||
       root.scrollWidth > root.clientWidth
@@ -311,6 +318,7 @@ async function checkLongNames(tab) {
       [],
       `long names in ${width} × ${height}, tile by tile`
     );
+    await checkRings(tab, `long names in ${width} × ${height}`);
   }
 }
 
@@ -352,8 +360,29 @@ async function checkVeryLongNames(tab) {
 
 const lit = (tab) => tab.locator('.tile[data-surface]').count();
 
+/** Longer than some pauses between two questions to the hub, and less than a minute: from then on it says minutes. */
+const SILENT_MS = 20_000;
+
+/** Runs in the page: how long the hub is silent, in the lane and on each tile that was read before. */
+function silentFor(old) {
+  const lane = /, for (.+?)\. The board/.exec(
+    document.querySelector('.gone').textContent
+  )?.[1];
+  return [...document.querySelectorAll('mc-tile')].flatMap((tile, i) =>
+    tile.dataset.status === 'stale' && !old.includes(i)
+      ? [`${lane} and ${tile.querySelector('.tile-time').textContent}`]
+      : []
+  );
+}
+
+/**
+ * This tab has the clock of Playwright (`context.clock`), and here it stands still but for the steps that this makes. So a
+ * slow machine cannot make a second go by unseen, and none has to be waited for.
+ */
 async function checkSilence(tab, hub) {
   await resize(tab, 2560, 720);
+  // Ahead, or the moment could be over when the page hears of it. For the page, the machine has slept.
+  await tab.clock.pauseAt(Date.now() + 60_000);
   const before = await lit(tab);
   assert.ok(before > 0, 'some tiles are lit');
   /** Which tiles were not read before, and since when. */
@@ -366,42 +395,34 @@ async function checkSilence(tab, hub) {
   );
   assert.ok(old.length > 0, 'some tiles were not read before');
   hub('stop', '--demo');
-  await tab.waitForFunction(
-    () => document.querySelectorAll('.tile[data-surface]').length === 0,
-    null,
-    { timeout: 2000 }
-  );
+  // The news needs a while of the machine to get here, and hardly any time of the page.
+  for (let ms = 0; (await lit(tab)) > 0; ms += 20) {
+    assert.ok(ms < 2000, 'the hub is gone, and tiles are lit');
+    await tab.clock.runFor(20);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
   const statuses = await tab
     .locator('mc-tile')
     .evaluateAll((all) => all.map((tile) => tile.dataset.status));
   assert.equal(statuses.length, 20, 'every tile is still there');
   assert.deepEqual([...new Set(statuses)].sort(), ['stale', 'unknown']);
   await tab.getByText('The board shows what it said last.').waitFor();
-  // Longer than the page waits between two questions to the hub.
-  const times = await tab.evaluate(
-    async (old) => {
-      const seen = new Set();
-      for (const end = Date.now() + 7000; Date.now() < end; ) {
-        const lane = /, for (.+?)\. The board/.exec(
-          document.querySelector('.gone').textContent
-        )?.[1];
-        for (const [i, tile] of document
-          .querySelectorAll('mc-tile')
-          .entries()) {
-          const time = tile.querySelector('.tile-time').textContent;
-          if (tile.dataset.status === 'stale' && !old.includes(i))
-            seen.add(`${lane} and ${time}`);
-        }
-        await new Promise(requestAnimationFrame);
-      }
-      return [...seen];
-    },
-    old.map(([i]) => i)
-  );
-  assert.ok(times.length > 5, times.join());
+  const seen = new Set();
+  for (let ms = 0; ms < SILENT_MS; ms += 500) {
+    await tab.clock.runFor(500);
+    for (const one of await tab.evaluate(
+      silentFor,
+      old.map(([i]) => i)
+    ))
+      seen.add(one);
+  }
+  // Every second, and the same one in both. A page that looks at the clock only when it asks the hub leaves some out.
+  const times = [...seen];
+  const first = parseInt(times[0]);
+  assert.ok(times.length >= SILENT_MS / 1000, times.join());
   assert.deepEqual(
-    times.filter((one) => !/^(.+) and \1$/.test(one)),
-    [],
+    times,
+    times.map((_, i) => `${first + i} s and ${first + i} s`),
     'the time in the lane and on a tile'
   );
   // Minutes and hours, and never the seconds since the hub went.
@@ -420,6 +441,7 @@ async function checkSilence(tab, hub) {
       `tile ${i + 1} was not read for ${before}, and says ${now}`
     );
   }
+  await tab.clock.resume();
   hub('start', '--demo=twenty');
   await tab.waitForFunction(
     (count) =>
@@ -473,6 +495,23 @@ async function checkKitchenSink({ address, newContext, openTab }) {
       assert.ok(isSeen, `"Made up" in ${width} × ${height}, scrolled by ${y}`);
     }
   }
+  await resize(tab, 2880, 1100);
+  await checkInsideRings(tab);
+  // Its settings are those of nobody.
+  await tab
+    .locator('mc-kitchen-sink .theme[data-theme=signal]')
+    .first()
+    .click({ force: true });
+  await settle(tab);
+  assert.deepEqual(
+    await tab.evaluate(() => [
+      document.documentElement.dataset.theme,
+      document.activeElement.localName,
+      localStorage.length,
+    ]),
+    [undefined, 'body', 0],
+    'a click in the kitchen sink'
+  );
   assert.deepEqual(reports, [], 'the kitchen sink: the browser reports');
   await tab.context().close();
 }
@@ -522,9 +561,9 @@ export async function checkTiles({
   openTab,
   openFile,
 }) {
-  const visit = async (options, names, script) => {
+  const visit = async (options, names, prepare) => {
     const context = await newContext(options);
-    if (script) await context.addInitScript(script);
+    await prepare?.(context);
     const opened = await openTab(context);
     if (names) await renameAll(opened.tab, names);
     await opened.tab.goto(openFile('--demo'));
@@ -540,21 +579,23 @@ export async function checkTiles({
   await checkLook(mouse.tab);
   for (const { reports } of [mouse, touch])
     assert.deepEqual(reports, [], 'the tiles: the browser reports');
+  await mouse.tab.context().close();
   await touch.tab.context().close();
-  for (const [names, check, script] of [
-    [null, checkJustResized, holdObservers],
+  for (const [names, check, prepare] of [
+    [null, checkJustResized, (context) => context.addInitScript(holdObservers)],
     [LONG_NAMES, checkLongNames],
     [
       { ...LONG_NAMES, title: `${LONG_NAMES.title}. `.repeat(40) },
       checkVeryLongNames,
     ],
   ]) {
-    const { tab, reports } = await visit({}, names, script);
+    const { tab, reports } = await visit({}, names, prepare);
     await check(tab);
     assert.deepEqual(reports, [], `${check.name}: the browser reports`);
     await tab.context().close();
   }
-  await checkSilence(mouse.tab, hub);
-  await mouse.tab.context().close();
+  const silent = await visit({}, null, (context) => context.clock.install());
+  await checkSilence(silent.tab, hub);
+  await silent.tab.context().close();
   await checkKitchenSink({ address, newContext, openTab });
 }

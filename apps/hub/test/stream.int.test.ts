@@ -114,7 +114,13 @@ async function start(
     startedAt: STARTED,
     isDemo: false,
     notices: [],
-    handlers: { health, signIn: ({ code }) => devices.signIn(code) },
+    handlers: {
+      health,
+      signIn: ({ code }) => devices.signIn(code),
+      changeSettings: () => {
+        throw new Error('not here');
+      },
+    },
     onFault: (...what) => faults.push(what),
     onNotResumed: (...what) => notResumed.push(what),
     limits: { closeMs: 200, ...limits },
@@ -517,7 +523,10 @@ describe('a client that connects while sessions change', () => {
             if (message.type === 'snapshot') {
               has.clear();
               for (const one of message.sessions) has.set(one.id, one);
-            } else if (message.type === 'changed')
+            } else if (
+              message.type === 'changed' &&
+              message.topic !== 'settings'
+            )
               has.set(message.entity.id, message.entity);
             else if (message.type === 'gone') has.delete(message.id);
         };
@@ -731,6 +740,9 @@ describe('a fault', () => {
 });
 
 describe('a stop', () => {
+  /** What requests get. A stop that waits for it runs into the limit of the test. */
+  const NEVER_MS = 600_000;
+
   it('ends every stream first, also of a client that does not answer', async () => {
     // So that the two that do not read are still there.
     await restart({ waitingBytes: 1e9 });
@@ -753,23 +765,19 @@ describe('a stop', () => {
     const late = raw(`GET /api/health HTTP/1.1\r\nHost: ${own}\r\n\r\n`);
     await late.until('"ok"');
 
-    const started = Date.now();
-    const stopped = server.stop(3000);
+    const stopped = server.stop(NEVER_MS);
     late.socket.write(good());
     for (const client of [one, two, silent])
       expect(await client.closed).toEqual({ code: 1001, reason: '' });
+    // 200 ms of patience in these tests, and none of the time that requests have.
     await stopped;
-    // 200 ms of patience in these tests, and none of the 3 seconds that requests have.
-    expect(Date.now() - started).toBeLessThan(2000);
     expect(await late.ended).not.toContain(' 101 ');
     expect(board.listeners).toBe(0);
     expect(faults).toEqual([]);
   });
 
-  it('takes no time without a stream', async () => {
-    const started = Date.now();
-    await server.stop(3000);
-    expect(Date.now() - started).toBeLessThan(1000);
+  it('waits for nothing without a stream', async () => {
+    await server.stop(NEVER_MS);
   });
 });
 

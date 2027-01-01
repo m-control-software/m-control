@@ -59,7 +59,7 @@ describe('the place of the board', () => {
     if (state.is === 'live') expect(textOf('.says > .says-small')).toBe(text);
     else {
       expect(textOf('.says')).toBe(text);
-      expect(page.textContent).not.toContain('No agents');
+      expect(page.textContent).not.toContain('No sessions');
     }
     // Exactly one thing at a time.
     expect(textOf('.gone')).toBe(
@@ -69,13 +69,13 @@ describe('the place of the board', () => {
     );
   });
 
-  it('says on the first day that no agent can be read, and promises nothing', async () => {
+  it('says without a session that the hub sees none now, and not that none runs', async () => {
     const { page, textOf } = await openPage();
     expect(textOf('.says')).toBe(
-      'No agents yet This version of m-control cannot read an agent session yet. When it can, each session gets its place here. The hub knows no session, and 2 devices. This browser is signed in.'
+      'No sessions The hub sees no agent session now. Each one gets its place here when it starts. The hub knows no session, and 2 devices. This browser is signed in.'
     );
-    expect(textOf('.lane h2')).toBe('No agents');
-    expect(textOf('.lane-body p')).toBe('This version reads none yet.');
+    expect(textOf('.lane h2')).toBe('No sessions');
+    expect(textOf('.lane-body p')).toBe('The hub sees none now.');
     expect(page.textContent).not.toContain('Nothing needs you');
   });
 
@@ -87,11 +87,11 @@ describe('the place of the board', () => {
       await settle();
       expect(page.querySelectorAll('mc-tile')).toHaveLength(n);
       expect(textOf('.says')).toBe('');
-      expect(page.textContent).not.toMatch(/no agents|no session/i);
+      expect(page.textContent).not.toMatch(/no agent|no session/i);
       expect(textOf('.lane h2')).toBe('Nothing needs you');
       hub.sessions.set([]);
       await settle();
-      expect(textOf('.lane h2')).toBe('No agents');
+      expect(textOf('.lane h2')).toBe('No sessions');
     }
   );
 
@@ -101,17 +101,17 @@ describe('the place of the board', () => {
     });
     expect(textOf('.says')).toBe('');
     expect(page.textContent).toContain('v1.2.3-dev');
-    expect(page.textContent).not.toContain('No agents');
+    expect(page.textContent).not.toContain('No sessions');
     hub.state.set(NOT_SIGNED_IN);
     await settle();
-    expect(page.textContent).not.toContain('No agents');
+    expect(page.textContent).not.toContain('No sessions');
     hub.state.set(SIGNED_IN);
     await settle();
-    expect(textOf('.lane')).toContain('No agents');
+    expect(textOf('.lane')).toContain('No sessions');
     // What it had is old then.
     hub.state.set({ is: 'silent' });
     await settle();
-    expect(page.textContent).not.toMatch(/No agents|devices/);
+    expect(page.textContent).not.toMatch(/No sessions|devices/);
   });
 });
 
@@ -125,7 +125,7 @@ describe('the shell', () => {
     stacked: page.querySelector('.is-stacked') !== null,
     // Once each, wherever they are.
     clocks: page.querySelectorAll('.clock').length,
-    settings: page.querySelectorAll('a[href="#/settings/appearance"]').length,
+    settings: page.querySelectorAll('a[href="#/settings/alerts"]').length,
     versions: page.textContent.split('v1.2.3-dev').length - 1,
   });
   const ONCE = { clocks: 1, settings: 1, versions: 1 };

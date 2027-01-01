@@ -26,7 +26,10 @@ const GRID: Record<
   ultrawide: { few: { columns: 8, row: 46 }, many: { columns: 10, row: 26 } },
 };
 
-/** The minutes at which a wait raises an alert, and at which it takes over the strip. */
+/**
+ * The minutes at which a wait raises an alert, and at which it takes over the strip, as the design has them. Somebody
+ * can change them in the settings; a hub begins with the same two, and a test of the page holds them equal.
+ */
 export const WAIT_LIMITS = { alertMin: 10, takeoverMin: 30 } as const;
 
 export interface BoardPlan {

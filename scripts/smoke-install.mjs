@@ -66,6 +66,9 @@ const env = {
 };
 delete env.M_CONTROL_TOOLS_ROOT;
 delete env.M_CONTROL_STATE_DIR;
+// Or its hub would read the real sessions of whoever runs this.
+delete env.CLAUDE_CONFIG_DIR;
+delete env.M_CONTROL_START_TIMES;
 
 /** Runs a command, checks its exit code, and returns its output. */
 function run(command, args, { input = '', status = 0, ...options } = {}) {

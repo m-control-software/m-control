@@ -66,6 +66,8 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
     expect(await approve(port, await signIn(box.state, port))).toBe(200);
     expect(isAlive(hub?.pid as number)).toBe(true);
     expect(box.logLines()).toMatchObject([
+      // Which one it reads. The home of the test has none.
+      { level: 'info', event: 'claude-folder', is: 'home' },
       {
         level: 'info',
         event: 'started',
@@ -401,6 +403,7 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
       'logs',
     ]);
     expect(box.logLines().map((line) => line.event)).toEqual([
+      'claude-folder',
       'started',
       'stopping',
       'stopped',
@@ -421,7 +424,7 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
 
   it('lets a request end, and does not wait for an open connection', async () => {
     const box = newBox();
-    const { port } = await box.started();
+    const { port } = await box.started({ TRIAL_FAULT: 'patient' });
     // As a browser does: both stay open after their answer.
     const agents = [1, 2].map(() => new http.Agent({ keepAlive: true }));
     onTestFinished(() => agents.forEach((agent) => agent.destroy()));
@@ -436,14 +439,12 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
     const result = await box.mctl(['hub', 'stop']);
     expect(result).toMatchObject({ status: 0, stderr: '' });
     expect(await slow).toEqual({ status: 200, body: '{"done":true}' });
-    // The request took one second. The limits are 3 and 5.
-    expect(result.ms).toBeLessThan(2900);
     expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
   });
 
   it('does not wait for a connection that is open and idle', async () => {
     const box = newBox();
-    const { port } = await box.started();
+    const { port } = await box.started({ TRIAL_FAULT: 'patient' });
     const agent = new http.Agent({ keepAlive: true });
     onTestFinished(() => agent.destroy());
     await get(port, '/idle', { agent });
@@ -451,8 +452,8 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
     onTestFinished(() => void silent.destroy());
     silent.on('error', () => undefined);
     await until('it is connected', () => !silent.connecting);
-    const { ms } = await box.mctl(['hub', 'stop']);
-    expect(ms).toBeLessThan(WINDOWS ? 2900 : 2000);
+    expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
+    expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
   });
 });
 
@@ -493,12 +494,11 @@ describe('a stop that takes long', { timeout: LIMIT }, () => {
       });
     }
     const results = await stops;
-    for (const { status, stderr, ms } of results) {
+    for (const { status, stderr } of results)
       expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
-      expect(ms).toBeLessThan(5500);
-    }
     expect(await isHubAlive(box.state, pid)).toBe(false);
     expect(await failed).toMatch(/hang up|ECONNRESET/);
+    // And not 'stop-too-slow', as after 5 seconds.
     expect(box.logLines().at(-1)).toMatchObject({ event: 'stopped' });
     expect(fs.existsSync(hubRecordFile(box.state))).toBe(false);
   });
@@ -506,10 +506,9 @@ describe('a stop that takes long', { timeout: LIMIT }, () => {
   it('ends after 5 seconds in any case, and says that in the log', async () => {
     const box = newBox();
     const { pid } = await box.started({ TRIAL_FAULT: 'stuck' });
-    const { status, ms } = await box.mctl(['hub', 'stop']);
-    expect(status).toBe(0);
-    expect(ms).toBeLessThan(9500);
+    expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
     expect(await isHubAlive(box.state, pid)).toBe(false);
+    // The hub itself writes this. `mctl` ends one by force after 10 seconds, and then it is missing.
     expect(box.logLines().at(-1)).toMatchObject({ event: 'stop-too-slow' });
     const after = await box.mctl(['hub', 'status']);
     expect(after.stdout).toContain('did not stop cleanly');
