@@ -11,6 +11,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Folder,
     # Does not ask before the download: the user has said yes already, or it is CI.
     [switch]$Yes,
+    # Where the download is kept, for CI, which keeps it between its runs. Its hash is checked each time.
+    [string]$Package = '',
     # For scripts/smoke-kiosk.mjs, which makes a window that it can look into.
     [string]$Define = ''
 )
@@ -38,26 +40,29 @@ function Get-Sdk {
     Write-Host 'It goes into the folder of the window and nowhere else. Nothing is installed.'
     if (-not $Yes -and (Read-Host 'Download it? (y/n)') -notlike 'y*') { throw 'Not downloaded, so there is no window.' }
 
-    $package = Join-Path $Folder 'webview2-sdk.nupkg'
+    $file = $Package
+    if (-not $file) { $file = Join-Path $Folder 'webview2-sdk.nupkg' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     # Drawing its progress makes the download of Windows PowerShell many times slower.
     $ProgressPreference = 'SilentlyContinue'
     try {
-        Invoke-WebRequest -Uri $url -OutFile $package -UseBasicParsing
-        $hash = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash
+        if (Test-Path -LiteralPath $file) { Write-Host 'It is here already.' }
+        else { Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing }
+        $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
         if ($hash -ne $SdkSha256) {
+            Remove-Item -LiteralPath $file -Force
             throw "The download is not the file that was expected (SHA-256 $hash). It was deleted, and nothing of it was used."
         }
         # A .nupkg is a zip file. Only the three files are taken out of it.
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $archive = [IO.Compression.ZipFile]::OpenRead($package)
+        $archive = [IO.Compression.ZipFile]::OpenRead($file)
         try {
             foreach ($name in $SdkFiles) {
-                $file = Join-Path $Folder (Split-Path -Leaf $name)
-                [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($name), $file, $true)
-                $signature = Get-AuthenticodeSignature -LiteralPath $file
+                $dll = Join-Path $Folder (Split-Path -Leaf $name)
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($name), $dll, $true)
+                $signature = Get-AuthenticodeSignature -LiteralPath $dll
                 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike '*O=Microsoft Corporation*') {
-                    Remove-Item -LiteralPath $file -Force
+                    Remove-Item -LiteralPath $dll -Force
                     throw "$name is not signed by Microsoft ($($signature.Status)). It was deleted."
                 }
             }
@@ -65,7 +70,7 @@ function Get-Sdk {
             $archive.Dispose()
         }
     } finally {
-        Remove-Item -LiteralPath $package -Force -ErrorAction SilentlyContinue
+        if (-not $Package) { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
     }
     Set-Content -LiteralPath $mark -Value $SdkSha256
     Write-Host 'Downloaded. The hash is the expected one, and Microsoft has signed the three files.'

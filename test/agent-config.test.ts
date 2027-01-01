@@ -193,11 +193,19 @@ describe('CI jobs (.github/workflows/ci.yml)', async () => {
         '          python-version-file: .python-version',
         '      - name: Setup linters',
         '        run: node scripts/setup-linters.mjs',
+        // Only a download that is spared: nothing is checked in it.
+        '      - name: Cache the WebView2 SDK',
+        "        if: runner.os == 'Windows'",
+        '        uses: actions/cache',
+        '        with:',
+        '          path: ${{ runner.temp }}/webview2-sdk.nupkg',
+        "          key: webview2-sdk-${{ hashFiles('scripts/kiosk-build.ps1') }}",
         '      - name: Verify',
         '        run: node scripts/verify.mjs ${{ matrix.verify }}',
         '        env:',
         '          TEMP: ${{ runner.temp }}',
         '          TMP: ${{ runner.temp }}',
+        '          WEBVIEW2_SDK_PACKAGE: ${{ runner.temp }}/webview2-sdk.nupkg',
         '',
       ].join('\n')
     );

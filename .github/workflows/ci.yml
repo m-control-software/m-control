@@ -61,6 +61,15 @@ jobs:
       - name: Setup linters
         run: node scripts/setup-linters.mjs
 
+      # The SDK that the window is compiled with (9 MB). The key changes with its hash, which is in that script, and
+      # the script checks the file against the hash also when it comes from here.
+      - name: Cache the WebView2 SDK
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/webview2-sdk.nupkg
+          key: webview2-sdk-${{ hashFiles('scripts/kiosk-build.ps1') }}
+
       # Every check lives in scripts/verify.mjs so CI and `pnpm verify` cannot
       # drift apart. Add a check there, not here.
       # On Windows, the drive of runner.temp is faster than the one of the default
@@ -70,6 +79,7 @@ jobs:
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
+          WEBVIEW2_SDK_PACKAGE: ${{ runner.temp }}/webview2-sdk.nupkg
 
   # The Windows-only tool tests (stream-deck, chrome-bridge, logi-options) skip on Ubuntu;
   # these jobs are where they run.

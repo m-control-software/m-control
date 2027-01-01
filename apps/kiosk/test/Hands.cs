@@ -3,11 +3,13 @@
 //
 // It reads a command from each line of its input, and answers each with one line:
 //   click              clicks into its text box, so that it has the keyboard
-//   type               begins to type, a letter every 20 ms
+//   type               begins to type, a letter about every 100 ms: the looks at the keyboard in between take most of it
 //   letters            types on to 50 letters at least, stops, and says `<sent> <arrived>`. `lost-to <window>` stands for every moment without the keyboard
 //   tap <x> <y>        a finger, in real pixels
 //   mouse <x> <y>      a click
 //   drag <x> <y> <dy>  a finger that moves
+//   hold <x> <y> <ms>  a finger that stays
+//   cpu <process>      how much of the processor this process has used so far, in milliseconds
 //   give <title>       gives the keyboard to the window with this title
 //   foreground         the title of the window that has the keyboard
 //   screen <w> <h>     another resolution. Without numbers: which ones there are
@@ -15,6 +17,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -145,6 +148,10 @@ namespace MControl.Kiosk.Tests
                 case "letters": return Letters();
                 case "tap": return Drag(int.Parse(words[1]), int.Parse(words[2]), 0);
                 case "drag": return Drag(int.Parse(words[1]), int.Parse(words[2]), int.Parse(words[3]));
+                case "hold": return Hold(int.Parse(words[1]), int.Parse(words[2]), int.Parse(words[3]));
+                case "cpu":
+                    using (Process one = Process.GetProcessById(int.Parse(words[1])))
+                        return ((long)one.TotalProcessorTime.TotalMilliseconds).ToString();
                 case "give": return Give(string.Join(" ", words, 1, words.Length - 1));
                 case "foreground": return TitleOf(GetForegroundWindow());
                 case "screen": return words.Length == 1 ? Sizes() : Resize(uint.Parse(words[1]), uint.Parse(words[2]));
@@ -254,6 +261,18 @@ namespace MControl.Kiosk.Tests
                 Touch(x, y + dy * i / steps, UPDATE | INRANGE | INCONTACT);
             }
             Touch(x, y + dy, UP);
+            return "ok";
+        }
+
+        private static string Hold(int x, int y, int ms)
+        {
+            Touch(x, y, DOWN | INRANGE | INCONTACT);
+            for (Stopwatch held = Stopwatch.StartNew(); held.ElapsedMilliseconds < ms; )
+            {
+                Thread.Sleep(50);
+                Touch(x, y, UPDATE | INRANGE | INCONTACT);
+            }
+            Touch(x, y, UP);
             return "ok";
         }
 

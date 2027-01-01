@@ -59,6 +59,8 @@ if (!existsSync(mctlFile)) {
 
 /** Longer than anything takes. */
 const LIMIT = 40_000;
+/** How long the window is left alone, to see what it does at rest. */
+const REST = 10_000;
 /** The only screen of a runner. It is the primary one, so it has to be named. */
 const SCREEN = '\\\\.\\DISPLAY1';
 
@@ -194,6 +196,10 @@ function assertNoLoss(letters) {
 }
 
 async function check() {
+  // CI keeps the package between its runs.
+  const kept = process.env.WEBVIEW2_SDK_PACKAGE;
+  if (kept)
+    script('kiosk-build.ps1', ['-Folder', folder, '-Yes', '-Package', kept]);
   const said = tryIt(['-Yes'], 1);
   assert.match(said, /No window: no screen was named/);
   assert.ok(!existsSync(logFile), 'a window was started without its screen');
@@ -254,6 +260,13 @@ async function check() {
   assert.doesNotMatch(readLog(), /HAS THE KEYBOARD/);
   done(
     `a click and 4 taps opened what they hit, and ${taps} of ${taps} letters arrived`
+  );
+
+  const used = Number(await hands.do(`cpu ${window.pid}`));
+  await pause(REST);
+  const rest = Number(await hands.do(`cpu ${window.pid}`)) - used;
+  done(
+    `at rest the window used the processor for ${rest} ms in ${REST / 1000} s`
   );
 
   const address = page.url();
