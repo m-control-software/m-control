@@ -395,7 +395,6 @@ async function check() {
     1
   );
   const ended = new Promise((resolve) => window.once('exit', resolve));
-  await browser.close().catch(() => undefined);
   // Closed by hand, on its own screen: a finger stays in the corner, and then says so.
   const [width] = was.split('x').map(Number);
   await hands.do('type');
@@ -425,6 +424,7 @@ async function check() {
   await logged(/the window stays/, from);
   await ask();
   assert.equal(window.exitCode, null, 'the window was closed by "Keep it"');
+  await browser.close();
   await hands.do(`tap ${Math.round(width * 0.625)} 30`);
   await logged(/closed on its screen/);
   assertNoLoss(await hands.do('letters'));
