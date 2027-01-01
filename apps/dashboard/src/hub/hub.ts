@@ -6,11 +6,13 @@ import {
   computed,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import {
   CONTRACT_VERSION,
   type Notice,
   type StreamMessage,
+  type StreamStart,
 } from '@m-control/contracts';
 import { EMPTY, apply } from './board';
 import { BROWSER, CODE } from './browser';
@@ -19,6 +21,7 @@ import {
   changeSettings,
   type LimitsChange,
 } from './change-settings';
+import { Conversation, askConversation } from './conversation';
 import { CLOSED_KEY, ClosedNotices } from './closed-notices';
 import { CREDENTIAL_KEY, CredentialStore, type Kept } from './credential';
 import { askHealth } from './health';
@@ -166,6 +169,8 @@ export class Hub {
   /** The one that was refused once. The hub also does that when `hello` came too late. */
   private doubted: string | null = null;
   private unfitVersion: number | null = null;
+  /** Of the view that is open, or of the last one: that one has no text any more. */
+  private conversation: Conversation | null = null;
   private losses = 0;
   private timesFull = 0;
   /** How often the hub was heard. */
@@ -212,6 +217,36 @@ export class Hub {
     return result;
   }
 
+  /**
+   * Begins to read the conversation of this session, and ends the one before. Nothing of it is asked for without
+   * this. Whoever has asked closes it: until then the page has its text.
+   */
+  openConversation(session: string): Conversation {
+    this.conversation?.close();
+    return untracked(
+      () =>
+        (this.conversation = new Conversation(session, {
+          ask: async (query) => {
+            const signedIn = this.signedIn();
+            if (!signedIn) return 'no-answer';
+            const answer = await askConversation(
+              query,
+              signedIn.credential,
+              this.pageAddress,
+              this.browser.fetch
+            );
+            if (answer !== 'no-answer' && !this.isOver) this.hears();
+            return answer;
+          },
+          canAsk: () =>
+            this.state().is === 'live' &&
+            this.browser.window.document.visibilityState !== 'hidden',
+          session: () =>
+            this.sessions().find(({ id }) => id === session) ?? null,
+        }))
+    );
+  }
+
   /** For a code that reaches a page which is open already. One that is signed in needs none. */
   offerCode(code: string): void {
     if (this.isOver || this.begunAt !== null) return;
@@ -239,6 +274,7 @@ export class Hub {
     this.clock.read();
     this.ask(heard !== null && Date.now() - heard > FRESH_MS);
     this.goOn();
+    this.conversation?.changed();
   }
 
   private ask(isInDoubt = false): void {
@@ -276,6 +312,7 @@ export class Hub {
     // Stream and health have both said so. One alone is not enough, or this would be a loop.
     if (this.begunAt !== null) this.loadedAgain.fits();
     if (wasAway || wasUnfit) this.goOn();
+    if (wasAway) this.conversation?.changed();
   }
 
   private hears(): void {
@@ -336,16 +373,38 @@ export class Hub {
 
   private take(message: StreamMessage): void {
     this.hears();
-    if (message.type !== 'start')
-      return this.board.update((board) => apply(board, message));
+    if (message.type !== 'start') {
+      this.board.update((board) => apply(board, message));
+      return this.tellConversation(message);
+    }
     const { startedAt, notices, demo } = message;
     if (demo !== this.isMadeUp()) {
       // Another kind of hub is at this address now. What is left of the one before it is not of this one.
-      this.board.set(EMPTY);
+      this.empty();
       this.isMadeUp.set(demo);
     }
     this.reported.set({ startedAt, kinds: notices.map(({ kind }) => kind) });
     this.readClosed();
+  }
+
+  /** What was just said, if it is about the session that is open. */
+  private tellConversation(message: Exclude<StreamMessage, StreamStart>): void {
+    const { conversation } = this;
+    if (!conversation) return;
+    if (message.type !== 'snapshot') {
+      if (message.topic !== 'sessions') return;
+      const { id } = message.type === 'gone' ? message : message.entity;
+      if (id !== conversation.session) return;
+    }
+    if (this.sessions().some(({ id }) => id === conversation.session))
+      conversation.changed();
+    else conversation.gone();
+  }
+
+  /** Nothing that is left is of this hub, or for this browser. */
+  private empty(): void {
+    this.board.set(EMPTY);
+    this.conversation?.gone();
   }
 
   private begin(kept: Kept): void {
@@ -357,6 +416,7 @@ export class Hub {
     this.refused = null;
     this.doubted = null;
     this.timesFull = 0;
+    this.conversation?.changed();
   }
 
   private ended(why: End, { credential }: Kept): void {
@@ -372,6 +432,7 @@ export class Hub {
         this.begunAt = null;
         this.settle();
         this.signedIn.set(null);
+        this.conversation?.gone();
         this.door.set({ is: 'full' });
         return this.goOnIn(pauseAfter(this.timesFull++, PAUSES_WHEN_FULL_MS));
       case 'not-signed-in':
@@ -480,7 +541,7 @@ export class Hub {
     this.closeStream();
     this.settle();
     this.signedIn.set(null);
-    this.board.set(EMPTY);
+    this.empty();
     this.reported.set(null);
     // What came of the code says more, until a stream has begun.
     const before = this.door()?.is;
@@ -495,7 +556,7 @@ export class Hub {
     this.closeStream();
     this.settle();
     this.signedIn.set(null);
-    this.board.set(EMPTY);
+    this.empty();
     this.reported.set(null);
     this.door.set(null);
     const reason =
@@ -584,6 +645,7 @@ export class Hub {
 
   private leave(): void {
     this.isOver = true;
+    this.conversation?.close();
     clearInterval(this.watch);
     this.listening.abort();
     this.closeStream();
