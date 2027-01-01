@@ -133,8 +133,8 @@ does not say that the turn finished, the dialog SHALL be reported as before.
 - **THEN** the session is `done` for all of that time, since the time that it had
 
 #### Scenario: A menu that is opened and closed between two reads
-- **WHEN** a menu is opened and closed within half a second in a session whose result was read
-- **THEN** no new result is shown
+- **WHEN** a menu is opened and closed within half a second in a session that is `done`
+- **THEN** the session is `done` since the time that it had, and nothing about it is new
 
 #### Scenario: A dialog that stops a turn
 - **WHEN** the file said `busy` at the last reading and now says `dialog open`, and the log has no end of that turn
@@ -171,7 +171,7 @@ read, with the process id and a word for the reason.
 ### Requirement: Nothing of a session file leaves it but a fixed list of fields
 From a session file m-control SHALL take only: the id of the session, its folder, its status, what it waits for, where
 it runs, the start time of its process, the time of its status and of its last prompt, its name and where the name
-is from. Every other field SHALL be dropped unread, whatever it is called. Of its folder, only the last part SHALL be
+is from. Every other field SHALL be dropped unread, whatever its name. Of its folder, only the last part SHALL be
 told, as the project, and never the name of the home folder. No text of a file and no message of an error about a file
 SHALL reach a log or a client.
 

@@ -59,7 +59,8 @@ None.
 - `packages/agents`: two new pure files, one more in `node/`, and the reader of the registry asks them. The model, the
   facts and the table of statuses do not change.
 - `apps/hub`: two new words for the log, and a made-up log in `--check`.
-- `scripts/measure-sessions.mjs`: it also says what the logs cost, and how long their last lines are.
+- `scripts/measure-sessions.mjs`: it also says what the logs cost. With `--logs` it reads the ends of the real logs
+  of the machine and prints how long their last lines are, as numbers and nothing else.
 - No change of `packages/contracts`, of the store, of `mctl`, of the page or of `agent-status`.
 - `BACKLOG.md`, by the orchestrator: what this item no longer has (the watcher, the cross-check, the preview), and
   where the preview goes.
