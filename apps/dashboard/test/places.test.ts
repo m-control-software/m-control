@@ -395,6 +395,27 @@ describe('the arrow keys', () => {
     expect(document.activeElement).toBe(controls[0]);
   });
 
+  it('down leads through the whole list of the sections, also to one that is scrolled away below "Close"', async () => {
+    const { page, press } = await openPage({ at: '/#/settings/keyboard' });
+    const put = (one: Element, y: number) => {
+      one.getBoundingClientRect = () => new DOMRect(0, y, 50, 48);
+    };
+    // As in a window of 640 × 240.
+    for (const one of page.querySelectorAll('a, button')) put(one, -500);
+    const sections = [
+      ...page.querySelectorAll<HTMLElement>('.sections-list a'),
+    ];
+    for (const [i, one] of sections.entries()) put(one, 24 + i * 52);
+    const close = page.querySelector<HTMLElement>('.sections > .btn')!;
+    put(close, 178);
+    sections[2].focus();
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(sections[3]);
+    put(close, 230);
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(close);
+  });
+
   describe('in the page of a section', () => {
     /** jsdom lays nothing out, so the page says how high it is, and where everything on it is. */
     async function openLow(at: string) {

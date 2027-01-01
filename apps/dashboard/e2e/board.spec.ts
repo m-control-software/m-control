@@ -42,6 +42,7 @@ test('by finger alone: another brightness, and back to a board that went on', as
   const root = board.locator('html');
   await expect(root).not.toHaveAttribute('data-mode');
   await board.getByRole('link', { name: 'Settings' }).tap();
+  await board.getByRole('link', { name: 'Appearance' }).tap();
   await board.getByRole('radio', { name: 'Light' }).tap();
   await expect(root).toHaveAttribute('data-mode', 'light');
 

@@ -145,6 +145,10 @@ button that saves it.
 - **WHEN** the user moves to "About" with the arrow keys and presses Enter
 - **THEN** the page shows the section About
 
+#### Scenario: A section that is scrolled away
+- **WHEN** the window is 640 × 240, and the user presses the down arrow from the first section of the list on
+- **THEN** the focus goes through all sections and then to "Close", and each one comes into view
+
 #### Scenario: The lane stays
 - **WHEN** a section is open on the strip, on the desktop or on the ultrawide
 - **THEN** the lane is where it was and can be read
