@@ -1,5 +1,6 @@
-import type { Notice } from '@m-control/contracts';
+import { type Notice, SETTING_DEFAULTS } from '@m-control/contracts';
 import { durationText } from '@m-control/tokens';
+import type { ChangeResult } from './change-settings';
 import type { HubState } from './hub';
 import { timeOfDay } from '../time';
 
@@ -21,6 +22,9 @@ export interface Words {
 const HUB_OPEN = 'mctl hub open';
 const HUB_STATUS = 'mctl hub status';
 const HUB_DEVICES = 'mctl hub devices';
+
+/** "1 minute", "5 minutes". */
+export const minutes = (n: number) => count(n, 'minute');
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -166,6 +170,44 @@ export function boardWords(devices: number) {
   };
 }
 
+/**
+ * The section Alerts. Its rows say what the limits do today, and `yet` what they do not do: the page never claims
+ * more than is true. With the first alert (B-209) the rows become those of the design, and `yet` goes.
+ */
+export const LIMITS = {
+  rows: {
+    alertMin: 'Mark on the wait bars at',
+    takeoverMin: 'Wait bars are full at',
+  },
+  yet: 'No alert comes yet. Until then the limits move the wait bars.',
+};
+
+/** Why the limits are not what somebody has just chosen, or cannot be chosen. null: there is nothing to say. */
+export function limitsWords(
+  why: Exclude<ChangeResult, 'ok'> | 'silent' | null
+): Words | null {
+  switch (why) {
+    case 'silent':
+      return {
+        is: 'The hub does not answer. The limits can be changed when it is back.',
+      };
+    case 'crossed':
+      return {
+        is: 'Not changed. The other limit was changed on another screen.',
+      };
+    case 'failed':
+      return { is: 'The hub could not save this. Its log says why.' };
+    case 'no-answer':
+      return {
+        is: 'The hub did not answer. Look at the value when it is back.',
+      };
+    // The whole page says that in a moment.
+    case 'not-signed-in':
+    case null:
+      return null;
+  }
+}
+
 export interface NoticeWords {
   /** For the row in the lane, after "Hub: ". */
   short: string;
@@ -180,7 +222,7 @@ export const NOTICES: Record<Notice['kind'], NoticeWords> = {
   'store-replaced': {
     short: 'began an empty store',
     is: 'The hub began an empty store',
-    more: 'Its store was damaged when it started, so what it had kept is gone.',
+    more: `Its store was damaged when it started, so what it had kept is gone. The limits of a wait are ${SETTING_DEFAULTS.alertMin} and ${SETTING_DEFAULTS.takeoverMin} minutes again.`,
     todo: WHERE,
   },
   'devices-lost': {

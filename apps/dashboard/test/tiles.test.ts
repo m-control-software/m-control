@@ -1,7 +1,7 @@
 import type { AgentSession } from '@m-control/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HubState } from '../src/hub/hub';
-import { sessionOf } from './fake-hub';
+import { sessionOf, settingsOf } from './fake-hub';
 import { openPage, SIGNED_IN, textOf } from './page';
 
 /** The board of the page: what is on it, what changes it, and what does not. */
@@ -88,6 +88,27 @@ async function changesOf(target: Node, act: () => Promise<void>) {
   watch.disconnect();
   return changes;
 }
+
+describe('the bars of the waits', () => {
+  it('follow the limits of the hub at once', async () => {
+    const { page, hub, pass } = await board([
+      session(1, { status: 'awaiting-input', statusSince: ago(15 * MIN) }),
+      session(2),
+    ]);
+    const bars = () =>
+      [...page.querySelectorAll<HTMLElement>('.wait')].map((bar) => [
+        bar.querySelector('i')!.style.width,
+        Math.round(parseFloat(bar.style.getPropertyValue('--wait-mark-at'))),
+      ]);
+    expect(bars()).toEqual([['50%', 33]]);
+    hub.settings.set(settingsOf(20, 60));
+    await pass();
+    expect(bars()).toEqual([['25%', 33]]);
+    hub.settings.set(settingsOf(10, 60));
+    await pass();
+    expect(bars()).toEqual([['25%', 17]]);
+  });
+});
 
 describe('the board', () => {
   it('has one tile for each session, in the order of the hub, and a spot for the next ones', async () => {

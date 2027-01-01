@@ -111,7 +111,7 @@ describe('the notices', () => {
     [
       'store-replaced',
       'Hub: began an empty store',
-      'The hub began an empty store Its store was damaged when it started, so what it had kept is gone. mctl hub status says where the damaged file is.',
+      'The hub began an empty store Its store was damaged when it started, so what it had kept is gone. The limits of a wait are 10 and 30 minutes again. mctl hub status says where the damaged file is.',
     ],
     [
       'devices-lost',
@@ -170,7 +170,7 @@ describe('the notices', () => {
   it('let nobody reach what is below them', async () => {
     const { row, page, settle, press, click } =
       await withNotices('store-replaced');
-    const below = page.querySelector<HTMLElement>('main [role=radio]')!;
+    const below = page.querySelector<HTMLElement>('main .page button')!;
     expect(below.closest('[inert]')).toBeNull();
     row()?.click();
     await settle();
@@ -189,6 +189,40 @@ describe('the notices', () => {
     expect(page.querySelector('mc-board')?.closest('[inert]')).not.toBeNull();
     await press('Escape');
     expect(page.querySelector('mc-board')?.closest('[inert]')).toBeNull();
+  });
+
+  it('keep the focus with every arrow key, and only their own controls get it', async () => {
+    const { row, page, settle, press } = await withNotices(
+      'store-replaced',
+      'devices-lost'
+    );
+    row()?.click();
+    await settle();
+    // As on a desktop: "Settings" is above and on the right, and nearer than the next notice.
+    const put = (one: Element, x: number, y: number) => {
+      one.getBoundingClientRect = () => new DOMRect(x, y, 50, 40);
+    };
+    for (const one of page.querySelectorAll('a, button')) put(one, 0, 20);
+    put(page.querySelector('.bar .btn')!, 460, 0);
+    const [first, second] = page.querySelectorAll('.notice .btn');
+    put(page.querySelector('.notice-text')!, 400, 50);
+    put(first, 450, 100);
+    put(second, 450, 400);
+    const at = () => document.activeElement;
+    // Nothing is up there but the text, which the browser scrolls.
+    expect((await press('ArrowUp')).defaultPrevented).toBe(false);
+    expect(at()).toBe(page.querySelector('.notice-text'));
+    await press('ArrowDown');
+    expect(at()).toBe(first);
+    expect((await press('ArrowUp')).defaultPrevented).toBe(false);
+    expect((await press('ArrowRight')).defaultPrevented).toBe(false);
+    expect(at()).toBe(first);
+    await press('ArrowDown');
+    expect(at()).toBe(second);
+    // From the lane, where Tab leads to, they lead back.
+    row()?.focus();
+    await press('ArrowRight');
+    expect(at()?.closest('[role=dialog]')).not.toBeNull();
   });
 
   it('close one by one, each after its second', async () => {

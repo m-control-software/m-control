@@ -1066,13 +1066,6 @@
 .col > .row {
   justify-content: space-between;
 }
-/* The keys and what they do. */
-.shortcuts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--sp-5) var(--sp-6);
-  font-size: var(--fs-item);
-}
 .stepper {
   display: flex;
   align-items: center;
@@ -1097,10 +1090,6 @@
 .col:not(.full) .choices {
   min-width: 0;
 }
-.choices.themes {
-  gap: var(--sp-2);
-  grid-auto-rows: calc(var(--u) * 35.8);
-}
 .pick .on-only {
   display: none;
 }
@@ -1109,29 +1098,6 @@
 }
 .page .pick.on .on-only {
   display: block;
-}
-.pick.theme {
-  background: var(--c-panel);
-  color: var(--c-ink);
-  display: grid;
-  align-items: stretch;
-  justify-content: stretch;
-  grid-template-rows: minmax(0, 1fr) calc(var(--u) * 11);
-  padding: var(--sp-2) var(--sp-2) 0;
-  gap: 0;
-  font-size: var(--fs-theme);
-  box-shadow: inset 0 0 0 var(--line-control) var(--c-edge);
-}
-.page .pick.theme.on {
-  box-shadow: inset 0 0 0 var(--line-selected) var(--c-ink);
-}
-.swatches {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--sp-1);
-}
-.swatches i {
-  border-radius: var(--r-swatch);
 }
 .page .limits .wait {
   height: calc(var(--u) * 5);
@@ -1148,15 +1114,11 @@
   transform: translateX(-50%);
 }
 
-/* ── agents, about ── */
+/* ── agents ── */
 .agent {
   border-bottom: var(--line-hair) solid var(--c-edge);
   min-height: calc(var(--u) * 15);
   padding-bottom: var(--sp-3);
-}
-.about .logo {
-  height: calc(var(--u) * 13);
-  margin-bottom: var(--sp-3);
 }
 
 /* ── desktop and ultrawide ── */

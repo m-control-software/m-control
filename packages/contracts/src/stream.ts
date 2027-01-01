@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { KnownDevice, type Scope } from './access.js';
 import { AgentSession } from './session.js';
+import { SharedSettings } from './settings.js';
 import { Id, Time } from './values.js';
 
 /** What the event stream reports on. Each topic declares who may read it. */
@@ -12,6 +13,7 @@ export interface Topic {
 export const TOPICS = {
   sessions: { scope: 'status', entity: AgentSession },
   devices: { scope: 'admin', entity: KnownDevice },
+  settings: { scope: 'status', entity: SharedSettings },
 } as const satisfies Record<string, Topic>;
 
 /**
@@ -117,6 +119,9 @@ export const StreamSnapshot = z
     devices: z
       .array(KnownDevice)
       .describe('Empty for a client that may not see them.'),
+    settings: SharedSettings.nullable().describe(
+      'null: this client may not read them.'
+    ),
   })
   .describe(
     'Everything that this client may see. It replaces all that the client has.'
@@ -144,6 +149,18 @@ export const DeviceChanged = z
   })
   .describe('The whole state of one device. A new one comes as this.');
 export type DeviceChanged = z.infer<typeof DeviceChanged>;
+
+export const SettingsChanged = z
+  .object({
+    type: z.literal('changed'),
+    topic: z.literal('settings'),
+    cursor: Cursor,
+    entity: SharedSettings,
+  })
+  .describe(
+    'All shared settings after a change of one or more. Whoever made the change gets it too. They are never gone, so there is no other message for them.'
+  );
+export type SettingsChanged = z.infer<typeof SettingsChanged>;
 
 export const SessionGone = z
   .object({
@@ -178,7 +195,11 @@ export type DeviceGone = z.infer<typeof DeviceGone>;
 export const StreamMessage = z.discriminatedUnion('type', [
   StreamStart,
   StreamSnapshot,
-  z.discriminatedUnion('topic', [SessionChanged, DeviceChanged]),
+  z.discriminatedUnion('topic', [
+    SessionChanged,
+    DeviceChanged,
+    SettingsChanged,
+  ]),
   z.discriminatedUnion('topic', [SessionGone, DeviceGone]),
 ]);
 export type StreamMessage = z.infer<typeof StreamMessage>;

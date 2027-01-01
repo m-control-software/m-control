@@ -77,7 +77,7 @@ describe('a code that comes into an open page', () => {
     for (const code of ['one', 'two']) {
       await goTo(`#code=${code}`);
       await settle();
-      expect(location.hash).toBe('#/settings/appearance');
+      expect(location.hash).toBe('#/settings/alerts');
       expect(page.querySelector('mc-settings')).not.toBeNull();
     }
     expect(codes).toEqual(['one', 'two']);
@@ -104,6 +104,6 @@ describe('a code that comes into an open page', () => {
     await goTo('#/settings');
     await goTo('#code=');
     expect(codes).toEqual([]);
-    expect(location.hash).toBe('#/settings/appearance');
+    expect(location.hash).toBe('#/settings/alerts');
   });
 });

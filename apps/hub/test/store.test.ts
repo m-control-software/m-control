@@ -173,6 +173,75 @@ describe('the store', () => {
   });
 });
 
+describe('the settings in the store', () => {
+  const NAMES = ['alertMin', 'takeoverMin'];
+  /** The rows of a file that no hub has open. */
+  const rows = () => {
+    const db = new DatabaseSync(at('hub.db'));
+    try {
+      return Object.fromEntries(
+        db
+          .prepare('SELECT name, value FROM settings')
+          .all()
+          .map(({ name, value }) => [name, value])
+      );
+    } finally {
+      db.close();
+    }
+  };
+  const read = async (opening = open()) => {
+    const store = await opening;
+    const found = store.settings.read(NAMES);
+    store.close();
+    return found;
+  };
+  const write = async (values: Record<string, unknown>) => {
+    const store = await open();
+    store.settings.write(values);
+    store.close();
+  };
+
+  it('are there after a restart, and nothing is when nobody wrote', async () => {
+    expect(await read()).toEqual({});
+    expect(rows()).toEqual({});
+    await write({ alertMin: 15, takeoverMin: 30 });
+    await write({ alertMin: 20, takeoverMin: 30 });
+    expect(await read()).toEqual({ alertMin: '20', takeoverMin: '30' });
+  });
+
+  it('leave a setting alone that this hub does not know', async () => {
+    (await open()).close();
+    const db = new DatabaseSync(at('hub.db'));
+    db.exec(`INSERT INTO settings (name, value) VALUES ('quiet', '"22:00"')`);
+    db.close();
+    await write({ alertMin: 15, takeoverMin: 30 });
+    expect(await read()).toEqual({ alertMin: '15', takeoverMin: '30' });
+    expect(rows()).toMatchObject({ quiet: '"22:00"' });
+  });
+
+  it('are written all together or not at all', async () => {
+    await write({ alertMin: 15, takeoverMin: 30 });
+    const store = await open();
+    // JSON has no word for the second one.
+    expect(() =>
+      store.settings.write({ alertMin: 20, takeoverMin: undefined })
+    ).toThrow();
+    store.settings.write({ alertMin: 25, takeoverMin: 30 });
+    store.close();
+    expect(rows()).toEqual({ alertMin: '25', takeoverMin: '30' });
+  });
+
+  it('are still there after an older hub without them had the store', async () => {
+    await write({ alertMin: 15, takeoverMin: 45 });
+    await record(1, open(OLD, { migrations: MIGRATIONS.slice(0, 2) }));
+    expect(await read(open(NEW))).toEqual({
+      alertMin: '15',
+      takeoverMin: '45',
+    });
+    expect(recorded()).toEqual([idOf(1)]);
+  });
+});
+
 describe('a newer layout', () => {
   it('keeps the records, and a copy from before', async () => {
     await record(1);

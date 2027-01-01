@@ -1,11 +1,9 @@
-import type { AgentSession, SessionStatus } from '@m-control/contracts';
-import {
-  STATUSES,
-  WAIT_LIMITS,
-  durationText,
-  readText,
-  wordsOf,
-} from '@m-control/tokens';
+import type {
+  AgentSession,
+  SessionStatus,
+  SharedSettings,
+} from '@m-control/contracts';
+import { STATUSES, durationText, readText, wordsOf } from '@m-control/tokens';
 
 /** Every sentence that a tile says, and nothing else has one. */
 
@@ -62,15 +60,21 @@ export interface TileWords {
   time: string;
   /** How much of the way to a takeover a wait has gone, in per cent. null: it does not wait. */
   waited: number | null;
+  /** Where the bar of a wait has its mark, in per cent: the alert limit. */
+  markAt: number;
   /** All of it, for a screen reader. */
   label: string;
 }
+
+/** In minutes: where the bar of a wait has its mark, and where it is full. */
+export type WaitLimits = Pick<SharedSettings, 'alertMin' | 'takeoverMin'>;
 
 /** What a tile needs to know besides its session. */
 export interface Moment {
   now: number;
   /** When the hub was heard, if it does not answer now. null: it does. */
   silentSince: number | null;
+  limits: WaitLimits;
 }
 
 const NO_PROJECT: Forms = ['Project unknown', 'No name', '?'];
@@ -102,7 +106,7 @@ function lastLine(session: AgentSession): Forms {
 }
 
 export function tileWords(session: AgentSession, moment: Moment): TileWords {
-  const { now, silentSince } = moment;
+  const { now, silentSince, limits } = moment;
   // Nobody knows now what it does. What was unknown before says that already.
   const isLost = silentSince !== null && session.status !== 'unknown';
   const status = isLost ? 'stale' : session.status;
@@ -135,6 +139,10 @@ export function tileWords(session: AgentSession, moment: Moment): TileWords {
   const branch = session.branch ?? '';
   const agent = AGENT[session.agent];
   const { surface } = session;
+  const bar = waitBar(
+    statusSince === null ? 0 : (now - statusSince) / MIN_MS,
+    limits
+  );
   return {
     status,
     from: surface ? [`${agent} · ${PLACE[surface]}`, agent] : [agent],
@@ -146,7 +154,8 @@ export function tileWords(session: AgentSession, moment: Moment): TileWords {
     last,
     was: isLost ? last.at(-1)! : '',
     time,
-    waited: needsYou ? waitedPart(statusSince, now) : null,
+    waited: needsYou ? bar.part : null,
+    markAt: bar.markAt,
     label: [
       typeof project === 'string' ? project : project[0],
       title,
@@ -160,10 +169,16 @@ export function tileWords(session: AgentSession, moment: Moment): TileWords {
   };
 }
 
-function waitedPart(since: number | null, now: number): number {
-  if (since === null) return 0;
-  const part = (now - since) / MIN_MS / WAIT_LIMITS.takeoverMin;
-  return Math.floor(Math.min(1, Math.max(0, part)) * 100);
+/** The bar of a wait of so many minutes: how much of it is full, and where its mark is, in per cent. */
+export function waitBar(
+  minutes: number,
+  { alertMin, takeoverMin }: WaitLimits
+) {
+  const part = Math.min(1, Math.max(0, minutes / takeoverMin));
+  return {
+    part: Math.floor(part * 100),
+    markAt: (alertMin / takeoverMin) * 100,
+  };
 }
 
 /** How many sessions of some kind there are among those that are not shown. */

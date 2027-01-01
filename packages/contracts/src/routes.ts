@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Scope } from './access.js';
+import { SettingsChange, SharedSettings } from './settings.js';
 import { SignIn, SignedIn } from './sign-in.js';
 
 interface AnyRoute {
@@ -43,5 +44,12 @@ export const ROUTES = {
     scope: 'public',
     body: SignIn,
     response: SignedIn,
+  },
+  changeSettings: {
+    method: 'POST',
+    path: '/api/settings',
+    scope: 'admin',
+    body: SettingsChange,
+    response: SharedSettings,
   },
 } as const satisfies Record<string, Route>;

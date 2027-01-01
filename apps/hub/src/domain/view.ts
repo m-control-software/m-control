@@ -4,6 +4,7 @@ import {
   type KnownDevice,
   type Notice,
   SESSION_CONTENT,
+  type SharedSettings,
   TOPICS,
 } from '@m-control/contracts';
 
@@ -19,6 +20,7 @@ export type TopicName = keyof typeof TOPICS;
 export interface Entities {
   sessions: AgentSession;
   devices: KnownDevice;
+  settings: SharedSettings;
 }
 
 /** How much of an entity a device may see. A higher one has all of a lower one. */
@@ -46,6 +48,7 @@ const AMOUNTS: {
       : WITHOUT_CONTENT;
   },
   devices: () => ALL,
+  settings: () => ALL,
 };
 
 function amountOf<Topic extends TopicName>(

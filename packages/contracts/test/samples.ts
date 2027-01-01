@@ -59,12 +59,14 @@ const device = {
   scopes: ['status', 'content'],
 };
 const knownDevice = { ...device, client: 'browser', createdAt: TIME };
+const settings = { hubId: HUB, alertMin: 10, takeoverMin: 30 };
 const hello = { type: 'hello', credential: 'x', cursor: CURSOR };
 const snapshot = {
   type: 'snapshot',
   cursor: CURSOR,
   sessions: [session],
   devices: [knownDevice],
+  settings,
 };
 const changed = {
   type: 'changed',
@@ -77,6 +79,12 @@ const deviceChanged = {
   topic: 'devices',
   cursor: CURSOR,
   entity: knownDevice,
+};
+const settingsChanged = {
+  type: 'changed',
+  topic: 'settings',
+  cursor: CURSOR,
+  entity: settings,
 };
 const gone = {
   type: 'gone',
@@ -301,6 +309,10 @@ export const SAMPLES: Record<string, Samples> = {
     valid: {
       'with a session and a device': snapshot,
       'with none': { ...snapshot, sessions: [], devices: [] },
+      'for a client that may not read the settings': {
+        ...snapshot,
+        settings: null,
+      },
       'with a field more': { ...snapshot, more: 1 },
     },
     invalid: {
@@ -308,6 +320,10 @@ export const SAMPLES: Record<string, Samples> = {
       ...eachMissing(snapshot),
       'with half a session': { ...snapshot, sessions: [{ id: ID }] },
       'with half a device': { ...snapshot, devices: [device] },
+      'with one limit': {
+        ...snapshot,
+        settings: without(settings, 'alertMin'),
+      },
     },
   },
   SessionChanged: {
@@ -338,6 +354,21 @@ export const SAMPLES: Record<string, Samples> = {
       'on another topic': { ...deviceChanged, topic: 'sessions' },
     },
   },
+  SettingsChanged: {
+    valid: {
+      'with both limits': settingsChanged,
+      'with a field more': { ...settingsChanged, more: 1 },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(settingsChanged),
+      'with only what changed': {
+        ...settingsChanged,
+        entity: { hubId: HUB, alertMin: 15 },
+      },
+      'on another topic': { ...settingsChanged, topic: 'devices' },
+    },
+  },
   SessionGone: {
     valid: { complete: gone, 'with a field more': { ...gone, more: 1 } },
     invalid: { ...NOT_AN_OBJECT, ...eachMissing(gone) },
@@ -354,7 +385,15 @@ export const SAMPLES: Record<string, Samples> = {
     },
   },
   StreamMessage: {
-    valid: { start, snapshot, changed, deviceChanged, gone, deviceGone },
+    valid: {
+      start,
+      snapshot,
+      changed,
+      deviceChanged,
+      settingsChanged,
+      gone,
+      deviceGone,
+    },
     invalid: {
       ...NOT_AN_OBJECT,
       'of a client': hello,
@@ -365,10 +404,53 @@ export const SAMPLES: Record<string, Samples> = {
         topic: 'devices',
       },
       'gone on an unknown topic': { ...gone, topic: 'x' },
+      'settings that are gone': { ...gone, topic: 'settings' },
       'gone without a topic': without(gone, 'topic'),
       'of an unknown type': { ...gone, type: 'x' },
       'without a type': without(gone, 'type'),
       'of one type with the fields of another': { ...start, type: 'gone' },
+    },
+  },
+  SharedSettings: {
+    valid: {
+      'as at first': settings,
+      'at their lowest': { ...settings, alertMin: 1, takeoverMin: 2 },
+      'at their highest': { ...settings, alertMin: 1439, takeoverMin: 1440 },
+      'with a field more': { ...settings, more: 1 },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(settings),
+      'with half a minute': { ...settings, alertMin: 7.5 },
+      'with an alert limit of 0': { ...settings, alertMin: 0 },
+      'with an alert limit of a day': { ...settings, alertMin: 1440 },
+      'with a takeover limit of 1': { ...settings, takeoverMin: 1 },
+      'with a takeover limit above a day': { ...settings, takeoverMin: 1441 },
+      'with a text': { ...settings, takeoverMin: '30' },
+      'with a limit that is not known': { ...settings, alertMin: null },
+    },
+  },
+  SettingsChange: {
+    valid: {
+      'of one limit': { idempotencyKey: ID, alertMin: 15 },
+      'of the other one': { idempotencyKey: ID, takeoverMin: 45 },
+      'of both': { idempotencyKey: ID, alertMin: 15, takeoverMin: 45 },
+      'of none': { idempotencyKey: ID },
+      // Only the hub knows the other limit, so only the hub can say no.
+      'that crosses': { idempotencyKey: ID, alertMin: 45, takeoverMin: 15 },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      'without its key': { alertMin: 15 },
+      'with a setting that it does not know': { idempotencyKey: ID, quiet: 1 },
+      'with a hub': { idempotencyKey: ID, hubId: HUB },
+      'with null for a limit': { idempotencyKey: ID, alertMin: null },
+      'with half a minute': { idempotencyKey: ID, alertMin: 7.5 },
+      'with an alert limit of 0': { idempotencyKey: ID, alertMin: 0 },
+      'with a takeover limit above a day': {
+        idempotencyKey: ID,
+        takeoverMin: 1441,
+      },
     },
   },
   Action: {

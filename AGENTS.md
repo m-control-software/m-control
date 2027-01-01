@@ -19,7 +19,7 @@ processes, growing into a control center for one developer's working day
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
 | `packages/agents` | `@m-control/agents`, the sessions of AI agents: what is known about each, and the status that follows. It reads Claude Code. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
-| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream, the page of the dashboard and the sessions of Claude Code. |
+| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream, the settings that all screens share, the page of the dashboard and the sessions of Claude Code. |
 | `apps/dashboard` | `@m-control/dashboard`, the page that the hub serves, in Angular. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |

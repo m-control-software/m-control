@@ -10,6 +10,7 @@ interface ActionEntry extends Pick<AuditEntry, 'at' | 'device'> {
   kind: 'action';
   action: string;
   key: string;
+  subject: string;
 }
 
 /** Gives the number of the record. */
@@ -18,12 +19,14 @@ export function insertRecord(
   entry: AuditEntry | ActionEntry
 ): number {
   const { id, client, place, scopes } = entry.device;
-  const [action, key] =
-    entry.kind === 'action' ? [entry.action, entry.key] : [null, null];
+  const [action, key, subject] =
+    entry.kind === 'action'
+      ? [entry.action, entry.key, entry.subject]
+      : [null, null, null];
   const { lastInsertRowid } = db
     .prepare(
-      `INSERT INTO audit (at, kind, device_id, client, place, scopes, action, key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO audit (at, kind, device_id, client, place, scopes, action, key, subject)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       entry.at.toISOString(),
@@ -33,7 +36,8 @@ export function insertRecord(
       place,
       scopes.join(' '),
       action,
-      key
+      key,
+      subject
     );
   return Number(lastInsertRowid);
 }

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import * as path from 'path';
 import type { ActionLog } from '../../app/actions';
 import type { Audit } from '../../app/audit';
+import type { KeptSettings } from '../../app/settings';
 import { SqliteActionLog } from './actions';
 import { SqliteAudit } from './audit';
 import { StoreFiles } from './files';
@@ -18,6 +19,7 @@ import {
   tooNew,
 } from './messages';
 import { type Layout, MIGRATIONS, type Migration, migrate } from './migrations';
+import { SqliteSettings } from './settings';
 
 /**
  * `hub.db` in the state folder: what the hub has to know again after a restart. ADR-0018 says why
@@ -49,6 +51,7 @@ export interface StoreOptions {
 export interface Store {
   audit: Audit;
   actions: ActionLog;
+  settings: KeptSettings;
   /** Where the damaged store is that an empty one has replaced. null: nothing was lost. */
   readonly replaced: string | null;
   /** Who has added something that this hub does not know: "m-control 0.6.0". null: nobody. */
@@ -152,6 +155,7 @@ function partsOf(db: DatabaseSync) {
   return {
     audit,
     actions,
+    settings: new SqliteSettings(db),
     clean(now: Date) {
       audit.clean(now);
       actions.clean(now);
@@ -330,7 +334,7 @@ export async function openStore({
 /** A store that is gone when it is closed: for `--check`, and for tests. */
 export interface MemoryStore extends Pick<
   Store,
-  'audit' | 'actions' | 'clean' | 'close'
+  'audit' | 'actions' | 'settings' | 'clean' | 'close'
 > {
   db: DatabaseSync;
 }
@@ -348,7 +352,13 @@ export function openMemoryStore(migrations = MIGRATIONS): MemoryStore {
 }
 
 /** Writes and reads through every part, with a store in memory. */
-export function tryStore({ db, audit, actions, clean }: MemoryStore): void {
+export function tryStore({
+  db,
+  audit,
+  actions,
+  settings,
+  clean,
+}: MemoryStore): void {
   const device = {
     id: 'trial',
     client: 'other',
@@ -359,6 +369,7 @@ export function tryStore({ db, audit, actions, clean }: MemoryStore): void {
     device: { ...device, scopes: [] },
     key: 'k',
     action: 'a',
+    subject: 's',
     digest: 'd',
   };
   const count = () =>
@@ -378,9 +389,11 @@ export function tryStore({ db, audit, actions, clean }: MemoryStore): void {
   });
   const known = actions.find(device.id, request.key);
   const before = count();
+  settings.write({ trial: 5 });
   clean(new Date());
-  const found = [known?.answer?.content, ...before, ...count()];
-  if (found.join() !== '{},2,1,0,0')
+  const { trial } = settings.read(['trial']);
+  const found = [known?.answer?.content, ...before, ...count(), trial];
+  if (found.join() !== '{},2,1,0,0,5')
     throw new MControlError(
       'The store of this hub does not keep what it is given. Build it again.',
       'HUB_CHECK'
