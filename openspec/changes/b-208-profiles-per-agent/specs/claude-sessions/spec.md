@@ -9,9 +9,9 @@
 
 ### Requirement: The sessions are read from the config folder of each profile
 m-control SHALL read the sessions of Claude Code from the folder `sessions` in the config folder of each profile of
-Claude Code, and SHALL read no other folder. While the config names no profile of Claude Code, there SHALL be one: the
-folder that the variable `CLAUDE_CONFIG_DIR` names in the environment of the hub, and `.claude` in the home folder of
-the user when the variable is not set or empty.
+Claude Code, and SHALL read no other folder. While the config names no profile of Claude Code, or cannot be used, there
+SHALL be one: the folder that the variable `CLAUDE_CONFIG_DIR` names in the environment of the hub, and `.claude` in the home
+folder of the user when the variable is not set or empty.
 
 #### Scenario: The usual place
 - **WHEN** `CLAUDE_CONFIG_DIR` is not set, the config names no profile, and a session of Claude Code runs
@@ -37,12 +37,9 @@ every entry, and `CLAUDE_CONFIG_DIR` in the environment of the hub SHALL NOT cou
 - **WHEN** the config names a profile, and the hub was started with `CLAUDE_CONFIG_DIR` set to a third folder
 - **THEN** the third folder is not read
 
-## ADDED Requirements
-
 ### Requirement: Each profile is read by itself
 Each config folder SHALL be read once a second by itself, with its own time limit and its own state. A folder that
-does not exist, cannot be read, does not answer or is named as a path on another computer SHALL change nothing for
-the sessions of another folder. What this spec says of "the folder" SHALL hold for each of them.
+does not exist, cannot be read or does not answer SHALL change nothing for the sessions of another folder. What this spec says of "the folder" SHALL hold for each of them.
 
 #### Scenario: A folder that is not there yet
 - **WHEN** the config names a folder that does not exist, and sessions run in the usual folder
@@ -53,14 +50,11 @@ the sessions of another folder. What this spec says of "the folder" SHALL hold f
 - **WHEN** the listing of one folder never ends
 - **THEN** the sessions of the other folders are read once a second as before
 
-#### Scenario: A folder on another computer
-- **WHEN** one entry names `\\server\…`
-- **THEN** that folder is not read, the log says so, and the other folders are read
-
 ### Requirement: All profiles share the helper on Windows
 However many profiles are read, at most one helper SHALL run for one hub. Two reads that need start times at the same
 moment SHALL both be answered, one after the other. No read SHALL wait more than 2 seconds in all for its start
-times, also when another read asks before it.
+times, also when another read asks before it. While the helper has not given its first answer, no read SHALL wait for
+it at all.
 
 #### Scenario: Three profiles
 - **WHEN** a hub on Windows has read sessions of three profiles for an hour
@@ -69,6 +63,10 @@ times, also when another read asks before it.
 #### Scenario: Two reads at once
 - **WHEN** two profiles are read at the same moment, and the helper answers in time
 - **THEN** the sessions of both are verified
+
+#### Scenario: The helper is starting
+- **WHEN** a session starts in each of two profiles, and PowerShell needs 5 seconds to start
+- **THEN** both are shown within about two seconds, marked as not verified until it answers
 
 #### Scenario: A slow answer and a second read
 - **WHEN** the helper needs 3 seconds for the answer to one read, and another profile is read meanwhile
