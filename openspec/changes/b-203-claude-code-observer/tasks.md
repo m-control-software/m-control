@@ -90,12 +90,12 @@ Run one step with `pnpm verify --only=<step>`.
 
 ## 6. Measuring, and the documents
 
-- [ ] 6.1 `scripts/measure-sessions.mjs`: its 20 made-up sessions get made-up logs, and it prints the looks and the
+- [x] 6.1 `scripts/measure-sessions.mjs`: its 20 made-up sessions get made-up logs, and it prints the looks and the
       reads next to the budgets of decision 11. With `--logs` it reads the ends of the real logs of this machine and
       prints only how many there are and the longest way from the start of their last message to their end, in kB. A
       new test, `test/measure-sessions.int.test.ts`: `--logs` on a throwaway config folder with a marked text prints
       no part of it and no path. Verify: `pnpm vitest run test/measure-sessions.int.test.ts`
-- [ ] 6.2 The documents of `design.md`, "Documents", and `CHANGELOG.md`. Verify: `pnpm vitest run test/docs.int.test.ts`
+- [x] 6.2 The documents of `design.md`, "Documents", and `CHANGELOG.md`. Verify: `pnpm vitest run test/docs.int.test.ts`
 - [ ] 6.3 `pnpm verify`, and its last line in the HANDOFF. Not checked here, for the HANDOFF: the eight steps for the
       owner on Windows, and what `--logs` prints on both machines.
 

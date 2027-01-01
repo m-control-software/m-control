@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **"Done, not read" and "Failed" for the sessions of Claude Code.** When Claude has finished an answer, the tile says "Done, not read"
+  within one to two seconds, until your next prompt. When a turn ended with an error, such as a limit, a full context or an overloaded
+  service, it says "Failed". After Esc or a denied permission it says "Idle", as before. A dialog that stops a turn, as when auto mode
+  cannot run its check, always says "Probably needs an answer", and your own menu, such as `/config`, no longer does after a turn that
+  has ended: the tile stays as it was. A command that runs on in the background, such as a dev server, no longer makes a session
+  "Probably working": the answer is there, so the tile says so. For all this the hub looks at the end of the log of a chat, only while no
+  turn runs. It takes the kind and the time of the last message and how it stopped, and no text: nothing of what was said is on a screen, in a
+  message or in its log. When a log cannot be read, the session is shown from its session file, as before, and the log of the hub says so
+  with a process id and one word. `node scripts/measure-sessions.mjs --logs` says how far the last messages of your logs are from their
+  ends, in numbers. The specs are `claude-sessions` and `hub`.
 - **The alert limit and the takeover limit are settings that all screens share.** Settings has a fourth section, Alerts, which opens
   first: each limit has a minus and a plus, in steps of 5 minutes, up to 120. They set the scale of the bar of every session that waits:
   its mark is at the alert limit, and it is full at the takeover limit. No alert comes yet, and the section says so. A change is on every
