@@ -30,10 +30,12 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir, userInfo } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { text } from 'node:stream/consumers';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -164,11 +166,17 @@ async function checkHubs(version, dev) {
 /** The page names the version of its hub, and every file that it names is there. */
 async function checkPage({ address, version }) {
   const get = async (path) => {
-    const answer = await fetch(new URL(path, address), {
-      signal: AbortSignal.timeout(10_000),
+    // Not fetch(): it keeps a connection, and the hub before had the same address.
+    const asked = request(new URL(path, address), {
+      agent: false,
+      timeout: 10_000,
     });
-    assert.equal(answer.status, 200, `${path} of ${version}`);
-    return answer.text();
+    asked.on('timeout', () => asked.destroy(new Error(`no answer: ${path}`)));
+    asked.end();
+    const [answer] = await once(asked, 'response');
+    const body = await text(answer);
+    assert.equal(answer.statusCode, 200, `${path} of ${version}`);
+    return body;
   };
   const page = await get('/');
   assert.ok(page.includes(`content="${version}"`), page);
