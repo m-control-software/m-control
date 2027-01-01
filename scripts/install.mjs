@@ -4,6 +4,8 @@
 // also check Node and pnpm first.
 //
 //   node scripts/install.mjs    build this commit, install it, and switch to it
+//     --with-webview2[=<file>]  fetch the WebView2 SDK too, for the window on Windows. The user has to have said yes:
+//                               install.ps1 asks. <file> is where the package is kept, for CI
 //
 // It builds by itself, and looks at the commit before the build, after it and after
 // the copy. So a version is never put together from two commits, also when an agent
@@ -57,6 +59,7 @@ const MCTL = 'apps/mctl/dist/bundle';
 const HUB = 'apps/hub/dist/bundle';
 const BUNDLES = [MCTL, HUB];
 const LAUNCHER = 'scripts/launcher';
+const WINDOW = 'apps/kiosk/src';
 
 /** What a version is made from. Changes here must be committed first. */
 const SOURCES = [
@@ -162,9 +165,12 @@ const entriesOf = (dir) =>
 
 /** Every file of the new version: its path there -> where it comes from. */
 function versionFiles() {
-  const files = new Map([
-    ['after-switch.js', join(repoRoot, LAUNCHER, 'after-switch.js')],
-  ]);
+  const files = new Map(
+    ['after-switch.js', 'window.js'].map((name) => [
+      name,
+      join(repoRoot, LAUNCHER, name),
+    ])
+  );
   for (const folder of BUNDLES) {
     const bundle = join(repoRoot, folder);
     if (!existsSync(join(bundle, 'index.js'))) {
@@ -176,7 +182,8 @@ function versionFiles() {
     for (const { name, isFile } of entriesOf(bundle))
       if (isFile) files.set(join(folder, name), join(bundle, name));
   }
-  for (const file of git('ls-files', '-z', '--', 'tools').split('\0')) {
+  // A version has the sources of the window, and each computer makes the program: see launcher/window.js.
+  for (const file of git('ls-files', '-z', '--', 'tools', WINDOW).split('\0')) {
     // tools/<category>/<id>/test/
     if (file !== '' && file.split('/')[3] !== 'test')
       files.set(file, join(repoRoot, file));
@@ -455,6 +462,36 @@ function updateConfig() {
 }
 
 /**
+ * Gets what the window is compiled with. Without it everything else works, so a download that fails, or that is not the
+ * expected file, stops nothing. In PowerShell, which uses the proxy of a company and can check a signature.
+ */
+function fetchSdk({ kept }) {
+  if (!isWindows) return;
+  const env = { ...process.env };
+  // The modules of PowerShell 7 break 5.1, and it finds its own.
+  delete env.PSModulePath;
+  const r = spawnSync(
+    join(
+      process.env.SystemRoot ?? 'C:\\Windows',
+      'System32/WindowsPowerShell/v1.0/powershell.exe'
+    ),
+    [
+      ...['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned'],
+      ...['-File', join(repoRoot, 'scripts', 'kiosk-sdk.ps1')],
+      ...['-Folder', join(home, 'window', 'sdk'), '-Yes'],
+      ...(kept ? ['-Package', kept] : []),
+    ],
+    { stdio: 'inherit', env }
+  );
+  if (r.status !== 0) {
+    console.log(
+      'WARN The WebView2 SDK could not be used, see above. Everything else is installed.\n' +
+        '     To try again: scripts\\install.ps1 -Window yes'
+    );
+  }
+}
+
+/**
  * Deletes every version but the current one, the previous one and `last`: the one
  * that was current until now, whose tools can still be running. A folder is
  * renamed first: that fails as a whole while it is in use, so no version is ever
@@ -486,7 +523,7 @@ function removeOldVersions(last) {
   }
 }
 
-async function install() {
+async function install(sdk) {
   if (!(await launcher.takeLock(app))) throw new InstallError(launcher.LOCKED);
   check();
   const name = versionName();
@@ -510,16 +547,19 @@ async function install() {
   }
   // Earlier installers copied an unused config template here.
   rmSync(join(home, 'config.template.json'), { force: true });
+  if (sdk) fetchSdk(sdk);
   launcher.afterSwitch(app, version);
   removeOldVersions(last);
 }
 
-if (process.argv.length > 2) {
-  console.error('Usage: node scripts/install.mjs (it takes no arguments)');
+const [option, ...more] = process.argv.slice(2);
+const asked = /^--with-webview2(?:=(.+))?$/.exec(option ?? '');
+if ((option !== undefined && !asked) || more.length > 0) {
+  console.error('Usage: node scripts/install.mjs [--with-webview2[=<file>]]');
   process.exit(2);
 }
 try {
-  await install();
+  await install(asked ? { kept: asked[1] } : undefined);
 } catch (err) {
   // Anything else is a bug or a full disk, and its stack helps.
   console.error(

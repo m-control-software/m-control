@@ -513,6 +513,7 @@ describe('a stop that takes long', { timeout: LIMIT }, () => {
     expect(box.logLines().at(-1)).toMatchObject({ event: 'stop-too-slow' });
     const after = await box.mctl(['hub', 'status']);
     expect(after.stdout).toContain('did not stop cleanly');
+    expect(after.stdout).toContain('It was told to stop');
   });
 });
 

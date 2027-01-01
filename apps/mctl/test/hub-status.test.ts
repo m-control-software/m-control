@@ -82,6 +82,23 @@ describe('the hub before', () => {
 });
 
 describe('stop', () => {
+  // Or whatever looks after the hub would start one that the user has just stopped.
+  it('writes down that nobody wants a hub, also when the last one had crashed', async () => {
+    write(1);
+    expect(await status(() => undefined)).not.toContain('told to stop');
+    expect(await runHub(['stop'])).toBe(0);
+    output = '';
+    const after = await status(() => undefined);
+    expect(after).toContain('did not stop cleanly');
+    expect(after).toContain('It was told to stop');
+  });
+
+  it('leaves no record where there was none', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
+    expect(await runHub(['stop'])).toBe(0);
+    expect(fs.existsSync(hubRecordFile(state))).toBe(false);
+  });
+
   it.each([
     { outcome: 'nobody' },
     { outcome: 'foreign', orHub: null },

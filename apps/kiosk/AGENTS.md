@@ -6,7 +6,7 @@ spec `kiosk-window`.
 ## Rules
 
 - **C# 5 and .NET Framework 4.8, nothing newer.** The compiler is the `csc.exe` of Windows: no `?.`, no `$""`, no `nameof`. No
-  package but the WebView2 SDK, which `scripts/kiosk-build.ps1` fetches by its hash. This folder is no npm package.
+  package but the WebView2 SDK, which `scripts/kiosk-sdk.ps1` fetches by its hash. This folder is no npm package.
 - **The window never takes the keyboard.** The style `WS_EX_NOACTIVATE` does that, and the answers to `WM_MOUSEACTIVATE` and
   `WM_POINTERACTIVATE` are beside it. Nothing may call `Activate`, `Focus` or `SetForegroundWindow` on it.
 - **Never conclude from a message who has the keyboard.** At the first tap `WM_ACTIVATE` and the event for a new foreground window both

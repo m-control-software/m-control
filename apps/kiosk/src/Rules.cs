@@ -16,16 +16,20 @@ namespace MControl.Kiosk
     public sealed class Options
     {
         public const string Usage =
-            "m-control-window.exe --node=<node.exe> --mctl=<index.js of mctl> [--screen=<model or name>]\n"
-            + "m-control-window.exe --check [--screen=<model or name>]   List the screens, show no window, and say which screen it would take\n"
-            + "m-control-window.exe --stop                               End the window that runs from this folder";
+            "m-control-window.exe                     Look after the installed hub, and show the window on the screen that the config names\n"
+            + "m-control-window.exe --screen=<screen>   The same, on this screen: the id of its model, or its name\n"
+            + "m-control-window.exe --check             List the screens, show no window, and say which screen it takes\n"
+            + "m-control-window.exe --stop              End the one that runs from this folder. The hub goes on\n"
+            + "With --node=<node.exe> --mctl=<index.js of mctl> it only shows a window, for the hub of a checkout";
 
-        public string Node = "";
-        public string Mctl = "";
-        /// <summary>The id of a model or the name of a screen. null: the user has named none.</summary>
+        /// <summary>Both are "" in an installed one, which knows where they are.</summary>
+        public string Node = "", Mctl = "";
+        /// <summary>The id of a model or the name of a screen. null: the user has named none here.</summary>
         public string Screen;
-        public bool Check;
-        public bool Stop;
+        public bool Check, Stop;
+        /// <summary>The installer starts it again after it was replaced. Then no hub is started when none runs.</summary>
+        public bool AfterSwitch;
+        public bool IsOfCheckout { get { return Mctl != ""; } }
 
         public static Options Parse(string[] args)
         {
@@ -34,14 +38,15 @@ namespace MControl.Kiosk
             {
                 if (one == "--check") made.Check = true;
                 else if (one == "--stop") made.Stop = true;
+                else if (one == "--after-switch") made.AfterSwitch = true;
                 else if (one.StartsWith("--node=", StringComparison.Ordinal)) made.Node = ValueOf(one);
                 else if (one.StartsWith("--mctl=", StringComparison.Ordinal)) made.Mctl = ValueOf(one);
                 else if (one.StartsWith("--screen=", StringComparison.Ordinal)) made.Screen = ValueOf(one);
-                // So `--demo` is refused too: this window never shows made-up sessions.
+                // So `--demo` is refused too: this program never starts or shows made-up sessions.
                 else throw new UsageException("This option is not known.\n" + Usage);
             }
-            if (!made.Check && !made.Stop && (made.Node == "" || made.Mctl == ""))
-                throw new UsageException("--node and --mctl are missing.\n" + Usage);
+            if ((made.Node == "") != (made.Mctl == ""))
+                throw new UsageException("--node and --mctl go together.\n" + Usage);
             return made;
         }
 
@@ -184,6 +189,142 @@ namespace MControl.Kiosk
         public static int After(int failures)
         {
             return All[Math.Min(Math.Max(failures, 1), All.Length) - 1];
+        }
+
+        /// <summary>While it is not clear what is with the hub: from 15 seconds to 10 minutes.</summary>
+        public static int Unclear(int times)
+        {
+            return Math.Min(15000 << Math.Min(times, 6), 600000);
+        }
+    }
+
+    public enum HubIs { Running, Crashed, Stopped, Unclear }
+
+    /// <summary>What `mctl hub status` says. Its words are those of apps/mctl/src/commands/hub.ts: test/kiosk.test.ts compares them.</summary>
+    public sealed class HubState
+    {
+        public const string NoneRuns = "No hub runs.", Unclean = "did not stop cleanly", WasTold = "It was told to stop", ProcessIs = "Process:";
+
+        public HubIs Is;
+        /// <summary>Of a hub that runs.</summary>
+        public int Process;
+        /// <summary>The first line of what was said, for a hub that is not clear.</summary>
+        public string Said = "";
+
+        public static HubState Of(Said said)
+        {
+            HubState made = new HubState();
+            Match process = Regex.Match(said.Output, Regex.Escape(ProcessIs) + @"\s+(\d+)");
+            if (said.Code == 0 && process.Success && int.TryParse(process.Groups[1].Value, out made.Process)) made.Is = HubIs.Running;
+            else if (said.Code != 0 && said.Output.Contains(NoneRuns))
+                made.Is = said.Output.Contains(Unclean) && !said.Output.Contains(WasTold) ? HubIs.Crashed : HubIs.Stopped;
+            else
+            {
+                made.Is = HubIs.Unclear;
+                made.Said = Clean.FirstLine(said.Errors.Trim() == "" ? said.Output : said.Errors);
+            }
+            return made;
+        }
+    }
+
+    /// <summary>How a program ended, and what it said.</summary>
+    public sealed class Said
+    {
+        public int Code;
+        public string Output = "", Errors = "";
+    }
+
+    public enum Next { Watch, Start, Wait }
+
+    /// <summary>
+    /// When the hub is started. Once after the logon, whatever was before. Then only after a crash, three times at most, until
+    /// somebody else starts one. Never after the user has stopped it.
+    /// </summary>
+    public sealed class Care
+    {
+        public const int Most = 3;
+        private static readonly int[] PausesMs = { 0, 5000, 15000, 30000 };
+
+        /// <summary>No hub has run yet, and one should.</summary>
+        private bool isFirst;
+        private bool hasStarted;
+        private int again;
+
+        /// <summary>For the log.</summary>
+        public string Line { get; private set; }
+        /// <summary>Before the start that was just decided.</summary>
+        public int PauseMs { get; private set; }
+
+        public Care(bool startsHub)
+        {
+            isFirst = startsHub;
+            again = startsHub ? -1 : 0;
+        }
+
+        public Next After(HubState hub)
+        {
+            switch (hub.Is)
+            {
+                case HubIs.Running:
+                    // The first one, or one that the user or an update has started. What was before is over.
+                    if (isFirst || !hasStarted) again = 0;
+                    isFirst = false;
+                    hasStarted = false;
+                    Line = "the hub runs, and is looked after";
+                    return Next.Watch;
+                case HubIs.Unclear:
+                    Line = "the hub is left alone: " + hub.Said;
+                    return Next.Wait;
+                case HubIs.Stopped:
+                    if (isFirst) break;
+                    Line = "the hub was stopped, and stays so until somebody starts it";
+                    return Next.Wait;
+            }
+            if (again == Most)
+            {
+                Line = "the hub is not started again: " + Most + " times were not enough. 'mctl hub status' says where its log is";
+                return Next.Wait;
+            }
+            again++;
+            hasStarted = true;
+            PauseMs = PausesMs[again];
+            Line = again == 0 ? "no hub runs yet, and it is started"
+                : "the hub " + (isFirst ? "did not start" : "ended and nobody has stopped it") + ", so it is started again (" + again + " of " + Most + ")";
+            return Next.Start;
+        }
+    }
+
+    /// <summary>
+    /// Which Node runs `mctl`. First the one that was written down when m-control was installed: it has worked. When that one was
+    /// updated to another folder, the one of the PATH, and then the folder that the installer of Node takes.
+    /// </summary>
+    public sealed class Node
+    {
+        public string File;
+        /// <summary>For the log, which has no path.</summary>
+        public string Which;
+
+        public static Node Find(string recorded, string path, string programFiles, Predicate<string> exists)
+        {
+            if (recorded != "" && exists(recorded)) return Of(recorded, "the one that was written down");
+            foreach (string entry in (path ?? "").Split(';'))
+            {
+                string folder = entry.Trim().Trim('"');
+                // Not a folder that depends on where this program was started.
+                if (!Regex.IsMatch(folder, @"^(?:[A-Za-z]:[\\/]|\\\\)")) continue;
+                string file = folder.TrimEnd('\\', '/') + @"\node.exe";
+                if (exists(file)) return Of(file, "the one of the PATH");
+            }
+            string usual = programFiles + @"\nodejs\node.exe";
+            return !string.IsNullOrEmpty(programFiles) && exists(usual) ? Of(usual, "the one in its usual folder") : null;
+        }
+
+        private static Node Of(string file, string which)
+        {
+            Node found = new Node();
+            found.File = file;
+            found.Which = which;
+            return found;
         }
     }
 

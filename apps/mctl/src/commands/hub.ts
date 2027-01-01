@@ -19,6 +19,7 @@ import {
   hubStderrFile,
   isHubLockHeld,
   isHubProcess,
+  markHubStopped,
   readHubRecord,
   removeHubDevice,
   showDemo,
@@ -623,7 +624,15 @@ async function stop({ stateDir }: Copy): Promise<number> {
   const ended = await endHub(stateDir, first);
   if (ended === 'nobody') say(`No ${hubName()} runs.`);
   if (typeof ended === 'object') return fail(foreignHub(stateDir, ended));
-  return ended === 'failed' ? 1 : 0;
+  if (ended === 'failed') return 1;
+  try {
+    markHubStopped(stateDir);
+  } catch (err) {
+    console.error(
+      `It could not be written down that you have stopped it (${messageOf(err)}), so the autostart can take this for a crash.`
+    );
+  }
+  return 0;
 }
 
 /**
@@ -786,6 +795,8 @@ function notRunning(stateDir: string, last: HubRecord | undefined): number {
       `The last one, ${nameOf(last)}, started at ${last.since} and did not stop cleanly:\n` +
         'it crashed, it was ended by force, or the computer was turned off.'
     );
+    if (last.stopAsked)
+      say('It was told to stop, so nothing starts it again by itself.');
     say(`Log: ${hubLogFile(stateDir)}`);
   }
   say(`Start it with: mctl hub start`);

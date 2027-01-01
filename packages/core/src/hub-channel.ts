@@ -86,7 +86,13 @@ export interface HubStatus {
  * What a hub leaves in its state folder. A clean stop removes it. The file also has the
  * `proof`, which readHubRecord() does not give.
  */
-export type HubRecord = Pick<HubStatus, 'pid' | 'version' | 'root' | 'since'>;
+export type HubRecord = Pick<
+  HubStatus,
+  'pid' | 'version' | 'root' | 'since'
+> & {
+  /** The user has run `mctl hub stop`, and this is what a hub left that did not end cleanly then. */
+  stopAsked?: true;
+};
 
 export const hubRecordFile = (stateDir: string) =>
   path.join(stateDir, 'hub.json');
@@ -687,6 +693,17 @@ function readRemoved(answer: object): RemoveDeviceAnswer | undefined {
 export function readHubRecord(stateDir: string): HubRecord | undefined {
   const record = readRecord(stateDir);
   return record && withoutProof(record);
+}
+
+/**
+ * Writes into the record that a hub left that the user wants none. Without it, whatever looks after the hub takes what a stop by
+ * force leaves for a crash. Only while no hub runs: one that runs writes its record again.
+ */
+export function markHubStopped(stateDir: string): void {
+  const record = readRecord(stateDir);
+  if (record === undefined || record.stopAsked) return;
+  const content = JSON.stringify({ ...record, stopAsked: true });
+  fs.writeFileSync(hubRecordFile(stateDir), content, { mode: 0o600 });
 }
 
 function readRecord(

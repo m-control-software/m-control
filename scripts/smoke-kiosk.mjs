@@ -14,7 +14,7 @@
 //   9. The script for a checkout shows the window, and removes everything again.
 //
 // It types and clicks on the real screen, so it runs only in CI. With `--here` it runs on this computer: touch nothing then.
-// It downloads the WebView2 SDK, 9 MB, by its hash (kiosk-build.ps1).
+// It downloads the WebView2 SDK, 9 MB, by its hash (kiosk-sdk.ps1).
 //
 // Isolation: as in smoke.mjs, a throwaway HOME, and a throwaway LOCALAPPDATA.
 // Exit codes: 0 fine or nothing to check here, 1 a problem, 2 the check could not run.
@@ -191,12 +191,21 @@ function startHands() {
 
 /** The page that the window shows, and the browser it is in. It is another one after the engine was ended. */
 async function look() {
-  const browser = await chromium.connectOverCDP(
-    `http://127.0.0.1:${debugPort}`
-  );
-  const page = browser.contexts()[0].pages()[0];
-  page.setDefaultTimeout(LIMIT);
-  return { browser, page };
+  const end = Date.now() + LIMIT;
+  for (;;) {
+    const browser = await chromium.connectOverCDP(
+      `http://127.0.0.1:${debugPort}`
+    );
+    const page = browser.contexts()[0]?.pages()[0];
+    if (page) {
+      page.setDefaultTimeout(LIMIT);
+      return { browser, page };
+    }
+    // One that was ended by force is in no list until there is another one in its place.
+    await browser.close();
+    if (Date.now() > end) assert.fail(`the window has no page\n${readLog()}`);
+    await pause(200);
+  }
 }
 /** Ends a process of WebView2 by force. */
 async function endProcess(browser, kind) {
@@ -215,15 +224,16 @@ function assertNoLoss(letters) {
 }
 
 async function check() {
+  const sdk = join(folder, 'sdk');
   // CI keeps the package between its runs.
   const kept = process.env.WEBVIEW2_SDK_PACKAGE;
-  if (kept)
-    script('kiosk-build.ps1', ['-Folder', folder, '-Yes', '-Package', kept]);
+  if (kept) script('kiosk-sdk.ps1', ['-Folder', sdk, '-Yes', '-Package', kept]);
   const said = tryIt(['-Yes'], 1);
   assert.match(said, /No window: no screen was named/);
   assert.ok(!existsSync(logFile), 'a window was started without its screen');
   assert.match(run(process.execPath, [mctlFile, 'hub', 'status'], 1), /No hub/);
-  script('kiosk-build.ps1', ['-Folder', folder, '-Define', 'SMOKE']);
+  const compiler = join(repoRoot, 'scripts', 'launcher', 'window.js');
+  run(process.execPath, [compiler, folder, sdk, 'SMOKE']);
   done('compiled. Without its screen nothing is shown, and no hub is started');
 
   // A demo alone is no reason to show it.
@@ -377,7 +387,7 @@ async function check() {
     spawnSync(program, options, { cwd: sandbox, env, timeout: LIMIT }).status,
     0
   );
-  await logged(/not started: the window runs already/);
+  await logged(/not started: it runs already/);
   assert.equal(
     hub('devices')
       .split('\n')
@@ -399,12 +409,12 @@ async function check() {
   await ask();
   assert.equal(window.exitCode, null, 'the window was closed by "Keep it"');
   await hands.do(`tap ${Math.round(width * 0.625)} 30`);
-  await logged(/it ends, because it was closed on its screen/);
+  await logged(/closed on its screen/);
   assertNoLoss(await hands.do('letters'));
   assert.equal(await ended, 0);
   done('a finger that stays in the corner closes the window');
   const log = readLog();
-  assert.match(log, /ended\. This window had the keyboard 1 time\(s\)/);
+  assert.match(log, /the window ended\. It had the keyboard 1 time\(s\)/);
   assert.doesNotMatch(log, /FAILED|a fault|NOT SIGNED IN|#code=(?!<)/);
   assert.doesNotMatch(log, /[a-z]:\\/i);
   assert.ok(!log.includes(userInfo().username), 'the log names the user');

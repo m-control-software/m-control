@@ -38,7 +38,9 @@ namespace MControl.Kiosk
         /// <summary>An engine that ends sooner than this is no accident, and is not started again at once.</summary>
         private const int EngineSteadyMs = 10000;
 
-        private readonly Options options;
+        private Wish wish;
+        private readonly Mctl mctl;
+        private readonly Func<bool> isHubComing;
         private readonly string folder;
         private readonly Log log;
         private readonly Keyboard keyboard = new Keyboard();
@@ -74,9 +76,12 @@ namespace MControl.Kiosk
         private DateTime engineNotBefore = DateTime.MinValue;
         private readonly int ownProcess = Process.GetCurrentProcess().Id;
 
-        public Window(Options options, string folder, Log log)
+        /// <param name="isHubComing">Whether a hub is being started, so that it is too early to say that none runs.</param>
+        public Window(Wish wish, Mctl mctl, Func<bool> isHubComing, string folder, Log log)
         {
-            this.options = options;
+            this.wish = wish;
+            this.mctl = mctl;
+            this.isHubComing = isHubComing;
             this.folder = folder;
             this.log = log;
             // Nobody sees it. Not the title of the page: a window of WebView2 has that one.
@@ -87,7 +92,6 @@ namespace MControl.Kiosk
             StartPosition = FormStartPosition.Manual;
             BackColor = ColorTranslator.FromHtml(OwnPage.Ground);
 
-            log.Write("started");
             // Windows tells only a window of changes, also one that is not shown.
             CreateHandle();
             Native.WTSRegisterSessionNotification(Handle, 0);
@@ -185,12 +189,19 @@ namespace MControl.Kiosk
             base.SetVisibleCore(value && mayShow);
         }
 
+        /// <summary>The config can name another screen by now.</summary>
+        public void Cover(Wish now)
+        {
+            wish = now;
+            Place("started once more");
+        }
+
         // Also on a timer: Windows tells of a change before the screen is ready, or not at all.
         private void Place(string why)
         {
             // Only once the constructor is done, and not any more at the end.
             if (!placing.Enabled || isEnding) return;
-            ScreenChoice choice = ScreenChoice.Choose(Native.Screens(), options.Screen);
+            ScreenChoice choice = ScreenChoice.Choose(Native.Screens(), wish);
             string now;
             if (choice.Screen == null)
             {
@@ -420,13 +431,18 @@ namespace MControl.Kiosk
         private async Task GoToDashboard()
         {
             mark = null;
+            if (isHubComing())
+            {
+                LookAgainIn(500);
+                return;
+            }
             if (!await Navigate() && !isEnding && web != null) ShowOwnPage(lastWhyNot);
         }
 
         /// <summary>Asks `mctl` for the way, and goes it. False: there is none, and the page stays as it is.</summary>
         private async Task<bool> Navigate()
         {
-            Way found = await Hub.Open(options.Node, options.Mctl);
+            Way found = await Hub.Open(mctl);
             if (isEnding || web == null) return false;
             if (found.WhyNot != null)
             {
@@ -499,7 +515,8 @@ namespace MControl.Kiosk
             Answer("Close", new Rectangle(2 * part, 0, part, height), delegate
             {
                 EndQuestion();
-                End("it was closed on its screen");
+                log.Write("closed on its screen");
+                Close();
             });
             // In the corner, where the finger is.
             Answer("Keep it", new Rectangle(3 * part, 0, ClientSize.Width - 3 * part, height), delegate { EndQuestion(); });
@@ -534,19 +551,6 @@ namespace MControl.Kiosk
 
         // ----- The end -----
 
-        /// <summary>From any thread.</summary>
-        public void End(string why)
-        {
-            if (!IsHandleCreated) return;
-            BeginInvoke(new Action(delegate
-            {
-                log.Write("it ends, because " + why);
-                Close();
-                // A window that was never shown has nothing that Close could end.
-                Application.ExitThread();
-            }));
-        }
-
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             isEnding = true;
@@ -554,7 +558,7 @@ namespace MControl.Kiosk
             looking.Stop();
             watching.Stop();
             Native.UnhookWinEvent(foregroundHook);
-            log.Write("ended. This window had the keyboard " + keyboard.Times + " time(s)");
+            log.Write("the window ended. It had the keyboard " + keyboard.Times + " time(s)");
             base.OnFormClosed(e);
         }
 

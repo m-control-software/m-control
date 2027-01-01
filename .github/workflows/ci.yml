@@ -68,7 +68,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/webview2-sdk.nupkg
-          key: webview2-sdk-${{ hashFiles('scripts/kiosk-build.ps1') }}
+          key: webview2-sdk-${{ hashFiles('scripts/kiosk-sdk.ps1') }}
 
       # Every check lives in scripts/verify.mjs so CI and `pnpm verify` cannot
       # drift apart. Add a check there, not here.

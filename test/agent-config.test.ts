@@ -199,7 +199,7 @@ describe('CI jobs (.github/workflows/ci.yml)', async () => {
         '        uses: actions/cache',
         '        with:',
         '          path: ${{ runner.temp }}/webview2-sdk.nupkg',
-        "          key: webview2-sdk-${{ hashFiles('scripts/kiosk-build.ps1') }}",
+        "          key: webview2-sdk-${{ hashFiles('scripts/kiosk-sdk.ps1') }}",
         '      - name: Verify',
         '        run: node scripts/verify.mjs ${{ matrix.verify }}',
         '        env:',
