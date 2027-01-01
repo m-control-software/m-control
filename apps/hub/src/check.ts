@@ -304,6 +304,7 @@ async function readTwice(
     logs,
     // Whatever is wrong shows in what the stream has.
     onLogNotRead: () => undefined,
+    conversations: null,
     processes: {
       isThere: () => true,
       started: async (pids) => new Map(pids.map((pid) => [pid, '1'])),

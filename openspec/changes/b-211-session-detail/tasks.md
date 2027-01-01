@@ -43,7 +43,7 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
       compaction; a picture; a file inside and outside of the folder, with `\`, `/` and another case; the cleaning of
       text. **With `MARK` in every other value and key, and in the `credential` field, no entry and nothing that is
       thrown has it.** Verify: `pnpm vitest run packages/agents/test/claude-conversation.test.ts`
-- [ ] 2.2 `packages/agents/src/claude-conversations.ts`: the windows of decision 1 over files that are handed in, with a
+- [x] 2.2 `packages/agents/src/claude-conversations.ts`: the windows of decision 1 over files that are handed in, with a
       function that is handed in for giving the thread back. Tests, one for each limit at its edge: 2 MB parsed, and a
       line above it alone; a line of 8 MB and one byte; 65 levels of brackets, also inside of a text, where they do not
       count; a line above 16 MB; 200 entries; 1 MB of text with the latest kept; a last line without its end; a line
@@ -51,7 +51,7 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
       a cursor of another log, beyond the end, not at a line start; a log that is gone. **Between two calls of the
       function for giving back, at most 256 kB or one line is parsed.** Verify:
       `pnpm vitest run packages/agents/test/claude-conversations.test.ts`
-- [ ] 2.3 Finding the log: share the rule of `ClaudeLogs.find()` with the new reader, which keeps its own memory by
+- [x] 2.3 Finding the log: share the rule of `ClaudeLogs.find()` with the new reader, which keeps its own memory by
       session. Tests: found while the session file says `busy`; only in the folder of its profile; a link is not
       opened; not looked for on every request; `claude-logs.test.ts` passes unchanged. `node/logs.ts` gets
       `readAt(folder, name, from, bytes)`, with integration tests in `claude-node.int.test.ts`: a file of 300 MB made
