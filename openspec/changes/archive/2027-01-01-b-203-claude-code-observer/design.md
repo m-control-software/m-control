@@ -214,9 +214,9 @@ check on, Claude Code asks "stay in auto mode or leave it". The turn stands stil
 1. **The last message is a call of a tool** (`tool_use`) from this turn → the agent waits: a request of an unknown
    kind, so "Probably needs an answer". It does not matter whether a read saw `busy`.
 2. **The last turn finished or failed** → no request at all. The reading is the one of that turn. The log had the end
-   in both recordings: 43 ms before the dialog in the second one, 4 s before it in the first. **But not when a read
-   still saw `busy` more than a second after that end, and none saw `idle` or `shell` since:** then something else
-   worked until the dialog opened, such as a helper.
+   in both recordings: 43 ms before the dialog in the second one, 4 s before it in the first. **But not when the
+   dialog opened more than a second after that end, and the last read before it that says so found `busy`:** then
+   something else worked until the dialog opened, such as a helper.
 3. **Else nothing changes:** the reader hands in `dialog`, and the model of B-201 makes a wait of it when a turn ran
    just before, else a menu.
 
@@ -434,7 +434,7 @@ Linux the built reader gives what the player of the attack gave.
 | The first-look rule holds only when the log failed at that look, and for every kind of message | It holds always, and only for an answer | A log that failed for one read an hour later showed an old answer as new. And a dialog that had stopped a turn stayed hidden when the log failed at the first look |
 | One session in each read is looked for | As many as fit into 2,000 looks, and one at a dialog always | At the start of a hub with ten sessions, the tenth would have said "Probably idle" for ten seconds at a dialog that stops a turn |
 | A log that is not there is looked for again at most every 5 s | At every read for 5 s after the session did something, then no more | The first answer of a new session came up to 5 s late |
-| A dialog waits for a helper when a read saw `busy` long after the answer | And none saw `idle` or `shell` since | Else every later menu in that session would have lit up |
+| A dialog waits for a helper when a read saw `busy` more than a second after the answer | When the dialog opened more than a second after the answer, and the last read before it that says so saw `busy` | A dialog that stops a helper 1 to 2 s after the answer would have been hidden. And every later menu in such a session would have lit up |
 | A test that says "done within 3 s" in a real hub | It waits for "done", and no longer than any wait there | A test does not measure the runner |
 
 ## Documents

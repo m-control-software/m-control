@@ -23,7 +23,7 @@ const AGAIN_AFTER_MS = 50;
 /** So much later than its session file a log can be, with room to spare. */
 const LOOK_AGAIN_AFTER_MS = 400;
 const YOUNG_MS = 1000;
-/** Who works for longer after the end of a turn is a helper. */
+/** A dialog that opens later than this after the end of a turn did not wait for that end. */
 const AFTERWARDS_MS = 1000;
 /** With one request each, the half of what one answer may have. */
 const MOST_FILES = 500;
@@ -66,8 +66,8 @@ interface Watched {
   readonly foundAt: number;
   /** Since when the last turn that was read had been running. */
   busySince: string | null;
-  /** When that was read. null: nobody has worked at a later read. */
-  workedAt: number | null;
+  /** Whether something worked at the last read that says so: a turn, or a helper after it. */
+  isAtWork: boolean;
   /** The dialog whose log was looked at twice. */
   lookedTwice: string | null;
 }
@@ -229,24 +229,22 @@ class Registry {
 
   private watch(pid: number, file: SessionFile): Watched {
     const { startTime, status, since } = file;
-    const now = this.of.clock.wall();
     let watched = this.watched.get(pid);
     if (watched?.startTime !== startTime) {
       watched = {
         startTime,
-        foundAt: now,
+        foundAt: this.of.clock.wall(),
         busySince: null,
-        workedAt: null,
+        isAtWork: false,
         lookedTwice: null,
       };
       this.watched.set(pid, watched);
     }
     if (status === 'busy') {
       watched.busySince = since;
-      watched.workedAt = now;
+      watched.isAtWork = true;
     }
-    // Whoever worked after the end of the turn has ended too.
-    if (status === 'idle' || status === 'shell') watched.workedAt = null;
+    if (status === 'idle' || status === 'shell') watched.isAtWork = false;
     return watched;
   }
 
@@ -300,18 +298,19 @@ class Registry {
 function endAfter(
   last: LastMessage,
   file: SessionFile,
-  { busySince, workedAt, foundAt }: Watched
+  { busySince, isAtWork, foundAt }: Watched
 ): TurnEnd {
-  const { promptedAt, chatSince, startedAt } = file;
+  const { promptedAt, chatSince, startedAt, since } = file;
   const isOfThisTurn = counts(last, [
     promptedAt,
     chatSince,
     startedAt,
     busySince,
   ]);
-  // If not, something worked until this dialog opened, such as a helper, and can be waiting for it.
-  const isOver =
-    last.is === 'called' || (workedAt ?? 0) <= last.at + AFTERWARDS_MS;
+  // A helper goes on after the end of the turn. When this dialog opened long after that end, and
+  // nobody saw the session at rest, the helper can be waiting for it.
+  const isSoon = since !== null && Date.parse(since) <= last.at + AFTERWARDS_MS;
+  const isOver = last.is === 'called' || !isAtWork || isSoon;
   return {
     is: isOfThisTurn && isOver ? last.is : 'open',
     at: last.at,

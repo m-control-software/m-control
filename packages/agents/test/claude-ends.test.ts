@@ -515,20 +515,34 @@ describe('a dialog', () => {
     }
   );
 
-  it('can be at work for a second after the end, and not longer', async () => {
+  it('belongs to the end of a turn for a second, and not longer when something worked', async () => {
     for (const [ms, tile] of [
-      [1000, 'done'],
-      [999, WAITS],
+      [2900, 'done'],
+      [2901, WAITS],
     ] as const) {
       const chat = new Chat().prompts();
       await chat.first();
-      await chat.until(ms);
+      await chat.until(1900);
       chat.answers();
-      await chat.until(2500);
+      // The read in between saw `busy`, 0.1 s after the answer.
+      await chat.until(ms);
       chat.opensDialog();
       await chat.until(3400);
       expect(await chat.until(4000)).toEqual([tile]);
     }
+  });
+
+  it('that a helper waits for is a wait also when nobody knows since when', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(1500);
+    chat.answers();
+    await chat.until(2500);
+    chat.says('waiting', {
+      waitingFor: 'dialog open',
+      statusUpdatedAt: undefined,
+    });
+    expect(await chat.until(4000)).toEqual([WAITS, WAITS]);
   });
 
   it('costs one more look and 0.4 s, and only once', async () => {
