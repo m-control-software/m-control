@@ -251,7 +251,7 @@ namespace MControl.Kiosk
 
         /// <summary>No hub has run yet, and one should.</summary>
         private bool isFirst;
-        private bool hasStarted;
+        private bool hasStarted, wasFirst;
         private int again;
 
         /// <summary>For the log.</summary>
@@ -291,10 +291,30 @@ namespace MControl.Kiosk
             }
             again++;
             hasStarted = true;
+            wasFirst = isFirst;
             PauseMs = PausesMs[again];
             Line = again == 0 ? "no hub runs yet, and it is started"
                 : "the hub " + (isFirst ? "did not start" : "ended and nobody has stopped it") + ", so it is started again (" + again + " of " + Most + ")";
             return Next.Start;
+        }
+
+        /// <summary>
+        /// Asked once more right before the start, because the pause is long enough for the user to stop the hub, or to start one
+        /// himself. False: no hub is started, and everything is looked at anew.
+        /// </summary>
+        /// <param name="isStopped">`mctl hub stop` was run since a hub ran, or since this program began.</param>
+        public bool MayStart(HubState hub, bool isStopped)
+        {
+            bool may = !isStopped && (hub.Is == HubIs.Crashed || (hub.Is == HubIs.Stopped && wasFirst));
+            if (may) return true;
+            hasStarted = false;
+            if (isStopped || hub.Is == HubIs.Stopped)
+            {
+                isFirst = false;
+                Line = "the hub was stopped while its start was waiting, so it is not started";
+            }
+            else Line = "the start is given up, because something else is with the hub now";
+            return false;
         }
     }
 

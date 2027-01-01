@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askHub, hubRecordFile } from '@m-control/core';
+import { askHub, hubRecordFile, hubStopFile } from '@m-control/core';
 import { runHub } from '../src/commands/hub';
 import { openFileOf } from '../src/commands/hub-open';
 import { findRoot } from '../src/installation';
@@ -97,6 +97,25 @@ describe('stop', () => {
     vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
     expect(await runHub(['stop'])).toBe(0);
     expect(fs.existsSync(hubRecordFile(state))).toBe(false);
+  });
+
+  // A start can be waiting then, and nothing else would tell of this stop.
+  it('writes down when it was, also where no hub and no record is', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
+    expect(fs.existsSync(hubStopFile(state))).toBe(false);
+    await runHub(['stop']);
+    const first = fs.readFileSync(hubStopFile(state), 'utf8');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await runHub(['stop']);
+    expect(fs.readFileSync(hubStopFile(state), 'utf8') > first).toBe(true);
+  });
+
+  it('makes no state folder for that', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
+    const nowhere = path.join(state, 'nowhere');
+    vi.stubEnv('M_CONTROL_STATE_DIR', nowhere);
+    expect(await runHub(['stop'])).toBe(0);
+    expect(fs.existsSync(nowhere)).toBe(false);
   });
 
   it.each([

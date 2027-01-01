@@ -222,6 +222,42 @@ namespace MControl.Kiosk.Tests
                 Equal(Next.Start, care.After(Is(HubIs.Crashed)));
                 Equal(Next.Wait, care.After(Is(HubIs.Stopped)));
             });
+            Test("a stop wins also while the next start is waiting", delegate
+            {
+                // After a crash, and after a first start that has failed: then no record is there that could say it.
+                foreach (bool isFirst in new bool[] { false, true })
+                {
+                    Care care = new Care(true);
+                    care.After(Is(HubIs.Stopped));
+                    if (!isFirst) care.After(Is(HubIs.Running));
+                    HubIs before = isFirst ? HubIs.Stopped : HubIs.Crashed;
+                    Equal(Next.Start, care.After(Is(before)));
+                    Equal(true, care.MayStart(Is(before), false));
+                    Equal(Next.Start, care.After(Is(before)));
+                    Equal(false, care.MayStart(Is(before), true));
+                    Equal(true, care.Line.Contains("was stopped while"));
+                    Equal(Next.Wait, care.After(Is(HubIs.Stopped)));
+                }
+            });
+            Test("an older mctl says of a stop only that no hub runs", delegate
+            {
+                Care care = new Care(true);
+                care.After(Is(HubIs.Running));
+                care.After(Is(HubIs.Crashed));
+                Equal(false, care.MayStart(Is(HubIs.Stopped), false));
+                Equal(Next.Wait, care.After(Is(HubIs.Stopped)));
+            });
+            Test("a hub that somebody starts while the next start is waiting is the one to look after", delegate
+            {
+                Care care = new Care(true);
+                care.After(Is(HubIs.Running));
+                care.After(Is(HubIs.Crashed));
+                Equal(false, care.MayStart(Is(HubIs.Running), false));
+                Equal(Next.Watch, care.After(Is(HubIs.Running)));
+                // Not one of this program, so the count begins anew.
+                for (int i = 1; i <= Care.Most; i++) Equal(Next.Start, care.After(Is(HubIs.Crashed)));
+                Equal(Next.Wait, care.After(Is(HubIs.Crashed)));
+            });
             Test("after an update no hub is started when none ran", delegate { Equal(Next.Wait, new Care(false).After(Is(HubIs.Stopped))); });
             Test("a hub that hangs, or another program in its place, is left alone", delegate { Equal(Next.Wait, new Care(true).After(Is(HubIs.Unclear))); });
             Test("the pauses while nothing is clear", delegate

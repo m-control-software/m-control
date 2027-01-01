@@ -20,6 +20,7 @@ import {
   isHubLockHeld,
   isHubProcess,
   markHubStopped,
+  noteHubStop,
   readHubRecord,
   removeHubDevice,
   showDemo,
@@ -617,21 +618,29 @@ async function waitForProcess(pid: number): Promise<void> {
   for (let i = 0; i < 40 && isRunning(pid); i++) await pause(25);
 }
 
-async function stop({ stateDir }: Copy): Promise<number> {
-  const first = await askHub(stateDir, 'status');
-  // Not before that is known: the file can be the one of a hub that is left alone.
-  if (!isOfOtherKind(stateDir, first)) removeOpenFile(stateDir);
-  const ended = await endHub(stateDir, first);
-  if (ended === 'nobody') say(`No ${hubName()} runs.`);
-  if (typeof ended === 'object') return fail(foreignHub(stateDir, ended));
-  if (ended === 'failed') return 1;
+/** For whatever looks after the hub. The hub is stopped all the same when it cannot be written. */
+function writeDown(act: () => void): void {
   try {
-    markHubStopped(stateDir);
+    act();
   } catch (err) {
     console.error(
       `It could not be written down that you have stopped it (${messageOf(err)}), so the autostart can take this for a crash.`
     );
   }
+}
+
+async function stop({ stateDir }: Copy): Promise<number> {
+  const first = await askHub(stateDir, 'status');
+  // Not before that is known: the file can be the one of a hub that is left alone.
+  if (!isOfOtherKind(stateDir, first)) {
+    removeOpenFile(stateDir);
+    writeDown(() => noteHubStop(stateDir));
+  }
+  const ended = await endHub(stateDir, first);
+  if (ended === 'nobody') say(`No ${hubName()} runs.`);
+  if (typeof ended === 'object') return fail(foreignHub(stateDir, ended));
+  if (ended === 'failed') return 1;
+  writeDown(() => markHubStopped(stateDir));
   return 0;
 }
 

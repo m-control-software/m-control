@@ -66,8 +66,11 @@ or when you start the program again.
 `~/.m-control/window/window.log` says what happened with the hub, which screen the window has taken or why none, whether the dashboard came, and whether
 the window ever had the keyboard, with the name of the program that had it before. It has no path, no title and no name, so you can paste it.
 
-After `mctl rollback` to a version from before the autostart, the program stays and starts the hub of that version. That `mctl` has no `autostart`: switch
-it off in the Task Manager (Startup apps), or go forward again first.
+After `mctl rollback` to a version from before the autostart, the program stays and starts the hub of that version. Two things are different then:
+
+- That `mctl` has no `autostart`: switch it off in the Task Manager (Startup apps), or go forward again first.
+- When its `mctl hub stop` has to end a hub by force, it does not write down that you wanted it. The program takes that for a crash and starts the hub again, three times at
+  most. A clean stop, which is the usual one, stays a stop. To be sure, end the program first, with `--stop`.
 
 ## From a checkout
 

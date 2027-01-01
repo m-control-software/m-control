@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
+  ConfigError,
   MControlError,
   describeInstallation,
   globalConfigPath,
@@ -41,6 +42,8 @@ interface Ran {
   status: number | null;
   stdout: string;
   stderr: string;
+  /** Why it did not start, such as EPERM. The message of Node has the path of the program, so nobody gets that one. */
+  code?: string;
 }
 
 /** What this command needs to know of the computer. A test gives one of its own. */
@@ -64,18 +67,21 @@ function thisSystem(): System {
     folder: path.join(path.dirname(globalConfigPath()), 'window'),
     key: process.env['M_CONTROL_AUTOSTART_KEY'] || KEY,
     node: process.execPath,
-    run(command, args) {
-      const r = spawnSync(command, args, {
-        encoding: 'utf8',
-        timeout: LIMIT_MS,
-        windowsHide: true,
-      });
-      return {
-        status: r.status,
-        stdout: r.stdout ?? '',
-        stderr: r.error?.message ?? r.stderr,
-      };
-    },
+    run: runProgram,
+  };
+}
+
+export function runProgram(command: string, args: string[]): Ran {
+  const r = spawnSync(command, args, {
+    encoding: 'utf8',
+    timeout: LIMIT_MS,
+    windowsHide: true,
+  });
+  return {
+    status: r.status,
+    stdout: r.stdout ?? '',
+    stderr: r.stderr ?? '',
+    code: r.error && ((r.error as NodeJS.ErrnoException).code ?? r.error.name),
   };
 }
 
@@ -92,6 +98,21 @@ class RegistryFault extends MControlError {
   }
 }
 
+const faultOf = ({ stderr, code }: Ran) =>
+  new RegistryFault(
+    code
+      ? `reg.exe did not start (${code})`
+      : stderr.trim() || 'it said nothing'
+  );
+
+/** Throws for a key that is not one of this user. Only a test names another one than KEY. */
+function checkKey({ key }: System): void {
+  if (/^(?:HKCU|HKEY_CURRENT_USER)\\[^\\]/i.test(key)) return;
+  throw new ConfigError(
+    'M_CONTROL_AUTOSTART_KEY has to name a key below HKCU. It is for tests: unset it.'
+  );
+}
+
 function reg(system: System, ...args: string[]): Ran {
   const windows = process.env['SystemRoot'] ?? 'C:\\Windows';
   return system.run(path.win32.join(windows, 'System32', 'reg.exe'), args);
@@ -105,15 +126,14 @@ function read(system: System, key: string) {
   if (r.status === 0 && type !== undefined) return { type, data };
   // reg.exe says with the same code that there is no value and that nobody may look. This key is always there.
   const always = reg(system, 'query', 'HKCU\\Software');
-  if (always.status !== 0)
-    throw new RegistryFault(always.stderr.trim() || 'it said nothing');
+  if (always.status !== 0) throw faultOf(always);
   return undefined;
 }
 
 function remove(system: System, key: string): void {
   if (read(system, key) === undefined) return;
   const r = reg(system, 'delete', system.key + key, '/v', NAME, '/f');
-  if (r.status !== 0) throw new RegistryFault(r.stderr.trim());
+  if (r.status !== 0) throw faultOf(r);
 }
 
 type State = 'on' | 'off' | 'switched off' | 'changed';
@@ -153,8 +173,11 @@ export function runAutostart(args: string[], system = thisSystem()): number {
         'Start the hub by hand: mctl hub start'
     );
   try {
+    checkKey(system);
     return commands[command as keyof typeof commands](system, say, fail);
   } catch (err) {
+    if (err instanceof ConfigError)
+      return fail(`${err.message} Nothing was changed.`);
     if (!(err instanceof RegistryFault)) throw err;
     return fail(
       `The list of what starts at logon cannot be used: ${err.message}\n` +
@@ -178,6 +201,10 @@ function turnOn(system: System, say: Say, fail: Fail): number {
       `The program for it is not there: ${programOf(system)}\n` +
         'Nothing was changed. Run the installer again: it makes the program, and says why when it cannot.'
     );
+  // Before the entry: one that Windows does not let start would be a promise that nobody keeps.
+  const program = askProgram(system);
+  if (program.is === 'gone')
+    return fail(`${program.text}. Nothing was changed.`);
   // The real path: a tool for versions of Node can give one to this terminal only.
   fs.writeFileSync(
     path.join(system.folder, 'node.txt'),
@@ -187,7 +214,7 @@ function turnOn(system: System, say: Say, fail: Fail): number {
     system,
     ...['add', system.key + RUN, '/v', NAME, '/t', TYPE, '/d', ENTRY, '/f']
   );
-  if (r.status !== 0) throw new RegistryFault(r.stderr.trim());
+  if (r.status !== 0) throw faultOf(r);
   // Switched off in the Task Manager some time ago. Now the user wants it.
   remove(system, SWITCHES);
   const { is } = stateOf(system);
@@ -198,7 +225,7 @@ function turnOn(system: System, say: Say, fail: Fail): number {
   say(
     'OK The autostart is on. After each logon the hub starts by itself, and again after a crash.'
   );
-  say(`   ${askProgram(system).text}`);
+  say(`   ${program.text}`);
   say(
     `   It begins with the next logon. To have it now, in PowerShell: ${byHand(system)}\n` +
       '   To turn it off: mctl autostart off'
@@ -265,7 +292,7 @@ function askProgram(system: System): {
     return {
       is: 'gone',
       text:
-        `Windows does not let the program of the autostart start (${r.stderr.trim() || `exit code ${r.status}`}). ` +
+        `Windows does not let the program of the autostart start (${r.code ?? `exit code ${r.status}`}). ` +
         'A virus scanner or a policy of your company can be the reason',
     };
   const said = r.stdout.trim().split(/\r?\n/).at(-1) ?? '';
@@ -285,8 +312,10 @@ function nodeProblem({ folder }: System): string | undefined {
 export function checkAutostart(say: Findings, system = thisSystem()): void {
   let is: State;
   try {
+    checkKey(system);
     ({ is } = stateOf(system));
   } catch (err) {
+    if (err instanceof ConfigError) return say.fail(err.message);
     if (!(err instanceof RegistryFault)) throw err;
     return say.warn(
       'nobody knows whether it is on: the list of what starts at logon cannot be read. A policy of your company can be the reason'

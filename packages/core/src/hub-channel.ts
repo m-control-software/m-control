@@ -96,6 +96,12 @@ export type HubRecord = Pick<
 
 export const hubRecordFile = (stateDir: string) =>
   path.join(stateDir, 'hub.json');
+/**
+ * When the user last ran `mctl hub stop`. Whatever looks after the hub compares its time before it starts one: a stop can come
+ * while a start is waiting, and then no hub and no record has to be there.
+ */
+export const hubStopFile = (stateDir: string) =>
+  path.join(stateDir, 'hub-stop.txt');
 /** Who may use the hub, without a credential in it. */
 export const hubDevicesFile = (stateDir: string) =>
   path.join(stateDir, 'devices.json');
@@ -693,6 +699,12 @@ function readRemoved(answer: object): RemoveDeviceAnswer | undefined {
 export function readHubRecord(stateDir: string): HubRecord | undefined {
   const record = readRecord(stateDir);
   return record && withoutProof(record);
+}
+
+/** Before the hub is ended, so that nothing takes its end for a crash. Without a state folder no hub ever ran. */
+export function noteHubStop(stateDir: string): void {
+  if (!fs.existsSync(stateDir)) return;
+  fs.writeFileSync(hubStopFile(stateDir), `${new Date().toISOString()}\n`);
 }
 
 /**

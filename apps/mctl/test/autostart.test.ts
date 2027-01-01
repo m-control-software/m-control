@@ -14,14 +14,14 @@ import {
  * autostart.int.test.ts. A real logon needs a person.
  */
 
-const RUN = 'KEY\\Run m-control';
-const SWITCHES = 'KEY\\Explorer\\StartupApproved\\Run m-control';
+const RUN = 'HKCU\\KEY\\Run m-control';
+const SWITCHES = 'HKCU\\KEY\\Explorer\\StartupApproved\\Run m-control';
 
 let folder: string;
 let values: Map<string, { type: string; data: string }>;
 /** What a policy answers in the place of reg.exe. */
 let forbidden: string | undefined;
-let checked: { status: number | null; stdout: string; stderr: string };
+let checked: ReturnType<System['run']>;
 let out: string;
 let err: string;
 
@@ -69,11 +69,19 @@ function regExe([command, key, ...options]: string[]) {
     : answer(1, '', 'ERROR: not found');
 }
 
+/** As Node says it: its message has the whole path, with the folder of the user. */
+const refused = () => ({
+  status: null,
+  stdout: '',
+  stderr: `spawnSync ${path.join(folder, 'm-control-window.exe')} EPERM`,
+  code: 'EPERM',
+});
+
 const system = (other: Partial<System> = {}): System => ({
   platform: 'win32',
   kind: 'installed',
   folder,
-  key: 'KEY',
+  key: 'HKCU\\KEY',
   node: process.execPath,
   run: (command, args) =>
     command.endsWith('reg.exe') ? regExe(args) : checked,
@@ -158,6 +166,31 @@ describe('it changes nothing and exits with 1', () => {
     expect(err).toContain('Run the installer again');
   });
 
+  it('with a program that Windows does not let start', () => {
+    checked = refused();
+    expect(autostart('on')).toBe(1);
+    expect(err).toContain('EPERM');
+    expect(err).toContain('Nothing was changed');
+    expect(out).toBe('');
+    expect(fs.existsSync(path.join(folder, 'node.txt'))).toBe(false);
+  });
+
+  it.each([
+    'HKLM\\Software\\x',
+    'HKCU',
+    'HKCU\\',
+    '\\\\other\\HKCU\\x',
+    'HKCUx\\y',
+    'x',
+  ])('with the key %s, which is not below HKEY_CURRENT_USER', (key) => {
+    for (const command of ['on', 'off', 'status'])
+      expect(autostart(command, { key })).toBe(1);
+    expect(err).toContain('M_CONTROL_AUTOSTART_KEY');
+    expect(doctor({ key })).toEqual([
+      expect.stringMatching(/^fail: .*M_CONTROL_AUTOSTART_KEY/),
+    ]);
+  });
+
   it.each(['', 'start', 'on now', 'toString'])('with "%s"', (command) => {
     expect(autostart(command)).toBe(1);
     expect(err).toContain('mctl autostart status');
@@ -176,13 +209,13 @@ describe('it changes nothing and exits with 1', () => {
 });
 
 /** What doctor says, each line with its kind. */
-function doctor(): string[] {
+function doctor(other?: Partial<System>): string[] {
   const lines: string[] = [];
   const as = (kind: string) => (text: string) =>
     void lines.push(`${kind}: ${text}`);
   checkAutostart(
     { ok: as('ok'), warn: as('warn'), fail: as('fail') },
-    system()
+    system(other)
   );
   return lines;
 }
@@ -231,11 +264,13 @@ describe('its state', () => {
     expect(doctor()).toEqual([expect.stringMatching(/^fail: .*not there/)]);
   });
 
-  it('is on with a program that Windows refuses', () => {
+  it('is on with a program that Windows refuses, and no message has its path', () => {
     autostart('on');
-    checked = { status: null, stdout: '', stderr: 'spawnSync EPERM' };
+    checked = refused();
     expect(autostart('status')).toBe(1);
+    expect(err).not.toContain(folder);
     expect(doctor()).toEqual([expect.stringMatching(/^fail: .*EPERM/)]);
+    expect(doctor()[0]).not.toContain(folder);
   });
 
   it('is on with a config that names no screen that can be', () => {

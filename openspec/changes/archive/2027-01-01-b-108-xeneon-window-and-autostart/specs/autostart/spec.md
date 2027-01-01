@@ -64,6 +64,10 @@ had to be ended by force and when it had crashed before.
 - **WHEN** the hub hangs, and `mctl hub stop` ends it by force
 - **THEN** no hub runs a minute later
 
+#### Scenario: Stopped while the next start is waiting
+- **WHEN** the hub has crashed or its first start has failed, the next start is waiting, and the user runs `mctl hub stop`
+- **THEN** that start does not happen, and no hub runs a minute later
+
 ### Requirement: The autostart outlives an update of Node
 What the autostart runs SHALL take the Node that m-control was installed with or that turned it on. When that one is gone it SHALL take the one
 of the PATH, and then the one in the folder that the installer of Node uses. Without any, its log SHALL say so.

@@ -4,7 +4,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ENTRY, checkAutostart, runAutostart } from '../src/commands/autostart';
+import {
+  ENTRY,
+  checkAutostart,
+  runAutostart,
+  runProgram,
+} from '../src/commands/autostart';
 
 /**
  * `mctl autostart` with the real reg.exe, in a key of the test and never in the list of what starts at logon. The rest of what it
@@ -106,4 +111,39 @@ describe.skipIf(process.platform !== 'win32')('the registry of Windows', () => {
       '"X:\\somebody\\.m-control\\window\\m-control-window.exe"'
     );
   });
+});
+
+// No stand-in here: what Node says of a program that does not start has the whole path of it.
+it('shows no path of a program that the system does not let start', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'somebody-'));
+  try {
+    const program = path.join(folder, 'm-control-window.exe');
+    fs.writeFileSync(program, 'no program');
+    expect(spawnSync(program).error?.message).toContain(folder);
+    const fail = vi.fn();
+    const key = `HKCU\\x`;
+    checkAutostart(
+      { ok: vi.fn(), warn: vi.fn(), fail },
+      {
+        platform: 'win32',
+        kind: 'installed',
+        folder,
+        key,
+        node: process.execPath,
+        run: (command, args) =>
+          command.endsWith('reg.exe')
+            ? {
+                status: args[1].endsWith('\\StartupApproved\\Run') ? 1 : 0,
+                stdout: `    m-control    REG_EXPAND_SZ    ${ENTRY}\r\n`,
+                stderr: '',
+              }
+            : runProgram(command, args),
+      }
+    );
+    expect(fail).toHaveBeenCalledOnce();
+    expect(fail.mock.calls[0][0]).toContain('does not let the program');
+    expect(fail.mock.calls[0][0]).not.toContain(folder);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });

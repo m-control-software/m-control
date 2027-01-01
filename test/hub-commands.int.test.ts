@@ -400,6 +400,7 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
     expect(result).toMatchObject({ status: 0, stderr: '' });
     expect(fs.readdirSync(box.state).sort()).toEqual([
       'devices.json',
+      'hub-stop.txt',
       'hub.db',
       'logs',
     ]);

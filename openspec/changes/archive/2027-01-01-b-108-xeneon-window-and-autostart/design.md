@@ -176,6 +176,8 @@ year, and does not spare the warning of SmartScreen at first **[D]**.
 - **It reads the words for people of `mctl hub status`.** A new option would be cleaner, and a rollback can put an older `mctl` under the program,
   which has only these words. A test compares both sides.
 - **A stop that needed force leaves the same record as a crash.** `mctl hub stop` therefore writes into it that it was asked for.
+  It also writes when it was run (`hub-stop.txt`). The program compares that right before each start, and asks `mctl hub status` once more: a stop can
+  come in the pause before a start, and after a first start that failed there is no record that could tell of it.
 - **A screen of the config is not covered while it is the primary one.** With the lid of a laptop closed, or the others unplugged, the window would
   lie over all there is.
 - **The window is closed by a finger that stays in its corner.** Something to see there would take room from the board for what is needed once a
