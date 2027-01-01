@@ -77,7 +77,7 @@ lie by looking calm"; and nothing more is recorded before the build.
 | The log moves to another folder when Claude goes into a worktree. The old file is gone | **Tried on Linux** |
 | The approval of a plan is `permission prompt`, a question in plan mode `input needed` | **Tried on Linux** |
 | Eleven ends with an error have the same mark in the log: 403, 429 in two forms, 500, 529, a prompt that is too long, a full context, no credit, an answer that was cut, a refusal, and a model that is not there. A wrong key is tried again, 7 times in 50 s, and the file says `busy` for so long | The last of the eleven **recorded** (241), the others **tried on Linux** |
-| A dialog that stops a turn: "Auto mode can't check actions in this session". The file says `dialog open`, and the log has the call of the tool 0.1 s later | **Tried on Linux:** every service that does not pass the check on makes it happen. Seen once before, in B-031, without the log |
+| A dialog that stops a turn: "Auto mode can't check actions in this session". The file says `dialog open`, and the log has the call of the tool 0.1 s later | **Tried on Linux:** a made-up service that does not pass the check on makes it happen, each time. Seen once before, in B-031, without the log |
 
 ## Choices taken beside the questions
 
@@ -425,7 +425,7 @@ A second model wrote its own player and its own rule, and ran the real Claude Co
 | "Probably failed", from one recorded failure | "Failed", from eleven kinds of errors with the same mark |
 | A cut answer is "Idle" | Claude Code goes on by itself, and then writes an error: "Failed" |
 | The script measured the longest last line | The way from the last message to the end |
-| Nobody can make a dialog that stops a turn | One can be made, on any system |
+| Nobody can make a dialog that stops a turn | One can be made: tried on Linux |
 | Questions about errors, dialogs and a second recording | Decided here, and told. One question more: when the week begins |
 
 ## Documents
