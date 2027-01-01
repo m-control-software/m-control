@@ -51,7 +51,7 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
       a cursor of another log, beyond the end, not at a line start; a log that is gone. **Between two calls of the
       function for giving back, at most 256 kB or one line is parsed.** Verify:
       `pnpm vitest run packages/agents/test/claude-conversations.test.ts`
-- [ ] 2.3 Finding the log: share the rule of `ClaudeLogs.find()` with the new reader, which keeps its own memory by
+- [x] 2.3 Finding the log: share the rule of `ClaudeLogs.find()` with the new reader, which keeps its own memory by
       session. Tests: found while the session file says `busy`; only in the folder of its profile; a link is not
       opened; not looked for on every request; `claude-logs.test.ts` passes unchanged. `node/logs.ts` gets
       `readAt(folder, name, from, bytes)`, with integration tests in `claude-node.int.test.ts`: a file of 300 MB made

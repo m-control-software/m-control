@@ -7,6 +7,10 @@ import {
   type SessionFile,
   type TurnEnd,
 } from './claude-file';
+import {
+  ClaudeConversations,
+  type ConversationsOf,
+} from './claude-conversations';
 import { counts, type LastMessage } from './claude-log';
 import { ClaudeLogs, type LogFiles, type LogNotRead } from './claude-logs';
 import type { Found, HeldSession, Missing, NotRead, Reading } from './facts';
@@ -45,6 +49,8 @@ export interface RegistryOf extends Pick<Source, 'name' | 'profile' | 'label'> {
   readonly logs: LogFiles;
   /** The end of the log of this process is not known. Told once for each session and word. */
   onLogNotRead(pid: number, because: LogNotRead): void;
+  /** null: nobody reads a conversation here. */
+  readonly conversations: Omit<ConversationsOf, 'clock'> | null;
   readonly processes: Processes;
   readonly clock: Clock;
   readonly platform: NodeJS.Platform;
@@ -75,7 +81,10 @@ interface Watched {
 /** The sessions of one profile of Claude Code, from the files that it keeps for those that run. */
 export function claudeRegistry(of: RegistryOf): Source {
   const registry = new Registry(of);
-  const { name, profile, label } = of;
+  const { name, profile, label, clock } = of;
+  // With nothing of the registry, so that neither can hold up the other.
+  const conversations =
+    of.conversations && new ClaudeConversations({ ...of.conversations, clock });
   return {
     name,
     agent: 'claude',
@@ -87,6 +96,9 @@ export function claudeRegistry(of: RegistryOf): Source {
     limitMs: 5000,
     freshMs: 10_000,
     read: (signal, held) => registry.read(signal, held),
+    ...(conversations && {
+      conversation: (asked, signal) => conversations.read(asked, signal),
+    }),
   };
 }
 

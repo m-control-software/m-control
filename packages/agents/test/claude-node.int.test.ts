@@ -171,6 +171,24 @@ describe('the logs', () => {
     expect(text.endsWith('\nthe end\n')).toBe(true);
   });
 
+  it('are read at a place, and how large one is does not matter', async () => {
+    fs.mkdirSync(log(''), { recursive: true });
+    fs.writeFileSync(log('a.jsonl'), '');
+    fs.truncateSync(log('a.jsonl'), 300 * KB * KB);
+    fs.appendFileSync(log('a.jsonl'), '\nżółć\n');
+    const at = async (from: number, bytes: number) =>
+      (await logs().readAt('shop', 'a.jsonl', from, bytes))?.toString();
+    expect(await at(300 * KB * KB, 6)).toBe('\nżół'.slice(0, 3) + '\ufffd');
+    expect(await at(300 * KB * KB + 1, 9)).toBe('żółć\n');
+    // Fewer at the end, and none behind it. What is added later is there the next time.
+    expect(await at(300 * KB * KB + 9, 100)).toBe('\n');
+    expect(await at(300 * KB * KB + 10, 100)).toBe('');
+    fs.appendFileSync(log('a.jsonl'), 'two\n');
+    expect(await at(300 * KB * KB + 10, 100)).toBe('two\n');
+    expect(await logs().readAt('shop', 'b.jsonl', 0, 1)).toBeNull();
+    await expect(logs().readAt('shop', '', 0, 1)).rejects.toThrow();
+  });
+
   it('are no links, no pipes and no folders', async () => {
     fs.mkdirSync(log('folder.jsonl'), { recursive: true });
     const isFile = async (name: string) =>
@@ -205,6 +223,8 @@ describe('the logs', () => {
       text: 'one\ntwo\n',
       isWhole: true,
     });
+    const part = await logs().readAt('shop', 'a.jsonl', 4, 100);
+    expect(part?.toString()).toBe('two\n');
   });
 });
 
