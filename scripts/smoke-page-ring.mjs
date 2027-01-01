@@ -139,9 +139,13 @@ async function differences([pngs, selector]) {
       return canvas.getImageData(0, 0, width, height);
     })
   );
+  // Of 255. Chrome can round the same colour in another way, and nobody sees that.
+  const UNSEEN = 8;
   const isSame = (x, y) => {
     const at = (y * as.width + x) * 4;
-    return [0, 1, 2].every((i) => as.data[at + i] === bare.data[at + i]);
+    return [0, 1, 2].every(
+      (i) => Math.abs(as.data[at + i] - bare.data[at + i]) < UNSEEN
+    );
   };
   const faults = [];
   for (const [n, el] of [...document.querySelectorAll(selector)].entries()) {
@@ -166,7 +170,7 @@ async function differences([pngs, selector]) {
     ].map(Math.round);
     if (left < 0 || top < 0 || right > as.width || bottom > as.height)
       faults.push(`${name}: is not on the picture`);
-    const sides = new Set();
+    const sides = new Map();
     for (let y = top; y < bottom; y++)
       for (let x = left; x < right; x++) {
         const [side, far] = Object.entries({
@@ -175,10 +179,21 @@ async function differences([pngs, selector]) {
           top: y - top,
           bottom: bottom - 1 - y,
         }).reduce((a, b) => (b[1] < a[1] ? b : a));
-        if (far < depth && !isSame(x, y)) sides.add(side);
+        if (far < depth && !isSame(x, y)) {
+          const at = (y * as.width + x) * 4;
+          const inks = [as, bare].map(({ data }) => data.slice(at, at + 3));
+          const first = `at ${x - left}, ${y - top}: ${inks.join(' and not ')}`;
+          const { count } = sides.get(side) ?? { count: 0 };
+          sides.set(side, {
+            first: sides.get(side)?.first ?? first,
+            count: count + 1,
+          });
+        }
       }
-    for (const side of sides)
-      faults.push(`${name}: something in it covers its ring ${side}`);
+    for (const [side, { first, count }] of sides)
+      faults.push(
+        `${name}: something in it covers its ring ${side}, ${count} pixels, the first ${first}`
+      );
   }
   return faults;
 }
@@ -207,17 +222,24 @@ async function coveredInside(tab, selector) {
         nodeId,
         forcedPseudoClasses: ['focus', 'focus-visible'],
       });
-    const draw = async () =>
-      (await tab.screenshot({ animations: 'disabled' })).toString('base64');
+    const draw = async () => (await tab.screenshot()).toString('base64');
+    // Chrome draws what moves on a layer of its own, and then what comes after it too, with other roundings. So
+    // nothing moves on either picture.
+    await tab.evaluate(() => {
+      window.bare_ = new CSSStyleSheet();
+      window.bare_.replaceSync(
+        '*, ::before, ::after { animation: none !important; }'
+      );
+      document.adoptedStyleSheets.push(window.bare_);
+    });
     const as = await draw();
     await tab.evaluate((all) => {
-      window.bare_ = new CSSStyleSheet();
       window.bare_.replaceSync(`
+        *, ::before, ::after { animation: none !important; }
         :is(${all}) { color: transparent !important; }
         :is(${all}) *, :is(${all}) *::before, :is(${all}) *::after,
         :is(${all})::before, :is(${all})::after { visibility: hidden !important; }
       `);
-      document.adoptedStyleSheets.push(window.bare_);
     }, selector);
     const bare = await draw();
     await tab.evaluate(() => {
@@ -282,7 +304,9 @@ export async function checkInsideRings(tab) {
   await tab.evaluate(plantInside, first);
   const planted = await coveredInside(tab, first);
   await tab.evaluate(() => window.unplant_());
-  const found = planted.map((one) => one.replace(/\. .* /, ' '));
+  const found = planted.map((one) =>
+    one.replace(/^(\d+)\..* its ring (\w+),.*/, '$1 $2')
+  );
   for (const one of ['1 left', '2 right', '3 top', '4 bottom', '5 top'])
     assert.ok(found.includes(one), `${one} is not found: ${planted.join()}`);
   const faults = [];
