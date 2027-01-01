@@ -32,6 +32,25 @@ function put<T extends Named>(list: readonly T[], one: T): readonly T[] {
   return at < 0 ? [...list, one] : list.with(at, one);
 }
 
+function changed(
+  board: Board,
+  message: Extract<StreamMessage, { type: 'changed' }>
+): Board {
+  const { cursor } = message;
+  switch (message.topic) {
+    case 'sessions':
+      return {
+        ...board,
+        sessions: put(board.sessions, message.entity),
+        cursor,
+      };
+    case 'devices':
+      return { ...board, devices: put(board.devices, message.entity), cursor };
+    case 'settings':
+      return { ...board, settings: message.entity, cursor };
+  }
+}
+
 /**
  * The board after this message. The cursor comes with what the message changed and never before it,
  * so whoever goes on from there has missed nothing.
@@ -50,18 +69,7 @@ export function apply(
         cursor,
       };
     case 'changed':
-      switch (message.topic) {
-        case 'sessions': {
-          const sessions = put(board.sessions, message.entity);
-          return { ...board, sessions, cursor };
-        }
-        case 'devices': {
-          const devices = put(board.devices, message.entity);
-          return { ...board, devices, cursor };
-        }
-        case 'settings':
-          return { ...board, settings: message.entity, cursor };
-      }
+      return changed(board, message);
     case 'gone': {
       const isIt = isSame(message);
       return message.topic === 'sessions'
