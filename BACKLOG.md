@@ -1431,7 +1431,7 @@ Merged on 2026-12-31 as 8b3cffa (#78), verified there. A push also looks at anno
 another AI tool is refused until its address is on the list. The hook on Windows was only read: the owner sees "commits: N to push" at his next push (O-18).
 
 ### B-134 · The rest of the kitchen sink, and faults of the keyboard
-`doing` · S · deps: B-111, B-131 · branch: b-134-the-rest-of-the-kitchen-sink-and-faults-of
+`done` · S · deps: B-111, B-131
 Cut from B-131 on 2026-12-31.
 - **First, found by the owner on Windows (O-15 part 11): the ring of the keyboard focus is cut in the list of the sections.** `.sections-list` in `apps/dashboard/src/shell/places.css` scrolls, so it cuts what lies outside of its own box:
   the left and right side of every ring, the top of the first one and the bottom of the last one. The board has the same case solved (`.board.is-scrolling` in `tile.css`). No check saw it, nor the verifier: `smoke-page` has to look at
@@ -1446,6 +1446,8 @@ Cut from B-131 on 2026-12-31.
 - **Done first, merged on 2026-12-31 as acb596a (#81), three full attempts of CI:** the three checks that made `main` red wait for what they mean, and nine more places of the same kind. "A killed session" was a fault of
   the test, not of the tool: Windows gives the PID of a process that has just ended to another one, within a second. What is left of that kind is B-136.
 Done when: every component of the page is in the kitchen sink, each fault of the keyboard has a test, and a ring that is cut anywhere on the page fails `smoke-page`.
+Merged on 2027-01-01 as 618499b (#84), verified there. The ring of the focus is inside of every tile now, and whole. `smoke-page` looks at the ring of every control, and compares pictures for a ring that is inside. "Keyboard is not whole" was not seen again and has no
+cause yet. Left: the list of the stages with a ring inside (`INSIDE` in `scripts/smoke-page-ring.mjs`) is kept by hand; no check measures any more that a second browser is counted within two seconds.
 
 ### B-136 · Integration tests that measure the runner, or trust a PID
 `todo` · S · deps: B-134
@@ -1453,6 +1455,7 @@ Cut from B-134 on 2026-12-31 (#81 has the way to do it, and the full list). Each
 - A limit that holds the start of a whole process: `hub-lock.int.test.ts:380` (`mctl hub status` in 3 s) and `install.int.test.ts:313` (a hook in 1.5 s) first; then `hub-demo.int.test.ts:301`, `hub-trust.int.test.ts:259`.
 - The PID of a process that has ended, taken for free, on Windows: `process-runner.int.test.ts:237` also ends whoever has it by then; `runner-lifecycle.int.test.ts:273`, `621`, `785`, `runner-diagnostics.int.test.ts:505`,
   `install-update.int.test.ts:234`. Where a test needs a PID that nobody has: `2 ** 30`.
+- `scripts/setup-linters.mjs` asks the PowerShell Gallery once: one 502 from there made `main` red on 2027-01-01 (7441e58), without a fault of ours.
 Done when: none of these places has a limit that a slow machine can pass without a fault, or acts on the PID of a process that has ended, and each test was seen failing with what it is there for.
 
 ### B-132 · Divide the Ubuntu job of CI

@@ -18,7 +18,7 @@
 import assert from 'node:assert/strict';
 import { findProblems } from './look/measure.mjs';
 import { setLook } from './smoke-page-settings.mjs';
-import { checkRings } from './smoke-page-ring.mjs';
+import { checkInsideRings, checkRings } from './smoke-page-ring.mjs';
 import { WINDOWS, reachesPast, resizeWindow } from './smoke-page-shell.mjs';
 
 /** Two frames: what the first one has moved is drawn in the second. */
@@ -495,6 +495,8 @@ async function checkKitchenSink({ address, newContext, openTab }) {
       assert.ok(isSeen, `"Made up" in ${width} × ${height}, scrolled by ${y}`);
     }
   }
+  await resize(tab, 2880, 1100);
+  await checkInsideRings(tab);
   // Its settings are those of nobody.
   await tab
     .locator('mc-kitchen-sink .theme[data-theme=signal]')
