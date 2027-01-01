@@ -157,6 +157,24 @@ namespace MControl.Kiosk
         }
     }
 
+    /// <summary>
+    /// How the window is closed from its screen: a finger or the mouse stays in the corner at the top on the right. WebView2 has
+    /// the finger, so this script sees it and says one word to the window, which then asks. It changes nothing in the page.
+    /// </summary>
+    public static class Corner
+    {
+        public const string Word = "corner";
+        /// <summary>In pixels of the page, and in milliseconds.</summary>
+        public const int Size = 80, HoldMs = 1500;
+
+        public static readonly string Script =
+            "(() => { let timer, x = 0, y = 0; const stop = () => clearTimeout(timer);"
+            + "addEventListener('pointerdown', (e) => { stop(); x = e.clientX; y = e.clientY;"
+            + "if (x >= innerWidth - " + Size + " && y <= " + Size + ") timer = setTimeout(() => chrome.webview.postMessage('" + Word + "'), " + HoldMs + ") }, true);"
+            + "addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 20) stop() }, true);"
+            + "for (const end of ['pointerup', 'pointercancel', 'blur']) addEventListener(end, stop, true) })()";
+    }
+
     /// <summary>How long to wait before the next try to reach the hub, in milliseconds.</summary>
     public static class Pauses
     {

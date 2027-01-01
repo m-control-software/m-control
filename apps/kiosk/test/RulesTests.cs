@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 
 namespace MControl.Kiosk.Tests
 {
@@ -132,6 +134,36 @@ namespace MControl.Kiosk.Tests
             {
                 Equal("No hub runs.", Clean.FirstLine("\r\n No hub runs.\r\nStart it."));
                 Equal("it said nothing", Clean.FirstLine(""));
+            });
+
+            Test("a log that is full makes room, and the one before stays", delegate
+            {
+                string folder = Path.Combine(Path.GetTempPath(), "kiosk-log-" + Guid.NewGuid());
+                Directory.CreateDirectory(folder);
+                try
+                {
+                    string file = Path.Combine(folder, "window.log");
+                    Log log = new Log(file, 200);
+                    for (int i = 0; i < 20; i++) log.Write("line " + i + " of a log that gets full");
+                    Equal(2, Directory.GetFiles(folder).Length);
+                    string now = File.ReadAllText(file), before = File.ReadAllText(file + ".1");
+                    Equal(true, now.Contains("line 19 ") && !now.Contains("line 0 ") && now.Length < 400);
+                    // Nothing is missing between the two.
+                    int first = int.Parse(Regex.Match(now, "line (\\d+)").Groups[1].Value);
+                    Equal(true, before.Contains("line " + (first - 1) + " "));
+                }
+                finally { Directory.Delete(folder, true); }
+            });
+            Test("a log that somebody has open costs a line, and nothing else", delegate
+            {
+                string file = Path.GetTempFileName();
+                try
+                {
+                    using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None)) new Log(file, 200).Write("lost");
+                    new Log(file, 200).Write("kept");
+                    Equal(true, File.ReadAllText(file).TrimEnd().EndsWith(" kept"));
+                }
+                finally { File.Delete(file); }
             });
 
             // Who has the keyboard.

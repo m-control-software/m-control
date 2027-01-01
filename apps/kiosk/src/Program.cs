@@ -30,7 +30,7 @@ namespace MControl.Kiosk
         {
             // Everything of it is here: the DLLs of WebView2, the log, and what WebView2 keeps.
             string folder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            Log log = new Log(Path.Combine(folder, "window.log"));
+            Log log = new Log(Path.Combine(folder, "window.log"), 1024 * 1024);
             Options options;
             try
             {

@@ -28,7 +28,10 @@ describe.skipIf(process.platform !== 'win32')('the rules of the window', () => {
 
   it('pass every test in RulesTests.cs', () => {
     const program = path.join(folder, 'rules.exe');
-    const sources = ['src/Screens.cs', 'src/Rules.cs', 'test/RulesTests.cs'];
+    const sources = [
+      ...['src/Screens.cs', 'src/Rules.cs', 'src/Log.cs'],
+      'test/RulesTests.cs',
+    ];
     execFileSync(csc, [
       ...['/nologo', '/warnaserror+', `/out:${program}`],
       ...sources.map((file) => path.join(kiosk, file)),
