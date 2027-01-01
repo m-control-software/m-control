@@ -3,8 +3,10 @@ import type {
   ConversationCall,
   ConversationEntry,
 } from '@m-control/contracts';
+import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HubState } from '../src/hub/hub';
+import { Now } from '../src/now';
 import { MORE, WHY } from '../src/session/words';
 import { entriesFrom } from './entries';
 import { sessionOf } from './fake-hub';
@@ -355,6 +357,29 @@ describe('the session and the hub go', () => {
     expect(view()).toBeNull();
     expect(conversation.close).toHaveBeenCalled();
   });
+});
+
+it('a second that goes by touches no scrolling: it would stop the one under way', async () => {
+  const make = entriesFrom();
+  const { page, settle, change } = await open([
+    make.prompt(),
+    make.answer('x'),
+  ]);
+  const scroll = page.querySelector('.session-scroll')!;
+  const set = vi.fn();
+  Object.defineProperty(scroll, 'scrollTop', { get: () => 0, set });
+  // Somebody reads further up.
+  Object.defineProperty(scroll, 'scrollHeight', { value: 5000 });
+  scroll.dispatchEvent(new Event('scroll'));
+  await settle();
+  set.mockClear();
+  for (let s = 1; s <= 3; s++) {
+    vi.setSystemTime(NOW + s * 1000);
+    TestBed.inject(Now).read();
+    await settle();
+  }
+  await change({ readAt: ago(0) });
+  expect(set).not.toHaveBeenCalled();
 });
 
 describe('closing', () => {

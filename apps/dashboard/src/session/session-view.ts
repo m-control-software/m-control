@@ -350,9 +350,9 @@ export class SessionView {
       })
     );
   });
-  protected readonly look = computed(
-    () => STATUSES[this.says()?.status ?? 'unknown']
-  );
+  /** Alone, so that what is made of it does not change with every second. */
+  private readonly status = computed(() => this.says()?.status ?? 'unknown');
+  protected readonly look = computed(() => STATUSES[this.status()]);
   protected readonly statusMore = computed(() => {
     const { status, last, time } = this.says()!;
     return [time, status === 'stale' ? last[0] : '']
@@ -379,7 +379,7 @@ export class SessionView {
     return why ?? 'not-yet';
   });
   private readonly story = computed(() =>
-    storyOf(this.conversation().entries(), this.says()?.status ?? 'unknown')
+    storyOf(this.conversation().entries(), this.status())
   );
   protected readonly rows = computed<Row[]>(() => {
     const { steps, answer, all } = this.story();
@@ -416,7 +416,7 @@ export class SessionView {
     () =>
       !this.isWholeStory() &&
       this.story().answer.length === 0 &&
-      this.says()?.status === 'working'
+      this.status() === 'working'
   );
   protected readonly earlier = computed(() => {
     const hasOlder = this.conversation().hasOlder();
@@ -525,8 +525,9 @@ export class SessionView {
   private goBackTo(places: ReturnType<SessionView['placesNow']>): void {
     const scroll = this.scrollOf().nativeElement;
     const place = places.find(({ row }) => row.isConnected);
-    if (place)
-      scroll.scrollTop += place.row.getBoundingClientRect().top - place.top;
+    const moved = place ? place.row.getBoundingClientRect().top - place.top : 0;
+    // Not without a reason: it stops a scroll that is under way.
+    if (moved !== 0) scroll.scrollTop += moved;
   }
 
   /** What was at the top is there again, after the lines have got another length. */
