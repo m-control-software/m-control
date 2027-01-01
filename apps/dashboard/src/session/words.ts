@@ -1,0 +1,261 @@
+import type {
+  AgentSession,
+  ConversationCall,
+  ConversationNote,
+  ConversationResult,
+  SessionStatus,
+} from '@m-control/contracts';
+import { STATUSES, wordsOf } from '@m-control/tokens';
+import { ANSWER, AGENT, PLACE, type Place } from '../tile/words';
+import { timeOf } from '../hub/words';
+
+/**
+ * Every sentence that the view of a session says. None says more than is known: a call that was refused was
+ * only wanted, and one without a result may still run.
+ */
+
+/** How a call stands. `open`: it has no result, and can still get one. `never`: it cannot any more. */
+export type Outcome =
+  | NonNullable<ConversationResult['outcome']>
+  | 'not-known'
+  | 'open'
+  | 'never';
+
+type Does = ConversationCall['does'];
+
+/** What was done, what is being done, what was wanted, and what was tried and failed. */
+interface Verbs {
+  did: string;
+  does: string;
+  wanted: string;
+  tried: string;
+}
+const verbs = (did: string, does: string, infinitive: string): Verbs => ({
+  did,
+  does,
+  wanted: `Wanted to ${infinitive}`,
+  tried: `Tried to ${infinitive}`,
+});
+const VERBS: Record<Does, Verbs> = {
+  read: verbs('Read', 'Reading', 'read'),
+  edit: verbs('Edited', 'Editing', 'edit'),
+  // A command that failed has run.
+  run: { ...verbs('Ran', 'Running', 'run'), tried: 'Ran' },
+  search: verbs('Searched for', 'Searching for', 'search for'),
+  fetch: verbs('Looked up', 'Looking up', 'look up'),
+  delegate: {
+    ...verbs('Started a helper', 'Started a helper', 'start a helper'),
+    tried: 'Started a helper',
+  },
+  other: verbs('Used', 'Using', 'use'),
+  ask: verbs('Asked you', 'Asked you', 'ask you'),
+  plan: verbs('Updated its plan', 'Updating its plan', 'update its plan'),
+};
+/** What a call is about when the log does not say it, for one and for several. */
+const THINGS: Partial<Record<Does, readonly [one: string, many: string]>> = {
+  read: ['a file', 'files'],
+  edit: ['a file', 'files'],
+  run: ['a command', 'commands'],
+  search: ['something', 'things'],
+  fetch: ['a page', 'pages'],
+};
+/** How many names a step says before it counts. */
+const NAMED: Partial<Record<Does, number>> = { edit: 2 };
+
+const ENDS: Record<Outcome, string> = {
+  ok: '',
+  failed: 'It failed.',
+  refused: 'It was not allowed.',
+  'not-known': 'How it ended is not known.',
+  open: 'No result yet.',
+  never: 'It has no result.',
+};
+
+const asSentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
+const quoted = (text: string) => `“${text}”`;
+
+/** One step: one call, or some of one kind in a row that all went well. */
+export function stepWords(
+  calls: readonly ConversationCall[],
+  outcome: Outcome
+): string {
+  const [{ does, tool, whole }] = calls;
+  const { did, does: now, wanted, tried } = VERBS[does];
+  const verb = { failed: tried, refused: wanted, open: now }[outcome as string];
+  const begin = verb ?? did;
+  const end = ENDS[outcome];
+  const say = (what: string) =>
+    [asSentence(what), end].filter(Boolean).join(' ');
+
+  if (does === 'plan') return say(whole === null ? begin : 'Showed you a plan');
+  if (does === 'ask') {
+    const [first] = calls.map(({ about }) => about);
+    const more = calls.flatMap(({ questions }) => questions).length - 1;
+    const rest = more > 0 ? ` and ${more} more` : '';
+    return first === null
+      ? say('Asked you a question')
+      : say(`Asked you ${quoted(first)}${rest}`);
+  }
+  if (does === 'other')
+    return say(
+      `${begin} ${tool}${calls.length > 1 ? ` ${calls.length} times` : ''}`
+    );
+  const abouts = calls.flatMap(({ about }) => about ?? []);
+  if (does === 'delegate') {
+    const rest = calls.length > 1 ? ` and ${calls.length - 1} more` : '';
+    return say(`${begin}${abouts.length > 0 ? `: ${abouts[0]}` : ''}${rest}`);
+  }
+  return say(`${begin} ${thingsOf(does, calls, abouts)}`);
+}
+
+/** "package.json and 11 more files". A file that was read twice is one file. */
+function thingsOf(
+  does: Does,
+  calls: readonly ConversationCall[],
+  abouts: readonly string[]
+): string {
+  const [one, many] = THINGS[does]!;
+  const isFile = does === 'read' || does === 'edit';
+  const names = isFile ? [...new Set(abouts)] : abouts;
+  const count = names.length + (calls.length - abouts.length);
+  if (names.length === 0) return count === 1 ? one : `${count} ${many}`;
+  const said = names.slice(0, NAMED[does] ?? 1);
+  const rest = count - said.length;
+  if (rest === 0) return said.join(' and ');
+  return `${said.join(', ')} and ${rest} more ${rest === 1 ? many.slice(0, -1) : many}`;
+}
+
+/** The first letters of a prompt, in one line: the whole of it is in the conversation. */
+const PROMPT = 200;
+export function promptWords(text: string): string {
+  const line = text
+    .slice(0, PROMPT * 4)
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (line.length <= PROMPT && text.length <= PROMPT * 4)
+    return `You asked: ${quoted(line)}`;
+  // Never half of a letter.
+  const start = line.slice(0, PROMPT - 1).replace(/[\ud800-\udbff]$/, '');
+  return `You asked: ${quoted(`${start.trimEnd()}…`)}`;
+}
+
+export const NOTES: Record<ConversationNote['is'], string> = {
+  interrupted: 'You interrupted.',
+  summarised: 'The agent has summarised the conversation here.',
+  'too-large': 'A part here is too large to show.',
+};
+
+/** An open call, whole: what it is, before its text. */
+export function openWords({ does, tool, about, whole }: ConversationCall) {
+  const what = {
+    read: 'Read',
+    edit: 'Edit',
+    run: 'Run a command',
+    search: 'Search for',
+    fetch: 'Look up',
+    delegate: 'Start a helper',
+    ask: 'Ask you',
+    plan: whole === null ? 'Update its plan' : 'Go on with this plan',
+    other: `Use ${tool}`,
+  }[does];
+  return whole === null && about !== null ? `${what}: ${about}` : what;
+}
+
+export const MORE = {
+  open: 'Open right now:',
+  earlier: 'Earlier steps are not shown.',
+  begins: 'The conversation begins here.',
+  left: 'Without the thinking of the agent, what the tools gave, and the work of helpers.',
+  failed: 'The turn ended with an error.',
+  noAnswer: 'No answer yet.',
+  nothing: 'Nothing was said in it yet.',
+};
+
+/** What a text lacks at its end. */
+export const cutWords = (cut: number) =>
+  `The end is missing: ${cut.toLocaleString('en-US')} more ${cut === 1 ? 'character' : 'characters'}.`;
+
+type Runs = Pick<AgentSession, 'surface'>;
+const SHOWS: Record<Place, string> = {
+  terminal: 'The terminal shows',
+  vscode: 'VS Code shows',
+  desktop: 'The desktop app shows',
+};
+
+/** What the status says, and who shows the rest. Only for a status that needs the user. */
+export function waitWords({
+  status,
+  verified,
+  surface,
+}: Pick<AgentSession, 'status' | 'verified'> & Runs) {
+  const shows = surface ? SHOWS[surface] : 'The place where it runs shows';
+  return {
+    is: `${wordsOf(status, { inferred: !verified })}.`,
+    where:
+      status === 'awaiting-permission'
+        ? `${shows} for what.`
+        : `${shows} the question.`,
+  };
+}
+
+const IN: Record<Place, string> = {
+  terminal: 'in the terminal',
+  vscode: 'in VS Code',
+  desktop: 'in the desktop app',
+};
+
+/** The right column: where to answer, or where it runs. */
+export function placeWords(status: SessionStatus, { surface }: Runs) {
+  const only = 'm-control only watches this session';
+  if (STATUSES[status].needsYou)
+    return {
+      is: surface ? ANSWER[surface][0] : 'Answer where it runs',
+      more: `${only}, so it cannot answer for you.`,
+    };
+  if (status === 'ended')
+    return {
+      is: surface ? `It ran ${IN[surface]}` : 'It has ended',
+      more: 'm-control only watched this session.',
+    };
+  return {
+    is: surface ? `Runs ${IN[surface]}` : 'Where it runs is not known',
+    more: `${only}.`,
+  };
+}
+
+/** "Claude · work · Terminal". */
+export const fromWords = ({
+  agent,
+  profile,
+  surface,
+}: Pick<AgentSession, 'agent' | 'profile'> & Runs) =>
+  [AGENT[agent], profile, surface && PLACE[surface]]
+    .filter(Boolean)
+    .join(' · ');
+
+/** Why there is no conversation to show. */
+export type Why =
+  | 'reading'
+  | 'no-conversation'
+  | 'not-yet'
+  | 'not-now'
+  | 'fault'
+  | 'not-allowed'
+  | 'silent'
+  | 'gone';
+export const WHY: Record<Why, string> = {
+  reading: 'Reading the conversation.',
+  'no-conversation': 'm-control cannot read the conversation of this session.',
+  'not-yet': 'This session has no conversation yet.',
+  'not-now': 'The conversation could not be read now. m-control tries again.',
+  fault: 'The hub had a fault. Its log says where.',
+  'not-allowed': 'This screen may not show conversations.',
+  silent: 'The conversation can be read when the hub answers again.',
+  gone: 'This session is gone.',
+};
+
+/** For the head, while the hub does not answer. */
+export const silentWords = (heard: number | null, now: number) =>
+  heard === null
+    ? 'The hub does not answer.'
+    : `The hub has not answered since ${timeOf(new Date(heard), new Date(now))}.`;
