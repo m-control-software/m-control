@@ -212,7 +212,6 @@ async function check() {
   const first = assertNoLoss(await hands.do('letters'));
   done(`own page, then the dashboard. ${first} letters arrived meanwhile`);
 
-  console.log(run('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object { $_.CommandLine.Substring(0, [Math]::Min(900, $_.CommandLine.Length)) } | Select-Object -First 1; Get-NetTCPConnection -State Listen | ForEach-Object { \"$($_.LocalAddress):$($_.LocalPort) $($_.OwningProcess)\" }"]), debugPort);
   /** The page that the window shows, and the browser it is in. It is another one after the engine was ended. */
   async function look() {
     const browser = await chromium.connectOverCDP(
