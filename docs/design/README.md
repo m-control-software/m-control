@@ -51,7 +51,7 @@ Solid means known. Hatched means not known. Colour always comes with an icon and
 | `awaiting-permission` | Needs permission | The theme's strongest colour, wait bar |
 | `awaiting-input` | Needs an answer | The same, another icon |
 | `failed` | Failed | Red |
-| `done` | Done, not read | A bright band across the tile |
+| `done` | Done | A bright band across the tile |
 | `working` | Working | Plain tile, coloured icon that turns |
 | `starting` | Starting | Plain tile, dashed icon |
 | `idle` | Idle | Plain tile, muted text |
@@ -59,6 +59,8 @@ Solid means known. Hatched means not known. Colour always comes with an icon and
 | `unknown` | Status unknown | Hatched, dashed edge, "It cannot say if it waits" |
 | `ended` | Ended | Outline only |
 
+- **"Done"** means that a turn ended and no prompt came after it. Whether anybody has read the answer, nobody knows, so no tile
+  says it.
 - **Inferred** statuses say so: "Probably working", "Inferred from the log", or "Not confirmed" when it comes from elsewhere. Where the
   words do not fit, the doubt stays: "Permission?".
 - **Age of the reading** is on every large tile: "read 2 s ago". Compact tiles
@@ -414,7 +416,8 @@ details can differ. For the layout of a component, the mockup and this README de
 | What | Was | Is | Why |
 |------|-----|----|-----|
 | Agent on a tile | "Claude Code" | "Claude" | "Claude Code · VS Code" was cut in Atkinson next to "read 9 min ago" |
-| Last known status | "Was working when last read", "Had finished when last read" | "Last seen: working", "Last seen: done, not read" | Cut in Atkinson, the second also in Iosevka. The colon came with B-125 |
+| Last known status | "Was working when last read", "Had finished when last read" | "Last seen: working", "Last seen: done" | Cut in Atkinson, the second also in Iosevka. The colon came with B-125 |
+| A finished turn | "Done, not read" | "Done", also in the mockup | Decided by the owner when he saw it with real sessions (B-140): he had read the answer, and only not replied. The images still have the old words |
 | An hour or more | "72 min", "read 72 min ago" | "1 h 12", "read 1 h ago"; later "12 h", "3 d" | Three digits did not fit in the lane, on an alert or on a tile. The mockup shows no wait over 55 min |
 | Width factor | Sofia Sans 0.98, Atkinson 0.89, Iosevka 0.92 | 0.965, 0.88, 0.88 | "Needs permission · Terminal" was cut in the lane in all three |
 | "Nothing needs you", "Can’t tell", "No agents" | The same size in every font | They follow the width factor | "Nothing needs you" went on to a second line in Sofia Sans, Atkinson and Iosevka |
