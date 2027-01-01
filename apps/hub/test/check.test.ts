@@ -25,6 +25,9 @@ const handlers = (devices: Devices, _board: Board, settings: Settings) => ({
   health,
   signIn: ({ code }: { code: string }) => devices.signIn(code),
   changeSettings: (change: SettingsChange) => settings.change(change),
+  sessionConversation: () => {
+    throw new Error('not here');
+  },
 });
 
 let root: string;

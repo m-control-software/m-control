@@ -9,6 +9,7 @@ import { ROUTES, type SettingsChange, type SignIn } from '@m-control/contracts';
 import { ConfigError, describeInstallation, findRoot } from '@m-control/core';
 import { readWholePage } from './adapters/page';
 import type { Board } from './app/board';
+import { noSuchSession } from './app/conversations';
 import type { Devices } from './app/devices';
 import { health } from './app/health';
 import type { Settings } from './app/settings';
@@ -22,6 +23,10 @@ const PARTS = [
     health,
     signIn: ({ code }: SignIn) => devices.signIn(code),
     changeSettings: (change: SettingsChange) => settings.change(change),
+    // Nobody gets one before the hub can read it.
+    sessionConversation: () => {
+      throw noSuchSession();
+    },
   }),
 ] as const;
 

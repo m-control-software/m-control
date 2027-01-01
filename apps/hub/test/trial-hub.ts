@@ -170,6 +170,9 @@ async function main(): Promise<void> {
       health,
       signIn: ({ code }) => devices.signIn(code),
       changeSettings: (change) => settings.change(change),
+      sessionConversation: () => {
+        throw new Error('not here');
+      },
       ...TEST_HANDLERS,
       hang: () => {
         setTimeout(hang, 20);

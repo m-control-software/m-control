@@ -21,7 +21,7 @@ const ID = 'urn:m-control:contracts:';
  * What a schema may be made of. zod leaves out of the JSON Schema what that cannot
  * say, without a word, so everything else is refused here. Add a kind when a shape
  * needs it and both sides then really agree. Two that do not: a maximum length of a text
- * (zod counts UTF-16 units, JSON Schema characters), and a regular expression with flags.
+ * (zod counts UTF-16 units, JSON Schema characters), and most regular expressions, see OWN_PATTERN.
  */
 const TYPES = [
   'array',
@@ -41,6 +41,11 @@ const FORMATS = {
   uuid: String(z.uuid()._zod.def.pattern),
   datetime: String(z.iso.datetime()._zod.def.pattern),
 };
+/**
+ * A pattern that every reader of the file takes as zod does: from `^` to `$`, of letters, digits,
+ * lists of them, groups, how often, and a dot with a backslash. No flag, which the file cannot say.
+ */
+const OWN_PATTERN = /^\/\^(?:[\w()|?+*{},-]|\[[\w-]+\]|\\\.)+\$\/$/;
 /** What `.meta()` may add. Anything else would replace what zod has written. */
 const META = ['description', 'title', 'examples'];
 /** zod gives a minimum length this `when` by itself. Another one can skip the check. */
@@ -66,11 +71,12 @@ function lossyCheck(type, { check, format, minimum, pattern, fn, when }) {
     case 'min_length':
       return minimum <= 1 ? undefined : 'a minimum length above 1';
     case 'string_format':
-      return format in FORMATS &&
-        fn === undefined &&
-        String(pattern) === FORMATS[format]
+      return fn === undefined &&
+        (format === 'regex'
+          ? OWN_PATTERN.test(String(pattern))
+          : format in FORMATS && String(pattern) === FORMATS[format])
         ? undefined
-        : `the format ${format}, or a pattern of its own`;
+        : `the format ${format}, or a pattern that not everybody reads in the same way`;
     default:
       return NAMES[check] ?? check;
   }
@@ -253,6 +259,23 @@ export function openApiText(text) {
   };
   const json = (name) => ({ 'application/json': { schema: refer(name) } });
 
+  /** The fields of a query, each as a parameter with its shape. */
+  const parameters = (name) => {
+    const { properties, required = [] } = $defs[name];
+    return Object.entries(properties).map(([field, shape]) => {
+      const { description, ...schema } = shape;
+      return {
+        name: field,
+        in: 'query',
+        required: required.includes(field),
+        ...(description && { description }),
+        schema: schema.$ref
+          ? refer(schema.$ref.slice('#/$defs/'.length))
+          : schema,
+      };
+    });
+  };
+
   const paths = {};
   for (const [name, route] of Object.entries($defs.ROUTES.const)) {
     paths[route.path] ??= {};
@@ -261,8 +284,14 @@ export function openApiText(text) {
       description:
         route.scope === 'public'
           ? 'This route is public.'
-          : `Needs the scope "${route.scope}".`,
+          : [
+              `Needs the scope "${route.scope}".`,
+              $defs[route.query]?.description,
+            ]
+              .filter(Boolean)
+              .join(' '),
       security: route.scope === 'public' ? [] : [{ device: [route.scope] }],
+      ...(route.query && { parameters: parameters(route.query) }),
       ...(route.body && {
         requestBody: { required: true, content: json(route.body) },
       }),

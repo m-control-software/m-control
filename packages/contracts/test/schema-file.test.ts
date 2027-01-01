@@ -54,6 +54,7 @@ describe.each(names.filter((name) => !isSchema(name)))(
 
 it('the tables in the file are the ones that a client depends on', () => {
   expect(names.filter((name) => !isSchema(name))).toEqual([
+    'CONVERSATION_LIMITS',
     'ERROR_STATUS',
     'ROUTES',
     'SESSION_CONTENT',

@@ -22,15 +22,15 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
 
 ## 1. The contract (first)
 
-- [ ] 1.1 `packages/contracts/src/conversation.ts`: `ConversationEntry` with its four kinds, `SessionConversation`, the
+- [x] 1.1 `packages/contracts/src/conversation.ts`: `ConversationEntry` with its four kinds, `SessionConversation`, the
       query of the route and the shape of a cursor, as decision 3 and the delta of `hub-api` say. Every field always
       present. Samples in `packages/contracts/test/samples.ts`: one of each kind, a `call` that asks, a command with
       its whole text, an answer for each word of `readable`, a `reset`, one with `more`. Tests: the limits of an entry;
       a kind that is not in the list; a cursor that is a path. Verify: `pnpm vitest run packages/contracts test/contracts`
-- [ ] 1.2 `packages/contracts/src/routes.ts`: `GetRoute` gets an optional `query`; the route `sessionConversation`.
+- [x] 1.2 `packages/contracts/src/routes.ts`: `GetRoute` gets an optional `query`; the route `sessionConversation`.
       `scripts/contracts-schema.mjs` writes the parameters into `openapi.json`. `CONTRACT_VERSION` 10, `pnpm contracts`.
       Tests: the public routes are as before; the parameters are in the description. **Push: the second implementer
-      starts here.** Verify: the same command, `pnpm verify --only=contracts`
+      starts here.** Verify: the same command, `pnpm contracts`
 
 ## 2. The reader, in `packages/agents` (first)
 

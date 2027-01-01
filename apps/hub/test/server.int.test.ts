@@ -79,6 +79,9 @@ beforeEach(async () => {
       changeSettings: () => {
         throw new Error('not here');
       },
+      sessionConversation: () => {
+        throw new Error('not here');
+      },
       ...TEST_HANDLERS,
     },
     onFault: (route, fault) =>
