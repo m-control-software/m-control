@@ -15,11 +15,17 @@ import {
   viewChild,
 } from '@angular/core';
 import type { AgentSession } from '@m-control/contracts';
-import { SPOTS, STATUSES, boardPlan, type LayoutId } from '@m-control/tokens';
+import {
+  SPOTS,
+  STATUSES,
+  WAIT_LIMITS,
+  boardPlan,
+  type LayoutId,
+} from '@m-control/tokens';
 import { Fitter } from './fit';
 import { Tile } from './tile';
 import { TileTip } from './tip';
-import { hiddenWords } from './words';
+import { hiddenWords, type WaitLimits } from './words';
 
 /** The kind of tile changes with the number of sessions only when nobody has touched the board for so long. */
 const UNTOUCHED_MS = 10_000;
@@ -66,6 +72,7 @@ const RULER = 40;
           [session]="session"
           [now]="now()"
           [silentSince]="silentSince()"
+          [limits]="limits()"
           [isCompact]="plan().density === 'compact'"
           [isJoined]="isJoined(i)"
         />
@@ -92,6 +99,8 @@ export class Tiles {
   readonly now = input.required<number>();
   /** When the hub was heard, if it does not answer now. null: it does. */
   readonly silentSince = input<number | null>(null);
+  /** Those of the hub. Without one, those of the design. */
+  readonly limits = input<WaitLimits>(WAIT_LIMITS);
 
   private readonly here =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

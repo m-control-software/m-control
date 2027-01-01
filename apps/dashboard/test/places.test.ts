@@ -28,7 +28,8 @@ describe('a place', () => {
     ['/', 'mc-board'],
     ['/#/settings', 'mc-settings'],
     ['/#/settings/appearance', 'mc-settings'],
-    ['/#/settings/alerts', 'mc-no-such-place'],
+    ['/#/settings/alerts', 'mc-settings'],
+    ['/#/settings/agents', 'mc-no-such-place'],
     ['/#/agents', 'mc-no-such-place'],
     ['/#/settingsx', 'mc-no-such-place'],
     ['/#board', 'mc-no-such-place'],
@@ -52,7 +53,7 @@ describe('a place', () => {
   it('is left with the back button', async () => {
     const { page, click, settle } = await openPage();
     await click('.bar .btn');
-    expect(location.hash).toBe('#/settings/appearance');
+    expect(location.hash).toBe('#/settings/alerts');
     expect(page.querySelector('mc-settings')).not.toBeNull();
     await back();
     await settle();
@@ -68,7 +69,8 @@ describe('the sections of the settings', () => {
     ]);
 
   it.each([
-    ['/#/settings', 'Appearance'],
+    ['/#/settings', 'Alerts'],
+    ['/#/settings/alerts', 'Alerts'],
     ['/#/settings/appearance', 'Appearance'],
     ['/#/settings/keyboard', 'Keyboard'],
     ['/#/settings/about', 'About'],
@@ -76,7 +78,7 @@ describe('the sections of the settings', () => {
     const { page, textOf } = await openPage({ at });
     expect(textOf('.page h2')).toBe(name);
     expect(sectionsOf(page)).toEqual(
-      ['Appearance', 'Keyboard', 'About'].map((one) => [
+      ['Alerts', 'Appearance', 'Keyboard', 'About'].map((one) => [
         one,
         one === name ? 'page' : null,
       ])
@@ -91,7 +93,7 @@ describe('the sections of the settings', () => {
     await click('.sections-list a:nth-child(2)');
     await click('.sections-list a:nth-child(3)');
     await click('.bar .btn');
-    await click('.sections-list a:nth-child(3)');
+    await click('.sections-list a:nth-child(4)');
     expect(location.hash).toBe('#/settings/about');
     await back();
     await settle();
@@ -118,8 +120,8 @@ describe('the focus', () => {
     const { page, click } = await openPage();
     page.querySelector<HTMLElement>('.bar .btn')!.focus();
     await click('.bar .btn');
-    expect(at()).toBe('Appearance');
-    await click('.sections-list a:nth-child(3)');
+    expect(at()).toBe('Alerts');
+    await click('.sections-list a:nth-child(4)');
     expect(at()).toBe('About');
   });
 
@@ -136,7 +138,7 @@ describe('the focus', () => {
     async (...size) => {
       const { page, click, press, settle } = await openPage({ size });
       const to = page.querySelector<HTMLElement>(
-        'a[href="#/settings/appearance"]'
+        'a[href="#/settings/alerts"]'
       )!;
       const leave = {
         esc: () => press('Escape'),
@@ -153,7 +155,7 @@ describe('the focus', () => {
         to.click();
         await settle();
         expect(page.querySelector('mc-settings'), how).not.toBeNull();
-        page.querySelector<HTMLElement>('.page [role=radio]')!.focus();
+        page.querySelector<HTMLElement>('.page button')!.focus();
         await act();
         expect(page.querySelector('mc-settings'), how).toBeNull();
         expect(document.activeElement, how).toBe(to);
@@ -173,8 +175,7 @@ describe('the focus', () => {
       resizeTo(width, height);
       await settle();
     };
-    const settings = () =>
-      page.querySelector('a[href="#/settings/appearance"]');
+    const settings = () => page.querySelector('a[href="#/settings/alerts"]');
     page.querySelector<HTMLElement>('.bar .btn')!.focus();
     await turn(2560, 720);
     expect(page.querySelector('.bar')).toBeNull();
@@ -244,7 +245,7 @@ describe('the list of the keys', () => {
   );
 
   it('is opened with ? from a control that is gone then', async () => {
-    const { page, press } = await openPage({ at: '/#/settings' });
+    const { page, press } = await openPage({ at: '/#/settings/appearance' });
     page.querySelector<HTMLElement>('[role=radio]')!.focus();
     await press('?');
     expect(document.activeElement?.textContent.trim()).toBe('Keyboard');
@@ -299,7 +300,7 @@ describe('the settings', () => {
 
   it('change the brightness at once, without a hub', async () => {
     const { page, click } = await openPage({
-      at: '/#/settings',
+      at: '/#/settings/appearance',
       state: { is: 'silent' },
     });
     expect(checked(page)).toEqual(['Panel', 'System', 'Barlow', 'Full']);
@@ -311,7 +312,7 @@ describe('the settings', () => {
   });
 
   it('offer every theme and font, and both kinds of motion', async () => {
-    const { page, click } = await openPage({ at: '/#/settings' });
+    const { page, click } = await openPage({ at: '/#/settings/appearance' });
     const namesOf = (group: string) =>
       [...page.querySelectorAll(`[aria-labelledby=${group}] button`)].map(
         (one) => one.textContent.trim()
@@ -338,7 +339,9 @@ describe('the settings', () => {
   });
 
   it('say that nothing moves when the system wants it so', async () => {
-    const { page, system, settle } = await openPage({ at: '/#/settings' });
+    const { page, system, settle } = await openPage({
+      at: '/#/settings/appearance',
+    });
     expect(page.textContent).not.toContain('less motion');
     system.matches = true;
     system.dispatchEvent(new Event('change'));
@@ -350,7 +353,9 @@ describe('the settings', () => {
   });
 
   it('are closed with their button and with Esc', async () => {
-    const { page, click, press } = await openPage({ at: '/#/settings' });
+    const { page, click, press } = await openPage({
+      at: '/#/settings/appearance',
+    });
     await click('.sections > .btn');
     expect(page.querySelector('mc-board')).not.toBeNull();
     await click('.bar .btn');
@@ -359,7 +364,7 @@ describe('the settings', () => {
   });
 
   it('stay when something over them takes Esc', async () => {
-    const { page, press } = await openPage({ at: '/#/settings' });
+    const { page, press } = await openPage({ at: '/#/settings/appearance' });
     page
       .querySelector('main')!
       .addEventListener('keydown', (event) => event.preventDefault());
@@ -371,7 +376,7 @@ describe('the settings', () => {
 
 describe('the arrow keys', () => {
   it('move from one control to the next, and leave the rest to the browser', async () => {
-    const { page, press } = await openPage({ at: '/#/settings' });
+    const { page, press } = await openPage({ at: '/#/settings/appearance' });
     // jsdom lays nothing out.
     const controls = [...page.querySelectorAll<HTMLElement>('a, button')];
     for (const [i, one] of controls.entries())
@@ -432,7 +437,7 @@ describe('the arrow keys', () => {
     });
 
     it('right leads from the list into it, also when a control of the bar is nearer', async () => {
-      const { page, press } = await openPage({ at: '/#/settings' });
+      const { page, press } = await openPage({ at: '/#/settings/appearance' });
       const put = (one: Element, x: number, y: number) => {
         one.getBoundingClientRect = () => new DOMRect(x, y, 50, 40);
       };

@@ -114,7 +114,13 @@ async function start(
     startedAt: STARTED,
     isDemo: false,
     notices: [],
-    handlers: { health, signIn: ({ code }) => devices.signIn(code) },
+    handlers: {
+      health,
+      signIn: ({ code }) => devices.signIn(code),
+      changeSettings: () => {
+        throw new Error('not here');
+      },
+    },
     onFault: (...what) => faults.push(what),
     onNotResumed: (...what) => notResumed.push(what),
     limits: { closeMs: 200, ...limits },
@@ -517,7 +523,10 @@ describe('a client that connects while sessions change', () => {
             if (message.type === 'snapshot') {
               has.clear();
               for (const one of message.sessions) has.set(one.id, one);
-            } else if (message.type === 'changed')
+            } else if (
+              message.type === 'changed' &&
+              message.topic !== 'settings'
+            )
               has.set(message.entity.id, message.entity);
             else if (message.type === 'gone') has.delete(message.id);
         };

@@ -5,6 +5,8 @@ import {
   CONTRACT_VERSION,
   type KnownDevice,
   type Notice,
+  SETTING_DEFAULTS,
+  type SharedSettings,
   type StreamMessage,
 } from '@m-control/contracts';
 import { BROWSER, type Browser, CODE } from '../src/hub/browser';
@@ -28,6 +30,10 @@ export const deviceOf = (n: number): KnownDevice => ({
   client: 'browser',
   createdAt: '2026-12-30T08:00:00.000Z',
 });
+export const settingsOf = (
+  alertMin: number,
+  takeoverMin: number
+): SharedSettings => ({ hubId: HUB, alertMin, takeoverMin });
 export const sessionOf = (
   n: number,
   more: Partial<AgentSession> = {}
@@ -97,19 +103,27 @@ export class FakeHub {
   readonly codes = new Set<string>();
   sessions: AgentSession[] = [];
   devices: KnownDevice[] = [];
+  settings: SharedSettings = { hubId: HUB, ...SETTING_DEFAULTS };
   /** Every hello ends with this code, as long as it is set. */
   closesWith: number | null = null;
   /** It says nothing on the stream, and answers everything else. */
   isMute = false;
   /** What it does with a code that is good. */
   signsIn = true;
+  /** Every change of the settings is a fault, as when they cannot be written. */
+  savesNothing = false;
   latency = () => 5;
   /** How long a sign-in and a question for the health take. Without it: as everything else. */
   tradesIn: number | undefined;
   answersIn: number | undefined;
+  /** How long the answer to a change takes. The stream can be faster, and slower. */
+  savesIn: number | undefined;
 
   readonly sockets: FakeSocket[] = [];
   readonly traded: string[] = [];
+  /** Each change of the settings that arrived, without its key, and the keys. */
+  readonly changesAsked: object[] = [];
+  readonly keys = new Set<string>();
   asked = 0;
   /** When it last said something that reached somebody. */
   spokeAt = 0;
@@ -165,6 +179,11 @@ export class FakeHub {
     const topic = isDevice ? 'devices' : 'sessions';
     this.tell({ type: 'changed', topic, entity });
   }
+  /** Another screen has changed them, or this one. */
+  change(change: Partial<SharedSettings>) {
+    this.settings = { ...this.settings, ...change };
+    this.tell({ type: 'changed', topic: 'settings', entity: this.settings });
+  }
   remove(n: number) {
     const id = idOf(n);
     this.sessions = this.sessions.filter((one) => one.id !== id);
@@ -218,23 +237,41 @@ export class FakeHub {
       this.dying.push(fail);
       this.act(
         () => {
-          if (this.run === run)
-            resolve(this.answer(address.pathname, String(init.body)));
+          if (this.run === run) resolve(this.answer(address.pathname, init));
         },
-        address.pathname === '/api/sign-in' ? this.tradesIn : this.answersIn
+        address.pathname === '/api/sign-in'
+          ? this.tradesIn
+          : address.pathname === '/api/settings'
+            ? this.savesIn
+            : this.answersIn
       );
     })) as unknown as typeof fetch;
   /** The requests that a hub which ends leaves without an answer. */
   private readonly dying: (() => void)[] = [];
 
-  private answer(path: string, body: string): Response {
+  private answer(path: string, { body, headers }: RequestInit): Response {
     this.spokeAt = Date.now();
     if (path === '/api/health') {
       this.asked += 1;
       const contractVersion = this.healthVersion ?? this.version;
       return Response.json({ status: 'ok', contractVersion });
     }
-    const { code } = JSON.parse(body);
+    const content = JSON.parse(String(body));
+    if (path === '/api/settings') {
+      const given = new Headers(headers).get('authorization') ?? '';
+      if (!this.known.has(given.replace('Bearer ', '')))
+        return Response.json({}, { status: 401 });
+      const { idempotencyKey, ...change } = content;
+      this.keys.add(idempotencyKey);
+      this.changesAsked.push(change);
+      if (this.savesNothing) return Response.json({}, { status: 500 });
+      const next = { ...this.settings, ...change };
+      if (next.alertMin >= next.takeoverMin)
+        return Response.json({}, { status: 400 });
+      this.change(change);
+      return Response.json(next);
+    }
+    const { code } = content;
     this.traded.push(code);
     if (!this.signsIn) return Response.json({}, { status: 500 });
     if (!this.codes.delete(code)) return Response.json({}, { status: 401 });
@@ -279,6 +316,7 @@ export class FakeHub {
         cursor: this.cursorAt(this.changes.length),
         sessions: this.sessions,
         devices: this.devices,
+        settings: this.settings,
       } satisfies StreamMessage);
   }
   private readonly cursorAt = (n: number) => `${this.run}.${n}`;

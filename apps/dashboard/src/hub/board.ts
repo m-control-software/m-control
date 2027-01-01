@@ -1,6 +1,7 @@
 import type {
   AgentSession,
   KnownDevice,
+  SharedSettings,
   StreamMessage,
   StreamStart,
 } from '@m-control/contracts';
@@ -9,11 +10,18 @@ import type {
 export interface Board {
   readonly sessions: readonly AgentSession[];
   readonly devices: readonly KnownDevice[];
+  /** null: the hub has said none. */
+  readonly settings: SharedSettings | null;
   /** null: a stream that begins now needs a snapshot. */
   readonly cursor: string | null;
 }
 
-export const EMPTY: Board = { sessions: [], devices: [], cursor: null };
+export const EMPTY: Board = {
+  sessions: [],
+  devices: [],
+  settings: null,
+  cursor: null,
+};
 
 type Named = { hubId: string; id: string };
 const isSame = (a: Named) => (b: Named) => a.id === b.id && a.hubId === b.hubId;
@@ -35,11 +43,25 @@ export function apply(
   const { cursor } = message;
   switch (message.type) {
     case 'snapshot':
-      return { sessions: message.sessions, devices: message.devices, cursor };
+      return {
+        sessions: message.sessions,
+        devices: message.devices,
+        settings: message.settings,
+        cursor,
+      };
     case 'changed':
-      return message.topic === 'sessions'
-        ? { ...board, sessions: put(board.sessions, message.entity), cursor }
-        : { ...board, devices: put(board.devices, message.entity), cursor };
+      switch (message.topic) {
+        case 'sessions': {
+          const sessions = put(board.sessions, message.entity);
+          return { ...board, sessions, cursor };
+        }
+        case 'devices': {
+          const devices = put(board.devices, message.entity);
+          return { ...board, devices, cursor };
+        }
+        case 'settings':
+          return { ...board, settings: message.entity, cursor };
+      }
     case 'gone': {
       const isIt = isSame(message);
       return message.topic === 'sessions'

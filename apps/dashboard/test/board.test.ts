@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY, apply } from '../src/hub/board';
-import { deviceOf, sessionOf } from './fake-hub';
+import { deviceOf, sessionOf, settingsOf } from './fake-hub';
 
 /** What a message does to what the page has. */
 
@@ -10,6 +10,7 @@ const full = apply(EMPTY, {
   cursor: 'a',
   sessions: [sessionOf(1), sessionOf(2)],
   devices: [deviceOf(1)],
+  settings: settingsOf(10, 30),
 });
 
 describe('apply', () => {
@@ -19,12 +20,22 @@ describe('apply', () => {
       cursor: 'b',
       sessions: [sessionOf(3)],
       devices: [],
+      settings: null,
     });
     expect(next).toEqual({
       sessions: [sessionOf(3)],
       devices: [],
+      settings: null,
       cursor: 'b',
     });
+  });
+
+  it('has the settings as a message says them, and keeps the rest', () => {
+    expect(EMPTY.settings).toBeNull();
+    const entity = settingsOf(15, 30);
+    expect(
+      apply(full, { type: 'changed', topic: 'settings', cursor: 'b', entity })
+    ).toEqual({ ...full, settings: entity, cursor: 'b' });
   });
 
   it('puts what changed in the place of the one that is there', () => {

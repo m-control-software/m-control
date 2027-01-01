@@ -125,7 +125,7 @@ describe('the shell', () => {
     stacked: page.querySelector('.is-stacked') !== null,
     // Once each, wherever they are.
     clocks: page.querySelectorAll('.clock').length,
-    settings: page.querySelectorAll('a[href="#/settings/appearance"]').length,
+    settings: page.querySelectorAll('a[href="#/settings/alerts"]').length,
     versions: page.textContent.split('v1.2.3-dev').length - 1,
   });
   const ONCE = { clocks: 1, settings: 1, versions: 1 };

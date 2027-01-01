@@ -1,14 +1,19 @@
 import { BrowserPlatformLocation, PlatformLocation } from '@angular/common';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  computed,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withHashLocation } from '@angular/router';
-import type { Notice } from '@m-control/contracts';
+import type { Notice, SharedSettings } from '@m-control/contracts';
 import { vi } from 'vitest';
 import { App } from '../src/app';
+import type { ChangeResult, LimitsChange } from '../src/hub/change-settings';
 import { Hub, type HubState } from '../src/hub/hub';
 import { ROUTES } from '../src/shell/routes';
 import { VERSION } from '../src/version';
-import { deviceOf, sessionOf } from './fake-hub';
+import { deviceOf, sessionOf, settingsOf } from './fake-hub';
 import { fakeLayout } from './fake-layout';
 
 /** What jsdom does not have. The page only wants to know when the system changes. */
@@ -27,8 +32,18 @@ export function resizeTo(width: number, height: number) {
 /** A hub that is as the test says. */
 export function hubOf(state: HubState) {
   const notices = signal<Notice['kind'][]>([]);
+  const now = signal(state);
+  /** Ends each change of the settings that is on its way, the oldest first. */
+  const answers: ((result: ChangeResult) => void)[] = [];
   return {
-    state: signal(state),
+    state: now,
+    isOld: computed(() => now().is !== 'live'),
+    settings: signal<SharedSettings | null>(settingsOf(10, 30)),
+    answers,
+    changeSettings: vi.fn(
+      (_change: LimitsChange) =>
+        new Promise<ChangeResult>((resolve) => answers.push(resolve))
+    ),
     heard: signal<number | null>(null),
     sessions: signal([sessionOf(1)].slice(1)),
     devices: signal([deviceOf(1), deviceOf(2)]),

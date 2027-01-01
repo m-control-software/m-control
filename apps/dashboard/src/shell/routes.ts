@@ -2,6 +2,7 @@ import type { Routes } from '@angular/router';
 import { Board } from './board';
 import { NoSuchPlace } from './no-such-place';
 import { AboutPage } from './settings/about-page';
+import { AlertsPage } from './settings/alerts-page';
 import { AppearancePage } from './settings/appearance-page';
 import { KeyboardPage } from './settings/keyboard-page';
 import { Settings } from './settings/settings';
@@ -12,7 +13,8 @@ export const ROUTES: Routes = [
     path: 'settings',
     component: Settings,
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'appearance' },
+      { path: '', pathMatch: 'full', redirectTo: 'alerts' },
+      { path: 'alerts', component: AlertsPage },
       { path: 'appearance', component: AppearancePage },
       { path: 'keyboard', component: KeyboardPage },
       { path: 'about', component: AboutPage },
