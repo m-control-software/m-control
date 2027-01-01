@@ -57,7 +57,7 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
       `readAt(folder, name, from, bytes)`, with integration tests in `claude-node.int.test.ts`: a file of 300 MB made
       with a hole, one that grows between two reads, and on Windows a log that another process has open for appending.
       Verify: `pnpm vitest run packages/agents`
-- [ ] 2.4 `Sessions` gets a lookup by id that includes ended sessions. `Source` gets an optional `conversation()`, and
+- [x] 2.4 `Sessions` gets a lookup by id that includes ended sessions. `Source` gets an optional `conversation()`, and
       `Sources` gets `conversationOf()`: one read open at a time, four that wait, the limit of 2 s, a read that has not
       returned keeps its place, and a fault is told once for each session and word. Tests with the made-up clock: the
       four points of "The tiles stay quick" in decision 12; an ended session; a source without `conversation()`; an id
