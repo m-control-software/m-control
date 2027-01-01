@@ -1,0 +1,55 @@
+import { z } from 'zod';
+import type { Scope } from './access.js';
+import { SettingsChange, SharedSettings } from './settings.js';
+import { SignIn, SignedIn } from './sign-in.js';
+
+interface AnyRoute {
+  path: `/api/${string}`;
+  /** A scope, or the word that says that the route needs none. */
+  scope: Scope | 'public';
+  response: z.ZodType;
+}
+
+/** A route that only reads. It has no body. */
+export interface GetRoute extends AnyRoute {
+  method: 'GET';
+  body?: never;
+}
+
+/** A route that does something. Its body extends `Action`, but for the sign-in. */
+export interface PostRoute extends AnyRoute {
+  method: 'POST';
+  body: z.ZodType;
+}
+
+export type Route = GetRoute | PostRoute;
+
+/** `contractVersion` stays as it is in every version, as in `StreamStart`. */
+export const Health = z.object({
+  status: z.literal('ok'),
+  contractVersion: z.int().positive(),
+});
+export type Health = z.infer<typeof Health>;
+
+export const ROUTES = {
+  health: {
+    method: 'GET',
+    path: '/api/health',
+    scope: 'public',
+    response: Health,
+  },
+  signIn: {
+    method: 'POST',
+    path: '/api/sign-in',
+    scope: 'public',
+    body: SignIn,
+    response: SignedIn,
+  },
+  changeSettings: {
+    method: 'POST',
+    path: '/api/settings',
+    scope: 'admin',
+    body: SettingsChange,
+    response: SharedSettings,
+  },
+} as const satisfies Record<string, Route>;

@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # One system in one job took too long, so each is divided over runners of its own:
+  # `verify` holds the arguments of a part. Every part always runs.
+  # test/agent-config.test.ts fails when a step or a shard is in no part of a system, or
+  # in two.
+  ubuntu:
+    name: Ubuntu, ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    # The CI budget (docs/ROADMAP.md §7.5). Make the job faster before you raise it.
+    timeout-minutes: 10
+    strategy:
+      # A failure in one part must not hide what the others find.
+      fail-fast: false
+      matrix:
+        include:
+          - part: checks
+            verify: --skip=test-integration
+          - part: tests 1 of 2
+            verify: --only=install --only=test-integration --shard=1/2
+          - part: tests 2 of 2
+            verify: --only=install --only=test-integration --shard=2/2
+
+    # The parts of Windows have the same steps: `*steps` below stands for this list.
+    steps: &steps
+      # The whole history, for the step `commits`. It takes half a second more than one
+      # commit, and leaving out the files (`filter`) is not faster.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Only pnpm, at the version from package.json. Pinned by commit, because this
+      # action is not GitHub's own.
+      - name: Setup pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          node-version-file: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+
+      # Tools must run on the minimum supported Python (tools/AGENTS.md).
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      # ruff and PSScriptAnalyzer at the versions pinned in linters.json.
+      - name: Setup linters
+        run: node scripts/setup-linters.mjs
+
+      # Every check lives in scripts/verify.mjs so CI and `pnpm verify` cannot
+      # drift apart. Add a check there, not here.
+      # On Windows, the drive of runner.temp is faster than the one of the default
+      # temp folder: the integration tests take a tenth less time there.
+      - name: Verify
+        run: node scripts/verify.mjs ${{ matrix.verify }}
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+
+  # The Windows-only tool tests (stream-deck, chrome-bridge, logi-options) skip on Ubuntu;
+  # these jobs are where they run.
+  windows:
+    name: Windows, ${{ matrix.part }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: checks
+            verify: --skip=test-integration
+          - part: tests 1 of 3
+            verify: --only=install --only=test-integration --shard=1/3
+          - part: tests 2 of 3
+            verify: --only=install --only=test-integration --shard=2/3
+          - part: tests 3 of 3
+            verify: --only=install --only=test-integration --shard=3/3
+
+    steps: *steps
+
+  # One result for the parts of a system, under the name that a merge looks for.
+  # `always()`, because GitHub skips a job whose `needs` failed, and a skipped check counts
+  # as passed. The result is `success` only when every part ran and passed. Each system is
+  # a job with a matrix of its own, because `needs` has one result for a whole matrix.
+  ci-ubuntu:
+    name: pnpm verify
+    needs: ubuntu
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Every part passed
+        run: |
+          echo "The Ubuntu parts together: $RESULT"
+          test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.ubuntu.result }}
+
+  ci-windows:
+    name: pnpm verify (Windows)
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Every part passed
+        run: |
+          echo "The Windows parts together: $RESULT"
+          test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.windows.result }}

@@ -1,0 +1,35 @@
+{
+  // Type-checks everything the workspace tsconfigs do not cover: tests (core,
+  // tools, repo-wide), test-support, and config files. `pnpm typecheck` runs
+  // it after the workspaces. Workspaces build with their own tsconfig.json.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    // Vite wants the extension in an import between two config files.
+    "allowImportingTsExtensions": true,
+    // Keep in sync with resolve.alias in vitest.config.mts.
+    "paths": {
+      "@m-control/agents": ["./packages/agents/src/index.ts"],
+      "@m-control/contracts": ["./packages/contracts/src/index.ts"],
+      "@m-control/core": ["./packages/core/src/index.ts"],
+      "@m-control/tokens": ["./packages/tokens/src/index.ts"],
+      "@m-control/test-support": ["./test-support/index.ts"]
+    }
+  },
+  "include": [
+    "packages/*/test/**/*.ts",
+    "apps/*/test/**/*.ts",
+    "apps/*/e2e/**/*.ts",
+    "tools/**/test/**/*.ts",
+    "templates/**/test/**/*.ts",
+    "test/**/*.ts",
+    "test-support/**/*.ts",
+    "test-support/**/*.mts",
+    "vitest*.config.mts"
+  ],
+  // The dashboard checks its own tests: they have the types of a browser. Not its e2e tests, which run in Node.
+  "exclude": ["apps/dashboard/test", "**/node_modules", "**/dist"]
+}

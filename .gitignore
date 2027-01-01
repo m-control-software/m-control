@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+__pycache__/
+
+# Mutation tests: Stryker's copy of the repo, and the report. Also what e2e and ui:shot write
+.stryker-tmp/
+reports/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# m-control config (may hold secrets). Global config lives in ~/.m-control/,
+# outside the repo; this catches a project config created at the repo root.
+.m-control/
+.env*
+
+# Package managers other than the pinned pnpm (see packageManager)
+package-lock.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.swp
+*.swo
+*~
+
+# Cursor cache (but keep committed project rules and hooks)
+.cursor/*
+!.cursor/rules/
+!.cursor/hooks.json
+
+# Claude Code personal files (shared settings live in .claude/settings.json)
+.claude/settings.local.json
+CLAUDE.local.md

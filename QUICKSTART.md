@@ -1,0 +1,177 @@
+# m-control — Quick Start
+
+## What is this?
+
+**m-control** is a personal CLI orchestrator. You run `mctl run <tool-id>` and it discovers, spawns, and streams the output of standalone tool processes.
+
+The project is a TypeScript monorepo:
+
+```
+m-control/
+├── apps/hub/           # The hub, which runs in the background (@m-control/hub)
+├── apps/dashboard/     # The page that the hub serves (@m-control/dashboard)
+├── apps/mctl/          # CLI binary (@m-control/mctl)
+├── packages/core/      # Runtime engine, library only (@m-control/core)
+├── tools/              # Standalone tool processes (NOT npm packages)
+│   ├── misc/           # hello-world (node), hello-python (python)
+│   ├── agents/         # agent-status
+│   ├── media/          # yt-download
+│   └── artifacts/      # stream-deck, logi-options, chrome-bridge
+├── templates/          # Boilerplate for new tools
+├── docs/               # Architecture docs, ADRs, AI context
+└── scripts/            # install.ps1 (Windows), install.sh (Linux/macOS)
+```
+
+## Prerequisites
+
+- Node.js 24.15 or newer
+- pnpm 10+, which switches to the pinned version by itself (none yet? run
+  `npx get-pnpm` in the checkout)
+- Git
+- Python 3.11+ (for Python tools such as `hello-python`)
+
+## 1. Install dependencies
+
+Always run from the monorepo root:
+
+```bash
+pnpm install
+```
+
+## 2. Build
+
+Build order matters, and this keeps it:
+
+```bash
+pnpm build
+```
+
+This runs:
+1. `packages/core` and `packages/contracts` — TypeScript → their `dist/`
+2. `packages/agents` and `packages/tokens`, then `apps/dashboard` — the page, with Angular → `dist/browser/`
+3. `apps/mctl` and `apps/hub` — TypeScript, then one file each via ncc → `dist/bundle/index.js`. The hub takes a
+   copy of the page into `dist/bundle/page/`
+
+The executable is `apps/mctl/dist/bundle/index.js` — a single self-contained Node.js file.
+
+## 3. Verify the build
+
+```bash
+node apps/mctl/dist/bundle/index.js --help
+```
+
+Expected output: help text listing available commands and flags.
+
+## 4. First commands
+
+```bash
+# Create ~/.m-control/config.json
+node apps/mctl/dist/bundle/index.js init
+
+# List all discovered tools
+node apps/mctl/dist/bundle/index.js list
+
+# Run the hello-world tool (key=value pairs become the tool's input)
+node apps/mctl/dist/bundle/index.js run hello-world name=You
+
+# Check config, tools roots, runtimes, and required tool config
+node apps/mctl/dist/bundle/index.js doctor
+
+# Start the hub of this checkout, look at it, open its dashboard in your browser, stop it
+node apps/mctl/dist/bundle/index.js hub start
+node apps/mctl/dist/bundle/index.js hub status
+node apps/mctl/dist/bundle/index.js hub open
+node apps/mctl/dist/bundle/index.js hub stop
+```
+
+`mctl run` needs the config: without `init` it stops with
+"No config found. Run 'mctl init'…". `doctor` reporting missing config for
+`stream-deck` or `logi-options` is expected until you fill in their sections
+under `tools` — those tools are Windows-only.
+
+`hub open` signs your default browser in. When nothing opens, or a text editor does, open the file that it
+names in a browser, within a minute: it holds a code that works once.
+
+## 5. Install system-wide
+
+```powershell
+.\scripts\install.ps1      # Windows
+```
+
+```bash
+./scripts/install.sh       # Linux/macOS — wrappers go to ~/.local/bin (override: M_CONTROL_BIN_DIR)
+```
+
+This:
+- Builds the commit that is checked out (it refuses uncommitted changes in what it installs)
+- Copies the CLI, the hub and the tools to `~/.m-control/app/<version>-<commit>/`, and makes that version the current one
+- Adds `mctl` (and alias `mm`) to your PATH
+- Creates `~/.m-control/config.json`, or takes checkouts of m-control out of `paths.toolsRoots` in an existing one
+
+The installed `mctl` does not use the checkout any more. To update it, `git pull` and
+run the installer again; `mctl rollback` goes back to the version before. Both replace a hub
+that runs (`mctl hub status`) by the one of the new version, and start none when none runs.
+
+**Windows: restart your terminal after installation.**
+
+After installing:
+
+```bash
+mctl --version             # which version runs, and from where
+mctl list
+mctl run hello-world
+mctl hub start             # the hub of the installed version, next to the one of a checkout
+mctl hub open              # its dashboard, in your browser
+```
+
+Every session of Claude Code on this computer has a tile there within about two seconds, without any setting. "Done, not read"
+needs nothing either: it appears when Claude has finished an answer while the hub runs, and goes with your next prompt. When you use
+another config folder, set `CLAUDE_CONFIG_DIR` before `mctl hub start`. On Windows the hub starts one hidden Windows PowerShell with
+the first session. Where that is not welcome, such as on a company computer, turn it off first, and every tile says "Probably …".
+Do it for your whole account, because an update starts the hub again from another terminal:
+
+```powershell
+[Environment]::SetEnvironmentVariable('M_CONTROL_START_TIMES', 'off', 'User')   # then open a new terminal
+mctl hub start
+```
+
+**To see the dashboard without an agent:** `mctl hub start --demo`, then `mctl hub open --demo`. That is a second hub with
+made-up sessions, next to the real one and with an address of its own. Its page says DEMO and has a frame. `--demo=twenty`
+or `--demo=every-status` shows something else, and `mctl hub stop --demo` ends it. Each session has a tile there.
+
+**To sign a browser out:** `mctl hub devices` lists who is signed in and when each was last here, and the page of a browser says
+which line is its own under Settings → About. `mctl hub devices remove <id>` signs it out at once, also several at a time; the first four characters
+of an id are enough. `mctl hub open` signs it in again, as a new one.
+
+## Development workflow
+
+```bash
+pnpm verify                              # everything CI checks (resume: --from=<step>)
+node apps/mctl/dist/bundle/index.js list # run without installing: uses the tools of this checkout
+```
+
+The full command list is in `AGENTS.md` → "Commands".
+
+## Adding a new tool
+
+```bash
+pnpm new:tool --id=my-tool --category=misc --runtime=node --description="What it does"
+node apps/mctl/dist/bundle/index.js run my-tool
+```
+
+No registration needed: discovery finds it. Then follow `tools/AGENTS.md` →
+"Adding a tool" (config keys, tests, README); `pnpm verify` checks the result.
+
+## Project docs
+
+| File | Purpose |
+|------|---------|
+| `AGENTS.md` | Working rules for humans and AI agents — read this first |
+| `docs/ai/PROJECT-CONTEXT.md` | Where the project stands, and where to look |
+| `docs/architecture/constraints.md` | Hard rules (the constitution) |
+| `openspec/specs/` | What the contracts say: protocol, manifest, config, CLI |
+| `docs/architecture/execution-model.md` | How a run works inside, and why |
+| `docs/ai/CODING-GUIDELINES.md` | Patterns and naming conventions |
+| `docs/adr/` | Architecture Decision Records |
+| `CONTRIBUTING.md` | Branching strategy, CI, commit conventions, releases |
+| `REVIEW.md` | What reviewers check beyond `pnpm verify` |

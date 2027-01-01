@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 1,
+  "id": "logi-options",
+  "version": "0.1.0",
+  "name": "Logi Options+ Profiles",
+  "description": "Applies Logitech Options+ mouse profiles and Actions Ring items (MX Master 4) from declarative *.logi.json packs; check, export, restore",
+  "runtime": "python",
+  "entry": "main.py",
+  "timeoutMs": 30000,
+  "requiredConfig": [
+    "logi-options.packDirs"
+  ],
+  "optionalConfig": [
+    "logi-options.dataDir",
+    "logi-options.backupDir",
+    "logi-options.ringDataDir"
+  ],
+  "tags": ["artifacts", "logitech", "mouse", "devices", "generator"]
+}

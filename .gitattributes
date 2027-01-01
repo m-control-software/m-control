@@ -1,0 +1,11 @@
+# LF in the repository and in every working tree, whatever core.autocrlf says.
+# Prettier and the linters expect LF; a Windows checkout with autocrlf=true
+# otherwise fails `pnpm lint` on files nobody touched.
+* text=auto eol=lf
+
+# cmd.exe mis-parses labels and GOTO in LF batch files.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Fonts. Never touch their bytes.
+*.woff2 binary

@@ -1,0 +1,83 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "analytics": false,
+    "packageManager": "pnpm"
+  },
+  "projects": {
+    "dashboard": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "index": "src/index.html",
+            "tsConfig": "tsconfig.json",
+            "styles": ["src/styles.css"],
+            "assets": [
+              { "glob": "**/*", "input": "public" },
+              {
+                "glob": "OFL.txt",
+                "input": "node_modules/@m-control/tokens/fonts",
+                "output": "media"
+              }
+            ],
+            "outputPath": "dist"
+          },
+          "configurations": {
+            "production": {
+              "extractLicenses": true,
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              }
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            },
+            "test": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "styles": [],
+              "assets": []
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "dashboard:build:development",
+            "host": "127.0.0.1",
+            "proxyConfig": "proxy.conf.json"
+          },
+          "configurations": {
+            "demo": { "proxyConfig": "proxy.demo.conf.json" }
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "tsconfig.json",
+            "buildTarget": "dashboard:build:test",
+            "runner": "vitest",
+            "include": ["../test/**/*.test.ts"],
+            "watch": false
+          }
+        }
+      }
+    }
+  }
+}

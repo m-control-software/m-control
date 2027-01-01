@@ -1,0 +1,909 @@
+{
+  "_comment": "Actions Ring items exactly as the Options+ UI (LogiPluginService 6.4.1.3246) wrote them in experiments R1-R4 and K1-K2 (docs/actions-ring.md). Only the Ring's press controls and the items they reference; no paths, serials or host names. '{hkl}' stands for the decimal HKL of the keyboard layout active when the shortcut was recorded (read per machine). Profile JSON is serialized by json.dumps(indent=4, ensure_ascii=False) with CRLF, in the key order shown.",
+  "optionsPlusBuild": "853130",
+  "logiPluginServiceVersion": "6.4.1.3246",
+  "file": "LogiPluginService\\Applications\\Loupedeck72\\<app>\\Profiles\\<defaultProfileName>\\ProfileInfo.json",
+  "controlsPath": "layout.layoutModes[0].workspaces[0].pressPages[0].controls",
+  "r0_global_controls_before": [
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 0,
+      "pressAction": "$DefaultWin___MediaPlayPause",
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 1,
+      "pressAction": "$@Generic___@Macro___4C29B55B6794491380D7A2702A541439",
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 2,
+      "pressAction": "$@Generic___@ProfileAction___B93AF79DDFEC4F37A1927E9139C236F7",
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 3,
+      "pressAction": "$DefaultWin___LockWorkstation",
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 4,
+      "pressAction": "$@Generic___@Macro___77B246FCB5104A83B009581493755F13",
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 5,
+      "pressAction": "$DefaultWin___WindowsScreenshot",
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 6,
+      "pressAction": "$DefaultWin___WindowsMagnifier",
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 7,
+      "pressAction": "$DefaultWin___WindowsExplorer",
+      "rotateAction": null
+    }
+  ],
+  "r1_global_slot1_ctrl_shift_esc": {
+    "control": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 0,
+      "pressAction": "$@Generic___@ProfileAction___2531144E10364180B65EDDEE4AB963EE",
+      "rotateAction": null
+    },
+    "profileAction": {
+      "$type": "Loupedeck.Service.ApplicationProfileCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "$@Generic___@ProfileAction___2531144E10364180B65EDDEE4AB963EE",
+      "templateActionName": "$@Generic___@KeyboardKey",
+      "actionParameters": {
+        "$type": "Loupedeck.ActionEditorActionParameters, PluginApi",
+        "parameters": {
+          "$type": "Loupedeck.StringDictionaryNoCase, PluginApi",
+          "keyboardKey": "ControlOrCommand+Shift+Escape___{hkl}___Ctrl+Shift+Escape___win-27#¤%&+?132#¤%&+?{hkl}#¤%&+?1"
+        },
+        "count": 1
+      },
+      "displayName": "Ctrl+Shift+Escape",
+      "description": "Activate a keyboard shortcut with a single press or hold down for continuous use like a keyboard key",
+      "groupName": "",
+      "superGroupName": "@macro",
+      "isProfileAction": true,
+      "isMultiState": false,
+      "isResetCommand": false,
+      "adjustmentName": null,
+      "states": null
+    },
+    "actionIcon_ict_optional": {
+      "backgroundColor": 4278190080,
+      "items": [
+        {
+          "image": "<base64 SVG, Logitech's generic keyboard-shortcut glyph, 1.9 KB; omitted>",
+          "imageFileName": null,
+          "imageColor": 4294967295,
+          "imageRotation": "None",
+          "isVisible": true,
+          "itemType": "Image",
+          "area": {
+            "x": 17,
+            "y": 0,
+            "width": 65,
+            "height": 65
+          }
+        },
+        {
+          "text": "Ctrl+Shift+Escape",
+          "originalText": null,
+          "textColor": 4294967295,
+          "fontSize": 5,
+          "fontName": "Brown Logitech Pan Light",
+          "isVisible": true,
+          "itemType": "Text",
+          "area": {
+            "x": 0,
+            "y": 65,
+            "width": 100,
+            "height": 30
+          }
+        }
+      ]
+    }
+  },
+  "r2_moved_to_slot5_swap": {
+    "control0": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 0,
+      "pressAction": "$@Generic___@Macro___77B246FCB5104A83B009581493755F13",
+      "rotateAction": null
+    },
+    "control4": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 4,
+      "pressAction": "$@Generic___@ProfileAction___2531144E10364180B65EDDEE4AB963EE",
+      "rotateAction": null
+    }
+  },
+  "r3_chrome_plugin_app": {
+    "$type": "Loupedeck.Service.SupportedApplicationInfo, LoupedeckService",
+    "name": "@_chromeextension",
+    "displayName": "Chrome (Beta)",
+    "description": null,
+    "deviceType": "Loupedeck72",
+    "nativePluginName": "ChromeExtension",
+    "hasNativePlugin": true,
+    "processOrBundleName": null,
+    "modes": [
+      {
+        "$type": "Loupedeck.Service.ApplicationMode, LoupedeckService",
+        "name": "main",
+        "parentModeName": null,
+        "displayName": "Main"
+      }
+    ],
+    "defaultProfileName": "27A6D789DF33408EB377CCAA26896D25",
+    "isEnabled": true
+  },
+  "r3_chrome_empty_profile_controls": [
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 0,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 1,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 2,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 3,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 4,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 5,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 6,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 7,
+      "pressAction": null,
+      "rotateAction": null
+    }
+  ],
+  "r3_chrome_slot1_ctrl_shift_esc": {
+    "control": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 0,
+      "pressAction": "$@Generic___@ProfileAction___1658D1CD650640C7B4BA011FFC50119B",
+      "rotateAction": null
+    },
+    "profileAction": {
+      "$type": "Loupedeck.Service.ApplicationProfileCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "$@Generic___@ProfileAction___1658D1CD650640C7B4BA011FFC50119B",
+      "templateActionName": "$@Generic___@KeyboardKey",
+      "actionParameters": {
+        "$type": "Loupedeck.ActionEditorActionParameters, PluginApi",
+        "parameters": {
+          "$type": "Loupedeck.StringDictionaryNoCase, PluginApi",
+          "keyboardKey": "ControlOrCommand+Shift+Escape___{hkl}___Ctrl+Shift+Escape___win-27#¤%&+?132#¤%&+?{hkl}#¤%&+?1"
+        },
+        "count": 1
+      },
+      "displayName": "Ctrl+Shift+Escape",
+      "description": "Activate a keyboard shortcut with a single press or hold down for continuous use like a keyboard key",
+      "groupName": "",
+      "superGroupName": "@macro",
+      "isProfileAction": true,
+      "isMultiState": false,
+      "isResetCommand": false,
+      "adjustmentName": null,
+      "states": null
+    }
+  },
+  "r3c_plugin_less_app": {
+    "applicationInfo": {
+      "$type": "Loupedeck.Service.SupportedApplicationInfo, LoupedeckService",
+      "name": "7zfm",
+      "displayName": "7-Zip File Manager",
+      "description": null,
+      "deviceType": "Loupedeck72",
+      "nativePluginName": null,
+      "hasNativePlugin": false,
+      "processOrBundleName": "7zfm",
+      "modes": [
+        {
+          "$type": "Loupedeck.Service.ApplicationMode, LoupedeckService",
+          "name": "main",
+          "parentModeName": null,
+          "displayName": "Main"
+        }
+      ],
+      "defaultProfileName": null,
+      "isEnabled": true
+    },
+    "profile": {
+      "$type": "Loupedeck.Service.ApplicationProfile, LoupedeckService",
+      "name": "71F8E2B3EE364E17ADF308E3454D4C73",
+      "profileFlags": "None",
+      "displayName": "7-Zip File Manager Profil",
+      "description": null,
+      "deviceType": "Loupedeck72",
+      "applicationName": "7zfm",
+      "nativePluginName": null,
+      "hasNativePlugin": false,
+      "additionalNativePluginNames": [
+        "DefaultWin"
+      ],
+      "profileSettings": {
+        "$type": "Loupedeck.DictionaryNoCase`1[[System.String, System.Private.CoreLib]], PluginApi"
+      },
+      "actionImages90": null,
+      "actionImages60": null,
+      "wheelImages": null,
+      "actionColors": null,
+      "layout": {
+        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayout7, LoupedeckService",
+        "deviceType": "Loupedeck72",
+        "profileFlags": "None",
+        "layoutModes": [
+          {
+            "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutMode7, LoupedeckService",
+            "deviceType": "Loupedeck72",
+            "modeName": "main",
+            "parentModeName": null,
+            "actions": null,
+            "dynamicButtonPages": null,
+            "dynamicEncoderPages": null,
+            "workspaces": [
+              {
+                "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutWorkspace7, LoupedeckService",
+                "name": "EF01CF69E45D46CBA3D4E5E1870F7C69",
+                "displayName": "Workspace 1",
+                "description": null,
+                "pressPages": [
+                  {
+                    "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutPage7, LoupedeckService",
+                    "name": "A4191449F8B0433C978F0E0BCAF28473",
+                    "displayName": "Page (1)",
+                    "description": null,
+                    "controls": [
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 0,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 1,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 2,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 3,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 4,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 5,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 6,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 7,
+                        "pressAction": null,
+                        "rotateAction": null
+                      }
+                    ]
+                  }
+                ],
+                "rotatePages": [
+                  {
+                    "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutPage7, LoupedeckService",
+                    "name": "5B4B19384E6047A4A07E10F8057E142C",
+                    "displayName": "Dial Page",
+                    "description": null,
+                    "controls": [
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 0,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 1,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 2,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 3,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 4,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 5,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 6,
+                        "pressAction": null,
+                        "rotateAction": null
+                      },
+                      {
+                        "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+                        "controlId": 7,
+                        "pressAction": null,
+                        "rotateAction": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "homeWorkspaceName": "EF01CF69E45D46CBA3D4E5E1870F7C69"
+          }
+        ],
+        "folderPages": []
+      },
+      "macroCommands": [],
+      "macroAdjustments": [],
+      "profileCommands": [],
+      "profileAdjustments": [],
+      "conversionHistory": null,
+      "packageName": null,
+      "packageVersion": null,
+      "profileActions": []
+    }
+  },
+  "r4_removed_slot5": {
+    "control4": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 4,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    "orphanedProfileActionKept": true
+  },
+  "k1_keyboardKey_by_recorded_shortcut": {
+    "_comment": "Polish (Programmers) layout active. One profile action, edited in place by the UI for each step; all other fields of the action are identical to k1_first_action_full below.",
+    "Ctrl+Shift+Y": "ControlOrCommand+Shift+KeyY___{hkl}___Ctrl+Shift+Y___win-89#¤%&+?132#¤%&+?{hkl}#¤%&+?21",
+    "Ctrl+Alt+Y": "ControlOrCommand+AltOrOption+KeyY___{hkl}___Ctrl+Alt+Y___win-89#¤%&+?130#¤%&+?{hkl}#¤%&+?21",
+    "Win+Shift+S": "Windows+Shift+KeyS___{hkl}___Win+Shift+S___win-83#¤%&+?12#¤%&+?{hkl}#¤%&+?31",
+    "Alt+F4": "AltOrOption+F4___{hkl}___Alt+F4___win-115#¤%&+?2#¤%&+?{hkl}#¤%&+?62",
+    "Y": "KeyY___{hkl}___Y___win-89#¤%&+?0#¤%&+?{hkl}#¤%&+?21",
+    "F13": "F13___{hkl}___F13___win-124#¤%&+?0#¤%&+?{hkl}#¤%&+?100",
+    "RCtrl+Y (stored as Ctrl+Y)": "ControlOrCommand+KeyY___{hkl}___Ctrl+Y___win-89#¤%&+?128#¤%&+?{hkl}#¤%&+?21",
+    "Ctrl+Shift+Z": "ControlOrCommand+Shift+KeyZ___{hkl}___Ctrl+Shift+Z___win-90#¤%&+?132#¤%&+?{hkl}#¤%&+?44"
+  },
+  "k1_first_action_full": {
+    "$type": "Loupedeck.Service.ApplicationProfileCommand, LoupedeckService",
+    "isCommand": true,
+    "name": "$@Generic___@ProfileAction___E943E35B6B6449DB9719C29843E7C3F4",
+    "templateActionName": "$@Generic___@KeyboardKey",
+    "actionParameters": {
+      "$type": "Loupedeck.ActionEditorActionParameters, PluginApi",
+      "parameters": {
+        "$type": "Loupedeck.StringDictionaryNoCase, PluginApi",
+        "keyboardKey": "ControlOrCommand+Shift+KeyY___{hkl}___Ctrl+Shift+Y___win-89#¤%&+?132#¤%&+?{hkl}#¤%&+?21"
+      },
+      "count": 1
+    },
+    "displayName": "Ctrl+Shift+Y",
+    "description": "Activate a keyboard shortcut with a single press or hold down for continuous use like a keyboard key",
+    "groupName": "",
+    "superGroupName": "@macro",
+    "isProfileAction": true,
+    "isMultiState": false,
+    "isResetCommand": false,
+    "adjustmentName": null,
+    "states": null
+  },
+  "k2_recorded_under_us_layout": {
+    "_comment": "The same Ctrl+Shift+Y re-recorded with the US layout active: only the two {hkl} fields change (the US HKL instead of the Polish one); VK 89, flags 132 and scan 21 are unchanged.",
+    "keyboardKey": "ControlOrCommand+Shift+KeyY___{hkl}___Ctrl+Shift+Y___win-89#¤%&+?132#¤%&+?{hkl}#¤%&+?21"
+  },
+  "k4_keyboardKey_by_recorded_shortcut": {
+    "_comment": "K4, 2026-09-28, Polish (Programmers) layout active: recorded in turn into slot 2 of a tool-created plugin-less 'chrome' Ring (one profile action edited in place). The UI shows Ctrl+Space as 'Ctrl+ ' (display key is a literal space) but stored it completely.",
+    "Ctrl+Alt+Shift+Y": "ControlOrCommand+AltOrOption+Shift+KeyY___{hkl}___Ctrl+Alt+Shift+Y___win-89#¤%&+?134#¤%&+?{hkl}#¤%&+?21",
+    "Win+Alt+Y": "Windows+AltOrOption+KeyY___{hkl}___Win+Alt+Y___win-89#¤%&+?10#¤%&+?{hkl}#¤%&+?21",
+    "Ctrl+1": "ControlOrCommand+Key1___{hkl}___Ctrl+1___win-49#¤%&+?128#¤%&+?{hkl}#¤%&+?2",
+    "Ctrl+Shift+/": "ControlOrCommand+Shift+Oem2___{hkl}___Ctrl+Shift+/___win-191#¤%&+?132#¤%&+?{hkl}#¤%&+?53",
+    "Ctrl+Space": "ControlOrCommand+Space___{hkl}___Ctrl+ ___win-32#¤%&+?128#¤%&+?{hkl}#¤%&+?57",
+    "Alt+Left": "AltOrOption+ArrowLeft___{hkl}___Alt+ArrowLeft___win-37#¤%&+?2#¤%&+?{hkl}#¤%&+?75",
+    "Ctrl+Enter": "ControlOrCommand+Return___{hkl}___Ctrl+Return___win-13#¤%&+?128#¤%&+?{hkl}#¤%&+?28"
+  },
+  "_comment_folders": "F0-F5 and M1 (docs/actions-ring.md, 'Folders and macros'), 2026-10-01, on a NEWER build than the rest of this file: Options+ agent 2.8.981479, LogiPluginService 6.4.2.3414, catalog build 876310 (the entries above are LPS 6.4.1.3246 / 853130; Options+ updated itself in between, and the Ring format did not change). Folders and macros exactly as the UI wrote them, in a plugin-less 'notepad' Ring the UI created, plus the Global Ring's own folder and macros with every URL, program path, free text and name replaced by a <placeholder>. '{hkl}' as above.",
+  "f0_global_folder": {
+    "_comment": "F0: the Global Ring's own folder in slot 'right', made by an older UI (description '', groupName English). The action carries the user's label; the page keeps the generic title 'Folder'. The page holds 4 controls (ids 0-3), every item a macro. Label and macro GUIDs replaced.",
+    "pressControl": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 2,
+      "pressAction": "$@Generic___@ProfileAction___<FOLDER GUID>",
+      "rotateAction": null
+    },
+    "folderAction": {
+      "$type": "Loupedeck.Service.ApplicationProfileCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "$@Generic___@ProfileAction___<FOLDER GUID>",
+      "templateActionName": "$@Generic___@OpenFolder",
+      "actionParameters": {
+        "$type": "Loupedeck.ActionEditorActionParameters, PluginApi",
+        "parameters": {
+          "$type": "Loupedeck.StringDictionaryNoCase, PluginApi",
+          "folderName": "<FOLDER GUID>"
+        },
+        "count": 1
+      },
+      "displayName": "<label>",
+      "description": "",
+      "groupName": "Folders",
+      "superGroupName": "@navigation",
+      "isProfileAction": true,
+      "isMultiState": false,
+      "isResetCommand": false,
+      "adjustmentName": null,
+      "states": null
+    },
+    "folderPage": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutPage7, LoupedeckService",
+      "name": "<FOLDER GUID>",
+      "displayName": "Folder",
+      "description": "",
+      "controls": [
+        {
+          "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+          "controlId": 0,
+          "pressAction": "$@Generic___@Macro___<GUID 1>",
+          "rotateAction": null
+        },
+        {
+          "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+          "controlId": 1,
+          "pressAction": "$@Generic___@Macro___<GUID 2>",
+          "rotateAction": null
+        },
+        {
+          "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+          "controlId": 2,
+          "pressAction": "$@Generic___@Macro___<GUID 3>",
+          "rotateAction": null
+        },
+        {
+          "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+          "controlId": 3,
+          "pressAction": "$@Generic___@Macro___<GUID 4>",
+          "rotateAction": null
+        }
+      ]
+    }
+  },
+  "f0_macros_sanitized": {
+    "_comment": "M2: the six macros in the Global Ring (two on the Ring, four in the folder) all use only the built-in 'Generic' plugin: inline dynamic actions in the name ($@Generic___@ExecuteApplication___<arg>, $@Generic___@Sleep___<ms>) and editor commands defined in the macro itself (KeyboardKey, SendText). None references another action of the profile. Two kinds of keyboardKey occur: with a Windows platform part (fires) and the older form without one, which K2.1 found inert, and a Mac-only part (mac-<code>), which is inert on Windows. Arguments, names and text are replaced.",
+    "openUrl": {
+      "$type": "Loupedeck.Service.ApplicationProfileMacroCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "<openUrl GUID>",
+      "displayName": "<macro>",
+      "description": "",
+      "groupName": "",
+      "superGroupName": "@macro",
+      "supportedOs": "All",
+      "supportedModes": [
+        "system"
+      ],
+      "showAsSingleAction": true,
+      "actionEditorCommands": [],
+      "isMultiState": false,
+      "actions": [
+        "$@Generic___@ExecuteApplication___<url>"
+      ]
+    },
+    "openProgram": {
+      "$type": "Loupedeck.Service.ApplicationProfileMacroCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "<openProgram GUID>",
+      "displayName": "<macro>",
+      "description": "",
+      "groupName": "",
+      "superGroupName": "@macro",
+      "supportedOs": "All",
+      "supportedModes": [],
+      "showAsSingleAction": true,
+      "actionEditorCommands": [],
+      "isMultiState": false,
+      "actions": [
+        "$@Generic___@ExecuteApplication___<program path>||||<working directory>"
+      ]
+    },
+    "multiStep_launchWaitKeystroke": {
+      "$type": "Loupedeck.Service.ApplicationProfileMacroCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "<multiStep_launchWaitKeystroke GUID>",
+      "displayName": "<macro>",
+      "description": "",
+      "groupName": "",
+      "superGroupName": "@macro",
+      "supportedOs": "All",
+      "supportedModes": [],
+      "showAsSingleAction": false,
+      "actionEditorCommands": [
+        {
+          "$type": "Loupedeck.Service.MacroActionEditorCommand, LoupedeckService",
+          "name": "bmQTf51Mf81RBUwZOmpWi",
+          "templateName": "$@Generic___@KeyboardKey",
+          "actionParameters": {
+            "$type": "System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.String, System.Private.CoreLib]], System.Private.CoreLib",
+            "keyboardKey": "ControlOrCommand+KeyN___{hkl}___Ctrl+N___"
+          }
+        }
+      ],
+      "isMultiState": false,
+      "actions": [
+        "$@Generic___@ExecuteApplication___shell:AppsFolder\\<package family>!App",
+        "$@Generic___@Sleep___1000",
+        "bmQTf51Mf81RBUwZOmpWi"
+      ]
+    },
+    "multiStep_copyOpenSendTextPasteEnter": {
+      "$type": "Loupedeck.Service.ApplicationProfileMacroCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "<multiStep_copyOpenSendTextPasteEnter GUID>",
+      "displayName": "<macro>",
+      "description": "",
+      "groupName": "",
+      "superGroupName": "@macro",
+      "supportedOs": "All",
+      "supportedModes": [],
+      "showAsSingleAction": false,
+      "actionEditorCommands": [
+        {
+          "$type": "Loupedeck.Service.MacroActionEditorCommand, LoupedeckService",
+          "name": "wtuIn7aTSIAGVwdrw20Vx",
+          "templateName": "$@Generic___@KeyboardKey",
+          "actionParameters": {
+            "$type": "System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.String, System.Private.CoreLib]], System.Private.CoreLib",
+            "keyboardKey": "ControlOrCommand+KeyC___{hkl}___Ctrl+C___win-67#¤%&+?128#¤%&+?{hkl}#¤%&+?46"
+          }
+        },
+        {
+          "$type": "Loupedeck.Service.MacroActionEditorCommand, LoupedeckService",
+          "name": "Y3gE1ld1txnOeH7F5rP9T",
+          "templateName": "$@Generic___@KeyboardKey",
+          "actionParameters": {
+            "$type": "System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.String, System.Private.CoreLib]], System.Private.CoreLib",
+            "keyboardKey": "ControlOrCommand+KeyV___{hkl}___Ctrl+V___win-86#¤%&+?128#¤%&+?{hkl}#¤%&+?47"
+          }
+        },
+        {
+          "$type": "Loupedeck.Service.MacroActionEditorCommand, LoupedeckService",
+          "name": "xYBaObTsrKMhwYanYMVNg",
+          "templateName": "$@Generic___@KeyboardKey",
+          "actionParameters": {
+            "$type": "System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.String, System.Private.CoreLib]], System.Private.CoreLib",
+            "keyboardKey": "Return___4108___Return___mac-36#¤%&+?0#¤%&+?\r#¤%&+?com.apple.keylayout.<layout>"
+          }
+        },
+        {
+          "$type": "Loupedeck.Service.MacroActionEditorCommand, LoupedeckService",
+          "name": "2E855596E4DA49708D4626A400C2F43C",
+          "templateName": "$@Generic___@SendText",
+          "actionParameters": {
+            "$type": "System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.String, System.Private.CoreLib]], System.Private.CoreLib",
+            "text": "<text>",
+            "useClipboard": "false"
+          }
+        }
+      ],
+      "isMultiState": false,
+      "actions": [
+        "wtuIn7aTSIAGVwdrw20Vx",
+        "$@Generic___@ExecuteApplication___<url>",
+        "$@Generic___@Sleep___1000",
+        "2E855596E4DA49708D4626A400C2F43C",
+        "Y3gE1ld1txnOeH7F5rP9T",
+        "xYBaObTsrKMhwYanYMVNg"
+      ]
+    }
+  },
+  "f1_folder_ui_written": {
+    "_comment": "UI, Polish: a Folder added to slot 1 of an empty Notepad Ring, then Ctrl+Shift+Esc and Media Play/Pause added inside it. Saves in order: (1) profileActions += folderAction with folderName ''; (2) 0.4 s later folderPages += folderPage, folderName := its GUID, slot 1 := the folder; (3) profileActions += itemAction; (4) page.controls[0] := item (+ an .ict icon for the item only); (5) page.controls[1] := the system action. The page starts with NO controls and gains only the used ones: it is not padded to 8.",
+    "pressControl": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 0,
+      "pressAction": "$@Generic___@ProfileAction___D76C0CAB0A2746AF80B4934E04D71BC8",
+      "rotateAction": null
+    },
+    "folderAction_firstSave": {
+      "$type": "Loupedeck.Service.ApplicationProfileCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "$@Generic___@ProfileAction___D76C0CAB0A2746AF80B4934E04D71BC8",
+      "templateActionName": "$@Generic___@OpenFolder",
+      "actionParameters": {
+        "$type": "Loupedeck.ActionEditorActionParameters, PluginApi",
+        "parameters": {
+          "$type": "Loupedeck.StringDictionaryNoCase, PluginApi",
+          "folderName": ""
+        },
+        "count": 1
+      },
+      "displayName": "Folder",
+      "description": "Group and nest multiple actions",
+      "groupName": "Foldery",
+      "superGroupName": "@navigation",
+      "isProfileAction": true,
+      "isMultiState": false,
+      "isResetCommand": false,
+      "adjustmentName": null,
+      "states": null
+    },
+    "folderAction": {
+      "$type": "Loupedeck.Service.ApplicationProfileCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "$@Generic___@ProfileAction___D76C0CAB0A2746AF80B4934E04D71BC8",
+      "templateActionName": "$@Generic___@OpenFolder",
+      "actionParameters": {
+        "$type": "Loupedeck.ActionEditorActionParameters, PluginApi",
+        "parameters": {
+          "$type": "Loupedeck.StringDictionaryNoCase, PluginApi",
+          "folderName": "D76C0CAB0A2746AF80B4934E04D71BC8"
+        },
+        "count": 1
+      },
+      "displayName": "Folder",
+      "description": "Group and nest multiple actions",
+      "groupName": "Foldery",
+      "superGroupName": "@navigation",
+      "isProfileAction": true,
+      "isMultiState": false,
+      "isResetCommand": false,
+      "adjustmentName": null,
+      "states": null
+    },
+    "folderPage": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutPage7, LoupedeckService",
+      "name": "D76C0CAB0A2746AF80B4934E04D71BC8",
+      "displayName": "Folder",
+      "description": "Group and nest multiple actions",
+      "controls": [
+        {
+          "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+          "controlId": 0,
+          "pressAction": "$@Generic___@ProfileAction___741A935342684D479B7FD5A397605A4F",
+          "rotateAction": null
+        },
+        {
+          "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+          "controlId": 1,
+          "pressAction": "$DefaultWin___MediaPlayPause",
+          "rotateAction": null
+        }
+      ]
+    },
+    "itemAction": {
+      "$type": "Loupedeck.Service.ApplicationProfileCommand, LoupedeckService",
+      "isCommand": true,
+      "name": "$@Generic___@ProfileAction___741A935342684D479B7FD5A397605A4F",
+      "templateActionName": "$@Generic___@KeyboardKey",
+      "actionParameters": {
+        "$type": "Loupedeck.ActionEditorActionParameters, PluginApi",
+        "parameters": {
+          "$type": "Loupedeck.StringDictionaryNoCase, PluginApi",
+          "keyboardKey": "ControlOrCommand+Shift+Escape___{hkl}___Ctrl+Shift+Escape___win-27#¤%&+?132#¤%&+?{hkl}#¤%&+?1"
+        },
+        "count": 1
+      },
+      "displayName": "Ctrl+Shift+Escape",
+      "description": "Activate a keyboard shortcut with a single press or hold down for continuous use like a keyboard key",
+      "groupName": "",
+      "superGroupName": "@macro",
+      "isProfileAction": true,
+      "isMultiState": false,
+      "isResetCommand": false,
+      "adjustmentName": null,
+      "states": null
+    },
+    "systemItemIsAReferenceOnly": "$DefaultWin___MediaPlayPause"
+  },
+  "f4_edit_ui_written": {
+    "_comment": "F4a: renaming the folder changed only profileActions[folder].displayName (the page's displayName stays 'Folder'). F4b: a swap of the two items exchanged only the two pressAction strings of folderPage.controls (controlId order unchanged). F3, F4b: the UI disables the Folder action inside a folder, and refuses to move an item into an empty folder slot, so a folder is one level deep and its items are a dense prefix of controls 0..n-1.",
+    "f4a_displayName": {
+      "before": "Folder",
+      "after": "Updated Name",
+      "pageDisplayNameStillFolder": true
+    },
+    "f4b_swapped_controls_before": [
+      [
+        0,
+        "$@Generic___@ProfileAction___741A935342684D479B7FD5A397605A4F"
+      ],
+      [
+        1,
+        "$DefaultWin___MediaPlayPause"
+      ]
+    ],
+    "f4b_swapped_controls_after": [
+      [
+        0,
+        "$DefaultWin___MediaPlayPause"
+      ],
+      [
+        1,
+        "$@Generic___@ProfileAction___741A935342684D479B7FD5A397605A4F"
+      ]
+    ],
+    "ui_refusals": {
+      "folderInsideFolder": "action disabled",
+      "moveIntoEmptyFolderSlot": "refused (swap with an occupied slot is allowed)"
+    }
+  },
+  "f5_folder_deleted_ui_written": {
+    "_comment": "UI: the folder deleted from slot 1. The folder's action and its page are removed; the item actions inside are not (like R4); the .ict stays.",
+    "pressControl0": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 0,
+      "pressAction": null,
+      "rotateAction": null
+    },
+    "folderPagesAfter": [],
+    "profileActionsAfter": [
+      "$@Generic___@ProfileAction___741A935342684D479B7FD5A397605A4F"
+    ]
+  },
+  "m1_macro_copy": {
+    "_comment": "M1: a Global macro copied by research/ring_poc.py --macro into slot 2 of the Notepad Ring: the macro object, key order included, appended to the target's macroCommands; slot 2's pressAction is $@Generic___@Macro___<its name>. Nothing else in the target changed: the macro needs no other definition (see f0_macros_sanitized).",
+    "macroCommandsAppended": "<the Global macro, verbatim>",
+    "slotControl": {
+      "$type": "Loupedeck.Service.Devices.Loupedeck7Devices.ProfileLayoutControl7, LoupedeckService",
+      "controlId": 1,
+      "pressAction": "$@Generic___@Macro___<macro GUID>",
+      "rotateAction": null
+    }
+  },
+  "_comment_icons": "I1-I2 (docs/actions-ring.md): a Ring item's icon is <profile dir>/ActionIcons/<pressAction>.ict, looked up by file name; ProfileInfo.json does not reference it. Shapes as the UI wrote them, with the image replaced by '<base64 ...>' (the real ones are 2-40 KB). The UI writes 2- or 4-space indent, LF or CRLF, no BOM.",
+  "i2_ict_uploaded_png": {
+    "backgroundColor": 4278190080,
+    "items": [
+      {
+        "$type": "Loupedeck.Service.ActionIconImageItem, LoupedeckShared",
+        "image": "<base64 PNG>",
+        "imageFileName": "<name>.png",
+        "imageColor": 4294967295,
+        "imageRotation": "None",
+        "isVisible": true,
+        "itemType": "Image",
+        "area": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 100,
+          "isFullScreen": true
+        }
+      },
+      {
+        "$type": "Loupedeck.Service.ActionIconTextItem, LoupedeckShared",
+        "text": "",
+        "textColor": 4294967295,
+        "fontSize": 6,
+        "fontName": "Brown Logitech Pan Light",
+        "isVisible": true,
+        "itemType": "Text",
+        "area": {
+          "x": 0,
+          "y": 81,
+          "width": 100,
+          "height": 18,
+          "isFullScreen": false
+        }
+      }
+    ]
+  },
+  "i1_ict_folder_icon_edited": {
+    "backgroundColor": 4278190080,
+    "items": [
+      {
+        "$type": "Loupedeck.Service.ActionIconImageItem, LoupedeckShared",
+        "image": "<base64 SVG>",
+        "imageFileName": "<name>.svg",
+        "imageColor": 4294704123,
+        "imageRotation": "None",
+        "isVisible": true,
+        "itemType": "Image",
+        "area": {
+          "x": -5,
+          "y": -2,
+          "width": 106,
+          "height": 103,
+          "isFullScreen": false
+        }
+      },
+      {
+        "$type": "Loupedeck.Service.ActionIconTextItem, LoupedeckShared",
+        "text": "<label>",
+        "textColor": 4294967295,
+        "fontSize": 5,
+        "fontName": "Brown Logitech Pan Light",
+        "isVisible": false,
+        "itemType": "Text",
+        "area": {
+          "x": 0,
+          "y": 65,
+          "width": 100,
+          "height": 30,
+          "isFullScreen": false
+        }
+      }
+    ]
+  }
+}

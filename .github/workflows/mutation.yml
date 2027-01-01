@@ -1,0 +1,73 @@
+name: Mutation
+
+# Changes core and packages/agents on purpose and checks that their unit tests notice
+# (stryker.config.mjs, stryker.agents.config.mjs).
+# Not a step of `pnpm verify`: a minute more in each run is not worth it.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - packages/agents/**
+      - packages/core/**
+      - .github/workflows/mutation.yml
+      - scripts/mutation.mjs
+      - stryker.agents.config.mjs
+      - stryker.config.mjs
+      - vitest.config.mts
+      - vitest.mutation.agents.config.mts
+      - vitest.mutation.config.mts
+      - test-support/unit-guard.ts
+      # Another version of Stryker or Vitest.
+      - pnpm-lock.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: pnpm mutation (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Side by side: one after the other they took up to 187 s, and the budget is 3 minutes
+    # (docs/ROADMAP.md §7.2).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: core
+            report: reports/mutation/mutation.html
+          - package: agents
+            report: reports/mutation/agents.html
+
+    # The setup is the same as in ci.yml; test/mutation.int.test.ts compares them.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          node-version-file: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Mutation tests
+        run: pnpm mutation --only=${{ matrix.package }}
+
+      # Most of all when the score is too low. Not zipped, so that the browser
+      # shows it.
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ matrix.report }}
+          archive: false
+          if-no-files-found: error

@@ -1,0 +1,21 @@
+/* All styles of the page are files: the content policy of the hub refuses the ones of a component. */
+@import '@m-control/tokens/tokens.css';
+@import './shell/controls.css';
+@import './shell/shell.css';
+@import './shell/places.css';
+@import './hub/hub.css';
+@import './tile/tile.css';
+@import './lane/lane.css';
+@import './kitchen-sink/kitchen-sink.css';
+
+html {
+  height: 100%;
+  /* Also the colour for the bar of an installed app: see appearance.ts. */
+  background: var(--c-panel);
+  color: var(--c-ink);
+}
+
+body {
+  height: 100%;
+  margin: 0;
+}

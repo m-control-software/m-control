@@ -1,0 +1,36 @@
+{
+  "name": "@m-control/dashboard",
+  "version": "0.4.0",
+  "private": true,
+  "description": "m-control dashboard: the page that the hub serves",
+  "type": "module",
+  "scripts": {
+    "build": "ng build",
+    "start": "ng serve",
+    "test": "pnpm --filter @m-control/tokens run build && ng test",
+    "lint": "eslint .",
+    "format": "prettier --write \"{src,test,e2e}/**/*.{ts,html,css}\" \"public/*.js\" \"*.config.mjs\"",
+    "typecheck": "pnpm --filter @m-control/tokens run build && ngc -p tsconfig.json --noEmit",
+    "openspec": "node ../../scripts/openspec.mjs"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/router": "22.3.4",
+    "@m-control/contracts": "workspace:*",
+    "@m-control/tokens": "workspace:*",
+    "rxjs": "^7.8.2",
+    "tslib": "^2.8.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
+    "@angular/compiler": "22.3.4",
+    "@angular/compiler-cli": "22.3.4",
+    "angular-eslint": "^22.9.0",
+    "jsdom": "^31.2.0"
+  },
+  "license": "LicenseRef-PolyForm-Shield-1.0.0"
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@m-control/hub",
+  "version": "0.4.0",
+  "description": "m-control hub: the process that runs all day and serves the API",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && ncc build dist/index.js -o dist/bundle --minify && node ../../scripts/copy-page.mjs && node ../../scripts/hub-notices.mjs",
+    "lint": "eslint src test",
+    "format": "prettier --write \"{src,test}/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "openspec": "node ../../scripts/openspec.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "@m-control/agents": "workspace:*",
+    "@m-control/contracts": "workspace:*",
+    "@m-control/core": "workspace:*",
+    "hono": "5.0.4",
+    "ws": "8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/ws": "^8.18.2",
+    "@vercel/ncc": "^0.38.3"
+  },
+  "license": "LicenseRef-PolyForm-Shield-1.0.0"
+}

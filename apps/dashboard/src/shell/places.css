@@ -1,0 +1,472 @@
+/* What fills the places of the shell: the board, the settings, and an address without a place. */
+
+mc-lane-no-agents h2,
+mc-settings h2,
+mc-settings h3,
+.says h2,
+.says p {
+  margin: 0;
+}
+
+mc-lane-no-agents h2 {
+  font-size: var(--fs-head);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
+}
+
+mc-lane-no-agents p {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-text);
+  color: var(--c-mute);
+  line-height: var(--lh-read);
+}
+
+/* ── a statement in place of the board ── */
+mc-board,
+mc-no-such-place {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  background: var(--c-panel);
+}
+
+mc-board-says {
+  display: contents;
+}
+
+.says {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: safe center;
+  gap: var(--sp-4);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-8);
+}
+
+/* It has the focus only when its tiles are gone, and there is nothing to draw it around. */
+mc-board {
+  outline: none;
+}
+
+/* Still there with nothing to say: a screen reader tells only what comes into it. */
+.says:empty {
+  position: absolute;
+  padding: 0;
+}
+
+.says h2 {
+  font-size: var(--fs-empty);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
+}
+
+.says p {
+  max-width: calc(var(--u) * 150);
+  font-size: var(--fs-lead);
+  color: var(--c-mute);
+  line-height: var(--lh-read);
+}
+
+.says .says-title {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  color: var(--c-ink);
+}
+
+.says .says-small {
+  font-size: var(--fs-text);
+}
+
+.says code {
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-button);
+  background: var(--c-field);
+  color: var(--c-ink);
+  font-family: var(--mono);
+  font-size: var(--fs-code);
+  white-space: nowrap;
+}
+
+/* ── the settings ── */
+mc-settings {
+  display: grid;
+  grid-template-columns: minmax(min-content, calc(var(--u) * 47)) minmax(0, 1fr);
+  gap: var(--sp-1);
+  min-width: 0;
+  min-height: 0;
+}
+
+mc-settings > router-outlet {
+  display: none;
+}
+
+mc-settings h2 {
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
+}
+
+mc-settings h3 {
+  font-size: var(--fs-text);
+  font-weight: var(--fw-text);
+  color: var(--c-mute);
+}
+
+.sections,
+.page {
+  min-width: 0;
+  min-height: 0;
+  background: var(--c-panel);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-2) var(--sp-3);
+}
+
+.sections h2 {
+  margin: 0 var(--sp-2) var(--sp-2);
+}
+
+/* Where there is no room for all of them they scroll, and "Close" stays below them. */
+.sections-list {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-height: var(--touch-often);
+  overflow-y: auto;
+}
+
+.sections .pick {
+  --pick-line: 0 0 transparent;
+  min-height: var(--touch-often);
+  flex: none;
+  justify-content: flex-start;
+  background: transparent;
+  font-size: var(--fs-item);
+}
+
+/* Inside, as on a tile: the list scrolls, and would cut off what lies outside of it. */
+.sections-list .pick:focus-visible {
+  outline-offset: calc((var(--line-focus) + var(--line-focus-halo)) * -1);
+  box-shadow: inset 0 0 0 calc(var(--line-focus) + 2 * var(--line-focus-halo))
+    var(--c-field);
+}
+
+.sections .pick.is-open {
+  background: var(--c-plate);
+  color: var(--c-on-plate);
+}
+
+.sections .btn {
+  min-height: var(--touch-close);
+}
+
+[data-layout='strip'] .sections .btn {
+  margin-top: auto;
+}
+
+/* The page of a section. It is the one part of the settings that scrolls in any window without room. */
+.page {
+  display: block;
+  overflow-y: auto;
+  /* Less at the sides where it is so narrow that the name of the section needs it. */
+  padding: var(--sp-4) min(var(--sp-5), 6%);
+  /* A control that gets the focus comes into view with its ring. */
+  scroll-padding-block: var(--sp-3);
+}
+
+/* It has the focus only when it scrolls and has no control. */
+.page:focus-visible {
+  outline: var(--line-focus) solid var(--c-focus);
+  outline-offset: calc(var(--line-focus) * -1);
+}
+
+.page header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+/* The name of a section can be long. */
+.page header h2 {
+  /* tokens-ok: the size of a title, and no title of the tokens follows the width of the font. */
+  font-size: calc(var(--fs-title) * var(--fit));
+}
+
+.page header span {
+  font-size: var(--fs-text);
+  color: var(--c-mute);
+}
+
+.page h3 {
+  margin: var(--sp-5) 0 var(--sp-2);
+}
+
+.page p {
+  max-width: calc(var(--u) * 150);
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-text);
+  color: var(--c-mute);
+  line-height: var(--lh-read);
+}
+
+/* Two columns when each has room for what is in it. */
+.cols {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--u) * 95)), 1fr)
+  );
+  gap: 0 var(--sp-7);
+  align-items: start;
+}
+
+/* One column, as wide as one of two. */
+.cols.is-one {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, calc(var(--u) * 95)), 1fr)
+  );
+}
+
+[data-layout='ultrawide'] :is(.page header, .cols) {
+  max-width: calc(var(--u) * 330);
+}
+
+/* ── the limits of a wait ── */
+/* Never wider than its page: what has no room gets narrower or goes below. */
+.cols.is-one > *,
+.limits {
+  min-width: 0;
+}
+
+.limits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-5);
+  margin: var(--sp-5) 0;
+}
+
+/* The bar of a tile, large enough to read its marks. */
+.limits .wait {
+  position: relative;
+  inset: auto;
+  height: var(--sp-5);
+}
+
+/*
+ * "Alert" is below its mark, and moves aside where "0" or "Takeover" is. The first column ends half a word before the
+ * mark, and is never narrower than its own text.
+ */
+.limits-scale {
+  display: grid;
+  grid-template-columns:
+    minmax(min-content, calc(var(--wait-mark-at) - var(--u) * 6))
+    minmax(min-content, 1fr) auto;
+  column-gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  font-size: var(--fs-text);
+  line-height: var(--lh-label);
+  color: var(--c-mute);
+}
+
+.limits-scale :nth-child(2) {
+  color: var(--c-ink);
+}
+
+/* Where there is no room for both beside each other, the buttons go below the name. */
+mc-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.step-name {
+  font-size: var(--fs-text);
+  line-height: var(--lh-label);
+}
+
+/* As wide for every value, so that no button moves. In the narrowest window "120 min" takes two lines. */
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: calc(2 * (var(--touch-often) + var(--sp-1)) + var(--u) * 20);
+  max-width: 100%;
+}
+
+.step output {
+  flex: 1 1 calc(var(--u) * 20);
+  min-width: 0;
+  font-size: var(--fs-item);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-solid);
+  text-align: center;
+}
+
+.step .btn {
+  width: var(--touch-often);
+  min-width: var(--touch);
+  min-height: var(--touch-often);
+  flex: 0 1 auto;
+  font-size: var(--fs-action);
+}
+
+/* Three in a row, or two where three have no room. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc(var(--u) * 27), 30%), 1fr)
+  );
+  gap: var(--sp-1);
+}
+
+.choices.is-two {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc(var(--u) * 27), 45%), 1fr)
+  );
+}
+
+.pick[data-font] {
+  font-family: var(--font);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc(var(--u) * 31), 30%), 1fr)
+  );
+  gap: var(--sp-2);
+}
+
+/* In the colours of the theme that it stands for, so its lines are the ones of that theme too. */
+.pick.theme {
+  --pick-line: inset 0 0 0 var(--line-control) var(--c-edge);
+  display: grid;
+  grid-template-rows: calc(var(--u) * 22) calc(var(--u) * 11);
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background: var(--c-panel);
+  color: var(--c-ink);
+}
+
+.pick.theme[aria-checked='true'] {
+  --pick-line: inset 0 0 0 var(--line-selected) var(--c-ink);
+}
+
+.theme-colours {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-2) 0;
+}
+
+.theme-colours i {
+  border-radius: var(--r-button);
+  background: var(--c-need);
+}
+
+.theme-colours i:nth-child(2) {
+  background: var(--c-tile);
+}
+
+.theme-colours i:nth-child(3) {
+  background: var(--c-plate);
+}
+
+.theme-name {
+  align-self: center;
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-theme);
+  text-align: start;
+}
+
+/* In the corner: "High contrast" leaves no room for it beside the name. */
+.pick .theme-check {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  padding: var(--sp-1);
+  border-radius: var(--r-button);
+  background: var(--c-ink);
+  color: var(--c-panel);
+}
+
+.keys,
+.facts {
+  display: grid;
+  margin: 0;
+  font-size: var(--fs-item);
+}
+
+.keys {
+  gap: var(--sp-5);
+  margin-top: var(--sp-5);
+}
+
+.facts {
+  gap: var(--sp-4);
+}
+
+/* What has no room beside its name goes below it. */
+.keys div,
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-5);
+}
+
+/* All of them beside their keys, on more lines if need be, or all below. */
+.keys dt {
+  flex: none;
+  min-width: calc(var(--u) * 15);
+}
+
+.keys dd {
+  flex: 1 0 calc(var(--u) * 28);
+}
+
+.facts dt {
+  flex: none;
+  min-width: calc(var(--u) * 24);
+}
+
+.page .facts + p {
+  margin-top: var(--sp-5);
+}
+
+.page p + p {
+  margin-top: var(--sp-2);
+}
+
+.keys dt,
+.facts dt {
+  font-weight: var(--fw-strong);
+}
+
+.keys dd,
+.facts dd {
+  margin: 0;
+  color: var(--c-mute);
+}
+
+.page .logo {
+  width: min(100%, calc(var(--u) * 78));
+  height: auto;
+  margin: var(--sp-5) 0 var(--sp-3);
+}

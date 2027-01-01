@@ -1,0 +1,27 @@
+{
+  "name": "@m-control/mctl",
+  "version": "0.4.0",
+  "description": "m-control CLI — mctl command",
+  "main": "dist/index.js",
+  "bin": {
+    "mctl": "./dist/index.js",
+    "mm": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && ncc build dist/index.js -o dist/bundle --minify",
+    "dev": "ts-node src/index.ts",
+    "lint": "eslint src test",
+    "format": "prettier --write \"{src,test}/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "openspec": "node ../../scripts/openspec.mjs"
+  },
+  "dependencies": {
+    "@m-control/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@vercel/ncc": "^0.38.3",
+    "ts-node": "^10.9.2"
+  },
+  "license": "LicenseRef-PolyForm-Shield-1.0.0"
+}

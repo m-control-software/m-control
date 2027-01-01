@@ -1,0 +1,37 @@
+# pnpm settings: https://pnpm.io/settings. test/package-manager.int.test.ts keeps
+# the strict ones. The pnpm version is in package.json ("packageManager").
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# An older Node.js than "engines" asks for stops the install.
+engineStrict: true
+
+# A script never installs anything first. Otherwise pnpm updates a stale lockfile
+# before `pnpm verify` can see it. After a pull, run `pnpm install` yourself.
+verifyDepsBeforeRun: false
+
+# Install scripts of dependencies are blocked, and an install fails on one that
+# is not named here. To allow one, set it to true and say why. The build of
+# Angular brings the four below. They come ready for every system we use, and
+# their scripts only build or check them again: it works without.
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
+
+# Minutes a version must be public before it is installed: 7 days. Malicious
+# releases are mostly found and removed sooner.
+minimumReleaseAge: 10080
+
+# `tar` 7 has known vulnerabilities, fixed only in 8. OpenSpec brings it through
+# `skills`, whose 1.11.0 is the first that asks for `tar` 8 by itself. This can go
+# when OpenSpec brings that one or a newer one; 2.4.2 still has 1.10.1.
+overrides:
+  'skills>tar': '^8.0.2'
+
+  # Stryker 10.2.0, the newest, brings both in versions with known vulnerabilities
+  # (moderate). A line can go when `pnpm audit` is clean without it.
+  '@stryker-mutator/core>minimatch': '^11.0.8'
+  'typed-rest-client>qs': '^6.16.1'
