@@ -3,10 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: The log of a session is found by the id of the session
-m-control SHALL take as the log of a session the file under `projects` in the config folder whose name is the id of
-the session and `.jsonl`, in a folder directly below `projects`. It SHALL build no path from a text of a session file
-but from an id of letters, digits and `-`. It SHALL NOT read the log of a helper. A log that is not found SHALL be no
-fault, and SHALL be looked for again when the session has done something.
+m-control SHALL take as the log of a session the file named by the id of the session and `.jsonl`, in a folder directly
+below `projects` in the config folder. Only an id of letters, digits and `-` SHALL become part of a path. The log of a
+helper SHALL NOT be read. A log that is not found SHALL be no fault, and SHALL be looked for again when the session has
+done something. One that was found and is gone SHALL be looked for again at the next read. Of two, the one that changed
+last SHALL count.
 
 #### Scenario: A session that has had no turn yet
 - **WHEN** a session is new and Claude Code has written no log for it
@@ -15,6 +16,10 @@ fault, and SHALL be looked for again when the session has done something.
 #### Scenario: An id that is a path
 - **WHEN** a session file names an id with `..` or a separator of folders in it
 - **THEN** no file is looked for, and the session is shown as its session file says
+
+#### Scenario: The log moves
+- **WHEN** Claude Code goes into a worktree during a turn, and its log goes on in another folder below `projects`
+- **THEN** the end of that turn is found in the new place, and the session is `done`
 
 #### Scenario: A helper has a log of its own
 - **WHEN** a helper of a session works and writes its own log below the one of the session
@@ -44,9 +49,10 @@ while another file of the reading is open. It SHALL NOT write to a log, change o
 
 ### Requirement: Nothing of a log leaves it but six fields
 From a line of a log m-control SHALL take only: the kind of the line, its time, whether it belongs to a helper,
-whether it is a note of Claude Code itself, whether it is an error of the service, and why the message stopped. Every
-other field SHALL be dropped unread, also the text of a message and whatever a tool got or gave. No text of a log and
-no message of an error about a log SHALL reach a log of the hub or a client.
+whether it is a note of Claude Code itself, whether it is an error, and whether the message stopped because its turn
+was over, because it called a tool, or for something else. Every other field SHALL be dropped unread, also the text of
+a message and whatever a tool got or gave. No text of a log and no message of an error about a log SHALL reach a log
+of the hub or a client.
 
 #### Scenario: A marked text in every other field
 - **WHEN** every other value and every key of the lines of a log holds a marked text
@@ -58,8 +64,9 @@ no message of an error about a log SHALL reach a log of the hub or a client.
 
 ### Requirement: The end of a turn is the latest message of the chat
 m-control SHALL take as the last message of a session the line of the user or of the agent with the latest time in
-what it read, and not the last one in the file. It SHALL leave out lines of a helper, notes of Claude Code itself,
-lines without a time, and the last line when no line break ends it.
+what it read, and not the last one in the file. Of two with the same time it SHALL take the one that stands later. It
+SHALL leave out lines of a helper, notes of Claude Code itself, lines without a time, and the last line when no line
+break ends it.
 
 #### Scenario: Lines that are not in the order of their times
 - **WHEN** the line of an answer is followed in the file by a line of the user with an earlier time
@@ -73,10 +80,36 @@ lines without a time, and the last line when no line break ends it.
 - **WHEN** a session in the desktop app or in VS Code finishes a turn, whose logs have no line for the length of a turn
 - **THEN** the end of that turn is found as in a terminal
 
+### Requirement: Only a message of the turn that ended last counts
+m-control SHALL use the last message only when it is later than each of these times that it knows: the last prompt, the
+start of the chat in this process, the start of the process, and the start of the last `busy` that it read. When the log
+was not found or could not be read at the first look at a session, the message SHALL also be later than that look.
+
+#### Scenario: Esc before the first word
+- **WHEN** the user stops a turn before the agent has written anything, after a turn that had finished
+- **THEN** the session is `idle`, and the result of the turn before does not come back
+
+#### Scenario: An old chat in a new process
+- **WHEN** the user goes on with a chat whose last answer is a day old, and the first read finds a file without a status
+- **THEN** the session is `idle` at the next read, and not `done`
+
+#### Scenario: An old chat in the same process
+- **WHEN** a session that was read gets the id of an older chat, whose log ends with an answer that stopped by itself
+- **THEN** the session is `idle`, and not `done`
+
+#### Scenario: The chat is made shorter
+- **WHEN** the user runs `/compact` in a session that is `done`, and a read falls between the end of that work and its
+  lines in the log
+- **THEN** the session is `idle`, and not `done` for a second
+
+#### Scenario: The first look fails
+- **WHEN** the log of an idle session cannot be opened at the first look of the hub, and can at the next one
+- **THEN** the session is `idle` at both
+
 ### Requirement: A turn that ended by itself leaves a result
-When the session file says `idle`, and the last message of the log is one of the agent that stopped because its turn
-was over, and that message is later than the last prompt that the session file names, m-control SHALL say that the
-turn finished by itself, since the time of that message. In every other case it SHALL NOT say how the turn ended.
+When the session file says `idle`, and the last message of the log counts, is one of the agent, is no error and stopped
+because its turn was over, m-control SHALL say that the turn finished by itself, since the time of that message. Of a
+last message that is neither that nor an error it SHALL NOT say how the turn ended.
 
 #### Scenario: The agent finishes
 - **WHEN** a working session goes to `idle`, and its log ends with an answer that stopped by itself
@@ -85,10 +118,6 @@ turn finished by itself, since the time of that message. In every other case it 
 #### Scenario: Esc while the answer is written
 - **WHEN** the user stops a turn while text comes, and the session goes to `idle`
 - **THEN** the session is `idle`
-
-#### Scenario: Esc before the first word
-- **WHEN** the user stops a turn before the agent has written anything, after a turn that had finished
-- **THEN** the session is `idle`, and the result of the turn before does not come back
 
 #### Scenario: A permission is denied
 - **WHEN** the user denies a permission, or presses Esc at the prompt, and the session goes to `idle`
@@ -106,23 +135,49 @@ turn finished by itself, since the time of that message. In every other case it 
 - **WHEN** the hub first sees a session whose log ends with an answer that stopped by itself
 - **THEN** the session is `idle`
 
-### Requirement: A turn that ended with an error of the service has probably failed
-When the session file says `idle` and the last message of the log is an error of the service that is later than the
-last prompt, m-control SHALL say that the turn failed, marked as not verified.
+### Requirement: A turn that ended with an error has failed
+When the session file says `idle`, and the last message of the log counts and is an error, m-control SHALL say that the
+turn failed.
 
 #### Scenario: The service refuses
 - **WHEN** a turn ends because the service answered with an error, and the session goes to `idle`
-- **THEN** the session is `failed`, marked as not verified
+- **THEN** the session is `failed`, verified
+
+#### Scenario: An answer that was cut
+- **WHEN** an answer reaches its limit of length, Claude Code goes on by itself, gives up and writes an error
+- **THEN** the session is `working` until then, and `failed` after it
+
+#### Scenario: The hub starts after a failure
+- **WHEN** the hub first sees a session whose log ends with an error
+- **THEN** the session is `failed`
 
 #### Scenario: The next turn works
 - **WHEN** the user sends a prompt in that session and the agent finishes
 - **THEN** the session is `working` and then `done`
 
-### Requirement: A dialog after a turn that ended by itself is a menu of the user
-When the session file says `waiting` and `dialog open`, and the log says that the last turn finished by itself,
-m-control SHALL NOT report a request: the session SHALL be shown as that finished turn leaves it. A dialog that is
-younger than a second, whose log does not say so yet, SHALL be looked at once more within the same read. Where the log
-does not say that the turn finished, the dialog SHALL be reported as before.
+### Requirement: A dialog that stops a turn is a wait
+When the session file says `waiting` and `dialog open`, and the last message of the log counts and called a tool,
+m-control SHALL report an open request of an unknown kind, whatever it read before. Where the log says neither this nor
+that the turn has ended, the dialog SHALL be reported as before.
+
+#### Scenario: A dialog that stops a turn
+- **WHEN** auto mode cannot run its check and asks the user, in a turn that no read has seen
+- **THEN** the session is `awaiting-input`, marked as not verified, for as long as the dialog is open
+
+#### Scenario: The hub starts while a dialog stops a turn
+- **WHEN** the hub first sees a session with `dialog open`, whose log ends with a call of a tool
+- **THEN** the session is `awaiting-input`, marked as not verified
+
+#### Scenario: A dialog of which the log says nothing
+- **WHEN** the file said `busy` at the last reading and now says `dialog open`, and the log has neither a call of a tool
+  nor an end of that turn as its last message
+- **THEN** the session is `awaiting-input`, marked as not verified
+
+### Requirement: A dialog after a turn that has ended is a menu of the user
+When the session file says `waiting` and `dialog open`, and the last message of the log counts and is the end of a turn
+that finished or failed, m-control SHALL report no request, and that turn as it ended. It SHALL NOT do so when a read
+found `busy` more than a second after that message. A dialog that is younger than a second, and whose log says nothing
+about it, SHALL be looked at once more within the same read.
 
 #### Scenario: A menu that waited for the end of a turn
 - **WHEN** the user types a command that opens a menu while a turn runs, and the turn finishes and the menu opens
@@ -136,25 +191,35 @@ does not say that the turn finished, the dialog SHALL be reported as before.
 - **WHEN** a menu is opened and closed within half a second in a session that is `done`
 - **THEN** the session is `done` since the time that it had, and nothing about it is new
 
-#### Scenario: A dialog that stops a turn
-- **WHEN** the file said `busy` at the last reading and now says `dialog open`, and the log has no end of that turn
+#### Scenario: A menu that a helper waits for
+- **WHEN** a menu is open while a helper works after the end of the turn, the file says `busy` for ten seconds more, and
+  then `dialog open`
 - **THEN** the session is `awaiting-input`, marked as not verified
 
 ### Requirement: A command in the background is no work after the turn has ended
-When the session file says `shell` and the log says that the last turn finished by itself, m-control SHALL report a
-turn that is over and finished. Otherwise `shell` SHALL stay a turn that probably runs.
+When the session file says `shell` and the log has a last message, m-control SHALL read it as `idle`: a turn that is
+over, that finished, failed, or ended in a way that is not known. Without one `shell` SHALL stay a turn that probably
+runs.
 
 #### Scenario: A server that runs all day
 - **WHEN** the agent starts a command in the background and finishes its answer
 - **THEN** the session is `done`, and not `working`, for as long as the command runs
+
+#### Scenario: A turn fails while a server runs
+- **WHEN** a command runs in the background, and the next turn ends with an error
+- **THEN** the session is `failed`
+
+#### Scenario: A turn is stopped while a server runs
+- **WHEN** a command runs in the background, and the user stops the next turn with Esc
+- **THEN** the session is `idle`
 
 #### Scenario: The command ends
 - **WHEN** that command ends and Claude Code starts a turn by itself
 - **THEN** the session is `working`, and `done` again when that turn finishes
 
 ### Requirement: A log that cannot be used changes nothing
-A log that is missing, cannot be opened, has no whole line in what was read, has a last message that m-control does
-not know, or has lines of a kind that it does not know SHALL leave the session as its session file says. The other
+A log that is missing, cannot be opened, has no whole line in what was read, or has no message that m-control
+knows SHALL leave the session as its session file says. The other
 sessions of that read SHALL count as read. The log of the hub SHALL say once for a session that its log could not be
 read, with the process id and a word for the reason.
 
@@ -169,11 +234,10 @@ read, with the process id and a word for the reason.
 ## MODIFIED Requirements
 
 ### Requirement: Nothing of a session file leaves it but a fixed list of fields
-From a session file m-control SHALL take only: the id of the session, its folder, its status, what it waits for, where
-it runs, the start time of its process, the time of its status and of its last prompt, its name and where the name
-is from. Every other field SHALL be dropped unread, whatever its name. Of its folder, only the last part SHALL be
-told, as the project, and never the name of the home folder. No text of a file and no message of an error about a file
-SHALL reach a log or a client.
+From a session file m-control SHALL take only: its id, folder, status and reason to wait, where it runs, its name and
+where that is from, the start time of its process, and the times of its status, its last prompt, its process and its
+chat. Every other field SHALL be dropped unread. Of the folder only the last part SHALL be told, as the project, and
+never the name of the home folder. No text of a file and no message of an error about one SHALL reach a log or a client.
 
 #### Scenario: A field that looks like a credential
 - **WHEN** a session file has a field with a token in it
@@ -222,7 +286,7 @@ something unknown.
 - **THEN** the session is `awaiting-permission`, verified, since the time in the file
 
 #### Scenario: A command in the background
-- **WHEN** the file says `shell`, and the log does not say that the last turn finished
+- **WHEN** the file says `shell`, and the session has no log that can be read
 - **THEN** the session is `working`, marked as not verified
 
 #### Scenario: A new file without a status
