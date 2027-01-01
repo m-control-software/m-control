@@ -3,9 +3,20 @@ import * as path from 'path';
 import { MadeUp } from './made-up-files';
 import { EIGHT } from './readings';
 
+/** One line of a log as the recorder left it: without its content. */
+interface Shape {
+  type: string;
+  timestamp?: number;
+  stop_reason?: string;
+  content?: string | string[];
+  [more: string]: unknown;
+}
+
 /** What the recorder wrote, as far as a reader of session files needs it. */
 interface Line {
   at: number;
+  log?: string;
+  lines?: Shape[];
   mark?: 'begin' | 'end' | 'redo' | 'skipped';
   situation?: string;
   file?: string;
@@ -34,6 +45,32 @@ const contentOf = (fields: Record<string, unknown>) => ({
       .map((name) => [name, EIGHT + (fields[name] as number)])
   ),
 });
+
+/** In every made-up text of a log. Nothing may pass it on. */
+export const MARK = 'zebra';
+
+/** A recorded line as Claude Code writes it, with a made-up text where the content was. */
+export function lineOf({ timestamp, stop_reason, content, ...top }: Shape) {
+  const role = top.type;
+  const isMessage = role === 'user' || role === 'assistant';
+  return JSON.stringify({
+    ...top,
+    ...(timestamp !== undefined && {
+      timestamp: new Date(EIGHT + timestamp).toISOString(),
+    }),
+    sessionId: MARK,
+    credential: MARK,
+    ...(isMessage && {
+      message: {
+        role,
+        ...(stop_reason !== undefined && { stop_reason }),
+        content: Array.isArray(content)
+          ? content.map((type) => ({ type, text: MARK, input: { a: MARK } }))
+          : MARK,
+      },
+    }),
+  });
+}
 
 /** One recording: the session files and the processes at any time of it. */
 export class Recording {

@@ -36,6 +36,7 @@
  * SOFTWARE.
  */
 
+import { isTime } from './claude-log';
 import type { OpenRequest, Process, Reading, RequestKind, Turn } from './facts';
 
 /** All that is taken from a file. */
@@ -68,10 +69,6 @@ const REQUEST_FOR = {
 } as const satisfies Record<string, RequestKind>;
 
 const MOST_IN_TITLE = 200;
-
-/** What is no time between these years is a number of something else. */
-const YEAR_2000 = Date.UTC(2000, 0);
-const YEAR_2100 = Date.UTC(2100, 0);
 
 type Raw = Record<string, unknown>;
 
@@ -124,9 +121,7 @@ function statusOf(value: unknown): SessionFile['status'] {
 }
 
 function timeOf(value: unknown): string | null {
-  const isTime =
-    typeof value === 'number' && value >= YEAR_2000 && value < YEAR_2100;
-  return isTime ? new Date(value).toISOString() : null;
+  return isTime(value) ? new Date(value).toISOString() : null;
 }
 
 function surfaceOf(value: unknown): Reading['surface'] {

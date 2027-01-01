@@ -10,7 +10,7 @@ Run one step with `pnpm verify --only=<step>`.
 
 ## 1. From the end of a log to what it says
 
-- [ ] 1.1 `packages/agents/src/claude-log.ts`, pure: the text of the end of a log to its last message, as decisions 1
+- [x] 1.1 `packages/agents/src/claude-log.ts`, pure: the text of the end of a log to its last message, as decisions 1
       and 5 say. Tests: only the six fields come out; a marked text in every other value and every key, and a
       `credential` field, are in nothing that comes out or is thrown; the first line is dropped unless the text begins
       at the start of the file; a last line without a line break does not count; a line that is no JSON, a list or a
@@ -18,11 +18,10 @@ Run one step with `pnpm verify --only=<step>`.
       not count; of two messages the later one wins, wherever it stands, and of two with one time the one that stands
       later; a `stop_reason` that is neither of the two words leaves as "something else", and never as its text; a
       time outside of 2000 to 2100 is none. Verify: `pnpm vitest run packages/agents/test/claude-log.test.ts`
-- [ ] 1.2 The same file: the last message to one of five words, `finished`, `failed`, `called`, `open` or `nothing`,
-      with its time, and whether it counts: later than each of the four times of decision 2 that are known. Tests: one
+- [x] 1.2 The same file: the last message to one of four words, `finished`, `failed`, `called` or `open`, with its time, and whether it counts: later than each of the four times of decision 2 that are known. Tests: one
       for each row of the table of decision 1, on the lines of the recordings with the numbers that the table names;
       `max_tokens` and a missing `stop_reason` are `open`; an error of the service with `end_turn` is `failed`;
-      `nothing` is only a log without a message; each of the four times alone keeps an older message from counting.
+      nothing comes of a log without a message; each of the four times alone keeps an older message from counting.
       Verify: the same command
 
 ## 2. Finding and reading a log
