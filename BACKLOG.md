@@ -284,6 +284,8 @@ holds that item back.
 - [x] **O-22** · **Answered on 2027-01-01 (B-203, #86): 1A, 2A.** "Done, not read" at once, also while a command still runs, and no line of text on a tile. The third question, when the week of O-17 begins, is not answered yet and holds nothing up.
 - [ ] **O-25** · **Only if you use more than one config folder of Claude Code: see them on the board (B-208),** on `main`, about 10 minutes. QUICKSTART, "Several config folders of Claude Code", has the lines for the config. Then `mctl doctor` lists both by their numbers,
   a session of each has its word in the line of the title, and the Task Manager shows one `powershell.exe` below the hub. With one folder there is nothing to do.
+- [ ] **O-26** · **Turn on the autostart on the company laptop (B-108), on `main`, about 15 minutes, with the Xeneon.** The eleven steps are in #92 under "Steps for you". Install with `pwsh -File scripts\install.ps1` and answer `y` to the
+  download, `mctl autostart on`, restart. Within a minute the dashboard is on the Xeneon without a step, and no black window shows at any moment. Then typing while you tap, Win+L, sleep, the cable. To turn it off: `mctl autostart off`.
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 
 ---
@@ -1506,7 +1508,7 @@ Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the
 force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops a made-up address in a comment when its domain is none for examples.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`doing` · M · deps: B-116, B-123, O-6, O-19
+`done` · M · deps: B-116, B-123, O-6, O-19
 **The first question is answered (O-6, 2026-12-31): a tap in a browser on the Xeneon takes the focus,** and the letters no longer reach the window that the owner types in. So a plain browser is not enough, and this is an M: a proposal
 first, with the ways side by side and a trial of each on the owner's machine before one is chosen. A native window is the first compiled Windows program of this repository: who builds it, how an install gets it, and what a company laptop
 says to an unsigned one belong into the proposal, and into an ADR.
@@ -1537,6 +1539,8 @@ autostart. The autostart is off until he turns it on. The window is for any scre
 - Every run on Windows downloads the SDK of 9 MB: cache it by its hash. A slow runner leaves 180 s of the 600.
 - `kiosk-try.ps1 -Remove` leaves a device when the last run never signed in, and stops a hub that the user has started later. `Hands.cs` says a letter every 20 ms, and it is about 100.
 - In CI, a click of the mouse 300 ms after a drag with a finger did not reach the page, twice. The cause is open.
+**Part 2, the installer and the autostart, was merged on 2027-01-02 as 04f4257 (#92),** verified twice; three full attempts of CI. Off until `mctl autostart on`. `window.screen` in the config names the screen, and
+`"none"` means no window. Somebody who wants no window downloads nothing and has the hub at logon all the same. **Nobody has seen a real logon yet: O-26.** What is left is B-143.
 
 ### B-109 · First real slice: Claude sessions as tiles
 `done` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16
@@ -1728,6 +1732,18 @@ Also: a zone that is narrow and high, such as a third of a monitor, and one narr
 layout of its own, or waits for the phone (B-707). QUICKSTART names the three ways, and begins with the one that needs no hardware.
 The hub at logon without a window belongs to B-108.
 Done when: each way has been tried on Windows and is in QUICKSTART, and no text, setting or check needs a Xeneon.
+
+### B-143 · Leftovers of B-108
+`todo` · S · deps: B-108
+From the verifier of part 2 (#92).
+- **A way to be left without a hub:** `mctl hub stop`, then `mctl hub start`, and that hub crashes before the program has looked at it (it looks every 10 s). It is taken for a stop, three times, and then the program is quiet until the next
+  logon (`stopOfBefore` in `Keeper.cs`). Found by reading, not seen. Taking the new time whenever the status says "stopped" would close it.
+- An unclear answer at the second look before a start costs one of the three tries (`MayStart` in `Rules.cs`).
+- The CPU at rest is printed in `smoke-kiosk.mjs` and has no limit, and it covers neither WebView2 nor the part that looks after the hub.
+- No test has: logging off while the hub runs, the question of `install.ps1` to a person, four real crashes in a row.
+- In CI, a click of the mouse 300 ms after a drag with a finger did not reach the page, twice. The cause is open.
+- `Windows, checks` took 371 to 483 s of its 600 with this. The 10 s at rest are the first thing to cut.
+Done when: the first point is fixed with a test, and the others are done or decided.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
