@@ -10,7 +10,7 @@ import type { AgentSession } from '@m-control/contracts';
 import { STATUSES } from '@m-control/tokens';
 import { Icon } from '../shell/icon';
 import { Fit } from './fit';
-import { tileWords } from './words';
+import { tileWords, type WaitLimits } from './words';
 
 /**
  * One session. It is no control and does not look like one: until a tile opens something (B-212), a tap
@@ -80,7 +80,9 @@ import { tileWords } from './words';
       </div>
     }
     @if (says().waited !== null) {
-      <div class="wait"><i [style.width.%]="says().waited"></i></div>
+      <div class="wait" [style.--wait-mark-at]="says().markAt + '%'">
+        <i [style.width.%]="says().waited"></i>
+      </div>
     }
   `,
 })
@@ -89,6 +91,7 @@ export class Tile {
   readonly now = input.required<number>();
   /** When the hub was heard, if it does not answer now. null: it does. */
   readonly silentSince = input<number | null>(null);
+  readonly limits = input.required<WaitLimits>();
   readonly isCompact = input(false);
   /** Next to a tile of the same project. */
   readonly isJoined = input(false);
@@ -98,6 +101,7 @@ export class Tile {
       tileWords(this.session(), {
         now: this.now(),
         silentSince: this.silentSince(),
+        limits: this.limits(),
       }),
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
   );

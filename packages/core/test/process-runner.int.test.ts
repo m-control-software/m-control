@@ -8,6 +8,7 @@ import {
 } from '../src/runner/process-runner';
 import { descendantsOf, parsePsTable } from '../src/runner/kill-tree';
 import { ResolvedTool, RunContext, ToolEvent } from '../src/types';
+import { childOfTool } from './runner-harness';
 
 const isWindows = process.platform === 'win32';
 
@@ -222,42 +223,18 @@ describe('ProcessRunner (integration, node runtime)', () => {
   }, 10_000);
 
   it('stops the processes a tool started when a guardrail stops the tool', async () => {
-    // The tool starts a grandchild that would run for a minute, records its
-    // pid, and then hangs past the timeout.
-    const pidFile = path.join(dir, 'grandchild.pid');
-    const tool = makeTool(
-      'echo-tool',
-      `
-      const { spawn } = require('child_process');
-      const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
-      require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
-      setTimeout(() => process.exit(0), 60000);
-      `
-    );
+    // `maxEvents` and not a timeout: the tool says when its child runs, and no slow machine is too late for it.
+    const child = await childOfTool(`console.log(JSON.stringify(
+      { type: 'log', ts: 'now', toolId: 'echo-tool', payload: {} }));`);
+    const tool = makeTool('echo-tool', child.script);
 
     const events = await collect(
-      new ProcessRunner().run(tool, context, {}, { timeoutMs: 1_000 })
+      new ProcessRunner().run(tool, context, {}, { maxEvents: 0 })
     );
-    expect(
-      (events.find((e) => e.type === 'error')!.payload as { code: string }).code
-    ).toBe('RUNNER_TIMEOUT');
-
-    const grandchild = Number(fs.readFileSync(pidFile, 'utf-8'));
-    const alive = (): boolean => {
-      try {
-        process.kill(grandchild, 0);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const deadline = Date.now() + 5_000; // taskkill on Windows is asynchronous
-    while (alive() && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 50));
-    }
-    const survived = alive();
-    if (survived) process.kill(grandchild, 'SIGKILL'); // don't leak it past the test
-    expect(survived).toBe(false);
+    expect(events.map((e) => (e.payload as { code: string }).code)).toEqual([
+      'RUNNER_MAX_EVENTS',
+    ]);
+    await child.ended; // or the limit of the test
   }, 15_000);
 
   it('throws RunnerError when the runtime command does not exist', async () => {

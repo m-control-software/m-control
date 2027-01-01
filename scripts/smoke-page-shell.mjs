@@ -338,6 +338,7 @@ async function checkBrightness({ address, newContext, openTab }) {
   await tab.bringToFront();
   // By touch or mouse to the settings, and by keyboard there.
   await tab.getByRole('link', { name: 'Settings' }).click();
+  await tab.getByRole('link', { name: 'Appearance' }).click();
   await tab
     .getByRole('radiogroup', { name: 'Brightness' })
     .getByRole('radio', { name: 'System' })
@@ -389,8 +390,8 @@ async function checkPlaces({
   await tab.goto(`${address}/#/nowhere`);
   await tab.getByText('No such place').waitFor();
   await goTo('#/settings');
-  await tab.getByRole('heading', { name: 'Appearance' }).waitFor();
-  assert.equal(await hash(), '#/settings/appearance');
+  await tab.getByRole('heading', { name: 'Alerts' }).waitFor();
+  assert.equal(await hash(), '#/settings/alerts');
   await tab.goBack();
   await tab.getByText('No such place').waitFor();
   await tab.getByRole('link', { name: 'Go to the board' }).click();
@@ -411,10 +412,10 @@ async function checkPlaces({
     location.hash = one;
     location.hash = two;
   }, codes);
-  assert.equal(await hash(), '#/settings/appearance');
+  assert.equal(await hash(), '#/settings/alerts');
   // By a navigation too, as from the address bar.
   await tab.goto(`${address}/${codes[0]}`);
-  assert.equal(await hash(), '#/settings/appearance');
+  assert.equal(await hash(), '#/settings/alerts');
   await tab.getByRole('link', { name: 'Close' }).click();
   await tab.getByText('This browser is signed in.').waitFor();
   assert.equal(browsers(), before + 1, 'devices after three codes');

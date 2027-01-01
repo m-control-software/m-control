@@ -202,6 +202,7 @@ describe('openapi.json', () => {
       [
         ...['A', 'ApiError', 'Body', 'ErrorCode', 'Health', 'Inner'],
         ...['SignIn', 'SignedIn', 'Device', 'Scope', 'Id'],
+        ...['SettingsChange', 'SharedSettings'],
       ].sort()
     );
     const references = JSON.stringify(file).match(/"\$ref":"[^"]+"/g) ?? [];

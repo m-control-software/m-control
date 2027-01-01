@@ -111,7 +111,7 @@ describe('the notices', () => {
     [
       'store-replaced',
       'Hub: began an empty store',
-      'The hub began an empty store Its store was damaged when it started, so what it had kept is gone. mctl hub status says where the damaged file is.',
+      'The hub began an empty store Its store was damaged when it started, so what it had kept is gone. The limits of a wait are 10 and 30 minutes again. mctl hub status says where the damaged file is.',
     ],
     [
       'devices-lost',
@@ -170,7 +170,7 @@ describe('the notices', () => {
   it('let nobody reach what is below them', async () => {
     const { row, page, settle, press, click } =
       await withNotices('store-replaced');
-    const below = page.querySelector<HTMLElement>('main [role=radio]')!;
+    const below = page.querySelector<HTMLElement>('main .page button')!;
     expect(below.closest('[inert]')).toBeNull();
     row()?.click();
     await settle();

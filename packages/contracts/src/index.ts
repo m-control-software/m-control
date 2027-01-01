@@ -3,6 +3,7 @@ export * from './action.js';
 export * from './error.js';
 export * from './routes.js';
 export * from './session.js';
+export * from './settings.js';
 export * from './sign-in.js';
 export * from './stream.js';
 export * from './values.js';

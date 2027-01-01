@@ -10,7 +10,9 @@ import {
   configDirOf,
   type FolderFrom,
 } from './claude-settings';
+import type { LogFiles, LogNotRead } from './claude-logs';
 import { namesOf, sessionFilesIn } from './node/files';
+import { logFilesIn } from './node/logs';
 import { startProgram, startTimeCommand } from './node/powershell';
 import { isThere, startedInProc } from './node/proc';
 import type { Processes } from './processes';
@@ -21,11 +23,20 @@ export * from './facts';
 export type { PerProcess } from './identity';
 export * from './sources';
 export { claudeRegistry, type SessionFiles } from './claude-registry';
+/** For scripts/measure-sessions.mjs, which asks real logs how far their last message is from the end. */
+export { lastMessageIn } from './claude-log';
+export type { LogFiles } from './claude-logs';
 export type { Processes } from './processes';
 
-/** For the log. It has words from fixed lists and the PID of the helper, and never a path. */
+/** For the log. It has words from fixed lists and a PID, and never a path. */
 export type ClaudeNotice =
   | { readonly about: 'folder'; readonly is: FolderFrom }
+  /** Of the session of this process, the end of the log is not known. */
+  | {
+      readonly about: 'session-log';
+      readonly is: LogNotRead;
+      readonly pid: number;
+    }
   | ({ readonly about: 'start-times' } & (
       | StartTimesNotice
       | { readonly is: 'off' }
@@ -61,9 +72,12 @@ export function claudeSource(given: {
     started: (pids) => (helper ? helper.started(pids) : started(pids)),
     isStarting: () => helper?.isStarting() ?? false,
   };
+  const isNear = from !== 'network';
   return {
     source: claudeRegistry({
-      files: from === 'network' ? NOTHING_THERE : sessionFilesIn(dir),
+      files: isNear ? sessionFilesIn(dir) : NOTHING_THERE,
+      logs: isNear ? logFilesIn(dir) : NO_LOGS,
+      onLogNotRead: (pid, is) => onNotice({ about: 'session-log', is, pid }),
       processes,
       clock,
       platform,
@@ -77,4 +91,10 @@ const NOTHING_THERE: SessionFiles = {
   names: async () => null,
   look: async () => null,
   read: async () => null,
+};
+
+const NO_LOGS: LogFiles = {
+  folders: async () => null,
+  look: async () => null,
+  readEnd: async () => null,
 };

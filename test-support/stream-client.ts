@@ -35,13 +35,15 @@ export function openStream(port: number | null, query = '') {
     socket.addEventListener('open', () => resolve());
     socket.addEventListener('error', () => reject(new Error('not opened')));
   });
-  // Whoever waits for `closed` does not wait for this.
+  // Whoever waits for one of them does not wait for the other, and a stream can live for longer.
   opened.catch(() => undefined);
+  const closedInTime = within('the stream to close', closed);
+  closedInTime.catch(() => undefined);
 
   return {
     got,
     opened: within('the stream to open', opened),
-    closed: within('the stream to close', closed),
+    closed: closedInTime,
     /** After it is open. */
     async say(message: unknown) {
       await this.opened;

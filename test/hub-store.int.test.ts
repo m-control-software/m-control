@@ -30,7 +30,7 @@ const LIMIT = 120_000;
 const A = '1.0.0-aaaaaaa';
 const B = '1.1.0-bbbbbbb';
 /** The layout of this hub. A later one is made by apps/hub/test/layouts.ts. */
-const OWN = 2;
+const OWN = 3;
 
 /** The records of the audit, when no hub has the store open. */
 function recorded(box: Pick<Box, 'inState'>): Record<string, unknown>[] {
@@ -89,6 +89,7 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
       action: null,
       key: null,
       outcome: null,
+      subject: null,
     });
     expect(rows.length).toBeGreaterThan(signedIn);
     expect(rows.length).toBeLessThanOrEqual(7);
@@ -210,6 +211,104 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
       event: 'not-started',
       code: 'STORE_NOT_OPENED',
     });
+  });
+});
+
+describe.concurrent('a shared setting', { timeout: LIMIT }, () => {
+  const change = async (
+    port: number | null,
+    credential: string,
+    body: object
+  ) =>
+    JSON.parse(
+      (
+        await get(port, '/api/settings', {
+          credential,
+          body: { idempotencyKey: randomUUID(), ...body },
+        })
+      ).body
+    );
+  /** Both limits, as a stream gets them that begins now. */
+  const limitsOf = async (port: number | null, credential: string) => {
+    const stream = openStream(port);
+    await stream.hello(credential);
+    const [, snapshot] = await stream.until(2);
+    stream.leave();
+    if (snapshot.type !== 'snapshot' || !snapshot.settings)
+      throw new Error('There are no settings.');
+    return [snapshot.settings.alertMin, snapshot.settings.takeoverMin];
+  };
+
+  it('survives a stop and a kill, and the audit names it without its value', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    let { port } = await box.started();
+    const credential = await signIn(box.state, port);
+    expect(await limitsOf(port, credential)).toEqual([10, 30]);
+    await change(port, credential, { takeoverMin: 47 });
+    await stop(box);
+
+    const second = await box.started();
+    ({ port } = second);
+    expect(await limitsOf(port, credential)).toEqual([10, 47]);
+    // Killed as soon as somebody else has heard of it.
+    const other = openStream(port);
+    await other.hello(await signIn(box.state, port));
+    await other.until(2);
+    const sent = change(port, credential, { alertMin: 13 }).catch(() => null);
+    await other.until(3);
+    await end(box.state, second.pid);
+    await sent;
+
+    ({ port } = await box.started());
+    expect(await limitsOf(port, credential)).toEqual([13, 47]);
+    await stop(box);
+    expect(
+      recorded(box)
+        .filter(({ kind }) => kind === 'action')
+        .map(({ action, subject }) => ({ action, subject }))
+    ).toEqual([
+      { action: 'changeSettings', subject: 'takeoverMin' },
+      { action: 'changeSettings', subject: 'alertMin' },
+    ]);
+    expect(JSON.stringify(box.logLines())).not.toMatch(/setting/i);
+
+    // As a version with other rules could leave it.
+    const db = new DatabaseSync(box.inState('hub.db'));
+    db.exec(`UPDATE settings SET value = '5000' WHERE name = 'takeoverMin'`);
+    db.close();
+    ({ port } = await box.started());
+    expect(await limitsOf(port, credential)).toEqual([13, 30]);
+    const said = box
+      .logLines()
+      .filter(({ event }) => event === 'setting-not-used');
+    expect(said).toMatchObject([{ level: 'warn', setting: 'takeoverMin' }]);
+    expect(JSON.stringify(said)).not.toContain('5000');
+  });
+
+  it('of a demo hub is its own, and is kept there', async ({
+    onTestFinished,
+  }) => {
+    const box = newBox(onTestFinished);
+    const { port } = await box.started();
+    const real = await signIn(box.state, port);
+    const startDemo = async () => {
+      const { status, stderr } = await box.mctl(['hub', 'start', '--demo']);
+      expect(status, stderr).toBe(0);
+      const answer = await askHub(box.demo, 'status');
+      if (answer.outcome !== 'answered') throw new Error('The demo is silent.');
+      return answer.status.port;
+    };
+    let demo = await startDemo();
+    const made = await signIn(box.demo, demo);
+    await change(demo, made, { takeoverMin: 60 });
+    await change(port, real, { alertMin: 20 });
+    expect(await limitsOf(port, real)).toEqual([20, 30]);
+    await box.mctl(['hub', 'stop', '--demo']);
+    demo = await startDemo();
+    expect(await limitsOf(demo, made)).toEqual([10, 60]);
+    expect(await limitsOf(port, real)).toEqual([20, 30]);
   });
 });
 

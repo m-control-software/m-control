@@ -132,6 +132,7 @@ const LOUD = [
       client: 'browser',
       createdAt: null,
     })),
+    settings: { hubId: HUB_ID, alertMin: 10, takeoverMin: 30 },
   },
 ];
 

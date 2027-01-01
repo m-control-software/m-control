@@ -8,6 +8,7 @@ import {
   type Tab,
   deviceOf,
   sessionOf,
+  settingsOf,
 } from './fake-hub';
 
 /** How the page follows its hub: every row of the tables in the design, by the clock of the test. */
@@ -1004,4 +1005,62 @@ it('leaves nothing behind when it ends', async () => {
   await pass(60_000);
   expect(hub.asked).toBe(asked);
   expect(hub.sockets).toHaveLength(1);
+});
+
+describe('a change of the settings', () => {
+  it('goes to the hub with the credential in a header and a key of its own, and comes back on the stream', async () => {
+    const tab = await live();
+    expect(tab.page.settings()).toEqual(settingsOf(10, 30));
+    const [one, two] = [
+      tab.page.changeSettings({ alertMin: 15 }),
+      tab.page.changeSettings({ alertMin: 15 }),
+    ];
+    await pass(50);
+    expect([await one, await two]).toEqual(['ok', 'ok']);
+    expect(hub.changesAsked).toEqual([{ alertMin: 15 }, { alertMin: 15 }]);
+    expect(hub.keys.size).toBe(2);
+    expect(tab.page.settings()).toEqual(settingsOf(15, 30));
+  });
+
+  it.each<[string, string, () => void, object]>([
+    [
+      'crossed',
+      'would let the limits cross',
+      () => undefined,
+      { alertMin: 30 },
+    ],
+    ['failed', 'cannot be saved', () => (hub.savesNothing = true), {}],
+    [
+      'not-signed-in',
+      'comes from a browser that was removed',
+      () => hub.known.clear(),
+      {},
+    ],
+    ['no-answer', 'finds no hub', () => hub.stop(), {}],
+    ['no-answer', 'finds a hub that hangs', () => hub.freeze(), {}],
+  ])('is %s when it %s', async (result, _what, happens, more) => {
+    const tab = await live();
+    happens();
+    const asked = tab.page.changeSettings({ alertMin: 15, ...more });
+    await pass(2100);
+    expect(await asked).toBe(result);
+    expect(tab.page.settings()).toEqual(settingsOf(10, 30));
+  });
+
+  it('is asked for by nobody who is not signed in', async () => {
+    const tab = browser.open();
+    await pass(100);
+    expect(await tab.page.changeSettings({ alertMin: 15 })).toBe(
+      'not-signed-in'
+    );
+    expect(hub.changesAsked).toEqual([]);
+    expect(tab.page.settings()).toBeNull();
+  });
+
+  it('is on every other screen without a question', async () => {
+    const tab = await live();
+    hub.change({ takeoverMin: 45 });
+    await pass(50);
+    expect(tab.page.settings()).toEqual(settingsOf(10, 45));
+  });
 });

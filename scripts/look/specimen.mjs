@@ -627,7 +627,7 @@ const stepper = (label, value) =>
       ${button('+', 'line often')}
     </div>
   </div>`;
-/** Their names in the list. The page has the others: they are in the kitchen sink. */
+/** Their names in the list. The page has the others, and the left half of Alerts: they are in the kitchen sink. */
 const SECTIONS = ['Alerts', 'Appearance', 'Agents', 'Keyboard', 'About'];
 const PAGES = {
   Alerts: [

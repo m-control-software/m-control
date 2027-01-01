@@ -1,4 +1,8 @@
-import { AgentSession, KnownDevice } from '@m-control/contracts';
+import {
+  AgentSession,
+  KnownDevice,
+  SharedSettings,
+} from '@m-control/contracts';
 import { type Change, type Numbered, Ring } from '../domain/changes';
 import type { Entities, TopicName } from '../domain/view';
 
@@ -10,7 +14,13 @@ export type SeenSession = Omit<AgentSession, 'sensitivity'> & {
   sensitivity: AgentSession['sensitivity'] | null;
 };
 
-const keyOf = (hubId: string, id: string) => `${hubId} ${id}`;
+/** An entity by its names. The settings have no id: a hub has one of them. */
+interface Named {
+  hubId: string;
+  id?: string;
+}
+
+const keyOf = ({ hubId, id = '' }: Named) => `${hubId} ${id}`;
 
 /**
  * What the hub shows right now, whole and for nobody in particular: who may see what of it is
@@ -19,7 +29,7 @@ const keyOf = (hubId: string, id: string) => `${hubId} ${id}`;
 export class Board {
   private readonly entities: {
     [Topic in TopicName]: Map<string, Entities[Topic]>;
-  } = { sessions: new Map(), devices: new Map() };
+  } = { sessions: new Map(), devices: new Map(), settings: new Map() };
   private readonly ring: Ring;
   private readonly waiting = new Set<(change: Numbered) => void>();
 
@@ -51,12 +61,17 @@ export class Board {
     this.remove('devices', hubId, id);
   }
 
+  /** Before anybody listens, and then after every change. They are never taken off. */
+  putSettings(settings: SharedSettings): void {
+    this.put('settings', SharedSettings.parse(settings));
+  }
+
   /** The entity as it is now. undefined: it is not shown any more. */
   now<Topic extends TopicName>(
     topic: Topic,
-    { hubId, id }: { hubId: string; id: string }
+    named: Named
   ): Entities[Topic] | undefined {
-    return this.entities[topic].get(keyOf(hubId, id));
+    return this.entities[topic].get(keyOf(named));
   }
 
   all<Topic extends TopicName>(topic: Topic): Entities[Topic][] {
@@ -88,7 +103,7 @@ export class Board {
     after: Entities[Topic]
   ): void {
     const entities = this.entities[topic];
-    const key = keyOf(after.hubId, after.id);
+    const key = keyOf(after);
     const before = entities.get(key);
     // Both went through the schema, so their fields are in the same order.
     if (JSON.stringify(before) === JSON.stringify(after)) return;
@@ -97,7 +112,7 @@ export class Board {
   }
 
   private remove(topic: TopicName, hubId: string, id: string): void {
-    const key = keyOf(hubId, id);
+    const key = keyOf({ hubId, id });
     const before = this.entities[topic].get(key);
     if (before === undefined) return;
     this.entities[topic].delete(key);

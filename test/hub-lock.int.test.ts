@@ -375,9 +375,9 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
           send(box, `${text}\n`)
         ),
       ]);
-      const { status, ms } = await box.mctl(['hub', 'status']);
-      expect(status).toBe(0);
-      expect(ms).toBeLessThan(3000);
+      // Asked from here, while the hub still waits 2 s for the first two: a new process could come too late.
+      // One after the other would take longer than the 3 s that a question waits.
+      expect((await box.status())?.pid).toBe(pid);
       expect(await answers).toEqual(['', '', '', ...Array(6).fill(unknown)]);
 
       // Clients that leave before the answer.

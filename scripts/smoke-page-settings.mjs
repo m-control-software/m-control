@@ -2,7 +2,7 @@
 //
 //   1. Each section in every window of WINDOWS: nothing cut, too small or outside of its part. In all
 //      fonts in the narrowest windows and in Atkinson elsewhere, and Appearance in Barlow with High contrast.
-//      Only the page of a section scrolls, and in the lowest window the list of the sections.
+//      Only the page of a section scrolls, and in the two lowest windows the list of the sections.
 //   2. In a low window the page of a section scrolls by keyboard, wheel and finger, down to its last line.
 //   3. A theme, a font and motion by touch, mouse and keyboard: at once, in the other window of that browser,
 //      in no other browser, and from the first frame of a page that is loaded. That nothing moves is in
@@ -33,7 +33,7 @@ const JUDGED = FONTS.filter(
   (font) => font !== 'system' || process.platform === 'win32'
 );
 const THEMES = ['panel', 'signal', 'pine', 'plum', 'harbour', 'contrast'];
-const SECTIONS = ['appearance', 'keyboard', 'about'];
+const SECTIONS = ['alerts', 'appearance', 'keyboard', 'about'];
 /** The family of the font that is chosen by hand. */
 const ATKINSON = 'Atkinson Hyperlegible Next';
 const NARROW = 640;
@@ -97,6 +97,17 @@ function lookAtSection() {
     faults.push('"Close" is not in view');
   const page = document.querySelector('.page');
   const ground = getComputedStyle(page).backgroundColor;
+  for (const one of page.querySelectorAll('.step *, .limits-scale *')) {
+    if (boxOf(one).right > boxOf(one.closest('.limits')).right + 0.5)
+      faults.push(`${one.textContent.trim()}: outside of its row`);
+  }
+  const [zero, alert, takeover] = page.querySelectorAll('.limits-scale *');
+  if (
+    zero &&
+    (boxOf(zero).right > boxOf(alert).left ||
+      boxOf(alert).right > boxOf(takeover).left)
+  )
+    faults.push('the words below the bar touch');
   for (const one of page.querySelectorAll('.pick')) {
     const name = one.textContent.trim();
     const line = /rgba?\([^)]*\)/.exec(getComputedStyle(one).boxShadow)?.[0];
@@ -130,6 +141,13 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
     const { tab, reports } = await openTab(context);
     await tab.goto(openFile());
     await tab.getByText('This browser is signed in.').waitFor();
+    // The longest value that can be chosen.
+    await section(tab, 'alerts');
+    const more = tab.locator('mc-stepper').last().getByRole('button').last();
+    await more.evaluate((one) => {
+      for (let minutes = 30; minutes < 120; minutes += 5) one.click();
+    });
+    await tab.getByText('120 min').waitFor();
     // Each font is there once, so that no picture is of another one.
     for (const font of FONTS) await setLook(tab, { font });
     const look = async (window, name, looks, rings = false) => {
@@ -142,7 +160,7 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
       await checkWindow(tab, window, what, {
         shots,
         name: what,
-        mayScroll: ['page', ...(height === 240 ? ['sections-list'] : [])],
+        mayScroll: ['page', ...(height <= 300 ? ['sections-list'] : [])],
         rings,
       });
       assert.deepEqual(await tab.evaluate(lookAtSection), [], what);
@@ -184,7 +202,9 @@ const placeOfPage = async () => {
       last.getBoundingClientRect().bottom <=
       page.getBoundingClientRect().bottom,
     hasFocus: activeElement === page,
-    focus: activeElement.textContent,
+    focus:
+      (activeElement.closest('[role=group]')?.ariaLabel ?? '') +
+      (activeElement.ariaLabel ?? activeElement.textContent),
     isWhole: page.contains(activeElement) && isIn(activeElement),
   };
 };
@@ -226,7 +246,7 @@ async function checkScrolling({ newContext, openTab, openFile }) {
       // By the keyboard alone, from the board on.
       await tab.getByRole('link', { name: 'Settings' }).focus();
       await tab.keyboard.press('Enter');
-      await hasFocus(tab, 'Appearance');
+      await hasFocus(tab, 'Alerts');
       for (let i = SECTIONS.indexOf(name); i > 0; i--)
         await tab.keyboard.press('ArrowDown');
       await tab.keyboard.press('Enter');
@@ -238,7 +258,7 @@ async function checkScrolling({ newContext, openTab, openFile }) {
       assert.equal((await tab.evaluate(placeOfPage)).isAtEnd, false, what);
       await tab.keyboard.press('ArrowRight');
       const press = (key) => () => tab.keyboard.press(key);
-      if (name !== 'appearance') {
+      if (name === 'keyboard' || name === 'about') {
         withText++;
         assert.ok((await tab.evaluate(placeOfPage)).hasFocus, what);
       }
@@ -342,6 +362,7 @@ async function checkChoices({ address, newContext, openTab }) {
   // Chrome gives a tab behind another one hardly a frame, and a tap waits for some.
   await tab.bringToFront();
   await tab.getByRole('link', { name: 'Settings' }).tap();
+  await tab.getByRole('link', { name: 'Appearance' }).tap();
   await radio(tab, 'Theme', 'Pine').tap();
   await isInAll([tab, other.tab], 'data-theme', 'pine');
   const pine = await groundOf(tab);
@@ -699,9 +720,11 @@ async function checkKeys({ address, newContext, openTab }) {
       await hasFocus(tab, 'Settings');
       await tab.keyboard.press('Enter');
       await isOpen('mc-settings');
-      await hasFocus(tab, 'Appearance');
+      await hasFocus(tab, 'Alerts');
     },
     '?': async () => {
+      await section(tab, 'appearance');
+      await hasFocus(tab, 'Appearance');
       await radio(tab, 'Theme', 'Pine').focus();
       await tab.keyboard.press('?');
       await isOpen('mc-keyboard-page');

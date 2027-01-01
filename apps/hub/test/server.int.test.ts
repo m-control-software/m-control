@@ -76,6 +76,9 @@ beforeEach(async () => {
     handlers: {
       health,
       signIn: ({ code }) => devices.signIn(code),
+      changeSettings: () => {
+        throw new Error('not here');
+      },
       ...TEST_HANDLERS,
     },
     onFault: (route, fault) =>

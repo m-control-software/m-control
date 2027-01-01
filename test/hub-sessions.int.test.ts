@@ -89,9 +89,28 @@ async function newClaude(config: string) {
   fs.mkdirSync(folder, { recursive: true });
   // Nobody may open this one.
   fs.writeFileSync(path.join(folder, `${pid}.abc.key`), MARK);
+  const project = path.join(config, 'projects', `${MARK}-shop`);
   return {
     pid,
     kill,
+    /** One line more in the log of the chat, with a marked text in all that nobody may take. */
+    writes: (type: 'user' | 'assistant', stop_reason?: string) => {
+      fs.mkdirSync(project, { recursive: true });
+      fs.appendFileSync(
+        path.join(project, `${MARK}-session.jsonl`),
+        `${JSON.stringify({
+          type,
+          timestamp: new Date().toISOString(),
+          credential: `${MARK}-token`,
+          cwd: `${MARK}-shop`,
+          message: {
+            role: type,
+            stop_reason,
+            content: [{ type: 'text', text: `${MARK} text` }],
+          },
+        })}\n`
+      );
+    },
     /** As Claude Code does it: the file is emptied, and then written. */
     says: (change: Record<string, unknown>) =>
       fs.writeFileSync(
@@ -131,6 +150,8 @@ async function follow(state: string, { port }: HubStatus) {
     return [...sessions.values()];
   };
   return {
+    /** Every message that came. */
+    got: stream.got,
     all,
     /** Until there is one session, and it is like this. */
     sees: (change: Partial<AgentSession>, limitMs?: number) =>
@@ -189,6 +210,14 @@ describe('the sessions of Claude Code', { timeout: LIMIT }, () => {
     expect(events).not.toContain('claude-folder');
     expect(events).not.toContain('start-times');
 
+    // The turn ends, and only the log says how.
+    claude.writes('user');
+    claude.writes('assistant', 'end_turn');
+    claude.says({ status: 'idle' });
+    await client.sees({ status: 'done', verified: true });
+    claude.says({ status: 'busy' });
+    await client.sees({ status: 'working', verified: true });
+
     // Its file stays, and still says that it works.
     await claude.kill();
     expect(await client.sees({ status: 'ended' })).toMatchObject({
@@ -199,6 +228,12 @@ describe('the sessions of Claude Code', { timeout: LIMIT }, () => {
     expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
     const log = JSON.stringify([box.logLines(), box.logLines(box.demo)]);
     expect(log).not.toContain(MARK);
+    expect(JSON.stringify([client.got, other.got])).not.toContain(
+      `${MARK} text`
+    );
+    expect(JSON.stringify([client.got, other.got])).not.toContain(
+      `${MARK}-token`
+    );
     expect(logOf(box, 'claude-folder')).toMatchObject([{ is: 'home' }]);
     expect(logOf(box, 'stopped')).toHaveLength(1);
     expect(logOf(box, 'source-failed')).toEqual([]);

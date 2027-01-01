@@ -5,20 +5,23 @@
  * app/demo.ts.
  */
 
-import { ROUTES, type SignIn } from '@m-control/contracts';
+import { ROUTES, type SettingsChange, type SignIn } from '@m-control/contracts';
 import { ConfigError, describeInstallation, findRoot } from '@m-control/core';
 import { readWholePage } from './adapters/page';
+import type { Board } from './app/board';
 import type { Devices } from './app/devices';
 import { health } from './app/health';
+import type { Settings } from './app/settings';
 import { checkHub } from './check';
 import { EXIT, placeOf, runHub } from './hub';
 
 /** What the hub serves. Also what the installer tries, see checkHub(). */
 const PARTS = [
   ROUTES,
-  (devices: Devices) => ({
+  (devices: Devices, _board: Board, settings: Settings) => ({
     health,
     signIn: ({ code }: SignIn) => devices.signIn(code),
+    changeSettings: (change: SettingsChange) => settings.change(change),
   }),
 ] as const;
 
