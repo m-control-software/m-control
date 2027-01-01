@@ -50,7 +50,7 @@ A time limit protects the other sources only from one that waits. Nothing checks
 - **It says what it knows of the process of each session in `held`** that is not in its list any more. Without that
   word such a session never ends, and only gets old.
 - **It gives `finished: true` only for the turn that ended last,** and `null` when it cannot tell. That word alone makes
-  "Done, not read".
+  the status `done`.
 
 ## Rules for the session files of Claude Code
 
@@ -62,7 +62,7 @@ A time limit protects the other sources only from one that waits. Nothing checks
   with `end_turn` or `tool_use`. No text, no name of a tool, not in an error, a state or the name of a test. Only its last
   256 kB are read, only when it has changed, and never while the session file says that a turn runs.
 - **The last message counts only when it is later than the last prompt,** the start of the chat in this process, the
-  start of the process and the last `busy` that was read. Without one of them an old answer becomes "Done, not read".
+  start of the process and the last `busy` that was read. Without one of them an old answer becomes "Done".
 - **A dialog that the log does not explain is left to the model,** which makes a wait of it right after a turn. The log takes an
   alarm away only when the dialog opened after the end of the last turn, and within a second of it or with nothing at work
   since. A hidden wait is the worst mistake here.

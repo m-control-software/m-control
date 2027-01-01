@@ -92,7 +92,7 @@ describe('a session that the hub reads', () => {
       'Answer where it runs',
     ],
     [{ status: 'failed' }, 'Failed', 'Stopped with an error'],
-    [{ status: 'done' }, 'Done, not read', 'Finished its turn'],
+    [{ status: 'done' }, 'Done', 'Finished its turn'],
     [{ status: 'ended' }, 'Ended', 'The process is gone'],
     [{ status: 'starting' }, 'Starting', 'Read from the registry'],
     [{ statusSource: 'hooks' }, 'Working', 'Read from hooks'],

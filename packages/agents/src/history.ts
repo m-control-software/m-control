@@ -151,9 +151,10 @@ function turnAfter(
 }
 
 /**
- * Whether there is a result that nobody read.
+ * Whether the last turn finished and no prompt came after it. Whether anybody has read the answer is not
+ * known, so no word on a screen says it (B-140).
  *
- * **Decided by the owner on 2026-12-31 (B-201):** "Done, not read" appears only when a source says
+ * **Decided by the owner on 2026-12-31 (B-201):** the status `done` appears only when a source says
  * that the agent finished: a hook, or the end of the log. It goes with the next turn and with the
  * end of the session. "Not known" is not enough, because a turn also ends with Esc or an error.
  */
