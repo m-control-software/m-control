@@ -64,7 +64,8 @@ A time limit protects the other sources only from one that waits. Nothing checks
 - **The last message counts only when it is later than the last prompt,** the start of the chat in this process, the
   start of the process and the last `busy` that was read. Without one of them an old answer becomes "Done, not read".
 - **A dialog that the log does not explain is left to the model,** which makes a wait of it right after a turn. The log takes an
-  alarm away only when it has the end of the last turn and nobody has worked since. A hidden wait is the worst mistake here.
+  alarm away only when the dialog opened after the end of the last turn, and within a second of it or with nothing at work
+  since. A hidden wait is the worst mistake here.
 - **What only Windows does** is in `test/hub-sessions.int.test.ts` and `packages/agents/test/claude-node.int.test.ts`, which CI
   runs there. The script of the helper stays one plain line without double quotes.
 

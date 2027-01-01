@@ -814,9 +814,9 @@ SHALL still take at most 5 seconds in all. The timers of the reading SHALL NOT k
 - **THEN** the helper of the old hub is gone, and the new hub has one of its own
 
 ### Requirement: The trial of a version tries the reading of sessions
-`--check` SHALL run one read of made-up session files and of one made-up log that exist only in memory through
+`--check` SHALL run two reads of made-up session files and of one made-up log that exist only in memory through
 everything that a real hub runs for a session, and SHALL fail when a session does not reach a client of this machine
-as `hub-api` says, when the session with the log is not `done` at its second read, or when the reader is refused. It
+as `hub-api` says, when the session with the log is not `done` after the second read, or when the reader is refused. It
 SHALL read no session file, no log and no folder of an agent, look at no process, and start no program.
 
 #### Scenario: A version whose reader is broken

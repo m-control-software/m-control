@@ -40,7 +40,7 @@ text on a tile.
 | You stopped the turn, or it failed, and such a command runs on | Probably working, for as long as the command runs | Idle, or **Failed** |
 | You open a menu (`/config`) in a session whose last turn finished or failed | Probably idle, for as long as the menu is open | **The tile stays as it was** |
 | You typed `/config` while a turn ran, and the turn ends | **Probably needs an answer, lit,** until you close the menu | **Done, not read** |
-| A dialog that stops a turn, as when auto mode cannot run its check | Probably needs an answer, or **"Probably idle"** when the turn was younger than a second or the hub started later | **Probably needs an answer,** always |
+| A dialog that stops a turn, as when auto mode cannot run its check | Probably needs an answer, or **"Probably idle"** when the turn was younger than a second or the hub started later | **Probably needs an answer,** but for a start of the hub while the log has no call, which a terminal on Windows can hold back |
 | A menu in a session that has no finished turn: a new one, after Esc, after `/clear` | Probably idle | The same |
 | `/clear` | The same tile, Idle | The same. A result that was not read goes with it |
 | A permission, a question, a helper, an end | As the session file says | The same |

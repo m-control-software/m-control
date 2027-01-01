@@ -12,6 +12,8 @@ const END_BYTES = 256 * 1024;
 const MOST_LOOKS = 2000;
 /** For so long after a session did something, a log that is not there is looked for. */
 const SEARCH_MS = 5000;
+/** A log can be written by so much before its session file. */
+const BEFORE_MS = 1000;
 
 /**
  * Why the end of a log is not known, as one word for the log of the hub.
@@ -19,8 +21,13 @@ const SEARCH_MS = 5000;
  * - `not-opened`: something there cannot be listed, looked at or read.
  * - `no-file`: it is a link, a pipe or a folder.
  * - `too-long`: no message is in the last 256 kB.
+ * - `too-many-folders`: it is in none of the first 2,000, and there are more.
  */
-export type LogNotRead = 'not-opened' | 'no-file' | 'too-long';
+export type LogNotRead =
+  | 'not-opened'
+  | 'no-file'
+  | 'too-long'
+  | 'too-many-folders';
 
 /** The logs in a config folder of Claude Code. Nothing here writes to one. */
 export interface LogFiles {
@@ -39,7 +46,7 @@ export interface LogFiles {
 export interface LookedAt {
   readonly isFile: boolean;
   readonly bytes: number;
-  /** In ms. Only compared. */
+  /** In ms since 1970. */
   readonly changedAt: number;
 }
 
@@ -56,7 +63,7 @@ export interface AskedFor {
 interface Known {
   readonly agentId: string;
   folder: string | null;
-  /** What the session was at when nothing was found, and since when it is looked for. */
+  /** What the session was at when its log was looked for, and since when that goes on. */
   searched: { readonly since: string | null; readonly from: number } | null;
   read: (LookedAt & { readonly message: LastMessage | null }) | null;
   readonly told: Set<LogNotRead>;
@@ -68,12 +75,14 @@ export class ClaudeLogs {
   /** Of this read. */
   private folders: readonly string[] | null = null;
   private looks = 0;
+  /** Said once, and not for each session: it is about the folder. */
+  private isToldOfFolders = false;
 
   constructor(
     private readonly of: {
       readonly files: LogFiles;
       readonly clock: Clock;
-      /** Once for each session and word. */
+      /** Once for each session and word, and `too-many-folders` once at all. */
       onNotRead(pid: number, because: LogNotRead): void;
     }
   ) {}
@@ -102,7 +111,12 @@ export class ClaudeLogs {
     };
     try {
       const found = await this.find(known, asked, signal);
-      if (!found || known.folder === null) return null;
+      if (!found || known.folder === null) {
+        const isCut = (this.folders?.length ?? 0) > MOST_LOOKS;
+        if (!isCut || this.isToldOfFolders) return null;
+        this.isToldOfFolders = true;
+        return tell('too-many-folders');
+      }
       if (!found.isFile) return tell('no-file');
       const { read } = known;
       if (read?.bytes === found.bytes && read.changedAt === found.changedAt)
@@ -146,24 +160,28 @@ export class ClaudeLogs {
     asked: AskedFor,
     signal: AbortSignal
   ): Promise<LookedAt | null> {
+    let best: LookedAt | null = null;
     if (known.folder !== null) {
-      const found = await this.of.files.look(known.folder, nameOf(known));
-      if (found) return found;
-      // Claude Code moves it to another folder when it goes into a worktree.
-      known.folder = null;
+      best = await this.of.files.look(known.folder, nameOf(known));
+      if (best && !isBehind(best, asked)) return best;
+      if (!best) {
+        // Claude Code moves it to another folder when it goes into a worktree.
+        known.folder = null;
+        known.searched = null;
+      }
     }
     const now = this.of.clock.elapsed();
     const before = known.searched;
-    // A session has no log before its first prompt, so nobody looks for it all the time.
+    // A session has no log before its first prompt, and its log does not change with a menu. So nobody
+    // looks for another one all the time.
     const isNew = !before || before.since !== asked.since;
-    if (!isNew && now - before.from >= SEARCH_MS) return null;
+    if (!isNew && now - before.from >= SEARCH_MS) return best;
     this.folders ??= (await this.of.files.folders()) ?? [];
     const folders = this.folders.slice(0, MOST_LOOKS);
     const isFull = this.looks > 0 && this.looks + folders.length > MOST_LOOKS;
-    if (isFull && !asked.isDialog) return null;
+    if (isFull && !asked.isDialog) return best;
 
     if (isNew) known.searched = { since: asked.since, from: now };
-    let best: LookedAt | null = null;
     let fault: { error: unknown } | null = null;
     for (const folder of folders) {
       signal.throwIfAborted();
@@ -177,13 +195,16 @@ export class ClaudeLogs {
         fault = { error };
       }
     }
-    if (best) known.searched = null;
     if (!best && fault) throw fault.error;
     return best;
   }
 }
 
 const nameOf = ({ agentId }: Known) => `${agentId}.jsonl`;
+
+/** The session did something after this was written, so it can be that another log has it. */
+const isBehind = ({ changedAt }: LookedAt, { since }: AskedFor) =>
+  since !== null && Date.parse(since) > changedAt + BEFORE_MS;
 
 /** Of two logs with one name, the one that somebody writes to. */
 const isBetter = (one: LookedAt, other: LookedAt) =>

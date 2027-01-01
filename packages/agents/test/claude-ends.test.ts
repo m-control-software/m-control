@@ -398,6 +398,96 @@ describe('a dialog', () => {
     expect(await late.until(3000)).toEqual([WAITS, WAITS, WAITS]);
   });
 
+  it('that stops a turn is a wait without its call in the log, which a terminal on Windows can hold back', async () => {
+    for (let offset = 0; offset < 1000; offset += 100) {
+      const chat = new Chat().answered().says('idle');
+      await chat.first();
+      await chat.until(1000 + offset);
+      chat.prompts();
+      await chat.until(1300 + offset);
+      chat.opensDialog();
+      await chat.until(3400);
+      expect([offset, await chat.until(6000)]).toEqual([
+        offset,
+        [WAITS, WAITS, WAITS],
+      ]);
+    }
+  });
+
+  it('that stops a turn of Claude itself is a wait, when a command in the background has ended', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(500);
+    chat.answers().says('shell');
+    expect(await chat.until(5100)).toContain('done');
+    // No read sees this turn run.
+    chat.says('busy').writes('user');
+    await chat.until(5700);
+    chat.opensDialog();
+    await chat.until(6400);
+    expect(await chat.until(8000)).toEqual([WAITS, WAITS]);
+  });
+
+  it('is of a turn that began up to a second before it', async () => {
+    for (const [ms, tile] of [
+      [2000, WAITS],
+      [2001, 'idle?'],
+    ] as const) {
+      const chat = new Chat().answered().says('idle');
+      await chat.first();
+      await chat.until(1000);
+      chat.writes('user');
+      await chat.until(ms);
+      chat.opensDialog();
+      await chat.until(3400);
+      expect(await chat.until(5000)).toEqual([tile, tile]);
+    }
+  });
+
+  it('that was typed in a turn of less than a second lights up for no moment', async () => {
+    const chat = new Chat().answered().says('idle');
+    await chat.first();
+    await chat.until(1100);
+    chat.prompts();
+    await chat.until(1950);
+    chat.opensDialog();
+    await chat.until(2100);
+    expect(chat.tiles).toEqual(['idle']);
+    chat.answers({ ago: 190 });
+    await chat.until(2400);
+    expect(chat.tiles).toEqual(['done']);
+    expect(await chat.until(4000)).toEqual(['done', 'done']);
+  });
+
+  it('that opened before the answer did not wait for its end', async () => {
+    for (const [ago, tile] of [
+      [99, WAITS],
+      [100, 'done'],
+    ] as const) {
+      const chat = new Chat().prompts();
+      await chat.first();
+      await chat.until(1500);
+      chat.opensDialog();
+      await chat.until(1600);
+      chat.answers({ ago });
+      await chat.until(2400);
+      expect(await chat.until(4000)).toEqual([tile, tile]);
+    }
+  });
+
+  it('that opened before the answer is a wait also when no read saw that turn', async () => {
+    const chat = new Chat().answered().says('idle');
+    await chat.first();
+    await chat.until(1100);
+    chat.prompts();
+    await chat.until(1300);
+    chat.opensDialog();
+    await chat.until(1700);
+    chat.answers();
+    await chat.until(2400);
+    expect(await chat.until(4000)).toEqual([WAITS, WAITS]);
+  });
+
   it('that stopped a turn before anybody was told of the session is one', async () => {
     const chat = new Chat().prompts();
     // The start times of the processes are not there yet.

@@ -371,8 +371,7 @@ the board of the hub within about two seconds. Nothing SHALL watch a folder: the
 m-control SHALL take as the log of a session the file named by the id of the session and `.jsonl`, in a folder directly
 below `projects` in the config folder. Only an id of letters, digits and `-` SHALL become part of a path. The log of a
 helper SHALL NOT be read. A log that is not found SHALL be no fault, and SHALL be looked for again when the session has
-done something. One that was found and is gone SHALL be looked for again at the next read. Of two, the one that changed
-last SHALL count.
+done something. One that was found and is gone SHALL be looked for again at the next read.
 
 #### Scenario: A session that has had no turn yet
 - **WHEN** a session is new and Claude Code has written no log for it
@@ -389,6 +388,23 @@ last SHALL count.
 #### Scenario: A helper has a log of its own
 - **WHEN** a helper of a session works and writes its own log below the one of the session
 - **THEN** that log is never opened
+
+### Requirement: Of two logs with one name, the one that changed last counts
+Of two logs with the name of one session, m-control SHALL take the one that changed last. When a session did something
+and its log did not change, it SHALL look for a newer one for five seconds.
+
+#### Scenario: Two logs with one name
+- **WHEN** a copy of a log lies in another folder and is newer than the log itself, and the session then finishes a turn
+- **THEN** the session is `done`, from the log that Claude Code goes on with
+
+### Requirement: At most 2,000 folders are looked into for a log
+m-control SHALL look into at most 2,000 folders below `projects`. When there are more and the log of a session is in
+none of those, the log of the hub SHALL say so, once for all sessions.
+
+#### Scenario: More folders than are looked into
+- **WHEN** there are 2,100 folders, and the log of a session is in the last one
+- **THEN** the session is shown as its session file says, and the log of the hub has one line with the word
+  `too-many-folders`
 
 ### Requirement: Only the end of a log is read, and only when it can say something
 m-control SHALL read at most the last 256 kB of a log, whatever its size, and only when it is a regular file: no link
@@ -545,6 +561,24 @@ that the turn has ended, the dialog SHALL be reported as before.
 #### Scenario: A dialog of which the log says nothing
 - **WHEN** the file said `busy` at the last reading and now says `dialog open`, and the log has neither a call of a tool
   nor an end of that turn as its last message
+- **THEN** the session is `awaiting-input`, marked as not verified
+
+### Requirement: A dialog near a message of its turn is a wait without a call too
+When the session file says `dialog open`, and the last message of the log counts, m-control SHALL also report an open
+request of an unknown kind when the dialog opened before that message, and when it opened at most a second after a
+message that is no end of a turn.
+
+#### Scenario: A dialog in a short turn, and the log has no call
+- **WHEN** a dialog stops a turn 0.3 s after its prompt, no read has seen that turn, and its last message is the prompt,
+  because a terminal on Windows can write a call only after the answer of the user
+- **THEN** the session is `awaiting-input`, marked as not verified
+
+#### Scenario: A dialog in a turn that Claude Code started by itself
+- **WHEN** a command in the background ends, Claude Code starts a turn by itself, and a dialog stops it within a second
+- **THEN** the session is `awaiting-input`, marked as not verified, when the log has the line that began that turn
+
+#### Scenario: A dialog that opened before the answer
+- **WHEN** the file says `dialog open`, and the answer is written half a second after the dialog opened
 - **THEN** the session is `awaiting-input`, marked as not verified
 
 ### Requirement: A dialog after a turn that has ended is a menu of the user

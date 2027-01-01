@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **"Done, not read" and "Failed" for the sessions of Claude Code.** When Claude has finished an answer, the tile says "Done, not read"
   within one to two seconds, until your next prompt. When a turn ended with an error, such as a limit, a full context or an overloaded
   service, it says "Failed". After Esc or a denied permission it says "Idle", as before. A dialog that stops a turn, as when auto mode
-  cannot run its check, always says "Probably needs an answer", and your own menu, such as `/config`, no longer does after a turn that
-  has ended: the tile stays as it was. A command that runs on in the background, such as a dev server, no longer makes a session
+  cannot run its check, says "Probably needs an answer" now also when the turn was shorter than a second. After a start of the hub it does
+  so when the log has the call that waits. Claude Code on Linux writes it at once; a terminal on Windows can write it only after your answer,
+  and such a dialog says "Probably idle" after a start of the hub, as before. Your own menu, such as `/config`, almost never says it any more
+  after a turn that has ended: the tile stays as it was. A command that runs on in the background, such as a dev server, no longer makes a session
   "Probably working": the answer is there, so the tile says so. For all this the hub looks at the end of the log of a chat, only while no
   turn runs. It takes the kind and the time of the last message and how it stopped, and no text: nothing of what was said is on a screen, in a
   message or in its log. When a log cannot be read, the session is shown from its session file, as before, and the log of the hub says so

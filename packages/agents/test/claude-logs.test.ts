@@ -133,7 +133,7 @@ describe('finding a log', () => {
     expect(p.looked).toEqual(['a', 'b', 'c']);
     expect(p.most).toBe(1);
     for (let read = 0; read < 20; read++) {
-      expect(await p.asks({ since: String(read) })).toEqual(['finished 1']);
+      expect(await p.asks({ since: 'x'.repeat(read) })).toEqual(['finished 1']);
       expect(p.looked).toEqual(['b']);
     }
     expect(p.lists).toBe(1);
@@ -168,6 +168,10 @@ describe('finding a log', () => {
     p.put('f2050');
     expect(await p.asks({})).toEqual(['nothing']);
     expect(p.looked).toEqual(folders(2000));
+    // Said once, and not for each session.
+    expect(p.told).toEqual([[12, 'too-many-folders']]);
+    await p.asks({ pid: 14, agentId: '22222222-bbbb' });
+    expect(p.told).toHaveLength(1);
     p.put('f1999');
     expect(await p.asks({ pid: 13 })).toEqual(['finished 1']);
   });
@@ -230,6 +234,56 @@ describe('finding a log', () => {
     p.logs!.d[`${ID}.jsonl`].isFile = false;
     expect(await p.asks({})).toEqual(['finished 2']);
     expect(p.read).toEqual(['b']);
+  });
+
+  /** A time of the clock of these logs, as a session file says it. */
+  const time = (ms: number) => new Date(ms).toISOString();
+
+  it('goes over to another one that is written to, when its own is older than what the session did', async () => {
+    const p = new Projects();
+    p.put('live', line(1), 10_000);
+    p.put('copy', line(1), 20_000);
+    expect(await p.asks({ since: time(9000) })).toEqual(['finished 1']);
+    expect(p.read).toEqual(['copy']);
+    // A turn: its end is in the session file first.
+    expect(await p.asks({ since: time(60_000) })).toEqual(['finished 1']);
+    p.put('live', line(1) + line(2), 60_100);
+    expect(await p.asks({ since: time(60_000) })).toEqual(['finished 2']);
+    p.put('live', line(1) + line(2) + line(3), 90_000);
+    expect(await p.asks({ since: time(90_020) })).toEqual(['finished 3']);
+    expect(p.looked).toEqual(['live']);
+    expect(p.lists).toBe(3);
+  });
+
+  it('looks for a newer one for 5 s after each thing that the session did, and keeps its own', async () => {
+    const p = new Projects();
+    p.put('a', line(1), 10_000);
+    p.logs!.b = {};
+    await p.asks({ since: time(10_000) });
+    // A log can be some tenths of a second older than its session file.
+    await p.asks({ since: time(11_000) });
+    expect(p.lists).toBe(1);
+    for (let read = 0; read < 20; read++)
+      expect(await p.asks({ since: time(11_001) })).toEqual(['finished 1']);
+    expect(p.lists).toBe(1 + 5);
+    // Gone after that, and looked for as any other.
+    delete p.logs!.a[`${ID}.jsonl`];
+    p.put('b', line(1) + line(2), 11_000);
+    expect(await p.asks({ since: time(11_001) })).toEqual(['finished 2']);
+  });
+
+  it('keeps its own when the read has no time left to look for a newer one', async () => {
+    const p = new Projects();
+    p.logs = Object.fromEntries(folders(1500).map((f) => [f, {}]));
+    p.put('f5', line(1), 10_000);
+    await p.asks({ pid: 1 });
+    await p.asks({ pid: 1 }, { pid: 2 });
+    const since = time(60_000);
+    expect(await p.asks({ pid: 1, since }, { pid: 2, since })).toEqual([
+      'finished 1',
+      'finished 1',
+    ]);
+    expect(p.looked).toHaveLength(1 + 1500 + 1);
   });
 
   it('forgets a log with its session id, and with its process', async () => {

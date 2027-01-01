@@ -8,7 +8,7 @@
   ([the rule](#2-the-rule-and-what-it-showed))? An answer that stopped with `end_turn`: the turn finished. An error:
   it failed. A call of a tool, with a dialog open: the agent waits.
 - **Four things follow for the owner:** "Done, not read"; "Failed"; his own menu no longer lights up, and a dialog that
-  stops a turn always does; a dev server no longer says "Probably working" all day
+  stops a turn does in a short turn too; a dev server no longer says "Probably working" all day
   ([the table](proposal.md#what-a-user-notices)).
 - **The rule was run over both recordings by its author and again by a second model with its own code,** and over 9
   sessions of the real Claude Code on Linux with a made-up service. The Linux sessions showed five mistakes in the first
@@ -212,7 +212,9 @@ check on, Claude Code asks "stay in auto mode or leave it". The turn stands stil
 **The rule has three parts:**
 
 1. **The last message is a call of a tool** (`tool_use`) from this turn → the agent waits: a request of an unknown
-   kind, so "Probably needs an answer". It does not matter whether a read saw `busy`.
+   kind, so "Probably needs an answer". It does not matter whether a read saw `busy`. **The same holds without a call**
+   when the dialog opened before the last message, and when it opened within a second after a message that is no end of a
+   turn, such as the prompt: then that turn stands still, and no read saw it.
 2. **The last turn finished or failed** → no request at all. The reading is the one of that turn. The log had the end
    in both recordings: 43 ms before the dialog in the second one, 4 s before it in the first. **But not when the
    dialog opened more than a second after that end, and the last read before it that says so found `busy`:** then
@@ -227,14 +229,23 @@ check on, Claude Code asks "stay in auto mode or leave it". The turn stands stil
 | A menu in a new session, after Esc, after `/clear` | Probably idle, as today | Yes |
 | A dialog stops a turn, with a call of a tool | Probably needs an answer | Yes. Tried on Linux: 20 of 20. Today 6 of 20, when the turn is 0.3 s old. Also after a start of the hub |
 | A menu is open while a helper works, and the helper ends | Probably needs an answer | Yes: Claude goes on only when the menu is closed. Tried on Linux |
-| A dialog stops a turn in another way, and no read saw that turn | Probably idle | **No: a wait is missed.** As today. Nobody has seen one |
+| A dialog stops a turn that no read saw, and the log has only its first line | Probably needs an answer | Yes, in 10 of 10 made-up turns of 0.2 to 0.9 s. Today 3 of 10 for a turn of 0.3 s |
+| The same, and the log has nothing of that turn | As before the dialog | **No: a wait is missed.** In all that was recorded, the prompt is in the log within 0.8 s of its time, with the 0.25 s of the recorder |
+| A real wait opens within a second after an answer, as for a helper | As the turn ended: "Done, not read" | **No: a wait is missed,** for as long as the dialog is open. Today "Probably needs an answer". Made up only: the real Claude Code said `permission prompt` for a helper |
+| The hub starts while a dialog stops a turn whose call is not in the log | Probably idle | **No.** As today |
 | A menu typed in a turn that the owner then stops himself | Probably needs an answer | **No: a false alarm,** until he closes the menu. As today. Tried on Linux with `/memory`; `/config`, `/model` and `/permissions` open at once there, and Esc closes them first |
 
-**Which way the mistakes go:** "Never lie by looking calm" decides the last two rows. The log takes an alarm away only
-when it has the end of the last turn and nothing has worked since. In every other case it adds one or changes nothing.
+**Which way the mistakes go:** "Never lie by looking calm". The log takes an alarm away only when the dialog opened after
+the end of the last turn, and either within a second of it or with nothing at work since. In every other case it adds
+one or changes nothing.
+
+**Why a whole second after the answer.** A menu that waited for the end of the turn is the reason for that window. It opened
+43 ms after the answer, and that is one number from one evening. On a slow computer it can be later, and then the
+owner's own menu would light up until he closes it.
 
 **What was not seen on Windows:** whether the log there has the call while such a dialog is open. For a permission in a
-terminal it has not (59, 75). Then part 3 decides, as today.
+terminal it has not (59, 75). Then the first line of the turn tells it for a short turn, and a read that saw `busy` for a
+longer one.
 
 **Not taken: the `queue-operation` line** (196, 203). It is written when a command waits in the queue and when it is
 taken out. It is also written when a command in the background ends (142) and when a helper ends (155, 177), and what
@@ -334,7 +345,7 @@ recorded shape, with a made-up text where the content was. No new golden file, a
 | Looks at logs for 20 idle sessions in an hour | 72,000, each some tens of µs | A unit test with counting files |
 | Logs read for 20 idle sessions whose logs do not change, in an hour | 20 | The same |
 | Logs read for a session that is `busy` or waits | 0 | The same |
-| Folders looked into to find the logs of 20 sessions | At most 2,000 in one read, but for dialogs. Once for each session id, and for 5 s where there is none | The same |
+| Folders looked into to find the logs of 20 sessions | At most 2,000 in one read, but for dialogs. Once for each session id, and for 5 s where there is none, or where the session did something and its log did not change, as with a menu | The same |
 | Two files open at once | Never | The made-up files of B-109 refuse it |
 | CPU of one read of 20 sessions | The 20 ms of B-109 still hold | `node scripts/measure-sessions.mjs`, which gets 20 made-up logs, on the owner's machine |
 
@@ -400,8 +411,10 @@ question asks. The log has a question at once (98), so B-211 can show it; a perm
    key and looks for it in the board, the stream and the log. A verifier reads the new file line by line.
 2. **A wrong "Done, not read".** → It needs `end_turn` as the latest message, later than four times. The first draft had
    two of them, for an old chat that is opened again; both are tests now. One is left by choice: answer 1.
-3. **A missed wait,** when a dialog stops a turn without a call of a tool and no read saw that turn. → As today, and
-   nobody has seen one.
+3. **A missed wait.** Three are left, and nobody has seen one: a dialog that stops something up to one second after an
+   answer is taken for a menu, and one that stops a turn of which neither a read nor the log knows anything changes
+   nothing on the tile. `main` alarmed at both. And after a start of the hub a dialog without its call in the log is
+   "Probably idle", as on `main`. → The window after the answer is as short as the recorded menu allows with some room.
 4. **One version of Claude Code was recorded, on one evening, and the same version was tried on Linux.** → A log that
    is not understood changes nothing: the session is shown as B-109 shows it.
 5. **It runs all day.** → The counts of decision 11. While a session works, its log is not touched.
@@ -434,6 +447,9 @@ Linux the built reader gives what the player of the attack gave.
 | The first-look rule holds only when the log failed at that look, and for every kind of message | It holds always, and only for an answer | A log that failed for one read an hour later showed an old answer as new. And a dialog that had stopped a turn stayed hidden when the log failed at the first look |
 | One session in each read is looked for | As many as fit into 2,000 looks, and one at a dialog always | At the start of a hub with ten sessions, the tenth would have said "Probably idle" for ten seconds at a dialog that stops a turn |
 | A log that is not there is looked for again at most every 5 s | At every read for 5 s after the session did something, then no more | The first answer of a new session came up to 5 s late |
+| A dialog without a call of a tool is for the model of B-201 | It is a wait when it opened before the last message, or within a second after one that is no end of a turn | Found by the verifier: in a turn of less than a second that Claude started by itself, or whose call a terminal on Windows holds back, the tile was calm. Over both recordings, with 100 offsets each, no menu of the owner lights up by it |
+| A log that was found is kept | A newer one of the same name is looked for, for 5 s, when the session did something and its log did not change | Found by the verifier: with a copy that was newer at first, two finished turns stayed "Idle" |
+| Nothing is said about more than 2,000 folders | One line in the log of the hub, `too-many-folders` | The same |
 | A dialog waits for a helper when a read saw `busy` more than a second after the answer | When the dialog opened more than a second after the answer, and the last read before it that says so saw `busy` | A dialog that stops a helper 1 to 2 s after the answer would have been hidden. And every later menu in such a session would have lit up |
 | A test that says "done within 3 s" in a real hub | It waits for "done", and no longer than any wait there | A test does not measure the runner |
 

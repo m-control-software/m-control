@@ -93,7 +93,8 @@ export class MadeUp implements SessionFiles, Processes {
       const content = this.logs[name.slice(0, -'.jsonl'.length)];
       if (content === undefined) return null;
       const bytes = typeof content === 'string' ? content.length : Infinity;
-      return { isFile: true, bytes, changedAt: 0 };
+      // It is the only one of its name, so nobody has to look for a newer one.
+      return { isFile: true, bytes, changedAt: Infinity };
     },
     readEnd: async (_folder, name) => {
       if (this.isOpen) throw new Error('two files are open');

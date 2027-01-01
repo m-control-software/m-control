@@ -59,7 +59,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
   once and a new `readAt` alone every 5 s, keeps an ended session for 5 minutes, and takes off the board only what it put there.
   The next source goes into the same `Sources`.
 - **Of the reading, the log has words from lists, numbers and a PID:** `claude-folder`, `start-times`, `source-failed`,
-  `session-not-read`, `session-not-shown` and `session-log-not-read`, which is about the log of a chat. No path, no folder, no title, and of an error only `describeFault()`.
+  `session-not-read`, `session-not-shown` and `session-log-not-read`, which is about the log of a chat. Its word `too-many-folders` comes once. No path, no folder, no title, and of an error only `describeFault()`.
 - **On Windows the reader starts one PowerShell,** with the first session. It ends when the hub ends, in whatever way, because its
   input ends then: hand that pipe to nobody. A stop waits for nothing of it.
 - **Neither uses the state of the other.** `whyNotThisFolder()` of core decides by the files that are there, and the look

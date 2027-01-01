@@ -23,8 +23,8 @@ const AGAIN_AFTER_MS = 50;
 /** So much later than its session file a log can be, with room to spare. */
 const LOOK_AGAIN_AFTER_MS = 400;
 const YOUNG_MS = 1000;
-/** A dialog that opens later than this after the end of a turn did not wait for that end. */
-const AFTERWARDS_MS = 1000;
+/** A dialog that opens so soon after a message belongs to it. A read a second would miss what is between. */
+const SOON_MS = 1000;
 /** With one request each, the half of what one answer may have. */
 const MOST_FILES = 500;
 /** How long the files of the first look wait for the start times. */
@@ -216,15 +216,20 @@ class Registry {
     const ask = async () => {
       const { agentId, since } = file;
       const asked = { agentId, since, isDialog: isDialog(file) };
-      const last = await this.logs.lastMessage(pid, asked, signal);
-      return last && endAfter(last, file, watched);
+      return this.logs.lastMessage(pid, asked, signal);
     };
-    const end = await ask();
-    if (end && end.is !== 'open') return end;
-    if (!this.isNewDialog(file, watched)) return end;
-    // Or the menu of the user would light up for a second, and a wait would not.
-    await this.wait(LOOK_AGAIN_AFTER_MS, signal);
-    return ask();
+    let last = await ask();
+    // A log is later than its session file. Without a second look the menu of the user would light up for
+    // a second, and a wait would not.
+    const isClear =
+      last !== null &&
+      last.is !== 'open' &&
+      endAfter(last, file, watched).is !== 'open';
+    if (!isClear && this.isNewDialog(file, watched)) {
+      await this.wait(LOOK_AGAIN_AFTER_MS, signal);
+      last = await ask();
+    }
+    return last && endAfter(last, file, watched);
   }
 
   private watch(pid: number, file: SessionFile): Watched {
@@ -301,21 +306,31 @@ function endAfter(
   { busySince, isAtWork, foundAt }: Watched
 ): TurnEnd {
   const { promptedAt, chatSince, startedAt, since } = file;
-  const isOfThisTurn = counts(last, [
-    promptedAt,
-    chatSince,
-    startedAt,
-    busySince,
-  ]);
-  // A helper goes on after the end of the turn. When this dialog opened long after that end, and
-  // nobody saw the session at rest, the helper can be waiting for it.
-  const isSoon = since !== null && Date.parse(since) <= last.at + AFTERWARDS_MS;
-  const isOver = last.is === 'called' || !isAtWork || isSoon;
-  return {
-    is: isOfThisTurn && isOver ? last.is : 'open',
-    at: last.at,
-    isNew: last.at > foundAt,
-  };
+  const isNew = last.at > foundAt;
+  const times = [promptedAt, chatSince, startedAt, busySince];
+  if (!counts(last, times)) return { is: 'open', at: last.at, isNew };
+  const is = isDialog(file) ? whatDialogIs(last, since, isAtWork) : last.is;
+  return { is, at: last.at, isNew };
+}
+
+/**
+ * Whether the last message explains a dialog: as a wait (`called`), or as a menu that opened after the
+ * turn. `open`: it does not.
+ */
+function whatDialogIs(
+  last: LastMessage,
+  since: string | null,
+  isAtWork: boolean
+): LastMessage['is'] {
+  const later = since === null ? null : Date.parse(since) - last.at;
+  // What opened before the turn ended did not wait for its end.
+  if (last.is === 'called' || (later !== null && later < 0)) return 'called';
+  const isSoon = later !== null && later <= SOON_MS;
+  // A turn that no read saw: it had just begun, or went on. A terminal on Windows writes the line of a
+  // call only after the answer of the user.
+  if (last.is === 'open') return isSoon ? 'called' : 'open';
+  // Something worked until long after the end, such as a helper, and can be waiting for this dialog.
+  return isSoon || !isAtWork ? last.is : 'open';
 }
 
 const differ = (a: string | null, b: string | null) =>
