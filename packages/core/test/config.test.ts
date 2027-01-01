@@ -7,6 +7,7 @@ import {
   initConfig,
   globalConfigPath,
   loadConfig,
+  loadUserConfig,
   projectConfigPath,
   extractToolConfig,
   declaredConfigKeys,
@@ -368,20 +369,20 @@ describe('loadConfig', () => {
 
   const valid = { configVersion: 1, tools: {} };
 
-  describe('a config it cannot use', () => {
-    const contents: Array<[string, string]> = [
-      ['only the token', FAKE_TOKEN],
-      ['the token without quotes', `{ "token": ${FAKE_TOKEN} }`],
-      ['a missing comma', `{ "token": "${FAKE_TOKEN}" "x": 1 }`],
-      ['a file cut off in the token', `{ "token": "${FAKE_TOKEN}`],
-      ['only the token, as a JSON string', `"${FAKE_TOKEN}"`],
-      ['the token as configVersion', `{ "configVersion": "${FAKE_TOKEN}" }`],
-      [
-        'the token in a list as configVersion',
-        `{ "configVersion": ["${FAKE_TOKEN}"] }`,
-      ],
-    ];
+  const contents: Array<[string, string]> = [
+    ['only the token', FAKE_TOKEN],
+    ['the token without quotes', `{ "token": ${FAKE_TOKEN} }`],
+    ['a missing comma', `{ "token": "${FAKE_TOKEN}" "x": 1 }`],
+    ['a file cut off in the token', `{ "token": "${FAKE_TOKEN}`],
+    ['only the token, as a JSON string', `"${FAKE_TOKEN}"`],
+    ['the token as configVersion', `{ "configVersion": "${FAKE_TOKEN}" }`],
+    [
+      'the token in a list as configVersion',
+      `{ "configVersion": ["${FAKE_TOKEN}"] }`,
+    ],
+  ];
 
+  describe('a config it cannot use', () => {
     it.each(contents)('is named and never quoted: %s', (_what, content) => {
       const inUser = loadError(content);
       expect(inUser.message).toContain(globalConfigPath());
@@ -592,6 +593,70 @@ describe('loadConfig', () => {
     ]) {
       expect(resolveToolsRoots(loaded, [fallback])).toEqual([fallback]);
     }
+  });
+
+  describe('the user config alone', () => {
+    const agents = { some: { profiles: [{ dir: FAKE_TOKEN }] } };
+
+    it('has every section as it is, also one that nobody knows or that is wrong', () => {
+      const all = {
+        configVersion: 1,
+        agents,
+        paths: FAKE_TOKEN,
+        runtimes: [FAKE_TOKEN],
+        tools: null,
+      };
+      write(globalConfigPath(), `${BOM}${JSON.stringify(all)}`);
+      expect(loadUserConfig()).toEqual(all);
+    });
+
+    it('is not changed by a project config, nor by the home folder as the working folder', () => {
+      const user = { ...valid, agents };
+      write(globalConfigPath(), user);
+      write(projectConfigPath(cwd), { ...valid, agents: {}, more: 1 });
+      const home = path.dirname(path.dirname(globalConfigPath()));
+      for (const folder of [cwd, home]) {
+        vi.spyOn(process, 'cwd').mockReturnValue(folder);
+        expect(loadUserConfig()).toEqual(user);
+      }
+      vi.restoreAllMocks();
+    });
+
+    it('is that of the home folder that is named', () => {
+      write(globalConfigPath(), valid);
+      const other = path.join(sandbox, 'other');
+      expect(loadUserConfig(other)).toBeNull();
+      write(path.join(other, '.m-control', 'config.json'), {
+        ...valid,
+        agents,
+      });
+      expect(loadUserConfig(other)).toEqual({ ...valid, agents });
+    });
+
+    it('is null only when there is no file', () => {
+      expect(loadUserConfig()).toBeNull();
+      // Something is there, and it cannot be read as a file.
+      fs.mkdirSync(globalConfigPath(), { recursive: true });
+      expect(() => loadUserConfig()).toThrow(ConfigError);
+    });
+
+    it.each([
+      ...contents,
+      ['a list', `["${FAKE_TOKEN}"]`],
+      ['another configVersion', `{"configVersion":2,"x":"${FAKE_TOKEN}"}`],
+    ])('cannot be used and is never quoted: %s', (_what, content) => {
+      write(globalConfigPath(), content);
+      let thrown: unknown;
+      try {
+        loadUserConfig();
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toBeInstanceOf(ConfigError);
+      expect(everythingIn(thrown as ConfigError)).not.toMatch(
+        /fake|token-1|567890/
+      );
+    });
   });
 
   it('keeps how paths and runtimes are merged', () => {

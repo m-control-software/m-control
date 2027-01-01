@@ -20,12 +20,12 @@ export function homeFolder(): string {
 }
 
 /** Global config dir: ~/.m-control/ */
-function globalConfigDir(): string {
-  return path.join(homeFolder(), '.m-control');
+function globalConfigDir(home = homeFolder()): string {
+  return path.join(home, '.m-control');
 }
 
-export function globalConfigPath(): string {
-  return path.join(globalConfigDir(), 'config.json');
+export function globalConfigPath(home?: string): string {
+  return path.join(globalConfigDir(home), 'config.json');
 }
 
 /** Project-local config: <cwd>/.m-control/config.json — optional, merged over global. */
@@ -97,6 +97,27 @@ export function loadConfig(cwd?: string): MControlConfig {
   }
 
   return global;
+}
+
+/**
+ * The user config alone, for what does not belong to a project, such as `agents`. null: there is
+ * no file. It throws a ConfigError for one that cannot be read, is no JSON object or has another
+ * configVersion.
+ *
+ * It judges no section, so whoever takes one checks it. A mistake in `paths` must not take away
+ * what has nothing to do with it.
+ */
+export function loadUserConfig(
+  home?: string
+): Readonly<Record<string, unknown>> | null {
+  const file = globalConfigPath(home);
+  try {
+    fs.statSync(file);
+  } catch (err) {
+    // Any other error, such as a folder that nobody may open, is told by the read.
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+  }
+  return readLayer(file, 'global');
 }
 
 /**
@@ -269,7 +290,14 @@ function loadLayer(
     }
     throw new ConfigError(`Project config not found at ${filePath}.`);
   }
+  return validateSections(readLayer(filePath, layer), filePath, layer);
+}
 
+/** The object of one file, whose sections nobody has looked at. */
+function readLayer(
+  filePath: string,
+  layer: 'global' | 'project'
+): Record<string, unknown> {
   let raw: string;
   try {
     raw = fs.readFileSync(filePath, 'utf-8');
@@ -292,7 +320,7 @@ function loadLayer(
     );
   }
 
-  return validateConfig(parsed, filePath, layer);
+  return validateVersion(parsed, filePath, layer);
 }
 
 /**
@@ -305,11 +333,11 @@ function jsonErrorPosition(err: unknown): string {
   return / \(line \d+ column \d+\)$/.exec(message)?.[0] ?? '';
 }
 
-function validateConfig(
+function validateVersion(
   raw: unknown,
   filePath: string,
   layer: string
-): MControlConfig {
+): Record<string, unknown> {
   if (typeof raw !== 'object' || raw === null) {
     throw new ConfigError(
       `${layer} config at ${filePath}: root must be a JSON object`
@@ -329,7 +357,14 @@ function validateConfig(
         `If you upgraded m-control, update your config file manually or delete it and run 'mctl init'.`
     );
   }
+  return obj;
+}
 
+function validateSections(
+  obj: Record<string, unknown>,
+  filePath: string,
+  layer: string
+): MControlConfig {
   const problem =
     findPathsProblem(obj['paths']) ?? findRuntimesProblem(obj['runtimes']);
   if (problem) {

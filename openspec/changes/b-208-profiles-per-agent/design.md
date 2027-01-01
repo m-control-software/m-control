@@ -17,12 +17,15 @@
 - **A config that cannot be used does not stop the hub.** It reads the one folder of before and says so on the page.
 - **The contract grows by one field and one kind of notice. The config grows by one optional section.** Nothing is
   stored, and nobody has to migrate anything.
-- **It is a small M.** Nothing stops it. It is best built after B-203 and B-217, and does not need them.
-- **[One question](#the-question-for-the-owner) is for the owner.** The specs and the tasks assume its advice, A.
+- **It is a small M,** built after B-203 and B-217. [What these two change here](#12-after-b-203-and-b-217) is little.
+- **[The one question](#the-question-for-the-owner) is answered: A.** The word is in the line of the title, on every
+  tile.
 
 For five minutes: this, the question, the choices and the risks. The delta specs have the details.
 
 ## The question for the owner
+
+**Answered on 2027-01-01 (O-23): A.** The question as it was asked:
 
 You give each of your Claude folders a word in the config, such as `work`. **Where does a tile say that word?**
 
@@ -299,6 +302,26 @@ Groups 1 and 2 of the tasks with the log and `doctor` would show both folders wi
 projects only. It changes no contract and no page. But the config, the sources and the helper are the larger part of the
 work, so it saves little, and "Done when" asks for the label. It is worth it only when B-217 takes long to merge; the
 orchestrator can cut there without asking anybody.
+
+### 12. After B-203 and B-217
+
+This was written before the two were merged. What they change here:
+
+- **Each profile has its own logs too (B-203).** The reader looks for the end of a turn in the folder `projects`, next
+  to `sessions`. Each profile looks only below its own folder, with its own memory of what it has read and its own
+  limits for one read. A log of one profile never explains a session of another one.
+- **The line of the log about such a log names its source,** as the line about a folder does. Its word
+  `too-many-folders` comes once for each profile, because it is about one folder.
+- **A session that starts in one profile and goes on in another** is a session of the second one, with another PID.
+- **The contract has the number 8 since B-217,** so this is 9. The shared settings have nothing of a profile: a path and a
+  label stay in the config ([decision 1](#1-where-the-folders-are-named)).
+- **Listing `projects` is not in the numbers of decision 5.** It happens only for some seconds after a session did
+  something, and a session is in one profile, so more profiles do not add to it.
+
+### 13. Found while it was built
+
+- **A question that comes while the helper owes an answer that nobody waits for any more goes on at once,** as it does
+  today. So with one profile the line changes nothing at all. The line is for a question whose answer is still waited for.
 
 ## True about Windows, and not checked here
 

@@ -379,6 +379,12 @@ export interface MControlConfig {
     default?: number;
     tools?: Record<string, number>;
   };
+  /**
+   * For each AI agent the config folders that are read, with the words of the user for them. It
+   * counts only in the user config, and only the hub and `mctl doctor` read it: see
+   * loadUserConfig(). Core knows no agent, so what it means is in packages/agents.
+   */
+  agents?: unknown;
 }
 
 export const CONFIG_VERSION = 1 as const;

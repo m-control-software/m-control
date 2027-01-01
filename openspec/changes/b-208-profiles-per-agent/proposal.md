@@ -17,7 +17,8 @@ the one folder as a choice that this item replaces.
 - **A session carries the label of its profile.** It is a new field `profile` of a session in the contract, and it is
   content, as the title is: a device without the scope `content` gets `null`, and so does every device elsewhere for
   the sessions of today.
-- **Every tile shows the label in the line of the title:** "work · Fix the sync", or "work" alone.
+- **Every tile shows the label in the line of the title:** "work · Fix the sync", or "work" alone. The owner chose that
+  on 2027-01-01.
 - **The id of a session does not depend on the label.** A profile is named in the id by its folder, so a new label
   changes no id, and the usual folder keeps the ids of today.
 - **On Windows all profiles share the one PowerShell** that answers for start times. Their questions wait for each
@@ -51,8 +52,8 @@ the one folder as a choice that this item replaces.
   profile that does not change with its label. Nothing here installs or reads a hook.
 - **"Accounts":** m-control never reads who is signed in to an agent. That is in files with credentials, and it is a
   mail address. The label is the user's own word for the account.
-- **It is best built after B-203 and B-217.** It does not need them. Both change files that this item changes too
-  ([design.md](design.md#10-the-size-and-the-order)).
+- **It is built after B-203 and B-217,** which change files that this item changes too
+  ([design.md](design.md#12-after-b-203-and-b-217)).
 
 ## Not part of this change
 

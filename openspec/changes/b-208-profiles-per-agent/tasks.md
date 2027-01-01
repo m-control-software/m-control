@@ -1,24 +1,23 @@
 # Tasks
 
 A test comes first in each task, and is seen failing. Each task leaves the branch green for the steps that it names.
-`design.md` has the decision behind each task, and group 5 assumes advice A of its question: **do not start before the
-owner has answered it.** Merge `main` first, and take the next number of the contract.
+`design.md` has the decision behind each task. The owner has answered its question with A, which group 5 builds.
 
 Run one step with `pnpm verify --only=<step>`. What only Windows can show is in group 6.
 
 ## 1. The section of the config
 
-- [ ] 1.1 `packages/core`: a function that gives the user config alone when it is a JSON object with `configVersion` 1,
+- [x] 1.1 `packages/core`: a function that gives the user config alone when it is a JSON object with `configVersion` 1,
       exported through `index.ts`. It judges no section. Tests: it gives a top-level section that core does not know,
       also with a wrong `paths` or `runtimes`; a project config in the working folder changes nothing, and neither does
       the home folder as the working folder; no file is told apart from one that cannot be used; no JSON and another
       `configVersion` throw a `ConfigError` without a value of the file. Verify:
       `pnpm vitest run packages/core/test/config.test.ts`
-- [ ] 1.2 `packages/agents/src/profiles.ts`, pure: the list of one agent to its profiles, with key, label and folder,
+- [x] 1.2 `packages/agents/src/profiles.ts`, pure: the list of one agent to its profiles, with key, label and folder,
       or to what is wrong as agent, number of the entry and field. Tests: one for each rule and each scenario of the
       delta spec `config`; nothing of a value is in a message, with a marked text in every value; what is not known is
       told for `doctor` by its place. Verify: `pnpm vitest run packages/agents/test/profiles.test.ts`
-- [ ] 1.3 The key in the same file: `default` for the usual folder, a digest of the absolute path otherwise. Tests
+- [x] 1.3 The key in the same file: `default` for the usual folder, a digest of the absolute path otherwise. Tests
       with the Windows and the POSIX rules of `path`: `D:\x`, `d:/x` and `D:\x\` are one; two folders are two; the
       usual folder named by its path is `default`; `/d/x`, `\x`, `D:x`, `\\server\x` and `\\?\D:\x` break the list on
       Windows; no part of a path is in a key. Verify: the same command
