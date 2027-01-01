@@ -167,7 +167,7 @@ built-ins.
 - **AgentSession** (its core is in the spec `hub-api` since B-113, with a few other names; the rest
   comes with the items that need it): `id`, `hubId`, `agent` (claude | copilot | grok-build |
   codex | …), `surface` (cli | ide | cloud), `control` (managed | observed |
-  cloud), `profile` (account or config dir), `cwd`, `repo`, `branch`,
+  cloud), `profile` (the label of its config dir), `cwd`, `repo`, `branch`,
   `worktree`, `title`, `status` (starting | working | awaiting-permission |
   awaiting-input | idle | done | failed | stale | ended | unknown), `statusSince`,
   `statusSource`, `verified`, `observedAt`, `pendingRequests[]` (each with its own

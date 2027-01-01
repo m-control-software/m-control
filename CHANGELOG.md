@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Several config folders of Claude Code, each with a word of yours.** Name them in the new section `agents` of
+  `~/.m-control/config.json` (`QUICKSTART.md` has an example), and start the hub again. The sessions of every folder are on the board, and a
+  tile says the word in the line of the title: "work · Fix the sync", or only "work". `.claude` in your home folder is always read. Once the
+  config names folders, `CLAUDE_CONFIG_DIR` does not count for the hub. Whoever has one folder and no such section notices nothing.
+  One folder that is missing or hangs changes nothing for the others, and on Windows all of them share the one hidden PowerShell.
+  The word is content, like a title: it is on every screen of this computer that is signed in, and never in a log or a message.
+  `mctl doctor` checks the section and names an entry by its number, never by its word or its path, because its output gets pasted.
+  When the hub cannot use the config it runs all the same, with the one folder of before, and says so on the page, in `mctl hub start` and in
+  `mctl hub status`. That is new also for a config without the section that is no valid JSON. The config keeps `configVersion` 1, and
+  nobody has to change anything. The contract has version 9: a session has `profile`, and there is a notice `config-not-used`.
+  `node scripts/measure-sessions.mjs --profiles` says what three folders cost. The specs are `config`, `claude-sessions`, `agent-sessions`,
+  `hub`, `hub-api`, `dashboard` and `cli`.
 - **"Done" and "Failed" for the sessions of Claude Code.** When Claude has finished an answer, the tile says "Done" within one
   to two seconds, until your next prompt. It does not say whether you have read the answer: the hub cannot know that. When a turn ended
   with an error, such as a limit, a full context or an overloaded service, it says "Failed". After Esc or a denied permission it says

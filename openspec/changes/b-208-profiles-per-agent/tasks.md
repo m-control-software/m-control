@@ -74,9 +74,9 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 - [x] 5.1 `apps/dashboard/src/tile/words.ts` and `tile.ts`: the label in the line of the title, and in what a screen
       reader is told. Tests: a label, a title, both and none, on a large and a compact tile; a compact tile while the
       hub does not answer. Verify: `pnpm --filter @m-control/dashboard test`
-- [ ] 5.2 The kitchen sink: a long label with a long title, and a label alone. Then `pnpm build` and `pnpm look`.
+- [x] 5.2 The kitchen sink: a long label with a long title, and a label alone. Then `pnpm build` and `pnpm look`.
 - [x] 5.3 The text of the notice `config-not-used`, in `src/hub/words.ts`. Test next to the other notices.
-- [ ] 5.4 One scene of the demo gets two labels. `pnpm ui:shot`, and look at the pictures. `pnpm e2e` and
+- [x] 5.4 One scene of the demo gets two labels. `pnpm ui:shot`, and look at the pictures. `pnpm e2e` and
       `node scripts/smoke-page.mjs` pass.
 
 ## 6. What only Windows shows
@@ -87,6 +87,6 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 7. Documents and the end
 
-- [ ] 7.1 The documents that `design.md` lists. `node scripts/measure-sessions.mjs` with three folders, for the
+- [x] 7.1 The documents that `design.md` lists. `node scripts/measure-sessions.mjs` with three folders, for the
       HANDOFF.
 - [ ] 7.2 `pnpm verify`. Archive the change with its specs synced. The HANDOFF.

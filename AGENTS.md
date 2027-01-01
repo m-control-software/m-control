@@ -125,6 +125,8 @@ clients send each other is `hub-api`, and its shapes are in `packages/contracts`
 - A tool sees only the config keys that its manifest declares. Any other is
   always undefined, and a missing required key does not stop the run.
 - `tools.*` in the config is an open schema: no tool-specific type or key in core.
+- `agents` in the config names the config folders of AI agents. Only the hub and `mctl doctor` read it, and only from the user config.
+  Its rules are in `packages/agents/src/profiles.ts`, and core knows nothing of them.
 - A breaking change to the manifest or the config needs a new `manifestVersion` or
   `configVersion` and a migration path. An additive optional field does not.
 

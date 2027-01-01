@@ -322,6 +322,11 @@ This was written before the two were merged. What they change here:
 
 - **A question that comes while the helper owes an answer that nobody waits for any more goes on at once,** as it does
   today. So with one profile the line changes nothing at all. The line is for a question whose answer is still waited for.
+- **The labels of the demo** are in the scene `day`, which every check looks at, and one more in `every-status` and in `long-names`: a
+  label alone and a long one.
+- **`mctl` depends on `packages/agents` now,** for `doctor`. Its bundle has grown from 87 to 135 kB, and no command loads zod for it.
+- **Three profiles cost no more CPU than one** with the same sessions: `node scripts/measure-sessions.mjs --profiles` gave 24 s in an hour
+  on two cores of Linux, and one folder 27 s, which is the noise of the measurement.
 
 ## True about Windows, and not checked here
 
