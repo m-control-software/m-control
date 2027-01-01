@@ -1304,8 +1304,8 @@ that leads to the end.
 
 ### Requirement: A long text can be read by touch, by mouse and with the keys
 The text of an open session SHALL scroll with a finger, with the wheel and with the arrow keys, Page Up, Page Down,
-Home and End. Only the text SHALL scroll, and never the page. A line of text SHALL have at most 100 characters. A code
-block and a table SHALL scroll sideways in themselves, and SHALL NOT make the view wider.
+Home and End. Only the text SHALL scroll, and never the page. A line of running text SHALL have at most 100 characters
+beside the lane, and at most 140 in the whole window. A code block and a table SHALL scroll sideways in themselves, and SHALL NOT make the view wider.
 
 #### Scenario: A strip of 720 pixels
 - **WHEN** an answer of 40 kB is open in a window of 2560 × 720
@@ -1378,6 +1378,17 @@ away, and a tap on a wait SHALL open that session. What marks a demo SHALL stay.
 - **WHEN** a view fills the window of the page of a demo hub
 - **THEN** the label and the frame of the demo are there
 
+### Requirement: The whole window is for reading
+A view that fills the window SHALL have no column beside the text. Who waits, the names of the session and its controls
+SHALL be in one row at the top where they have room. A screen of it SHALL have at least half as much running text again
+as a screen of the view beside the lane, in a window of 2560 × 720 and in one of 1920 × 1080.
+
+#### Scenario: A long answer on the strip
+- **WHEN** an answer of long paragraphs is open beside the lane in a window of 2560 × 720, and the user lets it fill the
+  window
+- **THEN** a screen has at least 1.5 times as many characters of it as before, and the newest and the oldest wait are
+  still named above it
+
 ### Requirement: An open session is closed with a button and with Esc
 The view SHALL have a button that closes it. Esc SHALL take a view that fills the window back to the view beside the
 lane, and SHALL close that one. After closing, the keyboard focus SHALL be on the tile of the session, or where the
@@ -1421,7 +1432,8 @@ the hub answers again, the view SHALL go on from where it was.
 ### Requirement: The view shows where to answer, and the files of the turn
 The view SHALL say where the session runs and that m-control only watches it, in the words of the design. It SHALL list
 the names of the files that the agent has edited in the turn that is shown, each once, without counts of lines, and
-"and n more" after the first six. It SHALL show no button for something that the page cannot do.
+"and n more" after the first six. It SHALL show no button for something that the page cannot do. Without the right
+column, what waits SHALL say where to answer, and the files SHALL end the steps.
 
 #### Scenario: A session in a terminal
 - **WHEN** a session of a terminal that needs an answer is open

@@ -34,10 +34,10 @@ test('one tap shows what a session did and what it asks, and Esc leads back to i
   await view.getByRole('radio', { name: 'Conversation' }).click();
   await expect(view.getByText('The conversation begins here.')).toBeAttached();
   await view.getByRole('button', { name: 'Whole window' }).click();
-  await expect(view.getByText('6 need you')).toBeVisible();
+  await expect(view.getByRole('heading', { name: '6 need you' })).toBeVisible();
 
   await board.keyboard.press('Escape');
-  await expect(view.getByText('6 need you')).toBeHidden();
+  await expect(view.getByRole('heading', { name: '6 need you' })).toBeHidden();
   await expect(view).toBeVisible();
   await board.keyboard.press('Escape');
   await expect(view).toBeHidden();

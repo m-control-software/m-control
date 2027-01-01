@@ -128,3 +128,10 @@ export function waitRow(
 
 export const moreWait = (count: number) =>
   `and ${count} more ${count === 1 ? 'waits' : 'wait'}`;
+
+/** "Newest · Needs permission · Terminal", and shorter: which of the waits it is always stays. */
+export function lineForms(which: string, says: Forms): Forms {
+  if (!which) return says;
+  const [first, ...rest] = says.map((one) => `${which} · ${one}`);
+  return [first, ...rest, which];
+}

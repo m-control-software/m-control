@@ -250,7 +250,7 @@ A switch with two sides, "Steps" and "Conversation", in the head.
   conversation here.", `interrupted` is "You interrupted."
 - **Reading with a finger on a strip of 720 px:** the scroll of the browser (`touch-action: pan-y`, and the page
   behind does not scroll along), the wheel, the arrow keys, Page Up, Page Down, Home and End. A line has 100
-  characters at most. A code block and a table scroll sideways in themselves.
+  characters at most, and 140 in the whole window. A code block and a table scroll sideways in themselves.
 - **The view follows the end only while the reader is at the end.** Otherwise a line "New below" appears with the
   button "To the end", and nothing moves.
 
@@ -287,8 +287,16 @@ wait would be one changed digit.
 
 **A button "Whole window"** lets the view cover the lane too, for a long answer.
 
-- **One line stays at the top:** the count in its colour, then the newest wait and the oldest one, each with its
-  project, its status and its time, and the button "Back to the board". With one wait it names that one. It comes from
+- **It is for reading, so it has no right column** (decided after the first pictures: with one it showed no more of a long
+  answer than the view beside the lane). What waits says where to answer, and the files end the steps. Running text gets
+  lines of 140 characters at most, and code and tables have the whole width. A screen has 1.6 times as much running text
+  as beside the lane. Code, a table and short points gain little, because their lines do not get longer: more than that
+  needs two columns of text, and Chrome cuts a long code block at the end of a column.
+- **B-142 puts its two buttons into the head there,** before the switch. On the strip they make a second row, or need
+  short names.
+- **One row stays at the top:** the count in its colour, then the newest wait and the oldest one, each with its
+  project, its status and its time, and then the names of the session and its controls. With very long names it is two
+  rows. With one wait it names that one. It comes from
   the same signal as the list. A tap on a wait opens that session in this place.
 - **The label of a demo, its frame, "the hub does not answer" and the notices** stay where the shell has them.
 - **Closing:** the button "Close", and Esc. Esc in the whole window goes back to the view beside the lane, and the next

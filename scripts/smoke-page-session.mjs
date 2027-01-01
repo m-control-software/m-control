@@ -7,6 +7,7 @@
 //   2. What waits is on the screen when the view opens, below a text of 30 kB.
 //   3. A long answer: its last line is reached with a finger alone and with the keys alone, on the strip. No line of
 //      text has more than 100 characters, and a long line of code makes nothing wider. The page never scrolls.
+//      The whole window shows at least half as much running text again, in lines of 140 characters at most.
 //   4. Older entries move nothing under the pointer, and newer ones move nothing for a reader who is further up. In a
 //      window of another width he is at the same paragraph.
 //   5. A hostile conversation asks no other host for anything, and makes no element that it names. No message makes more
@@ -27,7 +28,7 @@ const SCROLLS = [
   'board is-scrolling',
 ];
 /** The head too, in the lowest windows. */
-const IN_LOWEST = [...SCROLLS, 'session-head'];
+const IN_LOWEST = [...SCROLLS, 'session-top'];
 
 const settle = (tab) =>
   tab.evaluate(
@@ -49,9 +50,7 @@ async function open(tab, title) {
   await settle(tab);
 }
 async function close(tab) {
-  await tab
-    .getByRole('button', { name: /^(Close|Back to the board)$/ })
-    .click();
+  await tab.getByRole('button', { name: 'Close' }).click();
   await tab.locator('mc-session').waitFor({ state: 'detached' });
 }
 
@@ -112,7 +111,7 @@ async function checkWindows(tab) {
 
 /** Runs in the page: whether every letter of the head has a place that somebody sees. */
 function headFaults(names) {
-  const head = document.querySelector('.session-head');
+  const head = document.querySelector('.session-top');
   const box = head.getBoundingClientRect();
   const faults = [];
   if (head.scrollHeight > head.clientHeight + 1)
@@ -235,6 +234,62 @@ function longestLine() {
     most = Math.max(most, ...lines.values());
   }
   return most;
+}
+
+/** Runs in the page: how many characters of the answer a screen of it has, over its whole length. */
+const lettersOnScreen = () => {
+  const answer = document.querySelector('.message');
+  const { clientHeight } = document.querySelector('.session-scroll');
+  return Math.round(
+    (answer.textContent.length / answer.getBoundingClientRect().height) *
+      clientHeight
+  );
+};
+
+const PROSE =
+  'The renderer decides the widths of the columns twice, and most of the time both give the same widths, because the widest cell is in the header. When the widest cell is in the body they do not, and the last column falls outside of the page. '.repeat(
+    2
+  );
+
+/**
+ * The whole window is for reading, so a screen of it has half as much running text again as the view beside the lane. Code,
+ * a table and short points gain less: their lines do not get longer.
+ */
+async function checkRoomToRead(tab) {
+  const found = [];
+  for (const [text, least] of [
+    ['running text', 1.5],
+    ['the long answer', 1.15],
+  ]) {
+    if (text === 'running text')
+      await answerWith(tab, [
+        said('a', 'Go on.', 'user'),
+        said('b', `${PROSE}\n\n`.repeat(20)),
+      ]);
+    for (const [name, size] of [
+      ['strip', STRIP],
+      ['desktop', [1920, 1080]],
+    ]) {
+      await resizeWindow(tab, ...size);
+      await open(tab, 'Tables overflow the page');
+      const beside = await tab.evaluate(lettersOnScreen);
+      await tab.getByRole('button', { name: 'Whole window' }).click();
+      await settle(tab);
+      const whole = await tab.evaluate(lettersOnScreen);
+      const most = await tab.evaluate(longestLine);
+      found.push(`${text}, ${name}: ${beside} and ${whole}`);
+      assert.ok(whole >= least * beside, found.at(-1));
+      assert.ok(
+        most > 110 && most <= 140,
+        `${text}, ${name}: a line of ${most} characters`
+      );
+      await close(tab);
+    }
+    if (text === 'running text') await answerAsBefore(tab);
+  }
+  console.log(
+    `  Characters on a screen, beside the lane and in the whole window. ${found.join('; ')}.`
+  );
 }
 
 async function checkLongAnswer(tab, touchTab) {
@@ -528,6 +583,7 @@ export async function checkSession({
   await checkWindows(mouse.tab);
   await checkInSight(mouse.tab);
   await checkLongAnswer(mouse.tab, touch.tab);
+  await checkRoomToRead(mouse.tab);
   await checkPlaces(mouse.tab);
   await checkOtherWidth(mouse.tab);
   await checkHostile(mouse.tab);

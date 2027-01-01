@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each step, and then its last answer or question, whole and formatted, with every choice of a question and what it means. What waits for you
   is lit and on the screen at once. For a permission the view says where to look, such as "The terminal shows for what.", and lists the calls
   that are open: the log of Claude Code often has the one that waits only after your answer. "Conversation" shows everything that was said, and "Whole window"
-  gives a long answer all the room, with one line at the top that still names the newest and the oldest wait. It scrolls with a finger, the
+  gives a long answer all the room: a screen has 1.6 times as much running text, and one row at the top still names the newest and the oldest wait. It scrolls with a finger, the
   wheel and the keys, and Esc leads back. The view only shows: you answer where the session runs. Not in it: the thinking of the agent,
   what its tools gave, the work of helpers, how long a step took, and how many lines changed.
   **Only a browser that is signed in on this computer gets a conversation,** and only for a session that somebody has opened. The hub reads

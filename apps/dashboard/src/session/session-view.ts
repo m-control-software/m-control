@@ -13,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import type { AgentSession } from '@m-control/contracts';
 import { STATUSES, WAIT_LIMITS } from '@m-control/tokens';
 import { Hub } from '../hub/hub';
@@ -43,6 +44,8 @@ import {
 /** One line of the view, with its time and, where a new one begins, its day. */
 type Row = Item & { time: string; day: string };
 
+/** So many letters of a project, a title and a branch together are more than some lines beside the rest. */
+const LONG_NAMES = 90;
 /** The names of this many files are there, and the others are counted. */
 const FILES = 6;
 /** The end is on the screen when no more than this is below it. A scrolled part is never at an exact pixel. */
@@ -54,7 +57,7 @@ const HAIR_PX = 2;
  */
 @Component({
   selector: 'mc-session',
-  imports: [Icon, Message, Question, WaitLine],
+  imports: [Icon, Message, NgTemplateOutlet, Question, WaitLine],
   host: {
     '(document:keydown.escape)': 'leave($event)',
   },
@@ -64,84 +67,77 @@ const HAIR_PX = 2;
       [class.is-alone]="view.isWhole()"
       [attr.aria-label]="label()"
     >
-      @if (view.isWhole()) {
-        <mc-wait-line
-          [sessions]="sessions()"
-          [now]="now()"
-          [isSilent]="silentSince() !== null"
-          [isAlone]="true"
-          (opened)="view.open($event)"
-          (back)="view.close()"
-        />
-      }
-      @if (session(); as one) {
+      <div class="session-top" [class.has-long-names]="hasLongNames()">
+        @if (view.isWhole()) {
+          <mc-wait-line
+            [sessions]="sessions()"
+            [now]="now()"
+            [isSilent]="silentSince() !== null"
+            [isAlone]="true"
+            (opened)="view.open($event)"
+          />
+          <i class="session-break"></i>
+        }
         <header class="session-head">
-          <div class="session-names">
-            <h2 [attr.data-user]="one.project ? '' : null">
-              {{ one.project ?? 'Project unknown' }}
-            </h2>
-            @if (one.title) {
-              <p class="session-title" data-user>{{ one.title }}</p>
-            }
-            <p class="session-from">
-              @if (one.branch) {
-                <span data-user>{{ one.branch }}</span>
+          @if (session(); as one) {
+            <div class="session-names">
+              <h2 [attr.data-user]="one.project ? '' : null">
+                {{ one.project ?? 'Project unknown' }}
+              </h2>
+              @if (one.title) {
+                <p class="session-title" data-user>{{ one.title }}</p>
               }
-              <span>{{ from() }}</span>
-            </p>
-          </div>
-          <div class="session-status" [attr.data-status]="says()!.status">
-            <svg
-              [mcIcon]="look().icon"
-              [class.is-turning]="look().motion === 'spin'"
-            ></svg>
-            <p>
-              <strong>{{ says()!.words[0] }}</strong>
-              <span>{{ statusMore() }}</span>
-            </p>
-          </div>
-          <div class="session-controls">
-            <div
-              class="session-switch"
-              role="radiogroup"
-              aria-label="What is shown"
-            >
-              @for (side of sides; track side.name) {
-                <button
-                  type="button"
-                  class="pick"
-                  role="radio"
-                  [attr.aria-checked]="isWholeStory() === side.isAll"
-                  (click)="isWholeStory.set(side.isAll)"
-                >
-                  {{ side.name }}
-                </button>
-              }
+              <p class="session-from">
+                @if (one.branch) {
+                  <span data-user>{{ one.branch }}</span>
+                }
+                <span>{{ from() }}</span>
+              </p>
             </div>
-            <button
-              type="button"
-              class="btn is-line session-fill"
-              (click)="view.fillWindow(!view.isWhole())"
-            >
-              {{ view.isWhole() ? 'Show the lane' : 'Whole window' }}
-            </button>
-            @if (!view.isWhole()) {
-              <button type="button" class="btn is-line" (click)="view.close()">
-                Close
+            <div class="session-status" [attr.data-status]="says()!.status">
+              <svg
+                [mcIcon]="look().icon"
+                [class.is-turning]="look().motion === 'spin'"
+              ></svg>
+              <p>
+                <strong>{{ says()!.words[0] }}</strong>
+                <span>{{ statusMore() }}</span>
+              </p>
+            </div>
+          }
+          <div class="session-controls">
+            @if (session()) {
+              <div
+                class="session-switch"
+                role="radiogroup"
+                aria-label="What is shown"
+              >
+                @for (side of sides; track side.name) {
+                  <button
+                    type="button"
+                    class="pick"
+                    role="radio"
+                    [attr.aria-checked]="isWholeStory() === side.isAll"
+                    (click)="isWholeStory.set(side.isAll)"
+                  >
+                    {{ side.name }}
+                  </button>
+                }
+              </div>
+              <button
+                type="button"
+                class="btn is-line"
+                (click)="view.fillWindow(!view.isWhole())"
+              >
+                {{ view.isWhole() ? 'Show the lane' : 'Whole window' }}
               </button>
             }
-          </div>
-        </header>
-      } @else {
-        <header class="session-head">
-          <div class="session-names"></div>
-          <div class="session-controls">
             <button type="button" class="btn is-line" (click)="view.close()">
               Close
             </button>
           </div>
         </header>
-      }
+      </div>
       <div class="session-says" role="status">
         @if (silentSince() !== null) {
           <p>{{ silentSays() }}</p>
@@ -192,6 +188,9 @@ const HAIR_PX = 2;
             @if (row.day) {
               <p class="session-day">{{ row.day }}</p>
             }
+            @if (filesBefore() === row.id) {
+              <ng-container *ngTemplateOutlet="turnFiles" />
+            }
             <div
               class="session-row"
               [class.is-user]="row.is === 'said' && row.said.by === 'user'"
@@ -210,6 +209,9 @@ const HAIR_PX = 2;
                 </div>
               }
             </div>
+          }
+          @if (filesBefore() === '') {
+            <ng-container *ngTemplateOutlet="turnFiles" />
           }
           @if (hasText() && isAnswerMissing()) {
             <div class="session-row">
@@ -230,6 +232,8 @@ const HAIR_PX = 2;
                     <strong>{{ wait.is }}</strong>
                     @if (tail.asks.length === 0) {
                       <span>{{ wait.where }}</span>
+                    } @else if (view.isWhole()) {
+                      <span>{{ place()!.is }}.</span>
                     }
                   </p>
                 }
@@ -263,7 +267,7 @@ const HAIR_PX = 2;
             }
           }
         </div>
-        @if (session()) {
+        @if (session() && !view.isWhole()) {
           <aside class="session-side">
             <div>
               <h3>{{ place()!.is }}</h3>
@@ -285,6 +289,18 @@ const HAIR_PX = 2;
           </aside>
         }
       </div>
+      <ng-template #turnFiles>
+        <div class="session-row">
+          <time></time>
+          <p class="session-files">
+            Files of this turn:
+            <span data-user>{{ files().slice(0, most).join(', ') }}</span>
+            @if (files().length > most) {
+              and {{ files().length - most }} more
+            }
+          </p>
+        </div>
+      </ng-template>
       @if (hasNew()) {
         <div class="session-new" role="status">
           <span>New below</span>
@@ -360,6 +376,11 @@ export class SessionView {
       .join(' · ');
   });
   protected readonly from = computed(() => fromWords(this.session()!));
+  /** With names of a usual length, all of it has room in one row of a window without the lane. */
+  protected readonly hasLongNames = computed(() => {
+    const { project, title, branch } = this.session() ?? {};
+    return [project, title, branch].join('').length > LONG_NAMES;
+  });
   protected readonly place = computed(
     () =>
       this.session() &&
@@ -412,6 +433,12 @@ export class SessionView {
   private readonly today = computed(() => new Date(this.now()).setHours(0, 0));
   protected readonly tail = computed(() => this.story().tail);
   protected readonly files = computed(() => this.story().files);
+  /** Without the right column they end the steps: the row that they stand before. Empty: no row follows. */
+  protected readonly filesBefore = computed(() => {
+    if (!this.view.isWhole() || this.isWholeStory()) return null;
+    if (this.files().length === 0) return null;
+    return this.story().answer.at(0)?.id ?? '';
+  });
   protected readonly isAnswerMissing = computed(
     () =>
       !this.isWholeStory() &&

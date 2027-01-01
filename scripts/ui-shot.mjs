@@ -179,9 +179,7 @@ async function shoot() {
       // Anew in each window, so that it stands where it stands for whoever opens it there.
       if (open) {
         // Not with Esc: after a key the page draws the ring of the focus.
-        const back = tab.getByRole('button', {
-          name: /^(Close|Back to the board)$/,
-        });
+        const back = tab.getByRole('button', { name: 'Close' });
         if (await back.count()) await back.click();
         await openSession(tab);
         // Nothing is under the mouse, as with a finger.

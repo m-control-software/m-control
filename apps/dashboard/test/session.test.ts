@@ -519,8 +519,8 @@ describe('the lane', () => {
         textOf(one)
       )
     ).toEqual([
-      expect.stringMatching(/^Newest of 9p10/),
-      expect.stringMatching(/^Oldest of 9p2/),
+      expect.stringMatching(/^p10Newest of 9 · /),
+      expect.stringMatching(/^p2Oldest of 9 · /),
     ]);
     expect(page.querySelector('mc-lane-needs')).toBeNull();
 
@@ -533,6 +533,32 @@ describe('the lane', () => {
 });
 
 describe('the whole window', () => {
+  it('has no right column: the head has who it is, and the files end the steps', async () => {
+    const make = entriesFrom();
+    const { tap, all, page } = await open([
+      make.prompt(),
+      ...make.did('edit', 'a.ts'),
+      make.answer('Done.'),
+      make.ask(QUESTION),
+    ]);
+    expect(page.querySelector('.session-files')).toBeNull();
+    await tap('Whole window');
+    expect(page.querySelector('.session-side')).toBeNull();
+    expect(all('.session-row > :last-child').slice(0, 4)).toEqual([
+      expect.stringContaining('You asked'),
+      'Edited a.ts.',
+      'Files of this turn: a.ts',
+      'Done.',
+    ]);
+    expect(all('.session-wait')).toEqual([
+      'Needs an answer.Answer in the terminal.',
+    ]);
+    await tap('Conversation');
+    expect(page.querySelector('.session-files')).toBeNull();
+    await tap('Show the lane');
+    expect(page.querySelector('.session-side')).not.toBeNull();
+  });
+
   const waits = (page: HTMLElement) =>
     [...page.querySelectorAll('.session .line-wait')].map((one) =>
       one.getAttribute('aria-label')
@@ -578,7 +604,9 @@ describe('the whole window', () => {
   it('is calm in the words of the lane, and not lit, when nothing waits', async () => {
     const { tap, page, textOf: text } = await open([], working);
     await tap('Whole window');
-    expect(text('.line-head')).toBe('Nothing needs you');
+    expect(text('.line-head')).toBe(
+      'Nothing needs you 1 working. 1 of 1 read clearly.'
+    );
     expect(page.querySelector('mc-wait-line [data-surface]')).toBeNull();
   });
 

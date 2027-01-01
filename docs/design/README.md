@@ -238,11 +238,12 @@ It looks as in [the approved picture](images/strip-open-session.png). What diffe
   answered. So the view says "Needs permission. The terminal shows for what.", and below it, not lit, "Open right now:" with each call
   that has no result, whole. It never says which of them waits, because nobody knows.
 - **It opens at the last word:** what is lit is on the screen, also below a long text. A long answer begins at its first line.
-- **A line has 100 characters at most,** and a table and code scroll sideways in themselves. On a wide screen the right column begins where
-  the text ends, and the rest stays free.
+- **A line has 100 characters at most,** and a table and code have the whole column, and scroll sideways in themselves.
 - **Nothing moves while you read.** At the end, the view follows the agent. Further up, a line "New below" appears with "To the end".
-- **"Whole window" covers the lane too.** One line at the top then has the count, the newest wait and the oldest one, lit, and a tap opens
-  them. Esc leads back to the lane first, and then to the tile.
+- **"Whole window" covers the lane too, and is for reading.** It has no right column: what waits says where to answer, and the files end the
+  steps. A line has up to 140 characters, so a screen has 1.6 times as much running text. One row at the top has the count, the newest wait
+  and the oldest one, lit, and then the session and its controls. A tap on a wait opens it. Esc leads back to the lane first, and then to the
+  tile. The two buttons of B-142 go into that row, before the switch.
 - **A link is its text and its address, and a picture is the characters that it is.** What an agent writes is not trusted.
 - **While the hub does not answer,** the text stays, the head says since when, and nothing is lit.
 - **It stays open until somebody closes it.** A page that is loaded again shows the board.

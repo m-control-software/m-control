@@ -217,84 +217,83 @@ mc-wait-list ul {
     var(--c-field);
 }
 
-/* ── the same in one line: wait-line.ts ── */
+/* ── the newest and the oldest: wait-line.ts ── */
 mc-wait-line {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-1) var(--sp-3);
-}
-
-mc-wait-line :is(h2, p) {
-  margin: 0;
+  flex-direction: column;
+  gap: var(--sp-1);
 }
 
 .line-head {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  white-space: nowrap;
+}
+
+.line-head > div {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--sp-1);
+}
+
+.line-head h2 {
+  margin: 0;
   font-size: var(--fs-item);
   font-weight: var(--fw-strong);
   line-height: var(--lh-solid);
-  white-space: nowrap;
+}
+
+.line-head .demo-label {
+  margin: 0;
 }
 
 .line-count {
   color: var(--c-count);
   font-size: var(--fs-head);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-solid);
 }
 
 .line-more {
+  margin: 0;
   color: var(--c-mute);
   font-size: var(--fs-text);
+  line-height: var(--lh-solid);
 }
 
+/* Who it is, and below it which of the waits and for what. */
 .line-wait {
-  flex: 1 1 calc(var(--u) * 56);
   gap: var(--sp-2);
   min-height: var(--touch);
   padding: 0 var(--sp-3);
   border-radius: var(--r-button);
-  font-size: var(--fs-text);
-  white-space: nowrap;
 }
 
-.line-which {
-  color: var(--c-mute);
+.line-words {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
 }
 
 .line-name {
-  flex: 1 1 0;
+  font-size: var(--fs-text);
   font-weight: var(--fw-strong);
 }
 
 .line-says {
-  flex: 1 1 0;
+  color: var(--c-mute);
+  font-size: var(--fs-meta);
 }
 
 .line-time {
+  flex: none;
+  font-size: var(--fs-item);
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
-}
-
-.line-end {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-inline-start: auto;
-}
-
-.line-end .demo-label {
-  margin: 0;
-}
-
-/* In the lane each wait has a line of its own. */
-mc-wait-list mc-wait-line {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-}
-
-mc-wait-list .line-wait {
-  flex: none;
+  white-space: nowrap;
 }
