@@ -13,19 +13,28 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /target:exe /platform:x64 /out:Probe.exe Probe.cs
 & $csc /nologo /target:winexe /platform:x64 /out:Typist.exe Probe.cs
 "session: $((Get-Process -Id $PID).SessionId)  os: $([Environment]::OSVersion.VersionString) user interactive: $([Environment]::UserInteractive)"
-foreach ($run in @('touch', '', 'touch'), @('mouse', '', 'mouse'), @('touch-control', 'mouse-only', 'touch')) {
-  $name, $more, $kind = $run
+
+function Run($name, $kind, $style, $answer) {
   "`n=============== $name"
-  $typed = "$w\typed-$name.txt"; $log = "$w\window-$name.log"
-  $typist = Start-Process .\Typist.exe -ArgumentList "typist", $typed -PassThru
+  $env:PROBE_STYLE = $style; $env:PROBE_ANSWER = $answer
+  $typed = "$w\typed-$name.txt"; $other = "$w\other-$name.txt"; $log = "$w\window-$name.log"
+  if ($kind -eq 'extras') { $o = Start-Process .\Typist.exe -ArgumentList 'typist', $other, 'other' -PassThru; Start-Sleep 1 }
+  $typist = Start-Process .\Typist.exe -ArgumentList 'typist', $typed -PassThru
   Start-Sleep 2
   .\Probe.exe click $typed
-  $args2 = @('window', '\\.\DISPLAY1', "$w\page.html", "$w\profile-$name", $w, $log); if ($more) { $args2 += $more }
-  $win = Start-Process .\TrialWindow.exe -ArgumentList $args2 -PassThru
-  Start-Sleep 10
-  .\Probe.exe drive $typed $kind
+  $win = Start-Process .\TrialWindow.exe -ArgumentList @('window', '\\.\DISPLAY1', "$w\page.html", "$w\profile", $w, $log) -PassThru
+  Start-Sleep 6
+  if ($kind -eq 'extras') { .\Probe.exe extras $typed $other } else { .\Probe.exe drive $typed $kind }
   New-Item -Force "$log.stop" | Out-Null; New-Item -Force "$typed.stop" | Out-Null
   [void]$win.WaitForExit(10000); Start-Sleep 1
   '--- window'; if (Test-Path $log) { Get-Content $log }
   '--- typist'; if (Test-Path "$typed.log") { Get-Content "$typed.log" }
+  if (Test-Path "$other.log") { '--- other'; Get-Content "$other.log" }
 }
+Run 'no-guard' 'touch' '0' '0'
+Run 'no-guard-mouse' 'mouse' '0' '0'
+Run 'style-only' 'touch' '1' '0'
+Run 'answers-only' 'touch' '0' '1'
+Run 'answers-only-mouse' 'mouse' '0' '1'
+Run 'extras' 'extras' '1' '1'
+Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | Format-Table Id, ProcessName, MainWindowTitle

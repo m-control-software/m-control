@@ -89,7 +89,7 @@ namespace MControlTrial
         private int timesForeground;
         private int askedForMouse;
         private int askedForFinger;
-        private bool finished;
+        private bool finished; private IntPtr lastSeen;
 
         public TrialForm(TrialOptions options)
         {
@@ -100,7 +100,7 @@ namespace MControlTrial
             BackColor = Color.Black;
             everyFiveSeconds.Interval = 5000;
             everyFiveSeconds.Tick += delegate { Place("timer"); CloseWhenLate(); };
-            everyQuarterSecond.Interval = 250;
+            everyQuarterSecond.Interval = 20;
             everyQuarterSecond.Tick += delegate { WatchForeground(); CloseWhenAsked(); };
             // The work starts when the message loop runs, also when the window is never shown.
             startTimer.Interval = 1;
@@ -120,7 +120,7 @@ namespace MControlTrial
             get
             {
                 CreateParams made = base.CreateParams;
-                made.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+                made.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW; if (Environment.GetEnvironmentVariable("PROBE_STYLE") != "0") made.ExStyle |= WS_EX_NOACTIVATE;
                 return made;
             }
         }
@@ -129,13 +129,13 @@ namespace MControlTrial
         {
             // WebView2 draws in a child window of another process. Windows asks that child first,
             // and it passes the question up to this window. This is the answer.
-            if (m.Msg == WM_MOUSEACTIVATE)
+            if (m.Msg == WM_MOUSEACTIVATE && Environment.GetEnvironmentVariable("PROBE_ANSWER") != "0")
             {
                 askedForMouse++; Write("asked for the mouse; foreground is " + Who(GetForegroundWindow()));
                 m.Result = (IntPtr)MA_NOACTIVATE;
                 return;
             }
-            if (m.Msg == WM_POINTERACTIVATE)
+            if (m.Msg == WM_POINTERACTIVATE && Environment.GetEnvironmentVariable("PROBE_ANSWER") != "0")
             {
                 askedForFinger++; Write("asked for a finger; foreground is " + Who(GetForegroundWindow()));
                 if (!options.MouseOnly)
@@ -216,6 +216,7 @@ namespace MControlTrial
         // The proof that does not depend on anybody's eyes: did this window ever have the keyboard?
         private void WatchForeground()
         {
+            if (GetForegroundWindow() != lastSeen) { lastSeen = GetForegroundWindow(); Write("timer: foreground is now " + Who(lastSeen)); }
             NoteKeyboard(IsHandleCreated && GetForegroundWindow() == Handle);
         }
 

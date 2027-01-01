@@ -106,13 +106,32 @@ public static class Probe
     {
         if (a[0] == "typist")
         {
-            Form f = new Form(); f.Text = "typist"; f.StartPosition = FormStartPosition.Manual; f.Bounds = new Rectangle(0, 0, 500, 400);
+            Form f = new Form(); f.Text = "typist"; if (a.Length > 2) f.Text = a[2]; f.StartPosition = FormStartPosition.Manual; f.Bounds = new Rectangle(0, 0, 500, 400);
             TextBox t = new TextBox(); t.Multiline = true; t.Dock = DockStyle.Fill; f.Controls.Add(t);
             System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer(); timer.Interval = 100;
             f.Activated += delegate { File.AppendAllText(a[1] + ".log", DateTime.Now.ToString("HH:mm:ss.fff") + " typist activated\r\n"); };
             f.Deactivate += delegate { File.AppendAllText(a[1] + ".log", DateTime.Now.ToString("HH:mm:ss.fff") + " typist DEACTIVATED\r\n"); };
             timer.Tick += delegate { try { File.WriteAllText(a[1], t.TextLength.ToString()); } catch (IOException) { } if (File.Exists(a[1] + ".stop")) f.Close(); };
             timer.Start(); Application.Run(f); return 0;
+        }
+        if (a[0] == "extras")
+        {
+            InitializeTouchInjection(1, 1);
+            int had = int.Parse(File.ReadAllText(a[1]));
+            Thread t2 = new Thread(Type); t2.Start(); IntPtr l2 = IntPtr.Zero;
+            Thread w2 = new Thread(delegate() { while (!stop) { IntPtr now = GetForegroundWindow(); if (now != l2) Write("FOREGROUND -> " + Who(now)); l2 = now; Thread.Sleep(1); } }); w2.Start();
+            Thread.Sleep(500);
+            foreach (string what in new string[] { "select 500", "select again 500", "confirm 560", "ok 560", "window.focus 620", "plain 100" })
+            {
+                int y = int.Parse(what.Substring(what.LastIndexOf(' ') + 1)); POINT q; q.X = 100; q.Y = y;
+                Write("tap: " + what + " on " + Who(WindowFromPoint(q))); Tap(100, y); Thread.Sleep(1500);
+            }
+            // confirm() is in the middle at the top: its OK cannot be known, so Escape is not sent to it
+            int got = int.Parse(File.ReadAllText(a[1])) - had; Write("sent " + sent + " arrived " + got);
+            File.WriteAllText(a[1] + ".stop", ""); Write("typist is told to close"); Thread.Sleep(2500);
+            Write("after the close: " + Who(GetForegroundWindow()));
+            if (File.Exists(a[2])) { Write("the other has " + File.ReadAllText(a[2])); File.WriteAllText(a[2] + ".stop", ""); Write("the other is told to close"); Thread.Sleep(2500); Write("after the close: " + Who(GetForegroundWindow())); }
+            stop = true; t2.Join(); w2.Join(); return 0;
         }
         string typed = a[1]; bool mouse = a.Length > 2 && a[2] == "mouse";
         if (a[0] == "click") { Click(200, 250); Thread.Sleep(500); Write("foreground " + Who(GetForegroundWindow())); return 0; }

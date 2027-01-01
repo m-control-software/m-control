@@ -1,6 +1,9 @@
 <!doctype html><meta charset="utf-8"><title>start</title>
 <body style="margin:0;background:#235;color:#fff;font:20px sans-serif;height:3000px">
 <button style="width:400px;height:200px" id="b">tile</button><input id="i">
+<select style="position:absolute;top:480px;left:20px;width:300px;height:40px" onchange="n.sel=(n.sel||0)+1;say()"><option>one<option>two<option>three</select>
+<button style="position:absolute;top:540px;left:20px;width:300px;height:40px" onclick="n.conf=confirm('sure?');say()">confirm</button>
+<button style="position:absolute;top:600px;left:20px;width:300px;height:40px" onclick="window.focus();document.getElementById('i').focus();say()">focus</button>
 <script>
 let n = { down: 0, click: 0, key: 0, mouse: 0 };
 const say = () => { document.title = JSON.stringify(n) + ' focus ' + document.hasFocus() + ' ' + document.activeElement.tagName; };
