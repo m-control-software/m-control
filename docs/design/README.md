@@ -125,7 +125,7 @@ tile stays lit, the lane still counts it, and its bar keeps filling and then sta
 | [No sources set up](images/strip-empty-no-sources.png) | "No agents connected", with the list of agents and a button that opens Settings → Agents |
 | [A source has failed](images/strip-empty-source-failed.png) | "Can't tell", which source is not read since when, and the same names |
 
-Until B-209 brings the list of waits, the lane has the top of these: the count, or "Nothing needs you" with what the sessions do
+Until B-209 brings the rest, the lane has the top of these: the count, or "Nothing needs you" with what the sessions do
 and who cannot say, or "Can't tell" when no session can be read.
 
 ## When the hub does not answer
@@ -221,6 +221,35 @@ Approved with B-106. The sessions of `mctl hub start --demo` are made up, and no
   tiles, the conversation, and the text box. The [on-screen keys](images/strip-chat-keyboard.png)
   belong to the page, so they need no window focus. Tapping the text box asks for the
   real keyboard. This holds whatever B-108 finds out about focus.
+
+### An open session
+
+Built with B-211. A tap on a tile or on a row of the lane opens the session in the place of the board, in every layout. The lane stays.
+It looks as in [the approved picture](images/strip-open-session.png). What differs, and why:
+
+- **No "It passed in 48 s".** The log of a session has no such time: from a call to its result it also counts how long you took to allow it.
+- **No "6 files changed" with lines added and removed.** The log does not say it, and `git diff` can start programs that the folder names,
+  in which an agent writes. So the column lists the files that the agent edited in this turn, by their names.
+- **The two buttons come with B-142.** Their place is above the files.
+- **The steps are the last turn:** from your last prompt on, one short sentence for each call, or for several of one kind in a row. A call
+  that failed, was not allowed or has no result has a sentence of its own. Below them is the last answer, whole and formatted. "Conversation"
+  shows everything that was said, with the same steps in between.
+- **What waits is lit by the status alone.** The log is late: in a terminal, the call that waits is normally not in it before you have
+  answered. So the view says "Needs permission. The terminal shows for what.", and below it, not lit, "Open right now:" with each call
+  that has no result, whole. It never says which of them waits, because nobody knows.
+- **It opens at the last word:** what is lit is on the screen, also below a long text. A long answer begins at its first line.
+- **A line has 100 characters at most,** and a table and code scroll sideways in themselves. On a wide screen the right column begins where
+  the text ends, and the rest stays free.
+- **Nothing moves while you read.** At the end, the view follows the agent. Further up, a line "New below" appears with "To the end".
+- **"Whole window" covers the lane too.** One line at the top then has the count, the newest wait and the oldest one, lit, and a tap opens
+  them. Esc leads back to the lane first, and then to the tile.
+- **A link is its text and its address, and a picture is the characters that it is.** What an agent writes is not trusted.
+- **While the hub does not answer,** the text stays, the head says since when, and nothing is lit.
+- **It stays open until somebody closes it.** A page that is loaded again shows the board.
+
+**The lane names who waits** (B-211), the oldest first, each with its time, its status and where it runs, and without the wait bar until
+B-209. When more wait than fit, a line counts those in between, and the newest always has the last row. In a window that is too low for two
+rows there are the newest and the oldest only, as "Newest of 6".
 
 ### When Approve and Deny work
 
