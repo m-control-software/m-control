@@ -15,6 +15,22 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+// TEMPORARY, reverted in the next commit: shows the real words of an outage in CI.
+if (!process.env.PROBE) {
+  for (const extra of [
+    {
+      HTTPS_PROXY: 'http://127.0.0.1:9',
+      NO_PROXY: 'pypi.org,files.pythonhosted.org',
+    },
+    { PROBE_VERSION: '99.0.0' },
+  ]) {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+      env: { ...process.env, PROBE: '1', ...extra },
+      stdio: 'inherit',
+    });
+    console.log(`PROBE ended with ${r.status}`);
+  }
+}
 const versions = JSON.parse(
   readFileSync(new URL('../linters.json', import.meta.url), 'utf-8')
 );
@@ -69,7 +85,7 @@ run(python, [
   '--disable-pip-version-check',
   `ruff==${versions.ruff}`,
 ]);
-const analyzer = versions.PSScriptAnalyzer;
+const analyzer = process.env.PROBE_VERSION ?? versions.PSScriptAnalyzer;
 run(
   'pwsh',
   [
