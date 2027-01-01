@@ -72,7 +72,7 @@ Run one step with `pnpm verify --only=<step>`.
       dialog in a turn does" gets its second half from a made-up log without an end. Verify: the command of 3.3
 - [x] 4.3 `shell` with a log that has a message: read as `idle` (answer 1).
       Tests: lines 136 to 145; Esc and an error while a command runs on; "Probably working" without a log. Verify: the command of 3.3
-- [ ] 4.4 `pnpm mutation --only=agents` meets its threshold with the two new files in it; `node/logs.ts` is left out
+- [x] 4.4 `pnpm mutation --only=agents` meets its threshold with the two new files in it; `node/logs.ts` is left out
       as the rest of `node/`. Verify: the command, and its score in the HANDOFF
 
 ## 5. The hub
@@ -96,7 +96,7 @@ Run one step with `pnpm verify --only=<step>`.
       new test, `test/measure-sessions.int.test.ts`: `--logs` on a throwaway config folder with a marked text prints
       no part of it and no path. Verify: `pnpm vitest run test/measure-sessions.int.test.ts`
 - [x] 6.2 The documents of `design.md`, "Documents", and `CHANGELOG.md`. Verify: `pnpm vitest run test/docs.int.test.ts`
-- [ ] 6.3 `pnpm verify`, and its last line in the HANDOFF. Not checked here, for the HANDOFF: the eight steps for the
+- [x] 6.3 `pnpm verify` on both systems in CI, and its last line in the HANDOFF. Not checked here, for the HANDOFF: the eight steps for the
       owner on Windows, and what `--logs` prints on both machines.
 
 ## Workflow follow-up

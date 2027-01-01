@@ -424,6 +424,19 @@ A second model wrote its own player and its own rule, and ran the real Claude Co
 | Nobody can make a dialog that stops a turn | One can be made: tried on Linux |
 | Questions about errors, dialogs and a second recording | Decided here, and told. One question more: when the week begins |
 
+## What the build changed
+
+Small things, each undone in some lines. The rule itself is as it was. On both recordings and on the nine sessions of
+Linux the built reader gives what the player of the attack gave.
+
+| The design | Built | Why |
+|---|---|---|
+| The first-look rule holds only when the log failed at that look, and for every kind of message | It holds always, and only for an answer | A log that failed for one read an hour later showed an old answer as new. And a dialog that had stopped a turn stayed hidden when the log failed at the first look |
+| One session in each read is looked for | As many as fit into 2,000 looks, and one at a dialog always | At the start of a hub with ten sessions, the tenth would have said "Probably idle" for ten seconds at a dialog that stops a turn |
+| A log that is not there is looked for again at most every 5 s | At every read for 5 s after the session did something, then no more | The first answer of a new session came up to 5 s late |
+| A dialog waits for a helper when a read saw `busy` long after the answer | And none saw `idle` or `shell` since | Else every later menu in that session would have lit up |
+| A test that says "done within 3 s" in a real hub | It waits for "done", and no longer than any wait there | A test does not measure the runner |
+
 ## Documents
 
 - `packages/agents/AGENTS.md`: the new files; "Rules for the session files" gets the logs, with the six fields; the

@@ -309,7 +309,7 @@ function endAfter(
     startedAt,
     busySince,
   ]);
-  // Somebody, such as a helper, worked until this dialog opened. He can be waiting for it.
+  // If not, something worked until this dialog opened, such as a helper, and can be waiting for it.
   const isOver =
     last.is === 'called' || (workedAt ?? 0) <= last.at + AFTERWARDS_MS;
   return {
