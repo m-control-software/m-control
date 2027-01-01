@@ -15,7 +15,7 @@ import {
   type ConversationPart,
   withoutEntries,
 } from './conversation';
-import type { Clock } from './sources';
+import type { Clock } from './clock';
 
 // A part of the log of a session for one request. A log is lines that are only added, so a place in it is a
 // number of bytes. Nothing of it is kept here but the folder that it is in.

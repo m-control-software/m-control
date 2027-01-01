@@ -1,4 +1,4 @@
-import type { Clock } from './sources';
+import type { Clock } from './clock';
 
 interface Request {
   begin(): Promise<void>;

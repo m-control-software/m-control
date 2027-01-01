@@ -1,4 +1,4 @@
-import type { Clock } from './sources';
+import type { Clock } from './clock';
 
 // Which file is the log of a session: the rule for its status and for its conversation. Each of the two has a
 // finder and a memory of its own, so neither waits for the other.

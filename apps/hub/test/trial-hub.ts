@@ -166,13 +166,12 @@ async function main(): Promise<void> {
             forgotten: { ...routes.slow, scope: undefined as never },
           }
         : routes,
-    handlersOf: (devices, board, settings) => ({
+    handlersOf: (devices, board, settings, conversations) => ({
       health,
       signIn: ({ code }) => devices.signIn(code),
       changeSettings: (change) => settings.change(change),
-      sessionConversation: () => {
-        throw new Error('not here');
-      },
+      sessionConversation: (_body, { device, query }) =>
+        conversations.read(device, query),
       ...TEST_HANDLERS,
       hang: () => {
         setTimeout(hang, 20);

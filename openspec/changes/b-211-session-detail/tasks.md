@@ -67,16 +67,16 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
 
 ## 3. The hub (first)
 
-- [ ] 3.1 `apps/hub/src/adapters/api.ts`: the query of a `GET` is checked for every route, a function of a route gets
+- [x] 3.1 `apps/hub/src/adapters/api.ts`: the query of a `GET` is checked for every route, a function of a route gets
       the device and the query, and every answer says `no-store`. Tests in `api.test.ts` with routes of their own: a
       name that is not declared, a name twice, a value of the wrong shape, a query for a route without one; no message
       and no line of the log has what was sent. Verify: `pnpm vitest run apps/hub/test/api.test.ts`
-- [ ] 3.2 `apps/hub/src/domain/view.ts`: `mayReadConversation()`: a browser, on this machine, with the session in its
+- [x] 3.2 `apps/hub/src/domain/view.ts`: `mayReadConversation()`: a browser, on this machine, with the session in its
       view. `apps/hub/src/app/conversations.ts`: the use case. It asks before and after the read who may have it, and
       throws `Refused` with `NOT_FOUND` for everybody else. The word `session-conversation-not-read` for the log. Tests:
       each scenario of "Only a signed-in browser of this machine gets a conversation". Verify:
       `pnpm vitest run apps/hub`
-- [ ] 3.3 `apps/hub/src/app/demo-conversations.ts` and the scene `open-session`, as decision 9 says, with a frame that
+- [x] 3.3 `apps/hub/src/app/demo-conversations.ts` and the scene `open-session`, as decision 9 says, with a frame that
       adds a step. `compose.ts` gives a demo hub these and a real hub the sources, never both. `check.ts` reads one
       made-up log, as a browser and as the command line. Tests: the delta of `hub`. **Push: the second implementer
       needs the demo from here.** Verify: `pnpm vitest run apps/hub test/hub-demo.int.test.ts`
