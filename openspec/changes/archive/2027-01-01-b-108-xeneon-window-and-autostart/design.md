@@ -2,7 +2,7 @@
 
 ## Context
 
-[proposal.md](proposal.md) says why, and [ADR-0020](../../../docs/adr/0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md)
+[proposal.md](proposal.md) says why, and [ADR-0020](../../../../docs/adr/0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md)
 what was decided on 2027-01-01 after the owner ran the trials: **1A, a window of our own that the installer compiles, and 2B, the company
 laptop first.** All of it is built. What a real logon and two screens do is checked by hand.
 

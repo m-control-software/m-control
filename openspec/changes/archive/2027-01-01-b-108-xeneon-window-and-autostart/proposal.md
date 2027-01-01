@@ -19,7 +19,7 @@ repository.
 - Nothing that starts by itself ever starts or shows a demo.
 
 The owner chose after trials on his computer. The decision is
-[ADR-0020](../../../docs/adr/0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md), and the ways that were compared are in
+[ADR-0020](../../../../docs/adr/0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md), and the ways that were compared are in
 [design.md](design.md).
 
 **Not part of this change:** the keyboard for a chat box (B-3xx), Linux and macOS, dimming the screen (I-27).
