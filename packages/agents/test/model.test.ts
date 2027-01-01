@@ -414,6 +414,7 @@ it.each(
       limitMs: LIMIT_MS,
       freshMs: FRESH_MS,
       profile: 'home',
+      label: null,
     };
     const sources = new Sources({
       hubId: HUB,

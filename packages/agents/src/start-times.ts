@@ -7,7 +7,7 @@ import type { Clock } from './sources';
 
 /** The first answer comes after the start of PowerShell. */
 const FIRST_ANSWER_MS = 60_000;
-/** How long a read waits. The answers that come later are for nobody. */
+/** How long a read waits, for its turn and its answers. What comes later is for nobody. */
 const WAIT_MS = 2000;
 /** How long it may owe an answer. Longer than a hub is ever busy. */
 const SILENCE_MS = 10_000;
@@ -54,11 +54,14 @@ interface Helper {
   /** What came of a line that has no end yet. */
   text: string;
   stopWatching(): void;
-  /** Who waits for the answers. */
+  /** Who waits for these answers. null: nobody, or nobody any more. */
   reader: Reader | null;
+  /** Who waits for his turn. One question is open at a time, so no answer is taken for another one. */
+  line: Reader[];
 }
 
 interface Reader {
+  readonly pids: readonly number[];
   readonly answers: Map<number, Started>;
   /** Gives him what there is. */
   letGo(): void;
@@ -93,21 +96,35 @@ export class StartTimes {
     if (pids.length === 0 || this.isOver) return NOTHING;
     const { helper } = this;
     if (helper === null) this.startIfDue();
-    // It owes an answer, the first one too, which would be taken for one to this question.
-    if (!helper || helper.asked.length > 0) return NOTHING;
+    // While it starts, nobody waits: the first sessions would be late with every read.
+    if (!helper || helper.readyAt === null) return NOTHING;
+    // It has kept somebody waiting for too long already, and would keep this one too.
+    if (helper.asked.length > 0 && helper.reader === null) return NOTHING;
     return new Promise((resolve) => {
       const answers = new Map<number, Started>();
-      const stopWaiting = this.patiently(WAIT_MS, () => helper.reader?.letGo());
-      helper.reader = {
+      const reader: Reader = {
+        pids,
         answers,
         letGo: () => {
           stopWaiting();
-          helper.reader = null;
+          if (helper.reader === reader) helper.reader = null;
+          // So nobody asks for him later, and a slow helper gets no longer line.
+          helper.line = helper.line.filter((other) => other !== reader);
           resolve(answers);
         },
       };
-      this.ask(helper, pids, SILENCE_MS);
+      const stopWaiting = this.patiently(WAIT_MS, reader.letGo);
+      helper.line.push(reader);
+      this.askForNext(helper);
     });
+  }
+
+  private askForNext(helper: Helper): void {
+    if (helper.asked.length > 0) return;
+    const reader = helper.line.shift();
+    if (!reader) return;
+    helper.reader = reader;
+    this.ask(helper, reader.pids, SILENCE_MS);
   }
 
   /** For good. */
@@ -128,6 +145,7 @@ export class StartTimes {
       text: '',
       stopWatching: () => {},
       reader: null,
+      line: [],
     };
     this.helper = helper;
     // Only what comes from the one that is there now counts.
@@ -165,7 +183,9 @@ export class StartTimes {
     const isWrong =
       lines.some((line) => !this.take(helper, line)) ||
       helper.text.length > LONGEST_LINE;
-    if (isWrong) this.fail('nonsense');
+    if (isWrong) return this.fail('nonsense');
+    // Only now: a line too many in this chunk would be taken for an answer to the next question.
+    this.askForNext(helper);
   }
 
   /** false: this is no answer to what was asked. */
@@ -202,7 +222,8 @@ export class StartTimes {
     const { helper } = this;
     this.helper = null;
     helper?.stopWatching();
-    helper?.reader?.letGo();
+    for (const reader of [helper?.reader, ...(helper?.line ?? [])])
+      reader?.letGo();
     helper?.child?.end();
   }
 

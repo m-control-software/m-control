@@ -24,16 +24,16 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 2. One source for each profile
 
-- [ ] 2.1 `claudeRegistry()` takes its name, its key and its label; a session that is told carries the label
+- [x] 2.1 `claudeRegistry()` takes its name, its key and its label; a session that is told carries the label
       (`ObservedSession`). Tests: two registries with two keys are accepted by `Sources` and two with one are
       refused; the same PID and start time give two ids for two keys, and the same id for the same key and another
       label; the label is `null` without one. Verify: `pnpm vitest run packages/agents`
-- [ ] 2.2 The line in front of the helper, in `start-times.ts`. Tests with a made-up program and clock: two askers at
+- [x] 2.2 The line in front of the helper, in `start-times.ts`. Tests with a made-up program and clock: two askers at
       once both get their answers; a third asker behind a slow answer gets nothing after 2 s, no answer of another
       question, and is not asked for later; nobody waits while the helper owes its first answer; a helper that fails
       lets every asker go. The model test of the helper runs with three askers. Verify:
       `pnpm vitest run packages/agents/test/start-times.test.ts`
-- [ ] 2.3 `index.ts`: the sources of Claude Code for the profiles that are handed in, with one view of the processes
+- [x] 2.3 `index.ts`: the sources of Claude Code for the profiles that are handed in, with one view of the processes
       and one stop. Without profiles it is the source of today, with `CLAUDE_CONFIG_DIR`. Tests: each scenario of
       the delta spec `claude-sessions`; a folder that never answers leaves the others read once a second; the notices
       name a profile by its number and never by a path or a label. Verify:
@@ -42,23 +42,23 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 3. The contract and the hub
 
-- [ ] 3.1 `packages/contracts`: `profile` of a session, in `SESSION_CONTENT`, and in the words of `sensitivity`; the
+- [x] 3.1 `packages/contracts`: `profile` of a session, in `SESSION_CONTENT`, and in the words of `sensitivity`; the
       kind `config-not-used` of a notice; the version. Tests: the samples and the shapes; a session without the field
       is not valid. Then `pnpm contracts`. Verify: `pnpm vitest run packages/contracts test/contracts-schema.test.ts`
-- [ ] 3.2 `apps/hub/src/domain/view.ts` needs no change, and a test says so: `profile` is `null` without `content`,
+- [x] 3.2 `apps/hub/src/domain/view.ts` needs no change, and a test says so: `profile` is `null` without `content`,
       and elsewhere unless the session is `full`. Verify: `pnpm vitest run apps/hub/test/view.test.ts`
-- [ ] 3.3 `readRealSessions()` reads the user config, makes the sources of every profile and hands them to the one
+- [x] 3.3 `readRealSessions()` reads the user config, makes the sources of every profile and hands them to the one
       `Sources`. Tests: no file is today's hub; two profiles give sessions with their labels; a config that cannot
       be used is today's hub and is told. Verify: `pnpm vitest run apps/hub`
-- [ ] 3.4 The notice: found at the start, in the log, in the answer to `status` on the channel, in `start` of a
+- [x] 3.4 The notice: found at the start, in the log, in the answer to `status` on the channel, in `start` of a
       stream for `admin`. Tests: each of the three; a marked text in a path, a label and the broken part of the
       config is in none of them. Verify: the same command
-- [ ] 3.5 The log: `claude-folder` for each profile with its source and one of the words `variable`, `home`, `config`,
+- [x] 3.5 The log: `claude-folder` for each profile with its source and one of the words `variable`, `home`, `config`,
       `network`, the last one only for a variable. Test: the lines of a start with three profiles. Verify: the same
       command
-- [ ] 3.6 `check.ts`: the made-up session files get a label, and the trial fails when it does not reach the client. No
+- [x] 3.6 `check.ts`: the made-up session files get a label, and the trial fails when it does not reach the client. No
       config file is read. Verify: `pnpm vitest run apps/hub/test/check.test.ts`
-- [ ] 3.7 `test/hub-sessions.int.test.ts`: a real hub with two folders in a throwaway home shows a session of each
+- [x] 3.7 `test/hub-sessions.int.test.ts`: a real hub with two folders in a throwaway home shows a session of each
       with its label, and the same ids after a restart with other labels. Verify: `pnpm verify --only=test-integration`
 
 ## 4. mctl
@@ -66,16 +66,16 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 - [ ] 4.1 `doctor`: the list of the profiles, the failure, and the warnings of the delta spec `cli`. Tests: one for
       each scenario; with a marked text in every label, path and unknown name, none is in the output. Verify:
       `pnpm vitest run apps/mctl`
-- [ ] 4.2 `hub start` and `hub status` say the notice, and say nothing for a hub whose answer has no such field. Test in
+- [x] 4.2 `hub start` and `hub status` say the notice, and say nothing for a hub whose answer has no such field. Test in
       `test/hub-commands.int.test.ts`. Verify: `pnpm verify --only=test-integration`
 
 ## 5. The page
 
-- [ ] 5.1 `apps/dashboard/src/tile/words.ts` and `tile.ts`: the label in the line of the title, and in what a screen
+- [x] 5.1 `apps/dashboard/src/tile/words.ts` and `tile.ts`: the label in the line of the title, and in what a screen
       reader is told. Tests: a label, a title, both and none, on a large and a compact tile; a compact tile while the
       hub does not answer. Verify: `pnpm --filter @m-control/dashboard test`
 - [ ] 5.2 The kitchen sink: a long label with a long title, and a label alone. Then `pnpm build` and `pnpm look`.
-- [ ] 5.3 The text of the notice `config-not-used`, in `src/hub/words.ts`. Test next to the other notices.
+- [x] 5.3 The text of the notice `config-not-used`, in `src/hub/words.ts`. Test next to the other notices.
 - [ ] 5.4 One scene of the demo gets two labels. `pnpm ui:shot`, and look at the pictures. `pnpm e2e` and
       `node scripts/smoke-page.mjs` pass.
 

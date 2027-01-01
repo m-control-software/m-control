@@ -85,7 +85,13 @@ describe('the scenes', () => {
       new Set([...known, null])
     );
     expect(all('verified')).toEqual(new Set([true, false]));
-    for (const field of ['project', 'title', 'branch', 'statusSince'] as const)
+    for (const field of [
+      'profile',
+      'project',
+      'title',
+      'branch',
+      'statusSince',
+    ] as const)
       expect(all(field), field).toContain(null);
   });
 

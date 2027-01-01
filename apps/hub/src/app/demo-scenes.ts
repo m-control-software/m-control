@@ -31,6 +31,7 @@ const MIN = 60;
 
 const working: MadeUp = {
   agent: 'claude',
+  profile: null,
   surface: 'terminal',
   project: 'tidepool',
   title: 'Fix the flaky sync test',
@@ -44,10 +45,11 @@ const working: MadeUp = {
 };
 const like = (more: Partial<MadeUp>): MadeUp => ({ ...working, ...more });
 
-/** The eight tiles of docs/design/images/strip-two-waiting.png. */
+/** The eight tiles of docs/design/images/strip-two-waiting.png. Two config folders of Claude Code have a label. */
 const DAY = [
-  like({ status: 'awaiting-permission', age: 2 * MIN }),
+  like({ profile: 'private', status: 'awaiting-permission', age: 2 * MIN }),
   like({
+    profile: 'private',
     title: 'Offline queue for uploads',
     branch: 'feature/offline-queue',
     age: 12 * MIN,
@@ -80,6 +82,7 @@ const DAY = [
     age: 8 * MIN,
   }),
   like({
+    profile: 'work',
     surface: 'vscode',
     project: 'gantry',
     title: 'Smaller runner image',
@@ -90,6 +93,7 @@ const DAY = [
     age: 9 * MIN,
   }),
   like({
+    profile: 'work',
     surface: 'desktop',
     project: 'quillbase-document-renderer-service',
     title: 'Tables overflow the page',
@@ -293,6 +297,7 @@ const EVERY_STATUS = [
     age: null,
   }),
   like({
+    profile: 'work',
     title: null,
     branch: null,
     status: 'awaiting-permission',
@@ -304,6 +309,7 @@ const EVERY_STATUS = [
 /** Names that do not fit: with places to break, without one, and with wide letters. */
 const LONG_NAMES = [
   like({
+    profile: 'the second account of the print shop',
     project: 'quillbase-document-renderer-service-for-print-and-web',
     title:
       'Tables that are wider than the page lose their last column when the header repeats on the next one',

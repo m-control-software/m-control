@@ -107,7 +107,7 @@ export interface EntryFault {
   readonly field: string | null;
 }
 
-/** A session as it is told. `sensitivity` is for the hub to add. */
+/** A session as it is told. Its `profile` is the label of it. `sensitivity` is for the hub to add. */
 export type ObservedSession = Omit<AgentSession, 'sensitivity'> & {
   /** null: its source cannot see requests. */
   readonly openRequests: number | null;

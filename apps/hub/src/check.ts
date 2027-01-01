@@ -236,12 +236,15 @@ export async function checkHub<
     );
 }
 
-/** The folder of the sessions of the trial. No scene of the demo has one with this name. */
+/** The folder of the sessions of the trial, and the label of their profile. No scene of the demo has one. */
 const TRIAL = 'm-control-trial';
 
 const trialsIn = (sessions: AgentSession[]) =>
   sessions
-    .filter(({ project, verified }) => project === TRIAL && verified)
+    .filter(
+      ({ project, profile, verified }) =>
+        project === TRIAL && profile === TRIAL && verified
+    )
     .map(({ status }) => status)
     .sort()
     .join(', ');
@@ -294,6 +297,9 @@ async function readTwice(
     readEnd: async () => ({ text: log, isWhole: true }),
   };
   const source = reader({
+    name: 'claude',
+    profile: 'default',
+    label: TRIAL,
     files,
     logs,
     // Whatever is wrong shows in what the stream has.
@@ -313,7 +319,7 @@ async function readTwice(
     let isLast = false;
     const reading = showSessionsOf({
       // Nobody has to wait a second for the second read.
-      source: { ...source, everyMs: 1 },
+      sources: [{ ...source, everyMs: 1 }],
       board,
       hubId,
       clock,

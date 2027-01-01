@@ -266,6 +266,199 @@ describe('a question to a helper that is ready', () => {
   });
 });
 
+describe('two questions at once', () => {
+  it('are both answered, one after the other', async () => {
+    const h = helper();
+    await h.ready();
+    const first = h.ask(12, 13);
+    const second = h.ask(13, 14);
+    const third = h.ask(15);
+    expect(h.last().asked).toEqual(['12', '13']);
+    await h.clock.pass(100);
+    h.last().says(`12 ${START}`, `13 ${START}`);
+    await h.clock.pass(0);
+    expect(first).toEqual({
+      answer: [
+        [12, START],
+        [13, START],
+      ],
+      after: 100,
+    });
+    expect(second.answer).toBeNull();
+    expect(h.last().asked).toEqual(['12', '13', '13', '14']);
+    h.last().says(`13 ${LATER}`, '14 ');
+    await h.clock.pass(0);
+    expect(second.answer).toEqual([
+      [13, LATER],
+      [14, null],
+    ]);
+    h.last().says(`15 ${START}`);
+    await h.clock.pass(0);
+    expect(third.answer).toEqual([[15, START]]);
+    expect(h.words()).toEqual(['ready']);
+  });
+
+  it('wait 2 s in all, for the turn and the answer', async () => {
+    const h = helper();
+    await h.ready();
+    h.ask(12);
+    await h.clock.pass(500);
+    const second = h.ask(13);
+    await h.clock.pass(1400);
+    h.last().says(`12 ${START}`);
+    expect(h.last().asked).toEqual(['12', '13']);
+    await h.clock.pass(599);
+    expect(second.answer).toBeNull();
+    await h.clock.pass(1);
+    expect(second).toEqual({ answer: [], after: 2000 });
+    // It is late, and for nobody.
+    h.last().says(`13 ${START}`);
+    expect(h.words()).toEqual(['ready']);
+  });
+
+  it('are not asked for somebody who has given up', async () => {
+    const h = helper();
+    await h.ready();
+    h.ask(12);
+    const second = h.ask(13);
+    const third = h.ask(14);
+    await h.clock.pass(2000);
+    expect(second).toEqual({ answer: [], after: 2000 });
+    expect(third).toEqual({ answer: [], after: 2000 });
+    await h.clock.pass(1000);
+    h.last().says(`12 ${START}`);
+    await h.clock.pass(0);
+    expect(h.last().asked).toEqual(['12']);
+    const next = h.ask(13);
+    h.last().says(`13 ${LATER}`);
+    await h.clock.pass(0);
+    expect(next.answer).toEqual([[13, LATER]]);
+    expect(h.words()).toEqual(['ready']);
+  });
+
+  it('do not take what comes with an answer for the next one', async () => {
+    const h = helper();
+    await h.ready();
+    h.ask(12);
+    const second = h.ask(13);
+    // Nobody has asked for 13 yet.
+    h.last().says(`12 ${START}`, `13 ${LATER}`);
+    await h.clock.pass(0);
+    expect(second.answer).toEqual([]);
+    expect(h.words()).toEqual(['ready', 'nonsense']);
+  });
+
+  it('wait for nothing while the helper starts', async () => {
+    const h = helper();
+    const all = [h.ask(12), h.ask(13), h.ask(14)];
+    await h.clock.pass(0);
+    for (const question of all)
+      expect(question).toEqual({ answer: [], after: 0 });
+    h.last().says(`${HUB_PID} ${START}`);
+    expect(h.last().asked).toEqual([String(HUB_PID)]);
+  });
+
+  it.each([
+    ['fails', (h: ReturnType<typeof helper>) => h.last().on.gone('ended')],
+    ['is stopped', (h: ReturnType<typeof helper>) => h.times.stop()],
+  ])('all go on when the helper %s', async (_what, end) => {
+    const h = helper();
+    await h.ready();
+    const all = [h.ask(12), h.ask(13), h.ask(14)];
+    await h.clock.pass(10);
+    end(h);
+    await h.clock.pass(0);
+    for (const question of all)
+      expect(question).toEqual({ answer: [], after: 10 });
+    expect(h.clock.waiting).toBe(0);
+    expect(h.last().asked).toEqual(['12']);
+  });
+});
+
+/**
+ * Three profiles ask whenever they like, and the helper is as slow as it likes. Each answer has the
+ * number of its question in its time, so one that went to somebody else shows.
+ */
+describe('three who ask, in random order', () => {
+  const SEEDS = 40;
+  const STEPS = 300;
+  /** Repeatable. */
+  const randomOf = (seed: number) => () => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed / 2_147_483_647;
+  };
+
+  it.each(Array.from({ length: SEEDS }, (_, i) => i + 1))(
+    'seed %i',
+    async (seed) => {
+      const random = randomOf(seed * 7919);
+      const below = (n: number) => Math.floor(random() * n);
+      const h = helper();
+      await h.ready();
+      let now = 0;
+      let isSilentSince = 0;
+      /** When each line was asked. The time that it gets says so. */
+      const timeOf = (at: number) => String(BigInt(START) + BigInt(at));
+      const askedAt: number[] = [];
+      const open: ({ at: number; of: ReturnType<typeof h.ask> } | null)[] = [
+        null,
+        null,
+        null,
+      ];
+      let answered = 0;
+      const look = (step: number) => {
+        // What was written since the last look was asked at this moment.
+        while (askedAt.length < h.last().asked.length) askedAt.push(now);
+        open.forEach((question, who) => {
+          if (!question || question.of.answer === null) return;
+          const { at, of } = question;
+          expect(of.after, `step ${step}`).toBeLessThanOrEqual(2000);
+          for (const [pid, time] of of.answer ?? []) {
+            expect(pid % 3, `step ${step}`).toBe(who);
+            // Never older than the question.
+            expect(
+              BigInt(time as string) >= BigInt(timeOf(at)),
+              `step ${step}`
+            ).toBe(true);
+            answered += 1;
+          }
+          open[who] = null;
+        });
+      };
+      for (let step = 0; step < STEPS; step++) {
+        const who = below(3);
+        // Each profile has one read at a time, with processes of its own.
+        if (open[who] === null && random() < 0.5) {
+          const pids = Array.from({ length: 1 + below(3) }, (_, i) => i);
+          const own = pids.map((i) => 3 * (i + 1) + who);
+          open[who] = { at: now, of: h.ask(...own) };
+        }
+        look(step);
+        const isDue = now - isSilentSince > 6000;
+        const owed = askedAt.length;
+        if (owed > 0 && (isDue || random() < 0.4)) {
+          const count = isDue ? owed : 1 + below(owed);
+          const lines = h
+            .last()
+            .asked.splice(0, count)
+            .map((pid, i) => `${pid} ${timeOf(askedAt[i])}`);
+          askedAt.splice(0, count);
+          h.last().says(...lines);
+          isSilentSince = now;
+        }
+        if (owed === 0) isSilentSince = now;
+        look(step);
+        const ms = random() < 0.2 ? below(3000) : below(300);
+        await h.clock.pass(ms);
+        now += ms;
+        look(step);
+      }
+      expect(h.words()).toEqual(['ready']);
+      expect(answered).toBeGreaterThan(20);
+    }
+  );
+});
+
 describe('the life of the helper', () => {
   it('ends after 10 s without an answer that was due', async () => {
     const h = helper();
