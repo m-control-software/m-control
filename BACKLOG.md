@@ -1469,7 +1469,7 @@ Done when: none of these places has a limit that a slow machine can pass without
 Merged on 2027-01-01 as 0a1810e (#88), verified there. What is left is B-138.
 
 ### B-138 · The last tests of the runner and the lock that can be too slow
-`todo` · S · deps: B-136
+`doing` · S · deps: B-136 · branch: b-138-the-last-tests-of-the-runner-and-the-lock
 Found in B-136 (#88, "Found on the way"). Two tests of `runner-lifecycle.int.test.ts` fail when the start of Node takes 3 s longer: "does not hold up a run whose guardrail could not stop it" and "ends in time when the tool itself cannot be stopped"
 (`timeoutMs` of 1.5 s for a tool to start). Less likely: the 8 s and 10 s for a whole run there, and the 8, 10, 20 and 25 s in `hub-lock.int.test.ts`.
 Done when: the two tests pass with 3 s added to the start of Node, and the others are changed or named as fine, with the reason.
@@ -1821,7 +1821,7 @@ nothing for old results, but one item for every wait that is still open; Do not
 disturb ends with one summary; an open wait is repeated once, not in a stream.
 
 ### B-211 · Read-only session detail and deep links
-`todo` · M · deps: B-203
+`doing` · M · deps: B-203 · branch: b-211-read-only-session-detail-and-deep-links
 A timeline of messages and tool calls, files touched, branch and diff stat.
 Links to open the terminal window, the IDE, the Remote Control URL or the
 cloud page. Transcripts are read on demand, never stored by the hub. The project, the title
@@ -1829,6 +1829,22 @@ and the branch are there in full, because tiles cut them and touch has no toolti
 From B-203 (2027-01-01): the preview from the end of the log is this item's, because it reads the text of a message.
 Done when: opening any observed session shows what it is doing in at most two
 taps.
+**Decided by the owner on 2027-01-01,** on top of the approved picture of [an open session](docs/design/images/strip-open-session.png):
+- It opens with the steps in short, and with the last answer or question of Claude in full.
+- A switch shows the whole conversation instead. The view can also fill the whole window, because answers are often very long.
+- It only reads. Writing to a session is Phase 3. The view of a conversation is built so that the chat (B-307) can use it, with messages that do not
+  depend on the log of one agent. Nothing of it is stored by the hub, then as now.
+- The text appears only after a tap, on a signed-in browser of this computer.
+- He looks at the pictures before it is merged. The buttons are B-142.
+
+### B-142 · Buttons of an open session: show the terminal, open the folder
+`todo` · M · deps: B-211
+Cut from B-211 on 2027-01-01. The owner wants both buttons of the approved picture together with the view, and tries them on his Windows himself.
+The first is the hard one: the program that a session runs in has to come to the front, from a page in a browser or from the window of B-108, which never has
+the keyboard. Windows lets only some programs do that. Windows Terminal has many tabs in one window, and VS Code and the desktop app are other cases.
+A button starts something on this computer because a page has asked, so it is an action of the hub with a scope, for a session that the hub knows, and takes no path
+and no command from the page.
+Done when: each button does what it says for a session in a terminal, in VS Code and in the desktop app, or says why it cannot; and the owner has tried it.
 
 ### B-212 · Agent tiles: grouping, ordering and touch gestures
 `todo` · M · deps: B-209

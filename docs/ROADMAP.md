@@ -129,7 +129,8 @@ This section keeps the detail.
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), with devices and scopes (B-114), with the event stream (B-115) and with the page of the dashboard (B-105), with its store (B-119) and with the sessions of Claude Code (B-109) |
 | `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124), follows the stream (B-123) and has a tile for each session (B-125) |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
-| `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601) or a native kiosk window, if B-108 needs one. Talks to the hub only through its API. | when needed |
+| `apps/kiosk` | The window for the Xeneon, on Windows (B-108, ADR-0020): C#, compiled by the compiler of Windows, so no npm package. It shows the page, and reaches the hub through `mctl hub open`. | yes, from a checkout; the installer and the autostart follow |
+| `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601). Talks to the hub only through its API. | when needed |
 | `tools/**` | Tool processes. Providers are tools that declare `provides`. | yes |
 | `openspec/` | Canonical specs and change proposals. | yes |
 
@@ -293,6 +294,7 @@ decided, and its row then starts with **Decided**, which `pnpm backlog` reads.
 | D-14 | Remote transport | Outbound only, never an open inbound port. Either a private network (WireGuard or Tailscale, if IT allows it on the work laptop) or an end-to-end encrypted relay. Decided with a threat model. | B-702 |
 | D-15 | **Permission to use work data remotely.** Do the client and the employer allow work-session status, content or control on private devices? | Ask before Phase 7. Until there is a clear yes, work profiles are `local-only`. | B-701, B-702 |
 | D-16 | **Build, fork or adopt.** Is an existing project a better base for the hub, or for parts of it? | **Decided 2026-12-22:** build the hub, the widget platform and the Xeneon UI; reuse small MIT and Apache parts for session detection, the kiosk window, toasts and pairing. Four independent reports agree ([research](research/2026-12-22-market-research.md)). Seshboard is the closest base, but has one author, no Cursor or Grok support and no touch layout. | — |
+| D-17 | **The window that covers one screen, such as the Xeneon, and what starts the hub at logon.** A tap in a browser takes the keyboard (O-6), so the window is the first compiled Windows program here: who builds it, who trusts it, and what runs at every logon. | **Decided 2027-01-01** ([ADR-0020](adr/0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md)): a small window of our own with WebView2, compiled on the machine by the compiler of Windows, started from the Run key once the user turns that on, and it starts the hub. Any screen that the user names; the hub at logon does not need the window. On the company laptop first. | B-108 |
 
 ---
 
