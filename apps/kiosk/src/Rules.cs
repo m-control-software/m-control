@@ -115,8 +115,8 @@ namespace MControl.Kiosk
     }
 
     /// <summary>
-    /// Who has the keyboard: the window in the foreground, as Windows says it. Not WM_ACTIVATE: that one also comes
-    /// at the first tap, when this window becomes the active one of its own thread only, and the keyboard stays where it was.
+    /// Who has the keyboard: the window that GetForegroundWindow names. Not WM_ACTIVATE: that one also comes at the first
+    /// tap, when this window becomes the active one of its own thread only, and the keyboard stays where it was.
     /// </summary>
     public sealed class Keyboard
     {

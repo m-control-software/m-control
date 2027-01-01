@@ -241,6 +241,7 @@ async function check() {
   await pause(300);
   const taps = assertNoLoss(await hands.do('letters'));
   assert.equal(await hands.do('foreground'), TYPED_IN);
+  assert.doesNotMatch(readLog(), /HAS THE KEYBOARD/);
   done(`4 taps opened what they hit, and ${taps} of ${taps} letters arrived`);
 
   const address = page.url();
