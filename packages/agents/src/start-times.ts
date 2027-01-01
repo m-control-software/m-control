@@ -96,9 +96,9 @@ export class StartTimes {
     if (pids.length === 0 || this.isOver) return NOTHING;
     const { helper } = this;
     if (helper === null) this.startIfDue();
-    // While it starts, nobody waits: the first sessions would be late with every read.
-    if (!helper || helper.readyAt === null) return NOTHING;
-    // It has kept somebody waiting for too long already, and would keep this one too.
+    if (!helper) return NOTHING;
+    // It owes an answer that nobody waits for. Either it starts, and the first sessions would be late with
+    // every read, or it has kept somebody waiting for too long, and would keep this one too.
     if (helper.asked.length > 0 && helper.reader === null) return NOTHING;
     return new Promise((resolve) => {
       const answers = new Map<number, Started>();

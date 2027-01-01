@@ -38,7 +38,7 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
       the delta spec `claude-sessions`; a folder that never answers leaves the others read once a second; the notices
       name a profile by its number and never by a path or a label. Verify:
       `pnpm vitest run packages/agents/test/claude-source.test.ts`
-- [ ] 2.4 `pnpm mutation --only=agents` meets its threshold with the new files.
+- [x] 2.4 `pnpm mutation --only=agents` meets its threshold with the new files.
 
 ## 3. The contract and the hub
 
