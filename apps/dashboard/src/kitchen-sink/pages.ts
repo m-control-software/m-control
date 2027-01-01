@@ -67,7 +67,7 @@ const NOTICES: Notice['kind'][] = [
 
 /** These differ in every layout. */
 const EVERYWHERE: PageCase[] = [
-  { name: 'no-agents', state: LIVE, place: [Board], notices: NOTICES },
+  { name: 'no-session', state: LIVE, place: [Board], notices: NOTICES },
   { name: 'signed-out', state: OUTSIDE[0], place: [Board] },
   ...[
     { at: SETTINGS, page: AppearancePage },

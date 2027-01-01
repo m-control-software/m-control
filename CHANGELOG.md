@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The sessions of Claude Code on the dashboard.** A real hub reads them by itself, once a second: in a terminal, in VS Code
+  and in the desktop app. A tile says the folder, the name that you gave the session, and whether it works, waits for a permission
+  or an answer, or is idle. A change shows within about two seconds, an ended session stays for five minutes, and no other computer
+  gets any of it. The hub reads only the files that Claude Code keeps for the sessions that run, field by field, never a `.key`
+  file, and changes nothing. Nothing of a session is in its log. Whether a file belongs to the process that has its PID now is
+  told by the start time of that process. On Windows one hidden Windows PowerShell answers that. It starts with the first session,
+  ends with the hub, and `M_CONTROL_START_TIMES=off` turns it off. Without a start time a tile says "Probably …". The
+  page says "No sessions" where it said that no agent can be read yet. `CLAUDE_CONFIG_DIR` names another config folder. The specs are
+  `claude-sessions`, `agent-sessions`, `hub` and `dashboard`.
 - **`pnpm leaks`, a step of `pnpm verify`:** no file has a path with the folder of a user, a mail address or a token in it. And
   `scripts/record-claude-sessions.mjs`, which records what Claude Code writes about its sessions, for the tests of its reader. A
   guide on the screen leads through it, and nothing personal and nothing about another session gets into the recording.

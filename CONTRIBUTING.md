@@ -103,7 +103,7 @@ The steps, in order:
 | Step | What it checks |
 |------|----------------|
 | `install` | Installs with `--frozen-lockfile`: the lockfile matches every `package.json` |
-| `build-core` | `core` and `contracts` compile. `typecheck` and the builds of `mctl` and the hub need their `dist/`, and `smoke`, `smoke-page`, `e2e` and `smoke-install` run that build. `test-unit` needs that of `contracts`. The other steps do not need it |
+| `build-core` | `core`, `contracts` and `agents` compile. `typecheck` and the builds of `mctl` and the hub need their `dist/`, and `smoke`, `smoke-page`, `e2e` and `smoke-install` run that build. `test-unit` needs that of `contracts`. The other steps do not need it |
 | `typecheck` | The workspaces, and every test file through the root `tsconfig.json`. `apps/dashboard` checks its own tests, with the types of a browser |
 | `lint` | ESLint and Prettier on all TS/JS, tools and scripts included. Also the rules of Angular in `apps/dashboard` |
 | `boundaries` | dependency-cruiser checks every import against the table in [ROADMAP §3](docs/ROADMAP.md#3-target-architecture). A new folder under `packages/` or `apps/` fails until it has a rule in `scripts/boundary-rules.mjs` |

@@ -53,7 +53,7 @@ const routes = {
     body: Action.extend({ text: z.string(), ends: z.boolean() }),
     response: z.object({ runs: z.number() }),
   },
-  /** Puts a session on the board. Nothing that is shipped does that before B-109. */
+  /** Puts a session on the board that nobody has read, so that a test decides what it is. */
   session: {
     method: 'POST',
     path: '/api/test/session',

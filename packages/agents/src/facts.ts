@@ -111,4 +111,6 @@ export interface EntryFault {
 export type ObservedSession = Omit<AgentSession, 'sensitivity'> & {
   /** null: its source cannot see requests. */
   readonly openRequests: number | null;
+  /** For the log of the hub, which names a session by nothing else. No client gets it. */
+  readonly pid: number | null;
 };

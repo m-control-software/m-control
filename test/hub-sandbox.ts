@@ -77,7 +77,7 @@ export function useHubBuild(): void {
       fs.mkdtempSync(path.join(os.tmpdir(), 'hub tests-'))
     );
     const modules = path.join(base, 'node_modules');
-    for (const name of ['core', 'contracts']) {
+    for (const name of ['core', 'contracts', 'agents']) {
       const dir = path.join(modules, '@m-control', name);
       compile(`packages/${name}/src`, dir);
       fs.writeFileSync(path.join(dir, 'package.json'), '{"main":"index.js"}');
@@ -247,7 +247,10 @@ export function newBox(
   const state = inHome(installed ? 'state' : 'state-dev');
   const env: NodeJS.ProcessEnv = {
     ...Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !/^M_CONTROL_/i.test(key))
+      // With the second one, a hub would read the real sessions of whoever runs the tests.
+      Object.entries(process.env).filter(
+        ([key]) => !/^(M_CONTROL_.*|CLAUDE_CONFIG_DIR)$/i.test(key)
+      )
     ),
     HOME: home,
     USERPROFILE: home,

@@ -8,8 +8,13 @@ export default defineConfig({
   test: {
     ...core.test,
     include: ['packages/agents/test/**/*.test.ts'],
-    // It runs a world for seconds and touches every line, so it would run for every mutant. A
-    // rule needs a test that names it anyway.
-    exclude: ['packages/agents/test/model.test.ts'],
+    exclude: [
+      // They run a world and hours of recordings and touch every line, so they would run for every
+      // mutant. A rule needs a test that names it anyway.
+      'packages/agents/test/model.test.ts',
+      'packages/agents/test/claude-recorded.test.ts',
+      // They start processes, and the guard refuses that here.
+      'packages/agents/test/**/*.int.test.ts',
+    ],
   },
 });

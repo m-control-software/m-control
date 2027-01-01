@@ -1,4 +1,9 @@
-import { type Route, STREAM } from '@m-control/contracts';
+import {
+  type Clock,
+  type SessionFiles,
+  claudeRegistry,
+} from '@m-control/agents';
+import { type AgentSession, type Route, STREAM } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
 import type { Handlers } from './adapters/api';
 import { BUILD_AGAIN, type PageFile } from './adapters/page';
@@ -11,6 +16,7 @@ import { SCENES, type Scene } from './app/demo-scenes';
 import { Devices } from './app/devices';
 import { compose } from './compose';
 import { addressOf, factsOf } from './domain/gate';
+import { CLOCK, showSessionsOf } from './reading';
 
 /**
  * `--check`: whether this hub could run. The installer asks before it switches to a version,
@@ -27,7 +33,8 @@ export async function checkHub<
   handlersOf: (devices: Devices, board: Board) => Handlers<Routes>,
   page: readonly PageFile[],
   migrations = MIGRATIONS,
-  scenes: Record<string, Scene> = SCENES
+  scenes: Record<string, Scene> = SCENES,
+  reader = claudeRegistry
 ): Promise<void> {
   const store = openMemoryStore(migrations);
   tryStore(store);
@@ -70,6 +77,8 @@ export async function checkHub<
         );
       }
 
+  await readOnce(board, devices.hubId, reader);
+
   // No port is opened: the API gets the requests in memory. Any address does.
   const address = addressOf(1);
   const get = async (path: string, headers = {}) => {
@@ -82,6 +91,8 @@ export async function checkHub<
   };
   const ask = async (path: string, headers = {}) =>
     (await get(path, headers)).status;
+  /** The sessions of the trial that the last snapshot had. */
+  let read = '';
   /** What the stream says to a device, over a WebSocket that is none. */
   const listen = (credential: string, meanwhile = nothing) => {
     const said: string[] = [];
@@ -91,7 +102,11 @@ export async function checkHub<
     const raw = {
       readyState: 1,
       bufferedAmount: 0,
-      send: (text: string) => said.push(JSON.parse(text).type),
+      send: (text: string) => {
+        const message = JSON.parse(text);
+        said.push(message.type);
+        if (message.type === 'snapshot') read = trialsIn(message.sessions);
+      },
       close: (code: number) => said.push(`closed with ${code}`),
     };
     connection.onOpen(undefined, { raw });
@@ -125,6 +140,11 @@ export async function checkHub<
     ['One with a credential', 404, await ask('/api/-', { authorization })],
     ['The stream without a WebSocket', 400, await ask(STREAM.path)],
     ['The stream', 'start, snapshot', listen(devices.cliCredential)],
+    [
+      'The stream with two sessions that were read',
+      'awaiting-permission, working',
+      read,
+    ],
     [
       'The stream of a browser that is removed',
       'start, snapshot, closed with 4401',
@@ -165,6 +185,77 @@ export async function checkHub<
       `The page has no script, or nothing says what a browser may do with it. ${BUILD_AGAIN}`,
       'HUB_CHECK'
     );
+}
+
+/** The folder of the sessions of the trial. No scene of the demo has one with this name. */
+const TRIAL = 'm-control-trial';
+
+const trialsIn = (sessions: AgentSession[]) =>
+  sessions
+    .filter(({ project, verified }) => project === TRIAL && verified)
+    .map(({ status }) => status)
+    .sort()
+    .join(', ');
+
+/**
+ * One read of two session files that are only here, through everything that a hub runs for one. No
+ * folder is read, no process is looked at, and no program is started.
+ */
+async function readOnce(
+  board: Board,
+  hubId: string,
+  reader: typeof claudeRegistry
+): Promise<void> {
+  const says = { cwd: `/${TRIAL}`, procStart: '1' };
+  const contents: Record<string, string> = {
+    '1.json': JSON.stringify({ ...says, status: 'busy' }),
+    '2.json': JSON.stringify({
+      ...says,
+      status: 'waiting',
+      waitingFor: 'permission prompt',
+    }),
+  };
+  // These timers keep the trial alive. Without them, one that waits for ever would end as if all was well.
+  const clock: Clock = {
+    ...CLOCK,
+    after: (ms, act) => {
+      const timer = setTimeout(act, ms);
+      return () => clearTimeout(timer);
+    },
+  };
+  const files: SessionFiles = {
+    names: async () => Object.keys(contents),
+    look: async (name) => ({ bytes: contents[name].length }),
+    read: async (name) => contents[name],
+  };
+  const source = reader({
+    files,
+    processes: {
+      isThere: () => true,
+      started: async (pids) => new Map(pids.map((pid) => [pid, '1'])),
+      isStarting: () => false,
+    },
+    // Where a start time is only compared.
+    platform: 'linux',
+    clock,
+    homes: [],
+  });
+  await new Promise<void>((resolve) => {
+    const nothing = () => undefined;
+    const reading = showSessionsOf({
+      source,
+      board,
+      hubId,
+      clock,
+      // Whatever is wrong shows in what the stream has.
+      onFault: nothing,
+      onNotShown: nothing,
+      onRead: () => {
+        reading.stop();
+        resolve();
+      },
+    });
+  });
 }
 
 /** The paths of the files that a page needs, without a link to somewhere else. */

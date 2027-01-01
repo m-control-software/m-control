@@ -1,0 +1,278 @@
+import { type ChildProcess, execFileSync, spawn } from 'child_process';
+import { once } from 'events';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { namesOf, sessionFilesIn } from '../src/node/files';
+import {
+  type Command,
+  startProgram,
+  startTimeCommand,
+} from '../src/node/powershell';
+import { isThere, startedInProc } from '../src/node/proc';
+import type { Clock } from '../src/sources';
+import { StartTimes, type StartTimesNotice } from '../src/start-times';
+
+/** The files, the processes and the helper as they are. What is done with them: the unit tests. */
+
+const WINDOWS = process.platform === 'win32';
+/** The first PowerShell of a runner takes seconds. The helper itself has 60 s. */
+const START_MS = 60_000;
+
+let dir: string;
+const running = new Set<ChildProcess>();
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude node-'));
+});
+afterEach(async () => {
+  for (const child of running) await end(child);
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
+});
+
+async function start(script = 'setInterval(() => {}, 1000)') {
+  const child = spawn(process.execPath, ['-e', script], { stdio: 'pipe' });
+  running.add(child);
+  await once(child, 'spawn');
+  return child as typeof child & { pid: number };
+}
+async function end(child: ChildProcess) {
+  running.delete(child);
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  child.kill('SIGKILL');
+  await once(child, 'exit');
+}
+async function until<T>(what: string, check: () => T | undefined | false) {
+  const limit = Date.now() + START_MS;
+  for (;;) {
+    const found = check();
+    if (found) return found;
+    if (Date.now() > limit) throw new Error(`In vain: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+describe('the session files', () => {
+  const signal = new AbortController().signal;
+  const config = () => path.join(dir, 'config');
+  const file = (name: string) => path.join(config(), 'sessions', name);
+  const files = () => sessionFilesIn(config());
+
+  it('are none without the folder, or without the config folder', async () => {
+    expect(await files().names()).toBeNull();
+    fs.mkdirSync(config());
+    expect(await files().names()).toBeNull();
+    fs.mkdirSync(path.join(config(), 'sessions'));
+    expect(await files().names()).toEqual([]);
+  });
+
+  it('are listed, looked at and read', async () => {
+    fs.mkdirSync(file(''), { recursive: true });
+    fs.writeFileSync(file('12.json'), '{"ż":1}');
+    expect(await files().names()).toEqual(['12.json']);
+    expect(await files().look('12.json')).toEqual({ bytes: 8 });
+    expect(await files().read('12.json', signal)).toBe('{"ż":1}');
+  });
+
+  it('can go away after the list', async () => {
+    fs.mkdirSync(file(''), { recursive: true });
+    expect(await files().look('12.json')).toBeNull();
+    expect(await files().read('12.json', signal)).toBeNull();
+  });
+
+  it('cannot be listed when something else has the name of the folder', async () => {
+    fs.mkdirSync(config());
+    fs.writeFileSync(path.join(config(), 'sessions'), '');
+    await expect(files().names()).rejects.toThrow();
+  });
+
+  it('are found through a link, and a link to nothing is a fault', async () => {
+    const real = path.join(dir, 'real');
+    fs.mkdirSync(path.join(real, 'sessions'), { recursive: true });
+    fs.symlinkSync(real, config(), 'junction');
+    expect(await files().names()).toEqual([]);
+    fs.rmSync(real, { recursive: true });
+    await expect(files().names()).rejects.toThrow();
+  });
+
+  it('are no links, no pipes and no folders', async () => {
+    fs.mkdirSync(file('13.json'), { recursive: true });
+    expect(await files().look('13.json')).toBeNull();
+    if (WINDOWS) return;
+    fs.writeFileSync(file('12.x.key'), 'secret');
+    fs.symlinkSync(file('12.x.key'), file('12.json'));
+    execFileSync('mkfifo', [file('14.json')]);
+    expect(await files().look('12.json')).toBeNull();
+    expect(await files().look('14.json')).toBeNull();
+  });
+
+  it('are in a home folder that can have two names', () => {
+    const link = path.join(dir, 'link');
+    fs.symlinkSync(dir, link, 'junction');
+    expect(namesOf(link)).toEqual([link, fs.realpathSync.native(dir)]);
+    const nothing = path.join(dir, 'nothing');
+    expect(namesOf(nothing)).toEqual([nothing]);
+  });
+});
+
+describe('a process', () => {
+  it('is there until it ends', async () => {
+    const child = await start();
+    expect(isThere(child.pid)).toBe(true);
+    // Others are there too, and belong to somebody else.
+    if (!WINDOWS) expect(isThere(1)).toBe(true);
+    expect(isThere(2 ** 30)).toBe(false);
+    expect(isThere(9_999_999_999)).toBe(false);
+    if (WINDOWS) return; // It gives the PID to another one at once.
+    await end(child);
+    expect(isThere(child.pid)).toBe(false);
+  });
+
+  it.runIf(process.platform === 'linux')(
+    'has a start time in /proc, and none after its end',
+    async () => {
+      const child = await start();
+      const found = await startedInProc([child.pid, 2 ** 30, process.pid]);
+      expect([...found.keys()]).toEqual([child.pid, process.pid]);
+      const [ofChild, ofTest] = [...found.values()].map(Number);
+      const line = fs.readFileSync(`/proc/${child.pid}/stat`, 'utf-8');
+      expect(line.split(' ')[21]).toBe(String(ofChild));
+      expect(ofChild).toBeGreaterThan(ofTest);
+      await end(child);
+      expect([...(await startedInProc([child.pid])).keys()]).toEqual([]);
+    }
+  );
+});
+
+describe('the helper', () => {
+  const clock: Clock = {
+    wall: Date.now,
+    elapsed: () => performance.now(),
+    after: (ms, act) => {
+      const timer = setTimeout(act, ms);
+      return () => clearTimeout(timer);
+    },
+  };
+  let times: StartTimes | undefined;
+  afterEach(() => times?.stop());
+
+  function helper(command: Command | null) {
+    const told: StartTimesNotice[] = [];
+    times = new StartTimes({
+      ownPid: process.pid,
+      clock,
+      start: startProgram(command),
+      onNotice: (notice) => told.push(notice),
+    });
+    const its = times;
+    return {
+      told,
+      ask: async (...pids: number[]) => [...(await its.started(pids))],
+      /** Until it has said so, and the word that it said. */
+      heard: (n = 1) => until('the helper says something', () => told[n - 1]),
+      stop: () => its.stop(),
+    };
+  }
+
+  /** In the place of PowerShell. */
+  const program = (script: string): Command => ({
+    file: process.execPath,
+    args: ['-e', script],
+    env: process.env,
+  });
+  const ANSWERS = `require('readline').createInterface({ input: process.stdin })
+    .on('line', (pid) => console.log(pid + ' 134115264000000000'))`;
+
+  it('answers, and is gone after it was stopped', async () => {
+    const h = helper(program(ANSWERS));
+    expect(await h.ask(12)).toEqual([]);
+    expect(await h.heard()).toMatchObject({ is: 'ready' });
+    expect(await h.ask(12, 13)).toEqual([
+      [12, '134115264000000000'],
+      [13, '134115264000000000'],
+    ]);
+    const { pid } = h.told[0] as { pid: number };
+    h.stop();
+    await until('it is gone', () => !isThere(pid));
+  });
+
+  it('ends', async () => {
+    const h = helper(program(''));
+    await h.ask(12);
+    expect(await h.heard()).toEqual({ is: 'ended' });
+  });
+
+  it('does not exist', async () => {
+    const h = helper({ ...program(''), file: path.join(dir, 'nothing') });
+    await h.ask(12);
+    expect(await h.heard()).toEqual({ is: 'not-started' });
+  });
+
+  it('is not looked for when nothing says where Windows is', async () => {
+    const h = helper(startTimeCommand({}));
+    await h.ask(12);
+    expect(h.told).toEqual([{ is: 'not-started' }]);
+  });
+
+  it('ends by itself when whoever started it was killed', async () => {
+    const child = `const child = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(ANSWERS)}],
+      { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+      console.log(child.pid); setInterval(() => {}, 1000);`;
+    const parent = await start(child);
+    let text = '';
+    parent.stdout?.on('data', (chunk) => (text += chunk));
+    const pid = Number(await until('it has a child', () => text.trim()));
+    expect(isThere(pid)).toBe(true);
+    await end(parent);
+    await until('the child is gone', () => !isThere(pid));
+  });
+
+  describe.runIf(WINDOWS)('as the PowerShell of Windows', () => {
+    const windows = () => startTimeCommand(process.env) as Command;
+    /** The same with a first statement of its own. */
+    const after = (statement: string): Command => {
+      const { args, ...rest } = windows();
+      return {
+        ...rest,
+        args: [...args.slice(0, -1), `${statement}; ${args.at(-1)}`],
+      };
+    };
+
+    it(
+      'knows when a process started, and nothing of one that is not there',
+      async () => {
+        const before = Date.now();
+        const child = await start();
+        const h = helper(windows());
+        await h.ask(child.pid);
+        expect(await h.heard()).toMatchObject({ is: 'ready' });
+        const [[pid, started], other] = await h.ask(child.pid, 2 ** 30);
+        expect(pid).toBe(child.pid);
+        const ms = Number(
+          (BigInt(started as string) - 116_444_736_000_000_000n) / 10_000n
+        );
+        // The clock of the kernel ticks every 16 ms.
+        expect(ms).toBeGreaterThanOrEqual(before - 50);
+        expect(ms).toBeLessThanOrEqual(Date.now());
+        expect(other).toEqual([2 ** 30, null]);
+      },
+      START_MS + 20_000
+    );
+
+    it(
+      'fails where a policy allows only the constrained language, and nothing else does',
+      async () => {
+        const h = helper(
+          after(
+            "$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'"
+          )
+        );
+        await h.ask(process.pid);
+        const { is } = await h.heard();
+        expect(['ended', 'nonsense', 'silent']).toContain(is);
+        expect(await h.ask(process.pid)).toEqual([]);
+      },
+      START_MS + 20_000
+    );
+  });
+});

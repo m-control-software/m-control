@@ -6,6 +6,7 @@ import {
   hubDemoMark,
   hubPort,
   hubPortVariable,
+  homeFolder,
   hubStateDir,
   whyNotThisFolder,
 } from '@m-control/core';
@@ -26,6 +27,7 @@ import { Devices } from './app/devices';
 import { noticesOf } from './app/notices';
 import { MINUTE_MS, cleanEveryHour, every } from './cleaning';
 import { compose } from './compose';
+import { readRealSessions } from './reading';
 
 /** How long a stop lets requests run, and how long it may take in all. */
 export const REQUESTS_MS = 3000;
@@ -97,6 +99,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     | Pick<ReturnType<typeof compose>, 'removeDevice' | 'listDevices'>
     | undefined;
   let demo: Demo | undefined;
+  let reading: ReturnType<typeof readRealSessions> | undefined;
   /** Empty at every start. Whoever finds sessions puts them there. */
   const board = new Board();
   /** What was wrong with the list of devices: see OpenDevicesFile. */
@@ -218,6 +221,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     if (phase === 'stopping') return;
     phase = 'stopping';
     demo?.stop();
+    reading?.stop();
     log.write('info', 'stopping', { reason });
     // Everything below has to be done by then.
     setTimeout(() => {
@@ -293,6 +297,15 @@ export async function runHub<Routes extends Record<string, Route>>({
         },
       });
       demo.play(SCENES[scene]);
+    } else {
+      reading = readRealSessions({
+        board,
+        hubId: known.hubId,
+        log,
+        env: process.env,
+        home: homeFolder(),
+        platform: process.platform,
+      });
     }
     const { api, streams } = (served = compose({
       board,
@@ -345,6 +358,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     );
   } catch (err) {
     demo?.stop();
+    reading?.stop();
     attempt('store-not-closed', () => store?.close());
     // It did not run, so the next `status` must not call this a crash.
     log.write('error', 'not-started', describeFault(err));

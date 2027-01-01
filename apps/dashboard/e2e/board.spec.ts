@@ -8,16 +8,16 @@ test('the board fills and empties while the page stays open', async ({
   demo,
 }) => {
   const lane = board.getByRole('complementary');
-  await expect(lane).toContainText('No agents');
+  await expect(lane).toContainText('No sessions');
 
   await demo.show({ scene: 'day' });
   await expect(noAgents(board)).toBeHidden();
   await expect(tiles(board)).toHaveCount(8);
-  await expect(lane).not.toContainText('No agents');
+  await expect(lane).not.toContainText('No sessions');
 
   await demo.show({ scene: 'empty' });
   await expect(noAgents(board)).toBeVisible();
-  await expect(lane).toContainText('No agents');
+  await expect(lane).toContainText('No sessions');
 });
 
 test('a session that begins to wait says so on its tile', async ({

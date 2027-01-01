@@ -14,8 +14,15 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/sessions.ts` | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old |
 | `packages/agents/src/check.ts` | What a source gave, checked once and copied |
 | `packages/agents/src/sources.ts` | Reads every source by itself, each with its own timer, limit and state. What the hub uses |
+| `packages/agents/src/claude-registry.ts` | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions |
+| `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
+| `packages/agents/src/claude-settings.ts` | Which config folder is read, and whether start times are off |
+| `packages/agents/src/processes.ts` | From "is the PID there" and two start times to what the process is |
+| `packages/agents/src/start-times.ts` | What is said to the one PowerShell that knows start times on Windows, and how it lives |
+| `packages/agents/src/node/` | The only code that opens files and starts a program: a few lines each |
+| `packages/agents/src/index.ts` | `claudeSource()` puts the reader together for this machine |
 
-There is no reader of a real agent here yet. B-109 brings the first.
+What the reader of Claude Code promises is the spec `claude-sessions`.
 
 ## Rules
 
@@ -42,12 +49,21 @@ A time limit protects the other sources only from one that waits. Nothing checks
 - **It gives `finished: true` only for the turn that ended last,** and `null` when it cannot tell. That word alone makes
   "Done, not read".
 
+## Rules for the session files of Claude Code
+
+- **They hold credentials, and so do the `.key` files next to them.** Only a name of digits and `.json` is opened. A field is
+  picked by its name in `parseFile()`, and a word is taken only from a list. The error of a parse or of a file is never
+  passed on: it quotes the text or the path.
+- **What only Windows does** is in `test/hub-sessions.int.test.ts` and `packages/agents/test/claude-node.int.test.ts`, which CI
+  runs there. The script of the helper stays one plain line without double quotes.
+
 ## Checks
 
 - `pnpm vitest run packages/agents`: needs no build.
 - `pnpm mutation --only=agents` changes the code here on purpose, and a pull request has to meet the threshold in
-  `stryker.agents.config.mjs`. The model below is left out of it.
+  `stryker.agents.config.mjs`. `src/node/`, the model below and the recordings are left out of it.
 - `packages/agents/test/model.test.ts` is a small world in random order, with the rules written down a second time. After a
   change of a rule, run it with some hundred seeds: change `SEEDS` there, and change it back.
 - `packages/agents/test/situations.ts` is the table of the situations that every agent has to get right. **An item that
-  brings a reader runs it on its recording.**
+  brings a reader runs it on its recording.** `claude-recorded.test.ts` does it for Claude, and says what a tile shows in every
+  recorded situation. `recording.ts` gives the files and processes of a recording at any time.

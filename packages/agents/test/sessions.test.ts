@@ -27,7 +27,7 @@ const statuses = (...steps: Partial<Reading>[]) =>
   story(...steps).map((s) => (s.verified ? s.status : `${s.status}?`));
 
 describe('what a session tells', () => {
-  it('is a session of the contract, with the number of its open requests', () => {
+  it('is a session of the contract, with the number of its open requests and its PID', () => {
     const session = only(
       new Watched().read({
         title: 'Write the model',
@@ -35,12 +35,13 @@ describe('what a session tells', () => {
         since: at('07:55:00'),
       })
     );
-    const { openRequests, ...rest } = session;
+    const { openRequests, pid, ...rest } = session;
     expect(AgentSession.parse({ ...rest, sensitivity: 'full' })).toEqual({
       ...rest,
       sensitivity: 'full',
     });
     expect(openRequests).toBe(0);
+    expect(pid).toBe(12);
     expect(rest).toEqual({
       hubId: '3b1f0c1e-7d7b-4e53-9a55-1c0f5f1c9e21',
       id: expect.any(String),

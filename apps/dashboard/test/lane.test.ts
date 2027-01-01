@@ -164,6 +164,6 @@ describe('the top of the lane', () => {
     hub.state.set(SIGNED_IN);
     hub.sessions.set([]);
     await settle();
-    expect(textOf('.lane h2')).toBe('No agents');
+    expect(textOf('.lane h2')).toBe('No sessions');
   });
 });
