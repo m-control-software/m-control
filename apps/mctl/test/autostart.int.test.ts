@@ -1,26 +1,22 @@
 import { spawnSync } from 'child_process';
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ENTRY,
-  checkAutostart,
-  runAutostart,
-} from '../apps/mctl/src/commands/autostart';
-import { PathKey } from './user-path';
+import { ENTRY, checkAutostart, runAutostart } from '../src/commands/autostart';
 
 /**
  * `mctl autostart` with the real reg.exe, in a key of the test and never in the list of what starts at logon. The rest of what it
- * says and does: apps/mctl/test/autostart.test.ts.
+ * says and does: autostart.test.ts.
  */
 describe.skipIf(process.platform !== 'win32')('the registry of Windows', () => {
-  let key: PathKey;
+  let key: string;
   let folder: string;
   let out: string;
 
   beforeEach(() => {
-    key = new PathKey();
+    key = `Software\\m-control-test-${randomUUID()}`;
     // With a letter that the code page of reg.exe may not have.
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'autostart ł-'));
     fs.writeFileSync(path.join(folder, 'm-control-window.exe'), '');
@@ -33,7 +29,7 @@ describe.skipIf(process.platform !== 'win32')('the registry of Windows', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    key.remove();
+    reg('delete', `HKCU\\${key}`, '/f');
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
@@ -43,7 +39,7 @@ describe.skipIf(process.platform !== 'win32')('the registry of Windows', () => {
     platform: 'win32' as const,
     kind: 'installed' as const,
     folder,
-    key: `HKCU\\${key.name}`,
+    key: `HKCU\\${key}`,
     node: process.execPath,
     run(command: string, args: string[]) {
       if (!command.endsWith('reg.exe'))
@@ -55,8 +51,8 @@ describe.skipIf(process.platform !== 'win32')('the registry of Windows', () => {
   const autostart = (command: string) => runAutostart([command], system());
 
   it('gets one entry, which can be switched off and on, and nothing is left', () => {
-    const run = `HKCU\\${key.name}\\Run`;
-    const switches = `HKCU\\${key.name}\\Explorer\\StartupApproved\\Run`;
+    const run = `HKCU\\${key}\\Run`;
+    const switches = `HKCU\\${key}\\Explorer\\StartupApproved\\Run`;
     expect(autostart('status')).toBe(1);
 
     expect(autostart('on')).toBe(0);
@@ -99,7 +95,7 @@ describe.skipIf(process.platform !== 'win32')('the registry of Windows', () => {
       'powershell',
       [
         ...['-NoProfile', '-NonInteractive', '-Command'],
-        `(Get-ItemProperty 'HKCU:\\${key.name}\\Run').'m-control'`,
+        `(Get-ItemProperty 'HKCU:\\${key}\\Run').'m-control'`,
       ],
       {
         encoding: 'utf8',

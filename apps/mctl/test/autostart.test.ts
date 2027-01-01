@@ -11,7 +11,7 @@ import {
 
 /**
  * `mctl autostart` and its part of `mctl doctor`, with a registry that is a map. The real reg.exe, in a key of the test:
- * test/autostart.int.test.ts. A real logon needs a person.
+ * autostart.int.test.ts. A real logon needs a person.
  */
 
 const RUN = 'KEY\\Run m-control';

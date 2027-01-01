@@ -8,7 +8,7 @@
 //
 // On Windows it also makes the program of the window and of the autostart (apps/kiosk), which has to start the hub, start it again
 // after a crash, leave it alone after a stop, and follow an update and a rollback while it runs. It has the window on the
-// screen of the runner, so that happens only in CI. What starts at logon is never changed here: test/autostart.int.test.ts.
+// screen of the runner, so that happens only in CI. What starts at logon is never changed here: apps/mctl/test/autostart.int.test.ts.
 //
 // Isolation: HOME/USERPROFILE, the commands (M_CONTROL_BIN_DIR) and the registry key
 // of chrome-bridge are throwaway, and the PATH is never changed. The ports of the hubs
