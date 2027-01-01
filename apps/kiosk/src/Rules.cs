@@ -173,11 +173,15 @@ namespace MControl.Kiosk
         public const int Size = 80, HoldMs = 1500;
 
         public static readonly string Script =
-            "(() => { let timer, x = 0, y = 0; const stop = () => clearTimeout(timer);"
-            + "addEventListener('pointerdown', (e) => { stop(); x = e.clientX; y = e.clientY;"
-            + "if (x >= innerWidth - " + Size + " && y <= " + Size + ") timer = setTimeout(() => chrome.webview.postMessage('" + Word + "'), " + HoldMs + ") }, true);"
-            + "addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 20) stop() }, true);"
-            + "for (const end of ['pointerup', 'pointercancel', 'blur']) addEventListener(end, stop, true) })()";
+            "(() => { let timer, held = null; const stop = () => { clearTimeout(timer); held = null };"
+            + "addEventListener('pointerdown', (e) => { stop(); if (e.clientX < innerWidth - " + Size + " || e.clientY > " + Size + ") return;"
+            + "held = { id: e.pointerId, x: e.clientX, y: e.clientY };"
+            + "timer = setTimeout(() => { stop(); chrome.webview.postMessage('" + Word + "') }, " + HoldMs + ") }, true);"
+            // Only of this finger: Windows also moves the mouse behind a finger, and then from somewhere else.
+            + "addEventListener('pointermove', (e) => { if (held?.id === e.pointerId && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 20) stop() }, true);"
+            + "for (const end of ['pointerup', 'pointercancel']) addEventListener(end, (e) => { if (held?.id === e.pointerId) stop() }, true);"
+            // What a browser does with a finger that stays on a link would take the finger away.
+            + "for (const other of ['contextmenu', 'dragstart']) addEventListener(other, (e) => { if (held) e.preventDefault() }, true) })()";
     }
 
     /// <summary>How long to wait before the next try to reach the hub, in milliseconds.</summary>

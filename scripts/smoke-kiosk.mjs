@@ -19,7 +19,7 @@
 // Isolation: as in smoke.mjs, a throwaway HOME, and a throwaway LOCALAPPDATA.
 // Exit codes: 0 fine or nothing to check here, 1 a problem, 2 the check could not run.
 
-/* global devicePixelRatio, document, innerHeight, innerWidth, location */
+/* global addEventListener, devicePixelRatio, document, innerHeight, innerWidth, location */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -399,9 +399,25 @@ async function check() {
   // Closed by hand, on its own screen: a finger stays in the corner, and then says so.
   const [width] = was.split('x').map(Number);
   await hands.do('type');
+  await page.evaluate(() => {
+    globalThis.fingers = [];
+    for (const type of 'pointerdown pointerup pointercancel contextmenu'.split(
+      ' '
+    ))
+      addEventListener(
+        type,
+        (e) =>
+          globalThis.fingers.push(
+            `${type} ${e.pointerType} ${e.pointerId} at ${e.clientX},${e.clientY} ${Math.round(e.timeStamp)}`
+          ),
+        true
+      );
+  });
   const ask = async () => {
     from = readLog().length;
     await hands.do(`hold ${width - 30} 30 1900`);
+    const seen = await page.evaluate(() => globalThis.fingers.splice(0));
+    console.log(`    what the page saw of the finger: ${seen.join('; ')}`);
     await logged(/somebody holds the corner/, from);
   };
   await ask();
