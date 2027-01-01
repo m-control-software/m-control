@@ -3,8 +3,14 @@ import {
   type SessionFiles,
   claudeRegistry,
 } from '@m-control/agents';
-import { type AgentSession, type Route, STREAM } from '@m-control/contracts';
+import {
+  type AgentSession,
+  ROUTES,
+  type Route,
+  STREAM,
+} from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
+import { randomUUID } from 'crypto';
 import type { Handlers } from './adapters/api';
 import { BUILD_AGAIN, type PageFile } from './adapters/page';
 import { secrets } from './adapters/secrets';
@@ -14,6 +20,7 @@ import { Board } from './app/board';
 import { frameOf, framesOf, show } from './app/demo';
 import { SCENES, type Scene } from './app/demo-scenes';
 import { Devices } from './app/devices';
+import { Settings } from './app/settings';
 import { compose } from './compose';
 import { addressOf, factsOf } from './domain/gate';
 import { CLOCK, showSessionsOf } from './reading';
@@ -30,7 +37,11 @@ export async function checkHub<
   Routes extends Record<string, Route> & { health: Route },
 >(
   routes: Routes,
-  handlersOf: (devices: Devices, board: Board) => Handlers<Routes>,
+  handlersOf: (
+    devices: Devices,
+    board: Board,
+    settings: Settings
+  ) => Handlers<Routes>,
   page: readonly PageFile[],
   migrations = MIGRATIONS,
   scenes: Record<string, Scene> = SCENES,
@@ -48,6 +59,12 @@ export async function checkHub<
     onSignIn: (device) => board.putDevice(device),
     onNotSaved: nothing,
   });
+  const settings = new Settings({
+    kept: store.settings,
+    board,
+    hubId: devices.hubId,
+    onNotUsed: nothing,
+  });
   let fault: unknown;
   const { api, streams, removeDevice } = compose({
     board,
@@ -58,7 +75,7 @@ export async function checkHub<
     notices: [],
     actionLog: store.actions,
     routes,
-    handlers: handlersOf(devices, board),
+    handlers: handlersOf(devices, board, settings),
     page,
     onFault: (_route, err) => (fault = err),
     onNotResumed: nothing,
@@ -81,8 +98,9 @@ export async function checkHub<
 
   // No port is opened: the API gets the requests in memory. Any address does.
   const address = addressOf(1);
-  const get = async (path: string, headers = {}) => {
+  const get = async (path: string, headers = {}, init: RequestInit = {}) => {
     const request = new Request(address.origin + path, {
+      ...init,
       headers: { host: address.host, ...headers },
     });
     const answer = await api.fetch(request, address);
@@ -94,7 +112,10 @@ export async function checkHub<
   /** The sessions of the trial that the last snapshot had. */
   let read = '';
   /** What the stream says to a device, over a WebSocket that is none. */
-  const listen = (credential: string, meanwhile = nothing) => {
+  const listen = async (
+    credential: string,
+    meanwhile: () => unknown = nothing
+  ) => {
     const said: string[] = [];
     const headers = new Headers({ host: address.host });
     const facts = factsOf(headers, address.origin + STREAM.path);
@@ -113,7 +134,7 @@ export async function checkHub<
     connection.onMessage({
       data: JSON.stringify({ type: 'hello', credential, cursor: null }),
     });
-    meanwhile();
+    await meanwhile();
     connection.onClose();
     if (fault !== undefined) throw fault;
     return said.join(', ');
@@ -122,11 +143,26 @@ export async function checkHub<
   const signIn = () => devices.signIn(devices.newCode());
   const removed = await signIn();
   let heard = '';
-  const told = listen((await signIn()).credential, () => {
-    heard = listen(
+  const told = await listen((await signIn()).credential, async () => {
+    heard = await listen(
       removed.credential,
       () => void removeDevice(removed.device.id)
     );
+  });
+  /** Asks as this device for another alert limit. */
+  const change = async (credential: string, alertMin: number) => {
+    const { method, path: where } = ROUTES.changeSettings;
+    const headers = {
+      authorization: `Bearer ${credential}`,
+      'content-type': 'application/json',
+    };
+    const idempotencyKey = randomUUID();
+    const body = JSON.stringify({ idempotencyKey, alertMin });
+    return (await get(where, headers, { method, body })).status;
+  };
+  let changed: number | undefined;
+  const toldOfChange = await listen((await signIn()).credential, async () => {
+    changed = await change((await signIn()).credential, 15);
   });
   const authorization = `Bearer ${devices.cliCredential}`;
   const { path } = routes.health;
@@ -139,7 +175,7 @@ export async function checkHub<
     ['A request without a credential', 401, await ask('/api/-')],
     ['One with a credential', 404, await ask('/api/-', { authorization })],
     ['The stream without a WebSocket', 400, await ask(STREAM.path)],
-    ['The stream', 'start, snapshot', listen(devices.cliCredential)],
+    ['The stream', 'start, snapshot', await listen(devices.cliCredential)],
     [
       'The stream with two sessions that were read',
       'awaiting-permission, working',
@@ -154,7 +190,19 @@ export async function checkHub<
     [
       'The credential of a removed browser',
       'closed with 4401',
-      listen(removed.credential),
+      await listen(removed.credential),
+    ],
+    ['A browser that changes a limit', 200, changed],
+    [
+      'The stream of a browser while a limit changes',
+      // The other one signs in before it does that.
+      'start, snapshot, changed, changed',
+      toldOfChange,
+    ],
+    [
+      'The command line that changes a limit',
+      403,
+      await change(devices.cliCredential, 20),
     ],
     ['The page', 200, start.status],
     [

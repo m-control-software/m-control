@@ -229,7 +229,8 @@ export class Shell {
    * a section, up and down first go to its own controls, and scroll it when there is none: what is above the
    * first one and below the last one has to be reached too. One without any control is a stop itself when it
    * scrolls, and then up and down only scroll it. From the list of the sections, right leads into the page, whatever
-   * is nearer. An open notice keeps the focus: only its own controls get it.
+   * is nearer, and up and down go through the list first: one that is scrolled away lies behind "Close". An open
+   * notice keeps the focus: only its own controls get it.
    */
   private move(event: KeyboardEvent) {
     const { key } = event;
@@ -268,11 +269,11 @@ export class Shell {
     )
       return;
     let to: HTMLElement | undefined;
-    const page = from?.closest('.page');
-    if (page && (key === 'ArrowUp' || key === 'ArrowDown')) {
-      to = next(controls.filter((one) => page.contains(one)));
+    const part = from?.closest('.page, .sections-list');
+    if (part && (key === 'ArrowUp' || key === 'ArrowDown')) {
+      to = next(controls.filter((one) => part.contains(one)));
       // The browser scrolls it.
-      if (!to && (from === page || canScroll(page, key))) return;
+      if (!to && (from === part || canScroll(part, key))) return;
     }
     if (key === 'ArrowRight' && from?.closest('.sections'))
       to = next(controls.filter((one) => one.closest('.page')));

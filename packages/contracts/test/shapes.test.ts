@@ -10,7 +10,9 @@ import {
   ErrorCode,
   ROUTES,
   Scope,
+  SharedSettings,
   SESSION_CONTENT,
+  SETTING_DEFAULTS,
   STREAM,
   StreamMessage,
   StreamSnapshot,
@@ -128,6 +130,7 @@ describe('the declared scopes', () => {
     expect(list).toEqual([
       'GET /api/health: public',
       'POST /api/sign-in: public',
+      'POST /api/settings: admin',
     ]);
   });
 
@@ -136,13 +139,14 @@ describe('the declared scopes', () => {
     expect(Object.fromEntries(list)).toEqual({
       sessions: 'status',
       devices: 'admin',
+      settings: 'status',
     });
     for (const [, scope] of list) expect(Scope.options).toContain(scope);
   });
 });
 
 describe('the stream', () => {
-  it('has a list in the snapshot for every topic', () => {
+  it('has a place in the snapshot for every topic', () => {
     expect(Object.keys(StreamSnapshot.shape)).toEqual([
       'type',
       'cursor',
@@ -169,6 +173,18 @@ describe('the stream', () => {
       NOT_ALLOWED: 4000 + ERROR_STATUS.NOT_ALLOWED,
     });
     expect(others).toEqual({ STOPPED: 1001, TOO_LARGE: 1009, TOO_MANY: 1013 });
+  });
+});
+
+describe('the settings', () => {
+  it('begin with the two limits of the design, which are valid', () => {
+    expect(SETTING_DEFAULTS).toEqual({ alertMin: 10, takeoverMin: 30 });
+    const { hubId } = session;
+    expect(SharedSettings.parse({ hubId, ...SETTING_DEFAULTS })).toEqual({
+      hubId,
+      alertMin: 10,
+      takeoverMin: 30,
+    });
   });
 });
 

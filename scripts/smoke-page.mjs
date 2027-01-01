@@ -15,7 +15,8 @@
 //   6. What is in smoke-page-stream.mjs: the page follows a hub that ends, hangs and comes back.
 //   7. What is in smoke-page-demo.mjs: the page of a demo hub, next to the real one, says that it is one.
 //   8. What is in smoke-page-tiles.mjs: the tiles of the board, in every window.
-//   9. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
+//   9. What is in smoke-page-limits.mjs: the limits that all screens share, in two browsers.
+//  10. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
 //
 // --shots=<folder> writes a picture of each layout, for somebody to look at.
 //
@@ -36,6 +37,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LIMIT, launchChrome } from './chrome.mjs';
 import { checkDemo } from './smoke-page-demo.mjs';
 import { checkDevices } from './smoke-page-devices.mjs';
+import { checkLimits } from './smoke-page-limits.mjs';
 import { checkSettings } from './smoke-page-settings.mjs';
 import { checkShell } from './smoke-page-shell.mjs';
 import { checkStream } from './smoke-page-stream.mjs';
@@ -252,6 +254,7 @@ async function check() {
     openFile,
   });
   await windowed.close();
+  await checkLimits({ hub, newContext, openTab, openFile });
   await checkDevices({ hub, newContext, openTab, openFile });
 
   const seconds = ((Date.now() - began) / 1000).toFixed(1);

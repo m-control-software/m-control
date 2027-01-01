@@ -1,7 +1,7 @@
 import type { AgentSession, Device, Scope } from '@m-control/contracts';
 import { describe, expect, it } from 'vitest';
 import { viewOf } from '../src/domain/view';
-import { deviceOf, knownOf, sessionOf } from './entities';
+import { HUB, deviceOf, knownOf, sessionOf } from './entities';
 
 /** Who may see what: the tables of the design of B-115, decision 4, row by row. */
 
@@ -72,5 +72,18 @@ describe('a device', () => {
       expect(
         viewOf(deviceOf(9, place, ...scopes), 'devices', knownOf(1))
       ).toEqual(sees ? knownOf(1) : undefined);
+  });
+});
+
+describe('the settings', () => {
+  const settings = { hubId: HUB, alertMin: 10, takeoverMin: 30 };
+  it.each<[string, Scope[], boolean]>([
+    ['with status', ['status'], true],
+    ['with everything else', ['content', 'control', 'admin'], false],
+  ])('are for a device %s: %#', (_what, scopes, sees) => {
+    for (const place of ['this-machine', 'elsewhere'] as const)
+      expect(viewOf(deviceOf(9, place, ...scopes), 'settings', settings)).toBe(
+        sees ? settings : undefined
+      );
   });
 });

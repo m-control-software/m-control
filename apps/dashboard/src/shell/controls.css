@@ -58,6 +58,16 @@
   --size: var(--icon-button);
 }
 
+/* It keeps the focus, and does nothing. */
+.btn[aria-disabled='true'] {
+  cursor: default;
+  opacity: var(--state-disabled);
+}
+
+.btn[aria-disabled='true']::before {
+  display: none;
+}
+
 /* One of several, of which one is chosen. */
 .pick {
   min-width: 0;
@@ -107,7 +117,7 @@
   opacity: var(--state-press);
 }
 
-.btn:active {
+.btn:active:not([aria-disabled='true']) {
   transform: scale(var(--press-scale));
 }
 

@@ -133,11 +133,11 @@ describe('show', () => {
     board.putSession(sessionOf(1, { hubId: HUB }));
     board.putSession(sessionOf(99));
     const seen: string[] = [];
-    board.listen(({ after, before }) =>
-      seen.push(
-        `${after ? 'put' : 'gone'} ${Number((after ?? before)?.id.slice(-12))}`
-      )
-    );
+    board.listen(({ topic, after, before }) => {
+      if (topic !== 'sessions') return;
+      const { id } = (after ?? before)!;
+      seen.push(`${after ? 'put' : 'gone'} ${Number(id.slice(-12))}`);
+    });
     const sessions = frameOf(HUB, SCENES.day, 0, AT).slice(0, 2);
     show(board, sessions);
     expect(board.all('sessions')).toEqual(sessions);

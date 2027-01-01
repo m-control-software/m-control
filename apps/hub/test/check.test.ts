@@ -4,13 +4,15 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { claudeRegistry } from '@m-control/agents';
-import { ROUTES } from '@m-control/contracts';
+import { ROUTES, type SettingsChange } from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
 import { StreamSockets } from '../src/adapters/stream-ws';
 import { Board } from '../src/app/board';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { SCENES } from '../src/app/demo-scenes';
+import { Refused } from '../src/app/refused';
+import { Settings } from '../src/app/settings';
 import { EventStream } from '../src/app/stream';
 import { MIGRATIONS } from '../src/adapters/store/migrations';
 import { checkHub } from '../src/check';
@@ -19,9 +21,10 @@ import { PAGE_FILES, writePage } from './page-folder';
 
 /** What the installer tries before it switches to a version (`--check`). */
 
-const handlers = (devices: Devices) => ({
+const handlers = (devices: Devices, _board: Board, settings: Settings) => ({
   health,
   signIn: ({ code }: { code: string }) => devices.signIn(code),
+  changeSettings: (change: SettingsChange) => settings.change(change),
 });
 
 let root: string;
@@ -57,7 +60,7 @@ describe('checkHub', () => {
     await expect(
       checkHub(
         ROUTES,
-        (devices) => ({ ...handlers(devices), health: broken }),
+        (...parts) => ({ ...handlers(...parts), health: broken }),
         page()
       )
     ).rejects.toThrow('it has no legs');
@@ -68,7 +71,7 @@ describe('checkHub', () => {
     await expect(
       checkHub(
         ROUTES,
-        (devices) => ({ ...handlers(devices), health: odd }),
+        (...parts) => ({ ...handlers(...parts), health: odd }),
         page()
       )
     ).rejects.toThrow();
@@ -124,6 +127,44 @@ describe('checkHub', () => {
     vi.spyOn(Board.prototype, 'removeDevice').mockReturnValue(undefined);
     await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
       'another browser'
+    );
+  });
+
+  it('is not content without the change of a setting, or with one that says no', async () => {
+    const { health: healthRoute, signIn } = ROUTES;
+    const routes = { health: healthRoute, signIn };
+    await expect(checkHub(routes, handlers, page())).rejects.toThrow(
+      'A browser that changes a limit is answered with 404'
+    );
+    await expect(
+      checkHub(
+        ROUTES,
+        (...parts) => ({
+          ...handlers(...parts),
+          changeSettings: () => {
+            throw new Refused('NOT_FOUND', 'There is no such setting.');
+          },
+        }),
+        page()
+      )
+    ).rejects.toThrow('A browser that changes a limit');
+  });
+
+  it('is not content when the command line may change a setting', async () => {
+    const routes = {
+      ...ROUTES,
+      changeSettings: { ...ROUTES.changeSettings, scope: 'status' as const },
+    };
+    await expect(checkHub(routes, handlers, page())).rejects.toThrow(
+      'The command line that changes a limit is answered with 200'
+    );
+  });
+
+  it('is not content when no other browser hears of a changed setting', async () => {
+    const show = vi.spyOn(Board.prototype, 'putSettings');
+    show.mockReturnValue(undefined);
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'The stream of a browser while a limit changes'
     );
   });
 

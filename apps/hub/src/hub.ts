@@ -25,6 +25,7 @@ import { Demo, sceneIn } from './app/demo';
 import { SCENES, type SceneName } from './app/demo-scenes';
 import { Devices } from './app/devices';
 import { noticesOf } from './app/notices';
+import { Settings } from './app/settings';
 import { MINUTE_MS, cleanEveryHour, every } from './cleaning';
 import { compose } from './compose';
 import { readRealSessions } from './reading';
@@ -43,7 +44,11 @@ export interface HubOptions<Routes extends Record<string, Route>> {
   /** The scene of a demo hub, whose sessions are all made up. Without it, this is a real hub. */
   demo?: SceneName;
   routes: Routes;
-  handlersOf(devices: Devices, board: Board): Handlers<Routes>;
+  handlersOf(
+    devices: Devices,
+    board: Board,
+    settings: Settings
+  ): Handlers<Routes>;
   /** The layouts of the store. Only a test has other ones. */
   migrations?: readonly Migration[];
 }
@@ -284,6 +289,13 @@ export async function runHub<Routes extends Record<string, Route>>({
     if (isDemo) fs.writeFileSync(hubDemoMark(stateDir), MARK);
     const opened = (store = await openTheStore());
     const known = (devices = await openDevices());
+    const settings = new Settings({
+      kept: opened.settings,
+      board,
+      hubId: known.hubId,
+      onNotUsed: (setting) =>
+        log.write('warn', 'setting-not-used', { setting }),
+    });
     // The one place where sessions come from. A demo takes it instead of a real source, and never
     // next to one. Before the server, so that nobody sees the board without them.
     if (scene !== undefined) {
@@ -330,7 +342,7 @@ export async function runHub<Routes extends Record<string, Route>>({
         devicesFault,
       }),
       routes,
-      handlers: handlersOf(known, board),
+      handlers: handlersOf(known, board, settings),
       page: openPage(),
       onFault: (route, fault) =>
         log.write('error', 'request-failed', {

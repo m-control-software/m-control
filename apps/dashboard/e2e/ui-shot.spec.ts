@@ -48,7 +48,7 @@ test('ui:shot names the places when there is none of that name', async () => {
   await expect(run).rejects.toMatchObject({
     code: 1,
     stderr:
-      "ui-shot: the page has no place 'nowhere'. It has settings, settings/appearance, settings/keyboard, settings/about, kitchen-sink.\n",
+      "ui-shot: the page has no place 'nowhere'. It has settings, settings/alerts, settings/appearance, settings/keyboard, settings/about, kitchen-sink.\n",
   });
   expect(await readdir(out), 'pictures of nothing').toEqual([]);
 });

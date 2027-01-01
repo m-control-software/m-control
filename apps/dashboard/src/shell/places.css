@@ -229,8 +229,98 @@ mc-settings h3 {
   align-items: start;
 }
 
+/* One column, as wide as one of two. */
+.cols.is-one {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, calc(var(--u) * 95)), 1fr)
+  );
+}
+
 [data-layout='ultrawide'] :is(.page header, .cols) {
   max-width: calc(var(--u) * 330);
+}
+
+/* ── the limits of a wait ── */
+/* Never wider than its page: what has no room gets narrower or goes below. */
+.cols.is-one > *,
+.limits {
+  min-width: 0;
+}
+
+.limits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-5);
+  margin: var(--sp-5) 0;
+}
+
+/* The bar of a tile, large enough to read its marks. */
+.limits .wait {
+  position: relative;
+  inset: auto;
+  height: var(--sp-5);
+}
+
+/*
+ * "Alert" is below its mark, and moves aside where "0" or "Takeover" is. The first column ends half a word before the
+ * mark, and is never narrower than its own text.
+ */
+.limits-scale {
+  display: grid;
+  grid-template-columns:
+    minmax(min-content, calc(var(--wait-mark-at) - var(--u) * 6))
+    minmax(min-content, 1fr) auto;
+  column-gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  font-size: var(--fs-text);
+  line-height: var(--lh-label);
+  color: var(--c-mute);
+}
+
+.limits-scale :nth-child(2) {
+  color: var(--c-ink);
+}
+
+/* Where there is no room for both beside each other, the buttons go below the name. */
+mc-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.step-name {
+  font-size: var(--fs-text);
+  line-height: var(--lh-label);
+}
+
+/* As wide for every value, so that no button moves. In the narrowest window "120 min" takes two lines. */
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: calc(2 * (var(--touch-often) + var(--sp-1)) + var(--u) * 20);
+  max-width: 100%;
+}
+
+.step output {
+  flex: 1 1 calc(var(--u) * 20);
+  min-width: 0;
+  font-size: var(--fs-item);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-solid);
+  text-align: center;
+}
+
+.step .btn {
+  width: var(--touch-often);
+  min-width: var(--touch);
+  min-height: var(--touch-often);
+  flex: 0 1 auto;
+  font-size: var(--fs-action);
 }
 
 /* Three in a row, or two where three have no room. */

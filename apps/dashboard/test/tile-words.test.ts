@@ -1,5 +1,9 @@
-import type { AgentSession, SessionStatus } from '@m-control/contracts';
-import { STATUSES } from '@m-control/tokens';
+import {
+  type AgentSession,
+  SETTING_DEFAULTS,
+  type SessionStatus,
+} from '@m-control/contracts';
+import { STATUSES, WAIT_LIMITS } from '@m-control/tokens';
 import { describe, expect, it } from 'vitest';
 import { hiddenWords, tileWords } from '../src/tile/words';
 import { sessionOf } from './fake-hub';
@@ -21,10 +25,18 @@ const session = (more: Partial<AgentSession> = {}) =>
     ...more,
   });
 const live = (more: Partial<AgentSession> = {}) =>
-  tileWords(session(more), { now: NOW, silentSince: null });
+  tileWords(session(more), {
+    now: NOW,
+    silentSince: null,
+    limits: WAIT_LIMITS,
+  });
 /** The hub was heard three minutes ago, and not since. */
 const silent = (more: Partial<AgentSession> = {}, heard = NOW - 3 * MIN) =>
-  tileWords(session(more), { now: NOW, silentSince: heard });
+  tileWords(session(more), {
+    now: NOW,
+    silentSince: heard,
+    limits: WAIT_LIMITS,
+  });
 
 describe('a session that the hub reads', () => {
   it('has its names, where it runs, and how old the reading is', () => {
@@ -281,5 +293,35 @@ describe('the spot for those that are not shown', () => {
     );
     // As the hub does not answer.
     expect(hiddenWords(4, null).more).toBe('');
+  });
+});
+
+describe('the bar of a wait', () => {
+  const waited = (minutes: number, alertMin: number, takeoverMin: number) => {
+    const words = tileWords(
+      session({
+        status: 'awaiting-input',
+        statusSince: ago(minutes * MIN),
+      }),
+      { now: NOW, silentSince: null, limits: { alertMin, takeoverMin } }
+    );
+    return [words.waited, Math.round(words.markAt * 10) / 10];
+  };
+
+  it.each([
+    [15, 10, 30, [50, 33.3]],
+    [15, 10, 60, [25, 16.7]],
+    [15, 20, 60, [25, 33.3]],
+    [70, 20, 60, [100, 33.3]],
+    [0, 115, 120, [0, 95.8]],
+  ])(
+    'after %d min, with the limits %d and %d, is this full and has its mark there: %j',
+    (minutes, alertMin, takeoverMin, is) => {
+      expect(waited(minutes, alertMin, takeoverMin)).toEqual(is);
+    }
+  );
+
+  it('begins with the limits of the design, and so does a hub', () => {
+    expect(SETTING_DEFAULTS).toEqual(WAIT_LIMITS);
   });
 });

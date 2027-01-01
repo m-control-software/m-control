@@ -101,6 +101,7 @@ export class EventStream {
         cursor: cursors.seal(board.last, device),
         sessions: visible('sessions'),
         devices: visible('devices'),
+        settings: visible('settings')[0] ?? null,
       });
     return board.listen((change) => {
       try {
