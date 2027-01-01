@@ -81,9 +81,9 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 6. What only Windows shows
 
-- [ ] 6.1 `test/hub-sessions.int.test.ts` on Windows: three profiles, one PowerShell below the hub, and every
+- [x] 6.1 `test/hub-sessions.int.test.ts` on Windows: three profiles, one PowerShell below the hub, and every
       session verified. The commit says what the test costs there.
-- [ ] 6.2 The steps for the owner of `design.md` go into the HANDOFF, with W2, W5 and W6 as "not verified".
+- [x] 6.2 The steps for the owner of `design.md` go into the HANDOFF, with W2, W5 and W6 as "not verified".
 
 ## 7. Documents and the end
 

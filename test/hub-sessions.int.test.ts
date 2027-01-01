@@ -415,8 +415,9 @@ describe.runIf(WINDOWS)(
       await client.seesAll(3, { verified: true }, HELPER_MS);
       expect(powershellsOf(hub)).toEqual([await helperOf(box)]);
       const { length } = client.got;
-      // Three reads of each, and none of them is without its start time.
-      await until('the reading goes on', () => client.got.length > length + 6);
+      // Of a reading that has only got newer a page hears every 5 s, and of one without a start time at once.
+      // So these three stand for some five reads of each.
+      await until('the reading goes on', () => client.got.length > length + 2);
       const said = client.got
         .slice(length)
         .flatMap((m) =>

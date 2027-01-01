@@ -9,7 +9,7 @@
 
 ### Requirement: The sessions are read from the config folder of each profile
 m-control SHALL read the sessions of Claude Code from the folder `sessions` in the config folder of each profile of
-Claude Code, and SHALL read no other folder. While the config names no profile of Claude Code, or cannot be used, there
+Claude Code, and SHALL read no other config folder. While the config names no profile of Claude Code, or cannot be used, there
 SHALL be one: the folder that the variable `CLAUDE_CONFIG_DIR` names in the environment of the hub, and `.claude` in the home
 folder of the user when the variable is not set or empty.
 
