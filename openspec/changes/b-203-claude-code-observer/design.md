@@ -195,6 +195,9 @@ the attack, gave the same.
   In the recordings it is one of three to ten, because the recorder saw a line up to 0.25 s late. With a log that is
   300 ms later still: 7 of 20 in VS Code, 5 of 20 in the desktop app. Nothing is raised by "Idle", and the result
   counts from the time of the answer.
+- **A false alarm when a read hits the `busy` of 15 ms** between the end of a turn and a menu that was typed in it: 1 or 2
+  of 100 such menus. Then something had worked after the answer, so the answer does not count, and the menu lights up
+  until it is closed.
 - **A miss when the clock of the computer is set back** between a prompt and its answer: "Idle" for that turn.
 
 ### 3. `dialog open`
@@ -213,8 +216,8 @@ check on, Claude Code asks "stay in auto mode or leave it". The turn stands stil
    kind, so "Probably needs an answer". It does not matter whether a read saw `busy`.
 2. **The last turn finished or failed** → no request at all. The reading is the one of that turn. The log had the end
    in both recordings: 43 ms before the dialog in the second one, 4 s before it in the first. **But not when a read
-   still saw `busy` more than a second after that end:** then something else worked until the dialog opened, such as a
-   helper.
+   still saw `busy` more than a second after that end, and none saw `idle` or `shell` since:** then something else
+   worked until the dialog opened, such as a helper.
 3. **Else nothing changes:** the reader hands in `dialog`, and the model of B-201 makes a wait of it when a turn ran
    just before, else a menu.
 

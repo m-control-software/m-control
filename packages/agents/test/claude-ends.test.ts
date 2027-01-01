@@ -14,7 +14,7 @@ class Chat extends MadeUp {
   private w!: ReturnType<MadeUp['watched']>;
   private file: Record<string, unknown> = {
     sessionId: ID,
-    startedAt: this.began - 60 * SECOND,
+    startedAt: this.began - 3600 * SECOND,
   };
 
   /** In ms since the first read. */
@@ -59,6 +59,18 @@ class Chat extends MadeUp {
     };
     this.session(PID, this.file);
     return this;
+  }
+  opensDialog(): this {
+    return this.says('waiting', { waitingFor: 'dialog open' });
+  }
+  calls(change = {}): this {
+    return this.writes('assistant', 'tool_use', change);
+  }
+  fails(change = {}): this {
+    return this.writes('assistant', 'stop_sequence', {
+      isApiErrorMessage: true,
+      ...change,
+    });
   }
   prompts(): this {
     return this.says('busy', { promptedAt: this.clock.wall() - 5 }).writes(
@@ -279,7 +291,346 @@ describe('an answer that is old', () => {
   });
 });
 
+describe('a turn that ends with an error', () => {
+  it('has failed since then, until the next turn', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(500);
+    chat.fails();
+    await chat.until(520);
+    chat.says('idle');
+    expect(await chat.until(3000)).toEqual(['failed', 'failed', 'failed']);
+    expect(chat.tile).toEqual(['failed', 500]);
+    chat.prompts();
+    expect(await chat.until(4000)).toEqual(['working']);
+    chat.answers().says('idle');
+    expect(await chat.until(5000)).toEqual(['done']);
+  });
+
+  it('is an answer that was cut, after three more tries', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(500);
+    for (let ms = 1000; ms <= 3000; ms += 1000) {
+      chat.writes('assistant', 'max_tokens');
+      chat.writes('user', undefined, { isMeta: true });
+      expect(await chat.until(ms)).toEqual(['working']);
+    }
+    chat.writes('assistant', 'max_tokens').fails().says('idle');
+    expect(await chat.until(4000)).toEqual(['failed']);
+  });
+
+  it('is told after a start of the hub too, also when its log cannot be opened at once', async () => {
+    const chat = new Chat().answered().fails({ ago: 30_000 }).says('idle');
+    expect(await chat.first()).toBe('failed');
+    const late = new Chat().answered().fails({ ago: 30_000 }).says('idle');
+    const text = late.logs[ID];
+    late.logs[ID] = () => Promise.reject(new Error('EBUSY'));
+    expect(await late.first()).toBe('idle');
+    late.logs[ID] = text;
+    expect(await late.until(1000)).toEqual(['failed']);
+  });
+
+  it('is over when the chat is taken up again', async () => {
+    const inNewProcess = new Chat().fails({ ago: 30_000 });
+    inNewProcess.says('idle', { startedAt: inNewProcess.clock.wall() });
+    expect(await inNewProcess.first()).toBe('idle');
+    const inSameOne = new Chat().fails({ ago: 30_000 });
+    inSameOne.says('idle', { sessionSince: inSameOne.clock.wall() });
+    expect(await inSameOne.first()).toBe('idle');
+  });
+});
+
+const WAITS = 'awaiting-input?';
+
+describe('a dialog', () => {
+  it('that stops a turn is a wait, however short the turn was', async () => {
+    for (let offset = 0; offset < 1000; offset += 100) {
+      const chat = new Chat().answered().says('idle');
+      await chat.first();
+      await chat.until(1000 + offset);
+      chat.prompts();
+      await chat.until(1300 + offset);
+      chat.opensDialog();
+      await chat.until(1400 + offset);
+      chat.calls({ ago: 110 });
+      // The next read, or the second look of the one before that has not ended yet.
+      const before = Math.floor((1300 + offset) / SECOND);
+      await chat.until((before + 1) * SECOND + 400);
+      expect([offset, chat.tiles]).toEqual([offset, ['awaiting-input']]);
+      expect(await chat.until(6000)).toContain(WAITS);
+      expect(chat.tile).toEqual(['awaiting-input', 1300 + offset]);
+      chat.says('busy');
+      expect(await chat.until(7000)).toEqual(['working']);
+    }
+  });
+
+  it('that stopped a turn before the hub started is one, also when the log fails at first', async () => {
+    const stopped = () =>
+      new Chat()
+        .answered()
+        .writes('user', undefined, { ago: 30_000 })
+        .calls({ ago: 29_000 })
+        .opensDialog();
+    expect(await stopped().first()).toBe(WAITS);
+    const late = stopped();
+    const text = late.logs[ID];
+    late.logs[ID] = () => Promise.reject(new Error('EBUSY'));
+    late.says('waiting', {
+      waitingFor: 'dialog open',
+      statusUpdatedAt: late.clock.wall() - 28_000,
+    });
+    expect(await late.first()).toBe('idle?');
+    late.logs[ID] = text;
+    expect(await late.until(3000)).toEqual([WAITS, WAITS, WAITS]);
+  });
+
+  it('is a menu in a session with a result, which stays as it was', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(500);
+    chat.answers().says('idle');
+    await chat.until(2500);
+    chat.opensDialog();
+    expect(new Set(await chat.until(30_000))).toEqual(new Set(['done']));
+    expect(chat.tile).toEqual(['done', 500]);
+    chat.says('idle');
+    expect(await chat.until(32_000)).toEqual(['done', 'done']);
+    // Opened and closed between two reads.
+    chat.says('idle');
+    expect(await chat.until(33_000)).toEqual(['done']);
+    expect(chat.tile).toEqual(['done', 500]);
+  });
+
+  it('is a menu after a turn that failed, and after an old answer', async () => {
+    const chat = new Chat().fails({ ago: 30_000 }).opensDialog();
+    expect(await chat.first()).toBe('failed');
+    const old = new Chat().answered().says('idle');
+    expect(await old.first()).toBe('idle');
+    old.opensDialog();
+    // Not even for the 0.4 s of a second look.
+    expect(await old.until(1000)).toEqual(['idle']);
+    old.says('idle');
+    expect(await old.until(2000)).toEqual(['idle']);
+  });
+
+  it('that was typed in a turn is a menu when the turn finishes, also before the log has that', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(950);
+    chat.opensDialog();
+    await chat.until(1100);
+    chat.answers({ ago: 190 });
+    expect(await chat.until(4000)).toEqual(['done', 'done', 'done']);
+    expect(chat.tile).toEqual(['done', 910]);
+  });
+
+  it.each([
+    ['in a new session', (chat: Chat) => chat.says('idle')],
+    [
+      'after Esc',
+      (chat: Chat) => chat.says('idle').writes('user', undefined, { ago: 9 }),
+    ],
+    [
+      'after /clear',
+      (chat: Chat) =>
+        chat.answered().says('idle', {
+          sessionId: OTHER,
+          sessionSince: chat.clock.wall(),
+        }),
+    ],
+  ])('is a menu, probably, %s', async (_when, before) => {
+    const chat = before(new Chat());
+    expect(await chat.first()).toBe('idle');
+    await chat.until(1500);
+    chat.opensDialog();
+    await chat.until(2400);
+    expect(await chat.until(4000)).toEqual(['idle?', 'idle?']);
+  });
+
+  it.each([
+    ['whose log says nothing', (chat: Chat) => chat],
+    ['that Esc stopped', (chat: Chat) => chat.writes('user')],
+    ['without a log', (chat: Chat) => ((chat.logs = {}), chat)],
+  ])('right after a turn %s is a wait', async (_what, ends) => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(1500);
+    ends(chat).opensDialog();
+    await chat.until(2400);
+    expect(chat.tiles).toEqual(['awaiting-input']);
+    expect(await chat.until(5000)).toEqual([WAITS, WAITS, WAITS]);
+  });
+
+  it('that a helper waits for is a wait, although the turn has finished', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(1500);
+    chat.answers();
+    await chat.until(10_500);
+    chat.opensDialog();
+    await chat.until(11_400);
+    expect(await chat.until(13_000)).toEqual([WAITS, WAITS]);
+  });
+
+  it('is a menu again once the helper has ended and nothing worked', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(1500);
+    chat.answers();
+    await chat.until(10_500);
+    chat.says('idle');
+    expect(await chat.until(12_000)).toEqual(['done', 'done']);
+    chat.opensDialog();
+    expect(await chat.until(14_000)).toEqual(['done', 'done']);
+  });
+
+  it('can be at work for a second after the end, and not longer', async () => {
+    for (const [ms, tile] of [
+      [1000, 'done'],
+      [999, WAITS],
+    ] as const) {
+      const chat = new Chat().prompts();
+      await chat.first();
+      await chat.until(ms);
+      chat.answers();
+      await chat.until(2500);
+      chat.opensDialog();
+      await chat.until(3400);
+      expect(await chat.until(4000)).toEqual([tile]);
+    }
+  });
+
+  it('costs one more look and 0.4 s, and only once', async () => {
+    const chat = new Chat().says('idle').writes('user', undefined, { ago: 9 });
+    await chat.first();
+    await chat.until(500);
+    // Somebody has set the clock back, so it is young for an hour.
+    chat.says('waiting', {
+      waitingFor: 'dialog open',
+      statusUpdatedAt: chat.clock.wall() + 3_600_000,
+    });
+    chat.logsLookedAt = 0;
+    await chat.until(1399);
+    expect(chat.logsLookedAt).toBe(1);
+    await chat.until(1400);
+    expect(chat.logsLookedAt).toBe(2);
+    await chat.until(9500);
+    expect(chat.logsLookedAt).toBe(2 + 8);
+  });
+
+  it('has no second look when it is a second old, or says since when it is no more', async () => {
+    for (const [ago, looks] of [
+      [1000, 1],
+      [999, 2],
+      [null, 1],
+    ] as const) {
+      const chat = new Chat().writes('user', undefined, { ago: 1 });
+      chat.says('waiting', {
+        waitingFor: 'dialog open',
+        statusUpdatedAt: ago === null ? undefined : chat.clock.wall() - ago,
+      });
+      await chat.first();
+      await chat.until(900);
+      expect(chat.logsLookedAt).toBe(looks);
+    }
+  });
+});
+
+describe('a command in the background', () => {
+  it('is no work once the turn is over, and is when it starts one', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(500);
+    chat.answers().says('shell');
+    expect(new Set(await chat.until(30_500))).toEqual(new Set(['done']));
+    expect(chat.tile).toEqual(['done', 500]);
+    chat.says('busy').writes('user');
+    expect(await chat.until(31_000)).toEqual(['working']);
+    await chat.until(31_500);
+    chat.answers().says('idle');
+    expect(await chat.until(32_000)).toEqual(['done']);
+    expect(chat.tile).toEqual(['done', 31_500]);
+  });
+
+  it('runs on after Esc and after an error', async () => {
+    const chat = new Chat().prompts();
+    await chat.first();
+    await chat.until(500);
+    chat.writes('user').says('shell');
+    expect(await chat.until(2000)).toEqual(['idle', 'idle']);
+    chat.prompts();
+    await chat.until(2500);
+    chat.fails().says('shell');
+    expect(await chat.until(4000)).toEqual(['failed', 'failed']);
+  });
+
+  it('is probably work as long as no log says anything', async () => {
+    const chat = new Chat().says('shell');
+    expect(await chat.first()).toBe('working?');
+    chat.logs[ID] = '{"type":"mode"}\n';
+    expect(await chat.until(2000)).toEqual(['working?', 'working?']);
+    chat.answered();
+    expect(await chat.until(3000)).toEqual(['idle']);
+  });
+});
+
 describe('the log of a session', () => {
+  it('leaves nothing but the end of a turn and its time', async () => {
+    const MARK = 'zebra';
+    const made = new MadeUp();
+    const marked = {
+      [MARK]: MARK,
+      credential: MARK,
+      requestId: MARK,
+      toolUseResult: { [MARK]: [MARK] },
+    };
+    const log = (stop_reason: string, change = {}) =>
+      [
+        { type: MARK, timestamp: MARK, ...marked },
+        {
+          type: 'assistant',
+          timestamp: new Date(made.clock.wall()).toISOString(),
+          ...marked,
+          message: { ...marked, stop_reason, content: [{ text: MARK }] },
+          ...change,
+        },
+        `{"half of one":"${MARK}`,
+      ]
+        .map((l) => `${typeof l === 'string' ? l : JSON.stringify(l)}\n`)
+        .join('');
+    made.logs = {
+      'answer-1': log('end_turn'),
+      'failed-1': log(MARK, { isApiErrorMessage: true, error: MARK }),
+      'called-1': log('tool_use'),
+      'others-1': log(MARK),
+      'broken-1': () => Promise.reject(new Error(`EACCES '/${MARK}'`)),
+    };
+    const ids = Object.keys(made.logs);
+    const since = { statusUpdatedAt: made.clock.wall() };
+    ids.forEach((sessionId, i) => made.session(i + 1, { sessionId }));
+    const w = made.watched();
+    await w.after(0);
+    ids.forEach((sessionId, i) =>
+      made.session(i + 1, {
+        sessionId,
+        status: sessionId === 'called-1' ? 'waiting' : 'idle',
+        waitingFor: 'dialog open',
+        ...since,
+      })
+    );
+    expect(await w.after(SECOND)).toEqual([
+      'done',
+      'failed',
+      WAITS,
+      'idle',
+      'idle',
+    ]);
+    expect(made.logsNotRead).toEqual([[5, 'not-opened']]);
+    const all = [w.sources.sessions(), w.sources.states(), w.faults];
+    expect(JSON.stringify([...all, made.logsNotRead])).not.toContain(MARK);
+  });
+
   it('is not looked at while a turn runs or waits', async () => {
     const chat = new Chat().answered().prompts();
     await chat.first();

@@ -1,12 +1,13 @@
 import { MControlError } from '@m-control/core';
 import {
   isAtRest,
+  isDialog,
   parseFile,
   readingOf,
   type SessionFile,
   type TurnEnd,
 } from './claude-file';
-import { counts } from './claude-log';
+import { counts, type LastMessage } from './claude-log';
 import { ClaudeLogs, type LogFiles, type LogNotRead } from './claude-logs';
 import type { Found, HeldSession, Missing, NotRead, Reading } from './facts';
 import { type Processes, processIs, type Started } from './processes';
@@ -19,6 +20,11 @@ const nameOf = (pid: number) => `${pid}.json`;
 const LARGEST_BYTES = 64 * 1024;
 /** Claude Code can be writing the file right now. */
 const AGAIN_AFTER_MS = 50;
+/** So much later than its session file a log can be, with room to spare. */
+const LOOK_AGAIN_AFTER_MS = 400;
+const YOUNG_MS = 1000;
+/** Who works for longer after the end of a turn is a helper. */
+const AFTERWARDS_MS = 1000;
 /** With one request each, the half of what one answer may have. */
 const MOST_FILES = 500;
 /** How long the files of the first look wait for the start times. */
@@ -60,6 +66,10 @@ interface Watched {
   readonly foundAtRest: number | null;
   /** Since when the last turn that was read had been running. */
   busySince: string | null;
+  /** When that was read. null: nobody has worked at a later read. */
+  workedAt: number | null;
+  /** The dialog whose log was looked at twice. */
+  lookedTwice: string | null;
 }
 
 /** The sessions of Claude Code, from the files that it keeps for those that run. */
@@ -173,10 +183,7 @@ class Registry {
   ): Promise<SessionFile | null | 'no file'> {
     const file = await this.tryToOpen(pid, signal);
     if (file !== null) return file;
-    await new Promise<void>((resolve) =>
-      this.of.clock.after(AGAIN_AFTER_MS, resolve)
-    );
-    signal.throwIfAborted();
+    await this.wait(AGAIN_AFTER_MS, signal);
     return this.tryToOpen(pid, signal);
   }
 
@@ -206,34 +213,57 @@ class Registry {
   ): Promise<TurnEnd | null> {
     const watched = this.watch(pid, file);
     if (!isAtRest(file)) return null;
-    const last = await this.logs.lastMessage(
-      pid,
-      { agentId: file.agentId, since: file.since, isDialog: false },
-      signal
-    );
-    if (!last) return null;
-    // Only the end of the turn that ended last: an older one was told, or is of another time.
-    const { promptedAt, chatSince, startedAt } = file;
-    const after = [promptedAt, chatSince, startedAt, watched.busySince];
-    const { foundAtRest } = watched;
-    return {
-      ...last,
-      is: counts(last, after) ? last.is : 'open',
-      isNew: foundAtRest === null || last.at > foundAtRest,
+    const ask = async () => {
+      const { agentId, since } = file;
+      const asked = { agentId, since, isDialog: isDialog(file) };
+      const last = await this.logs.lastMessage(pid, asked, signal);
+      return last && endAfter(last, file, watched);
     };
+    const end = await ask();
+    if (end && end.is !== 'open') return end;
+    if (!this.isNewDialog(file, watched)) return end;
+    // Or the menu of the user would light up for a second, and a wait would not.
+    await this.wait(LOOK_AGAIN_AFTER_MS, signal);
+    return ask();
   }
 
   private watch(pid: number, file: SessionFile): Watched {
     const { startTime, status, since } = file;
-    const isInTurn = status === 'busy' || status === 'waiting';
+    const now = this.of.clock.wall();
+    const isInTurn =
+      status === 'busy' || (status === 'waiting' && !isDialog(file));
     let watched = this.watched.get(pid);
     if (watched?.startTime !== startTime) {
-      const foundAtRest = isInTurn ? null : this.of.clock.wall();
-      watched = { startTime, foundAtRest, busySince: null };
+      watched = {
+        startTime,
+        foundAtRest: isInTurn ? null : now,
+        busySince: null,
+        workedAt: null,
+        lookedTwice: null,
+      };
       this.watched.set(pid, watched);
     }
-    if (status === 'busy') watched.busySince = since;
+    if (status === 'busy') {
+      watched.busySince = since;
+      watched.workedAt = now;
+    }
+    // Whoever worked after the end of the turn has ended too.
+    if (status === 'idle' || status === 'shell') watched.workedAt = null;
     return watched;
+  }
+
+  /** True once for each dialog that has just opened. */
+  private isNewDialog(file: SessionFile, watched: Watched): boolean {
+    const { since } = file;
+    if (!isDialog(file) || since === null || watched.lookedTwice === since)
+      return false;
+    watched.lookedTwice = since;
+    return this.of.clock.wall() - Date.parse(since) < YOUNG_MS;
+  }
+
+  private async wait(ms: number, signal: AbortSignal): Promise<void> {
+    await new Promise<void>((resolve) => this.of.clock.after(ms, resolve));
+    signal.throwIfAborted();
   }
 
   /** What is known of the held sessions that no file is about any more. */
@@ -266,6 +296,30 @@ class Registry {
       platform,
     });
   }
+}
+
+/** What the last message says about the turn that ended last. */
+function endAfter(
+  last: LastMessage,
+  file: SessionFile,
+  { busySince, workedAt, foundAtRest }: Watched
+): TurnEnd {
+  const { promptedAt, chatSince, startedAt } = file;
+  const isNew = foundAtRest === null || last.at > foundAtRest;
+  const isOfThisTurn = counts(last, [
+    promptedAt,
+    chatSince,
+    startedAt,
+    busySince,
+  ]);
+  // Somebody worked until this dialog opened, so it can be that he waits for it.
+  const isHelperStopped =
+    isDialog(file) &&
+    last.is !== 'called' &&
+    workedAt !== null &&
+    workedAt > last.at + AFTERWARDS_MS;
+  const is = isOfThisTurn && !isHelperStopped ? last.is : 'open';
+  return { is, at: last.at, isNew };
 }
 
 const differ = (a: string | null, b: string | null) =>

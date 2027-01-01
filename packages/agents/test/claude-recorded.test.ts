@@ -33,9 +33,11 @@ async function looks(name: Name, offset: number, lag = 0): Promise<Look[]> {
   const { sources, after, faults } = played.watched();
   const all: Look[] = [];
   while (played.time < recording.changes.at(-1)! + 3000) {
-    await after(0);
-    all.push({ time: played.time, sessions: sources.sessions() });
-    await after(1000);
+    const { time } = played;
+    // A dialog that has just opened is looked at again after 400 ms, in the same read.
+    await after(500);
+    all.push({ time, sessions: sources.sessions() });
+    await after(500);
   }
   expect(faults).toEqual([]);
   return all;
@@ -87,12 +89,13 @@ const SHOWN: Record<string, string[]> = {
     '(idle)',
     'done',
   ],
-  // The turn goes on without the command, which is `shell`.
+  // The command runs on, which is `shell`. Its end starts a turn.
   'background-command': [
     'done',
     '(idle)',
     'working',
-    'working?',
+    '(idle)',
+    'done',
     '(working)',
     '(idle)',
     'done',
@@ -107,11 +110,11 @@ const SHOWN: Record<string, string[]> = {
     '(idle)',
     'done',
   ],
-  menu: ['done', 'idle?', 'done'],
-  'menu-in-turn': ['done', '(idle)', 'working', 'awaiting-input?', 'done'],
+  menu: ['done'],
+  'menu-in-turn': ['done', '(idle)', 'working', 'done'],
   'new-chat': ['done', 'idle'],
   'normal-end': ['idle', 'ended'],
-  'failed-turn': ['ended', 'idle', '(working)', '(idle)', 'ended'],
+  'failed-turn': ['ended', 'idle', '(working)', '(idle)', 'failed', 'ended'],
   'window-closed': ['ended', 'idle', 'working', 'ended'],
   'forced-end': ['ended', 'idle', 'working', 'ended'],
   // The first process never gets a status. The hub leaves its end out.
@@ -143,7 +146,9 @@ const withoutTwice = (list: string[]) =>
 
 /** With a log that is later still, more looks come before the end of a turn is in it. */
 const ifLate = (list: string[]) =>
-  list.flatMap((word) => (word === 'done' ? ['(idle)', word] : word));
+  list.flatMap((word) =>
+    word === 'done' || word === 'failed' ? ['(idle)', word] : word
+  );
 
 /** Every way to see this, as one text each. */
 function waysToSee(expected: string[]): Set<string> {
@@ -196,11 +201,12 @@ describe.each(['terminal', 'apps'] as const)('the recording of: %s', (name) => {
   const ALLOWED: Record<string, string[]> = {
     none: ['starting'],
     busy: ['working'],
-    shell: ['working?'],
-    idle: ['idle', 'done'],
+    shell: ['idle', 'done'],
+    idle: ['idle', 'done', 'failed'],
     'permission prompt': ['awaiting-permission'],
     'input needed': ['awaiting-input'],
-    'dialog open': ['idle?', 'awaiting-input?'],
+    // The second one: this read fell into the 15 ms of line 200, when something worked after the turn.
+    'dialog open': ['done', 'awaiting-input?'],
   };
   it('says at every change only what the file says', async () => {
     const played = new Played(RECORDINGS[name], 0);
@@ -208,20 +214,27 @@ describe.each(['terminal', 'apps'] as const)('the recording of: %s', (name) => {
     const sessions = new Sessions({ ...source, hubId: HUB });
     const signal = new AbortController().signal;
     for (const time of changes) {
+      // The read before this one took longer.
+      if (time < played.time) continue;
       await played.clock.pass(time - played.time);
+      const { folder, running } = played;
+      const isThen = (pid: number) => Object.hasOwn(running, pid);
       const held = sessions.held();
       const now = {
         wall: played.clock.wall(),
         elapsed: played.clock.elapsed(),
       };
-      const found = await source.read(signal, held);
+      const reading = source.read(signal, held);
+      await played.clock.pass(0);
+      if (played.clock.waiting > 0) await played.clock.pass(400);
+      const found = await reading;
       expect(sessions.take(checked(found, held.length).found, now)).toEqual([]);
       const shown = sessions.all(now);
       for (const { pid, ...session } of shown) {
-        const file = played.folder?.[`${pid}.json`] as
+        const file = folder?.[`${pid}.json`] as
           | { status?: string; waitingFor?: string }
           | undefined;
-        const isThere = played.isThere(pid as number);
+        const isThere = isThen(pid as number);
         expect(session.status === 'ended', `${pid} at ${time}`).toBe(!isThere);
         if (!isThere || !file) continue;
         const word = file.waitingFor ?? file.status ?? 'none';
@@ -233,17 +246,19 @@ describe.each(['terminal', 'apps'] as const)('the recording of: %s', (name) => {
   });
 });
 
-it('a menu of an idle session never waits, and a dialog in a turn does', async () => {
-  const all = await looks('terminal', 0);
-  const during = (from: number, to: number) =>
-    new Set(
-      all
-        .filter(({ time }) => time >= from && time < to)
-        .map(({ sessions }) => says(sessions.at(-1)!))
-    );
-  // Lines 185 to 187, and 202 to 205.
-  expect(during(270_492, 305_496)).toEqual(new Set(['idle?']));
-  expect(during(322_539, 328_628)).toEqual(new Set(['awaiting-input?']));
+it('a menu changes nothing on the tile, in an idle session and after a turn', async () => {
+  for (let offset = 50; offset < 1000; offset += 100) {
+    const all = await looks('terminal', offset);
+    const during = (from: number, to: number) =>
+      new Set(
+        all
+          .filter(({ time }) => time >= from && time < to)
+          .map(({ sessions }) => says(sessions.at(-1)!))
+      );
+    // Lines 185 to 187, and 202 to 205.
+    expect(during(270_492, 305_496)).toEqual(new Set(['done']));
+    expect(during(322_539, 328_628)).toEqual(new Set(['done']));
+  }
 });
 
 it('the answer of an old turn is no result when the looks begin after it', async () => {

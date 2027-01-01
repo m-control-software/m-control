@@ -185,8 +185,8 @@ that the turn has ended, the dialog SHALL be reported as before.
 ### Requirement: A dialog after a turn that has ended is a menu of the user
 When the session file says `waiting` and `dialog open`, and the last message of the log counts and is the end of a turn
 that finished or failed, m-control SHALL report no request, and that turn as it ended. It SHALL NOT do so when a read
-found `busy` more than a second after that message. A dialog that is younger than a second, and whose log says nothing
-about it, SHALL be looked at once more within the same read.
+found `busy` more than a second after that message and none has found `idle` or `shell` since. A dialog that is younger
+than a second, and whose log says nothing about it, SHALL be looked at once more within the same read.
 
 #### Scenario: A menu that waited for the end of a turn
 - **WHEN** the user types a command that opens a menu while a turn runs, and the turn finishes and the menu opens
@@ -204,6 +204,10 @@ about it, SHALL be looked at once more within the same read.
 - **WHEN** a menu is open while a helper works after the end of the turn, the file says `busy` for ten seconds more, and
   then `dialog open`
 - **THEN** the session is `awaiting-input`, marked as not verified
+
+#### Scenario: A menu after the helper has ended
+- **WHEN** that helper ends, the file says `idle` for a while, and then the user opens a menu
+- **THEN** the session stays `done`
 
 ### Requirement: A command in the background is no work after the turn has ended
 When the session file says `shell` and the log has a last message, m-control SHALL read it as `idle`: a turn that is

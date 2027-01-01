@@ -80,6 +80,7 @@ export class Recording {
   readonly lines: Line[];
   /** When a file or a process was seen to change. */
   readonly changes: number[];
+  private readonly written: { at: number; id: string; text: string }[];
   readonly situations: { name: string; from: number; to: number }[];
 
   constructor(name: string) {
@@ -91,6 +92,15 @@ export class Recording {
       .map((line) => JSON.parse(line) as Line);
     this.changes = this.lines.flatMap((l) =>
       l.file !== undefined || l.process !== undefined ? l.at : []
+    );
+    this.written = this.lines.flatMap(({ at, log, lines }) =>
+      log === undefined
+        ? []
+        : {
+            at,
+            id: sessionIdOf(log),
+            text: lines!.map((line) => `${lineOf(line)}\n`).join(''),
+          }
     );
     const ends = this.lines.filter((l) => l.mark === 'end');
     this.situations = ends.map(({ situation, at: to }) => ({
@@ -126,11 +136,8 @@ export class Recording {
   /** The log of each session, by its id. The logs of helpers are at a path of their own. */
   logsAt(time: number): Record<string, string> {
     const logs: Record<string, string> = {};
-    for (const { at, log, lines } of this.lines)
-      if (at <= time && log !== undefined)
-        logs[sessionIdOf(log)] =
-          (logs[sessionIdOf(log)] ?? '') +
-          lines!.map((line) => `${lineOf(line)}\n`).join('');
+    for (const { at, id, text } of this.written)
+      if (at <= time) logs[id] = (logs[id] ?? '') + text;
     return logs;
   }
 }

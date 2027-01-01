@@ -61,17 +61,17 @@ Run one step with `pnpm verify --only=<step>`.
 
 ## 4. The three other rows
 
-- [ ] 4.1 An error of the service: a turn that `failed`, verified. Tests: lines 239 to 241; a cut answer with its three
+- [x] 4.1 An error of the service: a turn that `failed`, verified. Tests: lines 239 to 241; a cut answer with its three
       notes and its error, as Linux wrote it; the next turn clears it. Verify: the command of 3.3
-- [ ] 4.2 `dialog open`: a request of an unknown kind after a call of a tool; after a turn that finished or failed no
+- [x] 4.2 `dialog open`: a request of an unknown kind after a call of a tool; after a turn that finished or failed no
       request, and the reading of that turn, unless `busy` was read more than a second after its end; the second look
       after 400 ms for a dialog that is younger than a second. Tests: the seven rows of the table of decision 3, three
       of them on lines 185 to 205, four made up; the dialog of auto mode 0.3 s after the start of a turn, at ten
       offsets, and at the first look; the read is 0.4 s slower at most once for a dialog; a menu that is opened and
       closed between two reads brings no result back. The test of B-109 "a menu of an idle session never waits, and a
       dialog in a turn does" gets its second half from a made-up log without an end. Verify: the command of 3.3
-- [ ] 4.3 `shell` with a log that has a message: read as `idle` (answer 1). Tests: lines 136 to 145; Esc and an error while a command runs on; "Probably working" without a
-      log. Verify: the command of 3.3
+- [x] 4.3 `shell` with a log that has a message: read as `idle` (answer 1).
+      Tests: lines 136 to 145; Esc and an error while a command runs on; "Probably working" without a log. Verify: the command of 3.3
 - [ ] 4.4 `pnpm mutation --only=agents` meets its threshold with the two new files in it; `node/logs.ts` is left out
       as the rest of `node/`. Verify: the command, and its score in the HANDOFF
 
