@@ -82,6 +82,23 @@ export function findProblems({ touch, onTile, decide, textMin, minTouchPx }) {
       return box;
     };
 
+    /** What is scrolled away covers nothing outside of the part that scrolls. */
+    const scrollers = new Map();
+    const scrollerOf = (el) => {
+      if (el === stage) return null;
+      if (!scrollers.has(el)) {
+        const { overflowY } = style(el);
+        const box = el.getBoundingClientRect();
+        scrollers.set(
+          el,
+          /auto|scroll/.test(overflowY)
+            ? { top: box.top, bottom: box.bottom }
+            : scrollerOf(el.parentElement)
+        );
+      }
+      return scrollers.get(el);
+    };
+
     const seen = [];
     const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
@@ -90,6 +107,8 @@ export function findProblems({ touch, onTile, decide, textMin, minTouchPx }) {
       const el = node.parentElement;
       const text = node.data.replace(/\s+/g, ' ');
       if (text.trim() === '' || el.closest('svg')) continue;
+      // It has a place, and nobody sees it: what lies below an open session.
+      if (style(el).visibility === 'hidden') continue;
       words++;
       const size = parseFloat(style(el).fontSize);
       if (size < textMin * unit - 0.01) {
@@ -134,6 +153,7 @@ export function findProblems({ touch, onTile, decide, textMin, minTouchPx }) {
           right: Math.min(ink.right, box.right),
           top: ink.top,
           bottom: ink.bottom,
+          scroller: scrollerOf(el),
         });
       }
     }
@@ -141,7 +161,11 @@ export function findProblems({ touch, onTile, decide, textMin, minTouchPx }) {
       for (const b of seen.slice(i + 1)) {
         if (a.isUser && b.isUser) continue;
         const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        const inView =
+          a.scroller === b.scroller ? [] : [a.scroller, b.scroller];
+        const y =
+          Math.min(a.bottom, b.bottom, ...inView.map((s) => s?.bottom ?? 1e9)) -
+          Math.max(a.top, b.top, ...inView.map((s) => s?.top ?? -1e9));
         if (x > 0.5 && y > 0.5) {
           report('covered', a.text, `“${b.text.trim()}”`);
         }

@@ -2,6 +2,8 @@
 
 mc-tiles {
   position: relative;
+  /* What lies over the board is above every tile, and above a ring too. */
+  isolation: isolate;
   display: block;
   min-width: 0;
   min-height: 0;
@@ -176,6 +178,33 @@ mc-tile-tip {
   color: var(--c-ink);
   font-size: var(--tile-age);
   font-weight: var(--fw-strong);
+}
+
+/* It opens its session, so it answers to the mouse and the finger as every control does. */
+.tile {
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.tile::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .tile:hover::before {
+    opacity: var(--state-hover);
+  }
+}
+
+.tile:active::before {
+  opacity: var(--state-press);
 }
 
 /* ── what a status looks like ── */

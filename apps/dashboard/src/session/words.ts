@@ -83,7 +83,10 @@ export function stepWords(
   const { did, does: now, wanted, tried } = VERBS[does];
   const verb = { failed: tried, refused: wanted, open: now }[outcome as string];
   const begin = verb ?? did;
-  const end = ENDS[outcome];
+  // These two are for the user, and he is the one who did not want them.
+  const isForUser = does === 'ask' || (does === 'plan' && whole !== null);
+  const end =
+    isForUser && outcome === 'refused' ? 'You turned it down.' : ENDS[outcome];
   const say = (what: string) =>
     [asSentence(what), end].filter(Boolean).join(' ');
 
@@ -94,7 +97,7 @@ export function stepWords(
     const rest = more > 0 ? ` and ${more} more` : '';
     return first === null
       ? say('Asked you a question')
-      : say(`Asked you ${quoted(first)}${rest}`);
+      : say(`Asked you: ${quoted(first)}${rest}`);
   }
   if (does === 'other')
     return say(

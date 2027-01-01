@@ -224,21 +224,30 @@ describe('the board', () => {
     }
   });
 
-  it('is no control: a tap, a click and Enter do nothing', async () => {
-    const { tiles, press } = await board([session(1)]);
+  it('opens its session with a click and with Enter, and a spot without one opens nothing', async () => {
+    const { tiles, spots, press, page, hub, pass } = await board([session(1)]);
     const [tile] = tiles();
-    expect(tile.getAttribute('role')).toBe('group');
+    expect(tile.getAttribute('role')).toBe('button');
     expect(tile.ariaLabel ?? tile.getAttribute('aria-label')).toContain(
       'project-1, Title 1, main, Working'
     );
-    tile.focus();
     const changes = await changesOf(document.body, async () => {
-      tile.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-      tile.click();
-      await press('Enter');
+      for (const spot of spots()) (spot as HTMLElement).click();
+      tile.focus();
       await press(' ');
     });
     expect(changes).toBe(0);
+    expect(hub.openConversation).not.toHaveBeenCalled();
+    for (const open of [() => press('Enter'), async () => tile.click()]) {
+      await open();
+      await pass();
+      expect(hub.openConversation).toHaveBeenLastCalledWith(session(1).id);
+      expect(page.querySelector('mc-session')).not.toBeNull();
+      await press('Escape');
+      await pass();
+      expect(page.querySelector('mc-session')).toBeNull();
+      expect(document.activeElement).toBe(tile);
+    }
   });
 
   it('is reached with the arrow keys', async () => {

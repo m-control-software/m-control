@@ -1,0 +1,632 @@
+import {
+  Component,
+  DOCUMENT,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  afterRenderEffect,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import type { AgentSession } from '@m-control/contracts';
+import { STATUSES, WAIT_LIMITS } from '@m-control/tokens';
+import { Hub } from '../hub/hub';
+import { NoticesView } from '../hub/notices';
+import { dayOf } from '../hub/words';
+import { WaitLine } from '../lane/wait-line';
+import { Now } from '../now';
+import { canScroll } from '../shell/arrows';
+import { Icon } from '../shell/icon';
+import { tileWords } from '../tile/words';
+import { timeOfDay } from '../time';
+import { Message } from './message';
+import { type OpenConversation, OpenSession } from './open-session';
+import { Question } from './question';
+import { type Item, storyOf } from './steps';
+import {
+  MORE,
+  WHY,
+  type Why,
+  cutWords,
+  fromWords,
+  openWords,
+  placeWords,
+  silentWords,
+  waitWords,
+} from './words';
+
+/** One line of the view, with its time and, where a new one begins, its day. */
+type Row = Item & { time: string; day: string };
+
+/** The names of this many files are there, and the others are counted. */
+const FILES = 6;
+/** The end is on the screen when no more than this is below it. A scrolled part is never at an exact pixel. */
+const HAIR_PX = 2;
+
+/**
+ * An open session: what it did since the last prompt, what it says, and what it waits for. Or all of its
+ * conversation. It only shows: whoever answers does it where the session runs.
+ */
+@Component({
+  selector: 'mc-session',
+  imports: [Icon, Message, Question, WaitLine],
+  host: {
+    '(document:keydown.escape)': 'leave($event)',
+  },
+  template: `
+    <section
+      class="session"
+      [class.is-alone]="view.isWhole()"
+      [attr.aria-label]="label()"
+    >
+      @if (view.isWhole()) {
+        <mc-wait-line
+          [sessions]="sessions()"
+          [now]="now()"
+          [isSilent]="silentSince() !== null"
+          [isAlone]="true"
+          (opened)="view.open($event)"
+          (back)="view.close()"
+        />
+      }
+      @if (session(); as one) {
+        <header class="session-head">
+          <div class="session-names">
+            <h2 [attr.data-user]="one.project ? '' : null">
+              {{ one.project ?? 'Project unknown' }}
+            </h2>
+            @if (one.title) {
+              <p class="session-title" data-user>{{ one.title }}</p>
+            }
+            <p class="session-from">
+              @if (one.branch) {
+                <span data-user>{{ one.branch }}</span>
+              }
+              <span>{{ from() }}</span>
+            </p>
+          </div>
+          <div class="session-status" [attr.data-status]="says()!.status">
+            <svg
+              [mcIcon]="look().icon"
+              [class.is-turning]="look().motion === 'spin'"
+            ></svg>
+            <p>
+              <strong>{{ says()!.words[0] }}</strong>
+              <span>{{ statusMore() }}</span>
+            </p>
+          </div>
+          <div class="session-controls">
+            <div
+              class="session-switch"
+              role="radiogroup"
+              aria-label="What is shown"
+            >
+              @for (side of sides; track side.name) {
+                <button
+                  type="button"
+                  class="pick"
+                  role="radio"
+                  [attr.aria-checked]="isWholeStory() === side.isAll"
+                  (click)="isWholeStory.set(side.isAll)"
+                >
+                  {{ side.name }}
+                </button>
+              }
+            </div>
+            <button
+              type="button"
+              class="btn is-line session-fill"
+              (click)="view.fillWindow(!view.isWhole())"
+            >
+              {{ view.isWhole() ? 'Show the lane' : 'Whole window' }}
+            </button>
+            @if (!view.isWhole()) {
+              <button type="button" class="btn is-line" (click)="view.close()">
+                Close
+              </button>
+            }
+          </div>
+        </header>
+      } @else {
+        <header class="session-head">
+          <div class="session-names"></div>
+          <div class="session-controls">
+            <button type="button" class="btn is-line" (click)="view.close()">
+              Close
+            </button>
+          </div>
+        </header>
+      }
+      <div class="session-says" role="status">
+        @if (silentSince() !== null) {
+          <p>{{ silentSays() }}</p>
+        }
+        @if (hasText() && why(); as reason) {
+          <p>{{ whyWords[reason] }}</p>
+        }
+      </div>
+      <div
+        #scroll
+        class="session-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Conversation"
+        (keydown)="keepKey($event)"
+        (scroll)="scrolled()"
+      >
+        <div class="session-main">
+          @if (!hasText()) {
+            <p class="session-why" role="status">{{ whyWords[whyEmpty()] }}</p>
+          } @else {
+            @if (isWholeStory()) {
+              <p class="session-note">{{ more.left }}</p>
+            }
+            @if (earlier(); as earlier) {
+              <div class="session-earlier">
+                @if (earlier.says) {
+                  <span>{{ earlier.says }}</span>
+                }
+                @if (conversation().hasOlder()) {
+                  <button
+                    type="button"
+                    class="btn is-line"
+                    [attr.aria-disabled]="
+                      conversation().isAskingOlder() ? true : null
+                    "
+                    (click)="conversation().askOlder()"
+                  >
+                    Show earlier
+                  </button>
+                }
+              </div>
+            }
+          }
+          @for (row of rows(); track row.id) {
+            @if (row.day) {
+              <p class="session-day">{{ row.day }}</p>
+            }
+            <div
+              class="session-row"
+              [class.is-user]="row.is === 'said' && row.said.by === 'user'"
+              [class.is-said]="row.is === 'said'"
+              [attr.data-entry]="row.id"
+            >
+              <time>{{ row.time }}</time>
+              @if (row.is === 'step') {
+                <p class="session-step" data-user>{{ row.says }}</p>
+              } @else {
+                <div class="session-said">
+                  @if (row.said.failed) {
+                    <p class="session-failed">{{ more.failed }}</p>
+                  }
+                  <mc-message [text]="row.said.text" [cut]="row.said.cut" />
+                </div>
+              }
+            </div>
+          }
+          @if (hasText() && isAnswerMissing()) {
+            <div class="session-row">
+              <time></time>
+              <p class="session-none">{{ more.noAnswer }}</p>
+            </div>
+          }
+          @if (tail(); as tail) {
+            <div
+              #tail
+              class="session-row session-tail"
+              [attr.data-surface]="tail.waits ? 'need' : null"
+            >
+              <time>{{ waitsSince() }}</time>
+              <div>
+                @if (tail.waits && wait(); as wait) {
+                  <p class="session-wait">
+                    <strong>{{ wait.is }}</strong>
+                    @if (tail.asks.length === 0) {
+                      <span>{{ wait.where }}</span>
+                    }
+                  </p>
+                }
+                @for (ask of tail.asks; track ask.id) {
+                  <mc-question [call]="ask" />
+                }
+              </div>
+            </div>
+            @if (tail.open.length > 0) {
+              <div class="session-row session-open">
+                <time></time>
+                <div>
+                  <p class="session-open-head">{{ more.open }}</p>
+                  @for (call of tail.open; track call.id) {
+                    <div class="session-call" data-user>
+                      <p>{{ openWords(call) }}</p>
+                      @if (call.does === 'plan' && call.whole) {
+                        <mc-message [text]="call.whole" [cut]="call.cut" />
+                      } @else if (call.whole) {
+                        <pre>{{ call.whole }}</pre>
+                        @if (call.cut > 0) {
+                          <p>{{ cutWords(call.cut) }}</p>
+                        }
+                      } @else if (call.questions.length > 0) {
+                        <mc-question [call]="call" />
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          }
+        </div>
+        @if (session()) {
+          <aside class="session-side">
+            <div>
+              <h3>{{ place()!.is }}</h3>
+              <p>{{ place()!.more }}</p>
+              @if (files().length > 0) {
+                <h3>Files of this turn</h3>
+                <ul>
+                  @for (file of files().slice(0, most); track file) {
+                    <li data-user>{{ file }}</li>
+                  }
+                  @if (files().length > most) {
+                    <li class="session-rest">
+                      and {{ files().length - most }} more
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          </aside>
+        }
+      </div>
+      @if (hasNew()) {
+        <div class="session-new" role="status">
+          <span>New below</span>
+          <button type="button" class="btn" (click)="toEnd()">
+            To the end
+          </button>
+        </div>
+      }
+    </section>
+  `,
+})
+export class SessionView {
+  readonly id = input.required<string>();
+  readonly conversation = input.required<OpenConversation>();
+
+  protected readonly view = inject(OpenSession);
+  private readonly hub = inject(Hub);
+  private readonly notices = inject(NoticesView);
+  private readonly injector = inject(Injector);
+  protected readonly now = inject(Now).now;
+  protected readonly sessions = this.hub.sessions;
+  private readonly scrollOf =
+    viewChild.required<ElementRef<HTMLElement>>('scroll');
+  private readonly tailOf = viewChild<ElementRef<HTMLElement>>('tail');
+
+  protected readonly sides = [
+    { name: 'Steps', isAll: false },
+    { name: 'Conversation', isAll: true },
+  ];
+  protected readonly more = MORE;
+  protected readonly whyWords = WHY;
+  protected readonly openWords = openWords;
+  protected readonly cutWords = cutWords;
+  protected readonly most = FILES;
+  protected readonly isWholeStory = signal(false);
+
+  // ----- The head -----
+
+  /** As the board has it. null: it was taken off, and nothing of it stays. */
+  protected readonly session = computed<AgentSession | null>(() =>
+    this.why() === 'gone'
+      ? null
+      : (this.sessions().find(({ id }) => id === this.id()) ?? null)
+  );
+  protected readonly label = computed(
+    () => this.session()?.project ?? 'A session'
+  );
+  protected readonly silentSince = computed(() =>
+    this.hub.state().is === 'silent' ? (this.hub.heard() ?? this.now()) : null
+  );
+  protected readonly silentSays = computed(() =>
+    silentWords(this.hub.heard(), this.now())
+  );
+  /** As its tile says it, so that the two never say another thing. */
+  protected readonly says = computed(() => {
+    const session = this.session();
+    return (
+      session &&
+      tileWords(session, {
+        now: this.now(),
+        silentSince: this.silentSince(),
+        limits: WAIT_LIMITS,
+      })
+    );
+  });
+  protected readonly look = computed(
+    () => STATUSES[this.says()?.status ?? 'unknown']
+  );
+  protected readonly statusMore = computed(() => {
+    const { status, last, time } = this.says()!;
+    return [time, status === 'stale' ? last[0] : '']
+      .filter(Boolean)
+      .join(' · ');
+  });
+  protected readonly from = computed(() => fromWords(this.session()!));
+  protected readonly place = computed(
+    () =>
+      this.session() &&
+      placeWords(this.says()!.status, { surface: this.session()!.surface })
+  );
+
+  // ----- The text -----
+
+  protected readonly why = computed(() => this.conversation().why());
+  protected readonly hasText = computed(
+    () => this.conversation().entries().length > 0
+  );
+  protected readonly whyEmpty = computed<Why>(() => {
+    const why = this.why();
+    if (this.silentSince() !== null && why !== 'gone') return 'silent';
+    // An answer without an entry: a log in which nobody has said anything yet.
+    return why ?? 'not-yet';
+  });
+  private readonly story = computed(() =>
+    storyOf(this.conversation().entries(), this.says()?.status ?? 'unknown')
+  );
+  protected readonly rows = computed<Row[]>(() => {
+    const { steps, answer, all } = this.story();
+    const items: readonly Item[] = this.isWholeStory()
+      ? all
+      : [
+          ...steps,
+          ...answer.map((said) => ({
+            is: 'said' as const,
+            id: said.id,
+            at: said.at,
+            said,
+          })),
+        ];
+    const today = new Date(this.today());
+    let before = today.toDateString();
+    return items.map((item) => {
+      if (item.at === null) return { ...item, time: '', day: '' };
+      const at = new Date(item.at);
+      const isNewDay = at.toDateString() !== before;
+      before = at.toDateString();
+      return {
+        ...item,
+        time: timeOfDay(at),
+        day: isNewDay ? dayOf(at, today) : '',
+      };
+    });
+  });
+  /** So that the rows are not made anew every second. */
+  private readonly today = computed(() => new Date(this.now()).setHours(0, 0));
+  protected readonly tail = computed(() => this.story().tail);
+  protected readonly files = computed(() => this.story().files);
+  protected readonly isAnswerMissing = computed(
+    () =>
+      !this.isWholeStory() &&
+      this.story().answer.length === 0 &&
+      this.says()?.status === 'working'
+  );
+  protected readonly earlier = computed(() => {
+    const hasOlder = this.conversation().hasOlder();
+    if (this.isWholeStory()) return { says: hasOlder ? '' : MORE.begins };
+    return this.story().isStartMissing && hasOlder
+      ? { says: MORE.earlier }
+      : null;
+  });
+  protected readonly wait = computed(
+    () => this.session() && waitWords(this.session()!)
+  );
+  protected readonly waitsSince = computed(() => {
+    const since = this.session()?.statusSince;
+    return since && this.tail()?.waits ? timeOfDay(new Date(since)) : '';
+  });
+
+  // ----- Where it is scrolled to -----
+
+  /** The end was on the screen when somebody looked last. Then it stays there. */
+  private readonly isAtEnd = signal(true);
+  /** What stood at the end when the reader left it. */
+  private seen = '';
+  private readonly last = computed(
+    () =>
+      `${this.conversation().entries().at(-1)?.id} ${this.tail()?.waits} ${this.tail()?.asks.length}`
+  );
+  protected readonly hasNew = signal(false);
+
+  constructor() {
+    // The keys scroll it at once. A finger has no focus to see.
+    afterNextRender(() =>
+      this.scrollOf().nativeElement.focus({ preventScroll: true })
+    );
+    this.keepPlace();
+  }
+
+  /** Before the rows are drawn anew, it takes down where they are, and puts the reader back there. */
+  private keepPlace(): void {
+    let shown = '';
+    effect(() => {
+      this.rows();
+      this.tail();
+      this.earlier();
+      const last = this.last();
+      // The other side, or the first answer.
+      const what = `${this.isWholeStory()} ${this.hasText()}`;
+      const isOther = what !== shown;
+      shown = what;
+      untracked(() => {
+        const places = isOther ? [] : this.placesNow();
+        afterNextRender(
+          () => {
+            if (isOther) {
+              this.toLastWord();
+              this.seen = last;
+              this.hasNew.set(false);
+            } else if (this.isAtEnd()) this.toEnd();
+            else {
+              this.goBackTo(places);
+              this.hasNew.set(last !== this.seen);
+            }
+            this.scrolled();
+          },
+          { injector: this.injector }
+        );
+      });
+    });
+    // Another font or window gives the text another height.
+    afterRenderEffect((onCleanup) => {
+      const scroll = this.scrollOf().nativeElement;
+      const watch = new ResizeObserver(() => {
+        if (untracked(this.isAtEnd)) this.toEnd();
+      });
+      watch.observe(scroll);
+      watch.observe(scroll.firstElementChild!);
+      onCleanup(() => watch.disconnect());
+    });
+  }
+
+  /** What is on the screen now, each with its height. */
+  private placesNow() {
+    const scroll = this.scrollOf().nativeElement;
+    const { top, bottom } = scroll.getBoundingClientRect();
+    return [...scroll.querySelectorAll<HTMLElement>('[data-entry]')].flatMap(
+      (row) => {
+        const box = row.getBoundingClientRect();
+        return box.bottom > top && box.top < bottom
+          ? [{ row, id: row.dataset['entry']!, top: box.top }]
+          : [];
+      }
+    );
+  }
+
+  /** A row can be gone, because its step has become one with the one before. The next one is there. */
+  private goBackTo(places: ReturnType<SessionView['placesNow']>): void {
+    const scroll = this.scrollOf().nativeElement;
+    const place = places.find(({ row }) => row.isConnected);
+    if (place)
+      scroll.scrollTop += place.row.getBoundingClientRect().top - place.top;
+  }
+
+  /** What is lit, or else the last answer from its first line. With all of it on the screen, this is the end. */
+  private toLastWord(): void {
+    const scroll = this.scrollOf().nativeElement;
+    scroll.scrollTop = scroll.scrollHeight;
+    const first =
+      this.tailOf()?.nativeElement ??
+      (this.isWholeStory()
+        ? null
+        : scroll.querySelector<HTMLElement>('.session-row.is-said'));
+    if (!first) return;
+    const { top, height } = scroll.getBoundingClientRect();
+    const box = first.getBoundingClientRect();
+    // With what stands before it, as long as its own end is on the screen too.
+    const air = parseFloat(getComputedStyle(first).paddingTop) || 0;
+    const above = Math.max(air, Math.min(height / 4, height - box.height));
+    const over = top + above - box.top;
+    if (over > 0) scroll.scrollTop -= over;
+  }
+
+  protected toEnd(): void {
+    const scroll = this.scrollOf().nativeElement;
+    scroll.scrollTop = scroll.scrollHeight;
+    this.scrolled();
+  }
+
+  protected scrolled(): void {
+    const { scrollTop, clientHeight, scrollHeight } =
+      this.scrollOf().nativeElement;
+    const isAtEnd = scrollTop + clientHeight >= scrollHeight - HAIR_PX;
+    this.isAtEnd.set(isAtEnd);
+    this.conversation().isAtEnd = isAtEnd;
+    if (isAtEnd) {
+      this.seen = this.last();
+      this.hasNew.set(false);
+    }
+  }
+
+  // ----- Keys -----
+
+  /** As long as something scrolls, the arrow keys scroll it. After that they lead out, as everywhere: see Shell. */
+  protected keepKey(event: KeyboardEvent): void {
+    const { key, target } = event;
+    const scroll = this.scrollOf().nativeElement;
+    if (canScroll(scroll, key)) return event.stopPropagation();
+    if (!(target instanceof HTMLElement) || target === scroll) return;
+    const { scrollLeft, scrollWidth, clientWidth } = target;
+    const canGo =
+      key === 'ArrowLeft'
+        ? scrollLeft > 0
+        : key === 'ArrowRight' && scrollLeft + clientWidth < scrollWidth - 1;
+    if (canGo) event.stopPropagation();
+  }
+
+  protected leave(event: Event): void {
+    if (event.defaultPrevented || this.notices.isOpen()) return;
+    event.preventDefault();
+    if (this.view.isWhole()) this.view.fillWindow(false);
+    else this.view.close();
+  }
+}
+
+/** For the place over the board: the session that is open, or nothing. */
+@Component({
+  selector: 'mc-session-open',
+  imports: [SessionView],
+  template: `
+    @for (one of open(); track one.id) {
+      <mc-session [id]="one.id" [conversation]="one.conversation" />
+    }
+  `,
+})
+export class SessionOpen {
+  private readonly view = inject(OpenSession);
+  /** As a list, so that another session is another view: it opens with its own steps and its own last word. */
+  protected readonly open = computed(() => {
+    const open = this.view.current();
+    return open ? [open] : [];
+  });
+
+  constructor() {
+    const { sessions } = inject(Hub);
+    const injector = inject(Injector);
+    const document = inject(DOCUMENT);
+    let last: { id: string; spot: number } | null = null;
+    // The focus goes back to the tile, or to the one on its spot then.
+    effect(() => {
+      const id = this.view.current()?.id;
+      if (id !== undefined) {
+        const spot = untracked(sessions).findIndex((one) => one.id === id);
+        last = { id, spot };
+        return;
+      }
+      if (!last) return;
+      const { id: closed, spot } = last;
+      last = null;
+      afterNextRender(
+        () => {
+          const { activeElement, body } = document;
+          if (activeElement && activeElement !== body) return;
+          const tiles = [
+            ...document.querySelectorAll<HTMLElement>('.under mc-tile'),
+          ];
+          (
+            tiles.find((tile) => tile.dataset['session'] === closed) ??
+            tiles[spot] ??
+            tiles.at(-1) ??
+            document.querySelector<HTMLElement>('.under mc-board')
+          )?.focus();
+        },
+        { injector }
+      );
+    });
+  }
+}

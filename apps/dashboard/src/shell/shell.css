@@ -59,6 +59,19 @@ mc-shell.is-stacked .lane:not(:has(h2, button)) .lane-body {
   padding: 0;
 }
 
+/* A session that fills the window has the place of the lane too, and says itself who waits. */
+mc-shell.is-filled .lane {
+  display: none;
+}
+
+mc-shell.is-filled .place {
+  grid-column: 1 / -1;
+}
+
+mc-shell.is-stacked.is-filled .place {
+  grid-row: 2 / -1;
+}
+
 /* ── the bar ── */
 .bar {
   grid-column: 1 / -1;
@@ -235,6 +248,11 @@ mc-shell.is-stacked .lane:not(:has(h2, button)) .lane-body {
 
 .under {
   display: contents;
+}
+
+/* All of it is covered, and the ring of a lit tile would reach out below the view. */
+.under.is-hidden {
+  visibility: hidden;
 }
 
 .under > router-outlet {

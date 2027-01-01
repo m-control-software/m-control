@@ -6,6 +6,7 @@
 @import './hub/hub.css';
 @import './tile/tile.css';
 @import './lane/lane.css';
+@import './session/session.css';
 @import './kitchen-sink/kitchen-sink.css';
 
 html {

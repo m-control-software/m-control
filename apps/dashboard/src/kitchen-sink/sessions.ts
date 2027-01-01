@@ -10,7 +10,7 @@ import { SPOTS, STATUSES } from '@m-control/tokens';
 export const NOW = Date.parse('2026-12-30T14:32:00Z');
 const MIN = 60_000;
 const HOUR = 60 * MIN;
-const ago = (ms: number) => new Date(NOW - ms).toISOString();
+export const ago = (ms: number) => new Date(NOW - ms).toISOString();
 /** The widest times that a tile shows. */
 const LONGEST = 9 * HOUR + 59 * MIN;
 export const LAST_HOUR = NOW - 59 * MIN;
@@ -18,7 +18,7 @@ export const LAST_NIGHT = NOW - LONGEST;
 
 let count = 0;
 type Part = Partial<AgentSession>;
-const session = (more: Part): AgentSession => ({
+export const session = (more: Part): AgentSession => ({
   hubId: 'made-up',
   id: `made-up-${++count}`,
   agent: 'claude',
@@ -170,6 +170,18 @@ export const MOST = many(SPOTS.many);
 /** One of those that have no spot waits, and nobody can say it of the ones after it. */
 export const TOO_MANY = many(SPOTS.many + 1);
 export const FAR_TOO_MANY = many(SPOTS.many * 5);
+
+/** More waits than the lane has room for, with the longest words beside the longest times. */
+export const WAITS = Array.from({ length: 9 }, (_, i) =>
+  session({
+    project: i % 2 ? 'quillbase-document-renderer-service' : 'gantry',
+    title: 'Move the build to workspaces',
+    status: WAITING[i % WAITING.length],
+    surface: PLACES[i % PLACES.length],
+    verified: i % 3 !== 0,
+    statusSince: ago(LONGEST - i * MIN),
+  })
+);
 
 /** The lane, in each of its cases. */
 const calm = (...more: Part[]) => [
