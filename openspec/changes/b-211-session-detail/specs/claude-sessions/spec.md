@@ -119,8 +119,7 @@ parsed, and SHALL go on before and after it.
 ### Requirement: A place in a log is good only for the file that it was made for
 A cursor SHALL name the log of the session and a place in it. When the log of the session is another one now, when it
 is shorter than the place, or when the place is not the start of a line, the answer SHALL begin at the end of the
-conversation anew and say so. The one place inside of a line that a cursor MAY name is where a request stopped that looked
-for the end of a line that is too large, and such a cursor SHALL say that it is one. A log that is gone SHALL be a conversation that is not there yet.
+conversation anew and say so. A log that is gone SHALL be a conversation that is not there yet.
 
 #### Scenario: A log that was shortened
 - **WHEN** a log is replaced by a shorter one between two requests
@@ -129,6 +128,15 @@ for the end of a line that is too large, and such a cursor SHALL say that it is 
 #### Scenario: A log that is removed
 - **WHEN** a log is removed between the look at it and its read
 - **THEN** the answer says that there is no conversation yet, and is no fault
+
+### Requirement: A place inside of a line says that it is one
+A request that stops inside of a line that is too large SHALL give a cursor that differs from one for a place between
+two lines. Only the next request with that cursor SHALL go on inside of the line, and none SHALL take the rest of a line
+for a whole one.
+
+#### Scenario: The same place with the other kind of cursor
+- **WHEN** a request names the middle of a line with a cursor for a place between two lines
+- **THEN** the answer begins at the end of the conversation anew
 
 ### Requirement: What leaves a log for a conversation is picked field by field
 For a conversation m-control SHALL take from a line of a message: its kind, its time, its parts of text; of a call its
