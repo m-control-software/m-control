@@ -5,22 +5,22 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 
 ## What is in it
 
-| File                                     | What it does                                                                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/agents/src/facts.ts`           | The shapes: what a source says about a session                                                                                 |
-| `packages/agents/src/status.ts`          | The table: facts in, status out. One pure function                                                                             |
-| `packages/agents/src/identity.ts`        | What names a session, when a reading belongs to one, and its id for the clients                                                |
-| `packages/agents/src/history.ts`         | What takes more than one reading: an unread result, a dialog, since when                                                       |
-| `packages/agents/src/sessions.ts`        | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old                              |
-| `packages/agents/src/check.ts`           | What a source gave, checked once and copied                                                                                    |
-| `packages/agents/src/sources.ts`         | Reads every source by itself, each with its own timer, limit and state. What the hub uses                                      |
+| File | What it does |
+|---|---|
+| `packages/agents/src/facts.ts` | The shapes: what a source says about a session |
+| `packages/agents/src/status.ts` | The table: facts in, status out. One pure function |
+| `packages/agents/src/identity.ts` | What names a session, when a reading belongs to one, and its id for the clients |
+| `packages/agents/src/history.ts` | What takes more than one reading: an unread result, a dialog, since when |
+| `packages/agents/src/sessions.ts` | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old |
+| `packages/agents/src/check.ts` | What a source gave, checked once and copied |
+| `packages/agents/src/sources.ts` | Reads every source by itself, each with its own timer, limit and state. What the hub uses |
 | `packages/agents/src/claude-registry.ts` | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions |
-| `packages/agents/src/claude-file.ts`     | The text of one session file to a reading. Every field that leaves a file is picked here                                       |
-| `packages/agents/src/claude-settings.ts` | Which config folder is read, and whether start times are off                                                                   |
-| `packages/agents/src/processes.ts`       | From "is the PID there" and two start times to what the process is                                                             |
-| `packages/agents/src/start-times.ts`     | What is said to the one PowerShell that knows start times on Windows, and how it lives                                         |
-| `packages/agents/src/node/`              | The only code that opens files and starts a program: a few lines each                                                          |
-| `packages/agents/src/index.ts`           | `claudeSource()` puts the reader together for this machine                                                                     |
+| `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
+| `packages/agents/src/claude-settings.ts` | Which config folder is read, and whether start times are off |
+| `packages/agents/src/processes.ts` | From "is the PID there" and two start times to what the process is |
+| `packages/agents/src/start-times.ts` | What is said to the one PowerShell that knows start times on Windows, and how it lives |
+| `packages/agents/src/node/` | The only code that opens files and starts a program: a few lines each |
+| `packages/agents/src/index.ts` | `claudeSource()` puts the reader together for this machine |
 
 What the reader of Claude Code promises is the spec `claude-sessions`.
 
