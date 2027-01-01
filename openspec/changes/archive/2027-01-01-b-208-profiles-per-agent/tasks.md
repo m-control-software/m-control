@@ -89,4 +89,4 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 - [x] 7.1 The documents that `design.md` lists. `node scripts/measure-sessions.mjs` with three folders, for the
       HANDOFF.
-- [ ] 7.2 `pnpm verify`. Archive the change with its specs synced. The HANDOFF.
+- [x] 7.2 `pnpm verify`. Archive the change with its specs synced. The HANDOFF.
