@@ -36,7 +36,7 @@
  * SOFTWARE.
  */
 
-import { isTime } from './claude-log';
+import { isTime, type LastMessage } from './claude-log';
 import type { OpenRequest, Process, Reading, RequestKind, Turn } from './facts';
 
 /** All that is taken from a file. */
@@ -48,6 +48,10 @@ export interface SessionFile {
   /** Says something only while the status is `waiting`. */
   readonly waitingFor: keyof typeof REQUEST_FOR | 'other';
   readonly since: string | null;
+  readonly promptedAt: string | null;
+  /** When this process took up this chat: `/clear`, `/resume`. */
+  readonly chatSince: string | null;
+  readonly startedAt: string | null;
   readonly surface: Reading['surface'];
   /** The last part of the folder. Nobody gets the whole one. */
   readonly project: string | null;
@@ -107,6 +111,9 @@ export function parseFile(
     status: statusOf(status),
     waitingFor: isWordOf(REQUEST_FOR, waitingFor) ? waitingFor : 'other',
     since: timeOf(more.statusUpdatedAt),
+    promptedAt: timeOf(more.promptedAt),
+    chatSince: timeOf(more.sessionSince),
+    startedAt: timeOf(more.startedAt),
     surface: surfaceOf(entrypoint),
     project: projectOf(text(more.cwd), homes),
     // Any other name was made by a program, and it can be from a prompt.
@@ -150,11 +157,24 @@ function projectOf(
   return partsOf(folder).at(-1) ?? null;
 }
 
-/** What the file of this process says, and what is known of the process. */
+/** How the last turn ended, by the log of the session. */
+export interface TurnEnd extends LastMessage {
+  /** false: it was so before anybody looked, so it is nothing that the user has to be told. */
+  readonly isNew: boolean;
+}
+
+/** Whether the file says that no turn runs, and the log can say how the last one ended. */
+export const isAtRest = ({ status }: SessionFile): boolean => status === 'idle';
+
+/**
+ * What the file of this process says, what is known of the process, and how the last turn ended.
+ * `end` is null when no log says so.
+ */
 export function readingOf(
   pid: number,
   process: Process,
-  file: SessionFile
+  file: SessionFile,
+  end: TurnEnd | null = null
 ): Reading {
   const { agentId, startTime, since, surface, project, title } = file;
   return {
@@ -172,7 +192,16 @@ export function readingOf(
     surface,
     project,
     title,
+    ...(end && endOf(end)),
   };
+}
+
+/** What the log says in place of the file. */
+function endOf({ is, at, isNew }: TurnEnd): Partial<Reading> {
+  if (is !== 'finished') return {};
+  // Since the answer: a menu moves the time in the file, and a result would be new again.
+  const since = new Date(at).toISOString();
+  return { finished: isNew ? true : null, since };
 }
 
 function workOf({

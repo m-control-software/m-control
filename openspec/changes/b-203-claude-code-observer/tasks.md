@@ -29,7 +29,7 @@ Run one step with `pnpm verify --only=<step>`.
 - [x] 2.1 `packages/agents/src/claude-logs.ts`: which log belongs to a session, what is kept about it, and when it is
       read again, over files that are handed in. Tests with made-up ones: an id that is no id looks for nothing; the
       folders are looked into one at a time, and at most 2,000; a found log is not looked for again; one that is not
-      found is looked for again only after the time of the status changed, and not within 5 s; as many are looked for in
+      found is looked for again for 5 s after the time of the status changed, and then no more; as many are looked for in
       a read as fit into 2,000 looks, and that of a dialog always; a found one that is gone is looked for again at the next read, and of two the one that changed
       last counts; a log is read only when its size or its time of change differs; a link, a pipe and a folder with
       the name of a log are not opened; a new session id forgets the old log; what is thrown has fixed words and no
@@ -42,10 +42,10 @@ Run one step with `pnpm verify --only=<step>`.
 
 ## 3. "Done, not read"
 
-- [ ] 3.1 `claude-file.ts` picks `promptedAt`, `sessionSince` and `startedAt`, each as a time or `null`. Tests: as for
+- [x] 3.1 `claude-file.ts` picks `promptedAt`, `sessionSince` and `startedAt`, each as a time or `null`. Tests: as for
       `statusUpdatedAt`. The marked-text test of B-109 still passes. Verify: `pnpm vitest run
       packages/agents/test/claude-file.test.ts`
-- [ ] 3.2 `claude-registry.ts` asks for the log of a session that is `idle`, right after its session file, and hands
+- [x] 3.2 `claude-registry.ts` asks for the log of a session that is `idle`, right after its session file, and hands
       in a turn that is over and finished, since the time of the answer, when the log says `finished` and that counts.
       It keeps for each session the start of the last `busy` that it read, and when it read that. Tests with made-up
       files: the rows of decision 2, with `/resume`, `claude --resume` after a read without a status, and `/compact`;
@@ -53,7 +53,7 @@ Run one step with `pnpm verify --only=<step>`.
       another file is; no log is asked for while the file says `busy` or a wait other than a dialog; a log that fails
       leaves the reading of B-109 and says so once; the counts of decision 11. Verify: `pnpm vitest run
       packages/agents/test/claude-registry.test.ts`
-- [ ] 3.3 `test/recording.ts` gives the log of a session at any time of a recording, as lines with a made-up text
+- [x] 3.3 `test/recording.ts` gives the log of a session at any time of a recording, as lines with a made-up text
       where the content was, and `made-up-files.ts` serves them. `claude-recorded.test.ts`: `SHOWN` gets the words of
       the table of decision 2 for `idle`; a second pass with every log 300 ms later; the first look at a session with
       a finished turn is `idle`. The table of situations still passes unchanged. Verify:

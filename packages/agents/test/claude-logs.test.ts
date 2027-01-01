@@ -148,38 +148,18 @@ describe('finding a log', () => {
     expect(p.told).toEqual([]);
   });
 
-  it('looks for it again when the session has done something, and not within 5 s', async () => {
+  it('looks for one for 5 s after the session did something, and then no more', async () => {
     const p = new Projects();
     p.put('a', line(1), 1, 'another-one.jsonl');
-    await p.asks({});
+    for (let read = 0; read < 20; read++)
+      expect(await p.asks({})).toEqual(['nothing']);
+    expect(p.lists).toBe(5);
+    for (let read = 0; read < 20; read++) await p.asks({ since: 'b' });
+    expect(p.lists).toBe(10);
+    await p.asks({ since: 'c' });
     p.put('a');
-    for (let read = 1; read < 5; read++)
-      expect(await p.asks({ since: 'b' })).toEqual(['nothing']);
-    expect(p.lists).toBe(1);
-    // Nothing has happened in this one, so nobody has written a log.
-    expect(await p.asks({ since: 'a' })).toEqual(['nothing']);
-    expect(await p.asks({ since: 'b' })).toEqual(['finished 1']);
-    expect(p.lists).toBe(2);
-  });
-
-  it('looks again every 5 s when nobody knows since when', async () => {
-    const p = new Projects();
-    p.put('a', line(1), 1, 'another-one.jsonl');
-    for (let read = 0; read < 11; read++) await p.asks({ since: null });
-    expect(p.lists).toBe(3);
-  });
-
-  it('does not let a dialog wait: at once when it is new, and then every 5 s', async () => {
-    const p = new Projects();
-    p.put('a', line(1), 1, 'another-one.jsonl');
-    await p.asks({});
-    await p.asks({ since: 'b', isDialog: true });
-    expect(p.lists).toBe(2);
-    for (let read = 1; read < 5; read++)
-      await p.asks({ since: 'b', isDialog: true });
-    expect(p.lists).toBe(2);
-    p.put('a', line(1, 'tool_use'));
-    expect(await p.asks({ since: 'b', isDialog: true })).toEqual(['called 1']);
+    expect(await p.asks({ since: 'c' })).toEqual(['finished 1']);
+    expect(p.lists).toBe(12);
   });
 
   it('looks into 2,000 folders at the most', async () => {
@@ -225,16 +205,19 @@ describe('finding a log', () => {
     expect(p.looked).toEqual(['a', 'a', 'b']);
   });
 
-  it('looks once more at the next read for one that is gone, and then as for any other', async () => {
+  it('looks for 5 s for one that is gone', async () => {
     const p = new Projects();
     p.put('a');
     await p.asks({});
     p.logs = { a: {} };
-    for (let read = 0; read < 10; read++)
+    for (let read = 0; read < 4; read++)
       expect(await p.asks({})).toEqual(['nothing']);
-    expect(p.lists).toBe(3);
     p.put('b');
-    expect(await p.asks({ since: 'b' })).toEqual(['finished 1']);
+    expect(await p.asks({})).toEqual(['finished 1']);
+    p.logs = { a: {} };
+    for (let read = 0; read < 20; read++)
+      expect(await p.asks({})).toEqual(['nothing']);
+    expect(p.lists).toBe(1 + 5 + 5);
     expect(p.told).toEqual([]);
   });
 
@@ -347,7 +330,6 @@ describe('reading a log', () => {
       await p.asks({ since: 'b' });
       expect(p.told).toEqual([[12, 'not-opened']]);
       p[what] = before as never;
-      await p.clock.pass(5000);
       expect(await p.asks({ since: 'c' })).toEqual(['finished 1']);
     }
   );

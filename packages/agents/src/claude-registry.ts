@@ -1,5 +1,13 @@
 import { MControlError } from '@m-control/core';
-import { parseFile, readingOf, type SessionFile } from './claude-file';
+import {
+  isAtRest,
+  parseFile,
+  readingOf,
+  type SessionFile,
+  type TurnEnd,
+} from './claude-file';
+import { counts } from './claude-log';
+import { ClaudeLogs, type LogFiles, type LogNotRead } from './claude-logs';
 import type { Found, HeldSession, Missing, NotRead, Reading } from './facts';
 import { type Processes, processIs, type Started } from './processes';
 import type { Clock, Source } from './sources';
@@ -28,6 +36,9 @@ export interface SessionFiles {
 
 export interface RegistryOf {
   readonly files: SessionFiles;
+  readonly logs: LogFiles;
+  /** The end of the log of this process is not known. Told once for each session and word. */
+  onLogNotRead(pid: number, because: LogNotRead): void;
   readonly processes: Processes;
   readonly clock: Clock;
   readonly platform: NodeJS.Platform;
@@ -39,6 +50,16 @@ export interface RegistryOf {
 interface Opened {
   readonly pid: number;
   readonly file: SessionFile | null;
+  readonly end: TurnEnd | null;
+}
+
+/** What is kept of a process between two reads, to tell a new end of a turn from an old one. */
+interface Watched {
+  readonly startTime: string | null;
+  /** When it was first read, unless a turn was running then. Its last answer was there before. */
+  readonly foundAtRest: number | null;
+  /** Since when the last turn that was read had been running. */
+  busySince: string | null;
 }
 
 /** The sessions of Claude Code, from the files that it keeps for those that run. */
@@ -61,7 +82,13 @@ class Registry {
   /** The files of the first look that nobody was told of yet. null: there was no look. */
   private waiting: { pids: Set<number>; readonly until: number } | null = null;
 
-  constructor(private readonly of: RegistryOf) {}
+  private readonly logs: ClaudeLogs;
+  private readonly watched = new Map<number, Watched>();
+
+  constructor(private readonly of: RegistryOf) {
+    const { logs: files, clock, onLogNotRead: onNotRead } = of;
+    this.logs = new ClaudeLogs({ files, clock, onNotRead });
+  }
 
   async read(
     signal: AbortSignal,
@@ -72,14 +99,20 @@ class Registry {
     // Before anybody is asked: who starts now cannot answer in this read.
     const waiting = this.whoWaits(listed ?? []);
     const opened: Opened[] = [];
+    this.logs.begin(listed ?? []);
     // One after the other: see "Rules for a reader" in AGENTS.md. Files of dead processes stay
     // closed, because some hundreds of them can be there.
     for (const pid of listed?.filter(processes.isThere) ?? []) {
       signal.throwIfAborted();
       if (opened.length === MOST_FILES) break;
       const file = await this.open(pid, signal);
-      if (file !== 'no file') opened.push({ pid, file });
+      if (file === 'no file') continue;
+      // Right after its file, so that the two are of one moment.
+      const end = file && (await this.endOf(pid, file, signal));
+      opened.push({ pid, file, end });
     }
+    for (const pid of this.watched.keys())
+      if (!listed?.includes(pid)) this.watched.delete(pid);
     signal.throwIfAborted();
 
     const pids = [...opened, ...held].flatMap(({ pid }) => pid ?? []);
@@ -91,10 +124,10 @@ class Registry {
 
     const sessions: Reading[] = [];
     const notRead: NotRead[] = [];
-    for (const { pid, file } of opened) {
+    for (const { pid, file, end } of opened) {
       if (waiting.has(pid)) continue;
       const process = this.whatIs(pid, file?.startTime ?? null, started);
-      if (file) sessions.push(readingOf(pid, process, file));
+      if (file) sessions.push(readingOf(pid, process, file, end));
       else notRead.push({ pid, startTime: null, agentId: null, process });
     }
     return { absent: false, sessions, notRead, missing };
@@ -163,6 +196,44 @@ class Registry {
       // Which one is told by its PID. The error can hold the path.
       return null;
     }
+  }
+
+  /** How the last turn ended. null: the file says all that is known. */
+  private async endOf(
+    pid: number,
+    file: SessionFile,
+    signal: AbortSignal
+  ): Promise<TurnEnd | null> {
+    const watched = this.watch(pid, file);
+    if (!isAtRest(file)) return null;
+    const last = await this.logs.lastMessage(
+      pid,
+      { agentId: file.agentId, since: file.since, isDialog: false },
+      signal
+    );
+    if (!last) return null;
+    // Only the end of the turn that ended last: an older one was told, or is of another time.
+    const { promptedAt, chatSince, startedAt } = file;
+    const after = [promptedAt, chatSince, startedAt, watched.busySince];
+    const { foundAtRest } = watched;
+    return {
+      ...last,
+      is: counts(last, after) ? last.is : 'open',
+      isNew: foundAtRest === null || last.at > foundAtRest,
+    };
+  }
+
+  private watch(pid: number, file: SessionFile): Watched {
+    const { startTime, status, since } = file;
+    const isInTurn = status === 'busy' || status === 'waiting';
+    let watched = this.watched.get(pid);
+    if (watched?.startTime !== startTime) {
+      const foundAtRest = isInTurn ? null : this.of.clock.wall();
+      watched = { startTime, foundAtRest, busySince: null };
+      this.watched.set(pid, watched);
+    }
+    if (status === 'busy') watched.busySince = since;
+    return watched;
   }
 
   /** What is known of the held sessions that no file is about any more. */

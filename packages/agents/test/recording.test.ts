@@ -11,7 +11,7 @@ describe('a recording', () => {
     expect(folder).toEqual({
       '1001.json': {
         pid: 1001,
-        sessionId: 'S1',
+        sessionId: 'S1-recorded',
         cwd: 'D:\\work\\play',
         version: '2.1.358',
         kind: 'interactive',

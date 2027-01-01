@@ -10,7 +10,8 @@ const SESSION_ID = /^[A-Za-z0-9-]{8,64}$/;
 const END_BYTES = 256 * 1024;
 /** Into so many folders one read looks. That many take about 0.1 s. */
 const MOST_LOOKS = 2000;
-const AGAIN_AFTER_MS = 5000;
+/** For so long after a session did something, a log that is not there is looked for. */
+const SEARCH_MS = 5000;
 
 /**
  * Why the end of a log is not known, as one word for the log of the hub.
@@ -55,8 +56,8 @@ export interface AskedFor {
 interface Known {
   readonly agentId: string;
   folder: string | null;
-  /** The last search that found nothing. null: look for it at the next read. */
-  searched: { readonly since: string | null; readonly at: number } | null;
+  /** What the session was at when nothing was found, and since when it is looked for. */
+  searched: { readonly since: string | null; readonly from: number } | null;
   read: (LookedAt & { readonly message: LastMessage | null }) | null;
   readonly told: Set<LogNotRead>;
 }
@@ -145,22 +146,23 @@ export class ClaudeLogs {
     asked: AskedFor,
     signal: AbortSignal
   ): Promise<LookedAt | null> {
-    let wasThere = false;
     if (known.folder !== null) {
       const found = await this.of.files.look(known.folder, nameOf(known));
       if (found) return found;
       // Claude Code moves it to another folder when it goes into a worktree.
-      wasThere = true;
       known.folder = null;
     }
-    if (!this.isDue(known, asked)) return null;
+    const now = this.of.clock.elapsed();
+    const before = known.searched;
+    // A session has no log before its first prompt, so nobody looks for it all the time.
+    const isNew = !before || before.since !== asked.since;
+    if (!isNew && now - before.from >= SEARCH_MS) return null;
     this.folders ??= (await this.of.files.folders()) ?? [];
     const folders = this.folders.slice(0, MOST_LOOKS);
     const isFull = this.looks > 0 && this.looks + folders.length > MOST_LOOKS;
     if (isFull && !asked.isDialog) return null;
 
-    // For a search that fails too.
-    known.searched = { since: asked.since, at: this.of.clock.elapsed() };
+    if (isNew) known.searched = { since: asked.since, from: now };
     let best: LookedAt | null = null;
     let fault: { error: unknown } | null = null;
     for (const folder of folders) {
@@ -175,19 +177,9 @@ export class ClaudeLogs {
         fault = { error };
       }
     }
-    // While it moves, it can be in neither of the two.
-    if (best || wasThere) known.searched = null;
+    if (best) known.searched = null;
     if (!best && fault) throw fault.error;
     return best;
-  }
-
-  /** A session without a turn has no log yet, so nobody looks for it all the time. */
-  private isDue({ searched }: Known, { since, isDialog }: AskedFor): boolean {
-    if (!searched) return true;
-    const isNew = since !== searched.since;
-    if (isDialog && isNew) return true;
-    const isLongAgo = this.of.clock.elapsed() - searched.at >= AGAIN_AFTER_MS;
-    return isLongAgo && (isNew || isDialog || since === null);
   }
 }
 

@@ -151,9 +151,10 @@ four times, as far as they are known:
 - Anything else → the reading of B-109, with `finished: null`. But `shell` is then read as `idle`
   ([decision 4](#4-idle-for-some-milliseconds-and-shell)).
 
-**One more rule, for the first look.** When the log could not be opened or was not found at the first look at a
-session, only a message that is later than that look counts. Otherwise one failed read at the start of the hub would
-show old answers as new ones a second later. Tried on the model: `idle`, then `done`.
+**One more rule, for the first look.** When no turn ran at the first look at a session, an answer counts as a result only
+when it is later than that look. Otherwise one failed read would show an old answer as a new one a second later, at the
+start of the hub and at any time after it. An error and a call of a tool are not under this rule: an old failure is
+still true (choice 10), and a dialog that stopped a turn before the hub started is still a wait.
 
 **What it showed,** with a look every second that begins with the recording. Seconds are since the start of the
 situation. Of 20 offsets, the last column says how many showed something else, and what. A second player, written by
@@ -260,9 +261,9 @@ looked at once more after 400 ms, in the same read. That read is 0.4 s slower, o
   folder for that name, one look at a time, and at most 2,000 of them: 2,000 folders took 105 ms here. As many
   sessions are looked for in a read as fit into that number, and the others in the next reads. One at a dialog is
   always looked for, because it can be a wait. What it finds is kept for that session id. A log
-  that is not found is looked for again when the time of the status has changed, at most every 5 s: a new session has
-  no log before its first prompt. For one at a dialog that is at once, and then every 5 s.
-- **A log that was found and is gone is looked for again at the next read.** Claude Code moves the log to another
+  that is not found is looked for at every read for 5 s after the time of the status has changed, and then no more: a
+  new session has no log before its first prompt.
+- **A log that was found and is gone is looked for again at once, and for 5 s.** Claude Code moves the log to another
   folder when it goes into a worktree, in the middle of a turn. Of two with the same name, the one that changed last
   counts.
 - **The id is checked first:** 8 to 64 letters, digits and `-`. Nothing else becomes part of a path.
@@ -331,7 +332,7 @@ recorded shape, with a made-up text where the content was. No new golden file, a
 | Looks at logs for 20 idle sessions in an hour | 72,000, each some tens of µs | A unit test with counting files |
 | Logs read for 20 idle sessions whose logs do not change, in an hour | 20 | The same |
 | Logs read for a session that is `busy` or waits | 0 | The same |
-| Folders looked into to find the logs of 20 sessions | At most 2,000 in one read, but for dialogs, and once for each session id | The same |
+| Folders looked into to find the logs of 20 sessions | At most 2,000 in one read, but for dialogs. Once for each session id, and for 5 s where there is none | The same |
 | Two files open at once | Never | The made-up files of B-109 refuse it |
 | CPU of one read of 20 sessions | The 20 ms of B-109 still hold | `node scripts/measure-sessions.mjs`, which gets 20 made-up logs, on the owner's machine |
 

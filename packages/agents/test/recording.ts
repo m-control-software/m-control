@@ -34,13 +34,16 @@ const CWD: Record<string, string> = { D1: 'D:\\work\\play' };
 /** The stand-ins of a recording, as what a machine has: P3 is the process 1003. */
 export const pidOf = (name: string) => 1000 + Number(name.slice(1));
 const filetimeOf = (start: string) => String(BEGIN + BigInt(start));
+/** The recorded ids are too short to be looked for. */
+const sessionIdOf = (name: unknown) => `${name}-recorded`;
 const contentOf = (fields: Record<string, unknown>) => ({
   ...fields,
+  sessionId: sessionIdOf(fields.sessionId),
   pid: pidOf(fields.pid as string),
   cwd: CWD[fields.cwd as string],
   procStart: filetimeOf(fields.procStart as string),
   ...Object.fromEntries(
-    ['statusUpdatedAt', 'updatedAt', 'startedAt', 'promptedAt']
+    ['statusUpdatedAt', 'updatedAt', 'startedAt', 'promptedAt', 'sessionSince']
       .filter((name) => fields[name] !== undefined)
       .map((name) => [name, EIGHT + (fields[name] as number)])
   ),
@@ -119,6 +122,17 @@ export class Recording {
     }
     return { folder, running };
   }
+
+  /** The log of each session, by its id. The logs of helpers are at a path of their own. */
+  logsAt(time: number): Record<string, string> {
+    const logs: Record<string, string> = {};
+    for (const { at, log, lines } of this.lines)
+      if (at <= time && log !== undefined)
+        logs[sessionIdOf(log)] =
+          (logs[sessionIdOf(log)] ?? '') +
+          lines!.map((line) => `${lineOf(line)}\n`).join('');
+    return logs;
+  }
 }
 
 /** The machine of a recording, whose clock begins `offset` ms after it. */
@@ -127,20 +141,27 @@ export class Played extends MadeUp {
 
   constructor(
     readonly recording: Recording,
-    offset: number
+    offset: number,
+    /** By so much every line of a log is later than it was. */
+    readonly lag = 0
   ) {
     super();
     this.clock.set(offset);
     this.begin = this.clock.elapsed() - offset;
-    let last = { time: -1, ...recording.at(-1) };
+    const at = (time: number) => ({
+      time,
+      ...recording.at(time),
+      logs: recording.logsAt(time - lag),
+    });
+    let last = at(-1);
     const now = () => {
-      if (last.time !== this.time)
-        last = { time: this.time, ...recording.at(this.time) };
+      if (last.time !== this.time) last = at(this.time);
       return last;
     };
     Object.defineProperties(this, {
       folder: { get: () => now().folder },
       running: { get: () => now().running },
+      logs: { get: () => now().logs },
     });
   }
 

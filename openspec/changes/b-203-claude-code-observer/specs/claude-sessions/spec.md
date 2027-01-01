@@ -82,8 +82,8 @@ break ends it.
 
 ### Requirement: Only a message of the turn that ended last counts
 m-control SHALL use the last message only when it is later than each of these times that it knows: the last prompt, the
-start of the chat in this process, the start of the process, and the start of the last `busy` that it read. When the log
-was not found or could not be read at the first look at a session, the message SHALL also be later than that look.
+start of the chat in this process, the start of the process, and the start of the last `busy` that it read. When no
+turn ran at the first look at a session, an answer that is not later than that look SHALL be no result.
 
 #### Scenario: Esc before the first word
 - **WHEN** the user stops a turn before the agent has written anything, after a turn that had finished
@@ -105,6 +105,15 @@ was not found or could not be read at the first look at a session, the message S
 #### Scenario: The first look fails
 - **WHEN** the log of an idle session cannot be opened at the first look of the hub, and can at the next one
 - **THEN** the session is `idle` at both
+
+#### Scenario: A later look fails
+- **WHEN** the log of a session with an old answer cannot be opened for one read, an hour after the hub has started
+- **THEN** the session is `idle` before, during and after it
+
+#### Scenario: The first look fails while a dialog stops a turn
+- **WHEN** the log of a session with `dialog open` cannot be opened at the first look of the hub, and ends with a call of
+  a tool at the next one
+- **THEN** the session is `awaiting-input` from then on, marked as not verified
 
 ### Requirement: A turn that ended by itself leaves a result
 When the session file says `idle`, and the last message of the log counts, is one of the agent, is no error and stopped
