@@ -10,16 +10,16 @@ import {
   breakTreeKill,
   captureStderr,
   EMIT,
+  exitOf,
   HUGE_INPUT,
-  isAlive,
   makeTool,
-  readPid,
+  onCue,
   run,
+  runOnCue,
   sleep,
   start,
   useRunnerSandbox,
   waitFor,
-  writePid,
 } from './runner-harness';
 
 useRunnerSandbox();
@@ -468,7 +468,7 @@ describe('a diagnostics callback that fails', () => {
     },
     {
       name: 'maxOutputBytes',
-      script: `setTimeout(() => fs.writeSync(1, 'x'.repeat(5_000)), 200);`,
+      script: onCue(`fs.writeSync(1, 'x'.repeat(5_000));`),
       options: { maxOutputBytes: 4_000 },
       code: 'RUNNER_MAX_OUTPUT_BYTES',
     },
@@ -485,24 +485,20 @@ describe('a diagnostics callback that fails', () => {
     async ({ script, options, code }) => {
       breakTreeKill();
       const callback = failing();
-      const events = await run(
-        makeTool(`
-          ${EMIT}
-          ${writePid('tool')}
-          emit('started', {});
-          ${script}
-          setTimeout(() => {}, 60000);
-        `),
-        { ...options, ...callback }
-      );
+      const tool = makeTool(`
+        ${EMIT}
+        emit('started', {});
+        ${script}
+        setTimeout(() => {}, 60000);
+      `);
+      const exit = exitOf(tool);
+      const events = await runOnCue(tool, { ...options, ...callback }, 1);
 
       expect(errorCodes(events)).toEqual([code]);
       expect(events[0].type).toBe('started');
       expect(events.at(-1)!.type).toBe('error'); // no log after the outcome
       expect(callback.calls()).toBeGreaterThan(0);
-      const pid = readPid('tool');
-      await waitFor(() => !isAlive(pid));
-      expect(isAlive(pid)).toBe(false);
+      await exit; // or the limit of the test
     },
     15_000
   );

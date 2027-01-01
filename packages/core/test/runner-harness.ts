@@ -1,7 +1,9 @@
+import { ChildProcess } from 'child_process';
 import * as fs from 'fs';
+import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, onTestFinished, vi } from 'vitest';
 import { ProcessRunner } from '../src/runner/process-runner';
 import {
   ResolvedTool,
@@ -39,17 +41,10 @@ export function useRunnerSandbox(): void {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
-    // Whatever a test let survive on purpose must not outlive the test.
-    for (const file of fs.readdirSync(dir)) {
-      if (!file.endsWith('.pid')) continue;
-      try {
-        process.kill(readPid(file.slice(0, -'.pid'.length)), 'SIGKILL');
-      } catch {
-        // already gone
-      }
-    }
+    // Also ends what a test let survive on purpose, see stayAlive().
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   });
 }
@@ -90,6 +85,42 @@ export async function run(
   return out;
 }
 
+/**
+ * Like run(), for a guardrail that is hit after the first `count` events of the tool. When they are here, the
+ * clock of the runner goes on to the timeout, and onCue() lets the tool go on. Until then it stands still, so a
+ * slow machine cannot be late for either.
+ */
+export async function runOnCue(
+  tool: ResolvedTool,
+  options: RunnerOptions,
+  count: number
+): Promise<ToolEvent[]> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const out: ToolEvent[] = [];
+    for await (const e of start(tool, options)) {
+      out.push(e);
+      if (out.length !== count) continue;
+      fs.writeFileSync(path.join(dir, 'cue'), '');
+      vi.advanceTimersByTime(options.timeoutMs ?? 0);
+    }
+    return out;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+/** Script lines for a tool that does `script` when runOnCue() says so. */
+export function onCue(script: string): string {
+  return `
+    const cue = setInterval(() => {
+      if (!fs.existsSync(require('path').join(__dirname, 'cue'))) return;
+      clearInterval(cue);
+      ${script}
+    }, 5);
+  `;
+}
+
 /** Everything written to process.stderr, as bytes, without printing it. */
 export function captureStderr(): () => Buffer {
   const chunks: Buffer[] = [];
@@ -115,6 +146,71 @@ export function writePid(name: string, expression = 'process.pid'): string {
 
 export function readPid(name: string): number {
   return Number(fs.readFileSync(path.join(dir, `${name}.pid`), 'utf-8'));
+}
+
+/**
+ * Script lines that keep a process alive for `ms`, or until the test is over and its directory gone. So no
+ * test has to end one by its PID, which can be that of somebody else by then.
+ */
+export function stayAlive(ms: number): string {
+  return `
+    setTimeout(() => process.exit(), ${ms});
+    setInterval(() => require('fs').existsSync(${JSON.stringify(dir)}) || process.exit(), 100);
+  `;
+}
+
+/**
+ * Resolves when this process has seen the exit of this tool. Call it before the start. Only of this
+ * one: on Windows, what an earlier test has stopped can end in the middle of the next. And not by its
+ * PID, which Windows gives to another process at once.
+ */
+export function exitOf({ entryPath }: ResolvedTool): Promise<void> {
+  const emit = ChildProcess.prototype.emit;
+  return new Promise((resolve) => {
+    vi.spyOn(ChildProcess.prototype, 'emit').mockImplementation(function (
+      this: ChildProcess,
+      ...args: unknown[]
+    ) {
+      const handled = Reflect.apply(emit, this, args) as boolean;
+      if (args[0] === 'exit' && this.spawnargs.includes(entryPath)) resolve();
+      return handled;
+    });
+  });
+}
+
+/**
+ * For a tool whose child has to end with it: script lines that start the child and then do `script`, and when
+ * it has ended. The child holds a connection to this test, and the system closes that with it. If nobody ends
+ * the child, it ends with the test.
+ */
+export async function childOfTool(
+  script: string
+): Promise<{ script: string; ended: Promise<void> }> {
+  const server = net.createServer();
+  await new Promise<void>((resolve) =>
+    server.listen(0, '127.0.0.1', () => resolve())
+  );
+  const { port } = server.address() as net.AddressInfo;
+  const ended = new Promise<void>((resolve) =>
+    server.once('connection', (socket) => {
+      onTestFinished(() => void socket.destroy());
+      socket.on('error', () => undefined); // Windows resets it
+      socket.on('close', () => resolve());
+      socket.resume();
+    })
+  );
+  onTestFinished(() => void server.close());
+  const child = `
+    require('net').connect(${port}, '127.0.0.1', () => console.log('connected'))
+      .on('error', () => undefined).on('close', () => process.exit());`;
+  return {
+    script: `
+      require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}],
+        { stdio: ['ignore', 'pipe', 'ignore'] }).stdout.once('data', () => { ${script} });
+      setTimeout(() => {}, 60000);
+    `,
+    ended,
+  };
 }
 
 export function sleep(ms: number): Promise<void> {

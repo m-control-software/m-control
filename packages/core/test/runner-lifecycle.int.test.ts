@@ -3,26 +3,25 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  ResolvedTool,
-  RunnerDiagnostic,
-  RunnerOptions,
-  ToolEvent,
-} from '../src/types';
+import { RunnerDiagnostic, RunnerOptions, ToolEvent } from '../src/types';
 import {
   breakTreeKill,
   captureStderr,
+  childOfTool,
   dir,
   EMIT,
+  exitOf,
   HUGE_INPUT,
   isAlive,
   makeTool,
+  onCue,
   readPid,
   run,
+  runOnCue,
   sleep,
   start,
+  stayAlive,
   useRunnerSandbox,
-  waitFor,
   writePid,
 } from './runner-harness';
 
@@ -57,7 +56,7 @@ function warnings(): {
 function holdOutputOpen(ms: number): string {
   return `
     const child = require('child_process').spawn(
-      process.execPath, ['-e', 'setTimeout(() => {}, ${ms})'],
+      process.execPath, ['-e', ${JSON.stringify(stayAlive(ms))}],
       { stdio: ['ignore', 'inherit', 'inherit'], detached: true, windowsHide: true });
     child.unref();
     ${writePid('child', 'child.pid')}
@@ -101,7 +100,7 @@ function writeAfterExit(text: string): string {
       fs.writeSync(1, ${JSON.stringify(text)});
       fs.writeFileSync(${JSON.stringify(written)}, '');
     }, 5);
-    setTimeout(() => {}, 20000);`;
+    ${stayAlive(20_000)}`;
   return `
     const child = require('child_process').spawn(
       process.execPath, ['-e', ${JSON.stringify(child)}],
@@ -109,24 +108,6 @@ function writeAfterExit(text: string): string {
     child.unref();
     ${writePid('child', 'child.pid')}
   `;
-}
-
-/**
- * Resolves when the runner has seen the exit of this tool. Call it before the start. Only of this
- * one: on Windows, what an earlier test has stopped can end in the middle of the next.
- */
-function exitOf({ entryPath }: ResolvedTool): Promise<void> {
-  const emit = ChildProcess.prototype.emit;
-  return new Promise((resolve) => {
-    vi.spyOn(ChildProcess.prototype, 'emit').mockImplementation(function (
-      this: ChildProcess,
-      ...args: unknown[]
-    ) {
-      const handled = Reflect.apply(emit, this, args) as boolean;
-      if (args[0] === 'exit' && this.spawnargs.includes(entryPath)) resolve();
-      return handled;
-    });
-  });
 }
 
 /** Blocks this process, event loop included. */
@@ -217,17 +198,6 @@ describe('stdout decoding', () => {
 });
 
 describe('a consumer that leaves the stream', () => {
-  /** Hangs, with a child that hangs too. */
-  const hanging = (): string => `
-    ${EMIT}
-    const child = require('child_process').spawn(
-      process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
-    ${writePid('child', 'child.pid')}
-    ${writePid('tool')}
-    emit('started', {});
-    setTimeout(() => {}, 60000);
-  `;
-
   const leave: Array<{
     name: string;
     consume: (events: AsyncIterable<ToolEvent>) => Promise<void>;
@@ -266,12 +236,17 @@ describe('a consumer that leaves the stream', () => {
   it.each(leave)(
     'stops the tool and its children on $name',
     async ({ consume }) => {
+      // The runner warns when a tool takes longer than 2 s to end. Its clock stands still here.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const seen = warnings();
-      await consume(start(makeTool(hanging()), seen));
+      const child = await childOfTool(`emit('started', {});`);
+      const tool = makeTool(`${EMIT} ${child.script}`);
+      const exit = exitOf(tool);
+      await consume(start(tool, seen));
 
-      const pids = [readPid('tool'), readPid('child')];
-      await waitFor(() => !pids.some(isAlive));
-      expect(pids.filter(isAlive)).toEqual([]);
+      // Whatever is not stopped runs into the limit of the test.
+      await exit;
+      await child.ended;
       expect(seen.list).toEqual([]);
     },
     15_000
@@ -419,7 +394,7 @@ describe('a child that keeps the output open', () => {
       makeTool(`
         ${EMIT} ${writePid('tool')}
         emit('started', {});
-        setTimeout(() => {}, 60000);
+        ${stayAlive(60_000)}
       `),
       { timeoutMs: 1_500, ...seen }
     );
@@ -503,7 +478,7 @@ describe('a run that is over does not keep the caller alive', () => {
   it('after a tool that could not be stopped', () => {
     // Reads its request, as the protocol demands: on Windows an unread one holds
     // the caller whatever the runner does (see endAfter in process-runner.ts).
-    const tool = `${EMIT} ${writePid('tool')} fs.readFileSync(0); emit('started', {}); setTimeout(() => {}, 20000);`;
+    const tool = `${EMIT} ${writePid('tool')} fs.readFileSync(0); emit('started', {}); ${stayAlive(20_000)}`;
     // Checked while the caller ends, not later: on Windows a child that is not
     // detached ends together with the node process that started it.
     const pidFile = JSON.stringify(path.join(dir, 'tool.pid'));
@@ -596,7 +571,7 @@ describe('one outcome per run', () => {
     },
     {
       name: 'maxOutputBytes after a result',
-      script: `emit('result', {}); setTimeout(() => emit('log', 'x'.repeat(5_000)), 200);`,
+      script: `emit('result', {}); ${onCue(`emit('log', 'x'.repeat(5_000));`)}`,
       options: { maxOutputBytes: 4_000 },
       events: ['started', 'result'],
       warning: /exceeded maxOutputBytes limit/,
@@ -607,18 +582,17 @@ describe('one outcome per run', () => {
     'stops the tool, but only warns, on $name',
     async ({ script, options, events, warning }) => {
       const seen = warnings();
-      const got = await run(
-        makeTool(`
-          ${EMIT} ${writePid('tool')}
-          emit('started', {});
-          ${script}
-          setTimeout(() => {}, 60000);
-        `),
-        { ...options, ...seen }
-      );
+      const tool = makeTool(`
+        ${EMIT}
+        emit('started', {});
+        ${script}
+        setTimeout(() => {}, 60000);
+      `);
+      const exit = exitOf(tool);
+      const got = await runOnCue(tool, { ...options, ...seen }, events.length);
       expect(names(got)).toEqual(events);
       expect(seen.list).toEqual([expect.stringMatching(warning)]);
-      expect(isAlive(readPid('tool'))).toBe(false);
+      await exit;
     },
     15_000
   );
@@ -767,21 +741,20 @@ describe('a guardrail and the exit code of the tool', () => {
 
   it('does not take an exit that the runner caused for a crash', async () => {
     const seen = warnings();
-    const got = await run(
-      makeTool(`
-        ${EMIT} ${writePid('tool')}
-        process.on('SIGTERM', () => process.exit(3)); // Windows: just ends, with 1
-        emit('started', {});
-        emit('result', {});
-        emit('log', {});
-        setTimeout(() => {}, 60000);
-      `),
-      { maxEvents: 2, ...seen }
-    );
+    const tool = makeTool(`
+      ${EMIT}
+      process.on('SIGTERM', () => process.exit(3)); // Windows: just ends, with 1
+      emit('started', {});
+      emit('result', {});
+      emit('log', {});
+      setTimeout(() => {}, 60000);
+    `);
+    const exit = exitOf(tool);
+    const got = await runOnCue(tool, { maxEvents: 2, ...seen }, 2);
     expect(names(got)).toEqual(['started', 'result']);
     expect(seen.list).toEqual([
       expect.stringMatching(/maxEvents limit .* The tool was stopped/),
     ]);
-    expect(isAlive(readPid('tool'))).toBe(false);
+    await exit;
   }, 15_000);
 });

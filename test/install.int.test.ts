@@ -299,18 +299,22 @@ describe('app/launch.js --hook', { timeout: 60_000 }, () => {
     installOk();
     // Every read fails, as with a file that Windows keeps busy.
     const busy = path.join(sandbox, 'busy.js').replaceAll('\\', '/');
+    const waits = path.join(sandbox, 'waits');
     fs.writeFileSync(
       busy,
       `const fs = require('fs'), read = fs.readFileSync;
        fs.readFileSync = (file, ...args) => {
          if (!String(file).endsWith('current.json')) return read(file, ...args);
          throw Object.assign(new Error('busy'), { code: 'EPERM' });
-       };`
+       };
+       Atomics.wait = (array, index, value, ms) =>
+         fs.appendFileSync(${JSON.stringify(waits)}, ms + ' ');`
     );
     env.NODE_OPTIONS = `--require "${busy}"`;
-    const started = Date.now();
     expect(hook()).toEqual(silent);
-    expect(Date.now() - started).toBeLessThan(1500);
+    // What it waits in all, in ms. An `mctl` tries for two seconds.
+    const all = read(waits).trim().split(' ').map(Number);
+    expect(all.reduce((sum, ms) => sum + ms)).toBeLessThan(100);
   });
 });
 

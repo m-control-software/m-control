@@ -294,11 +294,19 @@ describe.concurrent('a demo', { timeout: LIMIT }, () => {
     await startDemo(box);
     const other = { state: box.demo, status: () => statusOf(box.demo) };
     await hang(other);
-    const { status, stdout, stderr, ms } = await box.mctl(['hub', 'status']);
+    // Whoever waits for a second or more waits for a minute in this `mctl`, and the test gives up on it before that.
+    const patient = path.join(box.work, 'patient.js').replaceAll('\\', '/');
+    fs.writeFileSync(
+      patient,
+      `const set = setTimeout;
+       globalThis.setTimeout = (act, ms) => set(act, ms >= 1000 ? 60_000 : ms);`
+    );
+    const { status, stdout, stderr } = await box.mctl(['hub', 'status'], {
+      extra: { NODE_OPTIONS: `--require "${patient}"` },
+    });
     expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
     expect(stdout).toContain(`Process:  ${pid}\n`);
     expect(stdout).not.toContain('demo');
-    expect(ms).toBeLessThan(5000);
     // It is told by its folder that it is a demo, so it can be ended.
     const stopped = await box.mctl(['hub', 'stop', '--demo']);
     expect(stopped.status, stopped.stderr).toBe(0);

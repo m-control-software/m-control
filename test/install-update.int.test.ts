@@ -206,6 +206,8 @@ describe('an update', { timeout: 60_000 }, () => {
 
 describe('while another install runs', { timeout: 60_000 }, () => {
   let running1: ReturnType<typeof spawn>;
+  let ended: Promise<unknown>;
+  /** When nobody has its output any more: the build has that too, and can go on when the install was killed. */
   let closed: Promise<unknown>;
   const flag = (name: string) => path.join(sandbox, 'pnpm', name);
 
@@ -214,7 +216,7 @@ describe('while another install runs', { timeout: 60_000 }, () => {
     fs.writeFileSync(
       flag('during-build.js'),
       `const fs = require('fs');
-       fs.writeFileSync(${JSON.stringify(flag('waits'))}, String(process.pid));
+       fs.writeFileSync(${JSON.stringify(flag('waits'))}, '');
        const timer = setInterval(() => {
          if (fs.existsSync(${JSON.stringify(flag('go'))})) clearInterval(timer);
        }, 20);`
@@ -222,27 +224,17 @@ describe('while another install runs', { timeout: 60_000 }, () => {
     running1 = spawn(
       process.execPath,
       [path.join(repo, 'scripts', 'install.mjs')],
-      { env, stdio: 'ignore' }
+      { env, stdio: ['ignore', 'pipe', 'ignore'] }
     );
+    running1.stdout?.resume();
+    ended = new Promise((resolve) => running1.on('exit', resolve));
     closed = new Promise((resolve) => running1.on('close', resolve));
-    while (!fs.existsSync(flag('waits')) || read(flag('waits')) === '')
+    while (!fs.existsSync(flag('waits')))
       await new Promise((resolve) => setTimeout(resolve, 20));
     fs.rmSync(flag('during-build.js'));
   }
 
-  /** Lets the build go on, and returns when its process has ended. */
-  async function endBuild(): Promise<void> {
-    const pid = Number(read(flag('waits')));
-    fs.writeFileSync(flag('go'), '');
-    for (;;) {
-      try {
-        process.kill(pid, 0);
-      } catch {
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-  }
+  const endBuild = () => fs.writeFileSync(flag('go'), '');
 
   it('a second one and a rollback stop, and change nothing', async () => {
     const one = commit('one');
@@ -265,7 +257,7 @@ describe('while another install runs', { timeout: 60_000 }, () => {
     expect(snapshot()).toEqual(before);
     expect(running()).toBe('two');
 
-    await endBuild();
+    endBuild();
     expect(await closed).toBe(0);
     expect(pointer().current).toBe(three);
     expect(versions()).not.toContain(one);
@@ -277,11 +269,12 @@ describe('while another install runs', { timeout: 60_000 }, () => {
     commit('one');
     await startInstall();
     running1.kill('SIGKILL');
-    await closed;
+    await ended;
     installOk();
     expect(running()).toBe('one');
     // The build was left behind. Windows does not delete the folder it runs in.
-    await endBuild();
+    endBuild();
+    await closed;
   });
 });
 
