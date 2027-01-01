@@ -253,7 +253,7 @@ namespace MControl.Kiosk.Tests
             IntPtr window = FindWindow(null, title);
             if (window == IntPtr.Zero) throw new Exception("no window has this title");
             bool isGiven = (bool)form.Invoke(new Func<bool>(delegate { return SetForegroundWindow(window); }));
-            return isGiven ? "given" : "refused";
+            return (isGiven ? "given" : "refused") + ", and then it was with " + TitleOf(GetForegroundWindow());
         }
 
         private static string Sizes()

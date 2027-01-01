@@ -30,6 +30,7 @@ namespace MControl.Kiosk
         private const int PA_NOACTIVATE = 3;
 
         private const int PlaceEveryMs = 3000;
+        private const int KeyboardEveryMs = 250;
         private const int LookAtHubEveryMs = 5000;
         /// <summary>How long a page may take to come. Then the way is asked for again.</summary>
         private const int PageMs = 15000;
@@ -41,6 +42,7 @@ namespace MControl.Kiosk
         private readonly Keyboard keyboard = new Keyboard();
         private readonly Timer placing = new Timer();
         private readonly Timer looking = new Timer();
+        private readonly Timer watching = new Timer();
         private readonly Native.WinEventProc onForeground;
         private readonly IntPtr foregroundHook;
 
@@ -70,7 +72,8 @@ namespace MControl.Kiosk
             this.options = options;
             this.folder = folder;
             this.log = log;
-            Text = "m-control";
+            // Nobody sees it. Not the title of the page: a window of WebView2 has that one.
+            Text = "m-control window";
             FormBorderStyle = FormBorderStyle.None;
             AutoScaleMode = AutoScaleMode.None;
             ShowInTaskbar = false;
@@ -85,6 +88,10 @@ namespace MControl.Kiosk
             foregroundHook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
                 IntPtr.Zero, onForeground, 0, 0, 0);
             NoteForeground();
+            // Also on a timer: Windows tells of a window only when it thinks that this is news.
+            watching.Interval = KeyboardEveryMs;
+            watching.Tick += delegate { NoteForeground(); };
+            watching.Start();
 
             placing.Interval = PlaceEveryMs;
             placing.Tick += delegate { Place("timer"); };
@@ -466,6 +473,7 @@ namespace MControl.Kiosk
             isEnding = true;
             placing.Stop();
             looking.Stop();
+            watching.Stop();
             Native.UnhookWinEvent(foregroundHook);
             log.Write("ended. This window had the keyboard " + keyboard.Times + " time(s)");
             base.OnFormClosed(e);
