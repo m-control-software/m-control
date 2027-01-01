@@ -1469,7 +1469,7 @@ Done when: none of these places has a limit that a slow machine can pass without
 Merged on 2027-01-01 as 0a1810e (#88), verified there. What is left is B-138.
 
 ### B-138 · The last tests of the runner and the lock that can be too slow
-`todo` · S · deps: B-136
+`doing` · S · deps: B-136 · branch: b-138-the-last-tests-of-the-runner-and-the-lock
 Found in B-136 (#88, "Found on the way"). Two tests of `runner-lifecycle.int.test.ts` fail when the start of Node takes 3 s longer: "does not hold up a run whose guardrail could not stop it" and "ends in time when the tool itself cannot be stopped"
 (`timeoutMs` of 1.5 s for a tool to start). Less likely: the 8 s and 10 s for a whole run there, and the 8, 10, 20 and 25 s in `hub-lock.int.test.ts`.
 Done when: the two tests pass with 3 s added to the start of Node, and the others are changed or named as fine, with the reason.
@@ -1821,7 +1821,7 @@ nothing for old results, but one item for every wait that is still open; Do not
 disturb ends with one summary; an open wait is repeated once, not in a stream.
 
 ### B-211 · Read-only session detail and deep links
-`todo` · M · deps: B-203
+`doing` · M · deps: B-203 · branch: b-211-read-only-session-detail-and-deep-links
 A timeline of messages and tool calls, files touched, branch and diff stat.
 Links to open the terminal window, the IDE, the Remote Control URL or the
 cloud page. Transcripts are read on demand, never stored by the hub. The project, the title
