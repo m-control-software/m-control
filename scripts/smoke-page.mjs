@@ -94,6 +94,9 @@ const env = {
   M_CONTROL_DEMO_PORT: String(await freePort()),
 };
 delete env.M_CONTROL_STATE_DIR;
+// Or its hub would show the real sessions of whoever runs this.
+delete env.CLAUDE_CONFIG_DIR;
+delete env.M_CONTROL_START_TIMES;
 
 /** Runs a command of `mctl hub`, and gives what it printed. */
 function hub(...args) {

@@ -163,8 +163,9 @@ export function goneWords(
 /** What stands in the place of the board while the hub has no session. */
 export function boardWords(devices: number) {
   return {
-    is: 'No agents yet',
-    more: 'This version of m-control cannot read an agent session yet. When it can, each session gets its place here.',
+    is: 'No sessions',
+    // Not that none runs: the page cannot know whether the hub can read them.
+    more: 'The hub sees no agent session now. Each one gets its place here when it starts.',
     count: `The hub knows no session, and ${count(devices, 'device')}.`,
   };
 }

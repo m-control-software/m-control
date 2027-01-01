@@ -16,8 +16,8 @@ its mark at the alert limit (`--wait-mark-at` of the tokens). So both limits mov
 tile that waits. The lane has no bar yet, and nothing raises an alert or takes over before B-209.
 
 So "they do something today" means this and no more: they set the scale of the bars of the sessions that wait. In a demo
-hub those are the sessions of its scene. In a real hub there are none until B-109 is merged, which puts the real
-sessions on the board, and from then on they are the real ones.
+hub those are the sessions of its scene. In a real hub they are the real ones, since B-109 reads the sessions of Claude
+Code.
 
 ## What Changes
 

@@ -272,6 +272,8 @@ holds that item back.
   on the site or by an agent then gets that address too. In every checkout of this repository: `git config user.email <the noreply address from that page>`. After the merge of B-135 also `git config core.hooksPath .githooks`.
 - [ ] **O-19** · **Two trials of B-108 on the private Windows computer with the Xeneon, about 20 minutes,** then answer its two questions (#82). The commands, what to see and a table to fill in are in
   `openspec/changes/b-108-xeneon-window-and-autostart/trials.md` on the branch of B-108. Trial 1 makes and starts a small program that nobody has signed: when Windows or an antivirus says something, allow nothing and note the words.
+- [ ] **O-20** · **See your real Claude sessions in the browser (B-109), on the private Windows computer, from a checkout,** about 15 minutes. The steps and what to see are in #80, under "Steps for the owner on Windows"; run them on `main`. It is the last
+  point of its "Done when". On the company laptop only after that, and first decide whether the hidden PowerShell may run there: `M_CONTROL_START_TIMES=off` turns it off (QUICKSTART). O-17 starts to count from here.
 
 ---
 
@@ -1504,7 +1506,7 @@ Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
 ### B-109 · First real slice: Claude sessions as tiles
-`doing` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16 · branch: b-109-first-real-slice-claude-sessions-as-tiles
+`done` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16
 Watch Claude's session registry with the reader from B-031 and show read-only
 tiles with live status. Do not poll `claude agents --json`: one call takes 5–15 s
 on the work machine. Skip the `<pid>.<hash>.key` files in the same folder: they hold
@@ -1535,6 +1537,17 @@ after a helper or a command in the background has ended, the file says `idle` fo
 Its proposal has to say where the start time of a process comes from on Windows. The helper process for it is written down in B-203, and without a start time every tile says "Probably working".
 Done when: starting and stopping `claude` in a terminal, and a permission prompt
 in it, show up in the browser on the real machine within about two seconds; the reader runs the table of situations of B-201 on its recording.
+Merged on 2027-01-01 as 7441e58 (#80), verified there; three full attempts of CI. The real machine is O-20. With the real Claude Code on Linux a start, a prompt and an end showed within a second. Twenty sessions cost about 35 s of CPU and 14,400 messages
+in an hour; the helper on Windows takes 83 MB. It reads once a second and watches nothing. Its files of the first look wait for the helper, at most 10 s; a session that only ever said "Starting" leaves no "Ended". What is left is B-137.
+
+### B-137 · Leftovers of B-109
+`todo` · S · deps: B-109
+From its verifier (#80).
+- No test notices when the timers of the reading keep the hub alive (`.unref()` in `apps/hub/src/reading.ts`), or when a stop leaves the reading on (`reading?.stop()` in `hub.ts`). It works today, because a stop ends the process.
+- The test that the helper on Windows is gone after a stop waits 15 s, where the design says 5 s, and nothing compares a stop with and without it. Mind B-136: wait for what it means, and do not measure the runner.
+- The CHANGELOG does not say that a session that only said "Starting" leaves no "Ended", and that after a start of the hub on Windows the sessions that run already can take up to 10 s.
+- A file of a running process that can never be read stays "Status unknown" for ever, without a name and with its first reading time. Decide whether it should be shown at all.
+Done when: each of the four is done or decided.
 
 ### B-111 · Settings page
 `done` · M · deps: B-119, B-123, B-124
@@ -1617,7 +1630,7 @@ in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
 
 ### B-203 · Claude Code observer
-`todo` · M · deps: B-201, B-031, B-133, O-16
+`doing` · M · deps: B-201, B-031, B-133, O-16 · branch: b-203-claude-code-observer
 Base source: the session registry (B-031), watched, with a rescan every 2 s.
 Cross-check with `claude agents --json` rarely and on doubt: it is documented but
 slow, and one open report says it can leave Git processes behind on Windows. Show
@@ -1637,8 +1650,7 @@ before the dialog, which might (a guess). B-133 records it on Windows, and this 
 - The logs of the desktop app and VS Code have no `turn_duration`, so it cannot be the sign of the end of a turn.
 Skip the `<pid>.<hash>.key` files next to the session files: they hold credentials.
 One registry per profile. Terminal, VS Code and desktop-app sessions are all in it.
-Compare start times through one helper process that stays open, not a new PowerShell
-each time. Where hooks are allowed (B-202) they add detail:
+The helper process for start times came with B-109, and so did reading once a second: whether a watcher of the folder is needed at all is for this item to say. Where hooks are allowed (B-202) they add detail:
 `PermissionRequest`, `Notification`, `Stop`, `StopFailure`, `Interrupt`. Note that
 `Stop` does not fire on an interrupt. Preview from the transcript tail.
 Its proposal says what is recorded as a golden fixture, on which machine, how it is scrubbed, and who proves that nothing

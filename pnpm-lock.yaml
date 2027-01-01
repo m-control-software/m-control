@@ -305,6 +305,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.13
         version: 2.1.13(hono@5.0.4)
+      '@m-control/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
       '@m-control/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

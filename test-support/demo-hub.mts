@@ -59,6 +59,9 @@ export async function startDemoHub(): Promise<DemoHub> {
   const stateDir = join(home, 'state');
   const env = {
     ...process.env,
+    // Not the real sessions of whoever runs this, also when a script starts the other hub here.
+    CLAUDE_CONFIG_DIR: undefined,
+    M_CONTROL_START_TIMES: undefined,
     HOME: home,
     USERPROFILE: home,
     M_CONTROL_STATE_DIR: stateDir,

@@ -6,7 +6,7 @@
   the design has them.
 - **They do something today:** they set the scale of the bars of the sessions that wait. Every such tile has a wait bar.
   It is full at the takeover limit and has its mark at the alert limit. Both are fixed numbers of the tokens now, and
-  follow the hub after this. You see it in a demo hub, and on real sessions once B-109 is merged.
+  follow the hub after this. You see it in a demo hub and, since B-109, on real sessions.
 - **No alert comes before B-209.** So the section says what the limits do today, and one line says that no alert comes
   yet. That is the question for the owner.
 - **The hub keeps them in its store,** one row for each setting, added by a migration that only adds. A rollback keeps
@@ -338,7 +338,7 @@ waits from seconds to more than an hour (`app/demo-scenes.ts`), so both limits s
 
 ## Where it meets B-134 and B-109
 
-Both are built now, on branches that are not merged. Whoever comes second merges `main` and repairs the seam.
+Both were built at the same time as this. What met, and was repaired here:
 
 | With | Where | What meets |
 |---|---|---|

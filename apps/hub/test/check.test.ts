@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { claudeRegistry } from '@m-control/agents';
 import { ROUTES, type SettingsChange } from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
 import { StreamSockets } from '../src/adapters/stream-ws';
@@ -177,6 +178,45 @@ describe('checkHub', () => {
     await expect(check({ status: 'idle' })).resolves.toBeUndefined();
     await expect(check({ status: 'sleeping' })).rejects.toThrow(
       /frame 2 of "odd"/
+    );
+  });
+
+  describe('and the reading of sessions', () => {
+    const check = (read: typeof claudeRegistry) =>
+      checkHub(ROUTES, handlers, page(), MIGRATIONS, SCENES, read);
+
+    it('tries it without a file, a process and a program', async () => {
+      const kill = vi.spyOn(process, 'kill');
+      const list = vi.spyOn(fs.promises, 'readdir');
+      await expect(check(claudeRegistry)).resolves.toBeUndefined();
+      expect(kill).not.toHaveBeenCalled();
+      expect(list).not.toHaveBeenCalled();
+    });
+
+    it('is not content with a reader that is refused', async () => {
+      await expect(
+        check((of) => ({ ...claudeRegistry(of), freshMs: 1000 }))
+      ).rejects.toThrow('freshMs');
+    });
+
+    it.each<[string, () => Promise<never>]>([
+      [
+        'gives nothing',
+        async () =>
+          ({ absent: false, sessions: [], notRead: [], missing: [] }) as never,
+      ],
+      ['gives no answer that counts', async () => ({}) as never],
+      ['throws', () => Promise.reject(new Error('zebra'))],
+      ['never answers', () => new Promise(() => {})],
+    ])(
+      'is not content with a reader that %s',
+      async (_what, read) => {
+        await expect(
+          check((of) => ({ ...claudeRegistry(of), read }))
+        ).rejects.toThrow('sessions that were read');
+        // The last one has the 5 s of a read.
+      },
+      20_000
     );
   });
 

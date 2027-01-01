@@ -84,7 +84,7 @@ describe('the sections of the settings', () => {
       ])
     );
     // The lane stays.
-    expect(textOf('.lane h2')).toBe('No agents');
+    expect(textOf('.lane h2')).toBe('No sessions');
   });
 
   it('are left with one step back, however many were opened', async () => {

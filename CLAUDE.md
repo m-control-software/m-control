@@ -13,7 +13,7 @@ there, not here. This file only adds what is specific to Claude Code.
 - `.claude/skills/<name>/SKILL.md` — project skills, loaded automatically.
   The list, and what each one drives, is in `AGENTS.md` → "Procedures
   (skills)"; conventions for writing one are in `.claude/skills/README.md`.
-- `.claude/hooks/` — `session-start.mjs` installs dependencies and builds core and contracts
+- `.claude/hooks/` — `session-start.mjs` installs dependencies and builds core, contracts and agents
   in cloud sessions, with the Node from `.nvmrc`; `format-edited-file.mjs`
   runs Prettier on TS/JS you edit. Registered in `.claude/settings.json`;
   Cursor runs the format script too, via `.cursor/hooks.json`.
