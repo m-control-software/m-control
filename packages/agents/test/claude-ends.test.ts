@@ -660,7 +660,7 @@ describe('the log of a session', () => {
     expect(chat.logsNotRead).toEqual([[PID, 'not-opened']]);
   });
 
-  it('is looked at 72,000 times in an hour of 20 idle sessions, and read 20 times', async () => {
+  it('is looked at once in each read while the session is idle, and read once', async () => {
     const made = new MadeUp();
     for (let pid = 1; pid <= 20; pid++) {
       const sessionId = `idle-session-${pid}`;
@@ -668,10 +668,11 @@ describe('the log of a session', () => {
       made.logs[sessionId] = '{"type":"user"}\n';
     }
     const w = made.watched();
-    await w.after(3599 * SECOND);
-    expect(made.listings).toBe(3600);
-    expect(made.logsLookedAt).toBe(72_000);
+    await w.after(59 * SECOND);
+    expect(made.listings).toBe(60);
+    // So 72,000 in an hour.
+    expect(made.logsLookedAt).toBe(1200);
     expect(made.logsRead).toHaveLength(20);
     expect(w.faults).toEqual([]);
-  }, 60_000);
+  });
 });

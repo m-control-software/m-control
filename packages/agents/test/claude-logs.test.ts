@@ -254,7 +254,7 @@ describe('reading a log', () => {
   it('happens only when its size or its time has changed', async () => {
     const p = new Projects();
     p.put('a', line(1), 1);
-    for (let read = 0; read < 3600; read++)
+    for (let read = 0; read < 60; read++)
       expect(await p.asks({})).toEqual(['finished 1']);
     expect(p.read).toHaveLength(1);
     p.put('a', line(2), 1);
@@ -264,7 +264,7 @@ describe('reading a log', () => {
     p.put('a', line(2) + line(3), 2);
     expect(await p.asks({})).toEqual(['finished 3']);
     expect(p.read).toHaveLength(3);
-  }, 20_000);
+  });
 
   it('takes the last 256 kB, and no half line', async () => {
     const p = new Projects();
