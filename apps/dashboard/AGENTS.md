@@ -40,6 +40,12 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - In CSS, `url()` to a file of `public/` starts with `/`. Without it the build looks for the file and fails.
 - **Only `Hub` (`src/hub/hub.ts`) touches the stream, the health, and what the browser keeps of the sign-in and of closed notices.** Everything else reads its signals.
   Never show what `sessions()` or `devices()` have as current while `isOld()`.
+- **What the page changes in the hub it asks for with a method of `Hub`,** such as `changeSettings()`, which gives one word for what came
+  of it. The answer puts no value on the page: what all screens share comes on the stream, in the same order for all of them. The page
+  shows what was chosen at once, sends one request at a time for everything that the hub judges together, and sends nothing again by
+  itself (`LimitsChanges`).
+- **A control that does nothing now has `aria-disabled`,** never `disabled`: it would lose the focus, and the next arrow key would begin
+  at the top of the page.
 - Every sentence about the hub is in `src/hub/words.ts`, of a tile in `src/tile/words.ts`, and of the lane about all sessions
   in `src/lane/words.ts`.
 - **A text on a tile goes through `[mcFit]`** (`src/tile/fit.ts`), which measures it: a name of the user loses its middle, and a

@@ -9,12 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The alert limit and the takeover limit are settings that all screens share.** Settings has a fourth section, Alerts, which opens
+  first: each limit has a minus and a plus, in steps of 5 minutes, up to 120. They set the scale of the bar of every session that waits:
+  its mark is at the alert limit, and it is full at the takeover limit. No alert comes yet, and the section says so. A change is on every
+  other screen at once, without a reload, and is kept over a restart of the hub; a demo hub keeps its own. The alert limit stays below the
+  takeover limit: the hub refuses what would change that. While the hub does not answer, the limits cannot be changed. A browser may change
+  them, and the command line may not. The audit says who changed which limit and when, and not to what. The contract has version 8: the
+  settings are in the snapshot and a topic of the stream, and `POST /api/settings` changes them. An older hub goes on with the store. The
+  specs are `hub-api`, `hub` and `dashboard`.
 - **`pnpm leaks`, a step of `pnpm verify`:** no file has a path with the folder of a user, a mail address or a token in it. And
   `scripts/record-claude-sessions.mjs`, which records what Claude Code writes about its sessions, for the tests of its reader. A
   guide on the screen leads through it, and nothing personal and nothing about another session gets into the recording.
 - **`pnpm commits`, a step of `pnpm verify`:** no commit has a mail address of a person in it, as its author, as its committer or
   in its message. `git config core.hooksPath .githooks` turns on a hook that checks it before each push.
-- **The settings of the dashboard have three sections: Appearance, Keyboard and About.** Appearance has six themes, six fonts and
+- **The settings of the dashboard have the sections Appearance, Keyboard and About.** Appearance has six themes, six fonts and
   reduced motion, next to the brightness. A choice applies at once, to this browser only and to all its windows, and from the
   first frame of a page that is loaded. A font shows when all its files are there: while the hub does not answer, the page keeps
   the one that it has. A page that was loaded without some files of its font gets them by itself when the hub answers. Keyboard

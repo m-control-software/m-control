@@ -228,12 +228,13 @@ No alert comes yet. Until then the limits move the wait bars.
 - **A row wraps:** where the name and the stepper do not fit beside each other, the stepper goes below the name. The same
   rule as the facts of About. At 640 × 240 the page of a section has 161 px: there the name of a row may break into
   lines too, and the stepper fits into 161 px in every font.
-- **The stepper** is two `.btn` of the size for a finger and a value between them. The value has room for "120 min" in
-  every font and has numbers of one width, so the buttons do not move when it changes. For a screen reader the two
-  buttons are named "5 minutes less" and "5 minutes more", with the name of the row, and the value is announced when it
-  changes.
+- **The stepper** is two `.btn` of the size for a finger and a value between them. The value has the same room whatever it
+  is, so the buttons do not move when it changes. In the narrowest window that is less than "120 min" needs in some
+  fonts, and it takes two lines there. For a screen reader the row is a group with its name, the two buttons are named
+  "5 minutes less" and "5 minutes more", or what it is from a value between two steps, and the value is announced when
+  it changes.
 - **The sample bar** uses the styles of the wait bar of a tile, with the length of a wait of 8 minutes. It follows the
-  value that is shown in the rows, at once.
+  value that is shown in the rows, at once. "Alert" is below its mark, and moves aside where "0" or "Takeover" is.
 - **Colours, sizes and spaces** come from the tokens (`pnpm raw-values`). No new colour: the bar has its two, the
   buttons are `.btn`. A new size, if the stepper needs one, goes into `sizes.ts`.
 - **Dark, light, every theme:** nothing here has a colour of its own, so the checks of B-111 for High contrast and
@@ -250,6 +251,8 @@ scrolls only in the lowest windows.
 - The arrows move the focus, as everywhere in the settings (B-111): left and right between the minus and the plus, up
   and down between the rows, left out to the list of the sections. Enter and Space press. No key of its own changes a
   value: the arrows have a meaning already.
+- **With four sections the last one is behind "Close" at 640 × 240,** and the down arrow skipped it. So up and down go
+  through the list of the sections first, as they do in the page of a section. At 844 × 300 that list scrolls now.
 - A button at its end has `aria-disabled`, looks dimmed, does nothing, and keeps the focus.
 
 ### What it says, state by state

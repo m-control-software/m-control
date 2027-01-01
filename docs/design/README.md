@@ -295,8 +295,8 @@ Three things are different, because this is a status board:
 - A change applies at once. There is no Save button.
 - The alert limits are shown on the wait bar itself, which moves as you change them.
 
-**Built with B-111:** Appearance, Keyboard and About. A section is not shown before it works, so Alerts comes with B-217, B-209 and
-B-210, and Agents with the observers. What differs from the mockup, on purpose:
+**Built with B-111:** Appearance, Keyboard and About. **Built with B-217:** the two limits of Alerts. Nothing is shown before it works, so
+the rest of Alerts comes with B-209 and B-210, and Agents with the observers. What differs from the mockup, on purpose:
 
 - **Every choice has a thin line around it, in every theme.** In High contrast a choice had the colour of its ground, and looked like
   plain text.
@@ -305,7 +305,14 @@ B-210, and Agents with the observers. What differs from the mockup, on purpose:
   not answer.
 - **When the system asks for less motion, nothing moves with "Full" either,** and the page says so.
 - **About says "This page" with one version,** since when this screen is signed in and as which device, and the two licences.
-- **Where a section has no room its page scrolls.** At 640 × 240 the list of the sections does too, and "Close" stays.
+- **Where a section has no room its page scrolls.** In the lowest windows, such as 844 × 300, the list of the sections does too, and
+  "Close" stays.
+- **The rows of Alerts say what the limits do today:** "Mark on the wait bars at" and "Wait bars are full at", and that no alert comes
+  yet. B-209 gives them the words of the mockup.
+- **A limit goes in steps of 5 minutes:** the alert limit from 5 up to one step below the takeover limit, and that one up to 120. A button at
+  its end is dimmed and keeps the focus.
+- **"Alert" below the bar moves aside** where "0" or "Takeover" is. With a takeover limit of 120 minutes the mark can be at either end.
+- **In the narrowest window** the buttons are below the name, and "120 min" can take two lines. No button moves when a value changes.
 
 | Section | Holds | Applies to |
 |---------|-------|------------|

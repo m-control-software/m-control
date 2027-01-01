@@ -55,37 +55,38 @@ the scenarios: a test for each. The page is built with the advice of the questio
 
 ## 4. The page hears and asks
 
-- [ ] 4.1 `src/hub/board.ts`: `settings` in the board, from a snapshot and from `changed`. `Hub.settings`. `fake-hub.ts`
+- [x] 4.1 `src/hub/board.ts`: `settings` in the board, from a snapshot and from `changed`. `Hub.settings`. `fake-hub.ts`
       gets the topic and the route. Tests in `board.test.ts`, `hub.test.ts`; `hub-model.test.ts` gets the step "another
       screen changes a limit"
-- [ ] 4.2 The request, next to `sign-in.ts`, and `Hub.changeSettings()`: the five outcomes (`ok`, `crossed`,
+- [x] 4.2 The request, next to `sign-in.ts`, and `Hub.changeSettings()`: the five outcomes (`ok`, `crossed`,
       `not-signed-in`, `failed`, `no-answer`), the credential in
       `Authorization`, a new key for each call, the limit of two seconds. Tests with a fake `fetch` for each outcome
-- [ ] 4.3 The wait bars: `tileWords()` gets the limits and gives the part and the place of the mark; `Tile` sets the mark
+- [x] 4.3 The wait bars: `tileWords()` gets the limits and gives the part and the place of the mark; `Tile` sets the mark
       on its bar; the limits are an input of the tile, from `Board`; `WAIT_LIMITS` where there is no hub. Tests in `tile-words.test.ts` and `tiles.test.ts` with 10 and 30
       and with 20 and 60; a test that holds `WAIT_LIMITS` equal to `SETTING_DEFAULTS`
 
 ## 5. The section
 
-- [ ] 5.1 The stepper: its ends, `aria-disabled` and the focus that stays, the names for a screen reader, a value that
+- [x] 5.1 The stepper: its ends, `aria-disabled` and the focus that stays, the names for a screen reader, a value that
       is not on a step. Test first, in `apps/dashboard/test`
-- [ ] 5.2 The service of the section: the wish is shown at once, one request at a time for the whole section, the last
+- [x] 5.2 The service of the section: the wish is shown at once, one request at a time for the whole section, the last
       wishes of both limits go next, what waited is dropped after a refusal, a fault or no answer, and every state of "What it says, state by state" with its sentence from `src/hub/words.ts`
-- [ ] 5.3 The page of the section, its route and place, its line in `sections.ts` as the first one, and "Settings"
+- [x] 5.3 The page of the section, its route and place, its line in `sections.ts` as the first one, and "Settings"
       opens it. Appearance gets an address constant of its own. The tests of B-111 that expect Appearance there are changed,
       not removed. The notice of a replaced
       store says that the limits are 10 and 30 again
-- [ ] 5.4 The styles, from the tokens only: the rows as wide as one column, a row that wraps, a value that does not
+- [x] 5.4 The styles, from the tokens only: the rows as wide as one column, a row that wraps, a value that does not
       move its buttons, the dimmed rows. Verify: `pnpm verify --only=raw-values`
-- [ ] 5.5 `pnpm build`, then `pnpm ui:shot --place=settings/alerts` and `--scene=every-status`: look at the pictures
+- [x] 5.5 `pnpm build`, then `pnpm ui:shot --place=settings/alerts` and `--scene=every-status`: look at the pictures
       next to `docs/design/images/strip-settings-alerts.png`, dark and light. What differs is repaired or named in the
       HANDOFF. The pictures go into the pull request for the owner
 
 ## 6. The checks of the built page
 
-- [ ] 6.1 The kitchen sink: a stage for the section in each state, with "120 min" and a row that wraps. Verify:
-      `pnpm look`
-- [ ] 6.2 `scripts/smoke-page-settings.mjs`: `alerts` in the list of the sections; a limit by touch, by mouse and by
+- [x] 6.1 The kitchen sink: a stage for the section in each state, with "120 min". A row that wraps
+      is in the narrow windows of `smoke-page`. Verify: `pnpm look`
+- [x] 6.2 `scripts/smoke-page-settings.mjs`: `alerts` in the list of the sections. `scripts/smoke-page-limits.mjs`, with
+      the demo hub, whose sessions wait: a limit by touch, by mouse and by
       the keyboard; a second browser follows within a second; the hub is stopped and the rows are dimmed, and work
       again after a start with the value kept. Its cost in seconds, on Ubuntu, goes into the commit message. Verify:
       `node scripts/smoke-page.mjs`
@@ -94,8 +95,8 @@ the scenarios: a test for each. The page is built with the advice of the questio
 
 ## 7. Documents
 
-- [ ] 7.1 `docs/design/README.md` ("Settings": built with B-217, and what differs from the mockup), `CHANGELOG.md`
-- [ ] 7.2 `apps/hub/AGENTS.md` (the audit has a subject and how an action gives it; the settings and where they are
+- [x] 7.1 `docs/design/README.md` ("Settings": built with B-217, and what differs from the mockup), `CHANGELOG.md`
+- [x] 7.2 `apps/hub/AGENTS.md` (the audit has a subject and how an action gives it; the settings and where they are
       read; a setting is a row, not a column), `packages/contracts/AGENTS.md` (the new table; `optional()` in a body),
       `apps/dashboard/AGENTS.md` (`Hub` asks for a change; a section that asks the hub)
 - [ ] 7.3 The specs are synced and the change is archived, on the branch
