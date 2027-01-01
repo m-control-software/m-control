@@ -11,7 +11,7 @@
 //   give <title>       gives the keyboard to the window with this title
 //   foreground         the title of the window that has the keyboard
 //   screen <w> <h>     another resolution. Without numbers: which ones there are
-//   end
+//   end                gives the screen its size back. The end of its input does the same
 
 using System;
 using System.Collections.Generic;
@@ -83,6 +83,7 @@ namespace MControl.Kiosk.Tests
         [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettings(string device, int mode, ref DEVMODE found);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettings(ref DEVMODE mode, uint flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettings(IntPtr none, uint flags);
 
         private const uint INRANGE = 2, INCONTACT = 4, DOWN = 0x10000, UPDATE = 0x20000, UP = 0x40000;
         private const string Title = "somebody types here";
@@ -116,6 +117,8 @@ namespace MControl.Kiosk.Tests
                 reading.Start();
             };
             Application.Run(form);
+            // The size of before, also when the test has failed in between.
+            if (isResized) ChangeDisplaySettings(IntPtr.Zero, 0);
         }
 
         private static void Read()
@@ -273,8 +276,11 @@ namespace MControl.Kiosk.Tests
             return one.width + "x" + one.height + " of " + string.Join(" ", all);
         }
 
+        private static bool isResized;
+
         private static string Resize(uint width, uint height)
         {
+            isResized = true;
             DEVMODE mode = new DEVMODE();
             mode.size = (ushort)Marshal.SizeOf(typeof(DEVMODE));
             EnumDisplaySettings(null, -1, ref mode);
