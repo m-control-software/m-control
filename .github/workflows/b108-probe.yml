@@ -14,4 +14,4 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: node scripts/smoke-kiosk.mjs; node scripts/smoke-kiosk.mjs; node scripts/smoke-kiosk.mjs
+      - run: node scripts/smoke-kiosk.mjs

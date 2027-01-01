@@ -18,7 +18,7 @@ namespace MControl.Kiosk
     {
         private const int WS_EX_TOPMOST = 0x00000008;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
-        private const int WS_EX_NOACTIVATE = 0x08000000;
+        
         private const int WM_MOUSEACTIVATE = 0x0021;
         private const int WM_GETMINMAXINFO = 0x0024;
         private const int WM_DISPLAYCHANGE = 0x007E;
@@ -115,7 +115,7 @@ namespace MControl.Kiosk
             get
             {
                 CreateParams made = base.CreateParams;
-                made.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+                made.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW;
                 return made;
             }
         }
