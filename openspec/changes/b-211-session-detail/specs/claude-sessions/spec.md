@@ -75,11 +75,15 @@ SHALL become a part of a path.
 For one request m-control SHALL read a log in parts of 256 kB, backwards from its end or from a place, or forwards from
 one, and SHALL stop when it has parsed 2 MB of lines or has 200 entries, but never before one whole line. It SHALL cut
 what it reads at line ends only, and SHALL NOT read a last line that has no line end. What one request costs SHALL NOT
-depend on the size of the log.
+depend on the size of the log, nor on how many of its lines are empty.
 
 #### Scenario: A log of 200 MB
 - **WHEN** the end of the conversation of a log of 200 MB is asked for
 - **THEN** at most 2 MB of it are parsed, and the answer comes as for a small log
+
+#### Scenario: A log of blank lines
+- **WHEN** the end of a log is 50 MB of line ends
+- **THEN** one request goes through a part of them, and holds nothing for a line without an entry
 
 #### Scenario: A line that is being written
 - **WHEN** the last line of a log has no line end yet
@@ -115,7 +119,8 @@ parsed, and SHALL go on before and after it.
 ### Requirement: A place in a log is good only for the file that it was made for
 A cursor SHALL name the log of the session and a place in it. When the log of the session is another one now, when it
 is shorter than the place, or when the place is not the start of a line, the answer SHALL begin at the end of the
-conversation anew and say so. A log that is gone SHALL be a conversation that is not there yet.
+conversation anew and say so. The one place inside of a line that a cursor MAY name is where a request stopped that looked
+for the end of a line that is too large, and such a cursor SHALL say that it is one. A log that is gone SHALL be a conversation that is not there yet.
 
 #### Scenario: A log that was shortened
 - **WHEN** a log is replaced by a shorter one between two requests
@@ -163,7 +168,8 @@ without regard to case.
 ### Requirement: What the user said is what he typed
 A message of the user SHALL be a line that Claude Code marks as typed by a person, and the prompt that he typed while
 a turn ran. A line of the user that is marked as something else SHALL be left out. One without such a mark SHALL count
-unless its text begins with a tag that Claude Code writes for a notice or for what a command printed. A command of the
+unless its text begins with a tag that Claude Code writes for a notice or for what a command printed. What an editor adds
+to a prompt in a tag of its own SHALL be left out. A command of the
 user's own SHALL be shown as the command and its arguments.
 
 #### Scenario: A helper has finished

@@ -150,7 +150,8 @@ that begins the conversation anew, and no error.
 ### Requirement: An answer with a conversation has limits
 An answer SHALL have at most 200 entries and 1 MB of text. The text of a `said` SHALL have at most 512 kB and the whole
 text of a call 64 kB; a longer one SHALL be cut at its end, and the entry SHALL say by how many characters. What a call
-is about SHALL have at most 300 characters and one line. When not every entry fits, an answer without `after` SHALL
+is about SHALL have at most 300 characters and one line. An `ask` SHALL have at most ten questions with ten choices each,
+each text with a limit of its own. The contract SHALL publish every one of these limits. When not every entry fits, an answer without `after` SHALL
 leave the older ones for the next request, and never the latest.
 
 #### Scenario: A long turn
