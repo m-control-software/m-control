@@ -41,6 +41,11 @@ export const SIZES: Sizes = {
 };
 /** Parsing takes long only for what is nested: 8 MB of brackets take half a second. */
 const DEEPEST = 64;
+/**
+ * What a line counts at least, in bytes. Each one is work, also an empty one: without this, one request
+ * would go through all of a log of blank lines.
+ */
+const LEAST_OF_A_LINE = 64;
 /** So many sessions are remembered with their folder. */
 const MOST_KNOWN = 100;
 
@@ -334,6 +339,8 @@ class Window {
 
   private async part(from: number, to: number): Promise<Buffer> {
     this.of.signal.throwIfAborted();
+    // Whoever asks for nothing gets no further, and would ask for ever.
+    if (to <= from) throw new LogChanged(false);
     const part = await this.of.readAt(from, to - from);
     if (part?.length !== to - from) throw new LogChanged(part === null);
     return part;
@@ -408,16 +415,17 @@ class Taken {
       this.lookedThrough += length;
       return this.add([tooLarge(place)]);
     }
-    if (!this.hasRoomFor(length)) return false;
+    const cost = Math.max(length, LEAST_OF_A_LINE);
+    if (!this.hasRoomFor(cost)) return false;
     if (
       this.sinceGivenBack > 0 &&
-      this.sinceGivenBack + length > this.sizes.part
+      this.sinceGivenBack + cost > this.sizes.part
     ) {
       await this.giveBack();
       this.sinceGivenBack = 0;
     }
-    this.parsed += length;
-    this.sinceGivenBack += length;
+    this.parsed += cost;
+    this.sinceGivenBack += cost;
     const entries = isTooDeep(bytes)
       ? [tooLarge(place)]
       : entriesIn(bytes.toString('utf-8'), place);
@@ -434,7 +442,7 @@ class Taken {
       return false;
     this.entries += entries.length;
     this.text += text;
-    this.groups.push(entries);
+    if (entries.length > 0) this.groups.push(entries);
     return true;
   }
 }

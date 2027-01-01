@@ -218,6 +218,23 @@ describe('what one request parses', () => {
     expect(forwards).toMatchObject({ said: ['a'], more: true });
   });
 
+  it('goes through a part of a log of blank lines too', async () => {
+    const blank = (count: number) => '\n'.repeat(count);
+    const most = SMALL.parsed / 64;
+    const logs = small(log(says('a')) + blank(most + 1));
+    const answers = await askAll(logs);
+    expect(answers.map(({ said }) => said)).toEqual([[], ['a']]);
+    await logs.ask();
+    expect(logs.backs).toBeGreaterThanOrEqual(7);
+    const after = answers[0].newer!.replace(/\.\d+$/, '.0');
+    expect(await ask(logs, { after })).toMatchObject({
+      said: ['a'],
+      more: true,
+    });
+    const less = small(log(says('a')) + blank(most - 10));
+    expect((await ask(less)).said).toEqual(['a']);
+  });
+
   it('gives the thread back between 256 kB, or one line above that', async () => {
     const lines = [
       ...Array(40).fill(noise(50 * KB)),
