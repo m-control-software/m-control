@@ -8,6 +8,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { type ApiOptions, createApi } from '../src/adapters/api';
+import { describeFault } from '../src/adapters/log';
 import { health } from '../src/app/health';
 import { Refused } from '../src/app/refused';
 import { addressOf } from '../src/domain/gate';
@@ -112,6 +113,33 @@ describe('an answer', () => {
     expect(error).toMatchObject({ status: 500, code: 'INTERNAL' });
     expect(faults).toEqual([{ route: 'wrong', name: 'ZodError' }]);
   });
+});
+
+it('a conversation that its schema refuses is a fault without a word of it', async () => {
+  const { sessionConversation: route } = ROUTES;
+  const errors: unknown[] = [];
+  const entry = { kind: 'said', id: MARK, at: MARK, by: MARK, text: MARK };
+  const broken = createApi(
+    { sessionConversation: route },
+    {
+      sessionConversation: () => ({
+        ...{ hubId: ID, id: ID, readable: 'yes', reset: true, more: false },
+        ...{ older: null, newer: null, entries: [{ ...entry, [MARK]: MARK }] },
+      }),
+    },
+    { ...options, onFault: (name, error) => errors.push(name, error) }
+  );
+  const asking = ask(`${route.path}?session=${ID}`, {}, broken);
+  expect(await errorOf(asking)).toMatchObject({
+    status: 500,
+    code: 'INTERNAL',
+  });
+  const [name, error] = errors;
+  expect(name).toBe('sessionConversation');
+  // What gets into the log of it.
+  const told = describeFault(error);
+  expect(told).toMatchObject({ error: 'ZodError' });
+  expect(JSON.stringify(told)).not.toContain(MARK);
 });
 
 describe('a fault of a route', () => {

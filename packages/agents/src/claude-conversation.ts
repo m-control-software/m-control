@@ -41,42 +41,60 @@ type About =
   | { readonly whole: string };
 
 /** What the tools of Claude Code do. Any other one is `other`, with its name and nothing else. */
-const TOOLS: Record<
-  string,
-  { readonly does: ConversationCall['does']; readonly about?: About }
-> = {
-  Read: { does: 'read', about: { file: 'file_path' } },
-  Write: { does: 'edit', about: { file: 'file_path' } },
-  Edit: { does: 'edit', about: { file: 'file_path' } },
-  NotebookEdit: { does: 'edit', about: { file: 'notebook_path' } },
-  Bash: { does: 'run', about: { whole: 'command' } },
-  PowerShell: { does: 'run', about: { whole: 'command' } },
-  Grep: { does: 'search', about: { line: 'pattern' } },
-  Glob: { does: 'search', about: { line: 'pattern' } },
-  WebFetch: { does: 'fetch', about: { line: 'url' } },
-  WebSearch: { does: 'fetch', about: { line: 'query' } },
-  Agent: { does: 'delegate', about: { line: 'description' } },
-  Task: { does: 'delegate', about: { line: 'description' } },
-  ExitPlanMode: { does: 'plan', about: { whole: 'plan' } },
-  TodoWrite: { does: 'plan' },
-  AskUserQuestion: { does: 'ask' },
-};
+function jobOf(tool: string | null): {
+  readonly does: ConversationCall['does'];
+  readonly about?: About;
+} {
+  switch (tool) {
+    case 'Read':
+      return { does: 'read', about: { file: 'file_path' } };
+    case 'Write':
+    case 'Edit':
+      return { does: 'edit', about: { file: 'file_path' } };
+    case 'NotebookEdit':
+      return { does: 'edit', about: { file: 'notebook_path' } };
+    case 'Bash':
+    case 'PowerShell':
+      return { does: 'run', about: { whole: 'command' } };
+    case 'Grep':
+    case 'Glob':
+      return { does: 'search', about: { line: 'pattern' } };
+    case 'WebFetch':
+      return { does: 'fetch', about: { line: 'url' } };
+    case 'WebSearch':
+      return { does: 'fetch', about: { line: 'query' } };
+    case 'Agent':
+    case 'Task':
+      return { does: 'delegate', about: { line: 'description' } };
+    case 'ExitPlanMode':
+      return { does: 'plan', about: { whole: 'plan' } };
+    case 'TodoWrite':
+      return { does: 'plan' };
+    case 'AskUserQuestion':
+      return { does: 'ask' };
+    default:
+      return { does: 'other' };
+  }
+}
+
+// The patterns are in functions and no constants: a mutant of a constant runs every test there is.
 
 /**
  * What a line of the user begins with when Claude Code wrote it: a notice for the agent, or what a
  * command printed. It counts only where the line does not say who it is from.
  */
-const TAG =
-  /^\s*<(?:task-notification|system-reminder|local-command-(?:caveat|stdout|stderr)|command-(?:name|message|args)|bash-(?:input|stdout|stderr))>/;
+const hasTag = (text: string) =>
+  /^\s*<(?:task-notification|system-reminder|local-command-(?:caveat|stdout|stderr)|command-(?:name|message|args)|bash-(?:input|stdout|stderr))>/.test(
+    text
+  );
 /** What an editor adds to a prompt as a part of its own. */
-const OF_EDITOR = /^\s*<ide_[a-z_]{1,40}>/;
-const INTERRUPTED = [
-  '[Request interrupted by user]',
-  '[Request interrupted by user for tool use]',
-];
+const isOfEditor = (text: string) => /^\s*<ide_[a-z_]{1,40}>/.test(text);
+const isInterruption = (text: string) =>
+  /^\s*\[Request interrupted by user(?: for tool use)?\]\s*$/.test(text);
 
 /** An id of a call that a client can get as it is. */
-const CALL_ID = /^[\w-]{1,100}$/;
+const isCallId = (id: unknown): id is string =>
+  typeof id === 'string' && /^[\w-]{1,100}$/.test(id);
 
 const isRaw = (value: unknown): value is Raw =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -146,7 +164,7 @@ function ofUser(raw: Raw, named: Named): ConversationEntry[] {
   const results = content.flatMap((part, i): ConversationEntry[] => {
     if (textIn(part, 'type') !== 'tool_result') return [];
     const { tool_use_id: of, is_error: isError } = part as Raw;
-    return typeof of === 'string' && CALL_ID.test(of)
+    return isCallId(of)
       ? [
           {
             kind: 'result',
@@ -177,20 +195,20 @@ function typed(
 ): ConversationEntry[] {
   const texts = content.flatMap((part, i) => {
     const text = textIn(part, 'type') === 'text' ? textIn(part, 'text') : null;
-    return text === null || OF_EDITOR.test(text) ? [] : [{ text, i }];
+    return text === null || isOfEditor(text) ? [] : [{ text, i }];
   });
   if (texts.length === 0) return [];
   const { i } = texts[0];
   const text = texts.map((part) => part.text).join('\n');
-  if (INTERRUPTED.includes(text.trim()))
+  if (isInterruption(text))
     return [{ kind: 'note', ...named(i), is: 'interrupted' }];
-  if (origin === null ? TAG.test(text) : origin !== 'human') return [];
+  if (origin === null ? hasTag(text) : origin !== 'human') return [];
   return [said('user', commandIn(text) ?? text, false, named(i))];
 }
 
 /** A command of the user as he typed it. null: it is none. */
 function commandIn(text: string): string | null {
-  if (!TAG.test(text)) return null;
+  if (!hasTag(text)) return null;
   const name = inTag(text, 'command-name');
   return name && [name, inTag(text, 'command-args')].filter(Boolean).join(' ');
 }
@@ -225,12 +243,11 @@ function callOf(
 ): ConversationEntry {
   const { id, input } = part;
   const name = textIn(part, 'name');
-  const tool = name !== null && Object.hasOwn(TOOLS, name) ? TOOLS[name] : null;
-  const { does, about } = tool ?? { does: 'other' as const };
+  const { does, about } = jobOf(name);
   const call = {
     kind: 'call' as const,
     ...named,
-    id: typeof id === 'string' && CALL_ID.test(id) ? id : named.id,
+    id: isCallId(id) ? id : named.id,
     does,
     tool: lineOf(name, LIMITS.tool) ?? '?',
     about: null,
@@ -312,12 +329,12 @@ function timeOf(value: unknown): string | null {
   return isTime(at) ? new Date(at).toISOString() : null;
 }
 
-const WINDOWS = /^(?:[a-z]:|[\\/]{2})/i;
+const isOfWindows = (file: string) => /^(?:[a-z]:|[\\/]{2})/i.test(file);
 
 /** The file from the folder of the session, or its name alone when it is not in there. */
 function fileIn(file: string, folder: unknown): string {
   const base = typeof folder === 'string' ? folder : '';
-  const isWindows = WINDOWS.test(file) || WINDOWS.test(base);
+  const isWindows = isOfWindows(file) || isOfWindows(base);
   /** Without its `..`, or a path could begin with the folder and lead out of it. */
   const split = (one: string) =>
     path.posix
@@ -328,7 +345,7 @@ function fileIn(file: string, folder: unknown): string {
     isWindows ? a.toLowerCase() === b?.toLowerCase() : a === b;
   const parts = split(file);
   const above = split(base);
-  const isAbsolute = parts[0] === '' || WINDOWS.test(file);
+  const isAbsolute = parts[0] === '' || isOfWindows(file);
   if (!isAbsolute && parts[0] !== '..') return parts.join('/');
   const isInside =
     base !== '' &&
@@ -340,12 +357,12 @@ function fileIn(file: string, folder: unknown): string {
 }
 
 /** Each control character but a line break and a tab, and each one that turns the direction of text. */
-const UNSEEN =
-  // eslint-disable-next-line no-control-regex
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-
 const clean = (text: string) =>
-  text.replaceAll('\r\n', '\n').replace(UNSEEN, '\ufffd');
+  text.replaceAll('\r\n', '\n').replace(
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
+    '\ufffd'
+  );
 
 /** Where to cut, so that no character is left with its first half. */
 const placeBefore = (text: string, at: number) =>

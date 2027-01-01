@@ -73,6 +73,15 @@ it are in `apps/mctl/src/commands/hub.ts`.
   name of the app in its manifest.
 - **A scene** (`app/demo-scenes.ts`) has invented names only, and only its last sessions may go: one that comes back is the last
   on the board. The command `demo` of the channel sets a frame; `showDemo()` in core sends it.
+- **The text of a conversation goes from the reader into one answer, and nowhere else** (`app/conversations.ts`). It is in no field of a
+  class, no log, no error, no audit, no store and no message of the stream. So its route is a `GET`: what an action answers is kept for a
+  day. A query is a part of the address: an id or a cursor, and never a text. `api.ts` checks it, and refuses what the route does not declare.
+- **Who gets it is `mayReadConversation()`:** a browser on this machine that sees the session, asked before the read and again right
+  before the answer. Everybody else gets one and the same `NOT_FOUND`, `mctl` too. `test/hub-conversation.int.test.ts` looks for a marked text
+  everywhere else: a new place where the hub writes something down has to be in its reach.
+- **One read of a conversation at a time, for all views together.** The sources see to that. A log that hangs costs that one place, and
+  never a tile. What could not be read is one line for each session and word: `session-conversation-not-read`.
+- **What was said in a demo is in `app/demo-conversations.ts`,** as lines of a log in memory, so it goes through the reader of a real hub.
 - **A route without a scope of the contract keeps the hub from starting,** also in the trial of the installer.
 - **A credential is never in a cookie, an address, a file, a log or an error.** The hub keeps a digest. A credential
   that could not be saved is not handed out.
@@ -129,7 +138,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **A new part of the hub is tried in `apps/hub/src/check.ts` too.** The installer runs it with
   `--check` before it switches to a version, while the hub of another one runs. So it opens no
   port, takes no lock, reads no setting and touches no file outside of its own version: a store is tried in memory, and so are
-  two reads of two made-up session files and one made-up log, without a look at a process. Its timers keep it alive, or a trial that hangs would pass.
+  two reads of two made-up session files and one made-up log, and the conversation in it, without a look at a process. Its timers keep it alive, or a trial that hangs would pass.
   It is stricter than the hub about the page: a version whose page is not as it was built is never switched to, and a
   hub without one runs and says so at `/`. The build writes the files of the page into `page-files.json`, next to the
   page, for the trial alone: `readWholePage()`. A hub that runs must not need that list, because an older version has none.

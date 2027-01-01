@@ -80,7 +80,7 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
       adds a step. `compose.ts` gives a demo hub these and a real hub the sources, never both. `check.ts` reads one
       made-up log, as a browser and as the command line. Tests: the delta of `hub`. **Push: the second implementer
       needs the demo from here.** Verify: `pnpm vitest run apps/hub test/hub-demo.int.test.ts`
-- [ ] 3.4 `test/hub-conversation.int.test.ts`, with a real hub in a throwaway home: "No text gets out" of decision 12,
+- [x] 3.4 `test/hub-conversation.int.test.ts`, with a real hub in a throwaway home: "No text gets out" of decision 12,
       with four devices and the three requests that go wrong; an ended session; and a log that hangs, a FIFO on Linux,
       while the session file of the same profile changes and the stream tells it. `apps/hub/AGENTS.md`: no text is
       kept, one read at a time. Verify: `pnpm vitest run test/hub-conversation.int.test.ts`, and on Windows by CI

@@ -372,6 +372,11 @@ describe('what was sent', () => {
       `POST /api/test/echo?${MARK} HTTP/1.1`,
       `POST /api/test/fault?${MARK} HTTP/1.1`,
       `GET /api/test/wrong?${MARK} HTTP/1.1`,
+      // A query is refused before a route runs, so once more without one.
+      `POST /api/test/echo HTTP/1.1`,
+      `POST /api/test/fault HTTP/1.1`,
+      `GET /api/test/wrong HTTP/1.1`,
+      `GET /api/session-conversation?session=${MARK}&before=${MARK}&${MARK} HTTP/1.1`,
     ];
     const bodies = [
       MARK,

@@ -378,6 +378,8 @@ describe('what the user said', () => {
     expect(words(prompt([text(open), text('Explain it.')]))).toEqual([
       'Explain it.',
     ]);
+    const asked = 'What is <ide_opened_file>?';
+    expect(words(prompt(asked))).toEqual([asked]);
   });
 });
 
@@ -387,6 +389,7 @@ describe('what nobody said', () => {
       expect(
         read(ofUser([text(`[Request interrupted by user${words}]`)]))
       ).toEqual([{ kind: 'note', id: '700.0', at: TIME, is: 'interrupted' }]);
+    expect(words(ofUser(' [Request interrupted by user]\n'))).toEqual(['note']);
     const told = 'It says [Request interrupted by user]';
     expect(words(ofUser(told))).toEqual([told]);
   });
@@ -468,6 +471,12 @@ describe('a file', () => {
       'a.ts',
     ],
     ['told from the folder already', 'src/./a.ts', '/work/app', 'src/a.ts'],
+    [
+      'with a colon in its name',
+      '/work/app/ab:c\\d.ts',
+      '/work/app',
+      'ab:c\\d.ts',
+    ],
     ['in another case', '/work/App/a.ts', '/work/app/src', 'a.ts'],
     ['the folder itself', '/work/app', '/work/app', 'app'],
     ['of Windows', 'D:\\work\\app\\src\\a.ts', 'D:\\work\\app', 'src/a.ts'],
