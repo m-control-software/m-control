@@ -81,10 +81,10 @@ namespace MControl.Kiosk
             // Windows tells only a window of changes, also one that is not shown.
             CreateHandle();
             Native.WTSRegisterSessionNotification(Handle, 0);
-            onForeground = delegate(IntPtr hook, uint what, IntPtr window, int thing, int child, uint thread, uint time) { NoteForeground(window); };
+            onForeground = delegate { NoteForeground(); };
             foregroundHook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
                 IntPtr.Zero, onForeground, 0, 0, 0);
-            NoteForeground(Native.GetForegroundWindow());
+            NoteForeground();
 
             placing.Interval = PlaceEveryMs;
             placing.Tick += delegate { Place("timer"); };
@@ -115,8 +115,11 @@ namespace MControl.Kiosk
             get { return true; }
         }
 
-        private void NoteForeground(IntPtr window)
+        // Windows is asked, and what it has just told does not count: at the first tap it tells that this window is in the
+        // foreground, as it sends WM_ACTIVATE, while the other window goes on having the keyboard. Seen in CI, letter by letter.
+        private void NoteForeground()
         {
+            IntPtr window = Native.GetForegroundWindow();
             uint process = window == IntPtr.Zero ? 0 : Native.ProcessOf(window);
             // A list or a box of the page is a window of WebView2, and has the keyboard in the name of this one.
             bool isOurs = process != 0 && (process == ownProcess || process == engine);
