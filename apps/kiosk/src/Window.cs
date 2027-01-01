@@ -209,8 +209,14 @@ namespace MControl.Kiosk
                 made.AllowExternalDrop = false;
                 Controls.Add(made);
                 web = made;
+                CoreWebView2EnvironmentOptions how = new CoreWebView2EnvironmentOptions();
+#if SMOKE
+                // Only in the program of scripts/smoke-kiosk.mjs, which looks into the page. WebView2 has a variable of its own
+                // for this, and ignores it in a program of an administrator, as everything is in CI.
+                how.AdditionalBrowserArguments = Environment.GetEnvironmentVariable("SMOKE_BROWSER_ARGUMENTS");
+#endif
                 CoreWebView2Environment environment =
-                    await CoreWebView2Environment.CreateAsync(null, Path.Combine(folder, "profile"), null);
+                    await CoreWebView2Environment.CreateAsync(null, Path.Combine(folder, "profile"), how);
                 await made.EnsureCoreWebView2Async(environment);
                 engine = made.CoreWebView2.BrowserProcessId;
                 log.Write("WebView2 " + environment.BrowserVersionString);
