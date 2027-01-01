@@ -315,6 +315,19 @@ async function checkKeeper(version) {
   done(
     'after a stop it starts none, and it finds the one that the user starts'
   );
+
+  // A start that waits is given up when the user stops the hub meanwhile.
+  from = readLog().length;
+  process.kill(Number(hubOf(mctlJs).pid), 'SIGKILL');
+  await logged(/so it is started again \(1 of 3\)/, from);
+  mctl('hub', 'stop');
+  await logged(
+    /the hub was stopped, and stays so|the hub runs, and is looked/,
+    from
+  );
+  assert.doesNotMatch(readLog().slice(from), /the hub runs, and is looked/);
+  assert.equal(hubOf(mctlJs), undefined);
+  done('a stop wins also while the next start is waiting');
   return child;
 }
 
