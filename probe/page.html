@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>start</title>
+<body style="margin:0;background:#235;color:#fff;font:20px sans-serif;height:3000px">
+<button style="width:400px;height:200px" id="b">tile</button><input id="i">
+<script>
+let n = { down: 0, click: 0, key: 0, mouse: 0 };
+const say = () => { document.title = JSON.stringify(n) + ' focus ' + document.hasFocus() + ' ' + document.activeElement.tagName; };
+addEventListener('pointerdown', (e) => { n.down++; n.kind = e.pointerType; say(); });
+addEventListener('click', () => { n.click++; say(); });
+addEventListener('keydown', () => { n.key++; say(); });
+addEventListener('focus', () => { n.got = (n.got || 0) + 1; say(); });
+addEventListener('blur', () => { n.lost = (n.lost || 0) + 1; say(); });
+say();
+</script>

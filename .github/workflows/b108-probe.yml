@@ -1,0 +1,11 @@
+name: B-108 probe
+on:
+  push:
+    branches: [b-108-probe]
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: powershell -NoProfile -ExecutionPolicy RemoteSigned -File probe/probe.ps1
