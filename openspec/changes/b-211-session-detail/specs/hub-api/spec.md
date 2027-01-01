@@ -150,8 +150,7 @@ that begins the conversation anew, and no error.
 ### Requirement: An answer with a conversation has limits
 An answer SHALL have at most 200 entries and 1 MB of text. The text of a `said` SHALL have at most 512 kB and the whole
 text of a call 64 kB; a longer one SHALL be cut at its end, and the entry SHALL say by how many characters. What a call
-is about SHALL have at most 300 characters and one line. An `ask` SHALL have at most ten questions with ten choices each,
-each text with a limit of its own. The contract SHALL publish every one of these limits. When not every entry fits, an answer without `after` SHALL
+is about SHALL have at most 300 characters and one line. When not every entry fits, an answer without `after` SHALL
 leave the older ones for the next request, and never the latest.
 
 #### Scenario: A long turn
@@ -161,6 +160,14 @@ leave the older ones for the next request, and never the latest.
 #### Scenario: A text above the limit
 - **WHEN** one message has 600 kB of text
 - **THEN** its entry has the first 512 kB and says how many characters are missing
+
+### Requirement: A question has limits, and every limit is published
+An `ask` SHALL have at most ten questions with ten choices each, and each of their texts SHALL have a limit. The entry
+SHALL say how many characters its questions lack. The contract SHALL publish all limits of a conversation as a table.
+
+#### Scenario: Eleven questions
+- **WHEN** an agent asks eleven questions at once
+- **THEN** the entry has the first ten, and counts the characters of the last one as missing
 
 ### Requirement: The text of a conversation cannot draw over the page
 In every text of an entry, the hub SHALL replace each control character other than a line break and a tab, and each
