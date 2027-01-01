@@ -529,19 +529,28 @@ describe('the last events of a tool that exits right after writing them', () => 
 
   it('are not replaced by a timeout when the consumer blocked the process', async () => {
     // The tool is done long before its budget; this process only looks late.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const timeoutMs = 1_500;
+    const done = path.join(dir, 'done');
     const events: ToolEvent[] = [];
     for await (const event of start(
       makeTool(`
         ${EMIT}
         emit('started', {});
-        setTimeout(() => { emit('result', {}); process.exit(0); }, 200);
+        setTimeout(() => {
+          emit('result', {});
+          fs.writeFileSync(${JSON.stringify(done)}, '');
+          process.exit(0);
+        }, 200);
       `),
-      { timeoutMs: 1_500, ...warnings() }
+      { timeoutMs, ...warnings() }
     )) {
       events.push(event);
-      if (event.type === 'started') {
-        block(2_500);
-      }
+      if (event.type !== 'started') continue;
+      const deadline = Date.now() + 10_000;
+      while (!fs.existsSync(done) && Date.now() < deadline) block(5);
+      // As after a real block: the timer comes first, and then the I/O that waits.
+      setImmediate(() => vi.advanceTimersByTime(timeoutMs));
     }
     expect(names(events)).toEqual(['started', 'result']);
   }, 15_000);
