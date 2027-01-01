@@ -78,6 +78,7 @@ A log is lines that are only added. So a place in it is a number of bytes, and a
   | Bytes that are parsed | 2 MB, and always one whole line | The answer ends there |
   | One line | 8 MB, and 64 levels of brackets, counted in one pass over its bytes before it is parsed | The note `too-large` in its place |
   | Bytes that are looked through for a line end only | 16 MB | The same note, and the next request goes on from there |
+  | Lines | 32,768: a line counts at least 64 bytes of the 2 MB, also an empty one. Without that, 50 MB of blank lines took 5 GB | The answer ends there |
   | Entries | 200 | The answer ends there |
   | Text in one answer | 1 MB, and 512 kB in one entry | The rest is left for the next request. A text above 512 kB is cut and says by how much |
   | Time | 2 s | `not-now` |
@@ -129,7 +130,8 @@ hold and never becomes a part of a path.
 - **Who gets it:** a browser that is signed in, with `content`, on this machine, for a session that it sees. Everybody
   else gets `NOT_FOUND`: a device elsewhere, also for a session that is `full`, and `mctl`.
 - **The cursor is plain:** eight hex digits and a number, such as `3f9a01c2.1048576`. The digits are a digest of the hub,
-  the session id of the agent and the folder of the log; the number is the place. It is hostile input: only this
+  the session id of the agent, the folder of the log, and whether the place is between two lines or inside of one that is
+  too large, which takes more than one request; the number is the place. It is hostile input: only this
   shape is read, the number has to be inside of the file, and no part of it becomes a path. A cursor that does not
   fit gives `reset`, and no error. It gives nothing that the device may not read, and is good after a restart.
 
@@ -161,10 +163,14 @@ hold and never becomes a part of a path.
   description. `ExitPlanMode` is `plan` with the plan as `whole`; `TodoWrite` is `plan` without. **Any other tool is
   `other`** with its name. A field that is not a text where the table expects one counts as not there. Nothing else of
   an input leaves: not the content of a file that is written, not the old and the new text of an edit.
+- **A question has limits too:** ten of them with ten choices each, 4,000 characters for a question, 200 for its heading, 500
+  for a label and 2,000 for a description. `cut` counts what they lack. All limits are in `CONVERSATION_LIMITS`, because no
+  shape can say how long a text is.
 - **What the user said** is a user line with `origin.kind` `human`, and the `attachment` of a prompt that was typed
   while a turn ran. A line with another `origin` is left out. A line without `origin` (an older version, or another
   surface) counts unless its text begins with one of the tags of the table above. A command of the user's own is shown
-  as he typed it: `/mycmd` and its arguments.
+  as he typed it: `/mycmd` and its arguments. What an editor adds to a prompt, in a tag that
+  begins with `ide_`, is left out. No run here has shown that one: it is known from VS Code.
 - **A file in `about`** is told from the folder of the session, with `/`, when it is inside of it, and otherwise by its
   name alone. The folder is the `cwd` of the message line. Two paths of Windows are compared without case.
 - **A result is an entry of its own,** because it can come minutes after its call. The page joins them by the id. The
@@ -305,7 +311,8 @@ wait would be one changed digit.
 ### 9. The demo hub
 
 A demo hub reads no log. `apps/hub/src/app/demo-conversations.ts` has invented conversations for the projects of the
-mockup, and answers through the same route, limits and cleaning. A new scene, `open-session`, has them.
+mockup. They are lines of a log in memory, and the reader of a real hub reads them: so the route, the limits, the
+cursors and the cleaning are the same. A new scene, `open-session`, has them.
 
 | Session of the demo | What its conversation shows |
 |---|---|
@@ -318,7 +325,9 @@ mockup, and answers through the same route, limits and cleaning. A new scene, `o
 | One that works | 300 entries, so that "Show earlier" has something to ask for. A frame of the scene adds a step |
 | One that failed | The error that ended the turn |
 | One with hostile text | A script tag, a link with `javascript:`, a picture from another host, characters that turn the text around, 100,000 characters without a space, a list 50 levels deep, 20,000 small code pieces, a text that looks like a button of the page |
-| One of an agent without a reader | `no-conversation` |
+| One of an agent without a reader | `no-conversation`. In the third frame it begins to wait |
+| One without a word so far | `not-yet` |
+| One that needs permission for a plan | The plan, whole |
 
 ### 10. Files, branch and diff stat
 
