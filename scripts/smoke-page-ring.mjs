@@ -4,6 +4,9 @@
 // other, forwards and backwards, because a part that scrolls stops at another place then, and looks at the ring on
 // all four sides: nothing may cut it, and nothing may lie over it.
 //
+// A ring that is inside of its control can also be covered by what is in there, and only a picture shows that:
+// checkInsideRings() takes some of the kitchen sink, where Chrome draws many controls at once as if each had the focus.
+//
 // checkWindow() of smoke-page-shell.mjs does it in every place and window, and smoke-page-tiles.mjs with long names,
 // where the tooltip is.
 
@@ -62,19 +65,6 @@ export async function ringFaults() {
     }
     const { reach, isInside } = ring;
     let own = el;
-    if (isInside) {
-      // What it draws on itself is not asked for below: a line that lies on the ring.
-      const depth = -parseFloat(getComputedStyle(el).outlineOffset);
-      for (const part of ['::before', '::after']) {
-        const { content, borderTopStyle, top } = getComputedStyle(el, part);
-        if (
-          content !== 'none' &&
-          borderTopStyle !== 'none' &&
-          parseFloat(top) < depth
-        )
-          faults.add(`${nameOf(el)}: a line of its own is on its ring`);
-      }
-    }
     if (!isInside) {
       const { position, borderLeftWidth } = getComputedStyle(el);
       const by = reach + parseFloat(borderLeftWidth);
@@ -135,6 +125,171 @@ export async function ringFaults() {
   else document.activeElement?.blur();
   for (const [one, y, x] of scrolled) one.scrollTo(x, y);
   return { faults: [...faults], seen };
+}
+
+/** Runs in the page: where the two pictures differ on the ring of a control, by control and side. */
+async function differences([pngs, selector]) {
+  const [as, bare] = await Promise.all(
+    pngs.map(async (png) => {
+      const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const { width, height } = image;
+      const canvas = new OffscreenCanvas(width, height).getContext('2d');
+      canvas.drawImage(image, 0, 0);
+      return canvas.getImageData(0, 0, width, height);
+    })
+  );
+  const isSame = (x, y) => {
+    const at = (y * as.width + x) * 4;
+    return [0, 1, 2].every((i) => as.data[at + i] === bare.data[at + i]);
+  };
+  const faults = [];
+  for (const [n, el] of [...document.querySelectorAll(selector)].entries()) {
+    const name = `${n + 1}. ${el.innerText.trim().split('\n')[0]}`;
+    const { outlineOffset, boxShadow } = getComputedStyle(el);
+    // With the light line on both sides of it. The inner one ends in the middle of a pixel, which is left out.
+    const depth =
+      Math.floor(
+        Math.max(
+          -parseFloat(outlineOffset),
+          parseFloat(/([\d.]+)px inset$/.exec(boxShadow)?.[1] ?? 0)
+        )
+      ) - 1;
+    if (!(depth > 0)) faults.push(`${name}: has no ring inside`);
+    const box = el.getBoundingClientRect();
+    // Chrome draws a box from a whole pixel to a whole pixel.
+    const [left, top, right, bottom] = [
+      box.left,
+      box.top,
+      box.right,
+      box.bottom,
+    ].map(Math.round);
+    if (left < 0 || top < 0 || right > as.width || bottom > as.height)
+      faults.push(`${name}: is not on the picture`);
+    const sides = new Set();
+    for (let y = top; y < bottom; y++)
+      for (let x = left; x < right; x++) {
+        const [side, far] = Object.entries({
+          left: x - left,
+          right: right - 1 - x,
+          top: y - top,
+          bottom: bottom - 1 - y,
+        }).reduce((a, b) => (b[1] < a[1] ? b : a));
+        if (far < depth && !isSame(x, y)) sides.add(side);
+      }
+    for (const side of sides)
+      faults.push(`${name}: something in it covers its ring ${side}`);
+  }
+  return faults;
+}
+
+/**
+ * Two pictures of a stage of the kitchen sink, where all of these controls look as with the focus: as they are, and with
+ * nothing in them. Whatever differs on a ring lies over it.
+ */
+async function coveredInside(tab, selector) {
+  await tab
+    .locator(selector)
+    .first()
+    .evaluate((one) => one.closest('.stage').scrollIntoView());
+  const cdp = await tab.context().newCDPSession(tab);
+  try {
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+    const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+      nodeId: root.nodeId,
+      selector,
+    });
+    assert.ok(nodeIds.length > 0, `${selector} is nowhere`);
+    for (const nodeId of nodeIds)
+      await cdp.send('CSS.forcePseudoState', {
+        nodeId,
+        forcedPseudoClasses: ['focus', 'focus-visible'],
+      });
+    const draw = async () =>
+      (await tab.screenshot({ animations: 'disabled' })).toString('base64');
+    const as = await draw();
+    await tab.evaluate((all) => {
+      window.bare_ = new CSSStyleSheet();
+      window.bare_.replaceSync(`
+        :is(${all}) { color: transparent !important; }
+        :is(${all}) *, :is(${all}) *::before, :is(${all}) *::after,
+        :is(${all})::before, :is(${all})::after { visibility: hidden !important; }
+      `);
+      document.adoptedStyleSheets.push(window.bare_);
+    }, selector);
+    const bare = await draw();
+    await tab.evaluate(() => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (one) => one !== window.bare_
+      );
+    });
+    return await tab.evaluate(differences, [[as, bare], selector]);
+  } finally {
+    // The looks of the focus go with the session.
+    await cdp.detach();
+  }
+}
+
+/** Where every control with a ring inside is, in each size and status. */
+const INSIDE = [
+  '#every-status-1 mc-tile',
+  '#every-status-2 mc-tile',
+  '#every-status-compact mc-tile',
+  '#page-strip-settings-appearance .sections-list .pick',
+  '#page-strip-settings-about .page',
+];
+
+/** Runs in the page: something over the ring of five tiles, and gives what undoes it. */
+function plantInside(selector) {
+  const sides = ['left', 'right', 'top', 'bottom'];
+  const tiles = [...document.querySelectorAll(selector)];
+  const all = sides.map((side, i) => {
+    const one = document.createElement('i');
+    const away = sides[i ^ 1];
+    one.style.cssText = `position: absolute; inset: 20px; ${side}: 0; ${away}: calc(100% - 5px); background: gray`;
+    tiles[i].append(one);
+    return one;
+  });
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    `.is-planted .tile-title::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; background: gray; z-index: 2; }`
+  );
+  document.adoptedStyleSheets.push(sheet);
+  tiles[4].classList.add('is-planted');
+  window.unplant_ = () => {
+    for (const one of all) one.remove();
+    tiles[4].classList.remove('is-planted');
+  };
+}
+
+/** What a unit is on the stages of the tiles: so large that a part of a line is a pixel. */
+const UNIT_PX = 9;
+
+/** For a tab with the kitchen sink, in a window of 2880 × 1100. First this has to find what is planted, as checkTheCheck does. */
+export async function checkInsideRings(tab) {
+  const [first] = INSIDE;
+  await tab.evaluate(
+    async ([stages, unit]) => {
+      for (const one of document.querySelectorAll(stages))
+        one.closest('.stage-in').style.setProperty('--u', `${unit}px`);
+      // The boards measure themselves, and then their texts.
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    },
+    [INSIDE.filter((one) => one.includes('mc-tile')).join(), UNIT_PX]
+  );
+  await tab.evaluate(plantInside, first);
+  const planted = await coveredInside(tab, first);
+  await tab.evaluate(() => window.unplant_());
+  const found = planted.map((one) => one.replace(/\. .* /, ' '));
+  for (const one of ['1 left', '2 right', '3 top', '4 bottom', '5 top'])
+    assert.ok(found.includes(one), `${one} is not found: ${planted.join()}`);
+  const faults = [];
+  for (const selector of INSIDE)
+    for (const one of await coveredInside(tab, selector))
+      faults.push(`${selector}: ${one}`);
+  assert.deepEqual(faults, [], 'the rings inside of their controls');
 }
 
 /** Runs in the page: controls whose ring something cuts or covers, each named by what has to be found. */
