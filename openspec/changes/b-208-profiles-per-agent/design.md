@@ -27,7 +27,7 @@ For five minutes: this, the question, the choices and the risks. The delta specs
 You give each of your Claude folders a word in the config, such as `work`. **Where does a tile say that word?**
 
 - **A (advice): in the line of the title, on every tile.** "work · Fix the sync", and only "work" for a session that
-  you gave no name. Most have none, so this line is mostly empty today. A long title is cut sooner.
+  you gave no name; that line is empty today for such a session. A long title is cut sooner.
 - **B: in the small first line, after the agent.** "Claude · work · Terminal". Only a large tile has that line. With
   more than 8 sessions no tile says which folder it is from.
 - **C: in front of the project, on every tile.** "work · shop". It is the largest text, so you see it first. A long
@@ -47,7 +47,7 @@ The first four were questions. Each can be undone without breaking a config, so 
 | 1 | `.claude` in the home folder is always read, also when the list does not name it | Only what the list names | Nobody can lose it by forgetting it, and a folder without sessions shows nothing | A new optional field that leaves it out. No config changes its meaning |
 | 2 | The user writes the section by hand | A command of `mctl` | It would be the first one that changes a file with tokens, for five lines that are written once. `doctor` says what is wrong | Add the command, such as with B-202, whose `install` asks for a profile too |
 | 3 | With a config that it cannot use, the hub runs and says so | Not starting | At logon nobody reads why, and a comma would take the whole board away | One condition |
-| 4 | One item | Two: first the folders, then the label | See [the smaller first step](#11-the-smaller-first-step) | The groups of the tasks are in that order, so it can be cut after group 2 |
+| 4 | One item | Two: first the folders, then the label | See [the smaller first step](#11-the-smaller-first-step) | The tasks are in that order, so it can still be cut |
 | 5 | The folders are in `~/.m-control/config.json` | The store of the hub; a shared setting (B-217); the environment; found by itself | [Decision 1](#1-where-the-folders-are-named) | A second place that is read |
 | 6 | The section is `agents.<agent>.profiles`, a list of `{ label, dir }` | `tools.*`; an object with names as keys | `tools` is for tools, and a tool sees only its own keys. A list has an order for the log and needs no second name | A new `configVersion` |
 | 7 | A profile is named in an id by its folder | By its label; by a name that the user gives; by its place in the list | [Decision 4](#4-what-names-a-profile-and-the-ids) | Every id changes once |
@@ -297,8 +297,8 @@ only makes more of them, so the second is written once over the final reader. B-
 
 Groups 1 and 2 of the tasks with the log and `doctor` would show both folders without a label, told apart by their
 projects only. It changes no contract and no page. But the config, the sources and the helper are the larger part of the
-work, so it saves little, and "Done when" asks for the label. It is worth it only when B-217 takes
-long to merge; the orchestrator can cut there without asking anybody.
+work, so it saves little, and "Done when" asks for the label. It is worth it only when B-217 takes long to merge; the
+orchestrator can cut there without asking anybody.
 
 ## True about Windows, and not checked here
 
