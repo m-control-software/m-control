@@ -12,8 +12,8 @@
 - **The text is hostile.** The hub sends it as text, the page shows it as text. A small parser of the page makes
   code blocks, lists, headings, tables and bold of it, as elements and never as HTML. No link, no picture.
 - **The view never says more than the log knows.** A log is behind its session: a permission or a question can be on
-  the screen of the agent and not in the log. So the status says that a session waits, and the log only says for
-  what it probably waits.
+  the screen of the agent and not in the log. So the status says that a session waits, and the place where it runs
+  shows for what. The calls that are open in the log stand below that, and the view does not say that one of them waits.
 - **A new wait stays in sight.** The lane gets a plain list of the waits, and stays where it is. When the view fills
   the window, one line with the count, the newest and the oldest wait takes its place.
 - **Cut from this item:** the diff stat, and how long a command took. The buttons are B-142.
@@ -214,14 +214,14 @@ of the board.
 
   | The status says | The turn shown has | The view says, lit |
   |---|---|---|
-  | Needs permission | One call without a result | "Needs permission, probably for:" and the call, whole, with its line breaks |
-  | | Several | "Needs permission for one of these:" and each of them, whole |
-  | | None | "Needs permission. The terminal shows for what.", with the place where it runs |
+  | Needs permission | No call without a result | "Needs permission." and "The terminal shows for what.", with the name of the place where it runs |
+  | | One or several | The same, and below it "Open right now:" and each of them, whole, with its line breaks |
   | Needs an answer | An `ask` without a result | The question |
   | | None | "Needs an answer. The terminal shows the question." |
 
-  "Probably", because a helper can wait while a command of the agent runs, and leaves no trace. Of an edit that waits
-  the view has the file and not the change.
+  It never says that an open call is the one that waits. In a terminal the call that waits is normally not in the log
+  yet, and a helper can wait while a command of the agent runs, and leaves no trace. "Open right now" is true in each
+  case. Of an open edit the view has the file and not the change.
 - **The lit part is in sight when the view opens,** also below a long text: the view scrolls to it.
 - **When the last prompt is not in the first answer,** the page asks for older ones, three times. After that the steps
   begin with "Earlier steps are not shown" and a button "Show earlier".
@@ -388,7 +388,8 @@ worse fault. B is a few lines later, when a week of real use shows that views ar
 
 - **The view is as late as the log.** In a terminal on Linux a question and the text before it were not there until
   they were answered. The view says so in a sentence, and cannot show them. On Windows the question was there.
-- **"Probably for" can name the wrong call,** when a helper waits. It says "probably", and the terminal decides.
+- **"Open right now" can be read as the call that waits,** when a helper waits or the log is late. The sentence above it
+  says where to look.
 - **A rewind is not followed.** Messages that the user took back stay in the view, in the order of the file.
 - **A session without a start time of its process** is another session after `/clear`, so its view says "gone".
 - **Not seen:** VS Code, the desktop app, the fields of a call on Windows, and a compaction that starts by itself. A

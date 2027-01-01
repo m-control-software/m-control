@@ -34,7 +34,7 @@ a tap, and nowhere else.
 | A session waits | The lane says "1 needs you" | The lane also names it, with its status and its time |
 | A tap on a tile, or on a wait in the lane | Nothing | The session opens in the place of the board. The lane stays |
 | A session that asked a question | "Needs an answer" | The steps, what the agent wrote before the question, and the question with its choices, lit. Where the log does not have it yet, as in a terminal on Linux: "The terminal shows the question." |
-| A session that waits for a permission | "Needs permission" | "Needs permission, probably for:" and the whole command, when the log has one open call. All of them when it has several. "The terminal shows for what." when it has none, as in a terminal most of the time |
+| A session that waits for a permission | "Needs permission" | "Needs permission. The terminal shows for what." Below it "Open right now:" and every call of the turn without a result, whole, when the log has one |
 | A session that is done | "Done" | The steps, and the answer in full, formatted |
 | A session that works | "Working" | The steps so far, a new one within some seconds of its line in the log. An answer appears when it is whole, not while it is written |
 | A long answer | — | It scrolls with a finger and with the keys. "Whole window" gives it the window |
