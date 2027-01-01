@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test } from './page';
+import { test } from './page.js';
 
 /** From a tile to what its session asks, and back; and a wait that comes while somebody reads. */
 

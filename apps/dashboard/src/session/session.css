@@ -253,7 +253,7 @@ mc-session {
 
 .session-tail[data-surface] {
   margin-inline: calc(var(--sp-2) * -1);
-  padding: var(--sp-3) var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-2);
   font-size: var(--fs-item);
 }
 

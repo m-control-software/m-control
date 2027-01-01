@@ -122,14 +122,14 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
 
 ## 5. Journeys, pictures and what is written down (second)
 
-- [ ] 5.1 Two journeys in `apps/dashboard/e2e/session.spec.ts`: one tap opens a session with its steps and its last
+- [x] 5.1 Two journeys in `apps/dashboard/e2e/session.spec.ts`: one tap opens a session with its steps and its last
       answer, switch, whole window, Esc twice, the focus; and a wait that arrives while a view fills the window, by a
       frame of the demo, which the line names. Verify: `pnpm e2e`
 - [ ] 5.2 `scripts/ui-shot.mjs`: `--open=<title>` and `--whole-window`. The pictures of the scene `open-session` for
       the strip, the desktop and the ultrawide window, dark and light: the question, each row of what waits, the long
       answer, the whole conversation, the whole window with two waits, the lane with more waits than fit, the hostile
       text. Look at each, and link them in the pull request for the owner.
-- [ ] 5.3 `docs/design/README.md`, "Acting on a session": what the view shows, why "It passed in 48 s" and the diff
+- [x] 5.3 `docs/design/README.md`, "Acting on a session": what the view shows, why "It passed in 48 s" and the diff
       stat of the picture are not there, and the list of the waits. `CHANGELOG.md`. `REVIEW.md`: what only a reviewer
       can judge, such as a new field that leaves a log.
 

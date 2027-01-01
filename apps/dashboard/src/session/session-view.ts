@@ -157,6 +157,8 @@ const HAIR_PX = 2;
         role="region"
         aria-label="Conversation"
         (keydown)="keepKey($event)"
+        (wheel)="hasMoved = true"
+        (pointerdown)="hasMoved = true"
         (scroll)="scrolled()"
       >
         <div class="session-main">
@@ -437,6 +439,10 @@ export class SessionView {
   private readonly isAtEnd = signal(true);
   /** What stood at the end when the reader left it. */
   private seen = '';
+  /** The reader has scrolled, or is about to. Until then the view stands where it opens, in every window. */
+  protected hasMoved = false;
+  /** What is at the top of the screen, and how far below it. */
+  private atTop: { part: Element; by: number } | null = null;
   private readonly last = computed(
     () =>
       `${this.conversation().entries().at(-1)?.id} ${this.tail()?.waits} ${this.tail()?.asks.length}`
@@ -468,6 +474,7 @@ export class SessionView {
         afterNextRender(
           () => {
             if (isOther) {
+              this.hasMoved = false;
               this.toLastWord();
               this.seen = last;
               this.hasNew.set(false);
@@ -482,11 +489,17 @@ export class SessionView {
         );
       });
     });
-    // Another font or window gives the text another height.
+    // Another font or window gives the text another height, and the reader stays where he was in it.
     afterRenderEffect((onCleanup) => {
       const scroll = this.scrollOf().nativeElement;
+      const sizeOf = () => `${scroll.clientWidth} ${scroll.clientHeight}`;
+      let size = sizeOf();
       const watch = new ResizeObserver(() => {
-        if (untracked(this.isAtEnd)) this.toEnd();
+        const isOther = size !== sizeOf();
+        size = sizeOf();
+        if (isOther && !this.hasMoved) this.toLastWord();
+        else if (untracked(this.isAtEnd)) this.toEnd();
+        else if (isOther) this.backToTop();
       });
       watch.observe(scroll);
       watch.observe(scroll.firstElementChild!);
@@ -516,21 +529,34 @@ export class SessionView {
       scroll.scrollTop += place.row.getBoundingClientRect().top - place.top;
   }
 
+  /** What was at the top is there again, after the lines have got another length. */
+  private backToTop(): void {
+    const { atTop } = this;
+    const scroll = this.scrollOf().nativeElement;
+    if (atTop?.part.isConnected)
+      scroll.scrollTop +=
+        atTop.part.getBoundingClientRect().top -
+        scroll.getBoundingClientRect().top -
+        atTop.by;
+  }
+
   /** What is lit, or else the last answer from its first line. With all of it on the screen, this is the end. */
   private toLastWord(): void {
     const scroll = this.scrollOf().nativeElement;
     scroll.scrollTop = scroll.scrollHeight;
+    const tail = this.tailOf()?.nativeElement;
     const first =
-      this.tailOf()?.nativeElement ??
+      tail ??
       (this.isWholeStory()
         ? null
         : scroll.querySelector<HTMLElement>('.session-row.is-said'));
     if (!first) return;
     const { top, height } = scroll.getBoundingClientRect();
     const box = first.getBoundingClientRect();
-    // With what stands before it, as long as its own end is on the screen too.
+    // With what stands before it. What waits has its own end on the screen too, as long as it fits.
     const air = parseFloat(getComputedStyle(first).paddingTop) || 0;
-    const above = Math.max(air, Math.min(height / 4, height - box.height));
+    const most = tail ? height - box.height : height;
+    const above = Math.max(air, Math.min(height / 4, most));
     const over = top + above - box.top;
     if (over > 0) scroll.scrollTop -= over;
   }
@@ -542,8 +568,9 @@ export class SessionView {
   }
 
   protected scrolled(): void {
-    const { scrollTop, clientHeight, scrollHeight } =
-      this.scrollOf().nativeElement;
+    const scroll = this.scrollOf().nativeElement;
+    const { scrollTop, clientHeight, scrollHeight } = scroll;
+    this.atTop = partAtTop(scroll);
     const isAtEnd = scrollTop + clientHeight >= scrollHeight - HAIR_PX;
     this.isAtEnd.set(isAtEnd);
     this.conversation().isAtEnd = isAtEnd;
@@ -559,6 +586,7 @@ export class SessionView {
   protected keepKey(event: KeyboardEvent): void {
     const { key, target } = event;
     const scroll = this.scrollOf().nativeElement;
+    this.hasMoved = true;
     if (canScroll(scroll, key)) return event.stopPropagation();
     if (!(target instanceof HTMLElement) || target === scroll) return;
     const { scrollLeft, scrollWidth, clientWidth } = target;
@@ -575,6 +603,23 @@ export class SessionView {
     if (this.view.isWhole()) this.view.fillWindow(false);
     else this.view.close();
   }
+}
+
+/** The first paragraph, or whatever it is, at the top of what is on the screen. */
+function partAtTop(scroll: HTMLElement) {
+  const { left, top } = scroll.getBoundingClientRect();
+  const row = scroll.querySelector('.session-row > :last-child');
+  if (!row) return null;
+  // In the column of the text, where every part begins.
+  const x = Math.max(left, row.getBoundingClientRect().left) + HAIR_PX;
+  for (const below of [HAIR_PX, 20, 40]) {
+    const part = scroll.ownerDocument
+      .elementFromPoint?.(x, top + below)
+      ?.closest('.message > *, .message li, .session-row');
+    if (part && scroll.contains(part))
+      return { part, by: part.getBoundingClientRect().top - top };
+  }
+  return null;
 }
 
 /** For the place over the board: the session that is open, or nothing. */

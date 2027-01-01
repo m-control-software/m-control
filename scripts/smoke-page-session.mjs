@@ -7,7 +7,8 @@
 //   2. What waits is on the screen when the view opens, below a text of 30 kB.
 //   3. A long answer: its last line is reached with a finger alone and with the keys alone, on the strip. No line of
 //      text has more than 100 characters, and a long line of code makes nothing wider. The page never scrolls.
-//   4. Older entries move nothing under the pointer, and newer ones move nothing for a reader who is further up.
+//   4. Older entries move nothing under the pointer, and newer ones move nothing for a reader who is further up. In a
+//      window of another width he is at the same paragraph.
 //   5. A hostile conversation asks no other host for anything, and makes no element that it names. No message makes more
 //      than 2,000 elements. A tap on a text that looks like a link does nothing.
 //   6. The hub goes and comes back: the view says so, and keeps its text.
@@ -297,6 +298,47 @@ async function checkLongAnswer(tab, touchTab) {
   await touchTab.getByRole('button', { name: 'Close' }).tap();
 }
 
+/** Another width gives every line another length, and the reader is at the same paragraph. */
+async function checkOtherWidth(tab) {
+  await resizeWindow(tab, ...STRIP);
+  await open(tab, 'Tables overflow the page');
+  await tab.mouse.move(1200, 450);
+  await tab.mouse.wheel(0, 4000);
+  await tab.waitForFunction(
+    () => document.querySelector('.session-scroll').scrollTop > 3900
+  );
+  await settle(tab);
+  const top = () =>
+    tab.evaluate(() => {
+      const view = document
+        .querySelector('.session-scroll')
+        .getBoundingClientRect();
+      // The first one that begins on the screen.
+      return [...document.querySelectorAll('.message > *')].findIndex(
+        (one) => one.getBoundingClientRect().top >= view.top
+      );
+    });
+  const before = await top();
+  assert.ok(before > 5, 'somewhere in the middle');
+  for (const name of ['Whole window', 'Show the lane']) {
+    await tab.getByRole('button', { name }).click();
+    await settle(tab);
+    const now = await top();
+    assert.ok(
+      Math.abs(now - before) <= 1,
+      `after "${name}" the part ${now} is at the top, and it was ${before}`
+    );
+  }
+  await close(tab);
+  // Somebody who has not moved yet sees all that waits there too.
+  await open(tab, 'Empty states for search');
+  await tab.getByRole('button', { name: 'Whole window' }).click();
+  await settle(tab);
+  for (const part of ['.session-wait', '.session-tail'])
+    assert.ok(await isOnScreen(tab, part), `${part} in the whole window`);
+  await close(tab);
+}
+
 /** Runs in the page: the line under this point, and where it is. */
 function lineAt([x, y]) {
   const row = document.elementFromPoint(x, y).closest('[data-entry]');
@@ -349,11 +391,17 @@ async function checkPlaces(tab) {
   ];
   await answerWith(tab, log);
   await open(tab, 'Metrics for the queue');
-  await scrollerOf(tab).evaluate((one) => (one.scrollTop = 900));
+  // As a reader does it: from then on the view stays where he is.
+  await tab.mouse.move(1200, 450);
+  await tab.mouse.wheel(0, 900);
+  await tab.waitForFunction(
+    () => document.querySelector('.session-scroll').scrollTop >= 900
+  );
   await settle(tab);
+  const { at } = await place(tab);
   log.push(said('c', 'This is new.'));
   await tab.getByText('New below').waitFor();
-  assert.equal((await place(tab)).at, 900, 'nothing moved for the reader');
+  assert.equal((await place(tab)).at, at, 'nothing moved for the reader');
   await tab.getByRole('button', { name: 'To the end' }).click();
   await settle(tab);
   assert.ok((await place(tab)).isAtEnd);
@@ -463,6 +511,7 @@ export async function checkSession({ hub, newContext, openTab, openFile }) {
   await checkInSight(mouse.tab);
   await checkLongAnswer(mouse.tab, touch.tab);
   await checkPlaces(mouse.tab);
+  await checkOtherWidth(mouse.tab);
   await checkHostile(mouse.tab);
   for (const { tab, reports } of [mouse, touch]) {
     assert.deepEqual(reports, [], 'an open session: the browser reports');
