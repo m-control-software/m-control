@@ -26,6 +26,9 @@ files get wrong today.
 - **No watcher, no `claude agents --json`, no preview, no new field in the contract, nothing stored.** The design
   says why for each.
 
+**The owner answered on 2027-01-01:** "Done, not read" at once, also while a command still runs in the background, and no
+text on a tile.
+
 ## What a user notices
 
 | Situation | Today (B-109) | After |

@@ -1,7 +1,6 @@
 # Tasks
 
-**Not started: the owner answers the three questions of `design.md` first.** The tasks assume the advice, "1A 2A
-3A". Another answer changes the task that names its question.
+The owner has answered 1A and 2A: `design.md`, "Answers of the owner".
 
 A test comes first in each task, and is seen failing. Each task leaves the branch green for the steps that it names.
 `design.md` has the decision behind each task. No task changes the contract, the store, `mctl`, the page, the model
@@ -72,8 +71,7 @@ Run one step with `pnpm verify --only=<step>`.
       offsets, and at the first look; the read is 0.4 s slower at most once for a dialog; a menu that is opened and
       closed between two reads brings no result back. The test of B-109 "a menu of an idle session never waits, and a
       dialog in a turn does" gets its second half from a made-up log without an end. Verify: the command of 3.3
-- [ ] 4.3 `shell` with a log that has a message: read as `idle` (question 1; with 1B only an error and an end that is
-      not known are). Tests: lines 136 to 145; Esc and an error while a command runs on; "Probably working" without a
+- [ ] 4.3 `shell` with a log that has a message: read as `idle` (answer 1). Tests: lines 136 to 145; Esc and an error while a command runs on; "Probably working" without a
       log. Verify: the command of 3.3
 - [ ] 4.4 `pnpm mutation --only=agents` meets its threshold with the two new files in it; `node/logs.ts` is left out
       as the rest of `node/`. Verify: the command, and its score in the HANDOFF

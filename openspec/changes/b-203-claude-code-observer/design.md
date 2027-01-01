@@ -17,30 +17,22 @@
 - **Left out, each with its reason:** a watcher, `claude agents --json`, a preview, a field for the wait reason,
   profiles, hooks.
 - **Nothing in the contract, nothing stored, no new process.**
-- **It is an M, and not split.** Nothing stops it. [Three questions](#questions-for-the-owner) are for the owner; the
-  advice for each is what the specs and the tasks assume.
+- **It is an M, and not split.** Nothing stops it. The owner has
+  [answered](#answers-of-the-owner) what was his to decide.
 
-For ten minutes: this, the questions, decisions 2 and 3, and the risks.
+For ten minutes: this, the answers, decisions 2 and 3, and the risks.
 
-## Questions for the owner
+## Answers of the owner
 
-Answer as "1A 2A 3A". The advice is A each time.
+He answered on 2027-01-01: **1A and 2A.** The third question, when his week with real sessions begins, changes nothing
+in the code.
 
-1. **Claude has answered, and a command that it started still runs in the background.** What does the tile say?
-   - **A (advice): "Done, not read", at once.** You see each answer, also while a dev server runs all day. But when
-     Claude writes "the tests run, I will report", the tile says "Done" too early. It goes to "Working" by itself when
-     the tests end, and then to "Done" again. The tile does not say that a command still runs.
-   - **B: "Probably working", until the command ends,** as today. It is right for the tests. With a server that never
-     ends, you never see "Done" in that session.
-2. **A line of text on the tile,** such as the end of the last answer. The backlog has it in this item.
-   - **A (advice): not now.** A tile says who waits, for how long and where, and not for what. The text comes with
-     B-211, when you open a session.
-   - **B: now.** About a day more, a new field, and a rule for which screen may show it. For a permission in a terminal
-     it would be empty: Claude Code writes that line only after you have answered.
-3. **When does your week with real sessions begin,** after which you say what is missing (O-17)?
-   - **A (advice): when this is installed.** Today no tile says "Done, not read" for a real session, and that is the
-     band that you look for most after a wait (a guess).
-   - **B: now, with what is installed.** You start earlier, and say what you think of "Done" and "Failed" later.
+1. **Claude has answered, and a command that it started still runs in the background: "Done, not read", at once.** He
+   sees each answer, also while a dev server runs all day. But when Claude writes "the tests run, I will report", the
+   tile says "Done" too early. It goes to "Working" by itself when the tests end, and then to "Done" again. The tile
+   does not say that a command still runs.
+2. **No line of text on a tile,** such as the end of the last answer. A tile says who waits, for how long and where,
+   and not for what. The text comes with B-211, when a session is opened.
 
 **Told, and not asked,** because the design or the facts decide them: an error ends in "Failed", red
 (`docs/design/README.md` has that status); a dialog that the log cannot explain lights up, because of its rule "Never
@@ -79,7 +71,7 @@ lie by looking calm"; and nothing more is recorded before the build.
 | Eleven ends with an error have the same mark in the log: 403, 429 in two forms, 500, 529, a prompt that is too long, a full context, no credit, an answer that was cut, a refusal, and a model that is not there. A wrong key is tried again, 7 times in 50 s, and the file says `busy` for so long | The last of the eleven **recorded** (241), the others **tried on Linux** |
 | A dialog that stops a turn: "Auto mode can't check actions in this session". The file says `dialog open`, and the log has the call of the tool 0.1 s later | **Tried on Linux:** a made-up service that does not pass the check on makes it happen, each time. Seen once before, in B-031, without the log |
 
-## Choices taken beside the questions
+## Choices taken beside the answers
 
 Each can be undone in a line or two, and nobody loses data by any of them.
 
@@ -307,7 +299,7 @@ version that writes something else shows as "Idle" or "Status unknown".
 - **For what it asks** (the tool, the command) is content, and in a terminal it is not in the log before the answer
   (59, 75, 88, 119). B-202 brings it with the hook `PermissionRequest`, with the rule for two sources.
 - **A preview** is content of the owner's chat. No tile of the approved design has one, and B-209 lists a wait by
-  project, title and time. B-211 reads a log when a session is opened, and is the place for it. Question 2.
+  project, title and time. B-211 reads a log when a session is opened, and is the place for it. Answer 2.
 - **So a client gets nothing new:** the same fields, and more often `done` and `failed` in `status`.
 
 ### 9. Profiles and hooks
@@ -357,7 +349,7 @@ logs, and the tests. "Done", "Failed", the dialog and `shell` are four rows over
 split would build the read once and then add a row at a time. The tasks are in that order: after group 3 "Done, not
 read" works, and the item could be handed over there if it had to.
 
-**For O-17:** question 3. "Done, not read" is the band that the design gives the most room after a wait, and until now
+**For O-17:** "Done, not read" is the band that the design gives the most room after a wait, and until now
 the owner has seen it only in the demo.
 
 **What he would miss most after a week with B-109 alone** (a guess): which session has finished. Then the text: what a
@@ -403,7 +395,7 @@ question asks. The log has a question at once (98), so B-211 can show it; a perm
    picked by name, no text is kept, no error is passed on, and a test plants a marked text in every other value and
    key and looks for it in the board, the stream and the log. A verifier reads the new file line by line.
 2. **A wrong "Done, not read".** → It needs `end_turn` as the latest message, later than four times. The first draft had
-   two of them, for an old chat that is opened again; both are tests now. One is left by choice: question 1.
+   two of them, for an old chat that is opened again; both are tests now. One is left by choice: answer 1.
 3. **A missed wait,** when a dialog stops a turn without a call of a tool and no read saw that turn. → As today, and
    nobody has seen one.
 4. **One version of Claude Code was recorded, on one evening, and the same version was tried on Linux.** → A log that
@@ -435,4 +427,4 @@ A second model wrote its own player and its own rule, and ran the real Claude Co
 - `REVIEW.md`: a line for code that reads a log. `QUICKSTART.md`: what "Done, not read" needs. `CHANGELOG.md`.
 - `docs/design/README.md` is not changed: its words are the ones shown.
 - The orchestrator, in `BACKLOG.md`: B-203 loses the watcher, the rescan of 2 s, the cross-check and the preview;
-  B-211 gets the preview; B-202 keeps "for what it asks"; the answers to the three questions.
+  B-211 gets the preview; B-202 keeps "for what it asks"; the two answers.
