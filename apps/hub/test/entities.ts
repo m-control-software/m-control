@@ -20,6 +20,7 @@ export const sessionOf = (
   hubId: HUB,
   id: idOf(n),
   agent: 'claude',
+  profile: 'work',
   surface: 'terminal',
   project: 'tidepool',
   title: 'Fix the flaky sync test',

@@ -59,7 +59,7 @@ describe('one change for one device', () => {
   });
 
   it('is none when only what is hidden from it has changed', () => {
-    const after = { ...shown, title: 'x', branch: 'y' };
+    const after = { ...shown, profile: 'w', title: 'x', branch: 'y' };
     const status = deviceOf(9, 'elsewhere', 'status');
     expect(newsFor(status, change(shown, after))).toBeUndefined();
     expect(newsFor(elsewhere, change(shown, after))).toBeDefined();

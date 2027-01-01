@@ -68,6 +68,11 @@ export interface HubStatus {
    * nobody can sign in until the hub is started again.
    */
   devicesFault?: string | null;
+  /**
+   * true: this hub could not use the user config when it started, so it reads one config folder of
+   * each agent that it is about. An older hub does not have this field: nobody knows then.
+   */
+  configNotUsed?: boolean;
   /** What this hub found when it opened its store. An older one does not have this field. */
   store?: {
     /** Where the damaged store is that this hub replaced with an empty one. */

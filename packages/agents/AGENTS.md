@@ -18,11 +18,12 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
 | `packages/agents/src/claude-log.ts` | The text of the end of a log to its last message. Every field that leaves a log is picked here |
 | `packages/agents/src/claude-logs.ts` | Which log belongs to a session, and when its end is read |
-| `packages/agents/src/claude-settings.ts` | Which config folder is read, and whether start times are off |
+| `packages/agents/src/profiles.ts` | The section `agents` of the user config: the folders of each agent, their labels, and what names them in an id |
+| `packages/agents/src/claude-settings.ts` | Which config folder is read while the config names none, and whether start times are off |
 | `packages/agents/src/processes.ts` | From "is the PID there" and two start times to what the process is |
 | `packages/agents/src/start-times.ts` | What is said to the one PowerShell that knows start times on Windows, and how it lives |
 | `packages/agents/src/node/` | The only code that opens files and starts a program: a few lines each |
-| `packages/agents/src/index.ts` | `claudeSource()` puts the reader together for this machine |
+| `packages/agents/src/index.ts` | `claudeSources()` puts the reader together for this machine, one source for each profile |
 
 What the reader of Claude Code promises is the spec `claude-sessions`.
 
@@ -51,6 +52,18 @@ A time limit protects the other sources only from one that waits. Nothing checks
   word such a session never ends, and only gets old.
 - **It gives `finished: true` only for the turn that ended last,** and `null` when it cannot tell. That word alone makes
   the status `done`.
+
+## Rules for profiles
+
+- **A profile is one config folder of an agent, and a source of its own.** What an item adds to a source, it gets for each profile.
+- **The key of a profile goes into the ids, and follows from its folder alone.** Another way to make it changes every id: a test has two
+  keys as they are. Whoever guesses a path can check a key, so it is in no log and no answer.
+- **The label is the word of the user, and can be the name of a client.** It is passed on to the session and nowhere else. A path has the
+  name of the user in it. No message of `profiles.ts` has a value of the config or a name that it does not know: it says the number
+  of the entry. The name of a source is for the log, and has that number too.
+- **All profiles share one helper for start times.** Their questions wait in a line, one batch is open at a time, and a read waits 2 s in
+  all. Nobody waits while the helper owes an answer that nobody waits for, which is also how it starts.
+- **An agent that gets a reader gets a line in `AGENTS`** of `profiles.ts`: its usual folder, and what a `dir` is to it.
 
 ## Rules for the session files of Claude Code
 

@@ -336,6 +336,9 @@ importers:
 
   apps/mctl:
     dependencies:
+      '@m-control/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
       '@m-control/core':
         specifier: workspace:*
         version: link:../../packages/core

@@ -227,6 +227,12 @@ describe('checkHub', () => {
       ).rejects.toThrow('sessions that were read');
     });
 
+    it('is not content when the label of the profile gets lost', async () => {
+      await expect(
+        check((of) => claudeRegistry({ ...of, label: null }))
+      ).rejects.toThrow('sessions that were read');
+    });
+
     it('is not content with a reader that is refused', async () => {
       await expect(
         check((of) => ({ ...claudeRegistry(of), freshMs: 1000 }))

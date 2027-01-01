@@ -1,4 +1,4 @@
-import type { SessionFiles } from '../src/claude-registry';
+import type { RegistryOf, SessionFiles } from '../src/claude-registry';
 import { claudeRegistry } from '../src/claude-registry';
 import type { LogFiles, LogNotRead } from '../src/claude-logs';
 import { type Fault, Sources } from '../src/index';
@@ -22,7 +22,8 @@ export const says = (change: Record<string, unknown> = {}) => ({
  * opened, and does not allow two files at once.
  */
 export class MadeUp implements SessionFiles, Processes {
-  readonly clock = new FakeClock();
+  /** Two of them can have one, as two profiles of a hub. */
+  clock = new FakeClock();
   /** By name. A function is asked each time. null: no folder. */
   folder: Record<string, unknown> | null = {};
   /** The start time of each process that is there. */
@@ -40,8 +41,15 @@ export class MadeUp implements SessionFiles, Processes {
   logsNotRead: [number, LogNotRead][] = [];
   private isOpen = false;
 
-  readonly source = (platform: NodeJS.Platform = 'win32') =>
+  readonly source = (
+    platform: NodeJS.Platform = 'win32',
+    of: Partial<Pick<RegistryOf, 'name' | 'profile' | 'label'>> = {}
+  ) =>
     claudeRegistry({
+      name: 'claude',
+      profile: 'default',
+      label: null,
+      ...of,
       files: this,
       logs: this.logFiles,
       onLogNotRead: (pid, because) => this.logsNotRead.push([pid, because]),

@@ -57,9 +57,13 @@ it are in `apps/mctl/src/commands/hub.ts`.
 - **The sessions of a real hub come from `apps/hub/src/reading.ts`:** `readRealSessions()` takes the reader of
   `packages/agents`, and `ShownSessions` in `app/sessions.ts` is the only way from the sources to the board. It tells a change at
   once and a new `readAt` alone every 5 s, keeps an ended session for 5 minutes, and takes off the board only what it put there.
-  The next source goes into the same `Sources`.
+  The next source goes into the same `Sources`, and there is one for each profile that the user config names.
+- **The hub reads the user config once, at its start, and only for that** (`loadUserConfig()` of core). The file has tokens: nothing of it and
+  of an error about it goes into the log but `describeFault()`. A config that cannot be used never stops the hub. It says so with the
+  notice `config-not-used`, in its log and in its `status`. A demo hub does not open the file.
 - **Of the reading, the log has words from lists, numbers and a PID:** `claude-folder`, `start-times`, `source-failed`,
-  `session-not-read`, `session-not-shown` and `session-log-not-read`, which is about the log of a chat. Its word `too-many-folders` comes once. No path, no folder, no title, and of an error only `describeFault()`.
+  `session-not-read`, `session-not-shown`, `config-not-used` and `session-log-not-read`, which is about the log of a chat. A profile is
+  named by its source, which has the number of its entry, and never by its label. Its word `too-many-folders` comes once. No path, no folder, no title, and of an error only `describeFault()`.
 - **On Windows the reader starts one PowerShell,** with the first session. It ends when the hub ends, in whatever way, because its
   input ends then: hand that pipe to nobody. A stop waits for nothing of it.
 - **Neither uses the state of the other.** `whyNotThisFolder()` of core decides by the files that are there, and the look

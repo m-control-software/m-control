@@ -8,6 +8,8 @@ export interface FoundAtStart {
   lostDevices: string | null;
   /** Why the list of devices could not be opened. */
   devicesFault: string | null;
+  /** The user config could not be used, or a list of profiles in it. Why is in the log. */
+  configNotUsed: boolean;
 }
 
 /**
@@ -20,5 +22,6 @@ export function noticesOf(found: FoundAtStart): Notice[] {
   if (found.storeReplaced !== null) notices.push({ kind: 'store-replaced' });
   if (found.lostDevices !== null) notices.push({ kind: 'devices-lost' });
   if (found.devicesFault !== null) notices.push({ kind: 'devices-not-opened' });
+  if (found.configNotUsed) notices.push({ kind: 'config-not-used' });
   return notices;
 }

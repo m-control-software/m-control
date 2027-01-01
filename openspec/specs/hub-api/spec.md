@@ -52,10 +52,11 @@ field. A value outside of a closed list, such as a new status, SHALL NOT be vali
 - **THEN** it is not valid, and the client does not show it as another status
 
 ### Requirement: A session has everything that its tile shows
-A session SHALL have `agent`, `surface` (where it runs), `project`, `title`, `branch`, `status`, `statusSince`,
-`statusSource`, `verified`, `readAt`, `lastStatus` and `sensitivity`, next to `hubId` and `id`. All of them SHALL be
-present. What is not known SHALL be `null`, and only `surface`, `project`, `title`, `branch`, `statusSince` and
-`lastStatus` can be. Only in `title` and `branch`, `null` SHALL also stand for "not shown to this client".
+A session SHALL have `agent`, `profile`, `surface` (where it runs), `project`, `title`, `branch`, `status`,
+`statusSince`, `statusSource`, `verified`, `readAt`, `lastStatus` and `sensitivity`, next to `hubId` and `id`. All of
+them SHALL be present. What is not known SHALL be `null`, and only `profile`, `surface`, `project`, `title`, `branch`,
+`statusSince` and `lastStatus` can be. Only in `profile`, `title` and `branch`, `null` SHALL also stand for "not shown
+to this client".
 
 #### Scenario: A session without a title
 - **WHEN** the agent has not given its session a title
@@ -68,6 +69,14 @@ present. What is not known SHALL be `null`, and only `surface`, `project`, `titl
 #### Scenario: A field is missing
 - **WHEN** a session comes without `branch`
 - **THEN** it is not valid
+
+#### Scenario: A profile without a label
+- **WHEN** the user gave the profile of a session no label
+- **THEN** the session has `profile` with `null`
+
+#### Scenario: A profile with a label
+- **WHEN** the user gave the profile of a session the label `work`, and a browser of this machine gets the session
+- **THEN** the session has `profile` with `work`
 
 ### Requirement: A status says how far it can be trusted
 A session SHALL have one of the statuses `starting`, `working`, `awaiting-permission`, `awaiting-input`, `idle`,
@@ -591,8 +600,8 @@ able to read a number or a count from a cursor.
 
 ### Requirement: The hub decides what a device sees of a session
 A device SHALL get a session only when it has the scope `status`, and when it is on this machine or the session is not
-`local-only`. `title` and `branch` SHALL be `null` unless the device has the scope `content` and is on this machine or
-the session is `full`. `project` SHALL go with the status. A session whose sensitivity nobody set SHALL be
+`local-only`. `profile`, `title` and `branch` SHALL be `null` unless the device has the scope `content` and is on this
+machine or the session is `full`. `project` SHALL go with the status. A session whose sensitivity nobody set SHALL be
 `local-only`. This SHALL hold for a snapshot and for every message.
 
 #### Scenario: A device elsewhere and a local-only session
@@ -601,11 +610,11 @@ the session is `full`. `project` SHALL go with the status. A session whose sensi
 
 #### Scenario: Without content
 - **WHEN** a device on this machine with `status` and without `content` gets a session
-- **THEN** it has the status and the project, and `title` and `branch` are `null`
+- **THEN** it has the status and the project, and `profile`, `title` and `branch` are `null`
 
 #### Scenario: Status-only
 - **WHEN** a device elsewhere with `status` and `content` gets a session that is `status-only`
-- **THEN** `title` and `branch` are `null`
+- **THEN** `profile`, `title` and `branch` are `null`
 
 #### Scenario: Nobody set the sensitivity
 - **WHEN** the hub shows a session for which no sensitivity was set
@@ -667,7 +676,7 @@ slowly that more than a megabyte waits for it. None of these SHALL keep another 
 
 ### Requirement: The first message of the stream carries the notices of the hub
 `start` SHALL have a list `notices`. Each notice SHALL have a `kind` out of a closed list: `store-replaced`,
-`devices-lost` and `devices-not-opened`. The list SHALL be empty when nothing was wrong at the start of the hub, and for
+`devices-lost`, `devices-not-opened` and `config-not-used`. The list SHALL be empty when nothing was wrong at the start of the hub, and for
 a device without the scope `admin`. A client that does not know the field SHALL ignore it, as every field that it does
 not know.
 
@@ -682,6 +691,10 @@ not know.
 #### Scenario: A kind that is not in the list
 - **WHEN** a `start` has a notice of the kind "disk-full"
 - **THEN** it is not valid
+
+#### Scenario: A config that was not used
+- **WHEN** the hub could not use the user config at its start, and a device with `admin` sends `hello`
+- **THEN** `start` has one notice of the kind `config-not-used`
 
 ### Requirement: An action that is sent again gets the first answer
 A request for an action with the key and the body of an earlier request of the same device SHALL get the answer of the

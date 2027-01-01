@@ -282,6 +282,8 @@ holds that item back.
   **2027-01-01: it looks right to the owner; its words are "Done" since B-140. Open: the numbers of the last command.**
 - [x] **O-21** · **Done on 2027-01-01:** the owner was sent the pictures of B-217 (#85) and gave the merge free. He named no letter for its question, so the words are those of the advice, a, until he says otherwise.
 - [x] **O-22** · **Answered on 2027-01-01 (B-203, #86): 1A, 2A.** "Done, not read" at once, also while a command still runs, and no line of text on a tile. The third question, when the week of O-17 begins, is not answered yet and holds nothing up.
+- [ ] **O-25** · **Only if you use more than one config folder of Claude Code: see them on the board (B-208),** on `main`, about 10 minutes. QUICKSTART, "Several config folders of Claude Code", has the lines for the config. Then `mctl doctor` lists both by their numbers,
+  a session of each has its word in the line of the title, and the Task Manager shows one `powershell.exe` below the hub. With one folder there is nothing to do.
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 
 ---
@@ -1503,7 +1505,7 @@ Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the
 force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops a made-up address in a comment when its domain is none for examples.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`doing` · M · deps: B-116, B-123, O-6, O-19 · branch: b-108-xeneon-kiosk-window-and-autostart-on-windo
+`doing` · M · deps: B-116, B-123, O-6, O-19
 **The first question is answered (O-6, 2026-12-31): a tap in a browser on the Xeneon takes the focus,** and the letters no longer reach the window that the owner types in. So a plain browser is not enough, and this is an M: a proposal
 first, with the ways side by side and a trial of each on the owner's machine before one is chosen. A native window is the first compiled Windows program of this repository: who builds it, how an install gets it, and what a company laptop
 says to an unsigned one belong into the proposal, and into an ADR.
@@ -1525,6 +1527,15 @@ Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 **2027-01-01, the owner:** his two trials are enough, so this is merged without another one, in two parts: the window, then the installer and the
 autostart. The autostart is off until he turns it on. The window is for any screen that the user names, and the hub at logon does not need the window (B-141).
+**Part 1, the window, was merged on 2027-01-01 as ba536dc (#82).** It is `apps/kiosk`, and runs from a checkout with `scripts/kiosk-try.ps1`. The one
+"keyboard" in the log of the trials was a false alarm. Part 2 is groups 3 to 5 of its `tasks.md`, on a branch of its own. From the verifier of part 1, before it runs at every logon:
+- It asks for the name of the program with the keyboard four times a second (`Window.cs`). Ask only after a change, and measure the CPU at rest.
+- After a restart of its engine while no hub runs, it stays blank (`Window.cs`, `failures`).
+- A screen that was named is covered also when it has become the primary one, and a name such as `\\.\DISPLAY2` follows the cable. Decide what the config may hold, and give the window a way to be closed from the screen.
+- No test for another version of the page, for the log that is full, and for a demo hub that runs alone.
+- Every run on Windows downloads the SDK of 9 MB: cache it by its hash. A slow runner leaves 180 s of the 600.
+- `kiosk-try.ps1 -Remove` leaves a device when the last run never signed in, and stops a hub that the user has started later. `Hands.cs` says a letter every 20 ms, and it is about 100.
+- In CI, a click of the mouse 300 ms after a drag with a finger did not reach the page, twice. The cause is open.
 
 ### B-109 · First real slice: Claude sessions as tiles
 `done` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16
@@ -1692,7 +1703,9 @@ From its verifier (#86).
 - A read of a file that hangs makes every session of Claude "No reading" after 13 s, and the stop of the hub is forced after 10 s, where a stop should fit into five. It is so since B-109; B-203 adds places where it can happen.
 - A second log of a session is looked for through all folders for 5 s after every change of a status without a write to the log. Bound it, for instance by a number in a minute.
 - The CHANGELOG and the design do not say that a menu of the user that opens within a second after Esc or a denied permission lights up. And after a start of the hub, a dialog in a turn younger than a second is a wait also without the call in the log: the CHANGELOG says "Probably idle".
-Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; and the texts say what the code does.
+- From the verifier of B-208 (#87): a hub that was started with `CLAUDE_CONFIG_DIR` naming a folder that the list in the config does not name reads nothing there, and only `mctl doctor` says so. It is as specified, and the one way left for a wait to be hidden without a word. Say it in `mctl hub start` and `mctl hub status`.
+- From the implementer of B-208: `test/record-claude-sessions.int.test.ts` failed once on Windows (e9a4f1c), with the name P1 for two programs. Likely Windows gave one PID twice, as in B-136. Not proven.
+Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; the texts say what the code does; and the two points of B-208 are done or decided.
 
 ### B-140 · The words "Done, not read" say too much
 `done` · S · deps: B-203
@@ -1770,11 +1783,12 @@ Done when: cloud sessions appear alongside local ones with a `cloud` badge
 and open in their web UI.
 
 ### B-208 · Profiles and accounts per agent
-`doing` · M · deps: B-201, B-203, O-23 · branch: b-208-profiles-and-accounts-per-agent
+`done` · M · deps: B-201, B-203, O-23
 Several config homes per agent (for example a private and a work Claude
 profile), labelled, each with its own hooks and status.
 **The owner answered A on 2027-01-01 (O-23); it is built after B-203.** The proposal is in #87, attacked and corrected: the folders are named in the config of `mctl`, the word of a folder is content like a title, and one helper on Windows serves all. The hooks for each profile are B-202's. Best built after B-217 and B-203.
 Done when: two profiles of one agent show as separate, labelled sessions.
+Merged on 2027-01-01 as daa0632 (#87). Left for B-139. To see on Windows: O-25.
 
 ### B-217 · Shared settings
 `done` · M · deps: B-111, B-119, B-125, O-21

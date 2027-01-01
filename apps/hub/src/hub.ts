@@ -124,6 +124,8 @@ export async function runHub<Routes extends Record<string, Route>>({
     logFault: log.fault(),
     lostDevices,
     devicesFault,
+    // Nobody can say it before the config was read, and a demo does not read it.
+    ...(reading && { configNotUsed: !reading.isConfigUsed }),
     store: {
       replaced: store?.replaced ?? null,
       newerBy: store?.newerBy ?? null,
@@ -340,6 +342,7 @@ export async function runHub<Routes extends Record<string, Route>>({
         storeReplaced: opened.replaced,
         lostDevices,
         devicesFault,
+        configNotUsed: reading?.isConfigUsed === false,
       }),
       routes,
       handlers: handlersOf(known, board, settings),

@@ -21,6 +21,7 @@ Michał's personal CLI orchestrator — discovers and runs standalone tool proce
 m-control/
 ├── apps/hub/           # The hub (@m-control/hub) — runs all day, serves the API and the page
 ├── apps/dashboard/     # The page of the dashboard (@m-control/dashboard) — Angular
+├── apps/kiosk/         # The window that covers one screen, on Windows — C#, see its README
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
 │   └── dist/bundle/    # Build output — index.js (ncc bundle)
 ├── packages/core/      # Runtime engine (@m-control/core) — library only
@@ -64,7 +65,8 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
   `mctl hub devices remove <id>` signs one out.
 - **The sessions of Claude Code** show by themselves: in a terminal, in VS Code and in the desktop app. The hub reads the files
   that Claude Code keeps for them in `~/.claude`, or in the folder of `CLAUDE_CONFIG_DIR` when that is set where you start the
-  hub, and changes nothing there. How a turn ended, "Done" or "Failed", is at the end of the log of the chat: of that the
+  hub, and changes nothing there. Several folders, each with a word of yours on its tiles, can be named in the config
+  ([QUICKSTART.md](QUICKSTART.md#several-config-folders-of-claude-code)). How a turn ended, "Done" or "Failed", is at the end of the log of the chat: of that the
   hub takes the kind and the time of the last message, and no text. No other computer gets a session. An ended one stays for five minutes. On Windows the hub keeps
   one hidden PowerShell open while there are sessions, which tells when a process started. Without it a tile says "Probably …".
   `M_CONTROL_START_TIMES=off` turns it off: set it for your whole account, because an update starts the hub again.

@@ -26,7 +26,12 @@ describe('a session', () => {
     const session = sessionOf(1, { sensitivity });
     const scopes: Scope[] = has ? ['status', 'content'] : ['status'];
     // `project` goes with the status, always.
-    const hidden = { ...session, title: null, branch: null };
+    const hidden = {
+      ...session,
+      profile: null,
+      title: null,
+      branch: null,
+    };
     expect(viewOf(deviceOf(9, place, ...scopes), 'sessions', session)).toEqual(
       { whole: session, 'without content': hidden, not: undefined }[sees]
     );
@@ -59,6 +64,7 @@ describe('a session', () => {
     const session = Object.freeze(sessionOf(1));
     viewOf(deviceOf(9, 'this-machine', 'status'), 'sessions', session);
     expect(session.title).not.toBeNull();
+    expect(session.profile).not.toBeNull();
   });
 });
 
