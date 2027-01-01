@@ -1,6 +1,7 @@
 import type { AgentSession } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
 import { checked } from './check';
+import type { Clock } from './clock';
 import {
   type ConversationAnswer,
   type ConversationAsked,
@@ -14,6 +15,8 @@ import type { Moment } from './history';
 import type { PerProcess } from './identity';
 import { OneAtATime } from './one-at-a-time';
 import { Sessions } from './sessions';
+
+export type { Clock } from './clock';
 
 /** What Node takes for a timer. A larger number would run at once, again and again. */
 const LONGEST_MS = 2 ** 31 - 1;
@@ -54,16 +57,6 @@ export interface Source {
     asked: ConversationAsked,
     signal: AbortSignal
   ): Promise<ConversationAnswer>;
-}
-
-/** Both clocks and the timers. The hub hands in the real ones. */
-export interface Clock {
-  /** The clock of the day, in ms since 1970. */
-  wall(): number;
-  /** A clock that only runs forward, in ms. */
-  elapsed(): number;
-  /** Calls once, later. Gives a function that takes it back. */
-  after(ms: number, act: () => void): () => void;
 }
 
 /** `late`: no answer within its limit. `invalid`: its answer is not `Found`. */

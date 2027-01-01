@@ -73,6 +73,19 @@ export function viewOf<Topic extends TopicName>(
   return amount === ALL ? entity : { ...entity, ...NO_CONTENT };
 }
 
+/**
+ * Whether a device gets what was said in a session: a browser on this machine that sees all of the
+ * session. So no device elsewhere, however much it may see, and not the command line, which is on this
+ * machine and has the scope.
+ */
+export const mayReadConversation = (
+  device: KnownDevice,
+  session: AgentSession
+): boolean =>
+  device.client === 'browser' &&
+  device.place === 'this-machine' &&
+  amountOf(device, 'sessions', session) === ALL;
+
 /** What was wrong at the start of the hub is for who looks after it. */
 export const noticesFor = (device: Device, notices: Notice[]): Notice[] =>
   device.scopes.includes('admin') ? notices : [];

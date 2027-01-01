@@ -22,6 +22,7 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/claude-conversation.ts` | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
 | `packages/agents/src/claude-conversations.ts` | A part of a log for one request: its limits, its cursors, its slices |
 | `packages/agents/src/conversation.ts` | What is asked of a source that can read conversations, and what it answers |
+| `packages/agents/src/clock.ts` | Both clocks and the timers, which the hub hands in |
 | `packages/agents/src/one-at-a-time.ts` | One read of a conversation at a time for the whole hub, with a limit for each request |
 | `packages/agents/src/profiles.ts` | The section `agents` of the user config: the folders of each agent, their labels, and what names them in an id |
 | `packages/agents/src/claude-settings.ts` | Which config folder is read while the config names none, and whether start times are off |

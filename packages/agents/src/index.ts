@@ -28,13 +28,17 @@ export { claudeRegistry, type SessionFiles } from './claude-registry';
 /** For scripts/measure-sessions.mjs, which asks real logs how far their last message is from the end. */
 export { lastMessageIn } from './claude-log';
 export type { LogFiles } from './claude-logs';
-export type { ConversationFiles } from './claude-conversations';
-export type {
-  ConversationAnswer,
-  ConversationAsked,
-  ConversationNotRead,
-  ConversationPart,
-  ConversationPlace,
+export {
+  ClaudeConversations,
+  type ConversationFiles,
+} from './claude-conversations';
+export {
+  type ConversationAnswer,
+  type ConversationAsked,
+  type ConversationNotRead,
+  type ConversationPart,
+  type ConversationPlace,
+  withoutEntries,
 } from './conversation';
 export type { ConversationFault } from './sources';
 export type { Processes } from './processes';

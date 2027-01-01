@@ -1,5 +1,24 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: A demo hub has a fixed list of scenes
+The scenes SHALL be `day`, `one`, `twenty`, `empty`, `every-status`, `long-names` and `open-session`, and `day` SHALL be
+shown when none is named. `every-status` SHALL have a session in every status of the contract. An unknown scene SHALL keep
+the hub from starting, and the message SHALL list the scenes.
+
+#### Scenario: Every status
+- **WHEN** a client reads the snapshot of the scene `every-status`
+- **THEN** each status of the contract is the status of at least one session
+
+#### Scenario: The scene for an open session
+- **WHEN** a client reads the snapshot of the scene `open-session`, and asks for the conversation of each session
+- **THEN** every conversation that "A demo hub has made-up conversations" names is the one of at least one session
+
+#### Scenario: A scene that does not exist
+- **WHEN** a demo hub is started with a scene that is not in the list
+- **THEN** no hub runs, and the message lists the scenes
+
 ## ADDED Requirements
 
 ### Requirement: The hub reads a conversation for a request and keeps nothing of it
