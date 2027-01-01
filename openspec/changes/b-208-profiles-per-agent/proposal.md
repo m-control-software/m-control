@@ -15,35 +15,37 @@ the one folder as a choice that this item replaces.
 - **Each folder is a profile with a source of its own:** its own timer, time limit and state. One that hangs, fails
   or is missing changes nothing for the others.
 - **A session carries the label of its profile.** It is a new field `profile` of a session in the contract, and it is
-  content, as the title is: a device without the scope `content`, and every device elsewhere, gets `null`.
-- **A large tile shows the label in its first line,** after the agent: "Claude · work · Terminal".
+  content, as the title is: a device without the scope `content` gets `null`, and so does every device elsewhere for
+  the sessions of today.
+- **Every tile shows the label in the line of the title:** "work · Fix the sync", or "work" alone.
 - **The id of a session does not depend on the label.** A profile is named in the id by its folder, so a new label
   changes no id, and the usual folder keeps the ids of today.
 - **On Windows all profiles share the one PowerShell** that answers for start times. Their questions wait for each
-  other, and no read waits longer than the 2 seconds of today.
-- **A config that the hub cannot use does not stop it.** It reads the usual folder alone and says so: in its log, in
-  `mctl hub start` and `status`, and as a notice on the page.
-- **`mctl doctor` lists the profiles** and says what is wrong with one.
+  other, no read waits longer than the 2 seconds of today, and none waits while it starts.
+- **A config that the hub cannot use does not stop it.** It reads the one folder of before and says so: in its log, in
+  `mctl hub start` and `status`, and as a notice on the page. A mistake for a tool is no reason for that.
+- **`mctl doctor` checks the profiles** and says what is wrong with one, by the number of its entry. Its output gets
+  pasted, so it shows no label and no path.
 - **The contract gets one version more.** The config keeps `configVersion` 1: the section is optional, and an older
   `mctl` ignores it.
 
 ## What a user notices
 
-1. **With one folder, and no `agents` in the config: nothing.** The same tiles, the same ids, no label, no new line in
-   the log but one word.
-2. With two folders in the config, the sessions of both are on the board, and each large tile says which profile it
-   is of.
+1. **With one folder, and no `agents` in the config: nothing.** The same tiles, the same ids, no label. Only when the
+   config is no valid JSON, the page says now that it was not used: the hub cannot know whether folders are in it.
+2. With two folders in the config, the sessions of both are on the board, and each tile of a folder with a label
+   says it.
 3. He changes a label and starts the hub again: the tiles say the new word, and each is the same session as before.
 4. He names a folder that does not exist yet: nothing is shown for it and nothing has failed. The first session that
-   is started there shows up. `mctl doctor` says that the folder is not there.
-5. He breaks the config with a comma: the hub still starts, shows the sessions of the usual folder, and the page says
-   that the config was not used.
+   is started there shows up. `mctl doctor` says that the folder of that entry is not there.
+5. He breaks the config with a comma: the hub still starts, shows the sessions of one folder, and the page says that
+   the config was not used.
 6. On Windows there is still one hidden PowerShell, however many profiles he has.
 
 ## Where the item is wrong, too small or too early
 
-- **The item is an M, not an S.** Reading two folders is small. "Labelled" is not: it is a field of the contract, a
-  rule for who may see it, a text on a tile in every font, and the first time that the hub reads the config file.
+- **The item is a small M, not an S.** Making two sources is small. Around it are the first read of the config by the
+  hub, a line in front of the helper on Windows, and for the label a field of the contract.
 - **"Each with its own hooks"** is B-202, which already says "per agent and per profile". This item makes ready what
   B-202 needs for it: one list of the profiles with their folders that `mctl` can ask for too, and a name of a
   profile that does not change with its label. Nothing here installs or reads a hook.
@@ -59,7 +61,7 @@ the one folder as a choice that this item replaces.
 | Hooks for each profile: install, remove, status, and what a hook sends | B-202 |
 | A reader of another agent. The config, the label and the ids are ready for each of them | B-204 to B-206 |
 | A sensitivity for each profile, so that the sessions of one may leave the machine | Phase 7, after D-15 |
-| A command of `mctl` that writes the section | when the owner asks for it ([question 3](design.md#questions-for-the-owner)) |
+| A command of `mctl` that writes the section | when the owner asks for it ([choice 2](design.md#choices-taken)) |
 | A page of the settings that lists the profiles | with "Settings → Agents" of the design |
 | Grouping or sorting the tiles by profile | B-212 |
 | `agent-status` uses the profiles | B-213 |
@@ -78,7 +80,7 @@ None.
 - `claude-sessions`: the sessions are read from the folder of each profile; each is read by itself; all share the
   helper on Windows.
 - `hub`: a real hub reads the profiles from the user config at its start; a config that it cannot use does not stop
-  it; what the log says of a profile; the trial of a version tries two profiles.
+  it, and it says so; what the log says of a profile.
 - `hub-api`: a session has `profile`, which is content; one more kind of notice.
 - `dashboard`: where a tile shows the label; the text of the new notice.
 - `cli`: `mctl doctor` checks the profiles; `mctl hub start` and `status` say that the config was not used.

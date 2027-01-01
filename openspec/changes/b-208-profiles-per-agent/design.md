@@ -5,94 +5,94 @@
 - **Today a second config folder is invisible.** The hub reads one folder of Claude Code, chosen by the terminal that
   started it. Sessions of another folder are missing, and nothing says so.
 - **After this, the user config names the folders,** in a section `agents`, each with a label if wanted. The hub
-  reads it at its start. **Whoever has one folder and no such section notices nothing:** the same tiles, the same ids.
+  reads it at its start. **Whoever has one folder, no such section and a config that can be read notices nothing:** the
+  same tiles, the same ids.
 - **One folder is one profile with one source:** its own timer, limit and state. On Windows all of them share the
   one PowerShell.
-- **The label is the user's own word,** and it is content, as a title is. It is on the first line of a large tile:
-  "Claude · work · Terminal". A path is in the config, in the user's own terminal, and nowhere else.
+- **The label is the user's own word,** and it is content, as a title is. It is in the line of the title, on every
+  tile: "work · Fix the sync". That line is empty today unless the user named the session.
+- **A path and a label are in the config.** The label is on a tile too. Neither is in a log, a notice, the audit or
+  `mctl doctor`.
 - **The id of a session follows from the folder, never from the label.** A new label changes no id.
-- **A config that cannot be used does not stop the hub.** It reads the usual folder and says so on the page.
+- **A config that cannot be used does not stop the hub.** It reads the one folder of before and says so on the page.
 - **The contract grows by one field and one kind of notice. The config grows by one optional section.** Nothing is
   stored, and nobody has to migrate anything.
-- **It is an M.** Nothing stops it. It is best built after B-203 and B-217, and does not need them.
-- **[Five questions](#questions-for-the-owner) are for the owner.** The advice is A each time, and the specs and the
-  tasks assume it.
+- **It is a small M.** Nothing stops it. It is best built after B-203 and B-217, and does not need them.
+- **[One question](#the-question-for-the-owner) is for the owner.** The specs and the tasks assume its advice, A.
 
-For ten minutes: this, the questions, the choices and the risks. The delta specs have the details.
+For five minutes: this, the question, the choices and the risks. The delta specs have the details.
 
-## Questions for the owner
+## The question for the owner
 
-Answer as "1A 2A 3A 4A 5A". The advice is A each time.
+You give each of your Claude folders a word in the config, such as `work`. **Where does a tile say that word?**
 
-1. **Where does a tile say its profile?**
-   - **A (advice): on the first line of a large tile,** after the agent: "Claude · work · Terminal". A compact tile
-     has no such line, so with more than eight sessions on the strip you do not see the profile. A screen reader is
-     told it on every tile.
-   - **B: also on a compact tile,** in front of the title: "work · …". The title gets shorter, and a compact tile
-     says more than its spec allows today. About half a day more, and one more round of `pnpm look`.
-   - **C: in front of the project, on every tile:** "work · shop". The project is what you look for first, and it
-     would be cut sooner.
-2. **The usual folder (`.claude` in your home folder), once the config names folders:**
-   - **A (advice): it is always read.** You name only the other folders, and you cannot forget the usual one. You
-     cannot leave it out either. Hard to change later: a config would mean something else.
-   - **B: only what the list names is read.** You can leave the usual folder out. Whoever forgets to name it loses
-     its sessions without a word.
-3. **How do the folders get into the config?**
-   - **A (advice): you write them by hand,** five lines of JSON. `QUICKSTART.md` shows them, and `mctl doctor` says
-     what is wrong. On Windows a path can be written with `/`.
-   - **B: a command of `mctl` writes them, in this item.** It would be the first command that changes a config that
-     you edit by hand and that holds tokens. About a day more, and a change of the spec `cli`.
-   - **C: by hand now, and the command as an item of its own,** when B-202 brings `mctl hub hooks install`, which
-     asks for a profile too.
-4. **The hub finds a config that it cannot use,** such as a comma too many or a relative path.
-   - **A (advice): it starts, reads the usual folder alone, and the page says so** until it is mended. A mistake in
-     the part of a tool does not take your board away at logon.
-   - **B: it does not start,** and says why, as for a wrong `M_CONTROL_START_TIMES`. Nothing is half right. At logon
-     nobody reads that message, and the screen shows a page without a hub.
-5. **One item or two?**
-   - **A (advice): one M,** built after B-203 and B-217 are merged.
-   - **B: two.** First the folders: the config, the sources, `doctor`, no label. It changes no contract and no page,
-     so it can go before B-217, and you see both profiles sooner, told apart by their projects only. Then the label.
-     Two rounds of review instead of one, and "Done when" is met only by the second.
+- **A (advice): in the line of the title, on every tile.** "work · Fix the sync", and only "work" for a session that
+  you gave no name. Most have none, so this line is mostly empty today. A long title is cut sooner.
+- **B: in the small first line, after the agent.** "Claude · work · Terminal". Only a large tile has that line. With
+  more than 8 sessions no tile says which folder it is from.
+- **C: in front of the project, on every tile.** "work · shop". It is the largest text, so you see it first. A long
+  name of a project is cut sooner.
 
-## Choices taken beside the questions
+Each can be changed into another one later: nothing is stored.
+
+**Good to know, and no question:** every screen of this computer that is signed in shows the word, also one that other
+people can see. Choose one that may stand there.
+
+## Choices taken
+
+The first four were questions. Each can be undone without breaking a config, so none has to be answered first.
 
 | # | Taken | Instead of | Why | Undoing it costs |
 |---|---|---|---|---|
-| 1 | The folders are in `~/.m-control/config.json` | The store of the hub; a shared setting (B-217); the environment; found by itself | [Decision 1](#1-where-the-folders-are-named) | A second place that is read |
-| 2 | The section is `agents.<agent>.profiles`, a list of `{ label, dir }` | `tools.*`; an object with names as keys | `tools` is for tools, and a tool sees only its own keys. A list has an order for the log and needs no second name | A new `configVersion` |
-| 3 | A profile is named in an id by its folder | By its label; by a name that the user gives; by its place in the list | [Decision 4](#4-what-names-a-profile-and-the-ids) | Every id changes once |
-| 4 | The label is content | Going with the status, as the project does | A label can be the name of a client. The contract already says of the project "never hidden", and B-109 asked to look at that again | One word in a list |
-| 5 | Once the config names profiles, `CLAUDE_CONFIG_DIR` does not count | The variable adds a folder; the variable wins | It is Claude Code's variable, and the hub has it by accident of its terminal. Two hubs of one day would read different folders | One line |
-| 6 | A list with one wrong entry counts not at all, for any agent | Skipping the wrong entry | One rule to explain. Half a list looks like a whole one | One condition |
-| 7 | At most 8 profiles for one agent | No limit | Each is a timer and a listing a second, for ever. A list of 800 is a mistake | A number |
-| 8 | A label has 1 to 24 characters, one line | Any text | It has to fit a line of a tile. `pnpm look` decides whether 24 stays ([decision 6](#6-the-label-on-the-page)) | A number, downwards only before a release |
-| 9 | The config is read at the start of the hub | Watching the file | B-114, decision 10. A watcher of a file that an editor replaces is its own item | Add the watcher |
-| 10 | No reading of who is signed in | A label from the account | That is in files with credentials, and it is a mail address | — |
-| 11 | Two paths that lead to one folder are two profiles, and `doctor` warns | Resolving links at the start | The folder may not exist yet, and a look at the disk at the start can hang | Resolve, once somebody needs it |
-| 12 | A notice `config-not-used` | Only a line in the log | Nobody reads the log of a hub that shows tiles | Take the kind out: a new version |
+| 1 | `.claude` in the home folder is always read, also when the list does not name it | Only what the list names | Nobody can lose it by forgetting it, and a folder without sessions shows nothing | A new optional field that leaves it out. No config changes its meaning |
+| 2 | The user writes the section by hand | A command of `mctl` | It would be the first one that changes a file with tokens, for five lines that are written once. `doctor` says what is wrong | Add the command, such as with B-202, whose `install` asks for a profile too |
+| 3 | With a config that it cannot use, the hub runs and says so | Not starting | At logon nobody reads why, and a comma would take the whole board away | One condition |
+| 4 | One item | Two: first the folders, then the label | See [the smaller first step](#11-the-smaller-first-step) | The groups of the tasks are in that order, so it can be cut after group 2 |
+| 5 | The folders are in `~/.m-control/config.json` | The store of the hub; a shared setting (B-217); the environment; found by itself | [Decision 1](#1-where-the-folders-are-named) | A second place that is read |
+| 6 | The section is `agents.<agent>.profiles`, a list of `{ label, dir }` | `tools.*`; an object with names as keys | `tools` is for tools, and a tool sees only its own keys. A list has an order for the log and needs no second name | A new `configVersion` |
+| 7 | A profile is named in an id by its folder | By its label; by a name that the user gives; by its place in the list | [Decision 4](#4-what-names-a-profile-and-the-ids) | Every id changes once |
+| 8 | The label is content | Going with the status, as the project does | A label can be the name of a client | One word in a list |
+| 9 | Once the config names profiles, `CLAUDE_CONFIG_DIR` does not count | The variable adds a folder; the variable wins | It is Claude Code's variable, and the hub has it by accident of its terminal. `doctor` warns when it names a folder that is not in the list | One line |
+| 10 | A list with one wrong entry does not count, and the lists of other agents do | Skipping the wrong entry; all lists together | With the same folder twice nobody can say which entry is the wrong one. An older version must not drop the profiles of Claude Code for the list of an agent that it does not know | One condition |
+| 11 | On Windows a `dir` begins with the letter of a drive | Any path that Node calls absolute; a path on another computer as a case of its own | Node calls `/d/agents/work` absolute, and it means another folder on each drive (tried). A path on another computer is not read anyway | One condition |
+| 12 | `doctor` names a profile by the number of its entry | Label and path, as it shows the tools roots | Its output gets pasted. The user has both in the config | Two words |
+| 13 | The config is read at the start of the hub | Watching the file | B-114, decision 10. A watcher of a file that an editor replaces is its own item | Add the watcher |
+| 14 | No reading of who is signed in | A label from the account | That is in files with credentials, and it is a mail address | — |
+| 15 | Two paths that lead to one folder are two profiles, and `doctor` warns | Resolving links at the start | The folder may not exist yet, and a look at the disk at the start can hang | Resolve, once somebody needs it |
+| 16 | A notice `config-not-used` | Only a line in the log | Without it a profile is missing and nothing says so, which is the fault that this item mends. The contract gets a new version anyway | Take the kind out: a new version |
+
+**Not in it, because nothing needs it:** a limit for the number of profiles; a limit for the length of a label, which
+is cut as every name is; a rule that two labels differ.
 
 ## What was checked, and how
 
 - **Read:** in the code of `main` at e9e1980, or on the branches of B-203 (#86) and B-217 (#85).
-- **Tried here:** on Linux, with a throwaway test against the real code. The tests are not on the branch.
+- **Tried here:** on Linux, with throwaway tests against the real code. They are not on the branch. The rules of
+  Windows for a path are those of `path.win32`, which Node has on Linux too.
 
 | Claim | How it is known |
 |---|---|
 | `profile` is a field of a source and a part of the id of a session, and is `default` today | **Read:** `packages/agents/src/sources.ts`, `identity.ts`, `claude-registry.ts` |
-| `Sources` refuses two sources with the same agent and profile, and takes any number with different ones | **Read:** `refuseTwoOfOne()` |
+| `Sources` refuses two sources with the same agent and profile, and takes any number with different ones | **Read:** `refuseTwoOfOne()`, and tried here |
 | The contract of a session has no field for a profile | **Read:** `packages/contracts/src/session.ts` |
 | The hub reads no config file today. It gets the environment and the home folder | **Read:** `apps/hub/src/hub.ts`, `reading.ts` |
 | `mctl` accepts a config with a top-level section that it does not know, and hands it on | **Tried here:** `loadConfig()` gave `agents` back |
-| With a project config, that section is dropped: the merge copies five keys | **Tried here.** So the hub needs the user config alone, which core cannot load by itself today |
+| With a project config, that section is dropped: the merge copies five keys. In the home folder, the user config is its own project config, so the section is dropped there too | **Tried here.** So the hub needs the user config alone, which core cannot load by itself today |
+| The checks of one file refuse all of it for a wrong `paths` or `runtimes` | **Tried here.** So the hub must not use those checks, or a mistake for a tool takes the profiles away |
+| No command of `mctl` and no installer writes a config that is there. `saveConfig()` of core is called by nobody | **Read:** every use of it in the repo |
+| `/d/agents/work` and `\agents\work` are absolute for Node on Windows, and mean another folder on each drive | **Tried here** |
+| `\\?\D:\x` is taken for a path on another computer today | **Tried here:** `configDirOf()` |
+| A device without `content` gets the label as `null` once the field is in `SESSION_CONTENT`, and so does a device elsewhere unless the session is `full`, which none is | **Tried here:** `viewOf()`, with every place, scope and sensitivity |
 | A second question to the helper while one is open gets no answer at all | **Tried here:** the real `StartTimes` with a made-up program. With one source that never happens; with two it would mark tiles "Probably …" at random |
+| While PowerShell starts, a question is let go at once, so a first session does not wait for it | **Tried here.** A plain line in front of the helper would lose that |
 | Listing a folder once a second costs about 0.18 s of CPU an hour, missing or empty | **Tried here:** 3,600 listings, two cores |
-| A tile has the agent and the place on the first line of a large tile only, as a text with shorter forms | **Read:** `apps/dashboard/src/tile/words.ts`, `tile.ts` |
-| A text of a tile is either a name of the user, which loses its middle, or a text of the page with forms. Not both in one | **Read:** `apps/dashboard/src/tile/fit.ts` |
+| The agent and the place are on a large tile only, in a text of the page that is never cut | **Read:** `apps/dashboard/src/tile/words.ts`, `tile.ts` |
+| The line of the title is on every tile, loses its end by its style, and is shown in full at the mouse and the focus | **Read:** `tile.ts`, `tile.css`, `tip.ts` |
+| A session has a title only when the user gave it its name | **Read:** `claude-file.ts`, and the spec `claude-sessions`. B-203 asks the owner about titles from the log and has none so far |
 | B-114 decided: what names a path of this machine is config, and the hub reads it and never writes it | **Read:** its archived design, decision 10 |
 | Shared settings go to every device with `status` | **Read:** B-217, `TOPICS` |
 | B-203 reads the log of a session below the config folder of its source | **Read:** its design, choice 5 |
-| A path is normalised on Windows as this design says | **Not checked.** [The list](#true-about-windows-and-not-checked-here) |
+| A real Windows does with these paths what `path.win32` says | **Not checked.** [The list](#true-about-windows-and-not-checked-here) |
 
 ## Goals / Non-Goals
 
@@ -116,7 +116,8 @@ config; a page that lists the profiles; grouping by profile (B-212); the label i
 | Found by itself | Nothing says what a config folder is: it can have any name, anywhere. The environment of a running `claude` would say it, and holds credentials |
 
 - **The hub reads the user config alone,** never a project config: it has no folder that it runs in. Core gets one
-  function for that. It is the first time that the hub reads the file; B-114 has allowed it.
+  function for that, which checks that the file is a JSON object with `configVersion` 1 and nothing else of it. It is
+  the first time that the hub reads the file; B-114 has allowed it.
 - **`mctl run` and `mctl list` do not look at the section.** A mistake in it stops no tool.
 - **What the section means to an agent** is in `packages/agents`, next to its reader, and not in core. Core knows no
   agent, as it knows no tool.
@@ -143,12 +144,15 @@ The first entry has no `dir`: it gives the usual folder a label. The rules of a 
 | The hub finds | It does |
 |---|---|
 | No config file, or no `agents` | As today: one folder, from `CLAUDE_CONFIG_DIR` or the home folder. No notice |
-| A folder that does not exist | Nothing is read and nothing has failed. It is looked for again with every read. `doctor` warns |
+| A folder that does not exist, also a drive that is not there yet | Nothing is read and nothing has failed. It is looked for again with every read. `doctor` warns |
 | A folder that cannot be listed | That source has failed, with one line in the log. Its sessions get old. The others are read |
-| A path on another computer (`\\server\…`) | Not read, as today. The log says so, and `doctor` warns |
-| A relative path, a label twice, more than 8 entries, a list that is none | No profile counts. The usual folder is read, and the notice says so |
-| A config that is no JSON, or has another `configVersion` | The same |
-| An agent that it does not read yet, such as `codex` | Its list is checked as every list, and then not used. `doctor` says so |
+| A relative path, one without a drive or on another computer, a folder twice, a list that is none | No entry of that agent counts. It is read as today, and the notice says so |
+| A file that is no JSON, has another `configVersion` or cannot be opened | As today, and the notice says so. Also for somebody who has no section `agents`: nobody can tell |
+| A mistake in `paths` or `runtimes` | Nothing: the profiles count. `mctl` refuses the config, as today |
+| A field that it does not know, such as `path` for `dir` | The entry counts without it, so that a newer config works. `doctor` warns |
+| A list for an agent that it does not read yet, such as `codex` | It does not look at it. `doctor` warns, which finds a typing mistake in the name of the agent too |
+
+**"Cannot be used" is always the same as "without a list":** one folder, by the rule of today, the variable too.
 
 ### 3. The label, and where a path may show
 
@@ -157,9 +161,9 @@ The first entry has no `dir`: it gives the usual folder a label. The rules of a 
 | | Label | Path of a folder |
 |---|---|---|
 | The config file | yes | yes |
-| `mctl doctor`, in the user's own terminal | yes | yes, as it shows the tools roots |
+| `mctl doctor` | never | never: the agent and the number of the entry |
 | A tile, for a device on this machine with `content` | yes | never |
-| A device without `content`, and every device elsewhere | `null` | never |
+| A device without `content`, and a device elsewhere unless the session is `full` | `null` | never |
 | The log, the audit, the answer of an action, a notice, an error | never | never |
 | The id of a session | never | only inside a digest, with the id of the hub |
 | The store, `devices.json` | never | never |
@@ -167,8 +171,10 @@ The first entry has no `dir`: it gives the usual folder a label. The rules of a 
 
 - **Every real session is `local-only` today,** so no label leaves the machine whatever its scope. The rule is there
   for the day that one may.
-- **A label is on every screen of this machine that is signed in,** also on one that others can see. The docs say so:
-  choose a word that may stand there.
+- **A label is on every screen of this machine that is signed in and has `content`,** also on one that others can see.
+  `QUICKSTART.md` says so: choose a word that may stand there.
+- **The key of a profile is a digest of its path,** and somebody who guesses the path can check it. So it goes into the
+  id of a session, where the id of the hub is mixed in, and nowhere else: no log, no answer.
 - **The pictures and the demo** have invented labels only.
 
 ### 4. What names a profile, and the ids
@@ -179,32 +185,34 @@ A source has two things: a **key**, which goes into the id of its sessions, and 
 |---|---|
 | The one folder of a config without profiles, wherever it is | `default`, as today |
 | `.claude` in the home folder, with profiles in the config | `default` |
-| Any other folder | A digest of its absolute path. On Windows the path is put into lower case first |
+| Any other folder | A digest of its absolute path, resolved by the rules of the system. On Windows in lower case |
 
 | What the user does | The ids |
 |---|---|
 | Changes, gives or takes away a label | Stay |
 | Adds or removes another profile, or changes the order of the list | Stay |
 | Removes a profile | Its tiles are gone after the restart. The others stay |
-| Names the folder by another path | Change, for that profile |
+| Names the folder by another path, such as through a junction or by a short name | Change, for that profile. Another case, `/` or a separator at the end is the same path |
 | Writes his first list while he used `CLAUDE_CONFIG_DIR` for the hub | Change once, for that folder: it was `default`. Nothing stores an id before B-212 |
 
 **Not taken:** the label as the key (a new word loses every spot that B-212 will store); a name of its own for each
 profile (a second word to choose, for no gain); the place in the list (one new entry moves every id after it).
 
 With a start time, a PID names a process on the whole machine, so two profiles can never claim one session. Only two
-paths to one folder can ([choice 11](#choices-taken-beside-the-questions)).
+paths to one folder can ([choice 15](#choices-taken)).
 
 ### 5. The sources, and the one helper
 
 - **`packages/agents` makes one source for each profile,** and all of them share one view of the processes. The hub
-  hands all of them to the one `Sources`, which is built for that. In the log they are `claude`, and `claude-2` for
-  the second entry of the list.
+  hands all of them to the one `Sources`, which is built for that. In the log they are `claude` for the usual folder,
+  and `claude-2` for the second entry of the list.
 - **Each has the times of today:** a read a second, a limit of 5 s, fresh for 10 s.
 - **The helper on Windows gets a line in front of it.** Today a second question while one is open gets nothing
   (tried). So the questions wait for each other, in their order. A read waits at most 2 s in all, for its turn and
-  its answer, and goes on without start times after that, as today. No answer can be taken for another question: one
-  batch is open at a time, as before.
+  its answer, and goes on without start times after that, as today. Whoever gave up is not asked for any more, or a slow
+  helper would get a longer line with every second. No answer can be taken for another question: one batch is open at a
+  time, as before. **While the helper starts there is no line:** everybody goes on at once, as today, or each read of
+  the first seconds would be 2 s late.
 - **The files of the first look** wait for the helper in each source by itself, as today.
 - **A stop** ends every source and the helper, and waits for nothing.
 
@@ -222,16 +230,12 @@ paths to one folder can ([choice 11](#choices-taken-beside-the-questions)).
 
 ### 6. The label on the page
 
-- **The first line of a large tile:** the agent, the label, the place. When it is short of room, the place goes, and
-  then the label loses its middle. The age of the reading at the other end stays whole.
-- **The label is a name of the user and the rest is a text of the page,** and `[mcFit]` takes one kind for one
-  element. So the label gets an element of its own in that line. How the two share the room is the one part of this
-  design that only a picture can prove.
-- **The kitchen sink gets the stages:** a label of 24 characters next to the longest age, in every font; a tile
-  without one; a compact tile. If 24 cannot be cut well on the smallest large tile, the limit goes down before the
-  merge.
+- **In the line of the title,** on every tile: the label, " · ", the title, and only the label without a title. It is
+  one text, cut and shown in full as a title is today. No other line changes, and no width has to be measured anew.
+- **While the hub does not answer,** a compact tile says in that line what the session was, as today.
+- **The kitchen sink gets** a long label with a long title, and a label alone, on both kinds of tile.
 - **One scene of the demo gets two labels,** so that `pnpm ui:shot` shows them.
-- **The notice** gets its text: only the usual folder of each agent is read, and `mctl doctor` says why.
+- **The notice** gets its text: only one folder of each agent is read, and `mctl doctor` says why.
 
 ### 7. Hooks
 
@@ -256,7 +260,7 @@ folder.
 | The shared view of the processes, and so the one helper | |
 
 The item of each reader (B-204 to B-206) says what the usual folder and a `dir` are for its agent, and makes one
-source for each profile. Until then a list for such an agent is checked and not used.
+source for each profile. Until then nobody looks at a list for such an agent.
 
 ### 9. The contract and the config
 
@@ -268,14 +272,18 @@ source for each profile. Until then a list for such an agent is checked and not 
 | The local channel | One more field in the answer to `status` | Yes | — | An older `mctl` ignores it |
 | The store, `devices.json` | Nothing | | | |
 
-No ADR: nothing here is hard to reverse but choice 2 and question 2, and both are additions to a contract that an ADR
+**After a rollback,** and with an older hub of a checkout: it does not read the config, so it shows one folder again, and
+nothing says that the other is missing. The tiles of the usual folder keep their ids. The config stays as it is, and the
+next newer version uses it again.
+
+No ADR: nothing here is hard to reverse but choices 6 and 7, and both are additions to a contract that an ADR
 already covers (ADR-0009 for the config, ADR-0015 for the hub). No migration: a config without the section means what
 it meant.
 
 ### 10. The size, and the order
 
-An M: five packages, a field of the contract, a text on a tile, the first read of the config by the hub, and a line
-in front of the helper that only Windows can prove.
+A small M: a field of the contract, a word in a line of a tile, the first read of the config by the hub, and a line in
+front of the helper that only Windows can prove.
 
 | | Shares with this item | If this item comes first |
 |---|---|---|
@@ -285,19 +293,27 @@ in front of the helper that only Windows can prove.
 It does not have to wait for either. **After both is cheaper:** B-203 changes what one source reads, and this item
 only makes more of them, so the second is written once over the final reader. B-217 is almost merged.
 
+### 11. The smaller first step
+
+Groups 1 and 2 of the tasks with the log and `doctor` would show both folders without a label, told apart by their
+projects only. It changes no contract and no page. But the config, the sources and the helper are the larger part of the
+work, so it saves little, and "Done when" asks for the label. It is worth it only when B-217 takes
+long to merge; the orchestrator can cut there without asking anybody.
+
 ## True about Windows, and not checked here
 
 | # | What | How it gets checked |
 |---|---|---|
 | W1 | Two spellings of one folder are one: `D:\x`, `d:/x`, `D:\x\` | A unit test with the Windows rules of `path`, which runs on Linux too |
-| W2 | A short name (`PROGRA~1`) and a path with `\\?\` are other spellings that this does not see | Not solved. `doctor` compares what the paths lead to, and warns |
+| W2 | A short name (`PROGRA~1`) and a junction are other spellings that this does not see | Not solved. `doctor` compares what the paths lead to, and warns. A path with `\\?\` breaks the list: it has no drive at its start |
 | W3 | Three profiles share one PowerShell, and each read gets its start times | `test/hub-sessions.int.test.ts`, which CI runs on Windows |
 | W4 | The line in front of the helper keeps 2 s with a helper that is slow | A unit test with a made-up program and clock |
 | W5 | The label on the Xeneon, in the font and the size of the strip | The owner, with `pnpm ui:shot` first |
+| W6 | A drive that comes after the hub, such as one that is unlocked later: whatever error it gives until then, the folder is read once it is there | The owner, if he has one. An error is one line in the log, and the next read tries again |
 
 ## Steps for the owner on Windows
 
-1. Write two entries into the config, as `QUICKSTART.md` shows. Run `mctl doctor`: both are listed.
+1. Write two entries into the config, as `QUICKSTART.md` shows. Run `mctl doctor`: both are listed, by their numbers.
 2. Start the hub from a plain terminal. Start `claude` in each profile: two tiles, each with its label.
 3. In the Task Manager: one `powershell.exe` below the hub.
 4. Change a label, start the hub again: the same tiles, the new word.
@@ -306,19 +322,21 @@ only makes more of them, so the second is written once over the final reader. B-
 ## Risks / Trade-offs
 
 1. **A label that names a client is on a screen that others see.** → It is the user's word, the docs say where it
-   shows, and it never leaves the machine or reaches a log.
-2. **A tile of a profile is missing and nothing says so,** because of a typing mistake in a path. → A folder that is
-   not there is no fault, so that a profile can be set up before it is used. `doctor` warns. The page cannot say it
-   before the stream tells the state of every source, which B-201 asked for as an item.
+   shows, and it never leaves the machine or reaches a log or a report.
+2. **A tile of a profile is missing and nothing on the page says so,** because of a typing mistake in a path. → A folder
+   that is not there is no fault, so that a profile can be set up before it is used. `doctor` warns. The page cannot say
+   it before the stream tells the state of every source, which B-201 asked for as an item.
 3. **A folder on a disk that hangs holds one of Node's four file threads,** and each profile can hold one. Four of
-   them stop every read of a file in the hub. → A path on another computer is not read. A mapped drive cannot be told
+   them stop every read of a file in the hub. → A path on another computer is refused. A mapped drive cannot be told
    from a local one; `doctor` cannot either. Known since B-109, and more likely with folders that the user names.
 4. **Two paths to one folder show every session twice.** → `doctor` warns.
 5. **The line in front of the helper is new code in the part that decides "Probably".** → One batch at a time stays
    the rule; the model test of the helper runs with three askers.
 6. **The hub now reads a file with tokens.** → It takes one section of it, and nothing of the file or of an error
    about it reaches a log or a client: the rule of `apps/hub/AGENTS.md`, with a test that plants a marked text.
-7. **The label does not fit well,** and the limit of 24 goes down late. → The kitchen sink decides before the merge.
+7. **A folder that comes later can bring files of dead sessions,** and the rule that the files of the first look wait
+   for the start times is over by then. Without a helper yet, such a file can be a tile for some seconds if another
+   program has its PID. → Left: it goes by itself, and waiting would make the first session of a new folder late.
 
 ## Documents
 
