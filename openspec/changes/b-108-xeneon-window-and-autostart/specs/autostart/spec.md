@@ -7,6 +7,13 @@ what it never starts. Windows only for now.
 
 ## ADDED Requirements
 
+### Requirement: The autostart is off until the user turns it on
+An install, an update and a rollback SHALL NOT turn the autostart on or off. The installer SHALL say with which command it is turned on.
+
+#### Scenario: A first install
+- **WHEN** the user installs m-control and logs on again
+- **THEN** nothing of m-control has started by itself
+
 ### Requirement: The hub runs after logon
 Once the autostart is on, the installed hub of this user SHALL run after each logon without a step of the user. The kiosk
 window SHALL follow it where the user wants one and its screen is attached. When the hub runs already, no second one SHALL be started and the one that
@@ -31,6 +38,43 @@ the window cannot be shown on this computer. The end of the window SHALL NOT end
 #### Scenario: The window cannot be shown
 - **WHEN** the browser engine that the window needs is missing, and the user logs on with the autostart on
 - **THEN** the hub runs all the same
+
+### Requirement: A hub that crashed is started again
+What the autostart runs SHALL start the hub again when it has ended without a stop, three times at most. After that it SHALL start none
+until somebody else has started one, and its log SHALL say why. A hub that an install or a rollback replaces, and a user who logs off,
+are no crash. It SHALL NOT end a hub, also not one that hangs. A first start after the logon that fails SHALL be tried again in the same way.
+
+#### Scenario: A crash
+- **WHEN** the hub is ended by force while the user is logged on with the autostart
+- **THEN** the hub runs again within a minute, and the log says that it is the first time of three
+
+#### Scenario: It goes on crashing
+- **WHEN** the hub has crashed four times, and nobody has started one by hand
+- **THEN** none is started any more, and the log says so
+
+### Requirement: A stop by the user wins
+After `mctl hub stop`, what the autostart runs SHALL start no hub until the next logon or until the user starts it once more, also when that hub
+had to be ended by force and when it had crashed before.
+
+#### Scenario: Stopped
+- **WHEN** the user runs `mctl hub stop`
+- **THEN** no hub runs a minute later
+
+#### Scenario: Stopped by force
+- **WHEN** the hub hangs, and `mctl hub stop` ends it by force
+- **THEN** no hub runs a minute later
+
+### Requirement: The autostart outlives an update of Node
+What the autostart runs SHALL take the Node that m-control was installed with or that turned it on. When that one is gone it SHALL take the one
+of the PATH, and then the one in the folder that the installer of Node uses. Without any, its log SHALL say so.
+
+#### Scenario: Node was moved
+- **WHEN** the Node of the last install is deleted, another one is in the PATH, and the user logs on
+- **THEN** the hub runs
+
+#### Scenario: Said before it matters
+- **WHEN** the Node that was written down is gone, and the user runs `mctl doctor` or `mctl autostart status`
+- **THEN** the output says so, and with which command to put it right
 
 ### Requirement: The autostart shows no console window
 Nothing that the autostart runs SHALL show a console window, not for a moment at logon and not later.
@@ -92,11 +136,23 @@ what m-control would register now.
 - **THEN** the answer says that it is on, and the exit code is 0
 
 #### Scenario: Changed by hand
-- **WHEN** somebody has changed or switched off the entry in the system, and the user asks
-- **THEN** the answer says what is there instead, and how to put it right
+- **WHEN** somebody has changed the entry in the system or switched it off there, and the user asks
+- **THEN** the answer says what is there instead and how to put it right, and the exit code is 1
+
+#### Scenario: Off
+- **WHEN** the autostart is off and the user asks
+- **THEN** the answer says so, and the exit code is 1
+
+### Requirement: A policy is respected
+When the system does not let m-control read or change what starts at logon, or does not let its program start, `mctl` SHALL change nothing,
+SHALL say so with the reason that the system gives, and SHALL exit with 1. It SHALL NOT try another way.
+
+#### Scenario: The registry is closed
+- **WHEN** a policy forbids the tools for the registry, and the user turns the autostart on
+- **THEN** it is not on, the message has the words of the system, and the exit code is 1
 
 ### Requirement: A system without an autostart says so
-On a system for which m-control has no autostart yet, turning it on SHALL change nothing, SHALL say so, and SHALL exit with 1.
+On a system for which m-control has no autostart yet, its commands SHALL change nothing, SHALL say so, and SHALL exit with 1.
 
 #### Scenario: Linux
 - **WHEN** the user turns the autostart on on Linux

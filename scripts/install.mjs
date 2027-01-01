@@ -467,9 +467,10 @@ function updateConfig() {
  */
 function fetchSdk({ kept }) {
   if (!isWindows) return;
-  const env = { ...process.env };
-  // The modules of PowerShell 7 break 5.1, and it finds its own.
-  delete env.PSModulePath;
+  // The modules of PowerShell 7 break 5.1, and it finds its own. The name can have any case here.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^PSModulePath$/i.test(key))
+  );
   const r = spawnSync(
     join(
       process.env.SystemRoot ?? 'C:\\Windows',

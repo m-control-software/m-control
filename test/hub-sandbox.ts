@@ -397,10 +397,8 @@ export function newInstalledBox(
         `console.error('Unknown command: ' + process.argv[2]); process.exit(1);`
       );
     } else
-      fs.copyFileSync(
-        path.join(launcher, 'after-switch.js'),
-        path.join(root, 'after-switch.js')
-      );
+      for (const name of ['after-switch.js', 'window.js'])
+        fs.copyFileSync(path.join(launcher, name), path.join(root, name));
   }
   fs.copyFileSync(
     path.join(launcher, 'launch.js'),

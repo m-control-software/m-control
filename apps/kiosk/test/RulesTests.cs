@@ -43,10 +43,10 @@ namespace MControl.Kiosk.Tests
 
         private static void Chooses(string expected, string wanted, params Screen[] screens)
         {
-            Chooses(expected, Wish.ByHand(wanted), screens);
+            Takes(expected, Wish.ByHand(wanted), screens);
         }
 
-        private static void Chooses(string expected, Wish wish, params Screen[] screens)
+        private static void Takes(string expected, Wish wish, params Screen[] screens)
         {
             ScreenChoice choice = ScreenChoice.Choose(screens, wish);
             Equal(expected, choice.Screen == null ? null : choice.Screen.Name.Substring(4));
@@ -74,7 +74,7 @@ namespace MControl.Kiosk.Tests
             return made;
         }
 
-        private static string Takes(string recorded, string path, params string[] there)
+        private static string NodeOf(string recorded, string path, params string[] there)
         {
             Node found = Node.Find(recorded, path, "C:\\programs", delegate(string file) { return Array.IndexOf(there, file) >= 0; });
             return found == null ? null : found.File;
@@ -130,12 +130,12 @@ namespace MControl.Kiosk.Tests
             {
                 Wish wish = Wish.InConfig("{\"configVersion\":1,\"window\":{\"screen\":\" del5678 \"}}");
                 Equal("del5678", wish.Screen);
-                Chooses("DISPLAY3", wish, laptop, desk, Of("DISPLAY2", "CRXED00", false));
+                Takes("DISPLAY3", wish, laptop, desk, Of("DISPLAY2", "CRXED00", false));
             });
             Test("a screen of the config that has become the primary one is not covered", delegate
             {
                 Wish wish = Wish.InConfig("{\"configVersion\":1,\"window\":{\"screen\":\"DEL5678\"}}");
-                Chooses(null, wish, Of("DISPLAY3", "DEL5678", true));
+                Takes(null, wish, Of("DISPLAY3", "DEL5678", true));
                 Equal("DEL5678 is the primary screen now, and the window would lie over everything there",
                     ScreenChoice.Choose(new Screen[] { Of("DISPLAY3", "DEL5678", true) }, wish).WhyNot);
             });
@@ -143,12 +143,12 @@ namespace MControl.Kiosk.Tests
             {
                 foreach (string json in new string[] { null, "{\"configVersion\":1}", "{\"configVersion\":1,\"window\":null}", "{\"configVersion\":1,\"window\":{}}",
                     "{\"configVersion\":1,\"window\":{\"screen\":null}}", "{\"configVersion\":1,\"window\":{\"screen\":\" \"}}" })
-                    Chooses("DISPLAY2", Wish.InConfig(json), laptop, Of("DISPLAY2", "CRXED00", false));
+                    Takes("DISPLAY2", Wish.InConfig(json), laptop, Of("DISPLAY2", "CRXED00", false));
             });
             Test("the config wants no window", delegate
             {
                 Wish wish = Wish.InConfig("{\"configVersion\":1,\"window\":{\"screen\":\"none\"}}");
-                Chooses(null, wish, laptop, Of("DISPLAY2", "CRXED00", false));
+                Takes(null, wish, laptop, Of("DISPLAY2", "CRXED00", false));
                 Equal(false, wish.IsWrong);
             });
             Test("a config that cannot be used gives no window, and shows no value", delegate
@@ -160,7 +160,7 @@ namespace MControl.Kiosk.Tests
                     Wish wish = Wish.InConfig(json);
                     Equal(true, wish.IsWrong);
                     Equal(false, wish.NoWindow.Contains("s3cret"));
-                    Chooses(null, wish, Of("DISPLAY2", "CRXED00", false));
+                    Takes(null, wish, Of("DISPLAY2", "CRXED00", false));
                 }
             });
 
@@ -233,10 +233,10 @@ namespace MControl.Kiosk.Tests
             Test("which Node is taken", delegate
             {
                 const string path = "relative;C:\\;\"C:\\new node\\\";C:\\other";
-                Equal("C:\\old\\node.exe", Takes("C:\\old\\node.exe", path, "C:\\old\\node.exe", "C:\\other\\node.exe"));
-                Equal("C:\\new node\\node.exe", Takes("C:\\old\\node.exe", path, "C:\\new node\\node.exe", "C:\\other\\node.exe", "relative\\node.exe"));
-                Equal("C:\\programs\\nodejs\\node.exe", Takes("", null, "C:\\programs\\nodejs\\node.exe"));
-                Equal(null, Takes("", path, "relative\\node.exe"));
+                Equal("C:\\old\\node.exe", NodeOf("C:\\old\\node.exe", path, "C:\\old\\node.exe", "C:\\other\\node.exe"));
+                Equal("C:\\new node\\node.exe", NodeOf("C:\\old\\node.exe", path, "C:\\new node\\node.exe", "C:\\other\\node.exe", "relative\\node.exe"));
+                Equal("C:\\programs\\nodejs\\node.exe", NodeOf("", null, "C:\\programs\\nodejs\\node.exe"));
+                Equal(null, NodeOf("", path, "relative\\node.exe"));
             });
 
             // The window leads nowhere else.
