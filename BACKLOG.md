@@ -270,15 +270,16 @@ holds that item back.
   the brief before the attention engine and the order of the tiles are built.
 - [ ] **O-18** · **Done on GitHub and on the first computer on 2026-12-31; the merges since then have the `noreply` address. Open: the checkout on the second computer.** Commit with the `noreply` address of GitHub, before B-135 is merged. On github.com, under Settings → Emails: "Keep my email addresses private" and "Block command line pushes that expose my email". A merge
   on the site or by an agent then gets that address too. In every checkout of this repository: `git config user.email <the noreply address from that page>`. After the merge of B-135 also `git config core.hooksPath .githooks`.
-- [ ] **O-19** · **Trials 0 and 1 of B-108 are done on 2027-01-01, on the company laptop with the Xeneon. Open: the owner's answer to question 1 of #82; the trials speak for A, a window of our own.** Question 2 is B: the Xeneon is mostly on that laptop, so the window
+- [x] **O-19** · **Done and answered on 2027-01-01 (B-108, #82): 1A, a window of our own that the installer compiles, and 2B, the company laptop first.** Trials 0 and 1 ran there, with the Xeneon. On 2B: the Xeneon is mostly on that laptop, so the window
   has to work there first, as D-01 says; the private computer comes later.
   Trial 0: `FullLanguage`, no elevated shell, .NET Framework 4.8.1 with `csc.exe`, WebView2 159, Smart App Control off, AppLocker for programs in audit mode, which blocks nothing and can write an entry in its log.
   Trial 1, a window compiled there and signed by nobody: letters go on arriving in Notepad after a tap; a tap presses, a finger scrolls; the taskbar is covered and nothing is cut; it is there after Win+L; with the cable out it is on no other monitor, and back within 3 s. No console window, no word of an antivirus.
-  The Xeneon is `CRXED00`, 2560 × 720 at 100 %. Windows asked 32 times for a finger and never for the mouse. WebView2 took 410 MB in 6 processes. **One thing to explain:** the window had the keyboard once, 57 s after its start, and the owner noticed nothing.
+  The Xeneon is `CRXED00`, 2560 × 720 at 100 %. Windows asked 32 times for a finger and never for the mouse. WebView2 took 410 MB in 6 processes. **One thing to explain first:** the window had the keyboard once in each of two runs, 57 s and 15 s after its start. The owner noticed nothing, and letters went on arriving. It was not Win+L. Explained on the same day by a test that taps in CI on Windows (run 53188999616, WebView2 158): at the first tap a message inside of the program of the window comes, which the log of the trial took for the keyboard. The other window kept it, and 418 of 418 letters arrived.
 - [x] **O-20** · **Done on 2027-01-01, on the company laptop,** from a checkout of `main`, with pictures: a real session in a terminal went through "Idle", "Needs permission", "Working" and "Ended", and the page said "1 of 1 read clearly", so the helper for start times works there. The owner is very happy
   with it. Not reported, and no reason to wait: `/clear`, a forced end, the desktop app and VS Code, and that the helper is gone after a stop.
 - [ ] **O-24** · **See "Done, not read" on the company laptop (B-203), on `main`, about 10 minutes.** The steps are in #86. First of all: a finished answer says "Done, not read"; `/config` after it changes nothing; a command that runs on in the background does not keep it at "Working". Then `node scripts\measure-sessions.mjs --logs`,
   which prints numbers only. The week of O-17 can begin after that.
+  **2027-01-01: it looks right to the owner; its words become "Done" (B-140). Open: the numbers of the last command.**
 - [x] **O-21** · **Done on 2027-01-01:** the owner was sent the pictures of B-217 (#85) and gave the merge free. He named no letter for its question, so the words are those of the advice, a, until he says otherwise.
 - [x] **O-22** · **Answered on 2027-01-01 (B-203, #86): 1A, 2A.** "Done, not read" at once, also while a command still runs, and no line of text on a tile. The third question, when the week of O-17 begins, is not answered yet and holds nothing up.
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
@@ -1502,7 +1503,7 @@ Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the
 force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops a made-up address in a comment when its domain is none for examples.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`blocked` · M · deps: B-116, B-123, O-6, O-19 · branch: b-108-xeneon-kiosk-window-and-autostart-on-windo
+`doing` · M · deps: B-116, B-123, O-6, O-19 · branch: b-108-xeneon-kiosk-window-and-autostart-on-windo
 **The first question is answered (O-6, 2026-12-31): a tap in a browser on the Xeneon takes the focus,** and the letters no longer reach the window that the owner types in. So a plain browser is not enough, and this is an M: a proposal
 first, with the ways side by side and a trial of each on the owner's machine before one is chosen. A native window is the first compiled Windows program of this repository: who builds it, how an install gets it, and what a company laptop
 says to an unsigned one belong into the proposal, and into an ADR.
@@ -1519,7 +1520,7 @@ Decide with it what becomes of the exception in the `cli` spec: a program that r
 not have that fault (O-15 part 2, 2026-12-31).
 The autostart never starts a demo hub (B-106).
 If B-109 is merged by then, look here at its real sessions on the strip: a start, an end and a permission prompt within about two seconds.
-**Blocked on O-19 since 2026-12-31.** The proposal, ADR-0020 (`Proposed`) and the trials are in #82, attacked and corrected. CI on Windows compiles the trials and runs the first one; nobody has tried a finger or the real WebView2.
+**The owner chose on 2027-01-01 (O-19): a window of our own, and the company laptop first.** The proposal, ADR-0020 (`Proposed`) and the trials are in #82, attacked and corrected. CI on Windows compiles the trials and runs the first one; nobody has tried a finger or the real WebView2.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 
@@ -1690,6 +1691,13 @@ From its verifier (#86).
 - A second log of a session is looked for through all folders for 5 s after every change of a status without a write to the log. Bound it, for instance by a number in a minute.
 - The CHANGELOG and the design do not say that a menu of the user that opens within a second after Esc or a denied permission lights up. And after a start of the hub, a dialog in a turn younger than a second is a wait also without the call in the log: the CHANGELOG says "Probably idle".
 Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; and the texts say what the code does.
+
+### B-140 · The words "Done, not read" say too much
+`doing` · S · deps: B-203 · branch: b-140-done-says-what-it-knows
+From the owner on 2027-01-01, after he saw it with real sessions: he had read the answer and only not replied yet. The hub knows
+that a turn ended and that no prompt came after it. It does not know what anybody has read. **Decided by the owner:** the tile says
+"Done". When a finished session has the status `done`, and when `idle`, stays as it is. "Read" can come back with a tap that says it (B-209).
+Done when: no screen, spec or guide says "Done, not read" any more, but for the archive and what is history.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
