@@ -125,8 +125,8 @@ mctl hub open              # its dashboard, in your browser
 ```
 
 Every session of Claude Code on this computer has a tile there within about two seconds, without any setting. "Done"
-needs nothing either: it means that Claude has finished an answer while the hub runs, and that no prompt of yours came after it. When you use
-another config folder, set `CLAUDE_CONFIG_DIR` before `mctl hub start`. On Windows the hub starts one hidden Windows PowerShell with
+needs nothing either: it means that Claude has finished an answer while the hub runs, and that no prompt of yours came after it.
+When you use more than one config folder, [name them](#several-config-folders-of-claude-code). On Windows the hub starts one hidden Windows PowerShell with
 the first session. Where that is not welcome, such as on a company computer, turn it off first, and every tile says "Probably …".
 Do it for your whole account, because an update starts the hub again from another terminal:
 
@@ -142,6 +142,34 @@ or `--demo=every-status` shows something else, and `mctl hub stop --demo` ends i
 **To sign a browser out:** `mctl hub devices` lists who is signed in and when each was last here, and the page of a browser says
 which line is its own under Settings → About. `mctl hub devices remove <id>` signs it out at once, also several at a time; the first four characters
 of an id are enough. `mctl hub open` signs it in again, as a new one.
+
+### Several config folders of Claude Code
+
+If you keep two, such as a private and a work one, name them in `~/.m-control/config.json`, next to what is there:
+
+```json
+{
+  "configVersion": 1,
+  "tools": {},
+  "agents": {
+    "claude": {
+      "profiles": [
+        { "label": "private" },
+        { "label": "work", "dir": "D:/agents/claude-work" }
+      ]
+    }
+  }
+}
+```
+
+- `dir` is what you set `CLAUDE_CONFIG_DIR` to for Claude Code: on Windows with the letter of a drive, on Linux such as
+  `/home/you/claude-work`. An entry without it is `.claude` in your home folder, which is always read.
+- `label` is your word for the folder, and each of its tiles says it. **Everybody who sees a screen of this computer with the
+  dashboard can read it,** so choose one that may stand there. You can leave it out.
+- Then run `mctl doctor`, which says what is wrong, and start the hub again: `mctl hub stop`, `mctl hub start`. The hub reads the
+  config only at its start.
+- Without such a list the hub reads one folder: the one of `CLAUDE_CONFIG_DIR` in the terminal that starts it, or `.claude` in your home
+  folder. With a list the variable does not count.
 
 ## Development workflow
 

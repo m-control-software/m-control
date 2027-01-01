@@ -8,6 +8,7 @@ import {
   describeOldPython,
   discoverTools,
   globalConfigPath,
+  homeFolder,
   isPythonTooOld,
   loadConfig,
   missingRequiredConfig,
@@ -20,6 +21,7 @@ import {
   previousVersion,
 } from '../installation';
 import { getToolsRoots } from '../paths';
+import { checkProfiles } from './doctor-profiles';
 
 /** Stand-in when there is no config: every key is missing. */
 const emptyConfig: MControlConfig = { configVersion: 1, tools: {} };
@@ -35,6 +37,7 @@ const ANSWER_MS = 10_000;
  *   4. Tool discovery results (including manifest warnings)
  *   5. Required runtimes available on this machine, and Python new enough
  *   6. Config keys tools declare as required are actually set
+ *   7. The config folders of AI agents that the hub reads
  *
  * A config that is not valid fails 2. Then its roots in 3 and all of 6 are
  * reported as not checked, never as a finding, and 5 tries the default commands: one
@@ -239,6 +242,15 @@ export function runDoctor(answerMs = ANSWER_MS): void {
     }
     if (!anyRequired) ok('no tool declares required config');
   }
+
+  // -------------------------------------------------------------------------
+  // 7. Profiles of agents. Also when another section of the config is wrong
+  // -------------------------------------------------------------------------
+  console.log('\nProfiles of agents');
+  checkProfiles(
+    { ok, warn, fail },
+    { home: homeFolder(), env: process.env, platform: process.platform }
+  );
 
   console.log('');
   if (failed) {

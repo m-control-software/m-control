@@ -30,6 +30,7 @@ const session: AgentSession = {
   hubId: '3f0c1c52-7a5e-4a50-9d3a-5b1f0a7c9e11',
   id: '9b2d7f34-0c1e-4f7a-8a55-1f2e3d4c5b6a',
   agent: 'claude',
+  profile: null,
   surface: 'terminal',
   project: null,
   title: TITLE,

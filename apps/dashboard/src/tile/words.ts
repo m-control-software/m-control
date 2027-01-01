@@ -49,6 +49,7 @@ export interface TileWords {
   read: string;
   /** A name of the user, or what the tile says when there is none. */
   project: string | Forms;
+  /** With the label of the profile in front of it, or only that. */
   title: string;
   branch: string;
   words: Forms;
@@ -135,7 +136,7 @@ export function tileWords(session: AgentSession, moment: Moment): TileWords {
     `${STATUSES[status].short}${inferred ? '?' : ''}`,
   ];
   const project = session.project ?? NO_PROJECT;
-  const title = session.title ?? '';
+  const title = [session.profile, session.title].filter(Boolean).join(' · ');
   const branch = session.branch ?? '';
   const agent = AGENT[session.agent];
   const { surface } = session;

@@ -60,6 +60,7 @@ describe('a session', () => {
       hubId: 'status',
       id: 'status',
       agent: 'status',
+      profile: 'content',
       surface: 'status',
       project: 'status',
       title: 'content',

@@ -17,12 +17,16 @@ function newLog() {
 describe('the log of the reading', () => {
   it.each<[ClaudeNotice, unknown[]]>([
     [
-      { about: 'folder', is: 'home' },
-      ['info', 'claude-folder', { is: 'home' }],
+      { about: 'folder', source: 'claude', is: 'home' },
+      ['info', 'claude-folder', { source: 'claude', is: 'home' }],
     ],
     [
-      { about: 'folder', is: 'network' },
-      ['warn', 'claude-folder', { is: 'network' }],
+      { about: 'folder', source: 'claude-2', is: 'config' },
+      ['info', 'claude-folder', { source: 'claude-2', is: 'config' }],
+    ],
+    [
+      { about: 'folder', source: 'claude', is: 'network' },
+      ['warn', 'claude-folder', { source: 'claude', is: 'network' }],
     ],
     [
       { about: 'start-times', is: 'ready', pid: 7 },
@@ -41,8 +45,12 @@ describe('the log of the reading', () => {
       ['warn', 'start-times', { is: 'given-up' }],
     ],
     [
-      { about: 'session-log', is: 'too-long', pid: 12 },
-      ['warn', 'session-log-not-read', { is: 'too-long', pid: 12 }],
+      { about: 'session-log', source: 'claude-2', is: 'too-long', pid: 12 },
+      [
+        'warn',
+        'session-log-not-read',
+        { source: 'claude-2', is: 'too-long', pid: 12 },
+      ],
     ],
   ])('has %j', (notice, line) => {
     const log = newLog();
@@ -204,13 +212,132 @@ describe('the sessions of this machine', () => {
     await until(() => status() === 'idle');
     reading.stop();
     expect(written.lines.slice(2)).toEqual([
-      ['warn', 'session-log-not-read', { is: 'too-long', pid: process.pid }],
+      [
+        'warn',
+        'session-log-not-read',
+        { source: 'claude', is: 'too-long', pid: process.pid },
+      ],
     ]);
     expect(
       JSON.stringify([written.lines, board.all('sessions')])
     ).not.toContain('zebra');
     // Three reads, a second apart.
   }, 30_000);
+
+  describe('with a user config', () => {
+    /** A session of this process in a config folder. */
+    const write = (folder: string) => {
+      const config = path.join(home, folder);
+      fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
+      fs.writeFileSync(
+        path.join(config, 'sessions', `${process.pid}.json`),
+        JSON.stringify({ status: 'idle' })
+      );
+      return config;
+    };
+    const configure = (content: unknown) => {
+      fs.mkdirSync(path.join(home, '.m-control'), { recursive: true });
+      fs.writeFileSync(
+        path.join(home, '.m-control', 'config.json'),
+        typeof content === 'string' ? content : JSON.stringify(content)
+      );
+    };
+    const withProfiles = (profiles: unknown, more = {}) =>
+      configure({
+        configVersion: 1,
+        agents: { claude: { profiles } },
+        ...more,
+      });
+    /** The labels on the board when there are so many sessions, and the log. */
+    async function labels(count: number, env = {}) {
+      const { board, log, reading } = start(env);
+      await until(() => board.all('sessions').length >= count);
+      reading.stop();
+      const all = board.all('sessions').map(({ profile }) => profile);
+      const lines = log.lines.filter(([, event]) => event !== 'start-times');
+      const { isConfigUsed } = reading;
+      return { labels: all.sort(), isConfigUsed, lines };
+    }
+    const HOME = ['info', 'claude-folder', { source: 'claude', is: 'home' }];
+
+    it('has the sessions of every profile, each with its label', async () => {
+      write('.claude');
+      const first = write('zebra-1');
+      const third = write('zebra-3');
+      withProfiles(
+        [
+          { label: 'zebra work', dir: first },
+          { label: 'zebra private' },
+          { dir: third },
+        ],
+        // A mistake for the tools, which `mctl` refuses.
+        { runtimes: 'zebra' }
+      );
+      const found = await labels(3, { CLAUDE_CONFIG_DIR: write('zebra-4') });
+      expect(found.labels).toEqual([null, 'zebra private', 'zebra work']);
+      expect(found.isConfigUsed).toBe(true);
+      expect(found.lines).toEqual([
+        ['info', 'claude-folder', { source: 'claude-1', is: 'config' }],
+        HOME,
+        ['info', 'claude-folder', { source: 'claude-3', is: 'config' }],
+      ]);
+    });
+
+    it('is a hub of before without a list', async () => {
+      write('.claude');
+      configure({ configVersion: 1, tools: { some: 'zebra' } });
+      const found = await labels(1);
+      expect(found).toEqual({
+        labels: [null],
+        isConfigUsed: true,
+        lines: [HOME],
+      });
+    });
+
+    it.each<[string, () => void, string]>([
+      [
+        'is no JSON',
+        () => configure('{ "configVersion": 1, "token": zebra-98765 }'),
+        'file',
+      ],
+      [
+        'has another version',
+        () => configure({ configVersion: 'zebra' }),
+        'file',
+      ],
+      [
+        'cannot be read',
+        () =>
+          fs.mkdirSync(path.join(home, '.m-control', 'config.json'), {
+            recursive: true,
+          }),
+        'file',
+      ],
+      [
+        'has one wrong entry',
+        () =>
+          withProfiles([
+            { label: 'zebra', dir: write('zebra-1') },
+            { label: 'zebra', dir: 'zebra-2' },
+          ]),
+        'profiles',
+      ],
+    ])(
+      'that %s, is a hub of before that says so',
+      async (_what, prepare, because) => {
+        write('.claude');
+        prepare();
+        const found = await labels(1);
+        expect(found.labels).toEqual([null]);
+        expect(found.isConfigUsed).toBe(false);
+        expect(found.lines).toEqual([
+          ['warn', 'config-not-used', expect.objectContaining({ because })],
+          HOME,
+        ]);
+        expect(JSON.stringify(found.lines)).not.toMatch(/zebra|98765/);
+      }
+    );
+  });
 
   it('are not read with a setting that nobody knows', () => {
     expect(() => start({ M_CONTROL_START_TIMES: 'no' })).toThrow(ConfigError);

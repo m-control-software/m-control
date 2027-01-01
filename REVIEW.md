@@ -37,6 +37,8 @@ review on it. Flag these instead:
   is all that the user and the agent said to each other.
 - A change that lets the log of a session take a wait away, without a test that has a dialog in it that stops a turn.
 - A line in the log of the hub about a session with anything but words from a list, numbers and a PID.
+- The label or the path of a profile in a log, an error, a notice, the audit or the output of `mctl doctor`: a label can be the name
+  of a client, and a path has the name of the user.
 - A test or a script that starts a hub and does not take `CLAUDE_CONFIG_DIR` away: it reads the sessions of whoever runs it.
 - A cast such as `(globalThis as any)` in `packages/contracts` or `packages/tokens`: it
   gets past everything that keeps Node out of the browser.

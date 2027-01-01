@@ -16,6 +16,7 @@ in `docs/architecture/OVERVIEW.md` → "Components".
 - `packages/core/src/index.ts` is the public API, and a new export goes through it.
   Others import `@m-control/core`, never a path into this package.
 - No type or key for a single tool. The `tools` section of the config is open.
+- No agent either: what `agents` in the config means is in `packages/agents`, and `loadUserConfig()` hands it on as it is.
 - There is one `ProcessRunner` for all runtimes. A runtime only changes the command
   that starts the tool (`resolveSpawnCommand`).
 

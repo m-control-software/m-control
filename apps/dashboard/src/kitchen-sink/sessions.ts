@@ -22,6 +22,7 @@ const session = (more: Part): AgentSession => ({
   hubId: 'made-up',
   id: `made-up-${++count}`,
   agent: 'claude',
+  profile: null,
   surface: 'terminal',
   project: 'tidepool',
   title: 'Fix the flaky sync test',
@@ -121,6 +122,12 @@ export const HARDEST = [
     project: 'atlas-of-small-and-of-large-things',
     title: 'Import from CSV with a header that nobody has written down',
   },
+  // The label of a profile, in the line of the title.
+  {
+    profile: 'the second account of the print shop',
+    title: 'Tables overflow the page when a cell has more than one paragraph',
+  },
+  { profile: 'work', title: null },
   // Letters of more than one sign.
   { project: '🚀'.repeat(24), branch: '👩‍💻'.repeat(24) },
   { project: 'zażółć-gęślą-jaźń-zażółć-gęślą-jaźń' },
@@ -133,9 +140,10 @@ export const HARDEST = [
 
 /** What differs while the hub does not answer: what a session was, and the names. */
 export const HARDEST_SILENT = HARDEST.filter(
-  ({ surface, agent, project }, i) =>
+  ({ surface, agent, project, profile }, i) =>
     i < 2 * ALL.length ||
     project !== 'tidepool' ||
+    profile !== null ||
     (agent === 'grok-build' && surface === 'terminal')
 );
 

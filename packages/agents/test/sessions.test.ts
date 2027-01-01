@@ -4,6 +4,7 @@ import type { Reading } from '../src/facts';
 import {
   at,
   found,
+  HUB,
   LATER,
   notRead,
   only,
@@ -29,7 +30,7 @@ const statuses = (...steps: Partial<Reading>[]) =>
 describe('what a session tells', () => {
   it('is a session of the contract, with the number of its open requests and its PID', () => {
     const session = only(
-      new Watched().read({
+      new Watched('one', HUB, 'work').read({
         title: 'Write the model',
         branch: 'main',
         since: at('07:55:00'),
@@ -46,6 +47,7 @@ describe('what a session tells', () => {
       hubId: '3b1f0c1e-7d7b-4e53-9a55-1c0f5f1c9e21',
       id: expect.any(String),
       agent: 'claude',
+      profile: 'work',
       surface: 'terminal',
       project: 'm-control',
       title: 'Write the model',
@@ -70,6 +72,23 @@ describe('what a session tells', () => {
       project: null,
       surface: null,
     });
+  });
+});
+
+describe('the label of a profile', () => {
+  const idWith = (label: string | null) => {
+    const { id, profile } = only(new Watched('one', HUB, label).read({}));
+    expect(profile).toBe(label);
+    return id;
+  };
+  it('is told as it is, and changes no id', () => {
+    expect(new Set([null, 'work', 'private'].map(idWith)).size).toBe(1);
+  });
+
+  it('is told of a session that could not be read too', () => {
+    const watched = new Watched('one', HUB, 'work');
+    watched.took(found([], { notRead: [notRead()] }));
+    expect(only(watched.all()).profile).toBe('work');
   });
 });
 

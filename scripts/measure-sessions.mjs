@@ -4,7 +4,11 @@
 //
 //   pnpm build
 //   node scripts/measure-sessions.mjs
+//   node scripts/measure-sessions.mjs --profiles
 //   node scripts/measure-sessions.mjs --logs
+//
+// With --profiles the same files are in three config folders, as with three profiles of Claude Code. One
+// read is then one of each.
 //
 // With --logs it does something else: it reads the ends of the real logs of this machine, and prints how
 // far their last messages are from the end. The hub reads only the last 256 kB. It prints numbers and
@@ -47,11 +51,14 @@ const MOST_BYTES = 64 * 1024 * 1024;
 const isWindows = process.platform === 'win32';
 
 const args = process.argv.slice(2);
-if (args.some((arg) => arg !== '--logs')) {
+if (args.length > 1 || !['--logs', '--profiles', undefined].includes(args[0])) {
   // Not the argument: nobody knows what it is.
-  console.error('measure-sessions: the only option is --logs.');
+  console.error(
+    'measure-sessions: the only options are --profiles and --logs, one at a time.'
+  );
   process.exit(2);
 }
+const PROFILES = args[0] === '--profiles' ? 3 : 1;
 /** The real logs of this machine, as numbers. */
 async function measureLogs() {
   const projects = join(
@@ -140,8 +147,10 @@ for (const [name, count] of [
     return real(path, ...more);
   };
 }
-const { claudeSource, lastMessageIn } = createRequire(import.meta.url)(agents);
-if (args.length > 0) {
+const { claudeSources, lastMessageIn, profilesIn } = createRequire(
+  import.meta.url
+)(agents);
+if (args[0] === '--logs') {
   await measureLogs();
   process.exit();
 }
@@ -182,7 +191,7 @@ const gc = runInNewContext('gc');
 
 const home = mkdtempSync(join(tmpdir(), 'measure-sessions-'));
 const children = [];
-let source;
+let claude;
 try {
   for (let i = 0; i < SESSIONS; i++) {
     const child = spawn(
@@ -198,11 +207,14 @@ try {
   }
   const pids = children.map(({ pid }) => pid);
   const starts = startTimesOf(pids);
-  const folder = join(home, '.claude', 'sessions');
-  mkdirSync(folder, { recursive: true });
-  const write = (pid, procStart) =>
+  const folders = Array.from({ length: PROFILES }, (_, i) =>
+    join(home, i === 0 ? '.claude' : `profile-${i}`)
+  );
+  for (const folder of folders)
+    mkdirSync(join(folder, 'sessions'), { recursive: true });
+  const write = (pid, procStart, i) =>
     writeFileSync(
-      join(folder, `${pid}.json`),
+      join(folders[i % PROFILES], 'sessions', `${pid}.json`),
       JSON.stringify({
         pid,
         sessionId: `made-up-${pid}`,
@@ -213,22 +225,27 @@ try {
         procStart,
       })
     );
-  pids.forEach((pid, i) => write(pid, starts[i]));
+  pids.forEach((pid, i) => write(pid, starts[i], i));
   // A log for each, as long as a long day makes it. Its last line is the end of a turn.
-  const project = join(home, '.claude', 'projects', 'work');
-  mkdirSync(project, { recursive: true });
   const line = (type, text) =>
     `${JSON.stringify({ type, timestamp: new Date().toISOString(), message: { role: type, stop_reason: 'end_turn', content: [{ type: 'text', text }] } })}\n`;
   const log =
     line('user', 'x'.repeat(2000)).repeat(Math.ceil(LOG_BYTES / 2000)) +
     line('assistant', 'The answer.');
-  for (const pid of pids)
+  pids.forEach((pid, i) => {
+    const project = join(folders[i % PROFILES], 'projects', 'work');
+    mkdirSync(project, { recursive: true });
     writeFileSync(join(project, `made-up-${pid}.jsonl`), log);
+  });
   // PIDs that no process gets.
-  for (let i = 0; i < LEFT_BEHIND; i++) write(2 ** 30 + i, starts[0]);
+  for (let i = 0; i < LEFT_BEHIND; i++) write(2 ** 30 + i, starts[0], i);
 
   let helper = null;
-  source = claudeSource({
+  const config = {
+    agents: { claude: { profiles: folders.slice(1).map((dir) => ({ dir })) } },
+  };
+  claude = claudeSources({
+    profiles: profilesIn(config, { home, platform: process.platform }).claude,
     env: { SystemRoot: process.env.SystemRoot },
     home,
     platform: process.platform,
@@ -247,7 +264,10 @@ try {
     },
   });
   const { signal } = new AbortController();
-  const read = async () => (await source.source.read(signal, [])).sessions;
+  const read = async () =>
+    (
+      await Promise.all(claude.sources.map((source) => source.read(signal, [])))
+    ).flatMap(({ sessions }) => sessions);
   const began = performance.now();
   /** The files of the first look wait for the helper, for 10 s at most. */
   let sessions = await read();
@@ -260,7 +280,7 @@ try {
   }
   const verified = sessions.filter(({ process: is }) => is === 'running');
   console.log(
-    `${sessions.length} sessions, ${verified.length} of them verified, after ${((performance.now() - began) / 1000).toFixed(1)} s. ${LEFT_BEHIND} files are of processes that are gone.`
+    `${sessions.length} sessions, ${verified.length} of them verified, after ${((performance.now() - began) / 1000).toFixed(1)} s. ${LEFT_BEHIND} files are of processes that are gone. All are in ${PROFILES} config ${PROFILES === 1 ? 'folder' : 'folders'}.`
   );
 
   const times = async (count) => {
@@ -308,7 +328,7 @@ try {
     );
   } else console.log('No helper runs here: only Windows needs one.');
 } finally {
-  source?.stop();
+  claude?.stop();
   for (const child of children) child.kill('SIGKILL');
   rmSync(home, { recursive: true, force: true, maxRetries: 10 });
 }

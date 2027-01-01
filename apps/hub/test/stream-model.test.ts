@@ -62,7 +62,7 @@ function mayHave(
     (!isElsewhere || session.sensitivity === 'full')
   )
     return session;
-  return { ...session, title: null, branch: null };
+  return { ...session, profile: null, title: null, branch: null };
 }
 
 const textOf = (entities: Map<string, unknown>) =>

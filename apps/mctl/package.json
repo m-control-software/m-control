@@ -16,6 +16,7 @@
     "openspec": "node ../../scripts/openspec.mjs"
   },
   "dependencies": {
+    "@m-control/agents": "workspace:*",
     "@m-control/core": "workspace:*"
   },
   "devDependencies": {

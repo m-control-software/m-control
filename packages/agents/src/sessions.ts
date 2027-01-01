@@ -26,6 +26,8 @@ import { isGone, statusOf } from './status';
 const READS_TO_FORGET = 10;
 
 export interface SessionsOf extends Owner {
+  /** What is told of the profile. `profile` is what names it in an id. */
+  readonly label: string | null;
   readonly kind: AgentSession['statusSource'];
   readonly perProcess: PerProcess;
   /** For how long a reading is told as what is now. */
@@ -265,6 +267,7 @@ export class Sessions {
       hubId: this.of.hubId,
       id: held.id,
       agent: this.of.agent,
+      profile: this.of.label,
       surface: seen?.reading.surface ?? null,
       project: seen?.reading.project ?? null,
       title: seen?.reading.title ?? null,

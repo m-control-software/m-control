@@ -60,11 +60,16 @@ export class Watched {
   wall = EIGHT;
   elapsed = 5000;
 
-  constructor(perProcess: PerProcess = 'one', hubId = HUB) {
+  constructor(
+    perProcess: PerProcess = 'one',
+    hubId = HUB,
+    label: string | null = null
+  ) {
     this.sessions = new Sessions({
       hubId,
       agent: 'claude',
       profile: 'home',
+      label,
       kind: 'registry',
       perProcess,
       freshMs: 10_000,
