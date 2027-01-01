@@ -1,5 +1,7 @@
 import { CONTRACT_VERSION, STREAM } from '@m-control/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Conversation } from '../src/hub/conversation';
+import { entriesFrom } from './entries';
 import { FakeBrowser, FakeHub, sessionOf, settingsOf } from './fake-hub';
 
 /**
@@ -13,6 +15,8 @@ import { FakeBrowser, FakeHub, sessionOf, settingsOf } from './fake-hub';
  *   of a second to find out;
  * - when all is well again, the page is `live` in time, has what the hub has, and stays so,
  *   whatever happens in the browser;
+ * - no conversation is asked for while none is open. An open one has what its log has when all is well, and
+ *   nothing when its session is gone;
  * - it does not load itself again more often than there were reasons.
  */
 
@@ -55,6 +59,17 @@ it.each(SEEDS)(
     let codes = 0;
     const seen = new Map<string, number>();
     const log: string[] = [];
+
+    const make = entriesFrom();
+    let open: Conversation | null = null;
+    /** What an open conversation can still have to do: a pause after a failure, and one answer after the other. */
+    let readAgain = Date.now();
+    /** How often an open one was seen with all of its log, and how often with none of it. */
+    const read = { whole: 0, gone: 0 };
+    let hasFailed = false;
+    let grewAt = Date.now();
+    /** A page that has loaded itself again has no view. */
+    let openOn = 0;
 
     const isWell = () =>
       hub.mode === 'up' &&
@@ -105,7 +120,11 @@ it.each(SEEDS)(
       },
       load: () => {
         reasons += 1;
+        open = null;
         tab.load();
+      },
+      'a log that cannot be read': () => {
+        hub.readsAs = ([500, 'not-now'] as const)[below(2)];
       },
     };
     const wake = (how: () => void) => () => {
@@ -118,6 +137,28 @@ it.each(SEEDS)(
       remove: () => hub.remove(below(5)),
       'another screen changes a limit': () =>
         hub.change(settingsOf(5 + below(20), 30)),
+      'open a session': () => {
+        readAgain = Date.now();
+        hasFailed = false;
+        openOn = tab.loads;
+        open = tab.page.openConversation(sessionOf(below(5)).id);
+      },
+      'close it': () => {
+        open?.close();
+        expect(open?.entries() ?? []).toEqual([]);
+        open = null;
+      },
+      'a log grows': () => {
+        const { id } = sessionOf(below(5));
+        const log = hub.logs.get(id) ?? [];
+        // So every part that the page gets can be the last one that it asks for.
+        if (log.length === 0) hub.logs.set(id, log);
+        grewAt = Date.now();
+        log.push(make.prompt(), ...make.did('read', 'a'), make.answer('b'));
+      },
+      'a log is another one': () => {
+        hub.logNumber += 1;
+      },
       hide: () => tab.hide(),
       show: wake(() => tab.show()),
       resume: wake(() => tab.resume()),
@@ -138,6 +179,7 @@ it.each(SEEDS)(
         hub.start();
       }
       hub.closesWith = null;
+      hub.readsAs = null;
       hub.known.add(browser.credential!);
     };
 
@@ -160,6 +202,10 @@ it.each(SEEDS)(
         // An old credential is tried every minute, and a full hub every half.
         expect(calm, at).toBeLessThan(is === 'silent' ? 12_000 : 72_000);
       }
+      if (openOn !== tab.loads) open = null;
+      if (!open) expect(hub.conversationsAsked.length, at).toBe(asked);
+      asked = hub.conversationsAsked.length;
+      checkConversation(now, at);
       if (is === 'live' && calm > 1000) {
         const sort = (list: readonly { id: string }[]) =>
           [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -169,6 +215,38 @@ it.each(SEEDS)(
       expect(tab.reloads, at).toBeLessThanOrEqual(reasons);
     };
 
+    let asked = 0;
+    const checkConversation = (now: number, at: string) => {
+      if (!open) return;
+      if (open.why() === 'gone') {
+        read.gone += 1;
+        expect(open.entries(), at).toEqual([]);
+      }
+      const isReadable =
+        tab.is === 'live' &&
+        tab.document.visibilityState === 'visible' &&
+        hub.readsAs === null &&
+        now - wokeUp > 1000;
+      if (!isReadable) readAgain = now;
+      hasFailed ||= hub.readsAs !== null;
+      // A pause after many failures, or the one of a log that is not there.
+      const pause = hasFailed ? 32_000 : 11_000;
+      if (now - Math.max(readAgain, trouble) < pause) return;
+      const log = hub.logs.get(open.session);
+      const isThere = hub.sessions.some(({ id }) => id === open!.session);
+      if (!isThere) return expect(open.entries(), at).toEqual([]);
+      // It was gone once, and a view does not come back by itself.
+      if (open.why() === 'gone' || open.why() === 'not-allowed') return;
+      if (!log) return expect(open.why(), at).toBe('not-yet');
+      const ids = open.entries().map(({ id }) => id);
+      const all = log.map(({ id }) => id);
+      if (ids.length === 0) return expect(open.why(), at).toBe('not-yet');
+      const from = all.indexOf(ids[0]);
+      // What came in the last seconds can still be missing at the end.
+      const to = now - grewAt > pause ? all.length : from + ids.length;
+      expect(all.slice(from, to), at).toEqual(ids);
+      read.whole += 1;
+    };
     const pick = (from: Record<string, () => void>) => {
       const names = Object.keys(from);
       const name = names[below(names.length)];
@@ -176,7 +254,10 @@ it.each(SEEDS)(
       if (from === TROUBLE) trouble = Date.now();
       from[name]();
     };
-    const missing = () => STATES.filter((is) => (seen.get(is) ?? 0) <= ENOUGH);
+    const missing = () => [
+      ...STATES.filter((is) => (seen.get(is) ?? 0) <= ENOUGH),
+      ...Object.keys(read).filter((is) => read[is as 'gone'] <= ENOUGH),
+    ];
     for (
       let step = 0;
       step < STEPS || (missing().length > 0 && step < 5 * STEPS);

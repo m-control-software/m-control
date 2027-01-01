@@ -3,9 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import {
   type AgentSession,
   CONTRACT_VERSION,
+  CONVERSATION_LIMITS,
+  type ConversationEntry,
   type KnownDevice,
   type Notice,
   SETTING_DEFAULTS,
+  type SessionConversation,
   type SharedSettings,
   type StreamMessage,
 } from '@m-control/contracts';
@@ -119,6 +122,19 @@ export class FakeHub {
   answersIn: number | undefined;
   /** How long the answer to a change takes. The stream can be faster, and slower. */
   savesIn: number | undefined;
+  /** How long it reads in a log. */
+  readsIn: number | undefined;
+  /** What the log of each session says, by the id. Without one, it has none yet. */
+  readonly logs = new Map<string, ConversationEntry[]>();
+  /** Every answer of this kind until it is null again: a word of the contract, or a status of HTTP. */
+  readsAs: SessionConversation['readable'] | number | null = null;
+  /** How many entries one answer has. */
+  entriesPerAnswer: number = CONVERSATION_LIMITS.entries;
+  /** The query of each request for a conversation, and when it came. */
+  readonly conversationsAsked: { at: number; query: Record<string, string> }[] =
+    [];
+  /** Another log: every cursor of before is none. */
+  logNumber = 1;
 
   readonly sockets: FakeSocket[] = [];
   readonly traded: string[] = [];
@@ -234,34 +250,48 @@ export class FakeHub {
         reject(new DOMException('x', 'AbortError'))
       );
       if (this.mode === 'down') return void setTimeout(fail, 3);
+      if (address.pathname === '/api/session-conversation')
+        this.conversationsAsked.push({
+          at: Date.now(),
+          query: Object.fromEntries(address.searchParams),
+        });
       const { run } = this;
       this.dying.push(fail);
       this.act(
         () => {
-          if (this.run === run) resolve(this.answer(address.pathname, init));
+          if (this.run === run) resolve(this.answer(address, init));
         },
-        address.pathname === '/api/sign-in'
-          ? this.tradesIn
-          : address.pathname === '/api/settings'
-            ? this.savesIn
-            : this.answersIn
+        address.pathname === '/api/session-conversation'
+          ? this.readsIn
+          : address.pathname === '/api/sign-in'
+            ? this.tradesIn
+            : address.pathname === '/api/settings'
+              ? this.savesIn
+              : this.answersIn
       );
     })) as unknown as typeof fetch;
   /** The requests that a hub which ends leaves without an answer. */
   private readonly dying: (() => void)[] = [];
 
-  private answer(path: string, { body, headers }: RequestInit): Response {
+  private answer(
+    { pathname: path, searchParams }: URL,
+    { body, headers }: RequestInit
+  ): Response {
     this.spokeAt = Date.now();
     if (path === '/api/health') {
       this.asked += 1;
       const contractVersion = this.healthVersion ?? this.version;
       return Response.json({ status: 'ok', contractVersion });
     }
+    const given = new Headers(headers).get('authorization') ?? '';
+    const isKnown = this.known.has(given.replace('Bearer ', ''));
+    if (path === '/api/session-conversation') {
+      if (!isKnown) return Response.json({}, { status: 401 });
+      return this.read(Object.fromEntries(searchParams));
+    }
     const content = JSON.parse(String(body));
     if (path === '/api/settings') {
-      const given = new Headers(headers).get('authorization') ?? '';
-      if (!this.known.has(given.replace('Bearer ', '')))
-        return Response.json({}, { status: 401 });
+      if (!isKnown) return Response.json({}, { status: 401 });
       const { idempotencyKey, ...change } = content;
       this.keys.add(idempotencyKey);
       this.changesAsked.push(change);
@@ -283,6 +313,50 @@ export class FakeHub {
     this.put(deviceOf(100 + this.made));
     const device = { hubId, id, place, scopes };
     return Response.json({ credential, device });
+  }
+
+  /** A part of a log, as the real one gives it: from its end, before a place, or after one. */
+  private read({ session, before, after }: Record<string, string>): Response {
+    const { readsAs, entriesPerAnswer: most } = this;
+    if (typeof readsAs === 'number')
+      return Response.json({}, { status: readsAs });
+    if (!this.sessions.some(({ id }) => id === session))
+      return Response.json({}, { status: 404 });
+    const log = this.logs.get(session);
+    const readable = readsAs ?? (log ? 'yes' : 'not-yet');
+    const answer = (more: Partial<SessionConversation>) =>
+      Response.json({
+        hubId: HUB,
+        id: session,
+        readable,
+        reset: false,
+        entries: [],
+        more: false,
+        older: null,
+        newer: null,
+        ...more,
+      } satisfies SessionConversation);
+    if (!log || readable !== 'yes') return answer({});
+    const run = String(this.logNumber).padStart(8, '0');
+    const placeOf = (cursor: string | undefined) => {
+      const [digest, at] = (cursor ?? '').split('.');
+      return digest === run && Number(at) <= log.length ? Number(at) : null;
+    };
+    const part = (from: number, to: number) => ({
+      entries: log.slice(from, to),
+      older: from === 0 ? null : `${run}.${from}`,
+      newer: `${run}.${to}`,
+    });
+    const [to, from] = [placeOf(before), placeOf(after)];
+    if (to !== null) return answer(part(Math.max(0, to - most), to));
+    if (from !== null) {
+      const end = Math.min(log.length, from + most);
+      return answer({ ...part(from, end), more: end < log.length });
+    }
+    return answer({
+      ...part(Math.max(0, log.length - most), log.length),
+      reset: true,
+    });
   }
 
   private readonly greeted = new Set<FakeSocket>();

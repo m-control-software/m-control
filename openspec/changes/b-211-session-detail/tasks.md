@@ -99,7 +99,7 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
 - [x] 4.3 `apps/dashboard/src/lane/waits.ts` and its words, pure: the rows of decision 7 from the sessions, and which
       rows a room of n gets. Tests: the order; the title where a project has several; more than fit, with the newest
       last; one wait; none. Verify: the same command
-- [ ] 4.4 `apps/dashboard/src/hub/conversation.ts` and a method of `Hub`: ask, ask for older, follow, with the brakes
+- [x] 4.4 `apps/dashboard/src/hub/conversation.ts` and a method of `Hub`: ask, ask for older, follow, with the brakes
       of decision 3. It holds the entries of the open view, and drops them on close, on `gone`, and when the stream
       ends with 4401 or 4403. Tests with `fake-hub.ts`: no request before a view is open; every 2 s and at once on a
       change; `more` is asked for at once; none while the tab is hidden or the hub does not answer; 10 s for `not-yet`,
