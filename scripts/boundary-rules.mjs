@@ -30,9 +30,10 @@ const ROOT_CONFIG = '^eslint\\.config\\.mjs$';
 /**
  * Apps other than the three below: a client of the hub with a build of its own,
  * such as a Stream Deck plugin. Name its folder here, and the rule `client`
- * applies to it.
+ * applies to it. `kiosk` is C#, which this check cannot read: the rule is for the
+ * day when somebody puts TypeScript there.
  */
-const CLIENTS = [];
+const CLIENTS = ['kiosk'];
 
 /** The folders that have a rule. Any other one fails the check. */
 export const KNOWN_FOLDERS = [

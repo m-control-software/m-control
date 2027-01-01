@@ -1,0 +1,189 @@
+// The tests of what the window decides without Windows. test/kiosk.int.test.ts compiles this with the
+// compiler of Windows, runs it, and shows each line. A framework for tests would be a dependency.
+
+using System;
+using System.Collections.Generic;
+
+namespace MControl.Kiosk.Tests
+{
+    public static class RulesTests
+    {
+        private static int failed;
+
+        private static void Test(string name, Action body)
+        {
+            try
+            {
+                body();
+                Console.WriteLine("ok " + name);
+            }
+            catch (Exception fault)
+            {
+                failed++;
+                Console.WriteLine("FAILED " + name + ": " + fault.Message);
+            }
+        }
+
+        private static void Equal(object expected, object actual)
+        {
+            if (!object.Equals(expected, actual))
+                throw new Exception("expected <" + (expected ?? "null") + "> but got <" + (actual ?? "null") + ">");
+        }
+
+        private static Screen Of(string name, string model, bool primary)
+        {
+            Screen made = new Screen();
+            made.Name = @"\\.\" + name;
+            if (model != null) made.Models.AddRange(model.Split('+'));
+            made.Primary = primary;
+            return made;
+        }
+
+        private static void Chooses(string expected, string wanted, params Screen[] screens)
+        {
+            ScreenChoice choice = ScreenChoice.Choose(screens, wanted);
+            Equal(expected, choice.Screen == null ? null : choice.Screen.Name.Substring(4));
+            Equal(expected == null, choice.WhyNot != null);
+        }
+
+        private static string WhyNot(string wanted, params Screen[] screens)
+        {
+            return ScreenChoice.Choose(screens, wanted).WhyNot;
+        }
+
+        private static void Refuses(params string[] args)
+        {
+            try { Options.Parse(args); }
+            catch (UsageException) { return; }
+            throw new Exception("it was taken");
+        }
+
+        public static int Main()
+        {
+            Screen laptop = Of("DISPLAY1", "LEN1234", true);
+            Screen desk = Of("DISPLAY3", "DEL5678", false);
+
+            // The window is on its screen and on no other.
+            Test("the screen is there", delegate { Chooses("DISPLAY2", null, laptop, Of("DISPLAY2", "CRXED00", false), desk); });
+            Test("the screen is not there", delegate
+            {
+                Chooses(null, null, laptop, desk);
+                Equal("no screen was named, and the one that is taken then, a Xeneon Edge (CRXED00), is not there. Name another one with --screen, by its model or its name",
+                    WhyNot(null, laptop, desk));
+                Equal("no screen is ABC0001. Name another one with --screen, by its model or its name", WhyNot("ABC0001", laptop, desk));
+            });
+            Test("no screen at all", delegate { Chooses(null, null); });
+            Test("another screen has its place", delegate { Chooses("DISPLAY7", null, desk, Of("DISPLAY7", "CRXED00", false), Of("DISPLAY2", "LEN1234", true)); });
+            Test("two screens match", delegate
+            {
+                Chooses(null, null, laptop, Of("DISPLAY2", "CRXED00", false), Of("DISPLAY4", "CRXED00", false));
+                Equal("2 screens are CRXED00, and nothing says which one",
+                    WhyNot(null, Of("DISPLAY2", "CRXED00", false), Of("DISPLAY4", "CRXED00", false)));
+            });
+            Test("one of two that match, named by its name", delegate { Chooses("DISPLAY4", @"\\.\DISPLAY4", laptop, Of("DISPLAY2", "CRXED00", false), Of("DISPLAY4", "CRXED00", false)); });
+            Test("the primary screen only when the user has named it", delegate
+            {
+                Chooses(null, null, Of("DISPLAY1", "CRXED00", true), desk);
+                Chooses("DISPLAY1", "CRXED00", Of("DISPLAY1", "CRXED00", true), desk);
+                Chooses("DISPLAY1", @"\\.\DISPLAY1", laptop, desk);
+            });
+            Test("a screen that the user has named, in other letters", delegate { Chooses("DISPLAY3", "del5678", laptop, desk, Of("DISPLAY2", "CRXED00", false)); });
+            Test("the default is not taken when the user has named another one that is away", delegate { Chooses(null, "DEL5678", laptop, Of("DISPLAY2", "CRXED00", false)); });
+            Test("a screen that shows the picture of another screen", delegate
+            {
+                Chooses(null, null, Of("DISPLAY1", "LEN1234+CRXED00", false));
+                Chooses("DISPLAY1", @"\\.\DISPLAY1", Of("DISPLAY1", "LEN1234+CRXED00", false));
+            });
+            Test("a screen whose model Windows does not know", delegate { Chooses(null, null, Of("DISPLAY1", null, false)); });
+
+            // The window leads nowhere else.
+            Test("the address of the hub is read from the file of mctl", delegate
+            {
+                Equal("http://127.0.0.1:29640", Addresses.HubIn("<meta http-equiv=\"refresh\" content=\"0;url=http://127.0.0.1:29640/#code=abc\">"));
+                Equal(null, Addresses.HubIn("<meta http-equiv=\"refresh\" content=\"0;url=http://example.com/#code=abc\">"));
+                Equal(null, Addresses.HubIn("<meta http-equiv=\"refresh\" content=\"0;url=http://127.0.0.1:80.example.com/#code=abc\">"));
+                Equal(null, Addresses.HubIn(""));
+            });
+            Test("only the hub may be shown", delegate
+            {
+                const string hub = "http://127.0.0.1:29640";
+                foreach (string good in new string[] { hub, hub + "/", hub + "/#/settings", hub + "/?a=b#code=x" })
+                    Equal(good, Addresses.IsOfHub(good, hub) ? good : null);
+                foreach (string bad in new string[] { "http://127.0.0.1:29641/", "https://127.0.0.1:29640/", "http://localhost:29640/",
+                    "http://127.0.0.1:29640@example.com/", "http://x@127.0.0.1:29640/", "https://example.com/", "file:///C:/x.html", "about:blank", "javascript:alert(1)", "" })
+                    Equal(null, Addresses.IsOfHub(bad, hub) ? bad : null);
+                Equal(false, Addresses.IsOfHub(hub, null));
+            });
+
+            // People paste the log.
+            Test("the log has no path, no user and no code", delegate
+            {
+                string users = "C:" + @"\Users\";
+                Equal("The hub cannot write there: <path>", Clean.Line("The hub cannot write there: " + users + @"jo smith\.m-control", "jo"));
+                Equal("open <path> failed", Clean.Line("open '" + users + @"jo smith\a b.js' failed", ""));
+                Equal("at <path>", Clean.Line("at file:///C:/a/open.html#code=s3cret", ""));
+                Equal("at <path>", Clean.Line(@"at \\server\share\jo", "jo"));
+                Equal("it is <user>, not john", Clean.Line("it is Jo, not john", "jo"));
+                Equal("http://127.0.0.1:1/#code=<code>", Clean.Line("http://127.0.0.1:1/#code=s3cret", ""));
+                Equal("one two", Clean.Line("one\r\ntwo", ""));
+            });
+            Test("the log keeps the name of a screen", delegate { Equal(@"\\.\DISPLAY2  2560x720", Clean.Line(@"\\.\DISPLAY2  2560x720", "")); });
+            Test("the first line of what a program said", delegate
+            {
+                Equal("No hub runs.", Clean.FirstLine("\r\n No hub runs.\r\nStart it."));
+                Equal("it said nothing", Clean.FirstLine(""));
+            });
+
+            // Who has the keyboard.
+            Test("the keyboard: who had it before, and when it went", delegate
+            {
+                Keyboard keyboard = new Keyboard();
+                DateTime at = new DateTime(2027, 1, 1);
+                IntPtr editor = new IntPtr(1), ours = new IntPtr(2), other = new IntPtr(3);
+                Equal(null, keyboard.Went(editor, "notepad", false, at));
+                Equal("THIS WINDOW HAS THE KEYBOARD (time 1). Before it: notepad", keyboard.Went(ours, "m-control-window", true, at));
+                Equal(editor, keyboard.Before);
+                Equal(null, keyboard.Went(ours, "m-control-window", true, at));
+                Equal("the keyboard went to Code after 250 ms", keyboard.Went(other, "Code", false, at.AddMilliseconds(250)));
+                Equal(other, keyboard.Before);
+                Equal(1, keyboard.Times);
+            });
+            Test("the keyboard: nobody has it for a moment", delegate
+            {
+                Keyboard keyboard = new Keyboard();
+                Equal(null, keyboard.Went(IntPtr.Zero, "", false, DateTime.Now));
+                Equal("THIS WINDOW HAS THE KEYBOARD (time 1). Before it: nobody", keyboard.Went(new IntPtr(2), "m-control-window", true, DateTime.Now));
+                Equal(null, keyboard.Went(IntPtr.Zero, "", false, DateTime.Now));
+                Equal(true, keyboard.IsHere);
+            });
+
+            Test("the hub is tried again within 15 seconds, however often it failed", delegate
+            {
+                Equal(2000, Pauses.After(0));
+                Equal(2000, Pauses.After(1));
+                Equal(3000, Pauses.After(2));
+                Equal(10000, Pauses.After(1000));
+            });
+
+            Test("what it is started with", delegate
+            {
+                Options all = Options.Parse(new string[] { "--node=C:\\a b\\node.exe", "--mctl=x=y.js", "--screen=DEL5678" });
+                Equal("C:\\a b\\node.exe", all.Node);
+                Equal("x=y.js", all.Mctl);
+                Equal("DEL5678", all.Screen);
+                Equal(null, Options.Parse(new string[] { "--check" }).Screen);
+                Equal(true, Options.Parse(new string[] { "--stop" }).Stop);
+            });
+            Test("what it refuses, a demo too", delegate
+            {
+                Refuses();
+                Refuses("--node=a");
+                Refuses("--check", "--screen=");
+                Refuses("--node=a", "--mctl=b", "--demo");
+                Refuses("--node=a", "--mctl=b", "--demo=twenty");
+            });
+
+            return failed == 0 ? 0 : 1;
+        }
+    }
+}

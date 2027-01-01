@@ -21,6 +21,7 @@ Michał's personal CLI orchestrator — discovers and runs standalone tool proce
 m-control/
 ├── apps/hub/           # The hub (@m-control/hub) — runs all day, serves the API and the page
 ├── apps/dashboard/     # The page of the dashboard (@m-control/dashboard) — Angular
+├── apps/kiosk/         # The window that covers one screen, on Windows — C#, see its README
 ├── apps/mctl/          # CLI binary (@m-control/mctl)
 │   └── dist/bundle/    # Build output — index.js (ncc bundle)
 ├── packages/core/      # Runtime engine (@m-control/core) — library only

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A window that covers one screen, so far from a checkout on Windows.** You name the screen, and without a name it takes a Xeneon Edge. It shows the dashboard of the hub, signed in, and a
+  tap on it does not take the keyboard from the window that you type in. It is on its screen or nowhere, comes back after sleep, Win+L, an
+  unplugged cable and a hub that was started again, and says when no hub runs. `scripts/kiosk-try.ps1` compiles it with the compiler of Windows,
+  after it has asked to download the WebView2 SDK of Microsoft, and `-Remove` takes everything away again. It needs no administrator rights.
+  The installer does not know it yet, and nothing starts at logon. `apps/kiosk/README.md` says how to use it.
 - **"Done" and "Failed" for the sessions of Claude Code.** When Claude has finished an answer, the tile says "Done" within one
   to two seconds, until your next prompt. It does not say whether you have read the answer: the hub cannot know that. When a turn ended
   with an error, such as a limit, a full context or an overloaded service, it says "Failed". After Esc or a denied permission it says
