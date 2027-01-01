@@ -34,7 +34,7 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
 
 ## 2. The reader, in `packages/agents` (first)
 
-- [ ] 2.1 `packages/agents/src/claude-conversation.ts`, pure: lines to entries, as decision 3 and the deltas of
+- [x] 2.1 `packages/agents/src/claude-conversation.ts`, pure: lines to entries, as decision 3 and the deltas of
       `claude-sessions` say. The table of the tools and the list of tags are here and nowhere else. Tests on made-up
       lines, one for each row of the facts in `design.md`, "What was checked, and how", and on the lines of both
       recordings through `lineOf()`: each tool of the table; a tool that nobody knows; a field of another kind; one
