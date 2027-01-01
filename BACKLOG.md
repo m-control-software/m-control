@@ -277,6 +277,8 @@ holds that item back.
   The Xeneon is `CRXED00`, 2560 × 720 at 100 %. Windows asked 32 times for a finger and never for the mouse. WebView2 took 410 MB in 6 processes. **One thing to explain:** the window had the keyboard once, 57 s after its start, and the owner noticed nothing.
 - [x] **O-20** · **Done on 2027-01-01, on the company laptop,** from a checkout of `main`, with pictures: a real session in a terminal went through "Idle", "Needs permission", "Working" and "Ended", and the page said "1 of 1 read clearly", so the helper for start times works there. The owner is very happy
   with it. Not reported, and no reason to wait: `/clear`, a forced end, the desktop app and VS Code, and that the helper is gone after a stop.
+- [ ] **O-24** · **See "Done, not read" on the company laptop (B-203), on `main`, about 10 minutes.** The steps are in #86. First of all: a finished answer says "Done, not read"; `/config` after it changes nothing; a command that runs on in the background does not keep it at "Working". Then `node scripts\measure-sessions.mjs --logs`,
+  which prints numbers only. The week of O-17 can begin after that.
 - [x] **O-21** · **Done on 2027-01-01:** the owner was sent the pictures of B-217 (#85) and gave the merge free. He named no letter for its question, so the words are those of the advice, a, until he says otherwise.
 - [x] **O-22** · **Answered on 2027-01-01 (B-203, #86): 1A, 2A.** "Done, not read" at once, also while a command still runs, and no line of text on a tile. The third question, when the week of O-17 begins, is not answered yet and holds nothing up.
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
@@ -1646,7 +1648,7 @@ in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
 
 ### B-203 · Claude Code observer
-`doing` · M · deps: B-201, B-031, B-133, O-16, O-22 · branch: b-203-claude-code-observer
+`done` · M · deps: B-201, B-031, B-133, O-16, O-22
 Base source: the session registry (B-031), watched, with a rescan every 2 s.
 Cross-check with `claude agents --json` rarely and on doubt: it is documented but
 slow, and one open report says it can leave Git processes behind on Windows. Show
@@ -1678,6 +1680,16 @@ In auto mode a dialog can stop a turn without a word of the registry; the tool c
 Done when: golden-fixture tests cover each transition, it works with hooks
 blocked, the table of situations of B-201 runs on its recordings, and it matches reality on the real machine,
 including a VS Code session at a permission prompt (recorded in O-16).
+Merged on 2027-01-01 as 382d390 (#86), verified twice; three full attempts of CI. On Linux with the real Claude Code it matched; on Windows it has only run on the recordings (O-24). Two waits can stay calm, both only in made-up timelines: a dialog up to a second after an answer, and a
+turn shorter than a second of which the log has nothing. What is left is B-139.
+
+### B-139 · Leftovers of B-203
+`todo` · S · deps: B-203
+From its verifier (#86).
+- A read of a file that hangs makes every session of Claude "No reading" after 13 s, and the stop of the hub is forced after 10 s, where a stop should fit into five. It is so since B-109; B-203 adds places where it can happen.
+- A second log of a session is looked for through all folders for 5 s after every change of a status without a write to the log. Bound it, for instance by a number in a minute.
+- The CHANGELOG and the design do not say that a menu of the user that opens within a second after Esc or a denied permission lights up. And after a start of the hub, a dialog in a turn younger than a second is a wait also without the call in the log: the CHANGELOG says "Probably idle".
+Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; and the texts say what the code does.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
@@ -1734,7 +1746,7 @@ Done when: cloud sessions appear alongside local ones with a `cloud` badge
 and open in their web UI.
 
 ### B-208 · Profiles and accounts per agent
-`todo` · M · deps: B-201, B-203, O-23 · branch: b-208-profiles-and-accounts-per-agent
+`doing` · M · deps: B-201, B-203, O-23 · branch: b-208-profiles-and-accounts-per-agent
 Several config homes per agent (for example a private and a work Claude
 profile), labelled, each with its own hooks and status.
 **The owner answered A on 2027-01-01 (O-23); it is built after B-203.** The proposal is in #87, attacked and corrected: the folders are named in the config of `mctl`, the word of a folder is content like a title, and one helper on Windows serves all. The hooks for each profile are B-202's. Best built after B-217 and B-203.
