@@ -21,6 +21,7 @@ processes, growing into a control center for one developer's working day
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
 | `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream, the settings that all screens share, the page of the dashboard and the sessions of Claude Code. |
 | `apps/dashboard` | `@m-control/dashboard`, the page that the hub serves, in Angular. |
+| `apps/kiosk` | The window for the Xeneon, on Windows: C#, no npm package. It shows the page and never takes the keyboard. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
@@ -33,7 +34,7 @@ processes, growing into a control center for one developer's working day
 
 **Some folders have a guide of their own. Read it before you change anything
 there:** `packages/core/AGENTS.md`, `packages/contracts/AGENTS.md`, `packages/agents/AGENTS.md`, `packages/tokens/AGENTS.md`,
-`apps/dashboard/AGENTS.md`, `apps/hub/AGENTS.md`, `apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
+`apps/dashboard/AGENTS.md`, `apps/hub/AGENTS.md`, `apps/kiosk/AGENTS.md`, `apps/mctl/AGENTS.md`, `tools/AGENTS.md`. Not every assistant loads them by itself.
 
 ### Tools today
 
@@ -67,6 +68,7 @@ pnpm test                   # Vitest: test:unit and test:integration run one hal
 pnpm mutation               # mutation tests of core and agents, some minutes; never start Stryker directly
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
 node scripts/smoke-page.mjs # the built page from the built hub, in the installed Chrome
+node scripts/smoke-kiosk.mjs # the window for the Xeneon, with a finger; only on the Windows of CI, see CONTRIBUTING.md
 node scripts/measure-sessions.mjs # what reading the sessions costs on this machine; needs pnpm build
 pnpm e2e                    # journeys on the built page with the demo's sessions; needs pnpm build
 pnpm ui:shot                # builds, and writes pictures of the page: look at them after a change of its looks

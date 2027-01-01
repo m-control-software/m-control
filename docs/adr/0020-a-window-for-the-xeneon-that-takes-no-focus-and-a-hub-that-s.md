@@ -1,12 +1,9 @@
 # ADR-0020: A window for the Xeneon that takes no focus, and a hub that starts at logon
 
-**Status:** Proposed  
-**Date:** 2026-12-31  
+**Status:** Accepted  
+**Date:** 2026-12-31, accepted 2027-01-01  
 **Deciders:** Michał + Claude  
 **Tags:** windows, dashboard, installation, security
-
-> **Nothing here is decided.** This ADR holds the options and an advice. The owner decides after the trials on a real
-> Windows computer (`openspec/changes/b-108-xeneon-window-and-autostart/trials.md`). Until then no code is written for it.
 
 ## Context
 
@@ -25,11 +22,33 @@ Such a window would be **the first compiled Windows program of this repository.*
   after a crash. Whatever does becomes a thing that runs on every logon, on every machine that has m-control.
 
 The findings, their sources and how sure each one is are in the design of the change
-`openspec/changes/b-108-xeneon-window-and-autostart`. This ADR repeats only what the choice needs.
+`b-108-xeneon-window-and-autostart` in `openspec/changes/`. This ADR repeats only what the choice needs.
+
+### What the trials showed
+
+The owner ran them on 2027-01-01 on the company laptop, with the Xeneon and without administrator rights:
+
+- A program that was compiled there and that nobody has signed ran. AppLocker was in audit mode, Smart App Control was off, and no
+  antivirus said a word. No console window appeared when the program started the hub.
+- Letters went on arriving in Notepad after a tap. A tap pressed what it hit, and a finger scrolled.
+- The window covered the taskbar, was there after Win+L, and was back within 3 seconds after the cable was pulled and plugged in.
+
+The log of the trial said once in each run that the window had the keyboard. **That was a false alarm.** A test that taps in CI on
+Windows, with the real WebView2, while letters are typed into another window, found the cause: at the first tap Windows tells the window
+that it is active (`WM_ACTIVATE`, and the event for a new foreground window), because it is now the active one *of its own thread*. The
+window with the keyboard stays the other one. The same test shows what does the work:
+
+| What the window tells Windows | Letters that arrived after a tap |
+|---|---|
+| The style `WS_EX_NOACTIVATE`, and "do not activate" as the answer to each question | 418 of 418, and 338 of 338 with the mouse |
+| The style alone | 408 of 408 |
+| The answers alone | 78 of 443 |
+| Nothing | 76 of 416 |
 
 ## Decision
 
-**Open. The advice, to be confirmed or overruled by the trials:**
+On 2027-01-01 the owner chose **a window of our own that the installer compiles (1A)**, and that it has to work **on the company laptop
+first (2B)**, because the Xeneon is mostly there (D-01). The rest of the advice stands as it was proposed.
 
 1. **The window is a small program of our own that shows the page in WebView2 and tells Windows never to activate it.** It is
    written in C# for .NET Framework 4.8 and compiled on the machine, by the installer, with the compiler that is a part of
@@ -44,11 +63,14 @@ The findings, their sources and how sure each one is are in the design of the ch
 6. **Where a company policy refuses the program, the browser stays the way there**, with the tap that takes the keyboard. No
    way around a policy is built.
 
-What a user can rely on, whichever way is chosen, is in the delta specs of the change: `kiosk-window` and `autostart`.
+7. **Whether the window has the keyboard is asked of Windows (`GetForegroundWindow`), never concluded from a message.** If it ever has it,
+   the window that had it before gets it back at once, and the log says so.
+8. **CI taps.** A step of `pnpm verify` on Windows compiles the window, taps it while letters are typed elsewhere, and fails for one letter
+   that is missing.
+
+What a user can rely on is in the delta specs of the change: `kiosk-window` and `autostart`.
 
 ## Consequences
-
-Of the advice. They change with the choice.
 
 ### Positive
 - ✅ A tap on the Xeneon does not interrupt typing, which is half of "Done when" of B-108
@@ -58,7 +80,8 @@ Of the advice. They change with the choice.
 
 ### Negative
 - ❌ A second language in the repository, in its version of 2012: the compiler of Windows knows no newer C#
-- ❌ CI can compile the window on its Windows runner, but only a hand can tap it. That goes to O-15
+- ❌ Two screens, sleep, a cable and a logon need a hand on a real computer. That goes to O-15
+- ❌ The Windows job of CI takes about a minute longer
 - ❌ The installer has to replace a program while it runs, and to fetch the WebView2 SDK of Microsoft from NuGet, a source
   outside of pnpm and its rules
 - ❌ Smart App Control, where it is on, blocks an unsigned program also when it was made on the machine, and has no exception
@@ -83,7 +106,7 @@ way is its answer to question 1 there.
 either the .NET 10 runtime installed or 141 MB instead of 28. A downloaded unsigned program gets the warning of SmartScreen. Free
 signing is closed to this licence, and Microsoft's own is open to single developers in the USA and Canada only.
 
-**Open:** the better choice once the old compiler becomes a burden.
+**Why not chosen:** nothing in the trials asked for it. It is the better choice once the old compiler becomes a burden.
 
 ### The same window, compiled in memory by PowerShell at each start (1C)
 
@@ -92,7 +115,7 @@ signing is closed to this licence, and Microsoft's own is open to single develop
 **Cons:** a hidden PowerShell that compiles code and calls Windows is what antivirus programs look for, and a policy that puts
 PowerShell into Constrained Language Mode refuses it entirely.
 
-**Open:** trial 2 runs it.
+**Why not chosen:** it was the way out if Windows had blocked a program of ours. It did not.
 
 ### Edge in `--app` or `--kiosk` mode, with a helper that changes its window from outside (1D)
 
@@ -102,7 +125,7 @@ PowerShell into Constrained Language Mode refuses it entirely.
 set, and one report agrees. Giving the keyboard back afterwards is allowed to a helper only by luck. How Chromium treats a click
 is no promise to anybody.
 
-**Open:** for a finger the source leaves it to Windows, and trial 3 shows it. If the style works there, this is the cheapest way.
+**Why not chosen:** a window of our own works, so there is no reason to rely on what Chromium promises to nobody. Not tried.
 
 ### Tauri or Electron
 
@@ -124,18 +147,7 @@ is no promise to anybody.
 
 **Cons:** a tap takes the keyboard, and "Done when" of B-108 is not met.
 
-**Open:** what is left if every trial fails.
-
-## Open Questions
-
-The owner answers them, with the results of the trials. The options and what each leads to are in the design of the change,
-under "Questions for the owner".
-
-1. What shows the dashboard on the Xeneon?
-2. On which computer does it have to work first, and what happens where a policy refuses it?
-
-What starts it at logon, who turns that on, and what happens after a crash are in points 3 and 4 above. They can be changed
-later without losing anything, so they are not asked. The owner can still say otherwise.
+**Why not chosen:** it stays the way for a computer whose policy refuses the program.
 
 ## Related Decisions
 
