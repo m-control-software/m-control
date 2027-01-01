@@ -1869,7 +1869,7 @@ taps.
 - He looks at the pictures before it is merged. The buttons are B-142.
 
 ### B-142 · Buttons of an open session: show the terminal, open the folder
-`todo` · M · deps: B-211
+`doing` · M · deps: B-211 · branch: b-142-buttons-of-an-open-session
 Cut from B-211 on 2027-01-01. The owner wants both buttons of the approved picture together with the view, and tries them on his Windows himself.
 The first is the hard one: the program that a session runs in has to come to the front, from a page in a browser or from the window of B-108, which never has
 the keyboard. Windows lets only some programs do that. Windows Terminal has many tabs in one window, and VS Code and the desktop app are other cases.
