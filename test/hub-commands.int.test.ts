@@ -66,6 +66,8 @@ describe('mctl hub start', { timeout: LIMIT }, () => {
     expect(await approve(port, await signIn(box.state, port))).toBe(200);
     expect(isAlive(hub?.pid as number)).toBe(true);
     expect(box.logLines()).toMatchObject([
+      // Which one it reads. The home of the test has none.
+      { level: 'info', event: 'claude-folder', is: 'home' },
       {
         level: 'info',
         event: 'started',
@@ -401,6 +403,7 @@ describe('mctl hub stop', { timeout: LIMIT }, () => {
       'logs',
     ]);
     expect(box.logLines().map((line) => line.event)).toEqual([
+      'claude-folder',
       'started',
       'stopping',
       'stopped',

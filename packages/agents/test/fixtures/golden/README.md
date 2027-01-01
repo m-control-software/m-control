@@ -9,6 +9,8 @@ from one by hand says so in `madeUp` of its first line.
 | `claude-code-sessions-windows-terminal.jsonl` | The 19 situations of `--part=terminal` |
 | `claude-code-sessions-windows-apps.jsonl` | The two of `--part=apps`: the desktop app and VS Code. Of `desktop-app` the second try counts; the first one has the mark `redo` |
 
+| `claude-code-sessions-windows-reused-pid.made-up.jsonl` | `forced-end` of the first file, changed by hand: the session waits for a permission, and when it is killed another program has its PID at once. Nobody can record that |
+
 What to know when you read them:
 
 - In the terminal file, an agent typed and pressed the keys in the place of the owner. The terminal was the classic console, not

@@ -119,7 +119,12 @@ describe.concurrent('the store of a hub', { timeout: LIMIT }, () => {
       expect(stdout).toContain(box.inState('devices.unreadable.json'));
     }
     const said = box.logLines().map(({ event }) => event);
-    expect(said).toEqual(['store-replaced', 'devices-lost', 'started']);
+    expect(said).toEqual([
+      'store-replaced',
+      'devices-lost',
+      'claude-folder',
+      'started',
+    ]);
     expect(JSON.stringify(box.logLines())).not.toContain('hub.damaged');
 
     const port = (await box.status())?.port ?? null;

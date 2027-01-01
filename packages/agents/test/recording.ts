@@ -1,0 +1,114 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { MadeUp } from './made-up-files';
+import { EIGHT } from './readings';
+
+/** What the recorder wrote, as far as a reader of session files needs it. */
+interface Line {
+  at: number;
+  mark?: 'begin' | 'end' | 'redo' | 'skipped';
+  situation?: string;
+  file?: string;
+  seen?: string;
+  fields?: Record<string, unknown>;
+  process?: string;
+  alive?: boolean;
+  start?: string | null;
+}
+
+/** A FILETIME of eight o'clock, when every recording begins here. */
+const BEGIN = BigInt(EIGHT) * 10_000n + 116_444_736_000_000_000n;
+const CWD: Record<string, string> = { D1: 'D:\\work\\play' };
+
+/** The stand-ins of a recording, as what a machine has: P3 is the process 1003. */
+export const pidOf = (name: string) => 1000 + Number(name.slice(1));
+const filetimeOf = (start: string) => String(BEGIN + BigInt(start));
+const contentOf = (fields: Record<string, unknown>) => ({
+  ...fields,
+  pid: pidOf(fields.pid as string),
+  cwd: CWD[fields.cwd as string],
+  procStart: filetimeOf(fields.procStart as string),
+  ...Object.fromEntries(
+    ['statusUpdatedAt', 'updatedAt', 'startedAt', 'promptedAt']
+      .filter((name) => fields[name] !== undefined)
+      .map((name) => [name, EIGHT + (fields[name] as number)])
+  ),
+});
+
+/** One recording: the session files and the processes at any time of it. */
+export class Recording {
+  readonly lines: Line[];
+  /** When a file or a process was seen to change. */
+  readonly changes: number[];
+  readonly situations: { name: string; from: number; to: number }[];
+
+  constructor(name: string) {
+    const file = path.join(__dirname, 'fixtures/golden', `${name}.jsonl`);
+    this.lines = fs
+      .readFileSync(file, 'utf-8')
+      .trimEnd()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Line);
+    this.changes = this.lines.flatMap((l) =>
+      l.file !== undefined || l.process !== undefined ? l.at : []
+    );
+    const ends = this.lines.filter((l) => l.mark === 'end');
+    this.situations = ends.map(({ situation, at: to }) => ({
+      name: situation as string,
+      from: this.lines
+        .filter((l) => l.mark === 'begin' && l.situation === situation)
+        .at(-1)!.at,
+      to,
+    }));
+  }
+
+  at(time: number) {
+    const folder: Record<string, unknown> = {};
+    const running: Record<number, string> = {};
+    for (const line of this.lines.filter((l) => l.at <= time)) {
+      if (line.file !== undefined) {
+        const pid = pidOf(line.file.slice(0, -'.json'.length));
+        delete folder[`${pid}.json`];
+        if (!line.fields) continue;
+        const content = contentOf(line.fields);
+        folder[`${pid}.json`] = content;
+        // The recorder looked at the process some ms later, and the file is from it.
+        running[pid] ??= content.procStart;
+      } else if (line.process !== undefined) {
+        const pid = pidOf(line.process);
+        if (line.alive) running[pid] = filetimeOf(line.start as string);
+        else delete running[pid];
+      }
+    }
+    return { folder, running };
+  }
+}
+
+/** The machine of a recording, whose clock begins `offset` ms after it. */
+export class Played extends MadeUp {
+  private readonly begin: number;
+
+  constructor(
+    readonly recording: Recording,
+    offset: number
+  ) {
+    super();
+    this.clock.set(offset);
+    this.begin = this.clock.elapsed() - offset;
+    let last = { time: -1, ...recording.at(-1) };
+    const now = () => {
+      if (last.time !== this.time)
+        last = { time: this.time, ...recording.at(this.time) };
+      return last;
+    };
+    Object.defineProperties(this, {
+      folder: { get: () => now().folder },
+      running: { get: () => now().running },
+    });
+  }
+
+  /** In the time of the recording. */
+  get time(): number {
+    return this.clock.elapsed() - this.begin;
+  }
+}

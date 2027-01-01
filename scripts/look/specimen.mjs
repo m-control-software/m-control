@@ -342,8 +342,8 @@ const LANES = {
       ${cannotSay}`
   ),
   none: lane(
-    html`<span class="t fs-head">No agents</span>
-      <p class="t long mute">Turn one on in Settings, under Agents.</p>`
+    html`<span class="t fs-head">No sessions</span>
+      <p class="t long mute">The hub sees none now.</p>`
   ),
   alert: lane(ALERT, 'need'),
   failed: lane(FAILED, 'fail'),

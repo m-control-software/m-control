@@ -90,7 +90,8 @@ class Runner {
     hubId: string,
     private readonly source: Source,
     private readonly clock: Clock,
-    private readonly onFault: OnFault
+    private readonly onFault: OnFault,
+    private readonly onRead: () => void
   ) {
     const { agent, profile, kind, perProcess, freshMs } = source;
     this.sessions = new Sessions({
@@ -130,9 +131,11 @@ class Runner {
       cancelLimit();
       abort.abort();
     };
+    const before = this.state;
     const beLate = () => {
       giveUp();
       this.fail('late', at, null);
+      this.tellRead(before, at);
     };
     const cancelLimit = clock.after(source.limitMs, beLate);
     this.open = { giveUp };
@@ -151,12 +154,24 @@ class Runner {
     // A thread that was busy has not run the timer yet.
     if (clock.elapsed() - at.elapsed > source.limitMs) return beLate();
     cancelLimit();
-    if (thrown) return this.fail('threw', at, thrown.error);
-    // Whatever goes wrong with an answer stays here. Outside, it would end the hub.
+    if (thrown) this.fail('threw', at, thrown.error);
+    else
+      // Whatever goes wrong with an answer stays here. Outside, it would end the hub.
+      try {
+        this.take(given, held.length, at);
+      } catch (error) {
+        this.fail('invalid', at, error);
+      }
+    this.tellRead(before, at);
+  }
+
+  /** What it throws is a failure of this source, and one that goes on is told once. */
+  private tellRead(before: Runner['state'], at: Moment): void {
     try {
-      this.take(given, held.length, at);
+      this.onRead();
     } catch (error) {
-      this.fail('invalid', at, error);
+      this.state = before;
+      this.fail('threw', at, error);
     }
   }
 
@@ -231,13 +246,22 @@ export class Sources {
     readonly clock: Clock;
     /** For the log. When it throws, the source of the fault counts as failed. */
     readonly onFault: OnFault;
+    /** After every read that has ended, taken or not. When it throws, that source counts as failed. */
+    readonly onRead?: () => void;
   }) {
     given.sources.forEach(refuseWithoutNumbers);
     given.sources.forEach(refuseTooShort);
     refuseTwoOfOne(given.sources);
     this.clock = given.clock;
     this.runners = given.sources.map(
-      (source) => new Runner(given.hubId, source, given.clock, given.onFault)
+      (source) =>
+        new Runner(
+          given.hubId,
+          source,
+          given.clock,
+          given.onFault,
+          given.onRead ?? (() => {})
+        )
     );
   }
 

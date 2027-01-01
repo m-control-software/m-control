@@ -5,7 +5,7 @@
 What the author of a client of the hub can rely on: the form and the meaning of everything that the hub and its
 clients send each other, and who gets in. A client is the dashboard, `mctl`, an agent hook or an app with a build of its
 own. The hub serves its health, the sign-in of a browser, the event stream and the page of the dashboard with its files so
-far. The stream has no session yet: the first ones come with B-109.
+far. Which sessions the stream has is in `hub`.
 
 ## Requirements
 

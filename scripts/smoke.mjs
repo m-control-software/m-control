@@ -64,6 +64,9 @@ const cwd = join(sandbox, 'work');
 for (const dir of [home, cwd]) mkdirSync(dir, { recursive: true });
 const env = { ...process.env, HOME: home, USERPROFILE: home };
 delete env.M_CONTROL_TOOLS_ROOT;
+// Or its hub would read the real sessions of whoever runs this.
+delete env.CLAUDE_CONFIG_DIR;
+delete env.M_CONTROL_START_TIMES;
 const configPath = join(home, '.m-control', 'config.json');
 
 /** `expectFail`: true for any non-zero exit, or the exact code expected. */
@@ -200,6 +203,14 @@ async function smokeHub() {
   const textOf = (app) =>
     readFileSync(join(bundleOf(alone, app), 'index.js'), 'utf-8');
   assert.match(textOf('hub'), HEAVY, 'the check below looks for nothing');
+  assert.match(
+    readFileSync(
+      join(bundleOf(alone, 'hub'), 'THIRD-PARTY-NOTICES.txt'),
+      'utf-8'
+    ),
+    /estruyf\/seshboard[^]*MIT License[^]*WITHOUT WARRANTY OF ANY KIND/,
+    'the licence of what the hub has from Seshboard is not next to it'
+  );
   assert.doesNotMatch(textOf('mctl'), HEAVY, 'mctl has zod or Hono in it');
 
   // Not the fixed ports: a hub of this machine can have it.

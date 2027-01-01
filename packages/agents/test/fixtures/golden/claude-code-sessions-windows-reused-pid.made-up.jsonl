@@ -1,0 +1,23 @@
+{"recording":"claude-code-sessions","format":1,"os":"windows","everyMs":250,"part":"only","startTimes":true,"madeUp":["Only the lines of forced-end, without its log","The session waits for a permission since 423930, where it was busy","At 428976 another program has the process id, and the recording has nobody there"]}
+{"at":414455,"mark":"begin","situation":"forced-end","try":1}
+{"at":419006,"folder":"rename","name":"P4.x.key.tmp.x"}
+{"at":419007,"folder":"change","name":"P4.x.key.tmp.x"}
+{"at":419007,"folder":"change","name":"P4.x.key.tmp.x"}
+{"at":419025,"folder":"rename","name":"P4.x.key.tmp.x"}
+{"at":419026,"folder":"rename","name":"P4.x.key"}
+{"at":419149,"folder":"rename","name":"P4.json"}
+{"at":419154,"file":"P4.json","by":"folder","seen":"appeared","fields":{"pid":"P4","sessionId":"S5","cwd":"D1","version":"2.1.358","kind":"interactive","entrypoint":"cli","startedAt":419149,"procStart":"4188811555"}}
+{"at":419155,"folder":"change","name":"P4.json"}
+{"at":419165,"process":"P4","alive":true,"start":"4188811555"}
+{"at":419178,"folder":"change","name":"P4.json"}
+{"at":419182,"file":"P4.json","by":"folder","seen":"changed","fields":{"pid":"P4","sessionId":"S5","cwd":"D1","version":"2.1.358","kind":"interactive","entrypoint":"cli","status":"idle","statusUpdatedAt":419064,"updatedAt":419064,"startedAt":419149,"procStart":"4188811555"}}
+{"at":419199,"folder":"change","name":"P4.json"}
+{"at":423274,"folder":"change","name":"P4.json"}
+{"at":423279,"file":"P4.json","by":"folder","seen":"changed","fields":{"pid":"P4","sessionId":"S5","cwd":"D1","version":"2.1.358","kind":"interactive","entrypoint":"cli","status":"idle","statusUpdatedAt":419064,"updatedAt":419064,"startedAt":419149,"promptedAt":423259,"procStart":"4188811555"}}
+{"at":423281,"folder":"change","name":"P4.json"}
+{"at":423286,"file":"P4.json","by":"folder","seen":"changed","fields":{"pid":"P4","sessionId":"S5","cwd":"D1","version":"2.1.358","kind":"interactive","entrypoint":"cli","status":"busy","statusUpdatedAt":423277,"updatedAt":423277,"startedAt":419149,"promptedAt":423259,"procStart":"4188811555"}}
+{"at":423933,"folder":"change","name":"P4.json"}
+{"at":423937,"file":"P4.json","by":"folder","seen":"changed","fields":{"pid":"P4","sessionId":"S5","cwd":"D1","version":"2.1.358","kind":"interactive","entrypoint":"cli","status":"waiting","waitingFor":"permission prompt","statusUpdatedAt":423930,"updatedAt":423932,"startedAt":419149,"promptedAt":423259,"procStart":"4188811555"}}
+{"at":428976,"process":"P4","alive":true,"start":"4289500000"}
+{"at":451399,"mark":"end","situation":"forced-end","try":1,"saw":["new-file","idle","busy","waiting"],"missed":["process-gone"]}
+{"end":true,"words":{},"names":[],"dropped":{"file":["asksForConvertedSkills","messagingSocketPath","name","nameSince","nameSource","peerFeatures","peerProtocol","pidDomain"],"log":[],"message":[]},"droppedOther":0}
