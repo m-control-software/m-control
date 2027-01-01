@@ -17,12 +17,21 @@ import {
 import type { AgentSession, Notice } from '@m-control/contracts';
 import type { LayoutId } from '@m-control/tokens';
 import { App } from '../app';
+import type { ChangeResult } from '../hub/change-settings';
 import { Hub, type HubState } from '../hub/hub';
 import { NoticesView } from '../hub/notices';
 import { Now } from '../now';
 import { Board } from '../shell/board';
 import { NoSuchPlace } from '../shell/no-such-place';
-import { ABOUT, BOARD, KEYBOARD, Places, SETTINGS } from '../shell/places';
+import {
+  ABOUT,
+  ALERTS,
+  APPEARANCE,
+  BOARD,
+  KEYBOARD,
+  Places,
+} from '../shell/places';
+import { AlertsPage } from '../shell/settings/alerts-page';
 import { AboutPage } from '../shell/settings/about-page';
 import { AppearancePage } from '../shell/settings/appearance-page';
 import { KeyboardPage } from '../shell/settings/keyboard-page';
@@ -42,6 +51,10 @@ export interface PageCase {
   sessions?: readonly AgentSession[];
   notices?: Notice['kind'][];
   isOpen?: boolean;
+  /** The two limits. Without them, the ones with the longest text. */
+  limits?: [alertMin: number, takeoverMin: number];
+  /** Somebody has pressed a button of the limits, and this came of it. */
+  pressed?: ChangeResult;
 }
 
 const LIVE: HubState = {
@@ -70,7 +83,8 @@ const EVERYWHERE: PageCase[] = [
   { name: 'no-agents', state: LIVE, place: [Board], notices: NOTICES },
   { name: 'signed-out', state: OUTSIDE[0], place: [Board] },
   ...[
-    { at: SETTINGS, page: AppearancePage },
+    { at: ALERTS, page: AlertsPage },
+    { at: APPEARANCE, page: AppearancePage },
     { at: KEYBOARD, page: KeyboardPage },
     { at: ABOUT, page: AboutPage },
   ].map(({ at, page }) => ({
@@ -82,9 +96,28 @@ const EVERYWHERE: PageCase[] = [
   })),
   { name: 'notices', state: LIVE, place: [], notices: NOTICES, isOpen: true },
 ];
+/** The section Alerts in every state: at its ends, and with each sentence that it can say. */
+const LIMITS: PageCase[] = (
+  [
+    { name: 'at-first', limits: [10, 30] },
+    { name: 'at-their-ends', limits: [115, 120] },
+    { name: 'silent', state: { is: 'silent' } },
+    { name: 'crossed', pressed: 'crossed' },
+    { name: 'failed', pressed: 'failed' },
+    { name: 'no-answer', pressed: 'no-answer' },
+  ] satisfies Partial<PageCase>[]
+).map(({ name, ...more }) => ({
+  name: `limits-${name}`,
+  state: LIVE,
+  place: [Settings, AlertsPage],
+  at: ALERTS,
+  sessions: ONE,
+  ...more,
+}));
 export const PAGES: Record<LayoutId, PageCase[]> = {
   strip: [
     ...EVERYWHERE,
+    ...LIMITS,
     ...NOTICES.map((kind) => ({
       name: `row-${kind}`,
       state: LIVE,
@@ -120,7 +153,15 @@ export class MadeUpPage implements OnInit {
   private readonly destroyed = inject(DestroyRef);
 
   ngOnInit(): void {
-    const { state, at = BOARD, sessions = [], notices, isOpen } = this.page();
+    const {
+      state,
+      at = BOARD,
+      sessions = [],
+      notices,
+      isOpen,
+      limits: [alertMin, takeoverMin] = [10, 120],
+      pressed = 'ok',
+    } = this.page();
     const elementInjector = Injector.create({
       parent: this.injector,
       providers: [
@@ -133,6 +174,8 @@ export class MadeUpPage implements OnInit {
             devices: signal(Array(12)),
             isDemo: signal(true),
             isOld: signal(state.is !== 'live'),
+            settings: signal({ alertMin, takeoverMin }),
+            changeSettings: () => Promise.resolve(pressed),
             notices: signal(notices ?? []),
             close: () => undefined,
           },
@@ -174,11 +217,17 @@ export class MadeUpPage implements OnInit {
     put(App, this.here);
     // Where the router puts them.
     afterNextRender(
-      () =>
+      () => {
         this.page().place.reduce<Element>(
           (into, component) => put(component, into),
           this.here.querySelector('.under')!
-        ),
+        );
+        if (this.page().pressed)
+          afterNextRender(
+            () => this.here.querySelector<HTMLElement>('.step .btn')?.click(),
+            { injector: this.injector }
+          );
+      },
       { injector: this.injector }
     );
   }

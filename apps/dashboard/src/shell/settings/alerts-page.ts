@@ -26,9 +26,11 @@ const ROWS: LimitName[] = ['alertMin', 'takeoverMin'];
       <div>
         @if (rows(); as rows) {
           <div class="limits" [style.--wait-mark-at]="bar().markAt + '%'">
-            <div class="wait"><i [style.width.%]="bar().part"></i></div>
-            <div class="limits-scale" aria-hidden="true">
-              <span>0</span><span>Alert</span><span>Takeover</span>
+            <div aria-hidden="true">
+              <div class="wait"><i [style.width.%]="bar().part"></i></div>
+              <div class="limits-scale">
+                <span>0</span><span>Alert</span><span>Takeover</span>
+              </div>
             </div>
             @for (row of rows; track row.name) {
               <mc-stepper
