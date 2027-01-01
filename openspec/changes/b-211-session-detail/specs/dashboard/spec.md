@@ -60,24 +60,24 @@ waits in full.
 - **WHEN** the last prompt is not in the first four answers of the hub
 - **THEN** the steps begin with a line that earlier steps are not shown, and a button that asks for them
 
-### Requirement: What waits is told by the status, and the log only says for what
+### Requirement: What waits is told by the status, and the place where it runs says for what
 The view SHALL light what waits only while the status of the session says that it waits, in the colour of "needs you",
-and nothing else. For a permission it SHALL show every call of the turn that has no result, in full with its line
-breaks, and SHALL say that it is probably the one, or one of them. Without such a call, and for a question that the
-conversation does not have, it SHALL say that the place where the session runs shows it. It SHALL never name a call as
-certain.
+and nothing else. For a permission it SHALL say that the session needs permission and that the place where it runs
+shows for what. Below that it SHALL show every call of the turn that has no result, in full with its line breaks, as
+what is open right now. For a question that the conversation does not have, it SHALL say that the place where the
+session runs shows it. It SHALL never say or hint that an open call is the one that waits.
 
 #### Scenario: A permission, and the log has nothing
 - **WHEN** a session in a terminal waits for a permission, and every call of its turn has a result
 - **THEN** the view says that it needs permission and that the terminal shows for what, lit, and names no call
 
 #### Scenario: One open call
-- **WHEN** a session waits for a permission, and one call has no result: a command of three lines
-- **THEN** the view says "probably for", and shows all three lines
+- **WHEN** a session in a terminal waits for a permission, and one call has no result: a command of three lines
+- **THEN** the view says the same, and below it "Open right now:" with all three lines
 
 #### Scenario: Three open calls
 - **WHEN** a session waits for a permission, and three calls of one answer have no result
-- **THEN** the view shows all three and says that one of them waits, and lights none more than another
+- **THEN** the view shows all three below "Open right now:", and sets none of them apart
 
 #### Scenario: A question that is not in the log
 - **WHEN** a session in a terminal needs an answer, and its conversation ends with a result
