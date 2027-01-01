@@ -10,7 +10,9 @@
 param(
     [Parameter(Mandatory = $true)][string]$Folder,
     # Does not ask before the download: the user has said yes already, or it is CI.
-    [switch]$Yes
+    [switch]$Yes,
+    # For scripts/smoke-kiosk.mjs, which makes a window that it can look into.
+    [string]$Define = ''
 )
 
 Set-StrictMode -Version Latest
@@ -84,6 +86,7 @@ $arguments = @(
     '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
     "/r:$(Join-Path $Folder 'Microsoft.Web.WebView2.Core.dll')", "/r:$(Join-Path $Folder 'Microsoft.Web.WebView2.WinForms.dll')",
     (Join-Path $Source '*.cs'))
+if ($Define) { $arguments = @("/define:$Define") + $arguments }
 & $csc $arguments | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'The window was not compiled. What the compiler said is above.' }
 Write-Host "Compiled m-control-window.exe ($((Get-Item -LiteralPath $program).Length) bytes, signed by nobody)."

@@ -17,6 +17,7 @@
 // Isolation: as in smoke.mjs, a throwaway HOME, and a throwaway LOCALAPPDATA.
 // Exit codes: 0 fine or nothing to check here, 1 a problem, 2 the check could not run.
 
+/* global devicePixelRatio, innerHeight, innerWidth, location */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -90,8 +91,8 @@ const env = {
   USERPROFILE: sandbox,
   LOCALAPPDATA: sandbox,
   M_CONTROL_HUB_PORT: String(await freePort()),
-  // A door of WebView2 itself, for whoever tests a program: this script looks into the page through it.
-  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${debugPort}`,
+  // This script looks into the page through it. Only a window that is compiled with SMOKE reads it.
+  SMOKE_BROWSER_ARGUMENTS: `--remote-debugging-port=${debugPort}`,
 };
 delete env.M_CONTROL_STATE_DIR;
 delete env.CLAUDE_CONFIG_DIR;
@@ -126,16 +127,17 @@ function run(command, args, wanted = 0) {
   return said;
 }
 const hub = (...args) => run(process.execPath, [mctlFile, 'hub', ...args]);
-const tryIt = (args, wanted) =>
+const script = (name, args, wanted) =>
   run(
     'powershell',
     [
       ...['-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File'],
-      join(repoRoot, 'scripts', 'kiosk-try.ps1'),
+      join(repoRoot, 'scripts', name),
       ...args,
     ],
     wanted
   );
+const tryIt = (args, wanted) => script('kiosk-try.ps1', args, wanted);
 
 /** Waits until something is true, and gives it. */
 async function until(what, ask, limit = LIMIT) {
@@ -189,6 +191,7 @@ async function check() {
   assert.match(said, /No window: no screen is CRXED00\./);
   assert.ok(!existsSync(logFile), 'a window was started without its screen');
   assert.match(run(process.execPath, [mctlFile, 'hub', 'status'], 1), /No hub/);
+  script('kiosk-build.ps1', ['-Folder', folder, '-Define', 'SMOKE']);
   done('compiled. Without a Xeneon nothing is shown, and no hub is started');
 
   const hands = await started.add(startHands, (one) => one.end());
