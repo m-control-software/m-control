@@ -1503,7 +1503,7 @@ Merged on 2026-12-31 as 1750cae (#75), verified there three times, also with the
 force", and "that has ended" is what is true; `pnpm leaks` does not find a user's folder in the name of a file such as `x/home/<name>/a.txt`, and stops a made-up address in a comment when its domain is none for examples.
 
 ### B-108 · Xeneon kiosk window and autostart on Windows
-`doing` · M · deps: B-116, B-123, O-6, O-19 · branch: b-108-xeneon-kiosk-window-and-autostart-on-windo
+`doing` · M · deps: B-116, B-123, O-6, O-19
 **The first question is answered (O-6, 2026-12-31): a tap in a browser on the Xeneon takes the focus,** and the letters no longer reach the window that the owner types in. So a plain browser is not enough, and this is an M: a proposal
 first, with the ways side by side and a trial of each on the owner's machine before one is chosen. A native window is the first compiled Windows program of this repository: who builds it, how an install gets it, and what a company laptop
 says to an unsigned one belong into the proposal, and into an ADR.
@@ -1525,6 +1525,15 @@ Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
 **2027-01-01, the owner:** his two trials are enough, so this is merged without another one, in two parts: the window, then the installer and the
 autostart. The autostart is off until he turns it on. The window is for any screen that the user names, and the hub at logon does not need the window (B-141).
+**Part 1, the window, was merged on 2027-01-01 as ba536dc (#82).** It is `apps/kiosk`, and runs from a checkout with `scripts/kiosk-try.ps1`. The one
+"keyboard" in the log of the trials was a false alarm. Part 2 is groups 3 to 5 of its `tasks.md`, on a branch of its own. From the verifier of part 1, before it runs at every logon:
+- It asks for the name of the program with the keyboard four times a second (`Window.cs`). Ask only after a change, and measure the CPU at rest.
+- After a restart of its engine while no hub runs, it stays blank (`Window.cs`, `failures`).
+- A screen that was named is covered also when it has become the primary one, and a name such as `\\.\DISPLAY2` follows the cable. Decide what the config may hold, and give the window a way to be closed from the screen.
+- No test for another version of the page, for the log that is full, and for a demo hub that runs alone.
+- Every run on Windows downloads the SDK of 9 MB: cache it by its hash. A slow runner leaves 180 s of the 600.
+- `kiosk-try.ps1 -Remove` leaves a device when the last run never signed in, and stops a hub that the user has started later. `Hands.cs` says a letter every 20 ms, and it is about 100.
+- In CI, a click of the mouse 300 ms after a drag with a finger did not reach the page, twice. The cause is open.
 
 ### B-109 · First real slice: Claude sessions as tiles
 `done` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16
