@@ -5,7 +5,7 @@ import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
- * What the window for the Xeneon decides by itself: its screen, its addresses, its log. The tests are in C#, in
+ * What the window that covers one screen decides by itself: its screen, its addresses, its log. The tests are in C#, in
  * apps/kiosk/test/RulesTests.cs, and the compiler of Windows compiles them here as the installer compiles the window.
  * The window itself, with a finger and the real WebView2: scripts/smoke-kiosk.mjs.
  */

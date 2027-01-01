@@ -159,7 +159,7 @@ namespace MControl.Kiosk
             {
                 case WM_GETMINMAXINFO:
                     // Windows caps a window at about the size of the primary screen, and that one can be narrower
-                    // than the Xeneon. The two numbers are ptMaxTrackSize of MINMAXINFO.
+                    // than this one. The two numbers are ptMaxTrackSize of MINMAXINFO.
                     Marshal.WriteInt32(m.LParam, 32, 16000);
                     Marshal.WriteInt32(m.LParam, 36, 16000);
                     break;

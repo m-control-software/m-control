@@ -11,7 +11,8 @@ spec `kiosk-window`.
   `WM_POINTERACTIVATE` are beside it. Nothing may call `Activate`, `Focus` or `SetForegroundWindow` on it.
 - **Never conclude from a message who has the keyboard.** At the first tap `WM_ACTIVATE` and the event for a new foreground window both
   name this one, and the keyboard is still elsewhere. Ask `GetForegroundWindow`.
-- **No screen, no window.** The screen is found by the id of its model. In doubt there is none, and the log says why.
+- **No screen, no window.** The user names the screen, by the id of its model or its name. The Xeneon Edge is only what is taken when he names
+  none, so nothing here may need it, its size or a touch screen. In doubt there is no window, and the log says why and how to name one.
 - **The hub is reached through `mctl hub open --no-browser`**, which talks only to a hub that has proven itself. Never add `--demo`, and never
   show an address that `mctl` did not give.
 - **The log is pasted by people:** no path, no name of a user, no title of a window or of a session, no code. `Clean` in `src/Rules.cs`

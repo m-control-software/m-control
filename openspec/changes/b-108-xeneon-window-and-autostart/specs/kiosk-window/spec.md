@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The dashboard in a window of its own that covers one named screen, such as the Xeneon Edge, so that the screen can be touched
+The dashboard in a window of its own that covers one screen of any size, which the user names, so that the screen can be touched
 while the user types somewhere else. Windows only.
 
 ## ADDED Requirements
@@ -28,10 +28,21 @@ all the same, it SHALL give it back to the window that had it.
 - **WHEN** the board has more sessions than fit, and the user drags it with a finger while another window has the keyboard
 - **THEN** the board scrolls, and the other window keeps the keyboard
 
+### Requirement: The user names the screen
+The user SHALL be able to name the screen for the window, by its model or by the name that the system gives it. When he names none, the
+window SHALL take a Xeneon Edge. It SHALL cover the primary screen only when the user has named that one.
+
+#### Scenario: Any screen
+- **WHEN** the user names a screen that is no Xeneon Edge, has another size and cannot be touched
+- **THEN** the window covers it and shows the dashboard in the layout for that size
+
+#### Scenario: Only asked
+- **WHEN** the user asks the program which screen it would take
+- **THEN** it lists the attached screens and names the one, or says why there is none, and shows no window
+
 ### Requirement: The window is on its screen and on no other
-The window SHALL cover the whole of the screen that it is for, and SHALL find that screen by what the screen is, not by its
-number or its position. The user SHALL be able to name another screen than the Xeneon Edge. When that screen is not attached, when more than
-one screen matches, or when another monitor shows the same picture, there SHALL be no window on any screen. It SHALL never cover the primary screen unless the user has named that screen.
+The window SHALL cover the whole of its screen, and SHALL find it by what the user has named, not by its position. When that screen is not
+attached, when more than one matches, or when another monitor shows the same picture, there SHALL be no window on any screen.
 
 #### Scenario: The screen is there
 - **WHEN** the screen is attached and the window starts
@@ -39,7 +50,7 @@ one screen matches, or when another monitor shows the same picture, there SHALL 
 
 #### Scenario: The screen is not there
 - **WHEN** the screen is not attached and the window starts
-- **THEN** no window is shown on any screen, and the hub runs as it would with the screen
+- **THEN** no window is shown on any screen, the hub runs as it would with the screen, and the user can find out how to name another one
 
 #### Scenario: Another screen has its place
 - **WHEN** the screens are attached in another order, or the user has moved them in the settings of the system
@@ -52,10 +63,6 @@ one screen matches, or when another monitor shows the same picture, there SHALL 
 #### Scenario: The screen shows the picture of another one
 - **WHEN** the system shows the same picture on the screen and on another one
 - **THEN** no window is shown, and the user can find out why
-
-#### Scenario: Only asked
-- **WHEN** the user asks the program which screen it would take
-- **THEN** it lists the attached screens and names the one, or says why there is none, and shows no window
 
 ### Requirement: The window comes back by itself
 After the computer wakes up, after the user unlocks it, after the screen was unplugged and plugged in again, and after its

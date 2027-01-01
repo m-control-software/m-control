@@ -1,6 +1,6 @@
-# The window for the Xeneon
+# A window that covers one screen
 
-A window that covers one screen, such as the Xeneon Edge, and shows the dashboard. You can touch it while you type somewhere else: the
+It covers a screen that you name, such as a small touch screen below your monitor, and shows the dashboard. You can touch it while you type somewhere else: the
 letters go on arriving where you type. Windows only.
 
 **So far it runs from a checkout.** The installer does not know it yet, and nothing starts it at logon.
@@ -16,7 +16,8 @@ powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\kiosk-try.ps1
 
 1. It asks before it downloads the WebView2 SDK of Microsoft, 9 MB. Its hash is checked.
 2. It compiles the window on your computer, with the compiler of Windows. Nobody has signed it, so an antivirus may say something.
-3. It lists your screens. Without a Xeneon it stops here, and nothing is shown or started.
+3. It lists your screens, and takes the one of `-Screen`. Without `-Screen` it looks for a Xeneon Edge. When the screen is not there it stops
+   here, and nothing is shown or started.
 4. It starts the hub of the checkout when none runs, with your real sessions, and shows the window.
 
 To end the window and to remove everything that was made:
@@ -27,11 +28,14 @@ powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\kiosk-try.ps1 
 
 Everything is in `%LOCALAPPDATA%\m-control-window-checkout`. The window is one browser more in `mctl hub devices`, and `-Remove` signs it out.
 
-## Another screen
+## Which screen
 
 `-Screen` takes the id of a model or the name of a screen, as the list of the script shows them: `-Screen DEL5678` or
-`-Screen '\\.\DISPLAY2'`. The id is better: the name changes with the cable. Your primary screen is covered only when you name it, and then
+`-Screen '\\.\DISPLAY2'`. Any size from 640 × 240 will do, and it need not be a touch screen. The id is better: the name changes with the cable. Your primary screen is covered only when you name it, and then
 the window lies over everything there.
+
+**For a place on a normal monitor,** such as a zone of FancyZones, or to open the board now and then, this window is the wrong one: it has no title
+bar, is in no taskbar and lies on top. Install the page as an app of Edge or Chrome there (`mctl hub open`, then the button in the address bar).
 
 ## What it does by itself
 

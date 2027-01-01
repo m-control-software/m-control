@@ -68,7 +68,9 @@ namespace MControl.Kiosk.Tests
             Test("the screen is not there", delegate
             {
                 Chooses(null, null, laptop, desk);
-                Equal("no screen is CRXED00", WhyNot(null, laptop, desk));
+                Equal("no screen was named, and the one that is taken then, a Xeneon Edge (CRXED00), is not there. Name another one with --screen, by its model or its name",
+                    WhyNot(null, laptop, desk));
+                Equal("no screen is ABC0001. Name another one with --screen, by its model or its name", WhyNot("ABC0001", laptop, desk));
             });
             Test("no screen at all", delegate { Chooses(null, null); });
             Test("another screen has its place", delegate { Chooses("DISPLAY7", null, desk, Of("DISPLAY7", "CRXED00", false), Of("DISPLAY2", "LEN1234", true)); });
@@ -86,8 +88,8 @@ namespace MControl.Kiosk.Tests
                 Chooses("DISPLAY1", @"\\.\DISPLAY1", laptop, desk);
             });
             Test("a screen that the user has named, in other letters", delegate { Chooses("DISPLAY3", "del5678", laptop, desk, Of("DISPLAY2", "CRXED00", false)); });
-            Test("the Xeneon is not taken when the user has named another one that is away", delegate { Chooses(null, "DEL5678", laptop, Of("DISPLAY2", "CRXED00", false)); });
-            Test("a Xeneon that shows the picture of another screen", delegate
+            Test("the default is not taken when the user has named another one that is away", delegate { Chooses(null, "DEL5678", laptop, Of("DISPLAY2", "CRXED00", false)); });
+            Test("a screen that shows the picture of another screen", delegate
             {
                 Chooses(null, null, Of("DISPLAY1", "LEN1234+CRXED00", false));
                 Chooses("DISPLAY1", @"\\.\DISPLAY1", Of("DISPLAY1", "LEN1234+CRXED00", false));

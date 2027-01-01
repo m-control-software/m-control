@@ -1,13 +1,14 @@
-// The window for the Xeneon (apps/kiosk) on a real Windows, with the real WebView2 and the built hub. `pnpm verify` runs it
+// The window that covers one screen (apps/kiosk) on a real Windows, with the real WebView2 and the built hub. `pnpm verify` runs it
 // after the build. Only here does anything touch the window: a finger, while somebody types in another window.
 //
-//   1. Without a Xeneon, the script for a checkout says so, and nothing is shown or started.
+//   1. Without its screen, the script for a checkout says so, and nothing is shown or started.
 //   2. No hub: the window shows its own page. The hub starts: the dashboard comes, signed in.
-//   3. Taps, a drag and a click of the mouse, while somebody types elsewhere: the page reacts, and every letter arrives there.
+//   3. Taps and a click of the mouse, while somebody types elsewhere: the page reacts, and every letter arrives there.
 //   4. The page asks for another address and another window, and gets neither.
 //   5. When the window gets the keyboard all the same, its log says who had it, and it goes back.
 //   6. The hub stops and starts: the dashboard comes back, as the same device.
-//   7. The screen gets another size, and the engine of WebView2 is ended by force: the window is whole again.
+//   7. The screen gets another size, and a finger scrolls there while somebody types.
+//      The engine of WebView2 is ended by force: the window is whole again.
 //   8. A second window is not started, and the log has no path, no user and no code.
 //   9. The script for a checkout shows the window, and removes everything again.
 //
@@ -17,7 +18,7 @@
 // Isolation: as in smoke.mjs, a throwaway HOME, and a throwaway LOCALAPPDATA.
 // Exit codes: 0 fine or nothing to check here, 1 a problem, 2 the check could not run.
 
-/* global devicePixelRatio, innerHeight, innerWidth, location */
+/* global devicePixelRatio, document, innerHeight, innerWidth, location */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -188,11 +189,11 @@ function assertNoLoss(letters) {
 
 async function check() {
   const said = tryIt(['-Yes'], 1);
-  assert.match(said, /No window: no screen is CRXED00\./);
+  assert.match(said, /No window: no screen was named/);
   assert.ok(!existsSync(logFile), 'a window was started without its screen');
   assert.match(run(process.execPath, [mctlFile, 'hub', 'status'], 1), /No hub/);
   script('kiosk-build.ps1', ['-Folder', folder, '-Define', 'SMOKE']);
-  done('compiled. Without a Xeneon nothing is shown, and no hub is started');
+  done('compiled. Without its screen nothing is shown, and no hub is started');
 
   const hands = await started.add(startHands, (one) => one.end());
   assert.equal(await hands.do('click'), TYPED_IN);
@@ -235,20 +236,18 @@ async function check() {
   }
   const link = (name) => page.getByRole('link', { name, exact: true });
   await hands.do('type');
-  for (const name of ['Settings', 'Appearance', 'About', 'Keyboard']) {
+  await hands.do(`mouse ${await at(link('Settings'))}`);
+  await until('a click opens the settings', () => /settings/.test(page.url()));
+  for (const name of ['Appearance', 'About', 'Keyboard', 'Alerts']) {
     const before = page.url();
     await hands.do(`tap ${await at(link(name))}`);
-    await until(`a tap opens ${name}`, () => page.url() !== before, 5000);
+    await until(`a tap opens ${name}`, () => page.url() !== before);
   }
-  await hands.do('drag 300 400 -200');
-  await pause(300);
-  await hands.do(`mouse ${await at(link('Alerts'))}`);
-  await until('a click opens Alerts', () => /alerts/.test(page.url()), 5000);
   const taps = assertNoLoss(await hands.do('letters'));
   assert.equal(await hands.do('foreground'), TYPED_IN);
   assert.doesNotMatch(readLog(), /HAS THE KEYBOARD/);
   done(
-    `4 taps and a click opened what they hit, and ${taps} of ${taps} letters arrived`
+    `a click and 4 taps opened what they hit, and ${taps} of ${taps} letters arrived`
   );
 
   const address = page.url();
@@ -272,7 +271,7 @@ async function check() {
   let from = readLog().length;
   hub('stop');
   await logged(/the hub does not answer, and the dashboard says so/, from);
-  await page.getByText('The hub does not answer.').waitFor();
+  await page.getByText('The hub does not answer.', { exact: true }).waitFor();
   hub('start');
   await logged(/the hub answers again/, from);
   await logged(new RegExp(`signed in as the device ${device}`), from);
@@ -282,27 +281,39 @@ async function check() {
   );
 
   const [was, , ...sizes] = (await hands.do('screen')).split(' ');
-  const other = sizes.find((size) => size !== was);
-  if (other) {
-    from = readLog().length;
-    const changed = await hands.do(`screen ${other.replace('x', ' ')}`);
-    if (changed === 'result 0') {
-      await logged(new RegExp(`the window is ${other} at 0,0`), from);
-      await until(
-        'the page has the new size',
-        async () =>
-          (await page.evaluate(
-            () =>
-              `${innerWidth * devicePixelRatio}x${innerHeight * devicePixelRatio}`
-          )) === other
-      );
-      done(`the screen went from ${was} to ${other}, and the window with it`);
-    } else
-      console.log(`  NOT CHECKED: another size of the screen (${changed})`);
-  } else
-    console.log(
-      '  NOT CHECKED: another size of the screen, this one has only one'
+  // A small one: the settings have to scroll there.
+  const other = sizes.find((size) => size === '640x480');
+  assert.ok(other && other !== was, `this screen has only ${was} ${sizes}`);
+  from = readLog().length;
+  assert.equal(await hands.do(`screen ${other.replace('x', ' ')}`), 'result 0');
+  await logged(new RegExp(`the window is ${other} at 0,0`), from);
+  await until(
+    'the page has the new size',
+    async () =>
+      (await page.evaluate(
+        () =>
+          `${innerWidth * devicePixelRatio}x${innerHeight * devicePixelRatio}`
+      )) === other
+  );
+  done(`the screen went from ${was} to ${other}, and the window with it`);
+
+  await page.evaluate(() => {
+    location.hash = '#/settings/appearance';
+    document.addEventListener(
+      'scroll',
+      ({ target }) => (document.title = `at ${Math.round(target.scrollTop)}`),
+      { capture: true }
     );
+  });
+  await page.locator('mc-appearance-page').waitFor();
+  const [x, y] = (await at(page.locator('mc-appearance-page'))).split(' ');
+  await hands.do('type');
+  await hands.do(`drag ${x} ${Math.min(Number(y), 440)} -200`);
+  await until('a finger scrolls', async () =>
+    /^at [1-9]/.test(await page.title())
+  );
+  const scrolled = assertNoLoss(await hands.do('letters'));
+  done(`a finger scrolled, and ${scrolled} of ${scrolled} letters arrived`);
 
   from = readLog().length;
   const session = await browser.newBrowserCDPSession();
