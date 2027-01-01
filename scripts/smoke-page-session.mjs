@@ -14,6 +14,8 @@
 //   6. The hub goes and comes back: the view says so, and keeps its text.
 
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { showDemo } from '@m-control/core';
 import { WINDOWS, checkWindow, resizeWindow } from './smoke-page-shell.mjs';
 
 /** What may scroll: the text, a piece of code in it, the lane, and the board below, which nobody sees. */
@@ -320,13 +322,14 @@ async function checkOtherWidth(tab) {
     });
   const before = await top();
   assert.ok(before > 5, 'somewhere in the middle');
-  for (const name of ['Whole window', 'Show the lane']) {
-    await tab.getByRole('button', { name }).click();
+  // In the narrow ones the same text has twice as many lines.
+  for (const [width, height] of [[640, 700], [960, 480], STRIP]) {
+    await resizeWindow(tab, width, height);
     await settle(tab);
     const now = await top();
     assert.ok(
-      Math.abs(now - before) <= 1,
-      `after "${name}" the part ${now} is at the top, and it was ${before}`
+      Math.abs(now - before) <= 2,
+      `in ${width} × ${height} the part ${now} is at the top, and it was ${before}`
     );
   }
   await close(tab);
@@ -465,7 +468,7 @@ async function checkHostile(tab) {
   );
 }
 
-async function checkHubGone(tab, hub) {
+async function checkHubGone(tab, { hub, start }) {
   await resizeWindow(tab, ...STRIP);
   await open(tab, 'Crash on cold start');
   const text = await tab.locator('.session-main').innerText();
@@ -474,7 +477,7 @@ async function checkHubGone(tab, hub) {
   await says.waitFor();
   assert.equal(await tab.locator('.session-main').innerText(), text);
   assert.equal(await tab.locator('mc-session [data-surface]').count(), 0);
-  hub('start', '--demo=open-session');
+  await start();
   await says.waitFor({ state: 'detached' });
   assert.equal(await tab.locator('.session-main').innerText(), text);
   await close(tab);
@@ -494,9 +497,24 @@ const renameAll = (tab) =>
     });
   });
 
-export async function checkSession({ hub, newContext, openTab, openFile }) {
+export async function checkSession({
+  hub,
+  stateDir,
+  newContext,
+  openTab,
+  openFile,
+}) {
+  /** One frame that stays: the scene begins again after its last one, and then each log is another one. */
+  const start = async () => {
+    hub('start', '--demo=open-session');
+    const { outcome } = await showDemo(join(stateDir, 'demo'), {
+      scene: 'open-session',
+      frame: 0,
+    });
+    assert.equal(outcome, 'shown');
+  };
   hub('stop', '--demo');
-  hub('start', '--demo=open-session');
+  await start();
   const visit = async (options, prepare) => {
     const opened = await openTab(await newContext(options));
     await prepare?.(opened.tab);
@@ -522,7 +540,7 @@ export async function checkSession({ hub, newContext, openTab, openFile }) {
   assert.deepEqual(long.reports, [], 'long names: the browser reports');
   await long.tab.context().close();
   // A hub that is gone is in what the browser reports.
-  await checkHubGone(mouse.tab, hub);
+  await checkHubGone(mouse.tab, { hub, start });
   await mouse.tab.context().close();
   // As it was, for who comes next.
   hub('stop', '--demo');

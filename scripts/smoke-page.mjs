@@ -256,7 +256,13 @@ async function check() {
     openTab,
     openFile,
   });
-  await checkSession({ hub, newContext: inWindowed, openTab, openFile });
+  await checkSession({
+    hub,
+    stateDir,
+    newContext: inWindowed,
+    openTab,
+    openFile,
+  });
   await windowed.close();
   await checkLimits({ hub, newContext, openTab, openFile });
   await checkDevices({ hub, newContext, openTab, openFile });
