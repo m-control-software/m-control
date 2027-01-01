@@ -1,5 +1,6 @@
 import {
   type Clock,
+  type LogFiles,
   type SessionFiles,
   claudeRegistry,
 } from '@m-control/agents';
@@ -94,7 +95,7 @@ export async function checkHub<
         );
       }
 
-  await readOnce(board, devices.hubId, reader);
+  await readTwice(board, devices.hubId, reader);
 
   // No port is opened: the API gets the requests in memory. Any address does.
   const address = addressOf(1);
@@ -178,7 +179,7 @@ export async function checkHub<
     ['The stream', 'start, snapshot', await listen(devices.cliCredential)],
     [
       'The stream with two sessions that were read',
-      'awaiting-permission, working',
+      'awaiting-permission, done',
       read,
     ],
     [
@@ -246,22 +247,31 @@ const trialsIn = (sessions: AgentSession[]) =>
     .join(', ');
 
 /**
- * One read of two session files that are only here, through everything that a hub runs for one. No
- * folder is read, no process is looked at, and no program is started.
+ * Two reads of two session files and one log that are only here, through everything that a hub runs for
+ * them: between the two, one session finishes its turn. No folder is read, no process is looked at,
+ * and no program is started.
  */
-async function readOnce(
+async function readTwice(
   board: Board,
   hubId: string,
   reader: typeof claudeRegistry
 ): Promise<void> {
-  const says = { cwd: `/${TRIAL}`, procStart: '1' };
+  const answeredAt = Date.now();
+  const log = `${JSON.stringify({
+    type: 'assistant',
+    timestamp: new Date(answeredAt).toISOString(),
+    message: { stop_reason: 'end_turn' },
+  })}\n`;
+  const fileOf = (more: object) =>
+    JSON.stringify({ cwd: `/${TRIAL}`, procStart: '1', ...more });
+  const turn = {
+    sessionId: TRIAL,
+    status: 'busy',
+    statusUpdatedAt: answeredAt - 1000,
+  };
   const contents: Record<string, string> = {
-    '1.json': JSON.stringify({ ...says, status: 'busy' }),
-    '2.json': JSON.stringify({
-      ...says,
-      status: 'waiting',
-      waitingFor: 'permission prompt',
-    }),
+    '1.json': fileOf(turn),
+    '2.json': fileOf({ status: 'waiting', waitingFor: 'permission prompt' }),
   };
   // These timers keep the trial alive. Without them, one that waits for ever would end as if all was well.
   const clock: Clock = {
@@ -276,8 +286,16 @@ async function readOnce(
     look: async (name) => ({ bytes: contents[name].length }),
     read: async (name) => contents[name],
   };
+  const logs: LogFiles = {
+    folders: async () => [TRIAL],
+    look: async () => ({ isFile: true, bytes: log.length, changedAt: 1 }),
+    readEnd: async () => ({ text: log, isWhole: true }),
+  };
   const source = reader({
     files,
+    logs,
+    // Whatever is wrong shows in what the stream has.
+    onLogNotRead: () => undefined,
     processes: {
       isThere: () => true,
       started: async (pids) => new Map(pids.map((pid) => [pid, '1'])),
@@ -290,17 +308,23 @@ async function readOnce(
   });
   await new Promise<void>((resolve) => {
     const nothing = () => undefined;
+    let isLast = false;
     const reading = showSessionsOf({
-      source,
+      // Nobody has to wait a second for the second read.
+      source: { ...source, everyMs: 1 },
       board,
       hubId,
       clock,
-      // Whatever is wrong shows in what the stream has.
-      onFault: nothing,
+      // A second read would not be better.
+      onFault: () => (isLast = true),
       onNotShown: nothing,
       onRead: () => {
-        reading.stop();
-        resolve();
+        contents['1.json'] = fileOf({ ...turn, status: 'idle' });
+        if (isLast) {
+          reading.stop();
+          resolve();
+        }
+        isLast = true;
       },
     });
   });

@@ -100,6 +100,11 @@ export function tellNotice(log: Pick<Log, 'write'>, notice: ClaudeNotice) {
     const level = notice.is === 'network' ? 'warn' : 'info';
     return log.write(level, 'claude-folder', { is: notice.is });
   }
+  if (notice.about === 'session-log')
+    return log.write('warn', 'session-log-not-read', {
+      is: notice.is,
+      pid: notice.pid,
+    });
   const isFine = notice.is === 'ready' || notice.is === 'off';
   log.write(isFine ? 'info' : 'warn', 'start-times', {
     is: notice.is,

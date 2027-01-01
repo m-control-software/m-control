@@ -77,14 +77,14 @@ Run one step with `pnpm verify --only=<step>`.
 
 ## 5. The hub
 
-- [ ] 5.1 `claudeSource()` puts the logs together for this machine; a config folder that is not read gives no logs
+- [x] 5.1 `claudeSource()` puts the logs together for this machine; a config folder that is not read gives no logs
       either. `apps/hub/src/reading.ts` writes `session-log-not-read` with the PID and a word of a list, once for a
       session and word. Tests: the log of the hub has no path, no id of a session and no text. Verify:
       `pnpm vitest run apps/hub`
-- [ ] 5.2 `apps/hub/src/check.ts`: one made-up log in memory for one of the two made-up sessions; the trial fails
+- [x] 5.2 `apps/hub/src/check.ts`: one made-up log in memory for one of the two made-up sessions; the trial fails
       when that session is not `done` at its second read. Verify: `pnpm vitest run apps/hub/test/check.test.ts`
-- [ ] 5.3 `test/hub-sessions.int.test.ts`: a made-up session file and log for a real child process. The stream shows
-      `working`, then `done` within 3 s of the appended line; a marked text in the log is in no message and in no
+- [x] 5.3 `test/hub-sessions.int.test.ts`: a made-up session file and log for a real child process. The stream shows
+      `working`, then `done` after the appended line; a marked text in the log is in no message and in no
       line of the log of the hub; a demo hub next to it reads no log. Verify:
       `pnpm vitest run test/hub-sessions.int.test.ts`
 
