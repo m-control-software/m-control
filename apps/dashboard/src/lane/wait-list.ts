@@ -47,7 +47,7 @@ import { moreWait, waitRow } from './words';
           @if (one.hidden) {
             <li class="waits-more">{{ one.hidden }}</li>
           }
-          <li>
+          <li class="waits-item">
             <button
               type="button"
               class="waits-row"

@@ -126,13 +126,18 @@ mc-wait-list ul {
   touch-action: manipulation;
 }
 
-/* As high in every row, so that what fits is known before it is drawn. */
+/* Every row is as high as the others, so that what fits is known before it is drawn. */
+.waits-item {
+  box-sizing: border-box;
+  display: grid;
+  height: var(--waits-row);
+  padding-bottom: var(--line-hair);
+  border-top: var(--line-hair) solid var(--c-edge);
+}
+
 .waits-row {
   gap: var(--sp-3);
-  width: 100%;
-  height: var(--waits-row);
   padding: 0;
-  border-top: var(--line-hair) solid var(--c-edge);
   background: transparent;
   color: inherit;
 }

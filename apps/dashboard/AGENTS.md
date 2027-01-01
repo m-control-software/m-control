@@ -46,8 +46,8 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
   itself (`LimitsChanges`).
 - **A control that does nothing now has `aria-disabled`,** never `disabled`: it would lose the focus, and the next arrow key would begin
   at the top of the page.
-- Every sentence about the hub is in `src/hub/words.ts`, of a tile in `src/tile/words.ts`, and of the lane about all sessions
-  in `src/lane/words.ts`.
+- Every sentence about the hub is in `src/hub/words.ts`, of a tile in `src/tile/words.ts`, of the lane in `src/lane/words.ts`, and of an
+  open session in `src/session/words.ts`.
 - **A text on a tile goes through `[mcFit]`** (`src/tile/fit.ts`), which measures it: a name of the user loses its middle, and a
   text of the page is a list of forms, of which the last one fits the smallest tile in every font. The element is as wide as its
   room, not as its text, and nothing else writes into it. A name has `data-user`; what the page says in the place of one has not.
@@ -56,7 +56,12 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
 - **Every component is there too,** or `pnpm look` fails: what is no tile and not of the lane is on a whole page, a line in `pages.ts`.
 - **The ring of the focus is whole.** A new control in a part that scrolls or at an edge has room for it, or has it inside as `.tile`.
   `scripts/smoke-page-ring.mjs` looks at every one, in every place that `checkWindow()` sees.
-- A tile does not look like a control and is none until it opens something (B-212).
+- **The text of a conversation is hostile, and is somebody's.** `session/message.ts` shows it, and nothing else does: no
+  `[innerHTML]`, no link, no picture. `session/markdown.ts` gives it its forms, without a pattern that can go back and with at most 2,000
+  elements, or a text could hold up the page while somebody waits. Only `Conversation` (`hub/conversation.ts`) has the text, only while the
+  session is open. Never put it into a storage, an address, a title or the console.
+- An open session says more than its tile, and never more than is known: what waits is lit by the status alone, never by the log.
+- What covers the lane (`OpenSession.isWhole`) shows `mc-wait-line`: a wait that begins has to be seen at once.
 - **What follows the size of the window does it in the event `resize`,** and by a `ResizeObserver` only for the rest: Chrome can
   tell that one a frame or two later, and draws the old sizes until then. The event too can come a frame after the size, so a check
   that resizes the window uses `resizeWindow()` of `scripts/smoke-page-shell.mjs`, and never waits for a frame or `innerWidth`.

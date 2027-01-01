@@ -105,18 +105,18 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
       change; `more` is asked for at once; none while the tab is hidden or the hub does not answer; 10 s for `not-yet`,
       the growing pause for `not-now`; 2,000 entries; a result joins its call; `hub-model.test.ts` with a view that opens
       and closes in random order. Verify: the same command
-- [ ] 4.5 The list of the waits in the lane, in the place `lane-list`, measured to its room; and a tile that opens and
+- [x] 4.5 The list of the waits in the lane, in the place `lane-list`, measured to its room; and a tile that opens and
       looks as a control. Every state on `#/kitchen-sink`. Verify: `pnpm build`, `pnpm look`, `node scripts/smoke-page.mjs`
-- [ ] 4.6 The view, in the place `over-board`: the head with the names in full, the steps, the last answer, what is
+- [x] 4.6 The view, in the place `over-board`: the head with the names in full, the steps, the last answer, what is
       lit and in sight, the right column, the sentences. Close and Esc, the focus back on the tile, `inert` below.
       Every state on `#/kitchen-sink`. Verify: the same
-- [ ] 4.7 The whole conversation and the switch: "Show earlier" without a jump, "New below" with "To the end", the
+- [x] 4.7 The whole conversation and the switch: "Show earlier" without a jump, "New below" with "To the end", the
       keys, code and tables that scroll sideways. `scripts/smoke-page-session.mjs`, on the real page: the line under
       the pointer stays when older ones arrive; the last line of a long answer is reached with the keys alone in
       2560 × 720; a question below a long text is on the screen when the view opens; the hostile conversation makes
       no request to another host, nothing that the content policy reports, and no element that the text named.
       Verify: `node scripts/smoke-page.mjs`
-- [ ] 4.8 The whole window: the line at the top, Esc in two steps, the marks of a demo and of a hub that does not
+- [x] 4.8 The whole window: the line at the top, Esc in two steps, the marks of a demo and of a hub that does not
       answer. `apps/dashboard/AGENTS.md`: no `[innerHTML]` for a message, and where the sentences are. Verify: the
       same, `pnpm look`
 

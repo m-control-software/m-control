@@ -35,6 +35,11 @@ review on it. Flag these instead:
   single fields, or passes on an error of a file or of a parse: those files hold credentials.
 - Code that takes more from a log of Claude Code than the six things in `packages/agents/AGENTS.md`, or hands on a text of one: it
   is all that the user and the agent said to each other.
+- A new field that leaves a log for an open session, or a new entry of a conversation: what it can hold of a client, and whether anybody
+  needs to see it. What a tool gave and what the agent thought never leaves.
+- A text of a conversation anywhere but in the answer to a browser that asked for it, and in `session/message.ts` of the page: a field
+  that keeps it, a log, an error, a message of the stream, an address, the title of the tab.
+- An open session that says more than is known: which call waits, that a command passed, how long it took.
 - A change that lets the log of a session take a wait away, without a test that has a dialog in it that stops a turn.
 - A line in the log of the hub about a session with anything but words from a list, numbers and a PID.
 - The label or the path of a profile in a log, an error, a notice, the audit or the output of `mctl doctor`: a label can be the name
