@@ -41,7 +41,7 @@ simpler than the design. Do not copy the layout of a component from it: the mock
 ## Checks
 
 - `pnpm vitest run packages/tokens`: contrast in every theme, and the CSS.
-- `pnpm look`: the screens of the specimen, and the real tiles and lane of the built page
+- `pnpm look`: the screens of the specimen, and the real tiles, lane and whole pages of the built page
   (`apps/dashboard/src/kitchen-sink`), in every font, in the installed Chrome. It fails when a
   word of m-control is cut off or covered, and when a control or a text is too small.
   Run `pnpm build` and then it after a change of a font, a size or a text.

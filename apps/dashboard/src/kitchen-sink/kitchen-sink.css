@@ -41,6 +41,10 @@ mc-stage {
   margin-bottom: var(--sp-2);
 }
 
+mc-made-up-page {
+  display: contents;
+}
+
 /* A unit as on the Xeneon at 150 %, until the check sets another one. */
 .stage-in {
   --u: 4.8px;

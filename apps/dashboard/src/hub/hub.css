@@ -113,6 +113,8 @@ mc-notices {
   min-height: 0;
   overflow-y: auto;
   padding: var(--sp-4);
+  /* A control that gets the focus comes into view with its ring. */
+  scroll-padding-block: var(--sp-3);
 }
 
 /* Centred when there is room, and never cut above when there is none. */

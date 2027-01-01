@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing waits, it names every session that cannot say if it does. While the hub does not answer no tile is lit: each says "No
   reading", what it was last, and since when the hub is silent, or its own time when it was not read for longer.
   A small window gets fewer tiles in a row, then smaller ones, and then the board scrolls; a status and a time are never cut. A name that is cut is shown in full under the mouse and with the keyboard. A tap on a tile does
-  nothing yet. For who works on the page: `#/kitchen-sink` shows every tile and the lane in every state, and
+  nothing yet. For who works on the page: `#/kitchen-sink` shows every tile, the lane and whole pages in every state, and
   `pnpm look` checks it in every font, so it needs `pnpm build` first. The spec is `dashboard`.
 
 - **The rules for the status of a session, in `packages/agents`.** Nothing of it is on a screen yet: B-109 brings the first real
@@ -167,6 +167,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer. Before, an English browser showed "2:29 PM" next to it. The spec is `dashboard`.
 
 ### Fixed
+
+- **The keyboard on the dashboard.** The ring of the focus is whole on every control: it was cut in the list of the settings, on the
+  tiles at the edge of the screen, and in the lane and the notices when they scroll. On a tile it is inside of the tile now. With an
+  open notice the arrow keys stay in it, and no longer lead to "Settings". When the window changes between strip and bar, "Settings"
+  keeps the focus. In a small window, right leads from the list of the settings into the page. And the names that a
+  tile shows in full are beside it when they have no room above or below, and no longer over its time. The spec is `dashboard`.
 
 - **No command without `--demo` touches a demo,** also with `M_CONTROL_STATE_DIR` on the folder of one: `mctl hub stop`,
   `status`, `open` and `devices` refuse it as `start` does and say what to do, and an install leaves such a demo alone also when it
