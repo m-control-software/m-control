@@ -1,0 +1,161 @@
+# Spec Delta
+
+## RENAMED Requirements
+
+- FROM: `### Requirement: Only the end of a log is read, and only when it can say something`
+- TO: `### Requirement: For the status, only the end of a log is read, and only when it can say something`
+- FROM: `### Requirement: Nothing of a log leaves it but six fields`
+- TO: `### Requirement: For the status, nothing of a log leaves it but six fields`
+
+## MODIFIED Requirements
+
+### Requirement: For the status, only the end of a log is read, and only when it can say something
+For the status of a session m-control SHALL read at most the last 256 kB of a log, whatever its size, and only when it
+is a regular file. For the status it SHALL look at a log only while the session file says `idle`, `shell` or
+`dialog open`, and SHALL read it only when its size or its time of change differs from the last read. It SHALL have no
+log open for the status while another file of the reading is open. It SHALL never write to a log, change or remove one.
+
+#### Scenario: A session that works
+- **WHEN** the file of a session says `busy` for an hour, and nobody asks for its conversation
+- **THEN** its log is not opened in that hour
+
+#### Scenario: An idle session whose log does not change
+- **WHEN** a session is idle for an hour, nothing is appended to its log, and nobody asks for its conversation
+- **THEN** its log is read once, and not again in that hour
+
+#### Scenario: A very large log
+- **WHEN** the log of a session has 200 MB
+- **THEN** its end is read as fast as the one of a small log, and the other sessions are read as before
+
+#### Scenario: A link with the name of a log
+- **WHEN** the log of a session is a link to another file
+- **THEN** it is not opened
+
+### Requirement: For the status, nothing of a log leaves it but six fields
+For the status m-control SHALL take from a line of a log only: its kind, its time, whether it belongs to a helper,
+whether it is a note of Claude Code itself, whether it is an error, and why the message stopped: its turn was over, it
+called a tool, or something else. No text of a log and no message of an error about a log SHALL reach a log of the hub,
+a state that is kept, or a client, but as the entries of a conversation that a client asked for.
+
+#### Scenario: A marked text in every other field
+- **WHEN** every other value and every key of the lines of a log holds a marked text, and nobody asks for the
+  conversation
+- **THEN** that text is in no message to a client and in no line of the log of the hub
+
+#### Scenario: A line that is no JSON
+- **WHEN** a line of a log is half a text with a token in it
+- **THEN** the line is skipped, and no part of it is in a message, in an entry of a conversation or in the log of the hub
+
+## ADDED Requirements
+
+### Requirement: The log of a conversation is found as the log of the status is
+For a conversation m-control SHALL take the log that the session id in the session file names, by the rules by which
+the log for the status is found, in the config folder of the profile of that session and in no other. It SHALL find it
+also while the session file says `busy`, and SHALL open a regular file only. A session without a log SHALL have no
+conversation yet. Nothing that a client sent SHALL become a part of a path.
+
+#### Scenario: A session that has worked since the hub started
+- **WHEN** the conversation of a session is asked for whose file has said `busy` ever since the hub runs
+- **THEN** its log is found and read
+
+#### Scenario: Two profiles with a log of one name
+- **WHEN** two profiles each have a log with the name of the session
+- **THEN** only the one in the folder of the profile of the session is read
+
+#### Scenario: A new chat in the same terminal
+- **WHEN** the user clears the chat of a session whose conversation is open, and asks with the cursor of before
+- **THEN** the answer begins anew, with the log of the new chat
+
+#### Scenario: A link
+- **WHEN** the log of a session is a link to another file
+- **THEN** it is not opened, and the session has no conversation
+
+### Requirement: A part of a log is read, never the whole
+For one request m-control SHALL read a log in parts of 256 kB, backwards from its end or from a place, or forwards from
+one, and SHALL stop when it has parsed 2 MB of lines or has 200 entries. It SHALL cut what it reads at line ends only,
+and SHALL NOT read a last line that has no line end. What one request costs SHALL NOT depend on the size of the log.
+
+#### Scenario: A log of 200 MB
+- **WHEN** the end of the conversation of a log of 200 MB is asked for
+- **THEN** at most 2 MB of it are parsed, and the answer comes as for a small log
+
+#### Scenario: A line that is being written
+- **WHEN** the last line of a log has no line end yet
+- **THEN** it is in no answer, and in the answer to the first request after it was finished
+
+#### Scenario: A line that is no JSON, in the middle
+- **WHEN** one line of a log is half a text
+- **THEN** it is skipped, and the lines before and after it are read
+
+### Requirement: A line that is too large is a note
+m-control SHALL NOT parse a line of a log above 1 MB, and SHALL look through at most 16 MB in one request for the end
+of such a line. The conversation SHALL have one note in the place of that line, and SHALL go on before and after it.
+
+#### Scenario: One line of 50 MB
+- **WHEN** a log has one line of 50 MB before its last messages
+- **THEN** the first answer has the messages after it, each request for older ones looks through at most 16 MB, the
+  line becomes one note, and the messages before it follow
+
+#### Scenario: A line of 1 MB and one byte
+- **WHEN** a log has such a line between two messages
+- **THEN** the conversation has the first message, a note, and the second message
+
+### Requirement: A place in a log is good only for the file that it was made for
+A cursor SHALL name the log of the session and a place in it. When the log of the session is another one now, when it
+is shorter than the place, or when the place is not the start of a line, the answer SHALL begin at the end of the
+conversation anew and say so. A log that is gone SHALL be a conversation that is not there yet.
+
+#### Scenario: A log that was shortened
+- **WHEN** a log is replaced by a shorter one between two requests
+- **THEN** the second answer begins anew, and has no line twice and no half line
+
+#### Scenario: A log that is removed
+- **WHEN** a log is removed between the look at it and its read
+- **THEN** the answer says that there is no conversation yet, and is no fault
+
+### Requirement: What leaves a log for a conversation is picked field by field
+For a conversation m-control SHALL take from a line of a message: its kind, its time, its parts of text; of a call of a
+tool its id, its name and the one field of its input that a fixed table names for that tool; of a result the id of its
+call, whether it is an error and whether the user refused it. A field that is not of the kind that the table expects
+SHALL count as not there. A file SHALL be named from the folder of the session when it is inside of it, and otherwise
+by its name alone.
+
+#### Scenario: A tool with a large input
+- **WHEN** the agent writes a file of 100 kB
+- **THEN** the entry names the file, and has nothing of its content
+
+#### Scenario: A field of another kind
+- **WHEN** the command of a call is a list and not a text
+- **THEN** the entry is a `run` that says `null` for what it is about
+
+#### Scenario: One answer in three lines
+- **WHEN** an answer of the model is three lines: its thinking, a text, and a call
+- **THEN** the conversation has one `said` and one `call`, in that order
+
+#### Scenario: A file inside and outside of the folder of the session
+- **WHEN** the agent reads one file below the folder of the session and one in the home folder of the user
+- **THEN** the first is named from that folder, and the second by its name alone
+
+### Requirement: What never leaves a log
+For a conversation m-control SHALL take nothing of: the thinking of the model, what a tool gave, a line of a helper, a
+note of Claude Code itself, a line that is no message, and the credential field. An error that ended a turn SHALL be
+what the agent said, marked as failed. The text with which Claude Code records that the user interrupted SHALL be a
+note, and not a message of the user.
+
+#### Scenario: A marked text in what is left out
+- **WHEN** the thinking, the results of tools, the lines of a helper, the notes and the credential field of a log hold a
+  marked text
+- **THEN** no entry has it
+
+#### Scenario: Esc
+- **WHEN** the user stops a turn with Esc
+- **THEN** the conversation has a note that he interrupted, and no message of the user with those words
+
+### Requirement: A conversation that cannot be read is one word
+When a log cannot be opened or read, when its read takes longer than the limit, or when another read is open,
+m-control SHALL say that the conversation could not be read this time, and SHALL tell the hub one word of a fixed list
+with the process id. It SHALL NOT pass on an error, a path or a line.
+
+#### Scenario: A log that another program holds
+- **WHEN** a log cannot be opened
+- **THEN** the answer says that it could not be read this time, and a second request a moment later reads it
