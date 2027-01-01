@@ -23,6 +23,7 @@ import { StartTimes, type StartTimesNotice } from './start-times';
 export * from './facts';
 export type { PerProcess } from './identity';
 export * from './sources';
+export { configDirOf } from './claude-settings';
 export { claudeRegistry, type SessionFiles } from './claude-registry';
 /** For scripts/measure-sessions.mjs, which asks real logs how far their last message is from the end. */
 export { lastMessageIn } from './claude-log';
@@ -129,8 +130,8 @@ function foldersOf(
         ...configDirOf(env, home, platform),
       },
     ];
-  return profiles.map(({ key, label, dir, entry }) =>
-    key === USUAL
+  return profiles.map(({ key, label, dir, isUsual, entry }) =>
+    isUsual
       ? { name: 'claude', key, label, ...configDirOf({}, home, platform) }
       : { name: `claude-${entry}`, key, label, dir, from: 'config' as const }
   );

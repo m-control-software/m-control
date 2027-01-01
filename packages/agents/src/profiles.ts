@@ -23,6 +23,8 @@ export interface Profile {
   /** The word of the user for it. Content, as a title is. */
   readonly label: string | null;
   readonly dir: string;
+  /** Whether it is the one that the agent uses when nobody names a folder. */
+  readonly isUsual: boolean;
   /** Its place in the list, from 1. null: the usual folder, and the list does not name it. */
   readonly entry: number | null;
 }
@@ -115,7 +117,10 @@ function listOf(
   }
   // It is always read, so that nobody loses it by not naming it.
   if (profiles.some(({ key }) => key === USUAL)) return profiles;
-  return [{ key: USUAL, label: null, dir: usualDir, entry: null }, ...profiles];
+  return [
+    { key: USUAL, label: null, dir: usualDir, isUsual: true, entry: null },
+    ...profiles,
+  ];
 }
 
 function profileOf(
@@ -145,6 +150,7 @@ function profileOf(
     key: isUsual ? USUAL : digestOf(spelled(own, machine)),
     label: label?.trim() ? label : null,
     dir: own,
+    isUsual,
   };
 }
 

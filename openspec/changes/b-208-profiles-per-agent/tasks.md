@@ -63,7 +63,7 @@ Run one step with `pnpm verify --only=<step>`. What only Windows can show is in 
 
 ## 4. mctl
 
-- [ ] 4.1 `doctor`: the list of the profiles, the failure, and the warnings of the delta spec `cli`. Tests: one for
+- [x] 4.1 `doctor`: the list of the profiles, the failure, and the warnings of the delta spec `cli`. Tests: one for
       each scenario; with a marked text in every label, path and unknown name, none is in the output. Verify:
       `pnpm vitest run apps/mctl`
 - [x] 4.2 `hub start` and `hub status` say the notice, and say nothing for a hub whose answer has no such field. Test in
