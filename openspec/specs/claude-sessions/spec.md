@@ -134,8 +134,8 @@ something unknown.
 
 ### Requirement: A session file says since when, and never how a turn ended
 The time of a status SHALL be the one that the file gives for it, and "not known" when that is no time between the
-years 2000 and 2100. A session SHALL NOT be "Done, not read" from its session file alone: the file does not say how a
-turn ended. A new chat in the same process SHALL be the same session when the file names the start time of the
+years 2000 and 2100. A session SHALL NOT be `done` from its session file alone: the file does not say how a turn
+ended. A new chat in the same process SHALL be the same session when the file names the start time of the
 process; without one, the session before SHALL end and a new one SHALL be shown.
 
 #### Scenario: A turn ends

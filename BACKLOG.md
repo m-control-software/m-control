@@ -277,9 +277,9 @@ holds that item back.
   The Xeneon is `CRXED00`, 2560 × 720 at 100 %. Windows asked 32 times for a finger and never for the mouse. WebView2 took 410 MB in 6 processes. **One thing to explain first:** the window had the keyboard once in each of two runs, 57 s and 15 s after its start. The owner noticed nothing, and letters went on arriving. It was not Win+L. Explained on the same day by a test that taps in CI on Windows (run 53188999616, WebView2 158): at the first tap a message inside of the program of the window comes, which the log of the trial took for the keyboard. The other window kept it, and 418 of 418 letters arrived.
 - [x] **O-20** · **Done on 2027-01-01, on the company laptop,** from a checkout of `main`, with pictures: a real session in a terminal went through "Idle", "Needs permission", "Working" and "Ended", and the page said "1 of 1 read clearly", so the helper for start times works there. The owner is very happy
   with it. Not reported, and no reason to wait: `/clear`, a forced end, the desktop app and VS Code, and that the helper is gone after a stop.
-- [ ] **O-24** · **See "Done, not read" on the company laptop (B-203), on `main`, about 10 minutes.** The steps are in #86. First of all: a finished answer says "Done, not read"; `/config` after it changes nothing; a command that runs on in the background does not keep it at "Working". Then `node scripts\measure-sessions.mjs --logs`,
+- [ ] **O-24** · **See "Done" on the company laptop (B-203), on `main`, about 10 minutes.** The steps are in #86. First of all: a finished answer says "Done" (until B-140: "Done, not read"); `/config` after it changes nothing; a command that runs on in the background does not keep it at "Working". Then `node scripts\measure-sessions.mjs --logs`,
   which prints numbers only. The week of O-17 can begin after that.
-  **2027-01-01: it looks right to the owner; its words become "Done" (B-140). Open: the numbers of the last command.**
+  **2027-01-01: it looks right to the owner; its words are "Done" since B-140. Open: the numbers of the last command.**
 - [x] **O-21** · **Done on 2027-01-01:** the owner was sent the pictures of B-217 (#85) and gave the merge free. He named no letter for its question, so the words are those of the advice, a, until he says otherwise.
 - [x] **O-22** · **Answered on 2027-01-01 (B-203, #86): 1A, 2A.** "Done, not read" at once, also while a command still runs, and no line of text on a tile. The third question, when the week of O-17 begins, is not answered yet and holds nothing up.
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
@@ -1693,11 +1693,12 @@ From its verifier (#86).
 Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; and the texts say what the code does.
 
 ### B-140 · The words "Done, not read" say too much
-`doing` · S · deps: B-203 · branch: b-140-done-says-what-it-knows
+`done` · S · deps: B-203
 From the owner on 2027-01-01, after he saw it with real sessions: he had read the answer and only not replied yet. The hub knows
 that a turn ended and that no prompt came after it. It does not know what anybody has read. **Decided by the owner:** the tile says
 "Done". When a finished session has the status `done`, and when `idle`, stays as it is. "Read" can come back with a tap that says it (B-209).
 Done when: no screen, spec or guide says "Done, not read" any more, but for the archive and what is history.
+Merged on 2027-01-01 as 6f49164 (#89). Left for B-209: the spec `agent-sessions` and a field in the code still call such a result "unread".
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202

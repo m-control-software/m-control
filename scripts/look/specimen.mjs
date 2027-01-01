@@ -282,9 +282,7 @@ const lane = (inside, surface) =>
 const also = html`<div class="also row">
     ${icon('failed')}<span class="t">12 failed</span>
   </div>
-  <div class="also row">
-    ${icon('done')}<span class="t">12 done, not read</span>
-  </div>`;
+  <div class="also row">${icon('done')}<span class="t">12 done</span></div>`;
 const laneHead = (count) =>
   html`<div class="lanehead">
     <span class="t num count">${count}</span>
