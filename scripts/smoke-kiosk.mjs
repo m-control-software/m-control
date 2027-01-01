@@ -182,7 +182,7 @@ const TYPED_IN = 'somebody types here';
 /** Every letter has arrived, and the keyboard was nowhere else for a moment. */
 function assertNoLoss(letters) {
   const [, sent, arrived, lost] = /^(\d+) (\d+)(.*)$/.exec(letters);
-  assert.ok(Number(sent) > 20, `only ${sent} letters were typed`);
+  assert.ok(Number(sent) >= 50, `only ${sent} letters were typed`);
   assert.equal(`${arrived}${lost}`, sent, `of ${sent} letters: ${letters}`);
   return sent;
 }
