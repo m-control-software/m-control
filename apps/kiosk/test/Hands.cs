@@ -6,6 +6,7 @@
 //   type               begins to type, a letter every 20 ms
 //   letters            stops, and says `<sent> <arrived>`. `lost-to <window>` stands for every moment without the keyboard
 //   tap <x> <y>        a finger, in real pixels
+//   mouse <x> <y>      a click
 //   drag <x> <y> <dy>  a finger that moves
 //   give <title>       gives the keyboard to the window with this title
 //   foreground         the title of the window that has the keyboard
@@ -133,7 +134,8 @@ namespace MControl.Kiosk.Tests
         {
             switch (words[0])
             {
-                case "click": return Click();
+                case "click": return Click(200, 200);
+                case "mouse": return Click(int.Parse(words[1]), int.Parse(words[2]));
                 case "type": return Type();
                 case "letters": return Letters();
                 case "tap": return Drag(int.Parse(words[1]), int.Parse(words[2]), 0);
@@ -158,9 +160,9 @@ namespace MControl.Kiosk.Tests
                 throw new Exception("SendInput " + Marshal.GetLastWin32Error());
         }
 
-        private static string Click()
+        private static string Click(int x, int y)
         {
-            SetCursorPos(200, 200);
+            SetCursorPos(x, y);
             Thread.Sleep(50);
             INPUT[] both = new INPUT[2];
             both[0].u.mouse.flags = 2;

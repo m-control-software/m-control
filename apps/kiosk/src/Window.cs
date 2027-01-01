@@ -35,6 +35,8 @@ namespace MControl.Kiosk
         /// <summary>How long a page may take to come. Then the way is asked for again.</summary>
         private const int PageMs = 15000;
         private const int EngineAgainMs = 60000;
+        /// <summary>An engine that ends sooner than this is no accident, and is not started again at once.</summary>
+        private const int EngineSteadyMs = 10000;
 
         private readonly Options options;
         private readonly string folder;
@@ -64,6 +66,7 @@ namespace MControl.Kiosk
         private string ownPageFor;
         private bool isDeviceKnown;
         private int looksForDevice;
+        private DateTime engineStarted;
         private DateTime engineNotBefore = DateTime.MinValue;
         private readonly int ownProcess = Process.GetCurrentProcess().Id;
 
@@ -210,6 +213,7 @@ namespace MControl.Kiosk
         {
             if (web != null || isPageStarting || isEnding || DateTime.UtcNow < engineNotBefore) return;
             isPageStarting = true;
+            engineStarted = DateTime.UtcNow;
             try
             {
                 WebView2 made = new WebView2();
@@ -316,6 +320,8 @@ namespace MControl.Kiosk
             {
                 case CoreWebView2ProcessFailedKind.BrowserProcessExited:
                     // All of it is gone. The timer of the placing starts another one. Not in here: it is being called from that one.
+                    if ((DateTime.UtcNow - engineStarted).TotalMilliseconds < EngineSteadyMs)
+                        engineNotBefore = DateTime.UtcNow.AddMilliseconds(EngineAgainMs);
                     BeginInvoke(new Action(DropPage));
                     break;
                 case CoreWebView2ProcessFailedKind.RenderProcessExited:

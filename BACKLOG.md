@@ -277,9 +277,9 @@ holds that item back.
   The Xeneon is `CRXED00`, 2560 × 720 at 100 %. Windows asked 32 times for a finger and never for the mouse. WebView2 took 410 MB in 6 processes. **One thing to explain first:** the window had the keyboard once in each of two runs, 57 s and 15 s after its start. The owner noticed nothing, and letters went on arriving. It was not Win+L. Explained on the same day by a test that taps in CI on Windows (run 53188999616, WebView2 158): at the first tap a message inside of the program of the window comes, which the log of the trial took for the keyboard. The other window kept it, and 418 of 418 letters arrived.
 - [x] **O-20** · **Done on 2027-01-01, on the company laptop,** from a checkout of `main`, with pictures: a real session in a terminal went through "Idle", "Needs permission", "Working" and "Ended", and the page said "1 of 1 read clearly", so the helper for start times works there. The owner is very happy
   with it. Not reported, and no reason to wait: `/clear`, a forced end, the desktop app and VS Code, and that the helper is gone after a stop.
-- [ ] **O-24** · **See "Done, not read" on the company laptop (B-203), on `main`, about 10 minutes.** The steps are in #86. First of all: a finished answer says "Done, not read"; `/config` after it changes nothing; a command that runs on in the background does not keep it at "Working". Then `node scripts\measure-sessions.mjs --logs`,
+- [ ] **O-24** · **See "Done" on the company laptop (B-203), on `main`, about 10 minutes.** The steps are in #86. First of all: a finished answer says "Done" (until B-140: "Done, not read"); `/config` after it changes nothing; a command that runs on in the background does not keep it at "Working". Then `node scripts\measure-sessions.mjs --logs`,
   which prints numbers only. The week of O-17 can begin after that.
-  **2027-01-01: it looks right to the owner; its words become "Done" (B-140). Open: the numbers of the last command.**
+  **2027-01-01: it looks right to the owner; its words are "Done" since B-140. Open: the numbers of the last command.**
 - [x] **O-21** · **Done on 2027-01-01:** the owner was sent the pictures of B-217 (#85) and gave the merge free. He named no letter for its question, so the words are those of the advice, a, until he says otherwise.
 - [x] **O-22** · **Answered on 2027-01-01 (B-203, #86): 1A, 2A.** "Done, not read" at once, also while a command still runs, and no line of text on a tile. The third question, when the week of O-17 begins, is not answered yet and holds nothing up.
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
@@ -1523,6 +1523,8 @@ If B-109 is merged by then, look here at its real sessions on the strip: a start
 **The owner chose on 2027-01-01 (O-19): a window of our own, and the company laptop first.** The proposal, ADR-0020 (`Proposed`) and the trials are in #82, attacked and corrected. CI on Windows compiles the trials and runs the first one; nobody has tried a finger or the real WebView2.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
+**2027-01-01, the owner:** his two trials are enough, so this is merged without another one, in two parts: the window, then the installer and the
+autostart. The autostart is off until he turns it on. The window is for any screen that the user names, and the hub at logon does not need the window (B-141).
 
 ### B-109 · First real slice: Claude sessions as tiles
 `done` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16
@@ -1693,11 +1695,25 @@ From its verifier (#86).
 Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; and the texts say what the code does.
 
 ### B-140 · The words "Done, not read" say too much
-`doing` · S · deps: B-203 · branch: b-140-done-says-what-it-knows
+`done` · S · deps: B-203
 From the owner on 2027-01-01, after he saw it with real sessions: he had read the answer and only not replied yet. The hub knows
 that a turn ended and that no prompt came after it. It does not know what anybody has read. **Decided by the owner:** the tile says
 "Done". When a finished session has the status `done`, and when `idle`, stays as it is. "Read" can come back with a tap that says it (B-209).
 Done when: no screen, spec or guide says "Done, not read" any more, but for the archive and what is history.
+Merged on 2027-01-01 as 6f49164 (#89). Left for B-209: the spec `agent-sessions` and a field in the code still call such a result "unread".
+
+### B-141 · m-control without a Xeneon
+`todo` · S · deps: B-108
+From the owner on 2027-01-01: today he has a Xeneon, in a year perhaps another screen, or none. **Decided: the Xeneon is an example and never a
+condition.** Three ways to have the board in view, and each has to work without the other two:
+- **A screen of its own:** the window of B-108, on any screen that the user names.
+- **A place on a normal monitor,** such as a zone of FancyZones: the page as an app of Edge or Chrome. It has a manifest since B-124, and a layout
+  for every window from 640 × 240. Nobody has tried it as an app yet: signing in, a new version of the hub, its icon, the same zone after a restart.
+- **Opened now and then:** the same app, or a tab.
+Also: a zone that is narrow and high, such as a third of a monitor, and one narrower than 640, which scrolls sideways today. Decide whether that needs a
+layout of its own, or waits for the phone (B-707). QUICKSTART names the three ways, and begins with the one that needs no hardware.
+The hub at logon without a window belongs to B-108.
+Done when: each way has been tried on Windows and is in QUICKSTART, and no text, setting or check needs a Xeneon.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202

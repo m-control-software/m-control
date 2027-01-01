@@ -78,6 +78,8 @@ export const steps = [
     needs: CHROME,
   },
   { name: 'e2e', run: ['pnpm', 'e2e'], needs: CHROME },
+  // Only on the Windows of CI: it types and taps on the real screen.
+  { name: 'smoke-kiosk', run: ['node', 'scripts/smoke-kiosk.mjs'] },
   { name: 'smoke-install', run: ['node', 'scripts/smoke-install.mjs'] },
 ];
 

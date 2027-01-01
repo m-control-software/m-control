@@ -3,7 +3,7 @@
 //
 //   1. Without a Xeneon, the script for a checkout says so, and nothing is shown or started.
 //   2. No hub: the window shows its own page. The hub starts: the dashboard comes, signed in.
-//   3. Taps and a drag, while somebody types elsewhere: the page reacts, and every letter arrives there.
+//   3. Taps, a drag and a click of the mouse, while somebody types elsewhere: the page reacts, and every letter arrives there.
 //   4. The page asks for another address and another window, and gets neither.
 //   5. When the window gets the keyboard all the same, its log says who had it, and it goes back.
 //   6. The hub stops and starts: the dashboard comes back, as the same device.
@@ -204,7 +204,10 @@ async function check() {
   ];
   const startWindow = () =>
     spawn(program, options, { cwd: sandbox, env, stdio: 'ignore' });
-  const window = started.add(startWindow, () => run(program, ['--stop']));
+  const window = started.add(startWindow, () => {
+    // The last step has removed it.
+    if (existsSync(program)) run(program, ['--stop']);
+  });
   await logged(/own page, because there is no dashboard: No hub runs/);
   hub('start');
   await logged(/the dashboard is shown/);
@@ -239,10 +242,14 @@ async function check() {
   }
   await hands.do('drag 300 400 -200');
   await pause(300);
+  await hands.do(`mouse ${await at(link('Alerts'))}`);
+  await until('a click opens Alerts', () => /alerts/.test(page.url()), 5000);
   const taps = assertNoLoss(await hands.do('letters'));
   assert.equal(await hands.do('foreground'), TYPED_IN);
   assert.doesNotMatch(readLog(), /HAS THE KEYBOARD/);
-  done(`4 taps opened what they hit, and ${taps} of ${taps} letters arrived`);
+  done(
+    `4 taps and a click opened what they hit, and ${taps} of ${taps} letters arrived`
+  );
 
   const address = page.url();
   await page.evaluate(() => {
@@ -254,13 +261,12 @@ async function check() {
   assert.equal(page.url(), address);
   done('no other window and no other address');
 
-  const given = await hands.do('give m-control window');
-  console.log(`  (the keyboard was ${given})`);
+  assert.match(await hands.do('give m-control window'), /^given/);
   await logged(/THIS WINDOW HAS THE KEYBOARD \(time 1\)\. Before it: hands/);
   await logged(/given back: True/);
   await logged(/the keyboard went to hands after \d+ ms/);
   assert.equal(await hands.do('foreground'), TYPED_IN);
-  done('when it gets the keyboard all the same, it gives it back and says so');
+  done('given the keyboard on purpose, it gives it back and says so');
 
   await hands.do('type');
   let from = readLog().length;
@@ -329,7 +335,7 @@ async function check() {
   assert.doesNotMatch(log, /FAILED|a fault|NOT SIGNED IN|#code=(?!<)/);
   assert.doesNotMatch(log, /[a-z]:\\/i);
   assert.ok(!log.includes(userInfo().username), 'the log names the user');
-  console.log(log.replace(/^/gm, '    '));
+  console.log(log.trim().replace(/^/gm, '    ').replaceAll('\r', ''));
   hub('stop');
   done('one window, one device, and nothing private in the log above');
 
@@ -337,6 +343,7 @@ async function check() {
   assert.match(shown, /OK The dashboard is shown, and it is signed in/);
   const removed = tryIt(['-Remove']);
   assert.match(removed, /OK Everything of the window is removed/);
+  assert.doesNotMatch(removed, /Remove it later/);
   assert.ok(!existsSync(folder), 'the folder of the window is still there');
   run(process.execPath, [mctlFile, 'hub', 'status'], 1);
   done('the script for a checkout shows the window, and removes everything');
