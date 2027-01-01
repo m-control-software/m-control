@@ -79,7 +79,8 @@ export const STATUSES: Record<StatusId, StatusLook> = {
     needsYou: false,
   },
   done: {
-    words: 'Done, not read',
+    // No word about "read": the hub knows that a turn ended, and not what anybody has read (B-140).
+    words: 'Done',
     short: 'Done',
     icon: 'done',
     look: 'band',
