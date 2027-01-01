@@ -2,7 +2,7 @@
 
 ## Context
 
-[proposal.md](proposal.md) says why, and [ADR-0020](../../../docs/adr/0020-a-window-for-the-xeneon-that-takes-no-focus-and-a-hub-that-s.md)
+[proposal.md](proposal.md) says why, and [ADR-0020](../../../docs/adr/0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md)
 what was decided on 2027-01-01 after the owner ran the trials: **1A, a window of our own that the installer compiles, and 2B, the company
 laptop first.** The window is built (group 2 of tasks.md). The installer and the autostart are not.
 
@@ -22,11 +22,13 @@ real WebView2. **[O]** seen by the owner on his Xeneon.
 
 ## Goals / Non-Goals
 
-**Goals:** a tap never interrupts typing; the dashboard is on the Xeneon after a logon without a step; an install stays a copy of one commit
+**Goals:** a tap never interrupts typing; the dashboard is on the screen that the user chose after a logon without a step; the Xeneon is an
+example and never a condition; an install stays a copy of one commit
 that needs no second toolchain.
 
 **Non-Goals:** the keyboard for a chat box (B-3xx: only which way leaves it possible); Linux and macOS;
-dimming the screen (I-27); a second Xeneon.
+dimming the screen (I-27); more than one window; a place on a normal monitor, or an app that is opened now and then (B-141: the page as an app
+of the browser).
 
 ## What was taken without asking
 
@@ -38,7 +40,7 @@ The owner has seen the list and left it as it was. Each can be changed later wit
 | Who turns that on | The user, once, with a command of `mctl`. A second command turns it off | An installer that does it would change what a computer does at logon, without a question |
 | After a crash of the hub | The window starts it again, three times at most, and never after the user has stopped it | Nobody, and the page says it |
 | The exception about Windows PowerShell 5.1 in the spec `cli` | It stays: nothing at logon meets it | A window program could end it later, as an item of its own |
-| A monitor that is not the Xeneon but has its size | No window there. Only the id of the model counts, or one that the user names | The Xeneon of the owner has the id that was expected **[O]** |
+| Which screen, when the user names none | The Xeneon Edge, by the id of its model. Its size does not count | The Xeneon of the owner has the id that was expected **[O]** |
 
 ## Decisions
 
@@ -92,15 +94,15 @@ The owner has seen the list and left it as it was. Each can be changed later wit
 **Chosen: A.** It is the only way that downloads no program of ours, needs no toolchain and keeps ADR-0016.
 Where a policy refuses an unsigned program, the browser stays the way there.
 
-### 3. Finding the Xeneon, and staying on it
+### 3. Finding the screen, and staying on it
 
-- **By the id of its model, never by its number.** For the Xeneon Edge that is `CRXED00` **[S]** (SideCrab) **[O]**. `\\.\DISPLAY2` changes
+- **The user names it, by the id of its model.** Its name works too, and changes with the cable. Without a name it is the Xeneon Edge. For that one that is `CRXED00` **[S]** (SideCrab) **[O]**. `\\.\DISPLAY2` changes
   with the cable and the order. Not found, or found twice, means no window on any screen, and a message.
 - **Placed again** when Windows reports a change of the displays, after sleep, after unlocking, and every few seconds anyway,
   because some reports come before the monitor is back **[S]** (SideCrab).
 - **Real pixels, topmost, in no taskbar and not in Alt+Tab.** The window tells Windows that it knows the scaling of each monitor.
 - Windows caps a window at about the size of the primary monitor **[R]** (SideCrab measured it). On a laptop screen that is
-  narrower than the Xeneon, so the window raises the cap **[O]**.
+  narrower than the chosen one, so the window raises the cap **[O]**.
 - **Two monitors that show the same picture** are one screen for Windows. The window would be on both, so there is none.
 
 ### 4. Starting at logon, without a console window and without administrator rights
@@ -118,6 +120,10 @@ Where a policy refuses an unsigned program, the browser stays the way there.
 - `conhost.exe --headless` works by reports, and is not documented **[R]**. Rules for security teams name it as a trick of malware
   **[D]** (Elastic).
 - `wscript.exe` needs VBScript, which is off by default from 2027 **[D]**. A hidden PowerShell flashes, and looks like malware (#48).
+
+**The hub does not depend on the window.** One program does both, and the hub comes first: it is started before a screen or WebView2 is looked for, and
+without either the program stays, shows nothing, and goes on looking after the hub. Somebody without a second screen has the hub at logon and
+uses the page in a browser or as an app.
 
 **Always through the launcher**, whose path no update changes (ADR-0016). A window program lies outside of the versions for the
 same reason, and an update has to replace it while it runs. That is the largest cost of A and B in the installer.
@@ -154,7 +160,8 @@ year, and does not spare the warning of SmartScreen at first **[D]**.
 
 - **An update of WebView2 or of Windows changes what a tap does.** → CI taps on each run, with the WebView2 that its Windows has then.
 - **CI has one screen, no sleep and no cable.** → What only a hand can check goes to O-15.
-- **The window lies over everything on its screen**, and comes to the top again every three seconds. → The Xeneon is for it alone.
+- **The window lies over everything on its screen**, and comes to the top again every three seconds. → The chosen screen is for it alone. For a
+  zone of a normal monitor the page as an app of the browser is the way.
 - **A compiler that an installer starts can look like an attack to the tools of a company.** → It was tried
   there first, and nothing was said **[O]**. The compiler runs in the open, and the script says what it does before.
 - **The NuGet package is a dependency outside of pnpm.** → Pinned by its hash, and older than seven days.

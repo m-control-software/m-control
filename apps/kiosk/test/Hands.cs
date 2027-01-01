@@ -4,7 +4,7 @@
 // It reads a command from each line of its input, and answers each with one line:
 //   click              clicks into its text box, so that it has the keyboard
 //   type               begins to type, a letter every 20 ms
-//   letters            stops, and says `<sent> <arrived>`. `lost-to <window>` stands for every moment without the keyboard
+//   letters            types on to 50 letters at least, stops, and says `<sent> <arrived>`. `lost-to <window>` stands for every moment without the keyboard
 //   tap <x> <y>        a finger, in real pixels
 //   mouse <x> <y>      a click
 //   drag <x> <y> <dy>  a finger that moves
@@ -86,6 +86,8 @@ namespace MControl.Kiosk.Tests
 
         private const uint INRANGE = 2, INCONTACT = 4, DOWN = 0x10000, UPDATE = 0x20000, UP = 0x40000;
         private const string Title = "somebody types here";
+
+        private const int AtLeast = 50;
 
         private static TextBox box;
         private static Form form;
@@ -208,6 +210,8 @@ namespace MControl.Kiosk.Tests
 
         private static string Letters()
         {
+            // What was done meanwhile can be quicker than a few letters, and its effect on the keyboard can come after it.
+            while (sent < AtLeast) Thread.Sleep(20);
             isTyping = false;
             typing.Join();
             Thread.Sleep(500);

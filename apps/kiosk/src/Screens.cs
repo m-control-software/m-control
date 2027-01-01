@@ -27,18 +27,19 @@ namespace MControl.Kiosk
     /// <summary>The screen to cover, or why there is none. It is never a guess.</summary>
     public sealed class ScreenChoice
     {
-        /// <summary>The id of the Xeneon Edge: the same for each of them.</summary>
-        public const string Xeneon = "CRXED00";
+        /// <summary>What is taken when the user names no screen: the Xeneon Edge, by the id that each of them has. It is only a default.</summary>
+        public const string Default = "CRXED00";
+        private const string NameOne = ". Name another one with --screen, by its model or its name";
 
         public Screen Screen;
         /// <summary>Set when Screen is null. It is for a person who wonders why there is no window.</summary>
         public string WhyNot;
 
-        /// <param name="wanted">The id of a model or the name of a screen that the user has named. null: the Xeneon.</param>
+        /// <param name="wanted">The id of a model or the name of a screen that the user has named. null: none, so the default.</param>
         public static ScreenChoice Choose(IEnumerable<Screen> screens, string wanted)
         {
             bool isNamed = !string.IsNullOrEmpty(wanted);
-            string id = isNamed ? wanted : Xeneon;
+            string id = isNamed ? wanted : Default;
             List<Screen> found = new List<Screen>();
             bool isByName = false;
             foreach (Screen one in screens)
@@ -49,7 +50,9 @@ namespace MControl.Kiosk
                 found.Add(one);
             }
 
-            if (found.Count == 0) return No("no screen is " + id);
+            if (found.Count == 0) return No(isNamed
+                ? "no screen is " + id + NameOne
+                : "no screen was named, and the one that is taken then, a Xeneon Edge (" + id + "), is not there" + NameOne);
             if (found.Count > 1) return No(found.Count + " screens are " + id + ", and nothing says which one");
             // Another monitor shows the same picture, so the window would be on that one too.
             if (found[0].Models.Count > 1 && !isByName)

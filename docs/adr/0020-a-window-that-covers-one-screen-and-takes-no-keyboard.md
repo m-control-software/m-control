@@ -1,4 +1,4 @@
-# ADR-0020: A window for the Xeneon that takes no focus, and a hub that starts at logon
+# ADR-0020: A window that covers one screen and takes no keyboard, and a hub that starts at logon
 
 **Status:** Accepted  
 **Date:** 2026-12-31, accepted 2027-01-01  
@@ -50,30 +50,36 @@ window with the keyboard stays the other one. The same test shows what does the 
 On 2027-01-01 the owner chose **a window of our own that the installer compiles (1A)**, and that it has to work **on the company laptop
 first (2B)**, because the Xeneon is mostly there (D-01). The rest of the advice stands as it was proposed.
 
+He added the same day: **the Xeneon is an example, never a condition.** It can be another screen in a year, or none.
+
 1. **The window is a small program of our own that shows the page in WebView2 and tells Windows never to activate it.** It is
    written in C# for .NET Framework 4.8 and compiled on the machine, by the installer, with the compiler that is a part of
    Windows. Nothing compiled is downloaded or committed, so ADR-0016 holds, and nothing has to be signed because nothing travels.
-2. **It finds the Xeneon by the id of its model, never by a number or a position.** When that monitor is not there, there is no
-   window, on any screen.
-3. **One entry in the Run key of the user starts the window, and the window starts the hub.** A program of ours can start Node
-   without a console window, which no entry of the autostart can do by itself. The user turns it on with a command; the installer
-   does not.
-4. **The window starts the hub again after a crash**, three times at most, and never after the user has stopped it.
+2. **It covers the screen that the user names**, by the id of its model or its name, never by a position. When he names none it looks for a
+   Xeneon Edge. When that screen is not there, there is no window, on any screen.
+3. **One entry in the Run key of the user starts that program, and the program starts the hub.** It can start Node
+   without a console window, which no entry of the autostart can do by itself. **The hub at logon does not depend on the window:** without a
+   screen for it, or without WebView2, the hub runs all the same, and the page is used in a browser or as an app.
+   The user turns the autostart on with a command; the installer does not.
+4. **The program starts the hub again after a crash**, also when it shows no window, three times at most, and never after the user has stopped it.
 5. **Nothing that starts by itself ever starts or shows a demo hub.**
 6. **Where a company policy refuses the program, the browser stays the way there**, with the tap that takes the keyboard. No
    way around a policy is built.
-
 7. **Whether the window has the keyboard is asked of Windows (`GetForegroundWindow`), never concluded from a message.** If it ever has it,
    the window that had it before gets it back at once, and the log says so.
 8. **CI taps.** A step of `pnpm verify` on Windows compiles the window, taps it while letters are typed elsewhere, and fails for one letter
    that is missing.
+
+**What this window is not for.** In a zone of a normal monitor (FancyZones), or to look at now and then, the way is the page as an app of Edge
+or Chrome, which has a manifest since B-124. This window has no title bar, is in no taskbar and lies on top of everything. B-141 has that
+side.
 
 What a user can rely on is in the delta specs of the change: `kiosk-window` and `autostart`.
 
 ## Consequences
 
 ### Positive
-- ✅ A tap on the Xeneon does not interrupt typing, which is half of "Done when" of B-108
+- ✅ A tap on a screen beside the work, such as the Xeneon, does not interrupt typing, which is half of "Done when" of B-108
 - ✅ An install still needs only Node, pnpm and the checkout, and a version is still a copy of one commit
 - ✅ No signing, no release pipeline, no second toolchain
 - ✅ The chat box of B-3xx stays possible: the window can take the keyboard for one text box and give it back
@@ -87,7 +93,7 @@ What a user can rely on is in the delta specs of the change: `kiosk-window` and 
 - ❌ Smart App Control, where it is on, blocks an unsigned program also when it was made on the machine, and has no exception
   for one program. A company policy may do the same
 - ❌ A compiler that an installer starts can look like an attack to a company's security tools
-- ❌ The hub then depends on the window to be started again, so a machine without the autostart has no restart
+- ❌ The hub then depends on that program to be started again, so a machine without the autostart has no restart
 
 ### Neutral
 - ⚪ The browser engine is the one of Windows, updated by Microsoft, not by us

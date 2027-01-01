@@ -1,9 +1,10 @@
-# Tries the window for the Xeneon from a checkout, with the hub of this checkout and your real sessions:
+# Tries the window that covers one screen from a checkout, with the hub of this checkout and your real sessions:
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\kiosk-try.ps1
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\kiosk-try.ps1 -Remove
 #
 # The first one makes the window (scripts/kiosk-build.ps1, which asks before its download), starts the hub when none runs, and
-# shows the window on the Xeneon. Without a Xeneon it says so, and starts and shows nothing. Run it again after a change of the code.
+# shows the window on the screen that you name with -Screen. Without -Screen it takes a Xeneon Edge. Without that screen it says so, and
+# starts and shows nothing. Run it again after a change of the code.
 # The second one ends the window, prints its log, and removes all that the first one has made.
 #
 # No administrator rights. Everything is in one folder, %LOCALAPPDATA%\m-control-window-checkout. It writes nothing into the
@@ -12,7 +13,7 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'People read it')]
 param(
     [switch]$Remove,
-    # Another screen than the Xeneon Edge: the id of its model, or its name such as \\.\DISPLAY2.
+    # The screen to cover: the id of its model, or its name such as \\.\DISPLAY2. The script lists them.
     [string]$Screen = '',
     # Does not ask before the download.
     [switch]$Yes
@@ -94,7 +95,7 @@ function Start-Window {
     Write-Host 'The screens that Windows has now:'
     # Through the pipeline, so that PowerShell waits for a program that has no console.
     & $Program --check $where | ForEach-Object { Write-Host $_ }
-    if ($LASTEXITCODE -ne 0) { throw 'So no window is shown, and no hub was started. Plug the Xeneon in, or name a screen with -Screen.' }
+    if ($LASTEXITCODE -ne 0) { throw 'So no window is shown, and no hub was started. Plug that screen in, or name one of the list with -Screen and its model or name.' }
 
     Write-Host ''
     & node $Mctl hub status | Out-Null

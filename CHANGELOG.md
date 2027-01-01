@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **A window for the Xeneon Edge, so far from a checkout on Windows.** It covers that screen, shows the dashboard of the hub, signed in, and a
+- **A window that covers one screen, so far from a checkout on Windows.** You name the screen, and without a name it takes a Xeneon Edge. It shows the dashboard of the hub, signed in, and a
   tap on it does not take the keyboard from the window that you type in. It is on its screen or nowhere, comes back after sleep, Win+L, an
   unplugged cable and a hub that was started again, and says when no hub runs. `scripts/kiosk-try.ps1` compiles it with the compiler of Windows,
   after it has asked to download the WebView2 SDK of Microsoft, and `-Remove` takes everything away again. It needs no administrator rights.

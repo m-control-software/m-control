@@ -17,12 +17,12 @@ namespace MControl.Kiosk
     {
         public const string Usage =
             "m-control-window.exe --node=<node.exe> --mctl=<index.js of mctl> [--screen=<model or name>]\n"
-            + "m-control-window.exe --check [--screen=<model or name>]   Show no window, and say which screen it would take\n"
+            + "m-control-window.exe --check [--screen=<model or name>]   List the screens, show no window, and say which screen it would take\n"
             + "m-control-window.exe --stop                               End the window that runs from this folder";
 
         public string Node = "";
         public string Mctl = "";
-        /// <summary>null: the Xeneon.</summary>
+        /// <summary>The id of a model or the name of a screen. null: the user has named none.</summary>
         public string Screen;
         public bool Check;
         public bool Stop;

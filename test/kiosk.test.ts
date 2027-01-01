@@ -3,7 +3,7 @@ import * as path from 'path';
 import { THEMES } from '@m-control/tokens';
 import { describe, expect, it } from 'vitest';
 
-/** What the window for the Xeneon (apps/kiosk) shows while there is no dashboard. */
+/** What the window that covers one screen (apps/kiosk) shows while there is no dashboard. */
 describe('the own page of the window', () => {
   const source = fs.readFileSync(
     path.resolve(__dirname, '../apps/kiosk/src/Rules.cs'),

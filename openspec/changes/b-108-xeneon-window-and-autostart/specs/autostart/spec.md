@@ -8,17 +8,29 @@ what it never starts. Windows only for now.
 ## ADDED Requirements
 
 ### Requirement: The hub runs after logon
-Once the autostart is on, the installed hub of this user SHALL run after each logon without a step of the user, and the kiosk
-window SHALL follow it where its screen is attached. When the hub runs already, no second one SHALL be started and the one that
+Once the autostart is on, the installed hub of this user SHALL run after each logon without a step of the user. The kiosk
+window SHALL follow it where the user wants one and its screen is attached. When the hub runs already, no second one SHALL be started and the one that
 runs SHALL go on.
 
 #### Scenario: After a restart of the computer
 - **WHEN** the autostart is on, the computer is restarted, and the user logs on
-- **THEN** within a minute the hub answers, and the dashboard is on the Xeneon, without a step of the user
+- **THEN** within a minute the hub answers, and the dashboard is on the screen that was chosen, without a step of the user
 
 #### Scenario: The hub runs already
 - **WHEN** what the autostart runs is run while the hub runs
 - **THEN** the same hub goes on, and nothing is said on the screen
+
+### Requirement: The hub at logon does not depend on the window
+The hub SHALL run after logon also when there is no window: because no screen was chosen, because the chosen one is not attached, or because
+the window cannot be shown on this computer. The end of the window SHALL NOT end the hub.
+
+#### Scenario: No second screen
+- **WHEN** the autostart is on, the computer has only its own screen, and the user logs on
+- **THEN** the hub runs, no window is shown, and the dashboard can be opened in a browser or as an app
+
+#### Scenario: The window cannot be shown
+- **WHEN** the browser engine that the window needs is missing, and the user logs on with the autostart on
+- **THEN** the hub runs all the same
 
 ### Requirement: The autostart shows no console window
 Nothing that the autostart runs SHALL show a console window, not for a moment at logon and not later.

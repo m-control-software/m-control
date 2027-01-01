@@ -8,17 +8,17 @@ repository.
 
 ## What Changes
 
-- **A window of our own on the Xeneon** (`apps/kiosk`), which a tap does not make the active one. It is on its screen or nowhere, comes back
+- **A window of our own that covers one screen** (`apps/kiosk`), such as the Xeneon Edge, which a tap does not make the active one. It is on its screen or nowhere, comes back
   after sleep and unplugging, shows the real hub signed in, and says when there is none. It is a program in C#, compiled on the machine by
   the compiler of Windows. Built, and started from a checkout with `scripts/kiosk-try.ps1`.
 - **The installer makes it** and replaces it with an update and a rollback. Not built yet.
 - **An autostart**, which the user turns on and off with a command of `mctl`: a hub after logon without a console window and without
-  administrator rights, and the window with it. The window starts the hub again after a crash. Not built yet.
+  administrator rights, and the window with it. The hub at logon needs no window and no second screen. It is started again after a crash. Not built yet.
 - **CI taps:** a step of `pnpm verify` on Windows types into one window and taps the other.
 - Nothing that starts by itself ever starts or shows a demo.
 
 The owner chose after trials on his computer. The decision is
-[ADR-0020](../../../docs/adr/0020-a-window-for-the-xeneon-that-takes-no-focus-and-a-hub-that-s.md), and the ways that were compared are in
+[ADR-0020](../../../docs/adr/0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md), and the ways that were compared are in
 [design.md](design.md).
 
 **Not part of this change:** the keyboard for a chat box (B-3xx), Linux and macOS, dimming the screen (I-27).
