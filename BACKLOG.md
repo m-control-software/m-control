@@ -274,9 +274,9 @@ holds that item back.
   `openspec/changes/b-108-xeneon-window-and-autostart/trials.md` on the branch of B-108. Trial 1 makes and starts a small program that nobody has signed: when Windows or an antivirus says something, allow nothing and note the words.
 - [ ] **O-20** · **See your real Claude sessions in the browser (B-109), on the private Windows computer, from a checkout,** about 15 minutes. The steps and what to see are in #80, under "Steps for the owner on Windows"; run them on `main`. It is the last
   point of its "Done when". On the company laptop only after that, and first decide whether the hidden PowerShell may run there: `M_CONTROL_START_TIMES=off` turns it off (QUICKSTART). O-17 starts to count from here.
-- [ ] **O-21** · **Look at the pictures of B-217 (#85) and answer its one question,** what the section Alerts says before B-209. It is built, verified and green, and only waits for that. After a "a" it can be merged as it is.
-- [ ] **O-22** · **Answer the three questions of B-203 (#86):** when a tile says "Done, not read" while a command still runs, whether a tile shows a line of text, and when the week of O-17 begins. The body has them with options and advice.
-- [ ] **O-23** · **Answer the one question of B-208 (#87):** where a tile says the word of its profile.
+- [x] **O-21** · **Done on 2027-01-01:** the owner was sent the pictures of B-217 (#85) and gave the merge free. He named no letter for its question, so the words are those of the advice, a, until he says otherwise.
+- [x] **O-22** · **Answered on 2027-01-01 (B-203, #86): 1A, 2A.** "Done, not read" at once, also while a command still runs, and no line of text on a tile. The third question, when the week of O-17 begins, is not answered yet and holds nothing up.
+- [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 
 ---
 
@@ -1453,7 +1453,7 @@ Merged on 2027-01-01 as 618499b (#84), verified there. The ring of the focus is 
 cause yet. Left: the list of the stages with a ring inside (`INSIDE` in `scripts/smoke-page-ring.mjs`) is kept by hand; no check measures any more that a second browser is counted within two seconds.
 
 ### B-136 · Integration tests that measure the runner, or trust a PID
-`todo` · S · deps: B-134
+`doing` · S · deps: B-134 · branch: b-136-integration-tests-that-measure-the-runner
 Cut from B-134 on 2026-12-31 (#81 has the way to do it, and the full list). Each one can turn `main` red on a slow runner, without a fault in the code.
 - A limit that holds the start of a whole process: `hub-lock.int.test.ts:380` (`mctl hub status` in 3 s) and `install.int.test.ts:313` (a hook in 1.5 s) first; then `hub-demo.int.test.ts:301`, `hub-trust.int.test.ts:259`.
 - The PID of a process that has ended, taken for free, on Windows: `process-runner.int.test.ts:237` also ends whoever has it by then; `runner-lifecycle.int.test.ts:273`, `621`, `785`, `runner-diagnostics.int.test.ts:505`,
@@ -1636,7 +1636,7 @@ in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
 
 ### B-203 · Claude Code observer
-`blocked` · M · deps: B-201, B-031, B-133, O-16, O-22 · branch: b-203-claude-code-observer
+`doing` · M · deps: B-201, B-031, B-133, O-16, O-22 · branch: b-203-claude-code-observer
 Base source: the session registry (B-031), watched, with a rescan every 2 s.
 Cross-check with `claude agents --json` rarely and on doubt: it is documented but
 slow, and one open report says it can leave Git processes behind on Windows. Show
@@ -1663,7 +1663,7 @@ Its proposal says what is recorded as a golden fixture, on which machine, how it
 personal is left (from B-106). A demo hub starts no observer.
 Left by B-201 (#70): read the end of the log when a turn ends, which alone says "finished" without a hook, and record what Esc leaves there. The cases to decide are in the archived
 design of B-201, "What it cannot tell": a menu that opens and closes between two reads, a session that was never read, a reused PID without a start time, a new chat in the same terminal.
-**Blocked on O-22 since 2027-01-01.** The proposal is in #86, attacked with the real Claude Code on Linux and corrected. It reads one new thing, the end of the log of a session, and no text of it. It needs no watcher and no `claude agents --json`, and the preview goes to B-211.
+**The owner answered 1A and 2A on 2027-01-01 (O-22).** The proposal is in #86, attacked with the real Claude Code on Linux and corrected. It reads one new thing, the end of the log of a session, and no text of it. It needs no watcher and no `claude agents --json`, and the preview goes to B-211.
 In auto mode a dialog can stop a turn without a word of the registry; the tool call at the end of the log tells it, on Linux.
 Done when: golden-fixture tests cover each transition, it works with hooks
 blocked, the table of situations of B-201 runs on its recordings, and it matches reality on the real machine,
@@ -1724,18 +1724,18 @@ Done when: cloud sessions appear alongside local ones with a `cloud` badge
 and open in their web UI.
 
 ### B-208 · Profiles and accounts per agent
-`blocked` · M · deps: B-201, O-23 · branch: b-208-profiles-and-accounts-per-agent
+`todo` · M · deps: B-201, B-203, O-23 · branch: b-208-profiles-and-accounts-per-agent
 Several config homes per agent (for example a private and a work Claude
 profile), labelled, each with its own hooks and status.
-**Blocked on O-23 since 2027-01-01.** The proposal is in #87, attacked and corrected: the folders are named in the config of `mctl`, the word of a folder is content like a title, and one helper on Windows serves all. The hooks for each profile are B-202's. Best built after B-217 and B-203.
+**The owner answered A on 2027-01-01 (O-23); it is built after B-203.** The proposal is in #87, attacked and corrected: the folders are named in the config of `mctl`, the word of a folder is content like a title, and one helper on Windows serves all. The hooks for each profile are B-202's. Best built after B-217 and B-203.
 Done when: two profiles of one agent show as separate, labelled sessions.
 
 ### B-217 · Shared settings
-`blocked` · M · deps: B-111, B-119, B-125, O-21 · branch: b-217-shared-settings
+`done` · M · deps: B-111, B-119, B-125, O-21
 Cut from B-111 on 2026-12-31 (the owner, #69): the table, the shape, the topic and the route of the settings that all screens share (#54, decision 2), with the first two that do
 something, the limits of an alert and of the takeover, and the first real action. The design of B-111 has what a shared setting needs: scope, audit, a hub of another version, the last
 one wins for each field, a new and a removed device, a damaged store. Right before B-209, which uses the limits; until then they move the marks on the wait bars.
-**Blocked on O-21 since 2027-01-01.** Built in #85 on 83e03ce, accepted by its verifier, green on both systems, with pictures. It is contract 8 and the third migration. Before a merge, `main` goes into it once more. For Phase 7, or sooner: when the answer of a change gets
+**Merged on 2027-01-01 as 4be0d86 (#85),** verified there. It is contract 8 and the third migration. For Phase 7, or sooner: when the answer of a change gets
 to the page before the message of the stream, the row steps back for a moment and a tap in that gap is lost (`limits-changes.ts`). It could not be made to happen on one machine.
 Done when: a shared setting reaches the other screens at once, survives a restart of the hub, and is refused for a device without the scope.
 
