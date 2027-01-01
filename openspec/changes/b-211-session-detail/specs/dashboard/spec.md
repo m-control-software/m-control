@@ -61,11 +61,10 @@ waits in full.
 - **THEN** the steps begin with a line that earlier steps are not shown, and a button that asks for them
 
 ### Requirement: What waits is told by the status, and the place where it runs says for what
-The view SHALL light what waits only while the status of the session says that it waits, in the colour of "needs you",
-and nothing else. For a permission it SHALL say that the session needs permission and that the place where it runs
-shows for what. Below that it SHALL show every call of the turn that has no result, in full with its line breaks, as
-what is open right now. For a question that the conversation does not have, it SHALL say that the place where the
-session runs shows it. It SHALL never say or hint that an open call is the one that waits.
+The view SHALL light what waits only while the status of the session says that it waits, and in the colour of "needs
+you". For a permission it SHALL say that the place where the session runs shows for what, and below that, as open
+right now, every call of the turn without a result, in full. For a question that the conversation does not have, it
+SHALL say that this place shows it. It SHALL never say or hint that an open call is the one that waits.
 
 #### Scenario: A permission, and the log has nothing
 - **WHEN** a session in a terminal waits for a permission, and every call of its turn has a result
