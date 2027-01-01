@@ -1523,6 +1523,8 @@ If B-109 is merged by then, look here at its real sessions on the strip: a start
 **The owner chose on 2027-01-01 (O-19): a window of our own, and the company laptop first.** The proposal, ADR-0020 (`Proposed`) and the trials are in #82, attacked and corrected. CI on Windows compiles the trials and runs the first one; nobody has tried a finger or the real WebView2.
 Done when: after a reboot, the dashboard comes up on the Xeneon with no manual
 step, and a tap does not interrupt typing in another window.
+**2027-01-01, the owner:** his two trials are enough, so this is merged without another one, in two parts: the window, then the installer and the
+autostart. The autostart is off until he turns it on. The window is for any screen that the user names, and the hub at logon does not need the window (B-141).
 
 ### B-109 · First real slice: Claude sessions as tiles
 `done` · M · deps: B-031, B-123, B-125, B-133, B-201, O-16
@@ -1699,6 +1701,19 @@ that a turn ended and that no prompt came after it. It does not know what anybod
 "Done". When a finished session has the status `done`, and when `idle`, stays as it is. "Read" can come back with a tap that says it (B-209).
 Done when: no screen, spec or guide says "Done, not read" any more, but for the archive and what is history.
 Merged on 2027-01-01 as 6f49164 (#89). Left for B-209: the spec `agent-sessions` and a field in the code still call such a result "unread".
+
+### B-141 · m-control without a Xeneon
+`todo` · S · deps: B-108
+From the owner on 2027-01-01: today he has a Xeneon, in a year perhaps another screen, or none. **Decided: the Xeneon is an example and never a
+condition.** Three ways to have the board in view, and each has to work without the other two:
+- **A screen of its own:** the window of B-108, on any screen that the user names.
+- **A place on a normal monitor,** such as a zone of FancyZones: the page as an app of Edge or Chrome. It has a manifest since B-124, and a layout
+  for every window from 640 × 240. Nobody has tried it as an app yet: signing in, a new version of the hub, its icon, the same zone after a restart.
+- **Opened now and then:** the same app, or a tab.
+Also: a zone that is narrow and high, such as a third of a monitor, and one narrower than 640, which scrolls sideways today. Decide whether that needs a
+layout of its own, or waits for the phone (B-707). QUICKSTART names the three ways, and begins with the one that needs no hardware.
+The hub at logon without a window belongs to B-108.
+Done when: each way has been tried on Windows and is in QUICKSTART, and no text, setting or check needs a Xeneon.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
