@@ -87,16 +87,16 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
 
 ## 4. The page (second)
 
-- [ ] 4.1 `apps/dashboard/src/session/markdown.ts`, pure: the parser of decision 6, with a counter of its steps and
+- [x] 4.1 `apps/dashboard/src/session/markdown.ts`, pure: the parser of decision 6, with a counter of its steps and
       the cap of 2,000 nodes. Tests: a table of texts for each form, among them a list item that goes on in the next
       line, fenced code inside a list item, and `---`; a link, a picture and HTML are text; the hostile texts of
       decision 9; **the steps are at most a fixed multiple of the length,** at 1 kB, 10 kB and 100 kB; 20,000 small
       code pieces make 2,000 nodes. Verify: `pnpm --filter @m-control/dashboard test`
-- [ ] 4.2 `apps/dashboard/src/session/words.ts` and `steps.ts`, pure: entries to the steps of decision 4, the last
+- [x] 4.2 `apps/dashboard/src/session/words.ts` and `steps.ts`, pure: entries to the steps of decision 4, the last
       answer, and the table of what is lit. Tests: each sentence; calls of one kind in a row; sixty commands with one
       that failed; `other`; each row of the table, and a session that works with an open call; several texts after the
       last call; a question with its descriptions; the last prompt that is not there. Verify: the same command
-- [ ] 4.3 `apps/dashboard/src/lane/waits.ts` and its words, pure: the rows of decision 7 from the sessions, and which
+- [x] 4.3 `apps/dashboard/src/lane/waits.ts` and its words, pure: the rows of decision 7 from the sessions, and which
       rows a room of n gets. Tests: the order; the title where a project has several; more than fit, with the newest
       last; one wait; none. Verify: the same command
 - [ ] 4.4 `apps/dashboard/src/hub/conversation.ts` and a method of `Hub`: ask, ask for older, follow, with the brakes
