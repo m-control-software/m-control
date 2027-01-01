@@ -9,6 +9,7 @@ import { runList } from './commands/list';
 import { runRun } from './commands/run';
 import { runHub } from './commands/hub';
 import { runInit } from './commands/init';
+import { runAutostart } from './commands/autostart';
 import { runDoctor } from './commands/doctor';
 import { runVersion } from './commands/version';
 
@@ -31,6 +32,10 @@ Usage:
   mctl hub start|stop|status  Start, stop or show the hub, which runs in the background
   mctl hub open               Open the dashboard in your browser
   mctl hub devices            Show which browsers are signed in, and sign one out
+
+  mctl autostart on|off|status
+                              Start the hub after each logon, and the window of a second
+                              screen with it. Off until you turn it on. Windows only
 
   mctl rollback               Go back to the version installed before this one
 
@@ -107,6 +112,10 @@ async function main(): Promise<void> {
 
     case 'hub':
       await exit(await runHub(rest));
+      break;
+
+    case 'autostart':
+      process.exitCode = runAutostart(rest);
       break;
 
     default:

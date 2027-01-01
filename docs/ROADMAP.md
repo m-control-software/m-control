@@ -129,7 +129,7 @@ This section keeps the detail.
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), with devices and scopes (B-114), with the event stream (B-115) and with the page of the dashboard (B-105), with its store (B-119) and with the sessions of Claude Code (B-109) |
 | `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124), follows the stream (B-123) and has a tile for each session (B-125) |
 | `apps/mctl` | The CLI. Gains `hub`, `agents`, `todo`, `provider` commands. | yes |
-| `apps/kiosk` | The window for the Xeneon, on Windows (B-108, ADR-0020): C#, compiled by the compiler of Windows, so no npm package. It shows the page, and reaches the hub through `mctl hub open`. | yes, from a checkout; the installer and the autostart follow |
+| `apps/kiosk` | Looks after the hub from the logon on, and is the window for a screen such as the Xeneon, on Windows (B-108, ADR-0020): C#, compiled by the compiler of Windows, so no npm package. It reaches the hub through `mctl` only. | yes |
 | `apps/<client>` | A client that needs its own build, such as the Stream Deck plugin (B-601). Talks to the hub only through its API. | when needed |
 | `tools/**` | Tool processes. Providers are tools that declare `provides`. | yes |
 | `openspec/` | Canonical specs and change proposals. | yes |

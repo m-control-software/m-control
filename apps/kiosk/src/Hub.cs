@@ -20,9 +20,101 @@ namespace MControl.Kiosk
         public string WhyNot;
     }
 
+    /// <summary>Runs `mctl`, one command at a time.</summary>
+    public sealed class Mctl
+    {
+        /// <summary>For a command that only asks. `mctl` has shorter limits of its own.</summary>
+        public const int AnswerMs = 30000;
+        /// <summary>How long what was said may still be on its way when the program has ended.</summary>
+        private const int OutputMs = 5000;
+
+        private readonly string recorded;
+        private readonly string script;
+        private readonly Log log;
+        private readonly object turn = new object();
+        private string nodeOfBefore;
+
+        /// <param name="recorded">The Node to take when it is there. "": none was written down.</param>
+        /// <param name="script">The launcher of the installed m-control, or the index.js of a checkout.</param>
+        public Mctl(string recorded, string script, Log log)
+        {
+            this.recorded = recorded;
+            this.script = script;
+            this.log = log;
+        }
+
+        /// <summary>Code -1: it could not be run, and Errors says why.</summary>
+        public Said Run(string arguments, int limitMs)
+        {
+            lock (turn)
+            {
+                Said said = new Said();
+                said.Code = -1;
+                try
+                {
+                    RunNow(arguments, limitMs, said);
+                }
+                catch (Exception fault)
+                {
+                    said.Errors = "'mctl " + arguments + "' could not be run: " + fault.Message;
+                }
+                return said;
+            }
+        }
+
+        private void RunNow(string arguments, int limitMs, Said said)
+        {
+            // Looked for each time: an update of Node can have moved it since.
+            Node node = Node.Find(recorded, Environment.GetEnvironmentVariable("PATH"),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), File.Exists);
+            if (node == null)
+            {
+                said.Errors = "there is no Node on this computer where m-control looks for it. With one installed, run: mctl autostart on";
+                return;
+            }
+            if (node.File != nodeOfBefore)
+                log.Write("Node " + FileVersionInfo.GetVersionInfo(node.File).ProductVersion + ", " + node.Which);
+            nodeOfBefore = node.File;
+            if (!File.Exists(script))
+            {
+                said.Errors = "mctl is not there any more. Install m-control again";
+                return;
+            }
+            ProcessStartInfo how = new ProcessStartInfo(node.File, "\"" + script + "\" " + arguments);
+            how.UseShellExecute = false;
+            // Node is a program of the console. Without this, a black window flashes at each try.
+            how.CreateNoWindow = true;
+            // The folder that is current could hold the config of a project.
+            how.WorkingDirectory = Path.GetDirectoryName(script);
+            how.RedirectStandardOutput = true;
+            how.RedirectStandardError = true;
+            how.StandardOutputEncoding = new UTF8Encoding(false);
+            how.StandardErrorEncoding = new UTF8Encoding(false);
+            using (Process program = Process.Start(how))
+            {
+                // Both at once: a pipe that nobody reads gets full, and the program waits.
+                Task<string> output = program.StandardOutput.ReadToEndAsync();
+                Task<string> errors = program.StandardError.ReadToEndAsync();
+                if (!program.WaitForExit(limitMs))
+                {
+                    program.Kill();
+                    said.Errors = "'mctl " + arguments + "' did not end within " + limitMs / 1000 + " seconds";
+                    return;
+                }
+                if (!Task.WaitAll(new Task[] { output, errors }, OutputMs))
+                {
+                    said.Errors = "what 'mctl " + arguments + "' said did not come to an end";
+                    return;
+                }
+                said.Output = output.Result;
+                said.Errors = errors.Result;
+                said.Code = program.ExitCode;
+            }
+        }
+    }
+
     public static class Hub
     {
-        private const int MctlMs = 30000;
         private const int AnswerMs = 3000;
 
         /// <summary>
@@ -30,54 +122,33 @@ namespace MControl.Kiosk
         /// --demo never that of a demo. The code is in the file: it is on no command line, and it is not logged.
         /// A page that is signed in does not use it, so the hub gets no second device.
         /// </summary>
-        public static Task<Way> Open(string node, string mctl)
+        public static Task<Way> Open(Mctl mctl)
         {
-            return Task.Run(delegate { return OpenNow(node, mctl); });
+            return Task.Run(delegate { return OpenNow(mctl); });
         }
 
-        private static Way OpenNow(string node, string mctl)
+        private static Way OpenNow(Mctl mctl)
         {
             Way way = new Way();
+            Said said = mctl.Run("hub open --no-browser", Mctl.AnswerMs);
+            if (said.Code != 0)
+            {
+                way.WhyNot = Clean.FirstLine(said.Errors);
+                return way;
+            }
             try
             {
-                ProcessStartInfo how = new ProcessStartInfo(node, "\"" + mctl + "\" hub open --no-browser");
-                how.UseShellExecute = false;
-                // Node is a program of the console. Without this, a black window flashes at each try.
-                how.CreateNoWindow = true;
-                how.RedirectStandardOutput = true;
-                how.RedirectStandardError = true;
-                how.StandardOutputEncoding = new UTF8Encoding(false);
-                how.StandardErrorEncoding = new UTF8Encoding(false);
-                using (Process program = Process.Start(how))
-                {
-                    // Both at once: a pipe that nobody reads gets full, and the program waits.
-                    Task<string> output = program.StandardOutput.ReadToEndAsync();
-                    Task<string> errors = program.StandardError.ReadToEndAsync();
-                    if (!program.WaitForExit(MctlMs))
-                    {
-                        program.Kill();
-                        way.WhyNot = "'mctl hub open' did not end within " + MctlMs / 1000 + " seconds";
-                        return way;
-                    }
-                    if (program.ExitCode != 0)
-                    {
-                        way.WhyNot = Clean.FirstLine(errors.Result);
-                        return way;
-                    }
-                    string file = output.Result.Trim();
-                    way.Hub = Addresses.HubIn(File.ReadAllText(file));
-                    if (way.Hub == null) way.WhyNot = "the file of 'mctl hub open' leads to no hub";
-                    else way.File = file;
-                    return way;
-                }
+                string file = said.Output.Trim();
+                way.Hub = Addresses.HubIn(File.ReadAllText(file));
+                if (way.Hub == null) way.WhyNot = "the file of 'mctl hub open' leads to no hub";
+                else way.File = file;
             }
             catch (Exception fault)
             {
-                // No Node, or no file. The window tries again, and the log has the reason.
-                way.File = null;
-                way.WhyNot = "'mctl hub open' could not be used: " + fault.Message;
-                return way;
+                // The window tries again, and the log has the reason.
+                way.WhyNot = "the file of 'mctl hub open' could not be read: " + fault.Message;
             }
+            return way;
         }
 
         /// <summary>

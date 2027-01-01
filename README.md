@@ -90,6 +90,14 @@ alias) on PATH and create `~/.m-control/config.json`. After that the installed
 - **`M_CONTROL_STATE_DIR` outside of your home:** such a folder is only as private as its place. On Windows, a
   new folder outside of your home often lets every user write into it, and then nothing protects the hub.
   Choose one that only you can read and write.
+- **The hub after each logon, on Windows:** `mctl autostart on`, and it is off until you say so. From the next logon on the hub runs without a
+  step and without a console window, and is started again after a crash, three times at most. `mctl hub stop` stops it until the next logon. `mctl
+  autostart status` and `mctl doctor` say how it is, `mctl autostart off` takes it out of the list of startup apps again, and the Task Manager shows it there too.
+- **The dashboard on a second screen, on Windows:** a window that covers one screen and never takes the keyboard from where you type. The installer
+  asks once whether you want it, because it needs a download of 9 MB. Which screen, and how to do without: [apps/kiosk](apps/kiosk/README.md).
+- **Uninstalling on Windows:** `mctl autostart off`, `mctl hub stop`, end the window as its README says, then delete `~/.m-control` and take it out of your
+  PATH. That folder has the versions in `app/`, your config, what the hub remembers in `state/`, and in `window/` the program of the two points above with
+  its log, its browser profile and the download. Nothing else was written but the entry of the autostart.
 - **Which one runs:** `mctl --version`, or `mctl doctor` for more.
 
 ### Windows
@@ -120,6 +128,7 @@ mctl doctor                      # diagnose config, discovery, runtimes
 mctl hub start                   # start the hub, which runs in the background
 mctl hub open                    # open its dashboard in your browser
 mctl hub devices                 # who is signed in; `remove <id>` signs a browser out
+mctl autostart on                # start the hub after each logon (Windows); also off and status
 mctl rollback                    # back to the version installed before
 mctl --version                   # which version runs, and from where
 mctl --help                      # show help

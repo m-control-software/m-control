@@ -2,7 +2,7 @@
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\kiosk-try.ps1
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\kiosk-try.ps1 -Remove
 #
-# The first one makes the window (scripts/kiosk-build.ps1, which asks before its download), starts the hub when none runs, and
+# The first one makes the window (scripts/kiosk-sdk.ps1 asks before its download), starts the hub when none runs, and
 # shows the window on the screen that you name with -Screen. Without -Screen it takes a Xeneon Edge. Without that screen it says so, and
 # starts and shows nothing. Run it again after a change of the code.
 # The second one ends the window, prints its log, and removes all that the first one has made.
@@ -25,8 +25,10 @@ $ErrorActionPreference = 'Stop'
 $Folder = Join-Path $env:LOCALAPPDATA 'm-control-window-checkout'
 $Program = Join-Path $Folder 'm-control-window.exe'
 $Log = Join-Path $Folder 'window.log'
-# There when the hub was started for the window, so only that one is stopped with it.
+# The process of the hub that was started for the window, so only that one is stopped with it.
 $HubMark = Join-Path $Folder 'hub-started.txt'
+# The devices of earlier runs, whose logs are gone.
+$Devices = Join-Path $Folder 'devices.txt'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Mctl = Join-Path $RepoRoot 'apps\mctl\dist\bundle\index.js'
 
@@ -38,6 +40,19 @@ function Stop-Window {
     if (-not $ending.WaitForExit(15000) -or $ending.ExitCode -ne 0) {
         throw 'The window did not end within 10 seconds. End m-control-window.exe in the Task Manager, and run this again.'
     }
+}
+
+# The process of the hub of this checkout that runs now, or nothing.
+function Get-HubProcess {
+    & node $Mctl hub status | Select-String -Pattern '^  Process:\s+(\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+}
+
+# The window was a browser of the hub, which would stay in its list.
+function Get-Device {
+    $files = @($Devices, $Log) | Where-Object { Test-Path -LiteralPath $_ }
+    if (-not $files) { return }
+    Select-String -LiteralPath $files -Pattern 'signed in as the device ([0-9a-f]{8})' |
+        ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -Unique
 }
 
 function Show-Log {
@@ -58,17 +73,12 @@ function Remove-Everything {
     Show-Log
     Write-Host ''
 
-    # The window was a browser of the hub, which would stay in its list.
-    $devices = @()
-    if (Test-Path -LiteralPath $Log) {
-        $devices = @(Select-String -LiteralPath $Log -Pattern 'signed in as the device ([0-9a-f]{8})' |
-                ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -Unique)
-    }
-    foreach ($id in $devices) {
+    foreach ($id in @(Get-Device)) {
         & node $Mctl hub devices remove $id
         if ($LASTEXITCODE -ne 0) { Write-Host "Remove it later, while the hub runs: node apps\mctl\dist\bundle\index.js hub devices remove $id" }
     }
-    if (Test-Path -LiteralPath $HubMark) { & node $Mctl hub stop }
+    # Another one is there when the user has started it since.
+    if ((Test-Path -LiteralPath $HubMark) -and (Get-Content -LiteralPath $HubMark) -eq (Get-HubProcess)) { & node $Mctl hub stop }
 
     # The processes of WebView2 end a moment after the window, and hold their files until then.
     for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $Folder); $i++) {
@@ -87,7 +97,12 @@ function Start-Window {
         }
     }
     Stop-Window
-    & (Join-Path $PSScriptRoot 'kiosk-build.ps1') -Folder $Folder -Yes:$Yes
+    $sdk = Join-Path $Folder 'sdk'
+    & (Join-Path $PSScriptRoot 'kiosk-sdk.ps1') -Folder $sdk -Yes:$Yes
+    if ($LASTEXITCODE -ne 0) { throw 'Without the SDK there is no window.' }
+    & node (Join-Path $PSScriptRoot 'launcher\window.js') $Folder $sdk
+    if ($LASTEXITCODE -ne 0) { throw 'The window was not compiled. What the compiler said is above.' }
+    Write-Host 'Compiled m-control-window.exe, signed by nobody.'
 
     $where = @()
     if ($Screen) { $where = @("--screen=$Screen") }
@@ -103,11 +118,13 @@ function Start-Window {
         # Not through a pipeline: whoever reads it would wait until the hub ends.
         & node $Mctl hub start
         if ($LASTEXITCODE -ne 0) { throw 'The hub did not start, see above. No window is shown.' }
-        Set-Content -LiteralPath $HubMark -Value 'The hub was started for this window.'
+        Set-Content -LiteralPath $HubMark -Value (Get-HubProcess)
     } else {
         Write-Host 'The hub runs already, and stays as it is.'
     }
 
+    $known = @(Get-Device | ForEach-Object { "signed in as the device $_" })
+    if ($known) { Set-Content -LiteralPath $Devices -Value $known }
     Remove-Item -LiteralPath $Log -Force -ErrorAction SilentlyContinue
     $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
     $arguments = @("--node=$node", "--mctl=$Mctl") + $where | ForEach-Object { '"{0}"' -f $_ }

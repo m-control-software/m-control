@@ -106,6 +106,8 @@ This:
 - Builds the commit that is checked out (it refuses uncommitted changes in what it installs)
 - Copies the CLI, the hub and the tools to `~/.m-control/app/<version>-<commit>/`, and makes that version the current one
 - Adds `mctl` (and alias `mm`) to your PATH
+- On Windows, makes the small program for the autostart and for a window on a second screen. It asks before it downloads the 9 MB that the
+  window needs. In a script, say `-Window yes` or `-Window no`
 - Creates `~/.m-control/config.json`, or takes checkouts of m-control out of `paths.toolsRoots` in an existing one
 
 The installed `mctl` does not use the checkout any more. To update it, `git pull` and
@@ -134,6 +136,16 @@ Do it for your whole account, because an update starts the hub again from anothe
 [Environment]::SetEnvironmentVariable('M_CONTROL_START_TIMES', 'off', 'User')   # then open a new terminal
 mctl hub start
 ```
+
+**To have the hub after each logon (Windows):** `mctl autostart on`. It is off until you say so, needs no administrator rights, and
+`mctl autostart off` ends it. The installer has asked you whether you want the dashboard on a second screen too. If you do, name that screen in the
+config; without a name it takes a Xeneon Edge, and `"none"` means no window:
+
+```json
+"window": { "screen": "DEL5678" }
+```
+
+`mctl autostart status` says which screen it takes. `apps/kiosk/README.md` says how to find the name and how to close the window.
 
 **To see the dashboard without an agent:** `mctl hub start --demo`, then `mctl hub open --demo`. That is a second hub with
 made-up sessions, next to the real one and with an address of its own. Its page says DEMO and has a frame. `--demo=twenty`

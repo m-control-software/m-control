@@ -86,10 +86,22 @@ export interface HubStatus {
  * What a hub leaves in its state folder. A clean stop removes it. The file also has the
  * `proof`, which readHubRecord() does not give.
  */
-export type HubRecord = Pick<HubStatus, 'pid' | 'version' | 'root' | 'since'>;
+export type HubRecord = Pick<
+  HubStatus,
+  'pid' | 'version' | 'root' | 'since'
+> & {
+  /** The user has run `mctl hub stop`, and this is what a hub left that did not end cleanly then. */
+  stopAsked?: true;
+};
 
 export const hubRecordFile = (stateDir: string) =>
   path.join(stateDir, 'hub.json');
+/**
+ * When the user last ran `mctl hub stop`. Whatever looks after the hub compares its time before it starts one: a stop can come
+ * while a start is waiting, and then no hub and no record has to be there.
+ */
+export const hubStopFile = (stateDir: string) =>
+  path.join(stateDir, 'hub-stop.txt');
 /** Who may use the hub, without a credential in it. */
 export const hubDevicesFile = (stateDir: string) =>
   path.join(stateDir, 'devices.json');
@@ -687,6 +699,23 @@ function readRemoved(answer: object): RemoveDeviceAnswer | undefined {
 export function readHubRecord(stateDir: string): HubRecord | undefined {
   const record = readRecord(stateDir);
   return record && withoutProof(record);
+}
+
+/** Before the hub is ended, so that nothing takes its end for a crash. Without a state folder no hub ever ran. */
+export function noteHubStop(stateDir: string): void {
+  if (!fs.existsSync(stateDir)) return;
+  fs.writeFileSync(hubStopFile(stateDir), `${new Date().toISOString()}\n`);
+}
+
+/**
+ * Writes into the record that a hub left that the user wants none. Without it, whatever looks after the hub takes what a stop by
+ * force leaves for a crash. Only while no hub runs: one that runs writes its record again.
+ */
+export function markHubStopped(stateDir: string): void {
+  const record = readRecord(stateDir);
+  if (record === undefined || record.stopAsked) return;
+  const content = JSON.stringify({ ...record, stopAsked: true });
+  fs.writeFileSync(hubRecordFile(stateDir), content, { mode: 0o600 });
 }
 
 function readRecord(

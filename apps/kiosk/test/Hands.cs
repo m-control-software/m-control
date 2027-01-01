@@ -1,13 +1,18 @@
 // The hands of a user, for scripts/smoke-kiosk.mjs: a window with a text box that somebody types in, and a finger on the
 // glass. CI compiles and starts it. It types and taps on the real screen, so never start it on a computer that somebody uses.
 //
+// Started with the word `consoles` it has no window and no hands: it only looks for the windows of a console that come up until its
+// input ends, and then says how many there were. For scripts/smoke-install.mjs.
+//
 // It reads a command from each line of its input, and answers each with one line:
 //   click              clicks into its text box, so that it has the keyboard
-//   type               begins to type, a letter every 20 ms
+//   type               begins to type, a letter about every 100 ms: the looks at the keyboard in between take most of it
 //   letters            types on to 50 letters at least, stops, and says `<sent> <arrived>`. `lost-to <window>` stands for every moment without the keyboard
 //   tap <x> <y>        a finger, in real pixels
 //   mouse <x> <y>      a click
 //   drag <x> <y> <dy>  a finger that moves
+//   hold <x> <y> <ms>  a finger that stays
+//   cpu <process>      how much of the processor this process has used so far, in milliseconds
 //   give <title>       gives the keyboard to the window with this title
 //   foreground         the title of the window that has the keyboard
 //   screen <w> <h>     another resolution. Without numbers: which ones there are
@@ -15,6 +20,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -98,8 +104,13 @@ namespace MControl.Kiosk.Tests
         private static readonly List<string> lost = new List<string>();
 
         [STAThread]
-        public static void Main()
+        public static void Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "consoles")
+            {
+                LookForConsoles();
+                return;
+            }
             SetProcessDPIAware();
             form = new Form();
             form.Text = Title;
@@ -119,6 +130,35 @@ namespace MControl.Kiosk.Tests
             Application.Run(form);
             // The size of before, also when the test has failed in between.
             if (isResized) ChangeDisplaySettings(IntPtr.Zero, 0);
+        }
+
+        private delegate bool EnumWindowsProc(IntPtr window, IntPtr data);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc each, IntPtr data);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder text, int size);
+
+        private static void LookForConsoles()
+        {
+            HashSet<IntPtr> before = new HashSet<IntPtr>(), seen = new HashSet<IntPtr>();
+            HashSet<IntPtr> into = before;
+            EnumWindowsProc each = delegate(IntPtr window, IntPtr data)
+            {
+                StringBuilder name = new StringBuilder(100);
+                GetClassName(window, name, 100);
+                // Of Windows itself, and of the Windows Terminal.
+                string kind = name.ToString();
+                if ((kind == "ConsoleWindowClass" || kind == "CASCADIA_HOSTING_WINDOW_CLASS") && IsWindowVisible(window)) into.Add(window);
+                return true;
+            };
+            EnumWindows(each, IntPtr.Zero);
+            Console.WriteLine("looking");
+            into = seen;
+            Thread waiting = new Thread(delegate() { Console.In.ReadToEnd(); });
+            waiting.Start();
+            // Often enough for one that only flashes.
+            while (!waiting.Join(10)) EnumWindows(each, IntPtr.Zero);
+            seen.ExceptWith(before);
+            Console.WriteLine(seen.Count);
         }
 
         private static void Read()
@@ -145,6 +185,10 @@ namespace MControl.Kiosk.Tests
                 case "letters": return Letters();
                 case "tap": return Drag(int.Parse(words[1]), int.Parse(words[2]), 0);
                 case "drag": return Drag(int.Parse(words[1]), int.Parse(words[2]), int.Parse(words[3]));
+                case "hold": return Hold(int.Parse(words[1]), int.Parse(words[2]), int.Parse(words[3]));
+                case "cpu":
+                    using (Process one = Process.GetProcessById(int.Parse(words[1])))
+                        return ((long)one.TotalProcessorTime.TotalMilliseconds).ToString();
                 case "give": return Give(string.Join(" ", words, 1, words.Length - 1));
                 case "foreground": return TitleOf(GetForegroundWindow());
                 case "screen": return words.Length == 1 ? Sizes() : Resize(uint.Parse(words[1]), uint.Parse(words[2]));
@@ -254,6 +298,18 @@ namespace MControl.Kiosk.Tests
                 Touch(x, y + dy * i / steps, UPDATE | INRANGE | INCONTACT);
             }
             Touch(x, y + dy, UP);
+            return "ok";
+        }
+
+        private static string Hold(int x, int y, int ms)
+        {
+            Touch(x, y, DOWN | INRANGE | INCONTACT);
+            for (Stopwatch held = Stopwatch.StartNew(); held.ElapsedMilliseconds < ms; )
+            {
+                Thread.Sleep(50);
+                Touch(x, y, UPDATE | INRANGE | INCONTACT);
+            }
+            Touch(x, y, UP);
             return "ok";
         }
 
