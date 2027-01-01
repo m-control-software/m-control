@@ -125,7 +125,7 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
 - [x] 5.1 Two journeys in `apps/dashboard/e2e/session.spec.ts`: one tap opens a session with its steps and its last
       answer, switch, whole window, Esc twice, the focus; and a wait that arrives while a view fills the window, by a
       frame of the demo, which the line names. Verify: `pnpm e2e`
-- [ ] 5.2 `scripts/ui-shot.mjs`: `--open=<title>` and `--whole-window`. The pictures of the scene `open-session` for
+- [x] 5.2 `scripts/ui-shot.mjs`: `--open=<title>` and `--whole-window`. The pictures of the scene `open-session` for
       the strip, the desktop and the ultrawide window, dark and light: the question, each row of what waits, the long
       answer, the whole conversation, the whole window with two waits, the lane with more waits than fit, the hostile
       text. Look at each, and link them in the pull request for the owner.
@@ -135,8 +135,8 @@ long the job `Windows, checks` took. Above 520 s, stop and tell the orchestrator
 
 ## 6. The end (second, after both are done)
 
-- [ ] 6.1 `pnpm verify`. Go through "Done when" of the item and the scenarios of the deltas, and note the evidence for
+- [x] 6.1 `pnpm verify`. Go through "Done when" of the item and the scenarios of the deltas, and note the evidence for
       each.
-- [ ] 6.2 Archive the change with `openspec-archive-change`, with a sync of the specs, on the branch.
-- [ ] 6.3 The HANDOFF, with what was not checked here: Windows, VS Code and the desktop app with a real session, a
+- [x] 6.2 Archive the change with `openspec-archive-change`, with a sync of the specs, on the branch.
+- [x] 6.3 The HANDOFF, with what was not checked here: Windows, VS Code and the desktop app with a real session, a
       permission and a question in each, the Xeneon and a finger, and a real log of some hundred megabytes.

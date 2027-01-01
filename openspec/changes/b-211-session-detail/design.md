@@ -281,7 +281,7 @@ wait would be one changed digit.
 - **As many rows as fit, and never a wait that nobody sees.** The page measures it. On the strip of 720 px that is
   five rows, as a guess; the pictures say. When more wait than fit, the list has the oldest ones, then one line
   "and 3 more wait", then **the newest as its last row.** So the wait that just came always has a row. In a window that
-  is too low for two rows, the lane has the line of the whole window instead.
+  is too low for two rows, the lane has the newest and the oldest only, as "Newest of 6".
 - **What B-209 finds:** this list in the place `lane-list`, with its rows and their order. It adds the wait bar, the
   alerts, "Got it" and "Remind me", "done" and "failed" as items, and its own order. It may replace the component.
 

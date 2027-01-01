@@ -38,8 +38,8 @@ there while a session is open beside the lane.
 ### Requirement: The newest wait always has a row
 When more sessions wait than the lane has room for, the list SHALL have the oldest waits, then one line that says how
 many more wait, and the newest wait as its last row. No row SHALL be cut or covered, and the list SHALL NOT scroll. In
-a window that is too low for two rows, the lane SHALL say in one line how many wait, and name the newest and the
-oldest.
+a window that is too low for two rows, the lane SHALL have only the newest and the oldest wait, each with its time, and
+SHALL say of how many they are.
 
 #### Scenario: Eight wait on the strip
 - **WHEN** eight sessions wait in a window of 2560 × 720, and a ninth begins to wait
