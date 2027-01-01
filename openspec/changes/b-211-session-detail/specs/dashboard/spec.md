@@ -15,51 +15,103 @@ the hub does not answer, a tile SHALL still open its session, and the view SHALL
 - **WHEN** the user taps a spot that has no session
 - **THEN** nothing on the page changes
 
-#### Scenario: A name in the lane
-- **WHEN** the user taps the name of a session that waits, in the lane
+#### Scenario: A wait in the lane
+- **WHEN** the user taps the row of a session that waits, in the lane
 - **THEN** that session is open
 
 ## ADDED Requirements
 
+### Requirement: The lane lists who waits
+The lane SHALL have one row for each session whose status needs the user, with its time, its project, and its status
+with the place where it runs, the oldest wait first. A project with more than one session SHALL be named with the
+title too. A row SHALL open its session with a tap, a click and Enter. The list SHALL have no wait bar, and SHALL be
+there while a session is open beside the lane.
+
+#### Scenario: A second wait
+- **WHEN** one session waits, another one begins to wait, and a third session is open
+- **THEN** within two seconds the lane has a row for each of the two, with the new one below the old one
+
+#### Scenario: Nothing waits
+- **WHEN** no session waits
+- **THEN** the lane has no row, and says what it said before this change
+
+### Requirement: The newest wait always has a row
+When more sessions wait than the lane has room for, the list SHALL have the oldest waits, then one line that says how
+many more wait, and the newest wait as its last row. No row SHALL be cut or covered, and the list SHALL NOT scroll. In
+a window that is too low for two rows, the lane SHALL say in one line how many wait, and name the newest and the
+oldest.
+
+#### Scenario: Eight wait on the strip
+- **WHEN** eight sessions wait in a window of 2560 × 720, and a ninth begins to wait
+- **THEN** the last row is the ninth, and the line above it counts the ones that have no row
+
 ### Requirement: An open session shows what it is doing
 The view of an open session SHALL show, without another tap, the steps of the last turn from the last prompt of the
-user, each as one short sentence, and after them the last thing that the agent said, in full, or its last question with
-every choice. While the session waits, the last question or the call that waits SHALL have the colour of "needs you",
-and nothing else in the view SHALL.
+user, each as one short sentence, and after them the last answer in full: every text of the agent since its last call
+that has a result. A question SHALL be shown with its heading and with the description of each choice, and a plan that
+waits in full.
 
 #### Scenario: One tap
-- **WHEN** the user taps the tile of a session that has asked a question
-- **THEN** the view shows the prompt, the steps, and the question with its choices, and the question is lit
-
-#### Scenario: A permission in a terminal
-- **WHEN** a session in a terminal waits for a permission, and its conversation has no call that waits
-- **THEN** the view says that it needs permission and that the terminal shows for what, and names no call
-
-#### Scenario: A permission whose call is there
-- **WHEN** a session waits for a permission, and the last entry is a call without a result
-- **THEN** the last step says what the agent wants to do, and is lit
+- **WHEN** the user taps the tile of a session that has asked a question after two paragraphs of reasons
+- **THEN** the view shows the prompt, the steps, both paragraphs, and the question with its choices and their
+  descriptions
 
 #### Scenario: A long turn
 - **WHEN** the last prompt is not in the first four answers of the hub
 - **THEN** the steps begin with a line that earlier steps are not shown, and a button that asks for them
 
+### Requirement: What waits is told by the status, and the log only says for what
+The view SHALL light what waits only while the status of the session says that it waits, in the colour of "needs you",
+and nothing else. For a permission it SHALL show every call of the turn that has no result, in full with its line
+breaks, and SHALL say that it is probably the one, or one of them. Without such a call, and for a question that the
+conversation does not have, it SHALL say that the place where the session runs shows it. It SHALL never name a call as
+certain.
+
+#### Scenario: A permission, and the log has nothing
+- **WHEN** a session in a terminal waits for a permission, and every call of its turn has a result
+- **THEN** the view says that it needs permission and that the terminal shows for what, lit, and names no call
+
+#### Scenario: One open call
+- **WHEN** a session waits for a permission, and one call has no result: a command of three lines
+- **THEN** the view says "probably for", and shows all three lines
+
+#### Scenario: Three open calls
+- **WHEN** a session waits for a permission, and three calls of one answer have no result
+- **THEN** the view shows all three and says that one of them waits, and lights none more than another
+
+#### Scenario: A question that is not in the log
+- **WHEN** a session in a terminal needs an answer, and its conversation ends with a result
+- **THEN** the view says that it needs an answer and that the terminal shows the question, lit
+
+#### Scenario: A call without a result in a session that works
+- **WHEN** a session works, and its last call has no result
+- **THEN** nothing in the view is lit
+
+### Requirement: What waits is in sight when the view opens
+When a view opens for a session that waits, the part that is lit SHALL be on the screen, also when a long text stands
+before it.
+
+#### Scenario: A question below a long text
+- **WHEN** the user opens a session whose question follows 30 kB of text, in a window of 2560 × 720
+- **THEN** the question is on the screen without a scroll
+
 ### Requirement: Calls become short steps
-Calls of one kind that follow each other SHALL be one step that names the first and counts the rest. A command SHALL be
-a step of its own that says whether it passed, failed, was not allowed or still runs, and how long it took when both
-times are known. A call that m-control has no word for SHALL be a step with the name of its tool. What the agent said
-between two calls SHALL be no step.
+Calls of one kind that follow each other and went well SHALL be one step that names the first and counts the rest,
+commands too. A call that failed, was refused or has no result SHALL be a step of its own that says so. A call that
+m-control has no word for SHALL be a step with the name of its tool. What the agent said between two calls SHALL be no
+step. No step SHALL say how long something took.
 
 #### Scenario: Twelve files
 - **WHEN** the agent read twelve files in a row
 - **THEN** one step names the first file and says "and 11 more files"
 
+#### Scenario: Sixty commands, one of which failed
+- **WHEN** the agent ran sixty commands in a row, and the tenth failed
+- **THEN** the steps are: nine commands, the one that failed, fifty commands
+
 #### Scenario: A tool without a word
 - **WHEN** the agent called a tool of a server that the user added, four times in a row
 - **THEN** one step says that it used that tool 4 times
-
-#### Scenario: A command that failed
-- **WHEN** a command has a result that says it failed, three seconds after its call
-- **THEN** its step names the command and says that it failed after 3 s
 
 ### Requirement: The view shows the names of a session in full
 The view of an open session SHALL show the project, the title and the branch of the session in full, on as many lines
@@ -85,8 +137,26 @@ the tab is hidden, while the hub does not answer, or after an ended session was 
 - **THEN** it shows the board, and has asked for no conversation
 
 #### Scenario: A new step
-- **WHEN** the agent of an open session calls a tool
+- **WHEN** the log of an open session gets the line of a call
 - **THEN** the step is in the view within three seconds
+
+#### Scenario: More than one answer holds
+- **WHEN** the hub says that there is more behind its answer
+- **THEN** the page asks again at once, until there is no more
+
+### Requirement: The page asks less when there is nothing to read
+While the hub says that a session has no conversation yet, the page SHALL ask every ten seconds, and at once when the
+session changes. After an answer that it could not be read this time, it SHALL wait 2, 4 and 8 seconds and then 30
+each time. For a session whose conversation m-control cannot read it SHALL NOT ask again. The page SHALL keep at most
+2,000 entries of one conversation: above that, and while the reader is at the end, it SHALL begin anew from the end.
+
+#### Scenario: A log that cannot be opened for an hour
+- **WHEN** a view is open for an hour on a conversation that cannot be read
+- **THEN** the page has asked about 120 times, and not 1,800 times
+
+#### Scenario: A view that is open all day
+- **WHEN** a view has 2,000 entries, the reader is at the end, and more arrive
+- **THEN** the page drops what it has and shows the end, with the button for earlier ones
 
 ### Requirement: A switch shows the whole conversation
 The view SHALL have a switch between the steps and the whole conversation: every message of the user and of the agent
@@ -108,21 +178,21 @@ text on the screen SHALL stay where it is when they arrive.
 
 ### Requirement: The view follows the end only for a reader who is there
 When new entries arrive while the end of the text is on the screen, the view SHALL show them. When the reader has
-scrolled away from the end, nothing SHALL move, and a line SHALL say that there is something new below.
+scrolled away from the end, nothing SHALL move, and a line SHALL say that there is something new below, with a button
+that leads to the end.
 
 #### Scenario: Reading while the agent works
 - **WHEN** the user reads the middle of a long answer and the agent says something new
-- **THEN** the text does not move, and a line says that there is more below
+- **THEN** the text does not move, a line says that there is more below, and its button shows the end
 
 ### Requirement: A long text can be read by touch, by mouse and with the keys
 The text of an open session SHALL scroll with a finger, with the wheel and with the arrow keys, Page Up, Page Down,
-Home and End, and with two buttons that move it by most of what is seen. Only the text SHALL scroll, and never the page.
-A line of text SHALL have at most 100 characters. A code block and a table SHALL scroll sideways in themselves, and
-SHALL NOT make the view wider.
+Home and End. Only the text SHALL scroll, and never the page. A line of text SHALL have at most 100 characters. A code
+block and a table SHALL scroll sideways in themselves, and SHALL NOT make the view wider.
 
 #### Scenario: A strip of 720 pixels
 - **WHEN** an answer of 40 kB is open in a window of 2560 × 720
-- **THEN** its last line can be reached with the button alone, and with the keys alone
+- **THEN** its last line can be reached with a finger alone, and with the keys alone
 
 #### Scenario: A line of code of 400 characters
 - **WHEN** an answer has a code block with such a line
@@ -130,23 +200,35 @@ SHALL NOT make the view wider.
 
 ### Requirement: The text of a message is shown as text, with a small set of forms
 The page SHALL show the text of a message as paragraphs with their line breaks, and SHALL give a form to headings,
-lists, fenced code, quotes, tables, and in a line to code, bold and italic. It SHALL make every element itself and
-SHALL never give a text to the browser as markup. Whatever has none of these forms SHALL be shown as it was written.
-The work to give a text its form SHALL grow with its length and not faster.
+lists, fenced code, quotes, tables, a line of dashes, and in a line to code, bold and italic. It SHALL make every
+element itself and SHALL never give a text to the browser as markup. Whatever has none of these forms SHALL be shown
+as it was written.
 
 #### Scenario: Markup in an answer
-- **WHEN** a message has the text of a script element and of a picture from another host
-- **THEN** both are shown as characters, the page has no such element, and the browser asks no other host for anything
+- **WHEN** a message has the text of a script element
+- **THEN** it is shown as characters, and the page has no such element
 
-#### Scenario: A text made to be slow
-- **WHEN** a message has 100,000 characters without a space, a list 50 levels deep and 10,000 marks for bold that are
-  never closed
-- **THEN** the number of steps of the parser is at most a fixed multiple of the length, and the lane still shows a wait
-  that arrives meanwhile
+#### Scenario: A list item in two lines, with code
+- **WHEN** a list item goes on in the next line and has a fenced code block below it
+- **THEN** the item is one paragraph, and the code block is inside of it
 
 #### Scenario: A text that looks like the page
 - **WHEN** a message has a line that reads like a button of m-control
 - **THEN** it is inside of the text of that message, with its font and its ground, and is no control
+
+### Requirement: No text can keep the page from showing a wait
+The work to give a text its form SHALL grow with its length and not faster. One message SHALL make at most 2,000
+elements with a form; the rest of it SHALL be plain text with its line breaks.
+
+#### Scenario: A text made to be slow
+- **WHEN** a message has 100,000 characters without a space, a list 50 levels deep and 10,000 marks for bold that are
+  never closed
+- **THEN** the number of steps of the parser is at most a fixed multiple of the length
+
+#### Scenario: Twenty thousand small code pieces
+- **WHEN** a message of 512 kB is nothing but small pieces of code in a line
+- **THEN** the page makes 2,000 elements for it, shows the rest as plain text, and the lane shows a wait that arrives
+  meanwhile
 
 ### Requirement: A message has no link and loads no picture
 A link in a message SHALL be shown as its label and its address, both as text, and SHALL NOT be a control. A picture
@@ -162,14 +244,14 @@ for anything.
 - **THEN** it is shown as characters, and the browser asks no other host for anything
 
 ### Requirement: The view can fill the window, and a wait is still seen
-A button SHALL let the view of a session cover the lane too. Then one line at the top SHALL show what the lane shows
-first: how many sessions need the user, in the same colour, and the one that has waited longest, with its project, its
+A button SHALL let the view of a session cover the lane too. Then one line at the top SHALL say how many sessions
+need the user, in the colour of the lane, and name the newest wait and the oldest one, each with its project, its
 status and its time. That line SHALL change in the same moment as the lane would, SHALL never be covered or scrolled
-away, and a tap on its wait SHALL open that session. What marks a demo SHALL stay.
+away, and a tap on a wait SHALL open that session. What marks a demo SHALL stay.
 
-#### Scenario: A wait arrives
-- **WHEN** a session begins to wait for a permission while another one fills the window
-- **THEN** within two seconds the line at the top says that one session needs the user, names it, and is lit
+#### Scenario: A second wait arrives
+- **WHEN** one session has waited for an hour, and another one begins to wait while a third fills the window
+- **THEN** within two seconds the line names the new wait as well as the old one, and says that two need the user
 
 #### Scenario: Nothing waits
 - **WHEN** a view fills the window and no session waits
@@ -191,21 +273,25 @@ open.
   the tile of that session
 
 ### Requirement: The view says when it cannot show a conversation
-For a session whose conversation m-control cannot read, for one that has none yet, and for one that could not be read
-this time, the view SHALL say so in one sentence each, below the head, and SHALL go on asking only in the last two
-cases. For a device that may not get conversations it SHALL say that this screen may not show them. It SHALL NOT show an
-empty conversation as if nothing had been said.
+The view SHALL say in one sentence each, below the head: that it reads the conversation, until the first answer; that
+m-control cannot read the conversation of this session; that it has none yet; that it could not be read and is tried
+again; that the hub had a fault; and that this screen may not show conversations. It SHALL NOT show an empty
+conversation as if nothing had been said.
 
 #### Scenario: A session before its first prompt
 - **WHEN** the user opens a session that has no log yet
 - **THEN** the view has the head and says that the session has no conversation yet, and shows the first prompt within
-  three seconds of it
+  twelve seconds of its line in the log
+
+#### Scenario: A fault of the hub
+- **WHEN** the hub answers `INTERNAL`
+- **THEN** the view says that the hub had a fault and that its log says where, and keeps the text that it has
 
 ### Requirement: The text goes when the session goes, and stays while the hub is away
 When the hub says that a session is gone, or that this device may not see it any more, the page SHALL drop the text of
 its open view at once and say that the session is gone. When a session ends, its view SHALL stay and say so. While the
-hub does not answer, the view SHALL keep its text, SHALL say since when, and SHALL NOT show the status as current. After
-a start of the hub it SHALL begin the conversation anew.
+hub does not answer, the view SHALL keep its text, SHALL say since when, and SHALL NOT show the status as current. When
+the hub answers again, the view SHALL go on from where it was.
 
 #### Scenario: Five minutes after the end
 - **WHEN** the hub takes an ended session off the board while its view is open
@@ -225,11 +311,11 @@ the names of the files that the agent has edited in the turn that is shown, each
 - **THEN** the view says to answer in the terminal, and has no button that would show the terminal
 
 ### Requirement: The made-up place shows the view of a session
-The made-up place SHALL show the view of a session in every state that it has: each kind of step, a question, both
-kinds of a permission, each sentence for a conversation that cannot be shown, a session that is gone, the hub that does
-not answer, and the line at the top of a view that fills the window; and a message with every form of text next to the
-longest of each. Nothing of them SHALL be cut in any font.
+The made-up place SHALL show the list of the waits, with more waits than fit, and the view of a session in every state
+that it has: each kind of step, a question, each row of what waits, each sentence for a conversation that cannot be
+shown, a session that is gone, the hub that does not answer, and the line at the top of a view that fills the window;
+and a message with every form of text next to the longest of each. Nothing of them SHALL be cut in any font.
 
 #### Scenario: Every font
 - **WHEN** the made-up place is checked in every font
-- **THEN** no text that m-control says in the view of a session is cut or covered
+- **THEN** no text that m-control says in the view of a session or in the list of the waits is cut or covered

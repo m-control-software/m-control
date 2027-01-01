@@ -9,10 +9,10 @@ log of the hub, the store, the audit, the file of devices, a message of the stre
 answer to a device that may not get it. Such a request SHALL be no action.
 
 #### Scenario: A marked text in every field of a log
-- **WHEN** every text, every key and the credential field of the log of a session hold a marked text, and a device on
+- **WHEN** every text, every key and the credential field of the log of a session hold a marked text, and a browser on
   this machine with `content` has read that conversation
-- **THEN** the marked text is in the answer to that device, and in no file of the state folder, in no line of the log of
-  the hub, in no message of any stream, and in no answer to a device without `content` or elsewhere
+- **THEN** the marked text is in the answer to that browser, and in no file of the state folder, in no line of the log of
+  the hub, in no message of any stream, and in no answer to a browser without `content`, to one elsewhere or to `mctl`
 
 #### Scenario: A reader that fails with the text in its error
 - **WHEN** reading a conversation fails with an error whose message and path hold the marked text
@@ -22,6 +22,14 @@ answer to a device that may not get it. Such a request SHALL be no action.
 #### Scenario: An answer that the contract refuses
 - **WHEN** an entry that was read is not valid for the contract
 - **THEN** the client gets `INTERNAL` without a word of the entry, and the log names the route and the place in the code
+
+### Requirement: A conversation that cannot be read is in the log once
+For a conversation that cannot be read the log of the hub SHALL get one line for each session and each word of the
+list, however often it is asked for.
+
+#### Scenario: A view that asks for an hour
+- **WHEN** a view asks a thousand times for a conversation whose log cannot be opened
+- **THEN** the log of the hub has one line about it
 
 ### Requirement: A view of a conversation never holds up the reading of sessions
 The hub SHALL have at most one read of a conversation open at a time, for all devices and sessions together. Four more
@@ -45,8 +53,8 @@ read and told as before. The hub SHALL give its thread back after every 256 kB t
 ### Requirement: A demo hub has made-up conversations
 A demo hub SHALL answer a request for a conversation from conversations that are made up in its code, through the same
 route, limits and cleaning of text as a real hub, and SHALL read no log. They SHALL be the same in every run and name
-nothing real. Among them SHALL be: a question, a permission with its call and one without, a very long answer, more
-entries than one answer holds, a failed turn, no conversation, and hostile text.
+nothing real. Among them SHALL be: a question and a permission, each with and without its call; several open calls; a
+very long answer; more entries than one answer holds; a failed turn; none; and hostile text.
 
 #### Scenario: A demo next to real sessions
 - **WHEN** a demo hub is asked for a conversation while sessions of Claude Code run on the machine
@@ -57,11 +65,14 @@ entries than one answer holds, a failed turn, no conversation, and hostile text.
 - **THEN** the browser asks no other host for anything, reports nothing against the content policy, and the page has no
   element that the text named
 
+#### Scenario: A new step
+- **WHEN** a frame of the scene is set in which a session has called one more tool
+- **THEN** the next answer for what is newer has that call, and no timer of the hub added it
+
 ### Requirement: The trial of a version tries a conversation
 `--check` SHALL read the conversation of one made-up session from a made-up log that exists only in memory, through
-everything that a real hub runs for the route, and SHALL fail when a device of this machine with `content` does not
-get its entries as `hub-api` says, or when a device without `content` gets any. It SHALL open no log and no folder of
-an agent.
+everything that a real hub runs for the route, and SHALL fail when a browser of this machine with `content` does not
+get its entries as `hub-api` says, or when the command line gets any. It SHALL open no log and no folder of an agent.
 
 #### Scenario: A version whose conversation reader is broken
 - **WHEN** a version is tried whose reader gives no entry for the made-up log

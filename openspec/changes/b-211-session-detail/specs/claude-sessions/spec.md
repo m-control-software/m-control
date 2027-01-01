@@ -52,7 +52,8 @@ a state that is kept, or a client, but as the entries of a conversation that a c
 For a conversation m-control SHALL take the log that the session id in the session file names, by the rules by which
 the log for the status is found, in the config folder of the profile of that session and in no other. It SHALL find it
 also while the session file says `busy`, and SHALL open a regular file only. A session without a log SHALL have no
-conversation yet. Nothing that a client sent SHALL become a part of a path.
+conversation yet, and its log SHALL be looked for again only as the one for the status is. Nothing that a client sent
+SHALL become a part of a path.
 
 #### Scenario: A session that has worked since the hub started
 - **WHEN** the conversation of a session is asked for whose file has said `busy` ever since the hub runs
@@ -72,8 +73,9 @@ conversation yet. Nothing that a client sent SHALL become a part of a path.
 
 ### Requirement: A part of a log is read, never the whole
 For one request m-control SHALL read a log in parts of 256 kB, backwards from its end or from a place, or forwards from
-one, and SHALL stop when it has parsed 2 MB of lines or has 200 entries. It SHALL cut what it reads at line ends only,
-and SHALL NOT read a last line that has no line end. What one request costs SHALL NOT depend on the size of the log.
+one, and SHALL stop when it has parsed 2 MB of lines or has 200 entries, but never before one whole line. It SHALL cut
+what it reads at line ends only, and SHALL NOT read a last line that has no line end. What one request costs SHALL NOT
+depend on the size of the log.
 
 #### Scenario: A log of 200 MB
 - **WHEN** the end of the conversation of a log of 200 MB is asked for
@@ -87,18 +89,28 @@ and SHALL NOT read a last line that has no line end. What one request costs SHAL
 - **WHEN** one line of a log is half a text
 - **THEN** it is skipped, and the lines before and after it are read
 
+#### Scenario: Forwards
+- **WHEN** 5 MB of lines were added behind a place, and a request reads forwards from it
+- **THEN** its entries are the oldest of them, and it says where it stopped and that there is more
+
 ### Requirement: A line that is too large is a note
-m-control SHALL NOT parse a line of a log above 1 MB, and SHALL look through at most 16 MB in one request for the end
-of such a line. The conversation SHALL have one note in the place of that line, and SHALL go on before and after it.
+m-control SHALL parse a line of a log of up to 8 MB, and none whose brackets are nested deeper than 64 levels, which
+it SHALL find out in one pass over the bytes of the line before it parses it. It SHALL look through at most 16 MB in
+one request for the end of a longer line. The conversation SHALL have one note in the place of a line that is not
+parsed, and SHALL go on before and after it.
+
+#### Scenario: A prompt with three pictures
+- **WHEN** the last prompt of the user is one line of 1.9 MB, with a text and three pictures
+- **THEN** the conversation has the text of that prompt, and nothing of the pictures
 
 #### Scenario: One line of 50 MB
 - **WHEN** a log has one line of 50 MB before its last messages
 - **THEN** the first answer has the messages after it, each request for older ones looks through at most 16 MB, the
   line becomes one note, and the messages before it follow
 
-#### Scenario: A line of 1 MB and one byte
-- **WHEN** a log has such a line between two messages
-- **THEN** the conversation has the first message, a note, and the second message
+#### Scenario: Brackets
+- **WHEN** a line is 8 MB of opening brackets
+- **THEN** it is not parsed, and the conversation has a note in its place
 
 ### Requirement: A place in a log is good only for the file that it was made for
 A cursor SHALL name the log of the session and a place in it. When the log of the session is another one now, when it
@@ -114,15 +126,18 @@ conversation anew and say so. A log that is gone SHALL be a conversation that is
 - **THEN** the answer says that there is no conversation yet, and is no fault
 
 ### Requirement: What leaves a log for a conversation is picked field by field
-For a conversation m-control SHALL take from a line of a message: its kind, its time, its parts of text; of a call of a
-tool its id, its name and the one field of its input that a fixed table names for that tool; of a result the id of its
-call, whether it is an error and whether the user refused it. A field that is not of the kind that the table expects
-SHALL count as not there. A file SHALL be named from the folder of the session when it is inside of it, and otherwise
-by its name alone.
+For a conversation m-control SHALL take from a line of a message: its kind, its time, its parts of text; of a call its
+id, its name and the fields of its input that a fixed table names for that tool; of a result the id of its call,
+whether it is an error and whether the user refused it. A field that is not of the kind that the table expects SHALL
+count as not there.
 
 #### Scenario: A tool with a large input
 - **WHEN** the agent writes a file of 100 kB
 - **THEN** the entry names the file, and has nothing of its content
+
+#### Scenario: An edit
+- **WHEN** the agent replaces one text of a file with another
+- **THEN** the entry names the file, and has neither text
 
 #### Scenario: A field of another kind
 - **WHEN** the command of a call is a list and not a text
@@ -132,29 +147,56 @@ by its name alone.
 - **WHEN** an answer of the model is three lines: its thinking, a text, and a call
 - **THEN** the conversation has one `said` and one `call`, in that order
 
-#### Scenario: A file inside and outside of the folder of the session
+### Requirement: A file is named from the folder of the session
+What a call is about SHALL name a file from the folder of the session when it is inside of it, with `/`, and otherwise
+by its name alone. The folder SHALL be the one that the line of the call names. Two paths of Windows SHALL be compared
+without regard to case.
+
+#### Scenario: Inside and outside
 - **WHEN** the agent reads one file below the folder of the session and one in the home folder of the user
 - **THEN** the first is named from that folder, and the second by its name alone
 
+#### Scenario: A drive letter in another case
+- **WHEN** the folder of the session begins with `d:\` and the file of a call with `D:\`
+- **THEN** the file is named from the folder
+
+### Requirement: What the user said is what he typed
+A message of the user SHALL be a line that Claude Code marks as typed by a person, and the prompt that he typed while
+a turn ran. A line of the user that is marked as something else SHALL be left out. One without such a mark SHALL count
+unless its text begins with a tag that Claude Code writes for a notice or for what a command printed. A command of the
+user's own SHALL be shown as the command and its arguments.
+
+#### Scenario: A helper has finished
+- **WHEN** Claude Code writes a user line that tells the agent that a helper has finished
+- **THEN** the conversation has no message of the user for it
+
+#### Scenario: A prompt while a turn runs
+- **WHEN** the user types a prompt while the agent works
+- **THEN** the conversation has it as a message of the user
+
+#### Scenario: A command of his own
+- **WHEN** the user runs a command of his own with two arguments
+- **THEN** the conversation has a message of the user with the name of the command and both arguments, and no tag
+
 ### Requirement: What never leaves a log
-For a conversation m-control SHALL take nothing of: the thinking of the model, what a tool gave, a line of a helper, a
-note of Claude Code itself, a line that is no message, and the credential field. An error that ended a turn SHALL be
-what the agent said, marked as failed. The text with which Claude Code records that the user interrupted SHALL be a
-note, and not a message of the user.
+For a conversation m-control SHALL take nothing of: the thinking of the model, what a tool gave, a line or a log of a
+helper, a note of Claude Code itself, a picture, and the credential field. An error that ended a turn SHALL be what the
+agent said, marked as failed. Each text with which Claude Code records that the user interrupted, and the summary of a
+compaction, SHALL be a note, and not a message of the user.
 
 #### Scenario: A marked text in what is left out
-- **WHEN** the thinking, the results of tools, the lines of a helper, the notes and the credential field of a log hold a
-  marked text
+- **WHEN** the thinking, the results of tools, the lines of a helper, the notes, the summary of a compaction and the
+  credential field of a log hold a marked text
 - **THEN** no entry has it
 
-#### Scenario: Esc
-- **WHEN** the user stops a turn with Esc
-- **THEN** the conversation has a note that he interrupted, and no message of the user with those words
+#### Scenario: Esc in an answer, and at a permission
+- **WHEN** the user stops one turn with Esc while the agent writes, and another one at a permission
+- **THEN** the conversation has a note that he interrupted for each, and no message of the user with those words
 
 ### Requirement: A conversation that cannot be read is one word
 When a log cannot be opened or read, when its read takes longer than the limit, or when another read is open,
 m-control SHALL say that the conversation could not be read this time, and SHALL tell the hub one word of a fixed list
-with the process id. It SHALL NOT pass on an error, a path or a line.
+with the process id, once for each session and word. It SHALL NOT pass on an error, a path or a line.
 
 #### Scenario: A log that another program holds
 - **WHEN** a log cannot be opened
