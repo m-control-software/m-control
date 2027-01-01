@@ -42,6 +42,18 @@ test('one tap shows what a session did and what it asks, and Esc leads back to i
   await board.keyboard.press('Escape');
   await expect(view).toBeHidden();
   await expect(tile).toBeFocused();
+
+  // Loaded again while it is open: the board, and nobody asks for the conversation.
+  await tile.click();
+  await expect(view).toBeVisible();
+  await board.reload();
+  const asked: string[] = [];
+  board.on('request', (request) => asked.push(request.url()));
+  await expect(tile).toBeVisible();
+  await expect(view).toBeHidden();
+  // Longer than the page waits between two questions.
+  await board.waitForTimeout(2500);
+  expect(asked.filter((url) => url.includes('conversation'))).toEqual([]);
 });
 
 test('a wait that begins while a session fills the window is named at once', async ({
