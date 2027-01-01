@@ -47,7 +47,6 @@ mc-session {
 /* Without the lane there is room for all of it in one row, and the text gets the rest. */
 .session.is-alone .session-head {
   min-height: 0;
-  padding-block: var(--sp-1);
 }
 
 .session.is-alone .session-from {
@@ -132,6 +131,14 @@ mc-session {
 @container session (max-height: 260px) {
   .session-controls {
     order: -1;
+  }
+}
+
+/* As in a lane that is low: who it is and for how long, and the tile says the rest. */
+/* tokens-ok: the same for its width. */
+@container session (max-width: 860px) {
+  .session > mc-wait-line .line-says {
+    display: none;
   }
 }
 
