@@ -256,7 +256,8 @@ their middle, because both ends say something. Where fewer than seven letters fi
 
 All three do everything. Mouse-over, keyboard focus and pressed each have
 [their own look](images/strip-touch-mouse-keyboard.png). The focus ring has a light line on
-both sides on light themes, and a dark one on dark themes, so it shows on every colour.
+both sides on light themes, and a dark one on dark themes, so it shows on every colour. It is around a control, and
+inside of a tile and of a section in the list of the settings: there, the edge of the window or of what scrolls would cut it (B-134).
 
 | Key | Does |
 |-----|------|
@@ -264,7 +265,7 @@ both sides on light themes, and a dark one on dark themes, so it shows on every 
 | Enter | Open, or press the button |
 | Esc | Close what is open, and back to where you were |
 | N | Jump to the longest wait. Works on the board only. |
-| ? | List the keys, from everywhere but under a notice |
+| ? | List the keys, from everywhere but under a notice. The arrows do not lead out of one either. |
 
 - **The page lists only the keys that work** (B-111): not N yet.
 - **In the page of a section of the settings, up and down go to its next control, and scroll it when there is none.** One

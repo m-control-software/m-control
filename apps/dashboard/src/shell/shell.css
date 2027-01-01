@@ -206,6 +206,7 @@ mc-shell.is-stacked .lane:not(:has(h2, button)) .lane-body {
   min-height: 0;
   overflow-y: auto;
   padding: var(--sp-2);
+  scroll-padding-block: var(--sp-2);
 }
 
 /* Two lines when it does not fit in one: a narrow window, or a long version. */

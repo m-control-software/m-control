@@ -132,7 +132,7 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
     await tab.getByText('This browser is signed in.').waitFor();
     // Each font is there once, so that no picture is of another one.
     for (const font of FONTS) await setLook(tab, { font });
-    const look = async (window, name, looks) => {
+    const look = async (window, name, looks, rings = false) => {
       const [width, height] = window;
       const what = [`${width}x${height}`, colorScheme, name, looks]
         .flatMap((one) => (typeof one === 'string' ? one : Object.values(one)))
@@ -143,6 +143,7 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
         shots,
         name: what,
         mayScroll: ['page', ...(height === 240 ? ['sections-list'] : [])],
+        rings,
       });
       assert.deepEqual(await tab.evaluate(lookAtSection), [], what);
     };
@@ -152,7 +153,8 @@ async function checkSections({ openTab, newContext, openFile, shots }) {
       const isAll = isFirst || window[1] === 240;
       if (isAll)
         for (const font of fonts)
-          for (const name of SECTIONS) await look(window, name, { font });
+          for (const name of SECTIONS)
+            await look(window, name, { font }, font === fonts[0]);
       if (isFirst || window[0] === NARROW || THE_SCREENS.includes(window[0]))
         await look(window, 'appearance', { theme: 'contrast' });
     }
@@ -711,6 +713,25 @@ async function checkKeys({ address, newContext, openTab }) {
     Object.keys(DOES)
   );
   for (const does of Object.values(DOES)) await does();
+
+  // In a small window the page of the section is below, and a control of the bar is nearer.
+  await resizeWindow(tab, 640, 480);
+  await section(tab, 'appearance');
+  await hasFocus(tab, 'Appearance');
+  await tab.keyboard.press('ArrowRight');
+  assert.ok(await tab.locator('.page :focus').count(), 'into the page');
+  // The bar goes, and comes back.
+  const toSettings = tab.getByRole('link', { name: 'Settings' });
+  await toSettings.focus();
+  for (const [width, height] of [
+    [2560, 720],
+    [1920, 1080],
+  ]) {
+    await resizeWindow(tab, width, height);
+    await tab.waitForFunction(() =>
+      document.activeElement.matches(':is(.bar, .lane-foot) .btn')
+    );
+  }
 
   // Three sections later, one step back leads to the board.
   await section(tab, 'keyboard');

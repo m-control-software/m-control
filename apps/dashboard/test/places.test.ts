@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FONTS, THEMES } from '@m-control/tokens';
 import { KEYS } from '../src/shell/settings/keys';
-import { openPage } from './page';
+import { openPage, resizeTo } from './page';
 
 /** The places after `#`, and the ways between them. */
 
@@ -166,6 +166,33 @@ describe('the focus', () => {
       expect(document.activeElement).toBe(to);
     }
   );
+
+  it('is on "Settings" when the bar goes, and when it comes back', async () => {
+    const { page, settle } = await openPage();
+    const turn = async (width: number, height: number) => {
+      resizeTo(width, height);
+      await settle();
+    };
+    const settings = () =>
+      page.querySelector('a[href="#/settings/appearance"]');
+    page.querySelector<HTMLElement>('.bar .btn')!.focus();
+    await turn(2560, 720);
+    expect(page.querySelector('.bar')).toBeNull();
+    expect(document.activeElement).toBe(settings());
+    await turn(1920, 1080);
+    expect(document.activeElement).toBe(settings());
+    // A strip has no tabs.
+    page.querySelector<HTMLElement>('.tab')!.focus();
+    await turn(2560, 720);
+    expect(document.activeElement).toBe(settings());
+    // Nobody else loses it, and nobody gets it who had none.
+    (document.activeElement as HTMLElement).blur();
+    await turn(1920, 1080);
+    expect(document.activeElement).toBe(document.body);
+    page.querySelector<HTMLElement>('mc-board')!.focus();
+    await turn(2560, 720);
+    expect(document.activeElement).toBe(page.querySelector('mc-board'));
+  });
 
   it('stays on a tab that was pressed', async () => {
     const { page, click } = await openPage({ at: '/#/settings' });
@@ -402,6 +429,23 @@ describe('the arrow keys', () => {
       }
       await press('ArrowLeft');
       expect(document.activeElement?.closest('.sections')).not.toBeNull();
+    });
+
+    it('right leads from the list into it, also when a control of the bar is nearer', async () => {
+      const { page, press } = await openPage({ at: '/#/settings' });
+      const put = (one: Element, x: number, y: number) => {
+        one.getBoundingClientRect = () => new DOMRect(x, y, 50, 40);
+      };
+      // As in a window of 640 × 480.
+      for (const one of page.querySelectorAll('a, button')) put(one, 0, 0);
+      const [open] = page.querySelectorAll<HTMLElement>('.sections a');
+      put(open, 200, 100);
+      put(page.querySelector('.bar .btn')!, 500, 0);
+      const choices = page.querySelectorAll('.page button');
+      for (const [i, one] of choices.entries()) put(one, 400, 250 + i * 50);
+      open.focus();
+      await press('ArrowRight');
+      expect(document.activeElement).toBe(choices[0]);
     });
 
     it('is no stop when all of it is shown', async () => {

@@ -93,16 +93,6 @@ mc-tile-tip {
   margin-inline-start: calc(var(--tile-join) * -1);
 }
 
-/* The ring has a light or dark line on both sides, so it shows on every colour. */
-.tile:focus-visible {
-  z-index: 4;
-  outline: var(--line-focus) solid var(--c-focus);
-  outline-offset: var(--line-focus-halo);
-  box-shadow:
-    0 0 0 var(--line-focus-halo) var(--c-field),
-    0 0 0 calc(var(--line-focus) + 2 * var(--line-focus-halo)) var(--c-field);
-}
-
 /* Each text is as high as what one sees of its letters, in any font. */
 .tile-fit,
 .tile-num,
@@ -243,6 +233,11 @@ mc-tile-tip {
   pointer-events: none;
 }
 
+/* The ring of the focus is there then. */
+.tile[data-look='hatched']:focus-visible::after {
+  content: none;
+}
+
 .tile[data-look='outline'] {
   --c-ink: var(--c-ended);
   --c-mute: var(--c-ended);
@@ -277,14 +272,33 @@ mc-tile-tip {
 }
 
 /* What lies outside of a board that scrolls is cut off, so its lines are inside of the tiles. */
-.board.is-scrolling .tile[data-surface] {
+.board.is-scrolling .tile[data-surface]:not(:focus-visible) {
   box-shadow: inset 0 0 0 var(--line-ring) var(--c-lit-ring);
 }
 
-.board.is-scrolling .tile:focus-visible {
+/*
+ * The ring has a light or dark line on both sides, so it shows on every colour. It is inside of the tile: the gap
+ * to the edge of the window, or of a board that scrolls, is narrower than the ring, and would cut it.
+ */
+.tile:focus-visible {
+  --ring: calc(var(--line-focus) + 2 * var(--line-focus-halo));
+  z-index: 4;
+  outline: var(--line-focus) solid var(--c-focus);
   outline-offset: calc((var(--line-focus) + var(--line-focus-halo)) * -1);
-  box-shadow: inset 0 0 0 calc(var(--line-focus) + 2 * var(--line-focus-halo))
-    var(--c-field);
+  box-shadow: inset 0 0 0 var(--ring) var(--c-field);
+}
+
+/* What reaches to the edge of the tile, or nearly, ends at the ring. */
+.tile[data-look='band']:focus-visible .tile-status {
+  clip-path: inset(0 var(--ring));
+}
+
+.tile[data-look='band'][data-density='compact']:focus-visible .tile-status {
+  clip-path: inset(0 var(--ring) var(--ring));
+}
+
+.tile:focus-visible .wait {
+  clip-path: inset(0 0 calc(var(--ring) - var(--tile-wait-bottom)));
 }
 
 /* ── the names in full ── */
@@ -293,7 +307,8 @@ mc-tile-tip {
   z-index: 5;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(calc(var(--u) * 130), 100%);
+  --tip-width: calc(var(--u) * 130);
+  max-width: min(var(--tip-width), 100%);
   max-height: calc(100% - 2 * var(--sp-1));
   margin-block: var(--sp-1);
   overflow-y: auto;
