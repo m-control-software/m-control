@@ -274,6 +274,9 @@ holds that item back.
   `openspec/changes/b-108-xeneon-window-and-autostart/trials.md` on the branch of B-108. Trial 1 makes and starts a small program that nobody has signed: when Windows or an antivirus says something, allow nothing and note the words.
 - [ ] **O-20** · **See your real Claude sessions in the browser (B-109), on the private Windows computer, from a checkout,** about 15 minutes. The steps and what to see are in #80, under "Steps for the owner on Windows"; run them on `main`. It is the last
   point of its "Done when". On the company laptop only after that, and first decide whether the hidden PowerShell may run there: `M_CONTROL_START_TIMES=off` turns it off (QUICKSTART). O-17 starts to count from here.
+- [ ] **O-21** · **Look at the pictures of B-217 (#85) and answer its one question,** what the section Alerts says before B-209. It is built, verified and green, and only waits for that. After a "a" it can be merged as it is.
+- [ ] **O-22** · **Answer the three questions of B-203 (#86):** when a tile says "Done, not read" while a command still runs, whether a tile shows a line of text, and when the week of O-17 begins. The body has them with options and advice.
+- [ ] **O-23** · **Answer the one question of B-208 (#87):** where a tile says the word of its profile.
 
 ---
 
@@ -1633,7 +1636,7 @@ in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
 
 ### B-203 · Claude Code observer
-`doing` · M · deps: B-201, B-031, B-133, O-16 · branch: b-203-claude-code-observer
+`blocked` · M · deps: B-201, B-031, B-133, O-16, O-22 · branch: b-203-claude-code-observer
 Base source: the session registry (B-031), watched, with a rescan every 2 s.
 Cross-check with `claude agents --json` rarely and on doubt: it is documented but
 slow, and one open report says it can leave Git processes behind on Windows. Show
@@ -1660,6 +1663,8 @@ Its proposal says what is recorded as a golden fixture, on which machine, how it
 personal is left (from B-106). A demo hub starts no observer.
 Left by B-201 (#70): read the end of the log when a turn ends, which alone says "finished" without a hook, and record what Esc leaves there. The cases to decide are in the archived
 design of B-201, "What it cannot tell": a menu that opens and closes between two reads, a session that was never read, a reused PID without a start time, a new chat in the same terminal.
+**Blocked on O-22 since 2027-01-01.** The proposal is in #86, attacked with the real Claude Code on Linux and corrected. It reads one new thing, the end of the log of a session, and no text of it. It needs no watcher and no `claude agents --json`, and the preview goes to B-211.
+In auto mode a dialog can stop a turn without a word of the registry; the tool call at the end of the log tells it, on Linux.
 Done when: golden-fixture tests cover each transition, it works with hooks
 blocked, the table of situations of B-201 runs on its recordings, and it matches reality on the real machine,
 including a VS Code session at a permission prompt (recorded in O-16).
@@ -1719,16 +1724,19 @@ Done when: cloud sessions appear alongside local ones with a `cloud` badge
 and open in their web UI.
 
 ### B-208 · Profiles and accounts per agent
-`todo` · S · deps: B-201
+`blocked` · M · deps: B-201, O-23 · branch: b-208-profiles-and-accounts-per-agent
 Several config homes per agent (for example a private and a work Claude
 profile), labelled, each with its own hooks and status.
+**Blocked on O-23 since 2027-01-01.** The proposal is in #87, attacked and corrected: the folders are named in the config of `mctl`, the word of a folder is content like a title, and one helper on Windows serves all. The hooks for each profile are B-202's. Best built after B-217 and B-203.
 Done when: two profiles of one agent show as separate, labelled sessions.
 
 ### B-217 · Shared settings
-`doing` · S · deps: B-111, B-119, B-125 · branch: b-217-shared-settings
+`blocked` · M · deps: B-111, B-119, B-125, O-21 · branch: b-217-shared-settings
 Cut from B-111 on 2026-12-31 (the owner, #69): the table, the shape, the topic and the route of the settings that all screens share (#54, decision 2), with the first two that do
 something, the limits of an alert and of the takeover, and the first real action. The design of B-111 has what a shared setting needs: scope, audit, a hub of another version, the last
 one wins for each field, a new and a removed device, a damaged store. Right before B-209, which uses the limits; until then they move the marks on the wait bars.
+**Blocked on O-21 since 2027-01-01.** Built in #85 on 83e03ce, accepted by its verifier, green on both systems, with pictures. It is contract 8 and the third migration. Before a merge, `main` goes into it once more. For Phase 7, or sooner: when the answer of a change gets
+to the page before the message of the stream, the row steps back for a moment and a tap in that gap is lost (`limits-changes.ts`). It could not be made to happen on one machine.
 Done when: a shared setting reaches the other screens at once, survives a restart of the hub, and is refused for a device without the scope.
 
 ### B-209 · Attention engine and the "Needs me" lane
@@ -1772,6 +1780,7 @@ A timeline of messages and tool calls, files touched, branch and diff stat.
 Links to open the terminal window, the IDE, the Remote Control URL or the
 cloud page. Transcripts are read on demand, never stored by the hub. The project, the title
 and the branch are there in full, because tiles cut them and touch has no tooltip.
+From B-203 (2027-01-01): the preview from the end of the log is this item's, because it reads the text of a message.
 Done when: opening any observed session shows what it is doing in at most two
 taps.
 
@@ -2322,3 +2331,8 @@ and one that ignores the end signal holds `doctor` until it ends by itself.
 `idea` · S
 From the owner (O-6, 2026-12-31): in a dark room the Xeneon is a little too bright, by day it is right. Two ways. The page draws itself darker, by one more choice in Appearance or by the hour: easy, works everywhere, and the light behind
 the panel stays as it is. Or the hub sets the brightness of the monitor itself, which Windows can do for monitors that allow it (DDC/CI): nobody has tried whether the Xeneon does. The buttons of the monitor work until then.
+
+### I-28 · What the night of 2026-12-31 taught about running agents
+`idea` · S
+For `.claude/skills/orchestrate/cloud.md` and `SKILL.md`, section 5. A merge through the API gets the address of the account that GitHub gives at that moment: look at the author of `merge_commit_sha` of the pull request first, because the address of
+#81 came from a setting that had changed after its CI (acb596a). A restart of the process can also stop the agents; those that were running go on with a message to their id. And `pnpm verify` is red on every pull request while one commit in `main` fails `commits`, so that comes before any other work.
