@@ -4,15 +4,28 @@ import {
 } from '@m-control/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '../src/claude-conversation';
+import { SIZES, type Sizes } from '../src/claude-conversations';
 import type { ConversationAsked } from '../src/conversation';
-import { AGENT_ID, HUB_ID, MadeUpLogs } from './made-up-logs';
+import { AGENT_ID, HUB_ID, type MadeUpLog, MadeUpLogs } from './made-up-logs';
 import { calls, ofAgent, prompt, says, text } from './log-lines';
 import { MARK } from './recording';
 
 /** A part of a log for one request, with each limit at its edge. The logs are made up. */
 
-const KB = 1024;
+/**
+ * A 64th of the real limits. With those, half of these tests would go through many megabytes, and take
+ * minutes when the code is changed on purpose.
+ */
+const KB = 16;
 const MB = 1024 * KB;
+const SMALL: Sizes = {
+  part: 256 * KB,
+  parsed: 2 * MB,
+  line: 8 * MB,
+  lookedThrough: 16 * MB,
+};
+const small = (content?: MadeUpLog['content']) =>
+  new MadeUpLogs(content, SMALL);
 
 const log = (...lines: string[]) => lines.map((line) => `${line}\n`).join('');
 /** A line of exactly so many bytes, whose text begins with a word. */
@@ -65,10 +78,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('has limits for one request', () => {
+  expect(SIZES).toEqual({
+    part: 262_144,
+    parsed: 2_097_152,
+    line: 8_388_608,
+    lookedThrough: 16_777_216,
+  });
+});
+
+// With the real limits: the line of 1.9 MB that three pictures in a prompt make.
+it('has the text of a prompt with three pictures', async () => {
+  const data = 'A'.repeat(645_000);
+  const picture = { type: 'image', source: { type: 'base64', data } };
+  const line = prompt([text('What is on them?'), picture, picture, picture]);
+  const answer = await ask(new MadeUpLogs(log(line, says('Three cats.'))));
+  expect(answer.said).toEqual(['What is on them?', 'Three cats.']);
+  expect(JSON.stringify(answer)).not.toContain('AAAA');
+});
+
 describe('the end of a conversation', () => {
   it('is all of a small one, with the place behind it', async () => {
     const content = log(prompt('Hello'), says('Good day.'));
-    const logs = new MadeUpLogs(content);
+    const logs = small(content);
     const answer = await ask(logs);
     expect(answer).toMatchObject({
       readable: 'yes',
@@ -84,14 +116,14 @@ describe('the end of a conversation', () => {
   });
 
   it('is empty for an empty log, and has a place', async () => {
-    const answer = await ask(new MadeUpLogs(''));
+    const answer = await ask(small(''));
     expect(answer).toMatchObject({ readable: 'yes', said: [], older: null });
     expect(answer.newer).toMatch(/\.0$/);
   });
 
   it('has nothing of a last line without its end, until it has one', async () => {
     const half = says('not yet').slice(0, 30);
-    const logs = new MadeUpLogs(log(says('before')) + half);
+    const logs = small(log(says('before')) + half);
     const first = await ask(logs);
     expect(first.said).toEqual(['before']);
     logs.put(log(says('before')) + says('not yet'));
@@ -101,15 +133,15 @@ describe('the end of a conversation', () => {
     const third = await ask(logs, { after: first.newer });
     expect(third).toMatchObject({ reset: false, said: ['not yet'] });
     // Also when it is the only one, and longer than a part.
-    const alone = new MadeUpLogs('x'.repeat(300 * KB));
+    const alone = small('x'.repeat(300 * KB));
     expect(await ask(alone)).toMatchObject({ said: [], older: null });
-    const long = new MadeUpLogs(log(says('before')) + 'x'.repeat(300 * KB));
+    const long = small(log(says('before')) + 'x'.repeat(300 * KB));
     expect(await ask(long)).toMatchObject({ said: ['before'] });
   });
 
   it('skips a line that is no JSON, and nothing else', async () => {
     const half = `{"type":"assistant","credential":"${MARK}`;
-    const logs = new MadeUpLogs(log(says('a'), half, '', says('b')));
+    const logs = small(log(says('a'), half, '', says('b')));
     const answer = await ask(logs);
     expect(answer.said).toEqual(['a', 'b']);
     expect(JSON.stringify(answer)).not.toContain(MARK);
@@ -118,7 +150,7 @@ describe('the end of a conversation', () => {
   it('is read in parts, and no letter is cut at their borders', async () => {
     // Two and three bytes each, so some of them are on a border.
     const long = says('zażółć gęślą jaźń 漢字 '.repeat(20 * KB));
-    const logs = new MadeUpLogs(log(says('a'), long, says('b')));
+    const logs = small(log(says('a'), long, says('b')));
     const { entries } = await ask(logs);
     expect(logs.reads.every(([, bytes]) => bytes <= 256 * KB)).toBe(true);
     expect(logs.reads.length).toBeGreaterThan(2);
@@ -128,7 +160,7 @@ describe('the end of a conversation', () => {
 
   it('is the same wherever the parts begin', async () => {
     for (let more = 0; more < 130; more++) {
-      const logs = new MadeUpLogs(
+      const logs = small(
         log(says('first'), sized(256 * KB - 130 + more, 'long'), says('last'))
       );
       const { said, older } = await ask(logs);
@@ -141,18 +173,16 @@ describe('what one request parses', () => {
   const line = sized(256 * KB, 'x');
 
   it('is 2 MB, and the rest is for the next one', async () => {
-    const logs = new MadeUpLogs(log(...Array(9).fill(line)));
+    const logs = small(log(...Array(9).fill(line)));
     const first = await ask(logs);
-    expect(first.said).toHaveLength(4);
+    expect(first.said).toHaveLength(8);
     const answers = await askAll(logs);
-    expect(answers.map(({ said }) => said.length)).toEqual([4, 4, 1]);
+    expect(answers.map(({ said }) => said.length)).toEqual([8, 1]);
     // What is no message counts too.
-    const quiet = new MadeUpLogs(
-      log(says('a'), ...Array(8).fill(noise(256 * KB)))
-    );
+    const quiet = small(log(says('a'), ...Array(8).fill(noise(256 * KB))));
     expect((await askAll(quiet)).map(({ said }) => said)).toEqual([[], ['a']]);
-    const less = new MadeUpLogs(
-      log(says('a'), ...Array(7).fill(noise(256 * KB)), noise(255 * KB))
+    const less = small(
+      log(says('a'), ...Array(7).fill(noise(256 * KB)), noise(200 * KB))
     );
     expect((await ask(less)).said).toEqual(['a']);
   });
@@ -162,7 +192,7 @@ describe('what one request parses', () => {
       log(...Array(12).fill(noise(256 * KB)), says('last'))
     );
     const size = 200 * MB;
-    const logs = new MadeUpLogs({
+    const logs = small({
       size,
       at: (from, to) =>
         from >= size - end.length
@@ -178,7 +208,7 @@ describe('what one request parses', () => {
 
   it('is one line above that, alone', async () => {
     const large = noise(3 * MB);
-    const logs = new MadeUpLogs(log(says('a'), large, says('b')));
+    const logs = small(log(says('a'), large, says('b')));
     const answers = await askAll(logs);
     expect(answers.map(({ said }) => said)).toEqual([['b'], [], ['a']]);
     const first = await ask(logs);
@@ -195,7 +225,7 @@ describe('what one request parses', () => {
       ...Array(6).fill(noise(256 * KB)),
     ];
     for (const after of [false, true]) {
-      const logs = new MadeUpLogs(log(says('a'), ...lines, says('b')));
+      const logs = small(log(says('a'), ...lines, says('b')));
       const older = (await ask(logs)).older!;
       const slices: number[][] = [[]];
       logs.onBack = () => slices.push([]);
@@ -218,12 +248,12 @@ describe('what one request parses', () => {
 
 describe('a line that is too large', () => {
   it('is a note above 8 MB, and is read up to there', async () => {
-    const fits = new MadeUpLogs(log(says('a'), sized(8 * MB, 'long')));
+    const fits = small(log(says('a'), sized(8 * MB, 'long')));
     const { entries } = await ask(fits);
     expect(entries).toMatchObject([{ kind: 'said', cut: expect.any(Number) }]);
 
     const content = log(says('a'), sized(8 * MB + 1, 'long'), says('b'));
-    const logs = new MadeUpLogs(content);
+    const logs = small(content);
     const answers = await askAll(logs);
     expect(answers.map(({ said }) => said)).toEqual([
       ['b'],
@@ -257,21 +287,17 @@ describe('a line that is too large', () => {
         '"a":0',
         `"a":${'['.repeat(depth)}${inner}${']'.repeat(depth)}`
       );
-    expect((await ask(new MadeUpLogs(log(nested(63))))).said).toEqual(['deep']);
-    expect((await ask(new MadeUpLogs(log(nested(64))))).said).toEqual([
-      'too-large',
-    ]);
+    expect((await ask(small(log(nested(63))))).said).toEqual(['deep']);
+    expect((await ask(small(log(nested(64))))).said).toEqual(['too-large']);
     const objects = `{"a":`.repeat(70) + '1' + '}'.repeat(70);
-    expect((await ask(new MadeUpLogs(log(objects)))).said).toEqual([
-      'too-large',
-    ]);
+    expect((await ask(small(log(objects)))).said).toEqual(['too-large']);
     const inText = [
       says(`"\\${'['.repeat(70)}`),
       says(`${'{'.repeat(70)}\\`),
       // They are closed again.
       prompt('flat', { a: Array(70).fill([{}]) }),
     ];
-    expect((await ask(new MadeUpLogs(log(...inText)))).entries).toMatchObject([
+    expect((await ask(small(log(...inText)))).entries).toMatchObject([
       { kind: 'said' },
       { kind: 'said' },
       { kind: 'said', text: 'flat' },
@@ -279,7 +305,7 @@ describe('a line that is too large', () => {
   });
 
   it('is never parsed when it is 8 MB of brackets', async () => {
-    const logs = new MadeUpLogs(log('['.repeat(8 * MB)));
+    const logs = small(log('['.repeat(8 * MB)));
     const parsed = vi.spyOn(JSON, 'parse');
     expect((await ask(logs)).said).toEqual(['too-large']);
     expect(parsed).not.toHaveBeenCalled();
@@ -305,7 +331,7 @@ describe('a line that is too large', () => {
     };
 
     it('is one note, 16 MB for each request', async () => {
-      const logs = new MadeUpLogs(content);
+      const logs = small(content);
       const first = await ask(logs);
       expect(first.said).toEqual(['b']);
       const said: string[][] = [];
@@ -319,7 +345,7 @@ describe('a line that is too large', () => {
     });
 
     it('is one note forwards too', async () => {
-      const logs = new MadeUpLogs(content);
+      const logs = small(content);
       const { newer } = await ask(logs);
       const said: string[][] = [];
       let next = {
@@ -337,7 +363,7 @@ describe('a line that is too large', () => {
 
     it('is no note while it is still being written, and nothing is left out after it', async () => {
       const open = (bytes: number) => log(says('a')) + 'x'.repeat(bytes);
-      const logs = new MadeUpLogs(open(9 * MB));
+      const logs = small(open(9 * MB));
       const first = await ask(logs);
       expect(first.said).toEqual(['a']);
       const second = await ask(logs, { after: first.newer });
@@ -362,7 +388,7 @@ describe('a line that is too large', () => {
     });
 
     it('is not now when nothing but its middle can be seen', async () => {
-      const logs = new MadeUpLogs({
+      const logs = small({
         size: 20 * MB,
         at: (from, to) => Buffer.alloc(to - from, 'x'),
       });
@@ -409,14 +435,13 @@ describe('what one answer has', () => {
   });
 
   it('goes through 5 MB behind a place, and says where it stopped', async () => {
-    const logs = new MadeUpLogs(log(says('seen')));
+    const logs = small(log(says('seen')));
     const { newer } = await ask(logs);
     const lines = Array.from({ length: 50 }, (_, i) =>
       sized(100 * KB, `n${i}`)
     );
     logs.put(log(says('seen'), ...lines));
     const first = await ask(logs, { after: newer });
-    // 1 MB of text.
     expect(first).toMatchObject({
       said: expect.arrayContaining(['n0']),
       more: true,
@@ -448,7 +473,7 @@ describe('what one answer has', () => {
     const fits = ofAgent(null, { message: { content: parts.slice(1) } });
     expect((await ask(new MadeUpLogs(log(line)))).said).toEqual(['too-large']);
     expect((await ask(new MadeUpLogs(log(fits)))).said).toHaveLength(200);
-    const long = text('y'.repeat(400 * KB));
+    const long = text('y'.repeat(400_000));
     const large = ofAgent(null, { message: { content: [long, long, long] } });
     expect((await ask(new MadeUpLogs(log(large)))).said).toEqual(['too-large']);
   });
@@ -670,7 +695,7 @@ describe('the log of a session', () => {
   });
 
   it('is not read on when nobody waits for it any more', async () => {
-    const logs = new MadeUpLogs(log(...Array(9).fill(noise(256 * KB))));
+    const logs = small(log(...Array(9).fill(noise(256 * KB))));
     const abort = new AbortController();
     logs.before = (what) => what === 'read' && abort.abort();
     await expect(logs.ask({}, abort.signal)).rejects.toThrow();

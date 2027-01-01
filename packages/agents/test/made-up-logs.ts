@@ -1,6 +1,7 @@
 import {
   ClaudeConversations,
   type ConversationFiles,
+  type Sizes,
 } from '../src/claude-conversations';
 import type {
   ConversationAnswer,
@@ -44,16 +45,18 @@ export class MadeUpLogs implements ConversationFiles {
   before: (what: 'folders' | 'look' | 'read') => unknown = () => undefined;
   onBack: () => void = () => undefined;
 
-  readonly of = new ClaudeConversations({
-    files: this,
-    clock: this.clock,
-    giveBack: async () => {
-      this.backs += 1;
-      this.onBack();
-    },
-  });
+  readonly of: ClaudeConversations;
 
-  constructor(content?: MadeUpLog['content']) {
+  constructor(content?: MadeUpLog['content'], sizes?: Sizes) {
+    this.of = new ClaudeConversations({
+      files: this,
+      clock: this.clock,
+      giveBack: async () => {
+        this.backs += 1;
+        this.onBack();
+      },
+      sizes,
+    });
     if (content !== undefined) this.put(content);
   }
 

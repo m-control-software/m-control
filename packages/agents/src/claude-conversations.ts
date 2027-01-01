@@ -22,14 +22,23 @@ import type { Clock } from './sources';
 
 const KB = 1024;
 const MB = 1024 * KB;
-/** Read at once, and parsed before others get the thread. */
-const PART_BYTES = 256 * KB;
-/** Parsed for one request. One line alone can have more. */
-const MOST_PARSED = 2 * MB;
-/** A prompt with three pictures has 2 MB. */
-const LARGEST_LINE = 8 * MB;
-/** Looked through for the end of a line that is not parsed. */
-const MOST_LOOKED_THROUGH = 16 * MB;
+/** What one request may cost, in bytes. Only a test has other ones, to be quick. */
+export interface Sizes {
+  /** Read at once, and parsed before others get the thread. */
+  readonly part: number;
+  /** Parsed for one request. One line alone can have more. */
+  readonly parsed: number;
+  /** The largest line that is parsed. A prompt with three pictures has 2 MB. */
+  readonly line: number;
+  /** Looked through for the end of a line that is not parsed. */
+  readonly lookedThrough: number;
+}
+export const SIZES: Sizes = {
+  part: 256 * KB,
+  parsed: 2 * MB,
+  line: 8 * MB,
+  lookedThrough: 16 * MB,
+};
 /** Parsing takes long only for what is nested: 8 MB of brackets take half a second. */
 const DEEPEST = 64;
 /** So many sessions are remembered with their folder. */
@@ -53,6 +62,7 @@ export interface ConversationsOf {
   readonly clock: Clock;
   /** Lets everything else of the hub run that waits for the thread. */
   giveBack(): Promise<void>;
+  readonly sizes?: Sizes;
 }
 
 /** A place in a log. `isInside`: of a line that is too large, and whose other end was not found yet. */
@@ -107,12 +117,13 @@ export class ClaudeConversations {
           this.finder.isCut ? 'too-many-folders' : null
         );
       if (!found.isFile) return answer(withoutEntries('not-yet'), 'no-file');
-      const { files, giveBack } = this.of;
+      const { files, giveBack, sizes = SIZES } = this.of;
       const window = new Window(
         {
           readAt: files.readAt.bind(files, log.folder, log.name),
           giveBack,
           signal,
+          sizes,
         },
         found
       );
@@ -213,6 +224,7 @@ class Window {
       readAt(from: number, bytes: number): Promise<Buffer | null>;
       giveBack(): Promise<void>;
       readonly signal: AbortSignal;
+      readonly sizes: Sizes;
     },
     { bytes }: LookedAt
   ) {
@@ -230,11 +242,12 @@ class Window {
   /** Behind the last line that is whole. */
   async end(): Promise<Place> {
     for (let to = this.size; to > 0; ) {
-      const from = Math.max(0, to - PART_BYTES);
+      const from = Math.max(0, to - this.of.sizes.part);
       const found = (await this.part(from, to)).lastIndexOf(LINE_END);
       if (found >= 0) return { at: from + found + 1, isInside: false };
       // A line of so many bytes that is still being written. Nobody has seen one.
-      if (this.size - from >= MOST_LOOKED_THROUGH) throw new LogChanged(false);
+      if (this.size - from >= this.of.sizes.lookedThrough)
+        throw new LogChanged(false);
       to = from;
     }
     return { at: 0, isInside: false };
@@ -242,7 +255,7 @@ class Window {
 
   /** The latest lines before a place. */
   async backwards(place: Place): Promise<Found> {
-    const taken = new Taken(this.of.giveBack);
+    const taken = new Taken(this.of.giveBack, this.of.sizes);
     const done = (to: Place): Found => ({
       entries: taken.groups.reverse().flat(),
       to,
@@ -250,15 +263,12 @@ class Window {
     });
     /** Where the line ends that is open now, with its line end. */
     let end = place;
-    const line = new OpenLine(place.isInside);
+    const line = new OpenLine(this.of.sizes.line, place.isInside);
     for (let to = place.isInside ? place.at : place.at - 1; end.at > 0; ) {
       if (!taken.hasRoomFor(line.length)) return done(end);
-      if (
-        line.isTooLong &&
-        taken.lookedThrough + line.length >= MOST_LOOKED_THROUGH
-      )
+      if (line.isTooLong && !taken.mayLookThrough(line.length))
         return done({ at: to, isInside: true });
-      const from = Math.max(0, to - PART_BYTES);
+      const from = Math.max(0, to - this.of.sizes.part);
       const part = await this.part(from, to);
       let rest = part.length;
       for (;;) {
@@ -280,7 +290,7 @@ class Window {
 
   /** The oldest lines behind a place. */
   async forwards(place: Place): Promise<Found> {
-    const taken = new Taken(this.of.giveBack);
+    const taken = new Taken(this.of.giveBack, this.of.sizes);
     const done = (to: Place, isMore: boolean): Found => ({
       entries: taken.groups.flat(),
       to,
@@ -288,13 +298,10 @@ class Window {
     });
     /** Where the line begins that is open now. */
     let start = place;
-    const line = new OpenLine(place.isInside);
+    const line = new OpenLine(this.of.sizes.line, place.isInside);
     for (let from = place.at; from < this.size; ) {
       if (!taken.hasRoomFor(line.length)) return done(start, true);
-      if (
-        line.isTooLong &&
-        taken.lookedThrough + line.length >= MOST_LOOKED_THROUGH
-      ) {
+      if (line.isTooLong && !taken.mayLookThrough(line.length)) {
         // It was told of when it began.
         if (!start.isInside && !(await taken.take(line, start.at)))
           return done(start, true);
@@ -302,7 +309,7 @@ class Window {
       }
       const part = await this.part(
         from,
-        Math.min(this.size, from + PART_BYTES)
+        Math.min(this.size, from + this.of.sizes.part)
       );
       let rest = 0;
       for (;;) {
@@ -338,10 +345,13 @@ class OpenLine {
   private parts: Buffer[] = [];
   length = 0;
 
-  constructor(private isCut: boolean) {}
+  constructor(
+    private readonly most: number,
+    private isCut: boolean
+  ) {}
 
   get isTooLong(): boolean {
-    return this.isCut || this.length > LARGEST_LINE;
+    return this.isCut || this.length > this.most;
   }
 
   /** Without its line end. null: it is too long. */
@@ -370,17 +380,25 @@ class OpenLine {
 class Taken {
   readonly groups: ConversationEntry[][] = [];
   /** Bytes of lines that were not parsed. */
-  lookedThrough = 0;
+  private lookedThrough = 0;
   private entries = 0;
   private text = 0;
   private parsed = 0;
   private sinceGivenBack = 0;
 
-  constructor(private readonly giveBack: () => Promise<void>) {}
+  constructor(
+    private readonly giveBack: () => Promise<void>,
+    private readonly sizes: Sizes
+  ) {}
 
   /** One line has room in every answer that has none yet, or nobody would ever get it. */
   hasRoomFor(bytes: number): boolean {
-    return this.parsed === 0 || this.parsed + bytes <= MOST_PARSED;
+    return this.parsed === 0 || this.parsed + bytes <= this.sizes.parsed;
+  }
+
+  /** For a line that is open and too long. */
+  mayLookThrough(bytes: number): boolean {
+    return this.lookedThrough + bytes < this.sizes.lookedThrough;
   }
 
   /** false: it does not fit in any more, and belongs to the next request. */
@@ -391,7 +409,10 @@ class Taken {
       return this.add([tooLarge(place)]);
     }
     if (!this.hasRoomFor(length)) return false;
-    if (this.sinceGivenBack > 0 && this.sinceGivenBack + length > PART_BYTES) {
+    if (
+      this.sinceGivenBack > 0 &&
+      this.sinceGivenBack + length > this.sizes.part
+    ) {
       await this.giveBack();
       this.sinceGivenBack = 0;
     }
