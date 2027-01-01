@@ -233,10 +233,9 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
         // On Linux the system shows whose the lock is. Here it is somebody else's.
         const extra = other.foreign;
         const results = COMMANDS.map(async (command) => {
-          const { status, stdout, stderr, ms } = await box.mctl(
-            ['hub', command],
-            { extra }
-          );
+          const { status, stdout, stderr } = await box.mctl(['hub', command], {
+            extra,
+          });
           expect({ status, stdout }, command).toEqual({
             status: 1,
             stdout: '',
@@ -256,9 +255,10 @@ describe.concurrent('at the same time', { timeout: LIMIT }, () => {
             either?.pid !== undefined
           );
           if (either) expect(stderr).toContain('from before this version');
-          expect(ms, command).toBeLessThan(6000);
         });
         await Promise.all(results);
+        // Each asks again for one second, with 20 ms in between, and not until it gives up on a hub.
+        expect(other.asked().length).toBeLessThan(COMMANDS.length * 60);
         for (const what of ['credential', 'code'] as const) {
           const answer = await askHubForSecret(box.state, what);
           expect(answer.outcome).toBe('foreign');

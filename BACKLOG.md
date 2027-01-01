@@ -1453,13 +1453,20 @@ Merged on 2027-01-01 as 618499b (#84), verified there. The ring of the focus is 
 cause yet. Left: the list of the stages with a ring inside (`INSIDE` in `scripts/smoke-page-ring.mjs`) is kept by hand; no check measures any more that a second browser is counted within two seconds.
 
 ### B-136 · Integration tests that measure the runner, or trust a PID
-`doing` · S · deps: B-134 · branch: b-136-integration-tests-that-measure-the-runner
+`done` · S · deps: B-134
 Cut from B-134 on 2026-12-31 (#81 has the way to do it, and the full list). Each one can turn `main` red on a slow runner, without a fault in the code.
 - A limit that holds the start of a whole process: `hub-lock.int.test.ts:380` (`mctl hub status` in 3 s) and `install.int.test.ts:313` (a hook in 1.5 s) first; then `hub-demo.int.test.ts:301`, `hub-trust.int.test.ts:259`.
 - The PID of a process that has ended, taken for free, on Windows: `process-runner.int.test.ts:237` also ends whoever has it by then; `runner-lifecycle.int.test.ts:273`, `621`, `785`, `runner-diagnostics.int.test.ts:505`,
   `install-update.int.test.ts:234`. Where a test needs a PID that nobody has: `2 ** 30`.
 - `scripts/setup-linters.mjs` asks the PowerShell Gallery once: one 502 from there made `main` red on 2027-01-01 (7441e58), without a fault of ours.
 Done when: none of these places has a limit that a slow machine can pass without a fault, or acts on the PID of a process that has ended, and each test was seen failing with what it is there for.
+Merged on 2027-01-01 as 0a1810e (#88), verified there. What is left is B-138.
+
+### B-138 · The last tests of the runner and the lock that can be too slow
+`todo` · S · deps: B-136
+Found in B-136 (#88, "Found on the way"). Two tests of `runner-lifecycle.int.test.ts` fail when the start of Node takes 3 s longer: "does not hold up a run whose guardrail could not stop it" and "ends in time when the tool itself cannot be stopped"
+(`timeoutMs` of 1.5 s for a tool to start). Less likely: the 8 s and 10 s for a whole run there, and the 8, 10, 20 and 25 s in `hub-lock.int.test.ts`.
+Done when: the two tests pass with 3 s added to the start of Node, and the others are changed or named as fine, with the reason.
 
 ### B-132 · Divide the Ubuntu job of CI
 `done` · S · deps: B-117
