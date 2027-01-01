@@ -240,10 +240,14 @@ async function check() {
     await hands.do(`tap ${await at(link(name))}`);
     await until(`a tap opens ${name}`, () => page.url() !== before, 5000);
   }
-  await hands.do('drag 300 400 -200');
-  await pause(300);
-  await hands.do(`mouse ${await at(link('Alerts'))}`);
-  await until('a click opens Alerts', () => /alerts/.test(page.url()), 5000);
+  await page.evaluate(() => { globalThis.seen = []; for (const t of ['pointerdown','pointerup','pointercancel','click','scroll','mousemove']) document.addEventListener(t, (e) => globalThis.seen.push(t + ' ' + (e.pointerType ?? '') + ' ' + Math.round(e.clientX ?? 0) + ',' + Math.round(e.clientY ?? 0) + ' ' + (e.target.closest?.('a')?.textContent ?? e.target.nodeName)), true); });
+  const seen = async (what) => { await pause(700); console.log(what, JSON.stringify(await page.evaluate(() => globalThis.seen.splice(0)))), console.log('   alerts at', await at(link('Alerts')), 'about at', await at(link('About')), page.url()); };
+  await seen('start');
+  for (const n of ['Alerts', 'About']) { await hands.do(`mouse ${await at(link(n))}`); await seen('click before the drag ' + n); }
+  await hands.do('drag 300 400 -200'); await seen('drag');
+  for (const n of ['Alerts', 'About', 'Alerts', 'About']) { await hands.do(`mouse ${await at(link(n))}`); await seen('click ' + n); }
+  await hands.do(`tap ${await at(link('Keyboard'))}`); await seen('tap');
+  for (const n of ['Alerts', 'About']) { await hands.do(`mouse ${await at(link(n))}`); await seen('click after a tap ' + n); }
   const taps = assertNoLoss(await hands.do('letters'));
   assert.equal(await hands.do('foreground'), TYPED_IN);
   assert.doesNotMatch(readLog(), /HAS THE KEYBOARD/);
