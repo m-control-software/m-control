@@ -6,7 +6,8 @@ import type { SessionFiles } from '../claude-registry';
 const isNotThere = (err: unknown) =>
   (err as NodeJS.ErrnoException).code === 'ENOENT';
 
-const orNotThere = async <T>(asked: Promise<T>): Promise<T | null> => {
+/** What was asked of the system, or null when there is no such file. */
+export const orNotThere = async <T>(asked: Promise<T>): Promise<T | null> => {
   try {
     return await asked;
   } catch (err) {

@@ -40,6 +40,10 @@ describe('the log of the reading', () => {
       { about: 'start-times', is: 'given-up' },
       ['warn', 'start-times', { is: 'given-up' }],
     ],
+    [
+      { about: 'session-log', is: 'too-long', pid: 12 },
+      ['warn', 'session-log-not-read', { is: 'too-long', pid: 12 }],
+    ],
   ])('has %j', (notice, line) => {
     const log = newLog();
     tellNotice(log, notice);
@@ -172,6 +176,41 @@ describe('the sessions of this machine', () => {
       },
     ]);
   });
+
+  it('get the end of their log read, and nothing of it into the log of the hub', async () => {
+    const id = 'zebra-session';
+    const project = path.join(home, '.claude', 'projects', '-zebra-shop');
+    fs.mkdirSync(project, { recursive: true });
+    const log = path.join(project, `${id}.jsonl`);
+    const line = (change: object) =>
+      `${JSON.stringify({
+        type: 'assistant',
+        timestamp: new Date().toISOString(),
+        credential: 'zebra',
+        message: { content: [{ type: 'text', text: 'zebra' }] },
+        ...change,
+      })}\n`;
+    const says = (status: string) =>
+      fs.writeFileSync(file(), JSON.stringify({ sessionId: id, status }));
+    says('busy');
+    const { board, log: written, reading } = start();
+    const status = () => board.all('sessions')[0]?.status;
+    await until(() => status() === 'working');
+    fs.writeFileSync(log, line({ isApiErrorMessage: true }));
+    says('idle');
+    await until(() => status() === 'failed');
+    // No message is in what is read of this one.
+    fs.writeFileSync(log, `"${'zebra'.repeat(60_000)}"\n`);
+    await until(() => status() === 'idle');
+    reading.stop();
+    expect(written.lines.slice(2)).toEqual([
+      ['warn', 'session-log-not-read', { is: 'too-long', pid: process.pid }],
+    ]);
+    expect(
+      JSON.stringify([written.lines, board.all('sessions')])
+    ).not.toContain('zebra');
+    // Three reads, a second apart.
+  }, 30_000);
 
   it('are not read with a setting that nobody knows', () => {
     expect(() => start({ M_CONTROL_START_TIMES: 'no' })).toThrow(ConfigError);

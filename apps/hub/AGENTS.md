@@ -59,7 +59,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
   once and a new `readAt` alone every 5 s, keeps an ended session for 5 minutes, and takes off the board only what it put there.
   The next source goes into the same `Sources`.
 - **Of the reading, the log has words from lists, numbers and a PID:** `claude-folder`, `start-times`, `source-failed`,
-  `session-not-read` and `session-not-shown`. No path, no folder, no title, and of an error only `describeFault()`.
+  `session-not-read`, `session-not-shown` and `session-log-not-read`, which is about the log of a chat. Its word `too-many-folders` comes once. No path, no folder, no title, and of an error only `describeFault()`.
 - **On Windows the reader starts one PowerShell,** with the first session. It ends when the hub ends, in whatever way, because its
   input ends then: hand that pipe to nobody. A stop waits for nothing of it.
 - **Neither uses the state of the other.** `whyNotThisFolder()` of core decides by the files that are there, and the look
@@ -124,8 +124,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
   socket file is no lock. For a moment, a healthy hub has the lock and no channel; keep that moment short.
 - **A new part of the hub is tried in `apps/hub/src/check.ts` too.** The installer runs it with
   `--check` before it switches to a version, while the hub of another one runs. So it opens no
-  port, takes no lock, reads no setting and touches no file outside of its own version: a store is tried in memory, and so is
-  one read of two made-up session files, without a look at a process. Its timers keep it alive, or a trial that hangs would pass.
+  port, takes no lock, reads no setting and touches no file outside of its own version: a store is tried in memory, and so are
+  two reads of two made-up session files and one made-up log, without a look at a process. Its timers keep it alive, or a trial that hangs would pass.
   It is stricter than the hub about the page: a version whose page is not as it was built is never switched to, and a
   hub without one runs and says so at `/`. The build writes the files of the page into `page-files.json`, next to the
   page, for the trial alone: `readWholePage()`. A hub that runs must not need that list, because an older version has none.

@@ -1,5 +1,6 @@
 import type { SessionFiles } from '../src/claude-registry';
 import { claudeRegistry } from '../src/claude-registry';
+import type { LogFiles, LogNotRead } from '../src/claude-logs';
 import { type Fault, Sources } from '../src/index';
 import type { Processes, Started } from '../src/processes';
 import { FakeClock } from './fake-clock';
@@ -31,11 +32,19 @@ export class MadeUp implements SessionFiles, Processes {
   opened: string[] = [];
   listings = 0;
   questions: number[][] = [];
+  /** The log of each session, by its id. A function is asked each time. */
+  logs: Record<string, string | (() => unknown)> = {};
+  logsLookedAt = 0;
+  /** The id of every session whose log was read. */
+  logsRead: string[] = [];
+  logsNotRead: [number, LogNotRead][] = [];
   private isOpen = false;
 
   readonly source = (platform: NodeJS.Platform = 'win32') =>
     claudeRegistry({
       files: this,
+      logs: this.logFiles,
+      onLogNotRead: (pid, because) => this.logsNotRead.push([pid, because]),
       processes: this,
       clock: this.clock,
       platform,
@@ -74,6 +83,33 @@ export class MadeUp implements SessionFiles, Processes {
     } finally {
       this.isOpen = false;
     }
+  };
+
+  /** All in one folder. */
+  readonly logFiles: LogFiles = {
+    folders: async () => ['shop'],
+    look: async (_folder, name) => {
+      this.logsLookedAt += 1;
+      const content = this.logs[name.slice(0, -'.jsonl'.length)];
+      if (content === undefined) return null;
+      const bytes = typeof content === 'string' ? content.length : Infinity;
+      // It is the only one of its name, so nobody has to look for a newer one.
+      return { isFile: true, bytes, changedAt: Infinity };
+    },
+    readEnd: async (_folder, name) => {
+      if (this.isOpen) throw new Error('two files are open');
+      const id = name.slice(0, -'.jsonl'.length);
+      this.logsRead.push(id);
+      this.isOpen = true;
+      try {
+        await null;
+        const content = this.logs[id];
+        const text = typeof content === 'function' ? content() : content;
+        return { text: String(await text), isWhole: true };
+      } finally {
+        this.isOpen = false;
+      }
+    },
   };
 
   isThere = (pid: number) => Object.hasOwn(this.running, pid);

@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { claudeRegistry } from '@m-control/agents';
+import { type LogFiles, claudeRegistry } from '@m-control/agents';
 import { ROUTES, type SettingsChange } from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
 import { StreamSockets } from '../src/adapters/stream-ws';
@@ -191,6 +191,40 @@ describe('checkHub', () => {
       await expect(check(claudeRegistry)).resolves.toBeUndefined();
       expect(kill).not.toHaveBeenCalled();
       expect(list).not.toHaveBeenCalled();
+    });
+
+    it('reads the end of a log that is only there', async () => {
+      const open = vi.spyOn(fs.promises, 'open');
+      const logs: string[] = [];
+      await check((of) =>
+        claudeRegistry({
+          ...of,
+          logs: {
+            ...of.logs,
+            readEnd: (folder, name, bytes) => {
+              logs.push(name);
+              return of.logs.readEnd(folder, name, bytes);
+            },
+          },
+        })
+      );
+      expect(logs).toHaveLength(1);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Partial<LogFiles>]>([
+      ['finds no log', { folders: async () => null }],
+      [
+        'finds no end of a turn in it',
+        { readEnd: async () => ({ text: '{}\n', isWhole: true }) },
+      ],
+      ['cannot open it', { readEnd: () => Promise.reject(new Error('zebra')) }],
+    ])('is not content with a reader that %s', async (_what, broken) => {
+      await expect(
+        check((of) =>
+          claudeRegistry({ ...of, logs: { ...of.logs, ...broken } })
+        )
+      ).rejects.toThrow('sessions that were read');
     });
 
     it('is not content with a reader that is refused', async () => {

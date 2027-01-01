@@ -36,6 +36,7 @@
  * SOFTWARE.
  */
 
+import { isTime, type LastMessage } from './claude-log';
 import type { OpenRequest, Process, Reading, RequestKind, Turn } from './facts';
 
 /** All that is taken from a file. */
@@ -47,6 +48,10 @@ export interface SessionFile {
   /** Says something only while the status is `waiting`. */
   readonly waitingFor: keyof typeof REQUEST_FOR | 'other';
   readonly since: string | null;
+  readonly promptedAt: string | null;
+  /** When this process took up this chat: `/clear`, `/resume`. */
+  readonly chatSince: string | null;
+  readonly startedAt: string | null;
   readonly surface: Reading['surface'];
   /** The last part of the folder. Nobody gets the whole one. */
   readonly project: string | null;
@@ -68,10 +73,6 @@ const REQUEST_FOR = {
 } as const satisfies Record<string, RequestKind>;
 
 const MOST_IN_TITLE = 200;
-
-/** What is no time between these years is a number of something else. */
-const YEAR_2000 = Date.UTC(2000, 0);
-const YEAR_2100 = Date.UTC(2100, 0);
 
 type Raw = Record<string, unknown>;
 
@@ -110,6 +111,9 @@ export function parseFile(
     status: statusOf(status),
     waitingFor: isWordOf(REQUEST_FOR, waitingFor) ? waitingFor : 'other',
     since: timeOf(more.statusUpdatedAt),
+    promptedAt: timeOf(more.promptedAt),
+    chatSince: timeOf(more.sessionSince),
+    startedAt: timeOf(more.startedAt),
     surface: surfaceOf(entrypoint),
     project: projectOf(text(more.cwd), homes),
     // Any other name was made by a program, and it can be from a prompt.
@@ -124,9 +128,7 @@ function statusOf(value: unknown): SessionFile['status'] {
 }
 
 function timeOf(value: unknown): string | null {
-  const isTime =
-    typeof value === 'number' && value >= YEAR_2000 && value < YEAR_2100;
-  return isTime ? new Date(value).toISOString() : null;
+  return isTime(value) ? new Date(value).toISOString() : null;
 }
 
 function surfaceOf(value: unknown): Reading['surface'] {
@@ -155,11 +157,29 @@ function projectOf(
   return partsOf(folder).at(-1) ?? null;
 }
 
-/** What the file of this process says, and what is known of the process. */
+/** How the last turn ended, by the log of the session. */
+export interface TurnEnd extends LastMessage {
+  /** false: it was so before anybody looked, so it is nothing that the user has to be told. */
+  readonly isNew: boolean;
+}
+
+/** Something is open that can be a question of the agent or a menu of the user. */
+export const isDialog = ({ status, waitingFor }: SessionFile): boolean =>
+  status === 'waiting' && waitingFor === 'dialog open';
+
+/** Whether the file says that no turn runs, or leaves it open. Only then the log is asked. */
+export const isAtRest = (file: SessionFile): boolean =>
+  file.status === 'idle' || file.status === 'shell' || isDialog(file);
+
+/**
+ * What the file of this process says, what is known of the process, and how the last turn ended.
+ * `end` is null when no log says so.
+ */
 export function readingOf(
   pid: number,
   process: Process,
-  file: SessionFile
+  file: SessionFile,
+  end: TurnEnd | null = null
 ): Reading {
   const { agentId, startTime, since, surface, project, title } = file;
   return {
@@ -177,24 +197,51 @@ export function readingOf(
     surface,
     project,
     title,
+    ...(end && isAtRest(file) && workAfter(end, file)),
   };
 }
 
-function workOf({
-  status,
-  waitingFor,
+/** What the log says in place of the file, which says only that no turn runs. */
+function workAfter(
+  { is, at, isNew }: TurnEnd,
+  file: SessionFile
+): Partial<Reading> {
+  if (is === 'finished' || is === 'failed')
+    return {
+      turn: is === 'failed' ? 'failed' : 'over',
+      // So a dialog is a menu of the user, and changes nothing.
+      requests: [],
+      finished: is === 'finished' && isNew ? true : null,
+      // Not of the file: a menu moves its time, and a result would be new again.
+      since: new Date(at).toISOString(),
+      verified: true,
+    };
+  if (isDialog(file))
+    // The call cannot go on without the user. Else the model decides by the reading before.
+    return is === 'called'
+      ? { turn: 'running', requests: [requestOf('unknown', file)] }
+      : {};
+  // Also for `shell`: a command runs on, and the turn that started it is over.
+  return { turn: 'over', verified: true };
+}
+
+/** With the time in its key, so that two in a row are two. */
+const requestOf = (kind: RequestKind, { since }: SessionFile): OpenRequest => ({
+  key: `${kind} ${since}`,
+  kind,
   since,
-}: SessionFile): Pick<Reading, 'turn' | 'requests'> {
+});
+
+function workOf(file: SessionFile): Pick<Reading, 'turn' | 'requests'> {
+  const { status, waitingFor } = file;
   if (status === 'other') return { turn: null, requests: null };
   if (status === 'none') return { turn: 'starting', requests: [] };
   if (status !== 'waiting') return { turn: TURN_OF[status], requests: [] };
   const kind = waitingFor === 'other' ? 'unknown' : REQUEST_FOR[waitingFor];
-  // With the time, so that two in a row are two.
-  const request: OpenRequest = { key: `${kind} ${since}`, kind, since };
   return {
     // Whether a dialog stopped a turn is for the model to say, which knows the reading before. A turn
     // here would make a question of every menu that is open for longer than one read.
     turn: kind === 'dialog' ? null : 'running',
-    requests: [request],
+    requests: [requestOf(kind, file)],
   };
 }

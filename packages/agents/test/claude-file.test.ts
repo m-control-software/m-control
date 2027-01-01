@@ -16,6 +16,7 @@ const file = (change: Record<string, unknown> = {}) => ({
   entrypoint: 'cli',
   startedAt: SINCE + 85,
   promptedAt: SINCE + 90,
+  sessionSince: SINCE + 80,
   updatedAt: SINCE + 95,
   procStart: START,
   status: 'busy',
@@ -43,6 +44,9 @@ describe('the text of a session file', () => {
       status: 'busy',
       waitingFor: 'other',
       since: '2026-12-31T07:59:00.000Z',
+      promptedAt: '2026-12-31T07:59:00.090Z',
+      chatSince: '2026-12-31T07:59:00.080Z',
+      startedAt: '2026-12-31T07:59:00.085Z',
       surface: 'terminal',
       project: 'shop',
       title: null,
@@ -89,6 +93,9 @@ describe('the text of a session file', () => {
       status: 'other',
       waitingFor: 'other',
       since: null,
+      promptedAt: null,
+      chatSince: null,
+      startedAt: null,
       surface: null,
       project: null,
       title: null,
@@ -243,8 +250,11 @@ describe('what a file says, as facts', () => {
     [-1, null],
     ['2026-12-31T08:00:00Z', null],
     [undefined, null],
-  ])('since %s is %s', (statusUpdatedAt, since) => {
-    expect(read({ statusUpdatedAt }).since).toBe(since);
+  ])('since %s is %s, as every other time', (time, since) => {
+    expect(read({ statusUpdatedAt: time }).since).toBe(since);
+    expect(
+      parsed({ promptedAt: time, sessionSince: time, startedAt: time })
+    ).toMatchObject({ promptedAt: since, chatSince: since, startedAt: since });
   });
 
   it.each([
