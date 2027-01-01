@@ -90,8 +90,8 @@ the scenarios: a test for each. The page is built with the advice of the questio
       the keyboard; a second browser follows within a second; the hub is stopped and the rows are dimmed, and work
       again after a start with the value kept. Its cost in seconds, on Ubuntu, goes into the commit message. Verify:
       `node scripts/smoke-page.mjs`
-- [ ] 6.3 When B-134 and B-109 are merged: merge `main`, and repair the seams of "Where it meets B-134 and
-      B-109"
+- [x] 6.3 The branch of B-134 and `main` with B-109 are merged, and the seams of "Where it meets B-134 and B-109" are
+      repaired
 
 ## 7. Documents
 
@@ -99,4 +99,4 @@ the scenarios: a test for each. The page is built with the advice of the questio
 - [x] 7.2 `apps/hub/AGENTS.md` (the audit has a subject and how an action gives it; the settings and where they are
       read; a setting is a row, not a column), `packages/contracts/AGENTS.md` (the new table; `optional()` in a body),
       `apps/dashboard/AGENTS.md` (`Hub` asks for a change; a section that asks the hub)
-- [ ] 7.3 The specs are synced and the change is archived, on the branch
+- [x] 7.3 The specs are synced and the change is archived, on the branch
