@@ -254,7 +254,8 @@ async function check() {
   assert.equal(page.url(), address);
   done('no other window and no other address');
 
-  await hands.do('give m-control');
+  const given = await hands.do('give m-control window');
+  console.log(`  (the keyboard was ${given})`);
   await logged(/THIS WINDOW HAS THE KEYBOARD \(time 1\)\. Before it: hands/);
   await logged(/given back: True/);
   await logged(/the keyboard went to hands after \d+ ms/);
