@@ -1471,10 +1471,11 @@ Done when: none of these places has a limit that a slow machine can pass without
 Merged on 2027-01-01 as 0a1810e (#88), verified there. What is left is B-138.
 
 ### B-138 · The last tests of the runner and the lock that can be too slow
-`doing` · S · deps: B-136 · branch: b-138-the-last-tests-of-the-runner-and-the-lock
+`done` · S · deps: B-136
 Found in B-136 (#88, "Found on the way"). Two tests of `runner-lifecycle.int.test.ts` fail when the start of Node takes 3 s longer: "does not hold up a run whose guardrail could not stop it" and "ends in time when the tool itself cannot be stopped"
 (`timeoutMs` of 1.5 s for a tool to start). Less likely: the 8 s and 10 s for a whole run there, and the 8, 10, 20 and 25 s in `hub-lock.int.test.ts`.
 Done when: the two tests pass with 3 s added to the start of Node, and the others are changed or named as fine, with the reason.
+Merged on 2027-01-01 as 9809233 (#91), three full attempts of CI. Every limit of both files is answered in #91; a third test there had the same fault and is fixed. Left as it is: `hub-open.int.test.ts` has one limit of 20 s that counts the start of Node.
 
 ### B-132 · Divide the Ubuntu job of CI
 `done` · S · deps: B-117
