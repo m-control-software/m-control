@@ -4,10 +4,10 @@ Made with `scripts/record-claude-sessions.mjs` on 2026-12-31, on a private compu
 empty folder and with made-up prompts. No situation missed a step. **Never correct a recording by hand:** record again. What was made
 from one by hand says so in `madeUp` of its first line.
 
-| File | What is in it |
-|---|---|
-| `claude-code-sessions-windows-terminal.jsonl` | The 19 situations of `--part=terminal` |
-| `claude-code-sessions-windows-apps.jsonl` | The two of `--part=apps`: the desktop app and VS Code. Of `desktop-app` the second try counts; the first one has the mark `redo` |
+| File                                          | What is in it                                                                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `claude-code-sessions-windows-terminal.jsonl` | The 19 situations of `--part=terminal`                                                                                           |
+| `claude-code-sessions-windows-apps.jsonl`     | The two of `--part=apps`: the desktop app and VS Code. Of `desktop-app` the second try counts; the first one has the mark `redo` |
 
 | `claude-code-sessions-windows-reused-pid.made-up.jsonl` | `forced-end` of the first file, changed by hand: the session waits for a permission, and when it is killed another program has its PID at once. Nobody can record that |
 

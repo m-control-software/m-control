@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { namesOf, sessionFilesIn } from '../src/node/files';
+import { logFilesIn } from '../src/node/logs';
 import {
   type Command,
   startProgram,
@@ -112,6 +113,98 @@ describe('the session files', () => {
     expect(namesOf(link)).toEqual([link, fs.realpathSync.native(dir)]);
     const nothing = path.join(dir, 'nothing');
     expect(namesOf(nothing)).toEqual([nothing]);
+  });
+});
+
+describe('the logs', () => {
+  const KB = 1024;
+  const config = () => path.join(dir, 'config');
+  const log = (name: string) => path.join(config(), 'projects', 'shop', name);
+  const logs = () => logFilesIn(config());
+  const end = async (name: string, bytes = 256 * KB) =>
+    logs().readEnd('shop', name, bytes);
+
+  it('are in no folder without a turn, and then in one for each project', async () => {
+    expect(await logs().folders()).toBeNull();
+    fs.mkdirSync(log(''), { recursive: true });
+    expect(await logs().folders()).toEqual(['shop']);
+    fs.rmSync(path.join(config(), 'projects'), { recursive: true });
+    fs.writeFileSync(path.join(config(), 'projects'), '');
+    await expect(logs().folders()).rejects.toThrow();
+  });
+
+  it('are looked at and read, also while one grows', async () => {
+    fs.mkdirSync(log(''), { recursive: true });
+    fs.writeFileSync(log('a.jsonl'), 'ż\n');
+    const first = await logs().look('shop', 'a.jsonl');
+    expect(first).toMatchObject({ isFile: true, bytes: 3 });
+    expect(await end('a.jsonl')).toEqual({ text: 'ż\n', isWhole: true });
+    fs.appendFileSync(log('a.jsonl'), 'two\n');
+    // More than at the look: the end is where it is now.
+    expect(await end('a.jsonl')).toEqual({ text: 'ż\ntwo\n', isWhole: true });
+    expect(await end('a.jsonl', 4)).toEqual({ text: 'two\n', isWhole: false });
+    expect(await logs().look('shop', 'a.jsonl')).toMatchObject({ bytes: 7 });
+    fs.utimesSync(log('a.jsonl'), 1, 1);
+    expect(await logs().look('shop', 'a.jsonl')).toMatchObject({
+      changedAt: 1000,
+    });
+  });
+
+  it('can be gone, before the look and after it', async () => {
+    fs.mkdirSync(log(''), { recursive: true });
+    fs.writeFileSync(path.join(config(), 'projects', 'a file'), '');
+    expect(await logs().look('shop', 'a.jsonl')).toBeNull();
+    expect(await logs().look('nothing', 'a.jsonl')).toBeNull();
+    expect(await logs().look('a file', 'a.jsonl')).toBeNull();
+    expect(await end('a.jsonl')).toBeNull();
+  });
+
+  it('can be very large, and only the end of one is read', async () => {
+    fs.mkdirSync(log(''), { recursive: true });
+    // A hole, which takes no place on most disks.
+    fs.writeFileSync(log('a.jsonl'), '');
+    fs.truncateSync(log('a.jsonl'), 300 * KB * KB);
+    fs.appendFileSync(log('a.jsonl'), '\nthe end\n');
+    const { text, isWhole } = (await end('a.jsonl'))!;
+    expect(isWhole).toBe(false);
+    expect(text).toHaveLength(256 * KB);
+    expect(text.endsWith('\nthe end\n')).toBe(true);
+  });
+
+  it('are no links, no pipes and no folders', async () => {
+    fs.mkdirSync(log('folder.jsonl'), { recursive: true });
+    const isFile = async (name: string) =>
+      (await logs().look('shop', name))?.isFile;
+    expect(await isFile('folder.jsonl')).toBe(false);
+    if (WINDOWS) return;
+    fs.writeFileSync(log('secret'), 'secret');
+    fs.symlinkSync(log('secret'), log('link.jsonl'));
+    fs.symlinkSync(log('nothing'), log('to-nothing.jsonl'));
+    execFileSync('mkfifo', [log('pipe.jsonl')]);
+    expect(await isFile('link.jsonl')).toBe(false);
+    expect(await isFile('to-nothing.jsonl')).toBe(false);
+    expect(await isFile('pipe.jsonl')).toBe(false);
+  });
+
+  it('are read while another process has one open to write to it', async () => {
+    fs.mkdirSync(log(''), { recursive: true });
+    const child = await start(
+      `const fs = require('fs');
+      const log = fs.openSync(${JSON.stringify(log('a.jsonl'))}, 'a');
+      fs.writeSync(log, 'one\\n');
+      process.stdin.once('data', () => fs.writeSync(log, 'two\\n'));
+      setInterval(() => {}, 1000);`
+    );
+    const text = () =>
+      fs.existsSync(log('a.jsonl')) && fs.readFileSync(log('a.jsonl'), 'utf-8');
+    await until('it has written', () => text() === 'one\n');
+    expect(await end('a.jsonl')).toEqual({ text: 'one\n', isWhole: true });
+    child.stdin!.write('go on');
+    await until('it has gone on', () => text() === 'one\ntwo\n');
+    expect(await end('a.jsonl')).toEqual({
+      text: 'one\ntwo\n',
+      isWhole: true,
+    });
   });
 });
 

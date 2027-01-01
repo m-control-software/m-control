@@ -257,10 +257,11 @@ looked at once more after 400 ms, in the same read. That read is 0.4 s slower, o
 ### 5. Finding and reading a log
 
 - **Where:** `<config folder>/projects/<a folder>/<session id>.jsonl`. The reader lists `projects` and looks in each
-  folder for that name, one look at a time, at most 2,000 folders, and for one session in each read: 2,000 folders took
-  105 ms here. What it finds is kept for that session id. A log
+  folder for that name, one look at a time, and at most 2,000 of them: 2,000 folders took 105 ms here. As many
+  sessions are looked for in a read as fit into that number, and the others in the next reads. One at a dialog is
+  always looked for, because it can be a wait. What it finds is kept for that session id. A log
   that is not found is looked for again when the time of the status has changed, at most every 5 s: a new session has
-  no log before its first prompt.
+  no log before its first prompt. For one at a dialog that is at once, and then every 5 s.
 - **A log that was found and is gone is looked for again at the next read.** Claude Code moves the log to another
   folder when it goes into a worktree, in the middle of a turn. Of two with the same name, the one that changed last
   counts.
@@ -330,7 +331,7 @@ recorded shape, with a made-up text where the content was. No new golden file, a
 | Looks at logs for 20 idle sessions in an hour | 72,000, each some tens of µs | A unit test with counting files |
 | Logs read for 20 idle sessions whose logs do not change, in an hour | 20 | The same |
 | Logs read for a session that is `busy` or waits | 0 | The same |
-| Folders looked into to find the logs of 20 sessions | At most 2,000 in one read, and once for each session id | The same |
+| Folders looked into to find the logs of 20 sessions | At most 2,000 in one read, but for dialogs, and once for each session id | The same |
 | Two files open at once | Never | The made-up files of B-109 refuse it |
 | CPU of one read of 20 sessions | The 20 ms of B-109 still hold | `node scripts/measure-sessions.mjs`, which gets 20 made-up logs, on the owner's machine |
 

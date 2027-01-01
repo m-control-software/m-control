@@ -26,15 +26,15 @@ Run one step with `pnpm verify --only=<step>`.
 
 ## 2. Finding and reading a log
 
-- [ ] 2.1 `packages/agents/src/claude-logs.ts`: which log belongs to a session, what is kept about it, and when it is
+- [x] 2.1 `packages/agents/src/claude-logs.ts`: which log belongs to a session, what is kept about it, and when it is
       read again, over files that are handed in. Tests with made-up ones: an id that is no id looks for nothing; the
       folders are looked into one at a time, and at most 2,000; a found log is not looked for again; one that is not
-      found is looked for again only after the time of the status changed, and not within 5 s, and only one is looked
-      for in a read; a found one that is gone is looked for again at the next read, and of two the one that changed
+      found is looked for again only after the time of the status changed, and not within 5 s; as many are looked for in
+      a read as fit into 2,000 looks, and that of a dialog always; a found one that is gone is looked for again at the next read, and of two the one that changed
       last counts; a log is read only when its size or its time of change differs; a link, a pipe and a folder with
       the name of a log are not opened; a new session id forgets the old log; what is thrown has fixed words and no
       path. Verify: `pnpm vitest run packages/agents/test/claude-logs.test.ts`
-- [ ] 2.2 `packages/agents/src/node/logs.ts`: the few lines with `fs`: list `projects`, look at one name, read the last
+- [x] 2.2 `packages/agents/src/node/logs.ts`: the few lines with `fs`: list `projects`, look at one name, read the last
       256 kB of a file at its place. Integration tests on a temporary folder: a log that grows between two reads; one
       that is removed after the look; one of 300 MB made with a hole is read as fast as a small one; a link and a FIFO
       are refused; on Windows, a log that another process has open for appending is read. Verify:
