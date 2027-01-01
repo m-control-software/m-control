@@ -123,6 +123,11 @@ describe('the notices', () => {
       'Hub: devices not opened',
       'The hub could not open its list of devices Nobody can sign in until it is started again. mctl hub status says why.',
     ],
+    [
+      'config-not-used',
+      'Hub: config not used',
+      'The hub could not use the config So it reads only one config folder of each agent, and sessions can be missing here. mctl doctor says what is wrong. After you have corrected it, start the hub again.',
+    ],
   ])('have a text for %s', async (kind, short, whole) => {
     const { row, opened, settle } = await withNotices(kind);
     expect(textOf(row())).toBe(`${short}Read`);

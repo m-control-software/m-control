@@ -118,6 +118,7 @@ const LOUD = [
       { kind: 'store-replaced' },
       { kind: 'devices-lost' },
       { kind: 'devices-not-opened' },
+      { kind: 'config-not-used' },
     ],
   },
   {
@@ -168,7 +169,7 @@ async function checkWindows({ address, newContext, openTab, shots }) {
       });
     });
     await tab.goto(address);
-    const row = tab.getByRole('button', { name: 'Hub: 3 notices' });
+    const row = tab.getByRole('button', { name: 'Hub: 4 notices' });
     const check = async (what, isOver) => {
       for (const window of WINDOWS) {
         const [width, height] = window;

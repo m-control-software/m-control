@@ -4,8 +4,10 @@ import {
   type Fault,
   type Source,
   Sources,
-  claudeSource,
+  claudeSources,
+  profilesIn,
 } from '@m-control/agents';
+import { loadUserConfig } from '@m-control/core';
 import { type Log, describeFault } from './adapters/log';
 import type { Board } from './app/board';
 import { ShownSessions } from './app/sessions';
@@ -21,7 +23,7 @@ export const CLOCK: Clock = {
 };
 
 interface From {
-  source: Source;
+  sources: readonly Source[];
   board: Pick<Board, 'putSession' | 'removeSession'>;
   hubId: string;
   clock: Clock;
@@ -31,12 +33,12 @@ interface From {
   onRead?(): void;
 }
 
-/** From a source to the board: the way of every session that is read, in a hub and in its trial. */
+/** From the sources to the board: the way of every session that is read, in a hub and in its trial. */
 export function showSessionsOf(given: From): { stop(): void } {
-  const { source, board, hubId, clock, onFault, onNotShown, onRead } = given;
+  const { board, hubId, clock, onFault, onNotShown, onRead } = given;
   const sources: Sources = new Sources({
     hubId,
-    sources: [source],
+    sources: given.sources,
     clock,
     onFault,
     onRead: () => {
@@ -62,6 +64,27 @@ interface RealSessionsOptions extends Pick<From, 'board' | 'hubId'> {
   platform: NodeJS.Platform;
 }
 
+/**
+ * The profiles that the user config names. One that cannot be used never stops the hub: it reads
+ * what a config without profiles means then. Nothing of the file gets into the log, and it has tokens.
+ */
+function profilesOf(
+  log: Pick<Log, 'write'>,
+  machine: { home: string; platform: NodeJS.Platform }
+) {
+  const notUsed = (because: 'file' | 'profiles', fields = {}) =>
+    log.write('warn', 'config-not-used', { because, ...fields });
+  try {
+    const profiles = profilesIn(loadUserConfig(machine.home), machine);
+    const isConfigUsed = profiles.problems.length === 0;
+    if (!isConfigUsed) notUsed('profiles');
+    return { profiles, isConfigUsed };
+  } catch (err) {
+    notUsed('file', describeFault(err));
+    return { profiles: profilesIn(null, machine), isConfigUsed: false };
+  }
+}
+
 /** The sessions of the agents on this machine. A demo hub never gets here. */
 export function readRealSessions({
   log,
@@ -69,8 +92,10 @@ export function readRealSessions({
   home,
   platform,
   ...more
-}: RealSessionsOptions): { stop(): void } {
-  const claude = claudeSource({
+}: RealSessionsOptions): { readonly isConfigUsed: boolean; stop(): void } {
+  const { profiles, isConfigUsed } = profilesOf(log, { home, platform });
+  const claude = claudeSources({
+    profiles: profiles.claude,
     env,
     home,
     platform,
@@ -79,13 +104,14 @@ export function readRealSessions({
   });
   const showing = showSessionsOf({
     ...more,
-    source: claude.source,
+    sources: claude.sources,
     clock: CLOCK,
     onFault: (fault) => tellFault(log, fault),
     onNotShown: (pid, error) =>
       log.write('error', 'session-not-shown', { pid, ...describeFault(error) }),
   });
   return {
+    isConfigUsed,
     stop: () => {
       showing.stop();
       claude.stop();
@@ -93,15 +119,20 @@ export function readRealSessions({
   };
 }
 
-// Every word below is from a list in the code of m-control: never a path, a folder or a title.
+// Every word below is from a list in the code of m-control, and a source has the number of its entry in
+// the config: never a path, a folder, a label or a title.
 
 export function tellNotice(log: Pick<Log, 'write'>, notice: ClaudeNotice) {
   if (notice.about === 'folder') {
     const level = notice.is === 'network' ? 'warn' : 'info';
-    return log.write(level, 'claude-folder', { is: notice.is });
+    return log.write(level, 'claude-folder', {
+      source: notice.source,
+      is: notice.is,
+    });
   }
   if (notice.about === 'session-log')
     return log.write('warn', 'session-log-not-read', {
+      source: notice.source,
       is: notice.is,
       pid: notice.pid,
     });

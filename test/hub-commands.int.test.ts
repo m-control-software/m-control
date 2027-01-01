@@ -5,6 +5,7 @@ import * as net from 'net';
 import * as path from 'path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { askHubForSecret, hubRecordFile } from '@m-control/core';
+import { openStream } from '@m-control/test-support';
 import {
   type Box,
   WINDOWS,
@@ -590,6 +591,49 @@ describe('mctl hub status', { timeout: LIMIT }, () => {
     expect(box.logLines()).toContainEqual(
       expect.objectContaining({ event: 'devices-not-opened' })
     );
+  });
+});
+
+describe('a hub with a config that it cannot use', { timeout: LIMIT }, () => {
+  it('runs, and says so to whoever starts it, asks it or has its page', async () => {
+    const box = newBox();
+    const config = path.join(box.home, '.m-control', 'config.json');
+    fs.mkdirSync(path.dirname(config), { recursive: true });
+    // A token without quotes, in a file with a path and a label.
+    fs.writeFileSync(
+      config,
+      '{"configVersion":1,"agents":{"claude":{"profiles":[{"label":"zebra","dir":"/zebra"}]}},"tools":{"x":{"token":zebra-98765}}}'
+    );
+    const start = await box.mctl(['hub', 'start']);
+    expect(start.status, start.stderr).toBe(0);
+    expect(start.stdout).toMatch(/http:[^]*config was not used[^]*mctl doctor/);
+    const again = await box.mctl(['hub', 'start']);
+    expect(again.stdout).toContain('config was not used');
+    const status = await box.mctl(['hub', 'status']);
+    expect(status.status).toBe(0);
+    expect(status.stdout).toContain('config was not used');
+
+    const hub = (await box.status())!;
+    expect(hub.configNotUsed).toBe(true);
+    const stream = openStream(hub.port);
+    onTestFinished(() => stream.leave());
+    await stream.hello(await signIn(box.state, hub.port));
+    expect((await stream.until(1))[0]).toMatchObject({
+      type: 'start',
+      notices: [{ kind: 'config-not-used' }],
+    });
+    const lines = box.logLines();
+    expect(lines).toContainEqual(
+      expect.objectContaining({ event: 'config-not-used', because: 'file' })
+    );
+    expect(
+      JSON.stringify([start, again, status, hub, stream.got, lines])
+    ).not.toMatch(/zebra|98765/);
+
+    // Mended, and started again.
+    fs.writeFileSync(config, '{"configVersion":1}');
+    await box.mctl(['hub', 'stop']);
+    expect((await box.mctl(['hub', 'start'])).stdout).not.toContain('config');
   });
 });
 

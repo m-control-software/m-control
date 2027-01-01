@@ -40,7 +40,7 @@ export interface SessionFiles {
   read(name: string, signal: AbortSignal): Promise<string | null>;
 }
 
-export interface RegistryOf {
+export interface RegistryOf extends Pick<Source, 'name' | 'profile' | 'label'> {
   readonly files: SessionFiles;
   readonly logs: LogFiles;
   /** The end of the log of this process is not known. Told once for each session and word. */
@@ -72,13 +72,15 @@ interface Watched {
   lookedTwice: string | null;
 }
 
-/** The sessions of Claude Code, from the files that it keeps for those that run. */
+/** The sessions of one profile of Claude Code, from the files that it keeps for those that run. */
 export function claudeRegistry(of: RegistryOf): Source {
   const registry = new Registry(of);
+  const { name, profile, label } = of;
   return {
-    name: 'claude',
+    name,
     agent: 'claude',
-    profile: 'default',
+    profile,
+    label,
     kind: 'registry',
     perProcess: 'one',
     everyMs: 1000,

@@ -30,6 +30,7 @@ export const session = {
   hubId: HUB,
   id: ID,
   agent: 'claude',
+  profile: 'work',
   surface: 'terminal',
   project: 'tidepool',
   title: 'Fix the flaky sync test',
@@ -198,6 +199,7 @@ export const SAMPLES: Record<string, Samples> = {
       complete: session,
       'with nothing known': {
         ...session,
+        profile: null,
         surface: null,
         project: null,
         title: null,
@@ -234,6 +236,7 @@ export const SAMPLES: Record<string, Samples> = {
         readAt: '2026-12-28T10:00:00',
       },
       'with an empty title': { ...session, title: '' },
+      'with an empty profile': { ...session, profile: '' },
       'with an unknown agent': { ...session, agent: 'x' },
       'with a path as its id': { ...session, id: '/x' },
       ...Object.fromEntries(
@@ -274,6 +277,7 @@ export const SAMPLES: Record<string, Samples> = {
           { kind: 'store-replaced' },
           { kind: 'devices-lost' },
           { kind: 'devices-not-opened', more: 1 },
+          { kind: 'config-not-used' },
         ],
       },
       'of a later version': { ...start, contractVersion: 7, more: 1 },

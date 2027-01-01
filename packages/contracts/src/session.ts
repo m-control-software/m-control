@@ -29,6 +29,9 @@ export const AgentSession = z
     hubId: Id,
     id: Id,
     agent: z.enum(['claude', 'copilot', 'grok-build', 'codex']),
+    profile: Name.nullable().describe(
+      'The word of the user for the config folder that the session belongs to, such as "work". null: it has none, or it is not shown to this client.'
+    ),
     surface: z
       .enum(['terminal', 'vscode', 'desktop'])
       .nullable()
@@ -63,7 +66,7 @@ export const AgentSession = z
     sensitivity: z
       .enum(['local-only', 'status-only', 'full'])
       .describe(
-        'What may leave the machine: nothing, all but title and branch, or everything.'
+        'What may leave the machine: nothing, all but profile, title and branch, or everything.'
       ),
   })
   .describe('One session of an agent. Every field is always present.');
@@ -74,6 +77,7 @@ export type AgentSession = z.infer<typeof AgentSession>;
  * another machine only when the session is `full`. Everyone else gets null here.
  */
 export const SESSION_CONTENT = [
+  'profile',
   'title',
   'branch',
 ] as const satisfies readonly (keyof AgentSession)[];

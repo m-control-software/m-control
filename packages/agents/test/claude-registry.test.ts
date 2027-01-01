@@ -1,8 +1,9 @@
 import { MControlError } from '@m-control/core';
 import { describe, expect, it } from 'vitest';
 import type { Found, HeldSession } from '../src/facts';
+import { Sources } from '../src/index';
 import { MadeUp, says } from './made-up-files';
-import { LATER, START } from './readings';
+import { HUB, LATER, START } from './readings';
 
 const SECOND = 1000;
 const signal = new AbortController().signal;
@@ -100,6 +101,7 @@ describe('the folder', () => {
       name: 'claude',
       agent: 'claude',
       profile: 'default',
+      label: null,
       kind: 'registry',
       perProcess: 'one',
       everyMs: 1000,
@@ -107,6 +109,83 @@ describe('the folder', () => {
       freshMs: 10_000,
     });
     expect(() => made.watched()).not.toThrow();
+  });
+});
+
+describe('two profiles', () => {
+  const SECOND_ONE = { name: 'claude-2', profile: 'abc', label: 'work' };
+  /** One process has a file in both, which tells best whether they are kept apart. */
+  const both = (second: Parameters<MadeUp['source']>[1] = SECOND_ONE) => {
+    const usual = new MadeUp();
+    const work = new MadeUp();
+    work.clock = usual.clock;
+    for (const made of [usual, work]) made.session(12);
+    const sources = new Sources({
+      hubId: HUB,
+      sources: [usual.source(), work.source(undefined, second)],
+      clock: usual.clock,
+      onFault: () => {},
+    });
+    return { usual, work, sources };
+  };
+
+  it('have a session each, with its label and an id of its own', async () => {
+    const { usual, sources } = both();
+    sources.start();
+    await usual.clock.pass(0);
+    const [one, other] = sources.sessions();
+    expect([one.profile, other.profile]).toEqual([null, 'work']);
+    expect(one.id).not.toBe(other.id);
+
+    const renamed = both({ ...SECOND_ONE, label: 'client' });
+    renamed.sources.start();
+    await renamed.usual.clock.pass(0);
+    expect(renamed.sources.sessions()).toMatchObject([
+      { id: one.id, profile: null },
+      { id: other.id, profile: 'client' },
+    ]);
+  });
+
+  it('cannot be one and the same', () => {
+    expect(() => both({ ...SECOND_ONE, profile: 'default' })).toThrow(
+      MControlError
+    );
+  });
+
+  it('are read by themselves: one that never answers holds up nobody', async () => {
+    const { usual, work, sources } = both();
+    work.names = () => new Promise(() => {});
+    sources.start();
+    await usual.clock.pass(20 * SECOND);
+    expect(usual.listings).toBe(21);
+    expect(sources.states().map(({ state }) => state)).toEqual([
+      'ok',
+      'failed',
+    ]);
+    expect(sources.sessions()).toMatchObject([
+      { status: 'working', profile: null },
+    ]);
+  });
+
+  it('have their own logs: an answer in one says nothing in the other', async () => {
+    const { usual, work, sources } = both();
+    const chat = { sessionId: 'chat-one', startedAt: usual.clock.wall() - 9 };
+    for (const made of [usual, work]) made.session(12, chat);
+    sources.start();
+    await usual.clock.pass(SECOND);
+    const at = usual.clock.wall() + 100;
+    usual.logs['chat-one'] = `${JSON.stringify({
+      type: 'assistant',
+      timestamp: new Date(at).toISOString(),
+      message: { stop_reason: 'end_turn' },
+    })}\n`;
+    for (const made of [usual, work])
+      made.session(12, { ...chat, status: 'idle', statusUpdatedAt: at });
+    await usual.clock.pass(2 * SECOND);
+    expect(sources.sessions().map(({ status }) => status)).toEqual([
+      'done',
+      'idle',
+    ]);
   });
 });
 

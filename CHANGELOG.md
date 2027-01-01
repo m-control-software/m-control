@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Several config folders of Claude Code, each with a word of yours.** Name them in the new section `agents` of
+  `~/.m-control/config.json` (`QUICKSTART.md` has an example), and start the hub again. The sessions of every folder are on the board, and a
+  tile says the word in the line of the title: "work · Fix the sync", or only "work". `.claude` in your home folder is always read. Once the
+  config names folders, `CLAUDE_CONFIG_DIR` does not count for the hub. Whoever has one folder and no such section notices nothing.
+  One folder that is missing or hangs changes nothing for the others, and on Windows all of them share the one hidden PowerShell.
+  The word is content, like a title: it is on every screen of this computer that is signed in, and never in a log or a message.
+  `mctl doctor` checks the section and names an entry by its number, never by its word or its path, because its output gets pasted.
+  When the hub cannot use the config it runs all the same, with the one folder of before, and says so on the page, in `mctl hub start` and in
+  `mctl hub status`. That is new also for a config without the section that is no valid JSON. The config keeps `configVersion` 1, and
+  nobody has to change anything. The contract has version 9: a session has `profile`, and there is a notice `config-not-used`.
+  `node scripts/measure-sessions.mjs --profiles` says what three folders cost. The specs are `config`, `claude-sessions`, `agent-sessions`,
+  `hub`, `hub-api`, `dashboard` and `cli`.
 - **A window that covers one screen, so far from a checkout on Windows.** You name the screen, and without a name it takes a Xeneon Edge. It shows the dashboard of the hub, signed in, and a
   tap on it does not take the keyboard from the window that you type in. It is on its screen or nowhere, comes back after sleep, Win+L, an
   unplugged cable and a hub that was started again, and says when no hub runs. `scripts/kiosk-try.ps1` compiles it with the compiler of Windows,

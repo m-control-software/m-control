@@ -197,14 +197,25 @@ describe('what was wrong when the hub started', () => {
   });
 
   it('is one notice for each thing, without a path', () => {
-    const good = { storeReplaced: null, lostDevices: null, devicesFault: null };
+    const good = {
+      storeReplaced: null,
+      lostDevices: null,
+      devicesFault: null,
+      configNotUsed: false,
+    };
     expect(noticesOf(good)).toEqual([]);
     expect(
-      noticesOf({ storeReplaced: '/a', lostDevices: '/b', devicesFault: 'EIO' })
+      noticesOf({
+        storeReplaced: '/a',
+        lostDevices: '/b',
+        devicesFault: 'EIO',
+        configNotUsed: true,
+      })
     ).toEqual([
       { kind: 'store-replaced' },
       { kind: 'devices-lost' },
       { kind: 'devices-not-opened' },
+      { kind: 'config-not-used' },
     ]);
   });
 
@@ -301,7 +312,7 @@ describe('what was pulled back while a client was away', () => {
     changes();
     return connect(device, first.cursor()).got;
   };
-  const SECRET = { title: 'SECRET', branch: 'SECRET' };
+  const SECRET = { profile: 'SECRET', title: 'SECRET', branch: 'SECRET' };
 
   it.each<[string, () => void]>([
     [

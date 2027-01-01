@@ -72,9 +72,14 @@ export type StreamHello = z.infer<typeof StreamHello>;
 export const Notice = z
   .object({
     kind: z
-      .enum(['store-replaced', 'devices-lost', 'devices-not-opened'])
+      .enum([
+        'store-replaced',
+        'devices-lost',
+        'devices-not-opened',
+        'config-not-used',
+      ])
       .describe(
-        '"store-replaced": the store was damaged, and the hub began an empty one. "devices-lost": the same for the list of devices, so every browser has to sign in again. "devices-not-opened": that list could not be opened, and nobody can sign in until the hub is started again.'
+        '"store-replaced": the store was damaged, and the hub began an empty one. "devices-lost": the same for the list of devices, so every browser has to sign in again. "devices-not-opened": that list could not be opened, and nobody can sign in until the hub is started again. "config-not-used": the user config could not be used, so only one config folder is read of each agent that it is about.'
       ),
   })
   .describe(

@@ -15,6 +15,7 @@ import { namesOf, sessionFilesIn } from './node/files';
 import { logFilesIn } from './node/logs';
 import { startProgram, startTimeCommand } from './node/powershell';
 import { isThere, startedInProc } from './node/proc';
+import { type Profile, USUAL } from './profiles';
 import type { Processes } from './processes';
 import type { Clock, Source } from './sources';
 import { StartTimes, type StartTimesNotice } from './start-times';
@@ -22,18 +23,31 @@ import { StartTimes, type StartTimesNotice } from './start-times';
 export * from './facts';
 export type { PerProcess } from './identity';
 export * from './sources';
+export { configDirOf } from './claude-settings';
 export { claudeRegistry, type SessionFiles } from './claude-registry';
 /** For scripts/measure-sessions.mjs, which asks real logs how far their last message is from the end. */
 export { lastMessageIn } from './claude-log';
 export type { LogFiles } from './claude-logs';
 export type { Processes } from './processes';
+export {
+  type Machine,
+  type Profile,
+  type ProfiledAgent,
+  type Profiles,
+  profilesIn,
+} from './profiles';
 
-/** For the log. It has words from fixed lists and a PID, and never a path. */
+/** For the log. It has words from fixed lists, the name of a source and a PID, and never a path or a label. */
 export type ClaudeNotice =
-  | { readonly about: 'folder'; readonly is: FolderFrom }
+  | {
+      readonly about: 'folder';
+      readonly source: string;
+      readonly is: FolderFrom;
+    }
   /** Of the session of this process, the end of the log is not known. */
   | {
       readonly about: 'session-log';
+      readonly source: string;
       readonly is: LogNotRead;
       readonly pid: number;
     }
@@ -42,18 +56,24 @@ export type ClaudeNotice =
       | { readonly is: 'off' }
     ));
 
-/** The sessions of Claude Code on this machine. It throws for a setting that it does not know. */
-export function claudeSource(given: {
+/**
+ * The sessions of Claude Code on this machine, with one source for each profile. They share one view
+ * of the processes, and so the one helper on Windows. It throws for a setting that it does not know.
+ */
+export function claudeSources(given: {
+  /** From profilesIn(). null: the config names none, so CLAUDE_CONFIG_DIR counts. */
+  readonly profiles: readonly Profile[] | null;
   readonly env: NodeJS.ProcessEnv;
   readonly home: string;
   readonly platform: NodeJS.Platform;
   readonly clock: Clock;
   onNotice(notice: ClaudeNotice): void;
-}): { readonly source: Source; stop(): void } {
+}): { readonly sources: Source[]; stop(): void } {
   const { env, home, platform, clock, onNotice } = given;
   const isOff = areStartTimesOff(env);
-  const { dir, from } = configDirOf(env, home, platform);
-  onNotice({ about: 'folder', is: from });
+  const folders = foldersOf(given.profiles, env, home, platform);
+  for (const { name: source, from } of folders)
+    onNotice({ about: 'folder', source, is: from });
   if (isOff) onNotice({ about: 'start-times', is: 'off' });
 
   const helper =
@@ -72,19 +92,49 @@ export function claudeSource(given: {
     started: (pids) => (helper ? helper.started(pids) : started(pids)),
     isStarting: () => helper?.isStarting() ?? false,
   };
-  const isNear = from !== 'network';
+  const homes = namesOf(home);
   return {
-    source: claudeRegistry({
-      files: isNear ? sessionFilesIn(dir) : NOTHING_THERE,
-      logs: isNear ? logFilesIn(dir) : NO_LOGS,
-      onLogNotRead: (pid, is) => onNotice({ about: 'session-log', is, pid }),
-      processes,
-      clock,
-      platform,
-      homes: namesOf(home),
+    sources: folders.map(({ name, key, label, dir, from }) => {
+      const isNear = from !== 'network';
+      return claudeRegistry({
+        name,
+        profile: key,
+        label,
+        files: isNear ? sessionFilesIn(dir) : NOTHING_THERE,
+        logs: isNear ? logFilesIn(dir) : NO_LOGS,
+        onLogNotRead: (pid, is) =>
+          onNotice({ about: 'session-log', source: name, is, pid }),
+        processes,
+        clock,
+        platform,
+        homes,
+      });
     }),
     stop: () => helper?.stop(),
   };
+}
+
+/** Each config folder that is read, and what it is called in the log: by its place in the list. */
+function foldersOf(
+  profiles: readonly Profile[] | null,
+  env: NodeJS.ProcessEnv,
+  home: string,
+  platform: NodeJS.Platform
+) {
+  if (profiles === null)
+    return [
+      {
+        name: 'claude',
+        key: USUAL,
+        label: null,
+        ...configDirOf(env, home, platform),
+      },
+    ];
+  return profiles.map(({ key, label, dir, isUsual, entry }) =>
+    isUsual
+      ? { name: 'claude', key, label, ...configDirOf({}, home, platform) }
+      : { name: `claude-${entry}`, key, label, dir, from: 'config' as const }
+  );
 }
 
 const NOTHING_THERE: SessionFiles = {

@@ -19,6 +19,7 @@ const source = (change: Partial<Source> = {}): Source => ({
   name: 'claude at home',
   agent: 'claude',
   profile: 'home',
+  label: null,
   kind: 'registry',
   perProcess: 'one',
   everyMs: 2000,

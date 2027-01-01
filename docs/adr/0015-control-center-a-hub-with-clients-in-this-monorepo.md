@@ -117,6 +117,10 @@ copies or syncs them, and never sends them to a client, another device or anothe
 > in its audit. What was wrong at a start of the hub is in the first message of the event stream, for a device with
 > `admin`, so that nobody has to ask for it.
 
+> **Note, 2027-01-01 (B-208):** the hub reads the user config, once at its start, for the config folders of the agents and the
+> words of the user for them. It still never writes it. A config that it cannot use does not stop it: it says so. The reasons are in
+> the design of the archived change `b-208-profiles-per-agent`.
+
 **Ready for other devices.** B-104 builds the seams in
 [ROADMAP §3](../ROADMAP.md#ready-for-trusted-devices): device identity, scopes, sensitivity, a
 resumable event stream, idempotent and audited actions, and a transport behind an interface.

@@ -17,7 +17,10 @@ export interface Source {
   /** For the log and for people. */
   readonly name: string;
   readonly agent: AgentSession['agent'];
+  /** What names the profile in the id of a session: the key of a Profile, and never its label. */
   readonly profile: string;
+  /** The word of the user for the profile. Only passed on, and never in a log or an error. */
+  readonly label: string | null;
   readonly kind: AgentSession['statusSource'];
   readonly perProcess: PerProcess;
   /** How often it is read. */
@@ -93,11 +96,12 @@ class Runner {
     private readonly onFault: OnFault,
     private readonly onRead: () => void
   ) {
-    const { agent, profile, kind, perProcess, freshMs } = source;
+    const { agent, profile, label, kind, perProcess, freshMs } = source;
     this.sessions = new Sessions({
       hubId,
       agent,
       profile,
+      label,
       kind,
       perProcess,
       freshMs,

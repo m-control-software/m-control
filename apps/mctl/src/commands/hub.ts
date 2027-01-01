@@ -263,6 +263,13 @@ function sayWhatWasWrong(hub: HubStatus, stateDir: string): void {
     );
   }
   sayDevicesFault(hub, stateDir);
+  if (hub.configNotUsed) {
+    say(
+      `The config was not used: when this hub started, it could not use it. So it reads only one config folder\n` +
+        `of each agent. What is wrong: mctl doctor\n` +
+        `After you have corrected it: mctl hub stop, then mctl hub start`
+    );
+  }
 }
 
 /** Such a hub knows no browser, and one that is signed in is in the file all the same. */

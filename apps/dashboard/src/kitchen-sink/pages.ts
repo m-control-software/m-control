@@ -76,6 +76,7 @@ const NOTICES: Notice['kind'][] = [
   'store-replaced',
   'devices-lost',
   'devices-not-opened',
+  'config-not-used',
 ];
 
 /** These differ in every layout. */

@@ -41,6 +41,7 @@ export const sessionOf = (
   hubId: HUB,
   id: idOf(n),
   agent: 'claude',
+  profile: null,
   surface: 'terminal',
   project: 'tidepool',
   title: null,

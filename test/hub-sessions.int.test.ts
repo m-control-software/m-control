@@ -132,6 +132,16 @@ async function newClaude(config: string) {
 }
 const configOf = (box: Box) => path.join(box.home, '.claude');
 
+/** The list of Claude Code in the user config of this box. */
+function writeProfiles(box: Box, profiles: { label?: string; dir?: string }[]) {
+  const file = path.join(box.home, '.m-control', 'config.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ configVersion: 1, agents: { claude: { profiles } } })
+  );
+}
+
 /** A client of the hub on this machine, that keeps the sessions as a page does. */
 async function follow(state: string, { port }: HubStatus) {
   const stream = openStream(port);
@@ -150,6 +160,29 @@ async function follow(state: string, { port }: HubStatus) {
     return [...sessions.values()];
   };
   return {
+    /** Until there are so many, and each is like this. By the label of their profile. */
+    seesAll: async (
+      count: number,
+      change: Partial<AgentSession>,
+      limitMs?: number
+    ) => {
+      const keys = Object.keys(change) as (keyof AgentSession)[];
+      const found = await until(
+        `there are ${count} sessions like ${JSON.stringify(change)}`,
+        () => {
+          const sessions = all();
+          return (
+            sessions.length === count &&
+            sessions.every((one) =>
+              keys.every((key) => one[key] === change[key])
+            ) &&
+            sessions
+          );
+        },
+        limitMs
+      );
+      return new Map(found.map(({ profile, id }) => [profile, id]));
+    },
     /** Every message that came. */
     got: stream.got,
     all,
@@ -237,6 +270,45 @@ describe('the sessions of Claude Code', { timeout: LIMIT }, () => {
     expect(logOf(box, 'claude-folder')).toMatchObject([{ is: 'home' }]);
     expect(logOf(box, 'stopped')).toHaveLength(1);
     expect(logOf(box, 'source-failed')).toEqual([]);
+  });
+
+  it('of two profiles are two sessions with their labels, and the same ones under other labels', async () => {
+    const box = newBox();
+    const dir = path.join(box.home, `${MARK}-work`);
+    writeProfiles(box, [{ label: `${MARK} work`, dir }]);
+    // The folder comes after the hub.
+    const first = await follow(box.state, await box.started());
+    for (const config of [configOf(box), dir])
+      (await newClaude(config)).says({ status: 'busy' });
+    const ids = await first.seesAll(2, { status: 'working' });
+    expect([...ids.keys()].sort()).toEqual([null, `${MARK} work`].sort());
+    // Only a start time keeps an id over a restart, and the helper on Windows needs a while.
+    const known = await first.seesAll(2, { verified: true }, HELPER_MS);
+    expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
+
+    writeProfiles(box, [
+      { label: `${MARK} private` },
+      { label: `${MARK} client`, dir: `${dir}${path.sep}` },
+    ]);
+    const second = await follow(box.state, await box.started());
+    const renamed = await second.seesAll(2, { verified: true }, HELPER_MS);
+    expect(renamed).toEqual(
+      new Map([
+        [`${MARK} private`, known.get(null)],
+        [`${MARK} client`, known.get(`${MARK} work`)],
+      ])
+    );
+
+    expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
+    expect(
+      logOf(box, 'claude-folder').map(({ source, is }) => [source, is])
+    ).toEqual([
+      ['claude', 'home'],
+      ['claude-1', 'config'],
+      ['claude', 'home'],
+      ['claude-2', 'config'],
+    ]);
+    expect(JSON.stringify(box.logLines())).not.toContain(MARK);
   });
 
   it('of whoever runs the tests are never read by a hub of a test', async () => {
@@ -327,6 +399,31 @@ describe.runIf(WINDOWS)(
       expect(powershellsOf(second)).toEqual([again]);
       await end(box.state, second.pid);
       await isGone(again, secondStart);
+    });
+
+    it('is one for three profiles, and every session is verified', async () => {
+      const box = newBox();
+      const dirs = [1, 2].map((n) => path.join(box.home, `${MARK}-${n}`));
+      writeProfiles(
+        box,
+        dirs.map((dir, i) => ({ label: `${i}`, dir }))
+      );
+      for (const config of [configOf(box), ...dirs])
+        (await newClaude(config)).says({ status: 'busy' });
+      const hub = await box.started();
+      const client = await follow(box.state, hub);
+      await client.seesAll(3, { verified: true }, HELPER_MS);
+      expect(powershellsOf(hub)).toEqual([await helperOf(box)]);
+      const { length } = client.got;
+      // Of a reading that has only got newer a page hears every 5 s, and of one without a start time at once.
+      // So these three stand for some five reads of each.
+      await until('the reading goes on', () => client.got.length > length + 2);
+      const said = client.got
+        .slice(length)
+        .flatMap((m) =>
+          m.type === 'changed' && m.topic === 'sessions' ? [m.entity] : []
+        );
+      expect(said.every(({ verified }) => verified)).toBe(true);
     });
 
     it('is not started when it is turned off, and the sessions are probable', async () => {

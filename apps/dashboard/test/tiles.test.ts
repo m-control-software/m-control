@@ -308,9 +308,15 @@ describe('while the hub does not answer', () => {
     );
   });
 
-  it('a compact tile says it in the place of the title', async () => {
+  it('a compact tile says it in the place of the label and the title', async () => {
     const { tiles, hub, pass } = await board(
-      many(9).with(0, session(1, { status: 'awaiting-permission' }))
+      many(9).with(
+        0,
+        session(1, { status: 'awaiting-permission', profile: 'work' })
+      )
+    );
+    expect(tiles()[0].querySelector('.tile-title')?.textContent).toBe(
+      'work · Title 1'
     );
     hub.state.set(SILENT);
     await pass(MIN);
@@ -585,12 +591,35 @@ describe('a text that has no room', () => {
   });
 });
 
+describe('the label of a profile', () => {
+  it.each([
+    ['large', 8],
+    ['compact', 9],
+  ])('is in the line of the title of a %s tile', async (density, count) => {
+    const { tiles } = await board(
+      many(count)
+        .with(0, session(1, { profile: 'work' }))
+        .with(1, session(2, { profile: 'work', title: null }))
+        .with(2, session(3, { title: null }))
+    );
+    expect(tiles()[0].dataset['density']).toBe(density);
+    const lines = tiles()
+      .slice(0, 4)
+      .map((tile) => tile.querySelector('.tile-title')?.textContent);
+    expect(lines).toEqual(['work · Title 1', 'work', '\u200b', 'Title 4']);
+  });
+});
+
 describe('the names in full', () => {
   const LONG = 'quillbase-document-renderer-service';
   /** The project and the title are cut, and the branch is not. */
   async function withCut() {
     const opened = await board([
-      session(1, { project: LONG, title: 'A title with no room at all' }),
+      session(1, {
+        project: LONG,
+        profile: 'work',
+        title: 'A title with no room at all',
+      }),
       session(2),
     ]);
     const { layout, page, pass } = opened;
@@ -624,7 +653,7 @@ describe('the names in full', () => {
     const { tiles, send, tip, names } = await withCut();
     const [first, second] = tiles();
     await send(first.querySelector('.tile-status')!, 'pointerover');
-    expect(names()).toEqual([LONG, 'A title with no room at all']);
+    expect(names()).toEqual([LONG, 'work · A title with no room at all']);
     expect(first.getAttribute('aria-describedby')).toBe(tip()!.id);
     await send(first, 'pointerout');
     expect(tip()).toBeNull();

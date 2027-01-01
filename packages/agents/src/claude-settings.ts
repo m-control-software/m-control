@@ -3,10 +3,13 @@ import { ConfigError } from '@m-control/core';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** Where the config folder was found. `network`: it is on another computer, so it is not read. */
-export type FolderFrom = 'variable' | 'home' | 'network';
+/**
+ * Where a config folder was found. `config`: an entry of the user config names it. `network`: it is on
+ * another computer, so it is not read.
+ */
+export type FolderFrom = 'variable' | 'home' | 'config' | 'network';
 
-/** The one config folder of Claude Code that is read. */
+/** The one config folder of Claude Code that is read while the user config names none. */
 export function configDirOf(
   env: Env,
   home: string,
