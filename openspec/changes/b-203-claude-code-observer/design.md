@@ -151,8 +151,7 @@ four times, as far as they are known:
 - Anything else → the reading of B-109, with `finished: null`. But `shell` is then read as `idle`
   ([decision 4](#4-idle-for-some-milliseconds-and-shell)).
 
-**One more rule, for the first look.** When no turn ran at the first look at a session, an answer counts as a result only
-when it is later than that look. Otherwise one failed read would show an old answer as a new one a second later, at the
+**One more rule, for the first look.** An answer is a result only when it is later than the first look at its session. Otherwise one failed read would show an old answer as a new one a second later, at the
 start of the hub and at any time after it. An error and a call of a tool are not under this rule: an old failure is
 still true (choice 10), and a dialog that stopped a turn before the hub started is still a wait.
 

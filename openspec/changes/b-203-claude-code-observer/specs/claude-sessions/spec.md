@@ -82,8 +82,8 @@ break ends it.
 
 ### Requirement: Only a message of the turn that ended last counts
 m-control SHALL use the last message only when it is later than each of these times that it knows: the last prompt, the
-start of the chat in this process, the start of the process, and the start of the last `busy` that it read. When no
-turn ran at the first look at a session, an answer that is not later than that look SHALL be no result.
+start of the chat in this process, the start of the process, and the start of the last `busy` that it read. An
+answer that is not later than the first look at its session SHALL be no result.
 
 #### Scenario: Esc before the first word
 - **WHEN** the user stops a turn before the agent has written anything, after a turn that had finished

@@ -62,8 +62,8 @@ interface Opened {
 /** What is kept of a process between two reads, to tell a new end of a turn from an old one. */
 interface Watched {
   readonly startTime: string | null;
-  /** When it was first read, unless a turn was running then. Its last answer was there before. */
-  readonly foundAtRest: number | null;
+  /** When it was first read. An answer from before that is no news. */
+  readonly foundAt: number;
   /** Since when the last turn that was read had been running. */
   busySince: string | null;
   /** When that was read. null: nobody has worked at a later read. */
@@ -230,13 +230,11 @@ class Registry {
   private watch(pid: number, file: SessionFile): Watched {
     const { startTime, status, since } = file;
     const now = this.of.clock.wall();
-    const isInTurn =
-      status === 'busy' || (status === 'waiting' && !isDialog(file));
     let watched = this.watched.get(pid);
     if (watched?.startTime !== startTime) {
       watched = {
         startTime,
-        foundAtRest: isInTurn ? null : now,
+        foundAt: now,
         busySince: null,
         workedAt: null,
         lookedTwice: null,
@@ -302,24 +300,23 @@ class Registry {
 function endAfter(
   last: LastMessage,
   file: SessionFile,
-  { busySince, workedAt, foundAtRest }: Watched
+  { busySince, workedAt, foundAt }: Watched
 ): TurnEnd {
   const { promptedAt, chatSince, startedAt } = file;
-  const isNew = foundAtRest === null || last.at > foundAtRest;
   const isOfThisTurn = counts(last, [
     promptedAt,
     chatSince,
     startedAt,
     busySince,
   ]);
-  // Somebody worked until this dialog opened, so it can be that he waits for it.
-  const isHelperStopped =
-    isDialog(file) &&
-    last.is !== 'called' &&
-    workedAt !== null &&
-    workedAt > last.at + AFTERWARDS_MS;
-  const is = isOfThisTurn && !isHelperStopped ? last.is : 'open';
-  return { is, at: last.at, isNew };
+  // Somebody, such as a helper, worked until this dialog opened. He can be waiting for it.
+  const isOver =
+    last.is === 'called' || (workedAt ?? 0) <= last.at + AFTERWARDS_MS;
+  return {
+    is: isOfThisTurn && isOver ? last.is : 'open',
+    at: last.at,
+    isNew: last.at > foundAt,
+  };
 }
 
 const differ = (a: string | null, b: string | null) =>

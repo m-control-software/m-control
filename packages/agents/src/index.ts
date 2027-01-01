@@ -23,6 +23,8 @@ export * from './facts';
 export type { PerProcess } from './identity';
 export * from './sources';
 export { claudeRegistry, type SessionFiles } from './claude-registry';
+/** For scripts/measure-sessions.mjs, which asks real logs how far their last message is from the end. */
+export { lastMessageIn } from './claude-log';
 export type { LogFiles } from './claude-logs';
 export type { Processes } from './processes';
 

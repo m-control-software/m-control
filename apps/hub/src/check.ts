@@ -256,18 +256,20 @@ async function readTwice(
   hubId: string,
   reader: typeof claudeRegistry
 ): Promise<void> {
-  const answeredAt = Date.now();
-  const log = `${JSON.stringify({
-    type: 'assistant',
-    timestamp: new Date(answeredAt).toISOString(),
-    message: { stop_reason: 'end_turn' },
-  })}\n`;
+  /** The end of a turn, later than the first read: an answer from before that is no news. */
+  const logNow = () =>
+    `${JSON.stringify({
+      type: 'assistant',
+      timestamp: new Date(Date.now() + 1).toISOString(),
+      message: { stop_reason: 'end_turn' },
+    })}\n`;
+  let log = '';
   const fileOf = (more: object) =>
     JSON.stringify({ cwd: `/${TRIAL}`, procStart: '1', ...more });
   const turn = {
     sessionId: TRIAL,
     status: 'busy',
-    statusUpdatedAt: answeredAt - 1000,
+    statusUpdatedAt: Date.now() - 1000,
   };
   const contents: Record<string, string> = {
     '1.json': fileOf(turn),
@@ -320,6 +322,7 @@ async function readTwice(
       onNotShown: nothing,
       onRead: () => {
         contents['1.json'] = fileOf({ ...turn, status: 'idle' });
+        log = logNow();
         if (isLast) {
           reading.stop();
           resolve();

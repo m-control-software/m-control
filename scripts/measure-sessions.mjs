@@ -4,7 +4,7 @@
 //
 //   pnpm build
 //   node scripts/measure-sessions.mjs
-//   node scripts/measure-sessions.mjs --logs     needs no build
+//   node scripts/measure-sessions.mjs --logs
 //
 // With --logs it does something else: it reads the ends of the real logs of this machine, and prints how
 // far their last messages are from the end. The hub reads only the last 256 kB. It prints numbers and
@@ -52,15 +52,8 @@ if (args.some((arg) => arg !== '--logs')) {
   console.error('measure-sessions: the only option is --logs.');
   process.exit(2);
 }
-if (args.length > 0) {
-  await measureLogs();
-  process.exit();
-}
-
 /** The real logs of this machine, as numbers. */
 async function measureLogs() {
-  const { lastMessageIn } =
-    await import('../packages/agents/src/claude-log.ts');
   const projects = join(
     process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'),
     'projects'
@@ -147,7 +140,11 @@ for (const [name, count] of [
     return real(path, ...more);
   };
 }
-const { claudeSource } = createRequire(import.meta.url)(agents);
+const { claudeSource, lastMessageIn } = createRequire(import.meta.url)(agents);
+if (args.length > 0) {
+  await measureLogs();
+  process.exit();
+}
 
 const powershell = (command) =>
   execFileSync(

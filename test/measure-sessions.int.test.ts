@@ -2,13 +2,40 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import { compile } from './hub-sandbox';
 
 /** `measure-sessions.mjs --logs` reads the real chats of whoever runs it. So it prints numbers only. */
 
-const SCRIPT = path.join(__dirname, '../scripts/measure-sessions.mjs');
 const MARK = 'zebra';
 const KB = 1024;
+
+/** A checkout with this script and what it needs, made from the sources. */
+let root: string;
+const script = () => path.join(root, 'scripts', 'measure-sessions.mjs');
+beforeAll(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-'));
+  compile('packages/agents/src', path.join(root, 'packages/agents/dist'));
+  const core = path.join(root, 'node_modules/@m-control/core');
+  compile('packages/core/src', core);
+  fs.writeFileSync(path.join(core, 'package.json'), '{"main":"index.js"}');
+  fs.mkdirSync(path.join(root, 'scripts'));
+  fs.copyFileSync(
+    path.join(__dirname, '../scripts/measure-sessions.mjs'),
+    script()
+  );
+}, 60_000);
+afterAll(() => {
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 10 });
+});
 
 let home: string;
 beforeEach(() => {
@@ -20,11 +47,16 @@ afterEach(() => {
 
 /** Never with the folder of whoever runs this test. */
 function measure(args: string[], more: NodeJS.ProcessEnv = {}) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home, ...more };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    ...more,
+  };
   if (!more.CLAUDE_CONFIG_DIR) delete env.CLAUDE_CONFIG_DIR;
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
-    [SCRIPT, ...args],
+    [script(), ...args],
     { encoding: 'utf-8', env }
   );
   return { status, stdout, all: stdout + stderr };

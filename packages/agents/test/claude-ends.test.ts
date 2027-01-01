@@ -201,6 +201,19 @@ describe('an answer that is old', () => {
     expect(chat.logsRead.length).toBeGreaterThan(0);
   });
 
+  it('is one when it came right after the first look', async () => {
+    for (const [ms, tile] of [
+      [0, 'idle'],
+      [1, 'done'],
+    ] as const) {
+      const chat = new Chat().says('idle');
+      await chat.first();
+      await chat.until(ms);
+      chat.answers();
+      expect(await chat.until(1000)).toEqual([tile]);
+    }
+  });
+
   it('is none when its log cannot be opened for one read, later', async () => {
     const chat = new Chat().answered().says('idle');
     const text = chat.logs[ID];
@@ -385,6 +398,20 @@ describe('a dialog', () => {
     expect(await late.until(3000)).toEqual([WAITS, WAITS, WAITS]);
   });
 
+  it('that stopped a turn before anybody was told of the session is one', async () => {
+    const chat = new Chat().prompts();
+    // The start times of the processes are not there yet.
+    chat.isStartingNow = true;
+    expect(await chat.first()).toBeUndefined();
+    await chat.until(100);
+    chat.calls();
+    await chat.until(2500);
+    chat.opensDialog();
+    await chat.until(3900);
+    chat.isStartingNow = false;
+    expect(await chat.until(5000)).toEqual([WAITS, WAITS]);
+  });
+
   it('is a menu in a session with a result, which stays as it was', async () => {
     const chat = new Chat().prompts();
     await chat.first();
@@ -473,17 +500,20 @@ describe('a dialog', () => {
     expect(await chat.until(13_000)).toEqual([WAITS, WAITS]);
   });
 
-  it('is a menu again once the helper has ended and nothing worked', async () => {
-    const chat = new Chat().prompts();
-    await chat.first();
-    await chat.until(1500);
-    chat.answers();
-    await chat.until(10_500);
-    chat.says('idle');
-    expect(await chat.until(12_000)).toEqual(['done', 'done']);
-    chat.opensDialog();
-    expect(await chat.until(14_000)).toEqual(['done', 'done']);
-  });
+  it.each(['idle', 'shell'])(
+    'is a menu again once the helper has ended and it is %s',
+    async (status) => {
+      const chat = new Chat().prompts();
+      await chat.first();
+      await chat.until(1500);
+      chat.answers();
+      await chat.until(10_500);
+      chat.says(status);
+      expect(await chat.until(12_000)).toEqual(['done', 'done']);
+      chat.opensDialog();
+      expect(await chat.until(14_000)).toEqual(['done', 'done']);
+    }
+  );
 
   it('can be at work for a second after the end, and not longer', async () => {
     for (const [ms, tile] of [
@@ -590,7 +620,7 @@ describe('the log of a session', () => {
         { type: MARK, timestamp: MARK, ...marked },
         {
           type: 'assistant',
-          timestamp: new Date(made.clock.wall()).toISOString(),
+          timestamp: new Date(made.clock.wall() + 1).toISOString(),
           ...marked,
           message: { ...marked, stop_reason, content: [{ text: MARK }] },
           ...change,

@@ -43,7 +43,7 @@ const sourcesOf = (dir: string) =>
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
 
 /** Compiles the files of a folder to CommonJS, one by one and without checking types. */
-function compile(from: string, to: string): void {
+export function compile(from: string, to: string): void {
   for (const file of sourcesOf(from)) {
     const source = fs.readFileSync(path.join(REPO_ROOT, from, file), 'utf-8');
     const { outputText } = ts.transpileModule(source, {
