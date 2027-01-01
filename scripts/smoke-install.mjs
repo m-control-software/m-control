@@ -33,6 +33,7 @@ import {
 import { createServer } from 'node:net';
 import { tmpdir, userInfo } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -241,11 +242,35 @@ function done(what) {
   step = Date.now();
 }
 
+/** Looks for windows of a console from now on. What it gives ends that, and says how many came up. */
+async function lookForConsoles() {
+  const hands = join(sandbox, 'hands.exe');
+  run(
+    `${process.env.WINDIR}\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe`,
+    [
+      ...['/nologo', '/platform:x64', `/out:${hands}`],
+      join(repoRoot, 'apps', 'kiosk', 'test', 'Hands.cs'),
+    ]
+  );
+  const looking = spawn(hands, ['consoles'], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const lines = createInterface({ input: looking.stdout })[
+    Symbol.asyncIterator
+  ]();
+  assert.equal((await lines.next()).value, 'looking');
+  return async () => {
+    looking.stdin.end();
+    return (await lines.next()).value;
+  };
+}
+
 /** No hub runs when this begins, and the one of `version` when it ends. */
 async function checkKeeper(version) {
   step = Date.now();
   assert.match(check(1), /No window: no screen was named/);
   assert.equal(hubOf(mctlJs), undefined);
+  const consoles = await lookForConsoles();
   const child = spawn(program, ['--screen=\\\\.\\DISPLAY1'], {
     cwd,
     env,
@@ -269,6 +294,7 @@ async function checkKeeper(version) {
   const second = hubOf(mctlJs);
   assert.notEqual(second.pid, first.pid);
   done('a hub that was ended by force is back');
+  assert.equal(await consoles(), '0', 'a window of a console came up');
 
   from = readLog().length;
   mctl('hub', 'stop');

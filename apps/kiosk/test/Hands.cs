@@ -1,6 +1,9 @@
 // The hands of a user, for scripts/smoke-kiosk.mjs: a window with a text box that somebody types in, and a finger on the
 // glass. CI compiles and starts it. It types and taps on the real screen, so never start it on a computer that somebody uses.
 //
+// Started with the word `consoles` it has no window and no hands: it only looks for the windows of a console that come up until its
+// input ends, and then says how many there were. For scripts/smoke-install.mjs.
+//
 // It reads a command from each line of its input, and answers each with one line:
 //   click              clicks into its text box, so that it has the keyboard
 //   type               begins to type, a letter about every 100 ms: the looks at the keyboard in between take most of it
@@ -101,8 +104,13 @@ namespace MControl.Kiosk.Tests
         private static readonly List<string> lost = new List<string>();
 
         [STAThread]
-        public static void Main()
+        public static void Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "consoles")
+            {
+                LookForConsoles();
+                return;
+            }
             SetProcessDPIAware();
             form = new Form();
             form.Text = Title;
@@ -122,6 +130,35 @@ namespace MControl.Kiosk.Tests
             Application.Run(form);
             // The size of before, also when the test has failed in between.
             if (isResized) ChangeDisplaySettings(IntPtr.Zero, 0);
+        }
+
+        private delegate bool EnumWindowsProc(IntPtr window, IntPtr data);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc each, IntPtr data);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder text, int size);
+
+        private static void LookForConsoles()
+        {
+            HashSet<IntPtr> before = new HashSet<IntPtr>(), seen = new HashSet<IntPtr>();
+            HashSet<IntPtr> into = before;
+            EnumWindowsProc each = delegate(IntPtr window, IntPtr data)
+            {
+                StringBuilder name = new StringBuilder(100);
+                GetClassName(window, name, 100);
+                // Of Windows itself, and of the Windows Terminal.
+                string kind = name.ToString();
+                if ((kind == "ConsoleWindowClass" || kind == "CASCADIA_HOSTING_WINDOW_CLASS") && IsWindowVisible(window)) into.Add(window);
+                return true;
+            };
+            EnumWindows(each, IntPtr.Zero);
+            Console.WriteLine("looking");
+            into = seen;
+            Thread waiting = new Thread(delegate() { Console.In.ReadToEnd(); });
+            waiting.Start();
+            // Often enough for one that only flashes.
+            while (!waiting.Join(10)) EnumWindows(each, IntPtr.Zero);
+            seen.ExceptWith(before);
+            Console.WriteLine(seen.Count);
         }
 
         private static void Read()

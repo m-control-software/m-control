@@ -137,9 +137,10 @@ namespace MControl.Kiosk
         private void MakeWindow(Wish wish)
         {
             Window made = new Window(wish, mctl, IsHubComing, folder, log);
-            made.FormClosed += delegate
+            made.FormClosed += delegate(object sender, FormClosedEventArgs e)
             {
                 window = null;
+                if (e.CloseReason == CloseReason.WindowsShutDown) return;
                 // From a checkout there is nothing else to stay for.
                 if (keeper == null || isEnding) Application.ExitThread();
                 else log.Write("the hub is looked after without a window. It comes back at the next logon, or when this program is started again");

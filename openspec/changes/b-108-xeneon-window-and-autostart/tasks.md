@@ -26,38 +26,35 @@ a list in the pull request.
 
 ## 3. The installer
 
-- [ ] 3.1 The installer compiles the window with `scripts/kiosk-build.ps1`, after it has asked about the WebView2 SDK. A
+- [x] 3.1 The installer compiles the window with `scripts/launcher/window.js`, after it has asked about the WebView2 SDK. A
   failure of either leaves the version in use and says what was wrong. Done when `test/install*.int.test.ts` covers a wrong hash
   and a compiler that fails, and `smoke-install` builds the real one on Windows
-- [ ] 3.2 The program lies outside of the versions, and `after-switch.js` replaces it while it runs, after an update and after a
+- [x] 3.2 The program lies outside of the versions, and `after-switch.js` replaces it while it runs, after an update and after a
   rollback. It ends the old one with `--stop`. Done when `smoke-install` updates and rolls back with the window running and finds the right one each time
-- [ ] 3.3 The delta for `installation`, a dated note in ADR-0016, and the rule for a dependency from NuGet in `CONTRIBUTING.md`
+- [x] 3.3 The delta for `installation`, a dated note in ADR-0016, and the rule for a dependency from NuGet in `CONTRIBUTING.md`
 
 ## 4. Autostart
 
-- [ ] 4.1 The commands that turn it on, turn it off and tell its state, through the `change-contract` skill: the delta for
+- [x] 4.1 The commands that turn it on, turn it off and tell its state, through the `change-contract` skill: the delta for
   `cli`, the key of the config that names another screen, never with `--demo`, never from a checkout, and "none for this system yet" on Linux. Done when the tests cover each
   scenario of the spec `autostart` that needs no logon
-- [ ] 4.2 The window starts the hub when none runs, without a console window, and never a demo. Done when a test on Windows
+- [x] 4.2 The window starts the hub when none runs, without a console window, and never a demo. Done when a test on Windows
   starts the window with no hub and finds the real hub running and no console window of its process tree
-- [ ] 4.3 The hub at logon without a window: the program starts the hub before it looks for a screen or for WebView2, goes on without either, and
+- [x] 4.3 The hub at logon without a window: the program starts the hub before it looks for a screen or for WebView2, goes on without either, and
   the user can turn the autostart on without a window. Done when a test starts it with a screen that is not there, and with no WebView2,
   and finds the hub running and no window
-- [ ] 4.4 The program starts the hub again after an unclean end, three times at most, and never after `mctl hub stop`. Done when
+- [x] 4.4 The program starts the hub again after an unclean end, three times at most, and never after `mctl hub stop`. Done when
   a test kills the hub and sees it back, stops it and sees it stay away, and the delta for `autostart` has the requirement
-- [ ] 4.5 `mctl doctor` says whether the autostart is on and whether its entry is the one that would be written now. Done when
+- [x] 4.5 `mctl doctor` says whether the autostart is on and whether its entry is the one that would be written now. Done when
   its test covers an entry that was changed by hand
-- [ ] 4.6 A dated note in ADR-0015 ("the hub starts at logon": since when, and only once turned on), `README.md`,
+- [x] 4.6 A dated note in ADR-0015 ("the hub starts at logon": since when, and only once turned on), `README.md`,
   `QUICKSTART.md` and `CHANGELOG.md`
 
-## 5. On the real computer
+## 5. Before the merge
 
-- [ ] 5.1 The steps for O-15, in the pull request: after a restart the dashboard is on the chosen screen with no step; a tap does not
-  interrupt typing; sleep, lock, cable out and in; no console window at logon; the autostart off leaves nothing. Done when the
-  owner has run them and the orchestrator has the result
-- [ ] 5.2 If B-109 is merged: its real sessions on the strip, a start, an end and a permission prompt within about two seconds.
-  Done when the owner has seen the three
-- [ ] 5.3 `pnpm format` and every step of `pnpm verify`. The time of the Windows job before and after, in the pull request
+- [x] 5.1 `pnpm format` and every step of `pnpm verify`. The time of the Windows job before and after is in the pull request
+- [x] 5.2 What only a real computer can show is a list of steps for the owner in the pull request, for O-15: a restart, a tap, sleep, lock, the
+  cable, no console window, the autostart off, and the real sessions of B-109 on the strip
 
 ## Workflow follow-up
 

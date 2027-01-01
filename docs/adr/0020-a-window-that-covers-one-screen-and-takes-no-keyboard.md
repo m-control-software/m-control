@@ -70,6 +70,11 @@ He added the same day: **the Xeneon is an example, never a condition.** It can b
 8. **CI taps.** A step of `pnpm verify` on Windows compiles the window, taps it while letters are typed elsewhere, and fails for one letter
    that is missing.
 
+> **Note, 2027-01-01 (B-108, part 2):** built as decided, with these choices. The config takes the id of a model and no name of a screen, and a screen of the config
+> is not covered while it is the primary one. Somebody who wants no window gets the same program compiled without it, so nobody has to download the SDK to
+> have the hub at logon. The entry has no Node in it: the program looks for the one that installed m-control first, and then in the PATH. The count of three starts
+> begins anew when somebody else has started the hub. The window is closed with a finger that stays in its corner.
+
 **What this window is not for.** In a zone of a normal monitor (FancyZones), or to look at now and then, the way is the page as an app of Edge
 or Chrome, which has a manifest since B-124. This window has no title bar, is in no taskbar and lies on top of everything. B-141 has that
 side.

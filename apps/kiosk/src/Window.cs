@@ -514,17 +514,16 @@ namespace MControl.Kiosk
             Answer("Close this window?", new Rectangle(0, 0, 2 * part, height), null);
             Answer("Close", new Rectangle(2 * part, 0, part, height), delegate
             {
-                EndQuestion();
-                log.Write("closed on its screen");
+                EndQuestion("closed on its screen");
                 Close();
             });
             // In the corner, where the finger is.
-            Answer("Keep it", new Rectangle(3 * part, 0, ClientSize.Width - 3 * part, height), delegate { EndQuestion(); });
+            Answer("Keep it", new Rectangle(3 * part, 0, ClientSize.Width - 3 * part, height), delegate { EndQuestion("the window stays"); });
             Controls.Add(question);
             question.BringToFront();
             Timer over = new Timer();
             over.Interval = AskMs;
-            over.Tick += delegate { EndQuestion(); };
+            over.Tick += delegate { EndQuestion("nobody has answered, so the window stays"); };
             question.Disposed += delegate { over.Dispose(); };
             over.Start();
         }
@@ -541,12 +540,14 @@ namespace MControl.Kiosk
             question.Controls.Add(label);
         }
 
-        private void EndQuestion()
+        private void EndQuestion(string answer)
         {
+            if (question == null) return;
+            log.Write(answer);
             Panel gone = question;
             question = null;
             // Not in the click of a label that is a part of it.
-            if (gone != null && !isEnding) BeginInvoke(new Action(gone.Dispose));
+            BeginInvoke(new Action(gone.Dispose));
         }
 
         // ----- The end -----

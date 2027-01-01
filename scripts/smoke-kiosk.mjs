@@ -406,6 +406,7 @@ async function check() {
   };
   await ask();
   await hands.do(`tap ${width - 30} 30`);
+  await logged(/the window stays/, from);
   await ask();
   assert.equal(window.exitCode, null, 'the window was closed by "Keep it"');
   await hands.do(`tap ${Math.round(width * 0.625)} 30`);

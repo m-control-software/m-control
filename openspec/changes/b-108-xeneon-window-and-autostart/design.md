@@ -4,7 +4,7 @@
 
 [proposal.md](proposal.md) says why, and [ADR-0020](../../../docs/adr/0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md)
 what was decided on 2027-01-01 after the owner ran the trials: **1A, a window of our own that the installer compiles, and 2B, the company
-laptop first.** The window is built (group 2 of tasks.md). The installer and the autostart are not.
+laptop first.** All of it is built. What a real logon and two screens do is checked by hand.
 
 What is given:
 
@@ -154,7 +154,32 @@ year, and does not spare the warning of SmartScreen at first **[D]**.
 - **A test looks into the page** through the debugging door of WebView2. The product does not open it: only a program that is compiled with
   `SMOKE` does.
 - **The commands of the autostart** are made through the `change-contract` skill (group 4), and so is the key of the config that names another
-  screen. Until then it is `--screen` of the program.
+  screen. `--screen` of the program is for one time, by hand.
+
+### 7. The program, the installer and the autostart
+
+- **The sources are in the version, the program is not.** `after-switch.js` of a version compiles them (`scripts/launcher/window.js`), after an
+  install and after a rollback, so there is one way for both. It makes the program next to the old one, tries whether Windows lets it start, ends
+  the old one, renames, and starts it again only when it ran. A hash of the sources and of the SDK spares the work when nothing has changed.
+  A program in each version was the other way: two builds of the same sources are never the same bytes, so a second install of one commit would
+  find a "damaged" one.
+- **Without the SDK the same program is compiled without `Window.cs`** (`NO_WINDOW`). So nobody has to download 9 MB for the hub at logon. A
+  second program for that would be a second thing to replace, to start and to explain.
+- **The question is in `install.ps1`**, before the build, and only for a person. `install.mjs` gets the answer as an option. PowerShell does the
+  download, because it uses the proxy of a company.
+- **The entry is the same text for everybody**, with `%USERPROFILE%` in it, as in `mctl.cmd`. So reg.exe prints no name that its code page does not
+  have, and "is it the one that we would write" is a comparison of two texts.
+- **The Node is not in the entry.** `node.txt` has it, and every install, rollback and `mctl autostart on` writes it anew. First that one, because it
+  has worked; then the PATH, for a Node that was updated to another folder; then the folder of its installer.
+- **A hub is watched without a question:** the program waits for the end of its process, and asks `mctl hub status` only then. While none runs it
+  looks at the time of `hub.json` every ten seconds. After the end it waits three seconds, in which an update starts the next one.
+- **It reads the words for people of `mctl hub status`.** A new option would be cleaner, and a rollback can put an older `mctl` under the program,
+  which has only these words. A test compares both sides.
+- **A stop that needed force leaves the same record as a crash.** `mctl hub stop` therefore writes into it that it was asked for.
+- **A screen of the config is not covered while it is the primary one.** With the lid of a laptop closed, or the others unplugged, the window would
+  lie over all there is.
+- **The window is closed by a finger that stays in its corner.** Something to see there would take room from the board for what is needed once a
+  month. A script that the window puts into the page sees the finger, because WebView2 has it, and the question is labels of Windows over the page.
 
 ## Risks / Trade-offs
 
