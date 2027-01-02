@@ -288,7 +288,12 @@ holds that item back.
   download, `mctl autostart on`, restart. Within a minute the dashboard is on the Xeneon without a step, and no black window shows at any moment. Then typing while you tap, Win+L, sleep, the cable. To turn it off: `mctl autostart off`.
 - [ ] **O-27** · **Look at the open session (B-211, #90), and try it with its two buttons (B-142, #93).** The pictures first. Then one build of the branch of #93 has both: the steps are in #93, about 20 minutes, from a checkout. **Read the paragraph about the antivirus there before the buttons:** nobody has tried them on a
   company laptop. Your yes merges #90, and #93 after it. Two questions wait for an answer: does a view that nobody closes stay open (#90), and does "Show the terminal" stay as it is (#93).
+  **2027-01-02: he has looked at the pictures of #90, and they are right. A view that nobody closes stays open (A).** The two buttons he tries on his private computer first. Open: his try, and whether the reserved key stays (#93).
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
+- [x] **O-28** · **Answered on 2027-01-02: C, both parts of B-202, and at once.** He works most with Grok Build (Cursor) and Claude Code, and less often with GitHub Copilot and Codex. He was told that part 2 alone changes nothing on the board where a policy blocks the hooks of Claude Code, and that Grok Build has no tiles yet.
+  **Also answered: the order after it is B-205, B-204, B-206.** He uses the desktop app of Grok Build, its Agents window. Codex is not on the company laptop; he plans it on his private computer, also to work on m-control, so B-206 is wanted. A hook alone may make a tile wait, marked "probably".
+- [ ] **O-29** · **Run the probe of Grok Build on the company laptop (B-205, #99), about 10 minutes.** Not the version of 24db3b2: wait until the orchestrator says that the new one has passed its check. Its report decides what B-205 can show. Then three questions of the design wait for an answer.
+- [ ] **O-30** · **Any computer: delete the branches that are done.** `git push origin --delete b-143-leftovers-of-b-108 b-108-probe b-142-probe`. The cloud may not delete branches. After the merges of #90 and #93 theirs too.
 
 ---
 
@@ -1644,7 +1649,7 @@ says that the agent has finished (D), so until B-203 a finished turn is "Idle".
 Merged on 2026-12-31 as ef00272 (#70), verified there.
 
 ### B-202 · Hook ingest and `mctl hub hooks install`
-`todo` · M · deps: B-201
+`doing` · M · deps: B-201 · branch: b-202-hook-ingest-and-mctl-hub-hooks-install
 An ingest endpoint for hook events (direct `type: http` where the agent
 supports it, a tiny shim otherwise; Claude's `SessionStart` accepts only
 command hooks). A hook never looks up processes: starting PowerShell took
@@ -1671,6 +1676,7 @@ The tile says "The process is gone" for `ended`, which is wrong for a session th
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
+**Proposed on 2027-01-02 in #98, in two parts, and approved the same day (O-28). Part 1 is built first, in #98 and on top of the branch of #93; part 2 is a pull request of its own after it.** No `http` hooks, against the text above: they would need a credential in the settings file of the agent, and they post the whole payload to whoever has the port.
 
 ### B-203 · Claude Code observer
 `done` · M · deps: B-201, B-031, B-133, O-16, O-22
@@ -1743,7 +1749,7 @@ The hub at logon without a window belongs to B-108.
 Done when: each way has been tried on Windows and is in QUICKSTART, and no text, setting or check needs a Xeneon.
 
 ### B-143 · Leftovers of B-108
-`todo` · S · deps: B-108
+`done` · S · deps: B-108
 From the verifier of part 2 (#92).
 - **A way to be left without a hub:** `mctl hub stop`, then `mctl hub start`, and that hub crashes before the program has looked at it (it looks every 10 s). It is taken for a stop, three times, and then the program is quiet until the next
   logon (`stopOfBefore` in `Keeper.cs`). Found by reading, not seen. Taking the new time whenever the status says "stopped" would close it.
@@ -1753,6 +1759,13 @@ From the verifier of part 2 (#92).
 - In CI, a click of the mouse 300 ms after a drag with a finger did not reach the page, twice. The cause is open.
 - `Windows, checks` took 371 to 483 s of its 600 with this. The 10 s at rest are the first thing to cut.
 Done when: the first point is fixed with a test, and the others are done or decided.
+**Merged on 2027-01-02 as b53870d (#97),** written by Opus and checked twice by Fable with a random model of events; three full attempts of CI. A stop is over when a hub is seen running after it. For a hub that nobody saw, the time of the stop is compared with the time at which that hub was started. The remedy above was wrong: it lost a stop while a first start failed.
+- **An unclear answer** right before a start gives the try back, and each next look comes later, from 15 s to 10 minutes.
+- **The processor:** the window and its WebView2 may use 600 ms in 3 s, and use 23 to 46. That catches a loop without a pause, and no animation that never ends (about 100 ms). The questions to `mctl` at rest are counted in `KeeperTests.cs`.
+- **The tests:** four crashes in a row are a case of `RulesTests.cs`. Logging off is tested through `Leave()`, a real one stays for a person. The question of `install.ps1` gets none: it needs a real console, and O-26 answers it.
+- **The click, decided:** Chrome drops a click of the mouse within 500 ms after a finger, also in an empty page without our window. Not our code.
+- **The time of CI:** 7 s less here. What helps is the split of the jobs in #93.
+- **Left, rare:** after a start that ran into its 60 s, a hub that the user starts in the next pause has only the tries that are left. To begin anew for it would go on for ever.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
@@ -1788,6 +1801,9 @@ Do not take every process with the bare word `cursor` in its command line for a 
 Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
+**2027-01-02 (the owner):** this is the agent that he uses most, in the desktop app of Grok Build, its Agents window. So that surface comes first, and the others only as far as they come for free. It comes right after B-202, with its hooks. Its proposal is written next to B-202.
+**Proposed on 2027-01-02 in #99: the local agents of the Agents window, then its two hooks. Nothing is built before O-29.** No public page says what the app writes on disk, and it has no hook event for a permission or a question, so only its files can show a wait. The `grok` CLI and the CLI of Cursor are left out. Its first probe script was checked
+and is being written again: it did not read what is only in the WAL, and names could get into its report.
 
 ### B-206 · Codex observer
 `todo` · M · deps: B-201, B-202
@@ -1800,6 +1816,7 @@ wanted before starting it.
 Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI sessions show the correct status; tested with two servers that
 share one home.
+**2027-01-02 (the owner): wanted.** Codex comes to his private computer soon, next to Claude Code, also to work on m-control. It is not on the company laptop. It comes after B-205 and B-204.
 
 ### B-207 · Cloud agent observers
 `todo` · M · deps: B-201
@@ -1876,7 +1893,7 @@ taps.
   depend on the log of one agent. Nothing of it is stored by the hub, then as now.
 - The text appears only after a tap, on a signed-in browser of this computer.
 - He looks at the pictures before it is merged. The buttons are B-142.
-**Built on 2027-01-02 in #90, accepted by the verifier at e06cd0e, and not merged: it waits for the owner's look at the pictures.** One open question: does a view that nobody closes stay open (A, built so), or close after ten minutes (B)?
+**Built on 2027-01-02 in #90, accepted by the verifier, the last time at 4c29e6d, and not merged: it waits for the owner's look at the pictures.** One open question: does a view that nobody closes stay open (A, built so), or close after ten minutes (B)?
 Cut from it, with the reason in its design: the numbers of lines changed ("+18 -41"), because git in the folder of a session can start programs that the folder names, and how long a command took, because the log counts the wait for a permission too.
 
 ### B-142 · Buttons of an open session: show the terminal, open the folder
@@ -1897,12 +1914,14 @@ From its verifier and its implementers (#90).
 - The line `conversation-entry-left-out` comes once for each opening of such a session, and should come once for each session.
 - The page drops entries above 2,000 only while the reader is at the end. A view that is open further up for days grows.
 - A made-up line of 8 MB can hold the hub for 0.5 s, and a log of blank lines goes back in very small steps.
+- **Whoever scrolls down at the end while text arrives stops following it** and sees "To the end" instead (`follow()` and `scrolled()` in `session-view.ts`). A movement towards the end should not count as leaving it.
+- On a computer that is slowed down six to eight times, the check "the end, with a finger alone" in `smoke-page` failed once in 40. It is not our code: a bare page with boxes that scroll sideways does the same with made-up touches. Let the check put its finger beside the text (x outside of `.message`): 0 of 30 then. On the Xeneon, flick
+  quickly over a block of code some ten times: only a real finger can say whether anybody meets it.
 - In the steps, a note such as "summarised" stands above texts that came before it.
 - In the whole window a long answer with much code shows only a third more than beside the lane. Two columns of text would help, and Chrome cuts long code there: try it on the Xeneon first.
 - What the owner types in VS Code, the desktop app and Remote Control has been seen in no recording. Look at a prompt from each.
 - From B-139, which came together with it: no test notices when the patience around the `look` of a log goes, or when each profile gets a patience of its own (`claude-registry.ts`, `index.ts`). And the list of the session files counts in no limit for hanging files: with two files, a conversation and that list, all
   four threads of Node can hang.
-- `Windows, checks` took up to 543 s of its 600 with B-211. B-142 divides it: merge the two close together, or take that part of #93 first.
 Done when: the first point is done, and each other one is done or decided.
 
 ### B-145 · The window program shows the terminal, without a key
