@@ -327,20 +327,6 @@ async function check() {
   const all = others.reduce((sum, ms) => sum + ms, own);
   assert.ok(all < MOST_AT_REST, rest);
   done(rest);
-  for (const [kind, loop] of Object.entries({
-    frames:
-      'globalThis.exp = true; (function f() { if (globalThis.exp) requestAnimationFrame(f) })()',
-    busy: 'globalThis.exp = true; (function f() { const e = performance.now() + 40; while (performance.now() < e); if (globalThis.exp) setTimeout(f, 5) })()',
-  })) {
-    await page.evaluate(loop);
-    const a = await usedBy(window, browser, hands);
-    await pause(REST);
-    const b = await usedBy(window, browser, hands);
-    await page.evaluate('globalThis.exp = false');
-    console.log(
-      `    EXP ${kind}: ${[...b].map(([id, ms]) => Math.round(ms - (a.get(id) ?? 0))).join(' + ')} ms`
-    );
-  }
 
   const address = page.url();
   await page.evaluate(() => {
