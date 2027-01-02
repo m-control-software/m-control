@@ -372,6 +372,11 @@ async function checkSwaps() {
   assert.doesNotMatch(log, /FAILED|a fault|NOT SIGNED IN|#code=(?!<)/);
   assert.doesNotMatch(log, /[a-z]:\\/i);
   assert.ok(!log.includes(userInfo().username), 'the log names the user');
+  // The first one has looked after the hub for most of a minute, in about 300 ms. This catches a loop of its own without a pause. One
+  // that runs `mctl` again and again spends the time in other processes: apps/kiosk/test/KeeperTests.cs counts its questions.
+  const used = [...log.matchAll(/It used (\d+) ms of the processor/g)];
+  assert.ok(used.length > 0, 'the log does not say what the program used');
+  for (const [said, ms] of used) assert.ok(Number(ms) < 3000, said);
   console.log(log.trim().replace(/^/gm, '    ').replaceAll('\r', ''));
   return third;
 }
