@@ -48,6 +48,10 @@ an id `<uuid#1>`.
 What it cannot know is a word that a project and a field share. So read the report
 before you hand it on: it is some hundred lines.
 
+One thing it cannot avoid: a read-only look at a database that the app has open uses the
+small file next to it that every reader shares (`-shm`), and holds a read lock for some
+milliseconds. It writes no data. B-023 reads the same way.
+
 ## What was tried, and what was not
 
 - Tried on Linux with Node 24, against a made-up home of the app with a name, a client, a
