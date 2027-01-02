@@ -15,7 +15,7 @@
 //   mctl.js, mctl.cmd, mm.cmd    launchers; the path never changes
 //   app/launch.js                runs a file of the current version
 //   app/current.json             { current, previous }
-//   app/<version>-<commit>/      apps/{mctl,hub}/dist/bundle, tools, install.json
+//   app/<version>-<commit>/      apps/{mctl,hub}/dist/bundle, apps/hook, tools, install.json
 //
 // The order is what makes it safe to interrupt. A version is copied in full, and its
 // mctl and its hub are tried, before current.json names it. install.json is its last
@@ -60,6 +60,8 @@ const HUB = 'apps/hub/dist/bundle';
 const BUNDLES = [MCTL, HUB];
 const LAUNCHER = 'scripts/launcher';
 const WINDOW = 'apps/kiosk/src';
+/** What an agent runs for a hook. It is one file, and no build makes it. */
+const HOOK = 'apps/hook/report.js';
 
 /** What a version is made from. Changes here must be committed first. */
 const SOURCES = [
@@ -183,7 +185,9 @@ function versionFiles() {
       if (isFile) files.set(join(folder, name), join(bundle, name));
   }
   // A version has the sources of the window, and each computer makes the program: see launcher/window.js.
-  for (const file of git('ls-files', '-z', '--', 'tools', WINDOW).split('\0')) {
+  for (const file of git('ls-files', '-z', '--', 'tools', WINDOW, HOOK).split(
+    '\0'
+  )) {
     // tools/<category>/<id>/test/
     if (file !== '' && file.split('/')[3] !== 'test')
       files.set(file, join(repoRoot, file));

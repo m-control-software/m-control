@@ -240,6 +240,8 @@ export function useSandbox(): void {
     write('apps/mctl/src/index.js', FAKE_MCTL);
     write('apps/mctl/src/37.index.js', '// a second chunk');
     write('apps/hub/src/index.js', FAKE_HUB);
+    write('apps/hook/report.js', '// what an agent runs');
+    write('apps/hook/AGENTS.md', 'not installed');
     write('tools/misc/demo/late.js', `module.exports = 'late';`);
     write('tools/misc/demo/test/demo.test.ts', '// not installed');
     // Without the sample hooks, which would be copied for every test.

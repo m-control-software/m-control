@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 const CONFIGS = new Map([
   ['core', 'stryker.config.mjs'],
   ['agents', 'stryker.agents.config.mjs'],
+  ['agents-claude', 'stryker.agents-claude.config.mjs'],
 ]);
 
 const [argument, ...more] = process.argv.slice(2);
@@ -27,7 +28,7 @@ if (argument !== undefined && (!only || more.length > 0)) {
   const known = [...CONFIGS.keys()].map((part) => `--only=${part}`);
   console.error(
     `mutation: unknown argument '${only ? more[0] : argument}'. It takes ${known.join(' or ')}, or ` +
-      `nothing for both. For anything else, change ${[...CONFIGS.values()].join(' or ')}.`
+      `nothing for all. For anything else, change ${[...CONFIGS.values()].join(' or ')}.`
   );
   process.exit(2);
 }

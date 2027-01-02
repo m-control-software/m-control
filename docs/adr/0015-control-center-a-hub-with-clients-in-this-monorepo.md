@@ -104,6 +104,12 @@ copies or syncs them, and never sends them to a client, another device or anothe
 > is not sure about gets a snapshot. The transport is one adapter, `stream-ws.ts`; a remote one is a
 > second one. The reasons are in the design of the archived change `b-115-event-stream`.
 
+> **Note, 2027-01-02 (B-202):** a hook reaches the hub through one program of ours and in no other way, also for an agent
+> that could send HTTP by itself: its settings file would hold the credential, and it would post the whole payload to
+> whoever has the port. The program gets the credential over the local channel for each event. It has the scope `ingest`
+> alone, ends with the hub and is in no file, so it is no device that could be listed or removed. What a hook reports is
+> no action: the hub keeps nothing of it, and writes no record.
+
 > **Note, 2026-12-29 (B-118):** while no hub runs, another user of the computer can take the names of its
 > channel. So the hub writes a random proof into its record `hub.json`, new at each start, and sends it with
 > every answer, and `mctl` believes no answer without it. A program that says nothing can still look like a

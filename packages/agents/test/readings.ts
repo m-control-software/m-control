@@ -7,6 +7,7 @@ import type {
   OpenRequest,
   Reading,
 } from '../src/facts';
+import type { HookSays } from '../src/hook-facts';
 import type { PerProcess } from '../src/identity';
 import { Sessions } from '../src/sessions';
 
@@ -99,6 +100,11 @@ export class Watched {
 
   all(): ObservedSession[] {
     return this.sessions.all(this.now);
+  }
+
+  /** An event of a hook that arrives now. false: no session has that id. */
+  hear(says: HookSays, agentId: string): boolean {
+    return this.sessions.hear(agentId, says, this.now);
   }
 
   get held(): HeldSession[] {

@@ -13,6 +13,7 @@ export default defineConfig({
       // mutant. A rule needs a test that names it anyway.
       'packages/agents/test/model.test.ts',
       'packages/agents/test/claude-recorded.test.ts',
+      'packages/agents/test/claude-recorded-hooks.test.ts',
       // They start processes, and the guard refuses that here.
       'packages/agents/test/**/*.int.test.ts',
     ],

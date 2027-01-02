@@ -99,6 +99,8 @@ const HERE = 'this-machine';
  * with `mctl`, or start a session that asks nobody.
  */
 const CLI_SCOPES: Scope[] = ['status', 'content'];
+/** It reads nothing, and what it may report is the word of a stranger. */
+const HOOK_SCOPES: Scope[] = ['ingest'];
 const BROWSER_SCOPES: Scope[] = [
   'status',
   'content',
@@ -144,6 +146,13 @@ export class Devices {
   /** What `mctl` gets over the local channel. It ends with this hub and is in no file. */
   readonly cliCredential: string;
   private readonly cliDigest: string;
+  /**
+   * The same for the hooks, all of them. It is no entry of the list: nobody can take it out, and it ends
+   * with this hub.
+   */
+  readonly hookCredential: string;
+  private readonly hookDigest: string;
+  private readonly hookId: string;
   /** The codes that are open, the oldest first, and when each was made. */
   private readonly codes = new Map<string, number>();
   /** One write after the other, each with the list of its moment. */
@@ -160,6 +169,9 @@ export class Devices {
     const { secrets } = options;
     this.cliCredential = PREFIX + secrets.random();
     this.cliDigest = secrets.digest(this.cliCredential);
+    this.hookCredential = PREFIX + secrets.random();
+    this.hookDigest = secrets.digest(this.hookCredential);
+    this.hookId = secrets.id();
   }
 
   static async open(options: DevicesOptions): Promise<Devices> {
@@ -200,6 +212,13 @@ export class Devices {
       return cli && this.device(cli, CLI_SCOPES);
     }
     const digest = this.options.secrets.digest(credential);
+    if (digest === this.hookDigest)
+      return {
+        hubId: this.list.hubId,
+        id: this.hookId,
+        place: HERE,
+        scopes: [...HOOK_SCOPES],
+      };
     const found = this.list.devices.find((entry) => entry.digest === digest);
     return found && this.trusted(found);
   }

@@ -1,5 +1,5 @@
 import { isFileTime, type Started } from './processes';
-import type { Clock } from './sources';
+import type { Clock } from './clock';
 
 // One PowerShell answers "when did process N start" for as long as the hub runs: a start takes
 // seconds, so nobody can have one for each question. This is what is said to it and how it lives.

@@ -10,6 +10,14 @@ import type {
 } from './facts';
 import { follow, type Moment, type Seen, waits } from './history';
 import {
+  afterReading,
+  hasClosed,
+  hear,
+  type HookFacts,
+  type HookSays,
+  withHooks,
+} from './hook-facts';
+import {
   idOf,
   isSame,
   isSameAsEnded,
@@ -41,6 +49,10 @@ interface Held {
   readonly foundAt: Moment;
   /** The last good reading. null: it is there, and was never read. */
   seen: Seen | null;
+  /** What its hooks have said since. null: nothing that counts. */
+  hooks: HookFacts | null;
+  /** When the read began that found its last wait closed, by the clock that nobody can set. */
+  closedAt: number | null;
   /** The number of the read that gave it. */
   lastRead: number;
   /** Final. */
@@ -82,6 +94,19 @@ export class Sessions {
     return held
       ? { ...held.parts, since: held.seen?.reading.since ?? null }
       : null;
+  }
+
+  /**
+   * Takes what a hook says of the sessions with this id of the agent: two processes can have one chat. It makes
+   * none, and changes none that has ended. false: there is none.
+   */
+  hear(agentId: string, says: HookSays, at: Moment): boolean {
+    const its = this.list.filter(
+      (h) => h.end === null && h.parts.agentId === agentId
+    );
+    for (const held of its)
+      held.hooks = hear(held.hooks, says, held.seen, at, held.closedAt);
+    return its.length > 0;
   }
 
   /**
@@ -163,7 +188,11 @@ export class Sessions {
           nameOf(this.of.perProcess, parts) ?? name,
           held?.id
         );
-        held = { ...this.start(id, parts, at), lastRead: this.reads };
+        held = {
+          ...this.start(id, parts, at),
+          lastRead: this.reads,
+          hooks: held?.parts.agentId === parts.agentId ? held.hooks : null,
+        };
         fresh.push(held);
       }
       whose.set(held, [...(whose.get(held) ?? []), reading]);
@@ -187,8 +216,17 @@ export class Sessions {
 
   private takeReading(held: Held, reading: Reading, at: Moment): void {
     held.lastRead = this.reads;
+    const before = { ...held };
     held.seen = follow(held.seen ?? undefined, reading, at);
     held.parts = joined(held.parts, reading);
+    if (held.parts.agentId === before.parts.agentId) {
+      if (hasClosed(before, held.seen)) held.closedAt = at.elapsed;
+      held.hooks = afterReading(held.hooks, held.seen);
+    } else {
+      // What was said of the chat before is not about the new one.
+      held.hooks = null;
+      held.closedAt = null;
+    }
     if (held.seen.status === 'ended')
       held.end = { at, since: held.seen.statusSince ?? at.wall };
   }
@@ -236,7 +274,16 @@ export class Sessions {
   }
 
   private start(id: string, parts: Parts, at: Moment): Held {
-    return { id, parts, foundAt: at, seen: null, lastRead: 0, end: null };
+    return {
+      id,
+      parts,
+      foundAt: at,
+      seen: null,
+      hooks: null,
+      closedAt: null,
+      lastRead: 0,
+      end: null,
+    };
   }
 
   private show(held: Held): void {
@@ -256,6 +303,7 @@ export class Sessions {
   private tell(held: Held, now: Moment): ObservedSession {
     const { seen, end } = held;
     const at = end?.at ?? seen?.at ?? held.foundAt;
+    const hooked = end ? null : withHooks(held.hooks, seen);
     const told = statusOf({
       process: null,
       turn: null,
@@ -263,6 +311,8 @@ export class Sessions {
       unread: false,
       verified: true,
       ...seen?.facts,
+      ...(hooked && { requests: hooked.requests.map(({ kind }) => kind) }),
+      ...(hooked && !hooked.isInFiles && { verified: false }),
       ended: end !== null,
       // An end is final, and what was never read cannot get old.
       fresh: end !== null || seen === null || isFresh(at, now, this.of.freshMs),
@@ -270,7 +320,9 @@ export class Sessions {
     const since =
       told.status === 'stale'
         ? at.wall
-        : (end?.since ?? seen?.statusSince ?? null);
+        : hooked
+          ? hooked.since
+          : (end?.since ?? seen?.statusSince ?? null);
     return {
       hubId: this.of.hubId,
       id: held.id,
@@ -284,9 +336,13 @@ export class Sessions {
       verified: told.verified,
       lastStatus: told.lastStatus,
       statusSince: since === null ? null : iso(since),
-      statusSource: this.of.kind,
+      statusSource: hooked ? 'hooks' : this.of.kind,
       readAt: iso(at.wall),
-      openRequests: end !== null ? 0 : openIn(seen),
+      openRequests: hooked
+        ? waits(hooked.requests).length
+        : end !== null
+          ? 0
+          : openIn(seen),
       pid: held.parts.pid,
     };
   }

@@ -53,10 +53,12 @@ describe('an install', { timeout: 60_000 }, () => {
         'apps/mctl/dist/bundle/index.js',
         'apps/mctl/dist/bundle/37.index.js',
         'apps/hub/dist/bundle/index.js',
+        'apps/hook/report.js',
         'tools/misc/demo/index.js',
       ])
     );
     expect(files.filter((file) => file.includes('/test'))).toEqual([]);
+    expect(files).not.toContain('apps/hook/AGENTS.md');
     expect(fs.existsSync(inHome('config.json'))).toBe(true);
   });
 

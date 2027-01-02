@@ -36,4 +36,5 @@ specs `kiosk-window` and `autostart`.
   and taps on the real screen, through `apps/kiosk/test/Hands.cs`.
 - `scripts/smoke-install.mjs` runs the installed program on the Windows of CI: the hub is started, killed, stopped, updated and rolled back under it.
 - `test/install-window.int.test.ts` has the ways in which it cannot be made.
+- `apps/kiosk/test/Hands.cs` is used by `scripts/smoke-front.mjs` too, for the two buttons of an open session.
 - Two screens, sleep, the cable, a real finger and a logon need a person: `scripts/kiosk-try.ps1`, or an install.

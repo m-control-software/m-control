@@ -119,6 +119,8 @@ export interface Commands {
    */
   credential(): HubSecret<'credential'> | undefined;
   code(): HubSecret<'code'> | undefined;
+  /** That of the hooks. A demo hub does not have it, and answers as to a word that it does not know. */
+  hook?(): HubSecret<'hook'> | undefined;
   /**
    * What a demo hub should show, with the whole request. Any other hub does not have it, and answers
    * as to a word that it does not know. undefined: not now.
@@ -146,6 +148,9 @@ function answerTo(
     case 'credential':
     case 'code':
       return commands[request.command]() ?? { error: 'NOT_RUNNING' };
+    case 'hook':
+      if (!commands.hook) return { error: 'UNKNOWN_COMMAND' };
+      return commands.hook() ?? { error: 'NOT_RUNNING' };
     case 'demo':
       if (!commands.demo) return { error: 'UNKNOWN_COMMAND' };
       return commands.demo(request) ?? { error: 'NOT_RUNNING' };

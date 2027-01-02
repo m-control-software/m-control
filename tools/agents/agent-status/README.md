@@ -82,6 +82,9 @@ The folder is always `~/.claude/sessions`, also when `claudeProjectsDir` is set.
 
 ## Older Claude Code versions: hooks
 
+These hooks are only for this tool, and only for a Claude Code without `~/.claude/sessions`. The dashboard has hooks of its
+own, `mctl hub hooks install`, which starts no PowerShell. It takes these out, and so does `mctl hub hooks remove`.
+
 Without `~/.claude/sessions` the tool has only the logs, which cannot
 distinguish "agent replied, waiting for you" from "terminal was closed".
 Lifecycle hooks fix that:

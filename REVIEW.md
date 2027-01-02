@@ -29,6 +29,11 @@ review on it. Flag these instead:
   what a user does after a rollback. Or one that is on `main` already and was edited.
 - An action whose answer, or the message of its `Refused`, has a title, a branch, a text or a credential: it is kept for a day.
 - Something new in the store that is a title, a branch, a text of the user, a credential or made from one.
+- A new event on a list such as `packages/agents/src/claude-events.ts`: has somebody seen in a recording what it means? One that may add a wait has to come only when a
+  person is waited for. None may end a wait: it can be about another request of the same session.
+- A field of a payload that `apps/hook/report.js` sends besides the three words, or anything that it prints, writes or starts.
+- Something new that `mctl` writes into a file of an agent, or another way to write it than `foreign-file.ts`: is there a copy, what is left after a kill, and is everything that is not ours the same.
+- A new word of `mctl hub hooks` that says more about a policy than was seen, or anything of a settings file in its output.
 - A source in `packages/agents` that has more than one file read open at a time, or that reads a foreign database, the whole of a file
   of unknown size or a path that is not on a local disk outside of a child process: one that hangs stops all the others.
 - A reader of an agent's files that opens a file by another name than the listed pattern, takes a whole object over instead of
@@ -42,6 +47,12 @@ review on it. Flag these instead:
 - An open session that says more than is known: which call waits, that a command passed, how long it took.
 - A change that lets the log of a session take a wait away, without a test that has a dialog in it that stops a turn.
 - A line in the log of the hub about a session with anything but words from a list, numbers and a PID.
+- Something new that the hub starts on the computer because a page asked for it: who can ask, what of the request gets into it, whether a file or a
+  path of a network can be started, and what ends it when it hangs. A path, a command or a program never comes from the page.
+- The folder of a session anywhere but on its way from the session file to the helper that opens it: in an answer, a log, an error, a field of a class, or on a
+  command line of m-control.
+- A word of the hub that says more than the system did, such as `shown` for a window that was not compared with the one that has the focus.
+- A key, an input or an attached thread that m-control itself uses to get a window to the front, or C# that PowerShell compiles for it.
 - The label or the path of a profile in a log, an error, a notice, the audit or the output of `mctl doctor`: a label can be the name
   of a client, and a path has the name of the user.
 - A test or a script that starts a hub and does not take `CLAUDE_CONFIG_DIR` away: it reads the sessions of whoever runs it.

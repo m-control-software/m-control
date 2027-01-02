@@ -36,7 +36,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -199,6 +199,11 @@ async function smokeHub() {
   for (const app of ['mctl', 'hub']) {
     cpSync(bundleOf(repoRoot, app), bundleOf(alone, app), { recursive: true });
   }
+  // No bundle: an agent runs the file as it is.
+  cpSync(
+    join(repoRoot, 'apps/hook/report.js'),
+    join(alone, 'apps/hook/report.js')
+  );
   writeFileSync(join(alone, 'package.json'), '{ "version": "1.2.3" }');
   const textOf = (app) =>
     readFileSync(join(bundleOf(alone, app), 'index.js'), 'utf-8');
@@ -255,6 +260,8 @@ async function smokeHub() {
     hub(`devices remove ${id}`, 1);
     assert.ok(hub('status', 0).includes(address));
     assert.ok(hub('start', 0).includes(address));
+    assert.match(hub('hooks try', 0), /took the event, 5 times of 5/);
+    smokeHookSettings(hub);
     // The demo next to it: the scenes are in the bundle, and each command means its own.
     assert.match(hub('start --demo', 0), /made up/);
     assert.match(hub('status', 0), /A demo hub runs too/);
@@ -266,6 +273,27 @@ async function smokeHub() {
   }
   hub('status', 1);
   await assert.rejects(fetch(address, { signal: AbortSignal.timeout(10_000) }));
+}
+
+/** The hooks in the settings of Claude Code: written, shown and taken out again. */
+function smokeHookSettings(hub) {
+  const file = join(home, '.claude', 'settings.json');
+  const before = '{\n  "model": "x"\n}\n';
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, before);
+  hub('hooks install', 1);
+  assert.equal(readFileSync(file, 'utf-8'), before);
+  // The hooks run the installed m-control, which a smoke of the bundle does not have.
+  const launcher = join(home, '.m-control', 'app', 'launch.js');
+  mkdirSync(dirname(launcher), { recursive: true });
+  writeFileSync(launcher, '');
+  assert.match(hub('hooks install', 0), /2 hooks added/);
+  assert.ok(readFileSync(file, 'utf-8').includes(JSON.stringify(launcher)));
+  assert.match(hub('hooks status', 0), /: installed\./);
+  assert.match(hub('hooks install', 0), /installed already/);
+  assert.match(hub('hooks remove', 0), /2 hooks taken out/);
+  assert.equal(readFileSync(file, 'utf-8'), before);
+  rmSync(dirname(launcher), { recursive: true });
 }
 
 let exitCode = 0;

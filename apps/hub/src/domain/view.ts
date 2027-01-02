@@ -86,6 +86,13 @@ export const mayReadConversation = (
   device.place === 'this-machine' &&
   amountOf(device, 'sessions', session) === ALL;
 
+/**
+ * Whether a device can have the hub show the window of a session or open its folder. That happens on the screen of
+ * this machine, so it is for a browser here, as the conversation is.
+ */
+export const mayActOn = (device: KnownDevice, session: AgentSession): boolean =>
+  device.scopes.includes('control') && mayReadConversation(device, session);
+
 /** What was wrong at the start of the hub is for who looks after it. */
 export const noticesFor = (device: Device, notices: Notice[]): Notice[] =>
   device.scopes.includes('admin') ? notices : [];

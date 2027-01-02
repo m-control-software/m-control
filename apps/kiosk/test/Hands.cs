@@ -14,6 +14,7 @@
 //   hold <x> <y> <ms>  a finger that stays
 //   cpu <process>      how much of the processor this process has used so far, in milliseconds
 //   give <title>       gives the keyboard to the window with this title
+//   top                keeps its window over all others, so that a click finds it. For scripts/smoke-front.mjs
 //   foreground         the title of the window that has the keyboard
 //   screen <w> <h>     another resolution. Without numbers: which ones there are
 //   end                gives the screen its size back. The end of its input does the same
@@ -190,6 +191,7 @@ namespace MControl.Kiosk.Tests
                     using (Process one = Process.GetProcessById(int.Parse(words[1])))
                         return ((long)one.TotalProcessorTime.TotalMilliseconds).ToString();
                 case "give": return Give(string.Join(" ", words, 1, words.Length - 1));
+                case "top": form.Invoke(new Action(delegate { form.TopMost = true; })); return "ok";
                 case "foreground": return TitleOf(GetForegroundWindow());
                 case "screen": return words.Length == 1 ? Sizes() : Resize(uint.Parse(words[1]), uint.Parse(words[2]));
                 default: throw new Exception("no such command");

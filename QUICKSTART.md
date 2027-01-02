@@ -137,6 +137,9 @@ Do it for your whole account, because an update starts the hub again from anothe
 mctl hub start
 ```
 
+**To see sooner and for sure that Claude Code waits for an answer:** `mctl hub hooks install` writes two hooks into its `settings.json`, after a copy of that file next to it. It is an addition: every
+tile works without them. `mctl hub hooks status` shows them, and says when a policy of your company blocks them; `mctl hub hooks remove` takes them out, and the old ones of `agent-status` too.
+
 **To have the hub after each logon (Windows):** `mctl autostart on`. It is off until you say so, needs no administrator rights, and
 `mctl autostart off` ends it. The installer has asked you whether you want the dashboard on a second screen too. If you do, name that screen in the
 config; without a name it takes a Xeneon Edge, and `"none"` means no window:

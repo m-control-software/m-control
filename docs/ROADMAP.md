@@ -124,7 +124,7 @@ This section keeps the detail.
 |------|------|--------|
 | `packages/core` | Tool runtime: discovery, config, runner, events. Unchanged contracts. | yes |
 | `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | yes, with the core of a session; `AttentionItem` comes with B-209, capabilities with B-401 |
-| `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | yes, with the session model (B-201), the reader of Claude's session files (B-109) and of the end of its logs (B-203) |
+| `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | yes, with the session model (B-201), the reader of Claude's session files (B-109) and of the end of its logs (B-203), and with the hooks of Claude Code (B-202) |
 | `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), with devices and scopes (B-114), with the event stream (B-115) and with the page of the dashboard (B-105), with its store (B-119) and with the sessions of Claude Code (B-109) |
 | `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124), follows the stream (B-123) and has a tile for each session (B-125) |
@@ -160,6 +160,7 @@ built-ins.
 | `apps/hub` | `core`, `contracts`, `agents`. Only its adapters and entry point may also use Node built-ins and third-party packages, agent SDKs among them; `domain` and `app` may not. `domain` imports nothing outside `domain` and `contracts`. Of the hub, `app` imports only `domain`, never an adapter: the adapters use the use cases, not the other way round. `node:sqlite` only in `adapters/store/` |
 | `apps/dashboard` | `contracts`, `tokens` and its UI packages, never `hub`, `agents` or `core` |
 | `apps/mctl` | `core`, `contracts`, `agents`, Node built-ins; never `hub`, which it starts as a process |
+| `apps/hook` | Node built-ins only: an agent runs it on every event, by itself |
 | `apps/<client>` | `contracts`, `tokens` and what its platform needs, never `hub`, `agents` or `core` |
 | `tools/**`, agent hook scripts | nothing from the monorepo (process boundary, as today) |
 
@@ -228,8 +229,8 @@ Checked on 2026-12-22 against vendor docs, the source of other tools
 
 | Agent | Observe a local session | Managed (spawn and chat) | Cloud | Watch out for |
 |-------|-------------------------|--------------------------|-------|---------------|
-| Claude Code | The session registry `~/.claude/sessions/<pid>.json`: live sessions with `status` and `waitingFor`, read in milliseconds, no hooks needed. Terminal, VS Code and desktop-app sessions are all in it. Undocumented, so cross-check with [`claude agents --json`](https://code.claude.com/docs/en/agent-view), which is documented but took 5–15 s per call. [Hooks](https://code.claude.com/docs/en/hooks) add detail and an approval channel where they are allowed. Transcript JSONL for preview. | Agent SDK, or ACP through `claude-agent-acp` (built on the same SDK), or the installed CLI in a hub-owned terminal. Auth is D-08. | Remote Control deep links; no public API for web sessions known | A managed policy can block user hooks, and does on the work machine; [hooks the SDK registers still run](https://code.claude.com/docs/en/settings-reference#allowmanagedhooksonly). The registry holds a credential field. |
-| GitHub Copilot, CLI and VS Code | `~/.copilot/session-state/<id>/`, written by both: `inuse.<pid>.lock` (often stale) and `events.jsonl` (undocumented). [Hooks](https://docs.github.com/en/copilot/reference/hooks-reference) in `~/.copilot/hooks/*.json`; `notification` covers permission prompts and idle. | `@microsoft/copilot-sdk` 2.x (replaces the deprecated `@github/copilot-sdk`), or `copilot --acp` | Agent-tasks REST API (public preview); PRs | HTTP hooks to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`, and permission hooks need `https`, so use a command shim. VS Code's older local chat is not visible this way. |
+| Claude Code | The session registry `~/.claude/sessions/<pid>.json`: live sessions with `status` and `waitingFor`, read in milliseconds, no hooks needed. Terminal, VS Code and desktop-app sessions are all in it. Undocumented, so cross-check with [`claude agents --json`](https://code.claude.com/docs/en/agent-view), which is documented but took 5–15 s per call. [Hooks](https://code.claude.com/docs/en/hooks) add the kind of a wait and an approval channel where they are allowed; they go through `apps/hook`, never as an `http` hook (B-202). A `PermissionRequest` also comes when nobody is asked, and a `Stop` while a helper still waits. Transcript JSONL for preview. | Agent SDK, or ACP through `claude-agent-acp` (built on the same SDK), or the installed CLI in a hub-owned terminal. Auth is D-08. | Remote Control deep links; no public API for web sessions known | A managed policy can block user hooks, and does on the work machine; [hooks the SDK registers still run](https://code.claude.com/docs/en/settings-reference#allowmanagedhooksonly). The registry holds a credential field. |
+| GitHub Copilot, CLI and VS Code | `~/.copilot/session-state/<id>/`, written by both: `inuse.<pid>.lock` (often stale) and `events.jsonl` (undocumented). [Hooks](https://docs.github.com/en/copilot/reference/hooks-reference) in `~/.copilot/hooks/*.json`; `notification` covers permission prompts and idle. | `@microsoft/copilot-sdk` 2.x (replaces the deprecated `@github/copilot-sdk`), or `copilot --acp` | Agent-tasks REST API (public preview); PRs | HTTP hooks to localhost need `COPILOT_HOOK_ALLOW_LOCALHOST=1`, and permission hooks need `https`, so use a command shim. `permissionRequest` comes before the rules of the user are checked, so it is no sign of a wait. VS Code's older local chat is not visible this way. |
 | Grok Build (formerly Cursor) | Two generations side by side: Cursor (`agent`, `~/.cursor/hooks.json`, `%APPDATA%\Cursor`) and the renamed CLI (`grok`, `~/.grok/hooks/*.json`, which also reads Claude's and Cursor's hook files). IDE agents through local state (fragile, can exceed 10 GB). **Waiting** is not known for the Cursor CLI and Grok 2.x, and has to be proven for the Cursor IDE and Grok 1.x. | ACP via [`agent acp`](https://cursor.com/docs/cli/acp) or `grok agent stdio` | Cloud Agents API v1 (beta) | In ACP mode some lifecycle hooks do not fire, so managed sessions take status from ACP. Identify the harness from the payload. |
 | Codex | Hooks (14 events, each trusted once in Codex) and `codex app-server` for the list. A second app-server sees history, not another server's live waits. | `codex app-server` (JSON-RPC: threads, turns, `turn/interrupt`, approval requests), or `codex-acp` | Verify | Not installed on the work machine, so test it on the home machine. Rollout files are being replaced by SQLite; do not parse them. |
 
@@ -361,7 +362,7 @@ How the owner's requirements of 2026-12-21 map to backlog items.
 | Unit | most | Vitest; temporary files are allowed | Domain logic: status machine, attention scoring, escalation, schema validation, parsers, view-model state | seconds |
 | Integration | some | Vitest with real processes, and the hub in-process over HTTP/WS | Hook ingest, drivers against **golden fixtures** (recorded and scrubbed hook payloads and protocol transcripts), provider conformance | < 4 min on Ubuntu (134 to 175 s on 2026-12-31), < 3 min for each half on Windows |
 | E2E | few | Playwright on the dashboard plus a **demo hub** (`mctl hub start --demo`), where a test sets each frame with `showDemo()` of core | Key journeys at 2560×720, 1920×1080 and 3440×1440, touch emulation, light and dark; screenshot baselines (Linux only) when something is worth their upkeep, none so far | < 3 min, the whole set on every PR (§7.5) |
-| Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`), once for each part with a score of its own | `core` without the runner, and `agents`; later `contracts`, `hub/domain` | < 3 min for each part, when a PR changes one of them |
+| Mutation | domain only | StrykerJS with the Vitest runner (`pnpm mutation`), once for each part with a score of its own | `core` without the runner, and `agents` in two halves; later `contracts`, `hub/domain` | < 3 min for `core` (70 to 80 s on 2027-01-02) and < 6 min for each half of `agents` (4.6 to 5.2 min), side by side, when a PR changes one of them |
 
 What makes a test unit or integration, and where each kind and the golden fixtures
 go: `docs/ai/CODING-GUIDELINES.md` → "Tests".
@@ -391,7 +392,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   without real agents, accounts or network.
 - **Golden fixtures** do the same for the drivers and observers. The registry and the end of the logs
   of Claude Code are recorded once, for B-109 and B-203, with the script of B-133. For the rest, the first
-  item that reads a recording makes it: B-202 the hook payloads, B-302 the transcripts. Nobody writes
+  item that reads a recording makes it: B-302 the transcripts. What the hooks of Claude Code say is recorded since B-202, with the same script. Nobody writes
   one by hand and calls it recorded.
 - **`pnpm ui:shot`** (B-107) writes screenshots of a demo scene at the three viewports in
   both themes, so an agent can *see* what it built before saying it is done.
@@ -414,7 +415,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   pass; GitHub shows it as cancelled. Ubuntu and Windows run in full on every pull
   request, whatever it changes, because Windows is the main platform.
 - **Windows is divided over five runners** (B-117, B-131, B-142): the integration tests in three
-  parts, the two smokes that open windows on the real screen, and every other step. In one job it took 293 to 442 s. With the tests in two halves the
+  parts, the three smokes that open windows on the real screen, and every other step. In one job it took 293 to 442 s. With the tests in two halves the
   slower one took 203 s as the median of 126 runs and up to 260 s, because Vitest divides the files
   and not their seconds. In three parts they took 131 to 146 s in the first run. `Windows, checks`
   was stopped at its 600 s when its steps took 552 s. Without those smokes it took 391 s, and
@@ -455,6 +456,6 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 | Someone already built most of it | B-029 looks at the market and its code before the hub is written (D-16) |
 | Scope creep | Phases with exit criteria; anything new enters as an `idea` item |
 | Regressions in device profiles and client packs | Phase 0 baselines and compare runs on the work machine; core contracts change additively only |
-| Claude hooks that were set up before ADR-0016 still point into the checkout | Set them up once more after the first versioned install (O-12); from then on they start through the launcher. B-202 replaces them with `mctl hub hooks install`, which migrates and re-registers the hooks |
+| Claude hooks that were set up before ADR-0016 still point into the checkout | Set them up once more after the first versioned install (O-12); from then on they start through the launcher. `mctl hub hooks install` and `remove` take them out (B-202) |
 | Groundwork takes so long that nothing useful appears | Only a marked subset of Phase 0 blocks Phase 1; design starts in parallel; Phase 3 and 4 can swap |
 | Windows-specific behaviour (toasts, autostart, kiosk window placement) | Spikes in Phase 1 and Phase 2 on the real machine; the Windows CI job |

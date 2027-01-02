@@ -13,6 +13,7 @@ import type {
 } from '@m-control/contracts';
 import { vi } from 'vitest';
 import { App } from '../src/app';
+import type { Acted } from '../src/hub/act-on-session';
 import type { ChangeResult, LimitsChange } from '../src/hub/change-settings';
 import type { Reason } from '../src/hub/conversation';
 import { Hub, type HubState } from '../src/hub/hub';
@@ -54,11 +55,18 @@ export function hubOf(state: HubState) {
   const now = signal(state);
   /** Ends each change of the settings that is on its way, the oldest first. */
   const answers: ((result: ChangeResult) => void)[] = [];
+  /** The same for what an open session asks for. */
+  const acts: ((acted: Acted) => void)[] = [];
+  const act = (_id: string) =>
+    new Promise<Acted>((resolve) => acts.push(resolve));
   return {
     state: now,
     isOld: computed(() => now().is !== 'live'),
     settings: signal<SharedSettings | null>(settingsOf(10, 30)),
     answers,
+    acts,
+    showSession: vi.fn(act),
+    openFolder: vi.fn(act),
     changeSettings: vi.fn(
       (_change: LimitsChange) =>
         new Promise<ChangeResult>((resolve) => answers.push(resolve))

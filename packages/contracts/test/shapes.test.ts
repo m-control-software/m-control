@@ -135,6 +135,9 @@ describe('the declared scopes', () => {
       'POST /api/sign-in: public',
       'POST /api/settings: admin',
       'GET /api/session-conversation: content',
+      'POST /api/session-window: control',
+      'POST /api/session-folder: control',
+      'POST /api/hook-event: ingest',
     ]);
   });
 

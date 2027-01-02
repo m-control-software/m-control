@@ -5,4 +5,4 @@
  * number loads itself again, and that is cheaper than one that is silently wrong.
  * `pnpm contracts` refuses a change without it.
  */
-export const CONTRACT_VERSION = 10;
+export const CONTRACT_VERSION = 12;

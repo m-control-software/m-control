@@ -31,15 +31,18 @@ import * as path from 'path';
 
 export type HubCommand = 'status' | 'stop';
 
+/** What the hub hands out here. */
+export type HubSecretName = 'credential' | 'code' | 'hook';
+
 /**
  * `credential`: that of `mctl`, for `Authorization: Bearer`. It is valid until the hub stops, so
  * ask for it each time and keep it nowhere. `code`: a browser trades it once, within a minute,
- * for a credential of its own. Never log or print either of them.
+ * for a credential of its own. `hook`: the one of every hook, as long as that of `mctl`, and good for
+ * nothing but to report an event. A demo hub has none. Never log or print any of them.
+ *
+ * `apps/hook/report.js` asks for the last one by itself, and may not import this file.
  */
-export type HubSecret<What extends 'credential' | 'code'> = Record<
-  What,
-  string
-> & {
+export type HubSecret<What extends HubSecretName> = Record<What, string> & {
   /** Of the hub that has handed it out. */
   port: number;
 };
@@ -78,6 +81,11 @@ export interface HubStatus {
    * config, so nothing there is read. An older hub does not have this field: nobody knows then.
    */
   claudeFolderNotRead?: boolean;
+  /**
+   * How many trials of the program for hooks this hub got: `mctl hub hooks try` looks whether it grows. A demo
+   * and an older hub do not have this field: they take no event of a hook.
+   */
+  hookTrials?: number;
   /** What this hub found when it opened its store. An older one does not have this field. */
   store?: {
     /** Where the damaged store is that this hub replaced with an empty one. */
@@ -283,7 +291,7 @@ type NoAnswer =
 
 export type HubAnswer = NoAnswer | { outcome: 'answered'; status: HubStatus };
 
-export type HubSecretAnswer<What extends 'credential' | 'code'> =
+export type HubSecretAnswer<What extends HubSecretName> =
   | NoAnswer
   /** NOT_RUNNING: it starts or stops. UNKNOWN_COMMAND: it is older than this command. */
   | { outcome: 'refused'; reason: 'NOT_RUNNING' | 'UNKNOWN_COMMAND' }
@@ -394,7 +402,7 @@ export const askHub = (
  * Asks the hub of a state folder for what a client begins with, once it has proven itself.
  * Each of the two questions has the limit.
  */
-export async function askHubForSecret<What extends 'credential' | 'code'>(
+export async function askHubForSecret<What extends HubSecretName>(
   stateDir: string,
   what: What,
   options: { limitMs?: number } = {}
@@ -633,7 +641,7 @@ function readStatus(answer: object): HubAnswer | undefined {
     : undefined;
 }
 
-function readSecret<What extends 'credential' | 'code'>(
+function readSecret<What extends HubSecretName>(
   answer: unknown,
   what: What
 ): HubSecretAnswer<What> | undefined {
