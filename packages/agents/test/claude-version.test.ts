@@ -23,7 +23,7 @@ const version = (text: unknown) => ({ credential: 'x', version: text });
 const ask = (folder: Record<string, unknown> | null) =>
   isTooOld(files(folder), (pid) => pid !== 9);
 
-it.each(['2.1.138', '2.0.999', '1.9.200', '0.0.1', '2.1.138-beta'])(
+it.each(['2.1.138', '1.10.0', '2.0.999', '1.9.200', '0.0.1', '2.1.138-beta'])(
   'an agent of version %s is too old',
   async (old) => expect(await ask({ '7.json': version(old) })).toBe(true)
 );
@@ -40,9 +40,21 @@ it.each([
   ['a version of another form', { '7.json': version('latest') }],
   ['a process that has ended', { '9.json': version('1.0.0') }],
   ['a file that is gone', { '7.json': null }],
-  ['a file of another name', { '7.key': version('1.0.0') }],
+  [
+    'files of other names',
+    {
+      '7.key': version('1.0.0'),
+      'x7.json': version('1.0.0'),
+      '7.json.bak': version('1.0.0'),
+      '7x.json': version('1.0.0'),
+    },
+  ],
   ['a file that is far too large', { '7.json': 65_537 }],
   ['a file that cannot be read', { '7.json': new Error('denied') }],
+  [
+    'one of two that cannot be read',
+    { '7.json': version('1.0.0'), '8.json': new Error('denied') },
+  ],
   [
     'a newer one next to it',
     { '7.json': version('1.0.0'), '8.json': version('2.1.140') },
@@ -50,6 +62,12 @@ it.each([
 ])('nobody can tell with %s', async (_, folder) =>
   expect(await ask(folder)).toBe(false)
 );
+
+it('takes a file however it is written, and a PID of some digits', async () => {
+  const folder = { ...files({ '77.json': {} }) };
+  folder.read = async () => '{ "version" : "1.0.0" }';
+  expect(await isTooOld(folder, (pid) => pid === 77)).toBe(true);
+});
 
 it('takes a file of the largest size that counts', async () =>
   expect(await ask({ '7.json': 65_536 })).toBe(true));

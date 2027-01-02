@@ -159,7 +159,7 @@ function changed(before: Hooks, handler: Raw | null) {
 const ONE_COMMAND = /^(?:"[^"\n]*"|[^"\n&|;<>`])*$/;
 /** From a checkout, as before ADR-0016, and through the launcher. */
 const OF_AGENT_STATUS =
-  /(?:^|[\\/"\s])agent-status[\\/]hooks[\\/]claude-session-hook\.js"?\s*$/;
+  /[\\/"\s]agent-status[\\/]hooks[\\/]claude-session-hook\.js"?\s*$/;
 
 /** By what it starts, and by nothing else: everything else in it can have been edited. */
 function whoseIs(handler: unknown): 'ours' | 'old' | 'other' {

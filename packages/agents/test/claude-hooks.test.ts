@@ -10,7 +10,7 @@ import {
 /** The text of a settings file in, and the new one out. With real files: apps/mctl/test/hub-hooks-settings.test.ts. */
 
 const LAUNCHER = '/home/you/.m-control/app/launch.js';
-const ARGS = [LAUNCHER, '--hook', HOOK_PROGRAM, 'claude'];
+const ARGS = [LAUNCHER, '--hook', 'apps/hook/report.js', 'claude'];
 const OURS = { type: 'command', command: 'node', args: ARGS, timeout: 5 };
 const GROUP = { hooks: [OURS] };
 const ALL = Object.fromEntries(CLAUDE_EVENTS.map((event) => [event, [GROUP]]));
@@ -125,6 +125,10 @@ describe('install', () => {
       'the folder of before',
       { hooks: [{ ...OURS, args: ['C:\\old\\launch.js', ...ARGS.slice(1)] }] },
     ],
+    [
+      'no folder',
+      { hooks: [{ ...OURS, args: ['launch.js', ...ARGS.slice(1)] }] },
+    ],
     ['a group that lets only some through', { ...GROUP, matcher: 'x' }],
   ])('replaces a hook of its own with %s, and says so', (_, group) => {
     const hooks = { ...ALL, Notification: [{ hooks: [OTHER] }, group] };
@@ -218,12 +222,18 @@ describe('a hook of somebody else', () => {
   it.each([
     [{ ...OURS, args: ['/x/other.js', '--hook', HOOK_PROGRAM] }],
     [{ ...OURS, args: [LAUNCHER, '--hook', 'apps/hook/report.js.old'] }],
+    [{ ...OURS, args: [`${LAUNCHER}.old`, '--hook', HOOK_PROGRAM] }],
     [{ ...OURS, args: [LAUNCHER, HOOK_PROGRAM] }],
     [{ ...OURS, args: ['--hook', HOOK_PROGRAM] }],
     [{ ...OURS, args: [1, '--hook', HOOK_PROGRAM] }],
     [{ ...OURS, args: [`/x/my-launch.js`, '--hook', HOOK_PROGRAM] }],
     [{ command: `node "/x/my-claude-session-hook.js"` }],
     [{ command: `node "/x/claude-session-hook.js"` }],
+    [
+      {
+        command: `node "/x/my-${SCRIPT.slice(SCRIPT.indexOf('agent-status'))}"`,
+      },
+    ],
     [{ command: `node "/x/${SCRIPT}.bak"` }],
     [{ command: `say done && node "/x/${SCRIPT}"` }],
     [{ command: `node "/x/${SCRIPT}"; say done` }],
@@ -257,6 +267,7 @@ describe('the form of the file', () => {
     ['no last line', JSON.stringify(settings, null, 2)],
     ['the line ends of Windows', textOf(settings).replaceAll('\n', '\r\n')],
     ['a mark at its start', '\uFEFF' + textOf(settings)],
+    ['a mark in a text', textOf({ ...settings, b: 'x\uFEFF' })],
   ])('stays as it is with %s', (_, before) => {
     const { text } = install(before);
     expect(text).not.toBeNull();
