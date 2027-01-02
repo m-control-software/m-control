@@ -158,6 +158,7 @@ function startHands() {
   };
 }
 const ELSEWHERE = 'somebody types here';
+const titleOf = (name) => `title-of-${name}`;
 
 /** Started by Windows, and not by this script: see above. It gets its environment from a file. */
 async function startHub() {
@@ -222,7 +223,12 @@ async function startSession(name, terminal) {
   );
   const mark = inBox(`${name}.pid`);
   const inner = ['powershell.exe', '-NoProfile', '-NoExit', '-Command'];
-  const words = [...terminal, ...inner, `node '${script}' '${mark}'`];
+  // Windows Terminal is told its title before, and takes a `;` for the end of a command.
+  const named =
+    terminal[0] === 'wt.exe'
+      ? ''
+      : `$Host.UI.RawUI.WindowTitle = '${titleOf(name)}'; `;
+  const words = [...terminal, ...inner, `${named}node '${script}' '${mark}'`];
   spawn(
     process.env.ComSpec,
     [
@@ -298,7 +304,6 @@ async function check() {
     spawnSync('where.exe', ['wt'], { encoding: 'utf8' }).status === 0;
   // On a computer without it there is nothing to check. CI has it, and has to notice when it goes.
   assert.ok(hasTerminal || process.env.CI !== 'true', 'wt.exe is not here');
-  const title = (name) => `title-of-${name}`;
   let last;
   for (const [name, program, terminal] of [
     ['in-console', 'console', ['conhost.exe']],
@@ -308,7 +313,7 @@ async function check() {
             'in-terminal',
             'windows-terminal',
             [
-              ...['wt.exe', '-w', 'new', '--title', title('in-terminal')],
+              ...['wt.exe', '-w', 'new', '--title', titleOf('in-terminal')],
               '--suppressApplicationTitle',
             ],
           ],
@@ -316,9 +321,7 @@ async function check() {
       : []),
   ]) {
     last = await startSession(name, terminal);
-    // A plain console has the name of what runs in it. Explorer and the hands have other ones.
-    const its =
-      name === 'in-console' ? /powershell|node/i : new RegExp(title(name));
+    const its = new RegExp(titleOf(name));
     for (let i = 0; i < 2; i++) {
       const shown = await act('/api/session-window', last.id);
       assertShown(shown, program, its);
