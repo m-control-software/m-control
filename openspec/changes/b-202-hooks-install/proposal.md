@@ -27,8 +27,8 @@ so the one piece of m-control that writes there has to be small, careful and eas
   config folder: `command` and `args`, so no shell, through `app/launch.js --hook`, with a time limit of 5 s.
 - **What it never touches:** every other key, every other handler, also in the same event, and their order.
 - **A backup before every change,** next to the file. No change, no backup.
-- **A file that it cannot be sure about is left alone:** not JSON, JSON with comments, a link, one that changed while
-  `mctl` worked. The message says which, and quotes nothing.
+- **A file that it cannot be sure about is left alone:** not JSON, JSON with comments, something that JSON.parse would lose, a
+  link, one that changed while `mctl` worked. The message says which, and quotes nothing.
 - **The hooks of `agent-status` are taken out** by `install` and by `remove`, those from before ADR-0016 too.
 - **`status` says one word for each profile,** and changes nothing. "blocked by policy" comes with what cannot be known.
 - **`install` refuses where it sees such a policy.**
@@ -67,8 +67,8 @@ No ADR: ADR-0015 decided who installs hooks, and ADR-0016 how they start.
 
 ## Impact
 
-- New: `packages/agents/src/claude-hooks.ts` and `claude-policy.ts` with `node/` for the registry of Windows, and more
-  of `apps/mctl/src/commands/hub-hooks.ts`.
+- New: `packages/agents/src/claude-hooks.ts`, `claude-version.ts` and `claude-policy.ts` with `node/policy.ts` for its files and
+  the registry of Windows, `apps/mctl/src/foreign-file.ts` and `apps/mctl/src/commands/hub-hooks-settings.ts`.
 - `packages/agents/AGENTS.md`: the rule "nothing here changes a file of an agent" stays true, because the write is in
   `mctl`; the guide says so.
 - **Files on the computer of a user that change:** `settings.json` in each config folder of Claude Code that `install`

@@ -20,6 +20,9 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
 | `packages/agents/src/claude-log.ts` | The text of the end of a log to its last message. Every field that leaves a log is picked here |
 | `packages/agents/src/claude-events.ts` | The list of Claude Code, and why some events are not on it |
+| `packages/agents/src/claude-hooks.ts` | The text of a settings file of Claude Code to the one with the hooks of m-control, or without them. It opens nothing |
+| `packages/agents/src/claude-policy.ts` | Whether a policy is seen that may block the hooks of a user |
+| `packages/agents/src/claude-version.ts` | Whether only a Claude Code runs in a folder that is too old for the hooks |
 | `packages/agents/src/claude-logs.ts` | When the end of a log is read for a status |
 | `packages/agents/src/claude-find.ts` | Which log belongs to a session, for the status and for a conversation |
 | `packages/agents/src/claude-conversation.ts` | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
@@ -41,6 +44,7 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 ## Rules
 
 - **Nothing here writes to a session,** starts an agent or changes a file of one. It only looks. What it starts for the user, and only when he asks, is in `window.ts`.
+  What `claude-hooks.ts` makes of the settings of an agent is a text. Only `mctl` writes it, when the user says so (ADR-0015).
 - **It opens no port, prints nothing and logs nothing.** A fault goes to the function that the hub hands in. The text of
   an error can hold a path or a credential, so it is in no state that a client can get.
 - It imports the types of `contracts`, `core` for its errors, and Node built-ins. No zod: `pnpm boundaries` refuses it.
@@ -58,6 +62,15 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 - **No event ends a wait.** `Stop` is about the chat and a denial about one call, and a helper can still wait for another one. Only the files say that a wait is over.
 - **An event counts from when it arrived,** and is about the requests that are open then. Its own time is not used, and the clock of the day only where nothing else can tell.
 - The join is the id that the agent gives its session. An event for an id that nobody has does nothing, which is also what makes a hook of another agent harmless.
+
+## Rules for the hooks in the settings of Claude Code
+
+- **The events are the table in `claude-events.ts`.** What is in it gets a hook from `mctl hub hooks install`, and nothing else does.
+- **What would not be the same after it was written back is refused.** `isExact()` compares the whole text. JSON.parse drops a name that is there twice, rounds long
+  numbers and moves names that are numbers, without a word. Never add an exception to it.
+- **A handler is ours only by what it starts.** A new way to start the program has to be known to `whoseIs()`, and the one of before has to stay known: it is in files of users.
+- **No answer has a word of the file.** It can hold tokens: a count, or a word from the list `NotUnderstood`.
+- **A policy is no proof, and none is none either.** The text of the command says so. `reg.exe` starts only for a user who runs `install` or `status`.
 
 ## Rules for the helper that shows a window
 

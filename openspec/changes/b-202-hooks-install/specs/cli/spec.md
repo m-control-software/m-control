@@ -6,7 +6,9 @@
 `mctl hub hooks install`, `remove` and `status` SHALL work for Claude Code, on every profile that the user config
 names, or on the usual config folder when it names none, and with `--profile=<label>` on that one alone. They SHALL
 work with a hub running and with none, and SHALL talk to no hub. The exit code SHALL be 0 when every profile is as the
-command leaves it, and 1 otherwise; for `status` it SHALL be 0 whenever every profile could be read.
+command leaves it, and 1 otherwise; for `status` it SHALL be 0 whenever the settings of every profile could be read and
+understood. A folder that is not there SHALL not be made: `install` says so and exits with 1, except for the usual folder when
+the config names only others.
 
 #### Scenario: No hub
 - **WHEN** no hub runs and the user runs `mctl hub hooks install`
@@ -15,6 +17,10 @@ command leaves it, and 1 otherwise; for `status` it SHALL be 0 whenever every pr
 #### Scenario: A label that the config does not have
 - **WHEN** the user runs `mctl hub hooks status --profile=home`, and no profile has that label
 - **THEN** nothing is read, the usage names the option, and the exit code is 1
+
+#### Scenario: A config that cannot be used
+- **WHEN** the user config is damaged, or its list of profiles breaks a rule, and the user runs one of the three
+- **THEN** no settings file is read or changed, the message names `mctl doctor`, and the exit code is 1
 
 #### Scenario: A checkout
 - **WHEN** `install` is run from a checkout, and no installed m-control is on the machine

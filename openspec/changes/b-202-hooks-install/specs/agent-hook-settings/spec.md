@@ -35,7 +35,9 @@ A second `install` SHALL change no byte of a file and SHALL write no backup. A s
 ### Requirement: What belongs to others is left as it is
 `install` and `remove` SHALL leave every key of the file that is not `hooks`, every event that m-control does not use,
 and every handler that is not its own, also in the same event and the same group, with their values and their order.
-A key that m-control does not know SHALL stay.
+A key that m-control does not know SHALL stay. `remove` after `install` SHALL give back the content of before. Two things
+that hold nothing are excepted: a `hooks` or a list of an event that was empty before may be gone, and a file that `install`
+made stays, as an empty object.
 
 #### Scenario: Another tool has a hook for the same event
 - **WHEN** `hooks.Stop` has a handler of another tool, and the user runs `install` and then `remove`
@@ -46,10 +48,16 @@ A key that m-control does not know SHALL stay.
 - **WHEN** the settings have a key that m-control has never seen, with an object as its value
 - **THEN** it is there after `install`, with the same value
 
+#### Scenario: The form of the file
+- **WHEN** a file in the form that a program writes, with another indent, the line ends of Windows, a byte order mark or no
+  last line, gets the hooks and loses them again
+- **THEN** it has every byte of before
+
 ### Requirement: A backup is made before every change
-Before `install` or `remove` changes a settings file, it SHALL write a copy of the file as it was next to it, readable
-by the same users, with the time in its name, and SHALL say its name. It SHALL keep the newest three of its copies. A
-run that changes nothing SHALL write none.
+Before `install` or `remove` changes a settings file, it SHALL write a copy of the file as it was next to it, with the
+same rights and owner, with the time in its name, and SHALL say its name. On Windows a new file has the rights that its folder
+gives. It SHALL keep the newest three of its copies, and SHALL delete no file with a name that it does not make itself. A
+run that changes nothing SHALL leave none.
 
 #### Scenario: A change
 - **WHEN** `install` changes a settings file
@@ -59,8 +67,13 @@ run that changes nothing SHALL write none.
 - **WHEN** the backup cannot be written
 - **THEN** the settings file is unchanged, and the exit code is 1
 
+#### Scenario: The disk gets full
+- **WHEN** the copy can be written and the new settings cannot
+- **THEN** the settings file is unchanged, and neither a copy nor a part of the new file is left
+
 ### Requirement: A settings file is replaced in one step
-A changed settings file SHALL be there in full or as it was. When the file has changed between the read and the write
+A changed settings file SHALL be there in full or as it was, with the rights and the owner that it had. While another
+program keeps it from being replaced, `mctl` SHALL wait for some seconds at most, and then leave it as it was. When the file has changed between the read and the write
 of `mctl`, nothing SHALL be written, and the message SHALL say to run the command again.
 
 #### Scenario: The agent writes at the same moment
@@ -72,14 +85,20 @@ of `mctl`, nothing SHALL be written, and the message SHALL say to run the comman
 - **THEN** the settings file is the old one or the new one, and never a part
 
 ### Requirement: A file that cannot be understood is left alone
-`install` and `remove` SHALL change nothing, and exit with 1, when a settings file cannot be read, is not valid JSON,
-which includes JSON with comments, is no object, has a `hooks` that is no object of lists, or is a link to another
-file. The message SHALL say which of these it is, and how to add or remove the hook by hand. It SHALL quote nothing of
+`install` and `remove` SHALL change nothing, and exit with 1, when a settings file cannot be read, may not be written to, is
+larger than a megabyte, is not text in UTF-8, is not valid JSON, which includes JSON with comments, is no object, has a
+`hooks` that is no object of lists, has something that would not be the same when it is written back, or is a link to another
+file or a second name of one. A link in the place of the folder is no reason. The message SHALL say which of these it is, and how to add or remove the hook by hand. It SHALL quote nothing of
 the file.
 
 #### Scenario: Comments
 - **WHEN** the settings file is JSON with a comment in it
 - **THEN** it is byte for byte as before, and the message says that it is not plain JSON
+
+#### Scenario: Something that would not survive
+- **WHEN** the settings have a name twice, a number with more digits than fit, or names that are numbers and would change
+  their order
+- **THEN** the file is byte for byte as before, and the message says what kind of thing it is
 
 #### Scenario: A link
 - **WHEN** `settings.json` is a link into a folder of the user's own settings
@@ -90,8 +109,8 @@ the file.
 - **THEN** the other one is changed, the first is named by its label or its number, and the exit code is 1
 
 ### Requirement: remove takes out what m-control wrote, also after an edit
-`remove` SHALL take out every handler that starts the program for hooks of m-control, whatever else the user changed in
-it. It SHALL then take out a group and an event that are empty, and `hooks` when it is empty, only when it has taken
+`remove` SHALL take out every handler whose `args` start the program for hooks of m-control through its launcher, whatever
+else the user changed in it. It SHALL then take out a group and an event that are empty, and `hooks` when it is empty, only when it has taken
 something out of them.
 
 #### Scenario: The user changed the time limit
@@ -103,8 +122,9 @@ something out of them.
 - **THEN** it is there after `remove`
 
 ### Requirement: install puts an edited handler right and says so
-When a handler of m-control differs from what `install` writes, `install` SHALL replace it, and SHALL say how many it
-replaced.
+When a handler of m-control differs from what `install` writes, stands in a group with more than handlers, is there twice, or
+is for an event that is not used any more, `install` SHALL put that right, and SHALL say how many handlers it took out for
+it. The order of the keys in a handler is no difference.
 
 #### Scenario: An edited handler
 - **WHEN** the user changed a handler of m-control and runs `install`
@@ -112,26 +132,38 @@ replaced.
   replaced
 
 ### Requirement: The hooks of agent-status are taken out
-`install` and `remove` SHALL take out every handler that starts the session hook of `agent-status`, through the
-launcher or by a path into a checkout, and SHALL say how many.
+`install` and `remove` SHALL take out every handler whose command starts the session hook of `agent-status` and nothing
+else, through the launcher or by a path into a checkout, and SHALL say how many.
 
 #### Scenario: Hooks from before the installer
 - **WHEN** the settings have the five hooks that `agent-status` wrote with a path into a checkout
 - **THEN** after `install` none of them is there, and the hooks of m-control are
 
+#### Scenario: A command that does more
+- **WHEN** a command of the user runs the session hook of `agent-status` and a program of his own
+- **THEN** it is left as it is
+
 ### Requirement: status says one word for each profile
-`mctl hub hooks status` SHALL say for each config folder one of: not installed, installed, installed and changed by
-hand, old hooks of `agent-status`, the settings cannot be read, the settings cannot be understood. With old hooks next
-to its own it SHALL say both.
+`mctl hub hooks status` SHALL say for each config folder one of: not installed, installed, installed and not as this version
+writes it, or why its settings cannot be read or understood. It SHALL add how many old hooks of `agent-status` are there, and
+that the settings themselves switch every hook off, when they do. It SHALL say which file it is about, and the version of the
+agent that the hooks need.
 
 #### Scenario: Two profiles
 - **WHEN** one profile has the hooks and another has none
 - **THEN** the output has a line for each, with the label of the profile or its number
 
+#### Scenario: Hooks are switched off
+- **WHEN** the settings have the hooks and `disableAllHooks`
+- **THEN** `status` says installed, and that no hook of these settings runs
+
 ### Requirement: A policy that blocks hooks is said, with what cannot be known
 When a managed setting that m-control can see keeps Claude Code from running the hooks of a user, `status` SHALL say
-"blocked by policy" and which setting, and `install` SHALL change nothing, say the same and exit with 1. `remove` SHALL
-work. When it sees none, `status` SHALL say that a policy on the server of the agent may not be visible on this machine.
+"blocked by policy", which setting and where, and `install` SHALL change nothing, say the same and exit with 1. `remove`
+SHALL work, and SHALL look for no policy. Both SHALL say that what was found is no proof: with a policy, that several can
+exist and m-control does not know which one wins, and without one, that a policy on the server of the agent may not be
+visible on this machine. They SHALL say so when a place could not be read. Nothing else in m-control SHALL look for
+one, so that no program is started for it in the background.
 
 #### Scenario: Only managed hooks are allowed
 - **WHEN** a managed setting allows managed hooks only, and the user runs `install`
@@ -142,17 +174,27 @@ work. When it sees none, `status` SHALL say that a policy on the server of the a
 - **THEN** `status` says installed, and that it cannot see a policy of the server
 
 ### Requirement: An agent that is too old for a hook without a shell gets none
-When m-control can tell that the Claude Code of a folder is older than the version that starts a command without a
-shell, `install` SHALL change nothing for it and say so.
+When every Claude Code that runs in a config folder is older than the version that starts a command without a shell,
+`install` SHALL change nothing for that folder and say so. It SHALL start nothing to find out. When none runs there, it
+cannot tell, and `install` goes on.
 
 #### Scenario: An old Claude Code
-- **WHEN** the version that m-control finds is older than that one
+- **WHEN** the only session that runs in the folder is of version 2.1.138
 - **THEN** no file changes, and the message names the version that is needed
+
+#### Scenario: A session from before an update
+- **WHEN** one session of an old version runs in the folder and one of a new version
+- **THEN** the hooks are installed
 
 ### Requirement: No output names a folder of the user
 What these commands print SHALL name a profile by its label, or by the number of its entry in the config, and a file by
-its name. It SHALL hold no path, and nothing that was read from a settings file.
+its name. It SHALL hold no path, no message of an error, which has one, and nothing that was read from a settings file. Of an
+error it MAY name the code of the system. An entry to add by hand SHALL have a word in the place of the home folder.
 
 #### Scenario: A profile with a label
 - **WHEN** the commands run for a profile that the config calls "work"
 - **THEN** the output says "work", and has no folder in it
+
+#### Scenario: Whatever goes wrong
+- **WHEN** the config or a settings file cannot be used, and it holds a name or a token
+- **THEN** the output has neither of them, and no folder

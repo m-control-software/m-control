@@ -90,6 +90,8 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
   notification. The payload stays in the program (`apps/hook/report.js`), and no file gets any of it. The credential of the hooks is
   only in the memory of the hub, which hands it out over the local channel for each event. It is in no settings file of an
   agent, so there is no hook of the type `http`.
+- **A settings file of an agent can hold tokens, and belongs to the user.** Only `mctl hub hooks` changes one, when he says so. What it cannot write
+  back exactly it leaves alone, its copy is next to the file with the same rights, and no output has a word of it.
 - **No request to the hub gets past the gate** (`apps/hub/src/domain/gate.ts`), whatever its kind, and no
   answer has a header that lets another origin in.
 - **What a device sees of a session is decided in one place,** `viewOf()` in `apps/hub/src/domain/view.ts`. A

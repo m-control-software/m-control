@@ -33,6 +33,11 @@ to people and scripts, exit codes and `--json` included, is in
   `withDemoCommands()` of core too.
 - `mctl hub hooks try` starts the program of `apps/hook` as an agent does, through the launcher in an installed copy, and asks the hub whether its count of trials has grown: the
   program itself must say nothing. It has no demo, so it is not in `withDemoCommands()`. `commandOf()` in `apps/mctl/src/commands/hub-hooks.ts` is what goes into the settings of an agent.
+- `mctl hub hooks install`, `remove` and `status` change the settings of Claude Code: the words are in `apps/mctl/src/commands/hub-hooks-settings.ts`, the text in `packages/agents`.
+  Their output has no path, no text of the file and no message of an error, which has both. A label is allowed there, and nowhere else.
+- **A file of another program is changed only through `apps/mctl/src/foreign-file.ts`:** a copy, a new file next to it, one look, one rename. It knows no agent and no
+  format, and has to stay so. It deletes only what it made itself. `apps/mctl/test/foreign-file.test.ts` lets every single call fail, and ends after each: a new call is in that test by itself
+  when its name is in `CALLS` there.
 - `mctl autostart` writes one value below `HKEY_CURRENT_USER` with reg.exe, and its text has no name of a user in it. Nothing else may write there, and a test
   gives a key of its own (`M_CONTROL_AUTOSTART_KEY`). What `mctl doctor` says of it has no path.
 - The program of the autostart reads what `mctl hub status` prints: see `HubState` in `apps/kiosk/src/Rules.cs` before you change those words.

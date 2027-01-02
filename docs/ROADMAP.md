@@ -124,7 +124,7 @@ This section keeps the detail.
 |------|------|--------|
 | `packages/core` | Tool runtime: discovery, config, runner, events. Unchanged contracts. | yes |
 | `packages/contracts` | zod schemas: hub API, WS events, `AgentSession`, `AttentionItem`, capability contracts. Exports TS types and JSON Schema. | yes, with the core of a session; `AttentionItem` comes with B-209, capabilities with B-401 |
-| `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | yes, with the session model (B-201), the reader of Claude's session files (B-109) and of the end of its logs (B-203) |
+| `packages/agents` | Agent observers (Claude, Copilot, Grok Build, Codex), the status derived from them, and what the hook installer writes for each agent. Pure TS, opens no port. | yes, with the session model (B-201), the reader of Claude's session files (B-109) and of the end of its logs (B-203), and with the hooks of Claude Code (B-202) |
 | `packages/tokens` | The design as data: colours, type, sizes, motion, fonts, and what each session status looks like. Its build makes the CSS from it, because a later client, such as a watch, cannot read CSS. | yes |
 | `apps/hub` | The daemon. Hexagonal: `domain/` (pure), `app/` (use cases), `adapters/` (http, ws, sqlite, notifications, drivers, and one that runs the observers of `packages/agents`), and an entry point. Also serves the built dashboard. | yes, with its health (B-104), also in an installed version (B-116), with devices and scopes (B-114), with the event stream (B-115) and with the page of the dashboard (B-105), with its store (B-119) and with the sessions of Claude Code (B-109) |
 | `apps/dashboard` | The web UI. | yes: it signs a browser in (B-105), has its shell (B-124), follows the stream (B-123) and has a tile for each session (B-125) |
@@ -456,6 +456,6 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
 | Someone already built most of it | B-029 looks at the market and its code before the hub is written (D-16) |
 | Scope creep | Phases with exit criteria; anything new enters as an `idea` item |
 | Regressions in device profiles and client packs | Phase 0 baselines and compare runs on the work machine; core contracts change additively only |
-| Claude hooks that were set up before ADR-0016 still point into the checkout | Set them up once more after the first versioned install (O-12); from then on they start through the launcher. B-202 replaces them with `mctl hub hooks install`, which migrates and re-registers the hooks |
+| Claude hooks that were set up before ADR-0016 still point into the checkout | Set them up once more after the first versioned install (O-12); from then on they start through the launcher. `mctl hub hooks install` and `remove` take them out (B-202) |
 | Groundwork takes so long that nothing useful appears | Only a marked subset of Phase 0 blocks Phase 1; design starts in parallel; Phase 3 and 4 can swap |
 | Windows-specific behaviour (toasts, autostart, kiosk window placement) | Spikes in Phase 1 and Phase 2 on the real machine; the Windows CI job |

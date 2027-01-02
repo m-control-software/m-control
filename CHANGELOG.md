@@ -9,8 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **The hub takes what the hooks of Claude Code say, and `mctl hub hooks try` says how long that takes.** Nothing installs such a hook yet: that is the next step, so your
-  settings and your tiles stay as they are. Where a hook runs, it will name the kind of a wait that the files of Claude Code leave open, such as a dialog, and a notification can
+- **`mctl hub hooks install`, `remove` and `status` put the hooks of m-control into the settings of Claude Code, and take them out.** For every profile of the config, or for one with
+  `--profile=<label>`. Nothing is installed by itself. `install` adds two hooks to `settings.json`, after a copy next to it, of which it keeps three. Everything else in that file stays as it is, and a file that could not
+  be written back exactly is left alone: with comments, a link, a name that is there twice. The copies hold what the file holds, tokens too.
+  `install` and `remove` also take out the old hooks of `agent-status`, each of which started a PowerShell. `status` says "blocked by policy" when it sees one on this computer, and `install` then changes nothing. That it sees
+  none is no proof. A session that runs takes the hooks over by itself, which was seen on Linux. They need Claude Code 2.1.139 or later. The specs are `agent-hook-settings`, `cli` and `installation`.
+- **The hub takes what the hooks of Claude Code say, and `mctl hub hooks try` says how long that takes.** Where a hook runs, it names the kind of a wait that the files of Claude Code leave open, such as a dialog, and a notification can
   make a tile say "probably waits" when the files show nothing. No hook ever takes a wait away that the files show.
   `mctl hub hooks try` runs the program five times as an agent does, and says whether the hub got the event and how many milliseconds it took. Run it with the hub and without one.
   **What a hook sends:** the name of the event, the id of the session and the type of a notification, and nothing else of what the agent hands it: no prompt, no command, no path, no name
