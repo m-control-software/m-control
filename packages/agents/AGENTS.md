@@ -5,37 +5,38 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 
 ## What is in it
 
-| File                                          | What it does                                                                                                                                                      |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/agents/src/facts.ts`                | The shapes: what a source says about a session                                                                                                                    |
-| `packages/agents/src/status.ts`               | The table: facts in, status out. One pure function                                                                                                                |
-| `packages/agents/src/identity.ts`             | What names a session, when a reading belongs to one, and its id for the clients                                                                                   |
-| `packages/agents/src/history.ts`              | What takes more than one reading: an unread result, a dialog, since when                                                                                          |
-| `packages/agents/src/sessions.ts`             | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old                                                                 |
-| `packages/agents/src/check.ts`                | What a source gave, checked once and copied                                                                                                                       |
-| `packages/agents/src/sources.ts`              | Reads every source by itself, each with its own timer, limit and state. What the hub uses                                                                         |
-| `packages/agents/src/claude-registry.ts`      | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions                                    |
-| `packages/agents/src/claude-file.ts`          | The text of one session file to a reading. Every field that leaves a file is picked here                                                                          |
-| `packages/agents/src/claude-log.ts`           | The text of the end of a log to its last message. Every field that leaves a log is picked here                                                                    |
-| `packages/agents/src/claude-logs.ts`          | When the end of a log is read for a status                                                                                                                        |
-| `packages/agents/src/claude-find.ts`          | Which log belongs to a session, for the status and for a conversation                                                                                             |
-| `packages/agents/src/claude-conversation.ts`  | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
-| `packages/agents/src/claude-conversations.ts` | A part of a log for one request: its limits, its cursors, its slices                                                                                              |
-| `packages/agents/src/conversation.ts`         | What is asked of a source that can read conversations, and what it answers                                                                                        |
-| `packages/agents/src/clock.ts`                | Both clocks and the timers, which the hub hands in                                                                                                                |
-| `packages/agents/src/one-at-a-time.ts`        | One read of a conversation at a time for the whole hub, with a limit for each request                                                                             |
-| `packages/agents/src/profiles.ts`             | The section `agents` of the user config: the folders of each agent, their labels, and what names them in an id                                                    |
-| `packages/agents/src/claude-settings.ts`      | Which config folder is read while the config names none, and whether start times are off                                                                          |
-| `packages/agents/src/processes.ts`            | From "is the PID there" and two start times to what the process is                                                                                                |
-| `packages/agents/src/start-times.ts`          | What is said to the one PowerShell that knows start times on Windows, and how it lives                                                                            |
-| `packages/agents/src/node/`                   | The only code that opens files and starts a program: a few lines each                                                                                             |
-| `packages/agents/src/index.ts`                | `claudeSources()` puts the reader together for this machine, one source for each profile                                                                          |
+| File | What it does |
+|---|---|
+| `packages/agents/src/facts.ts` | The shapes: what a source says about a session |
+| `packages/agents/src/status.ts` | The table: facts in, status out. One pure function |
+| `packages/agents/src/identity.ts` | What names a session, when a reading belongs to one, and its id for the clients |
+| `packages/agents/src/history.ts` | What takes more than one reading: an unread result, a dialog, since when |
+| `packages/agents/src/sessions.ts` | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old |
+| `packages/agents/src/check.ts` | What a source gave, checked once and copied |
+| `packages/agents/src/sources.ts` | Reads every source by itself, each with its own timer, limit and state. What the hub uses |
+| `packages/agents/src/claude-registry.ts` | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions |
+| `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
+| `packages/agents/src/claude-log.ts` | The text of the end of a log to its last message. Every field that leaves a log is picked here |
+| `packages/agents/src/claude-logs.ts` | When the end of a log is read for a status |
+| `packages/agents/src/claude-find.ts` | Which log belongs to a session, for the status and for a conversation |
+| `packages/agents/src/claude-conversation.ts` | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
+| `packages/agents/src/claude-conversations.ts` | A part of a log for one request: its limits, its cursors, its slices |
+| `packages/agents/src/conversation.ts` | What is asked of a source that can read conversations, and what it answers |
+| `packages/agents/src/clock.ts` | Both clocks and the timers, which the hub hands in |
+| `packages/agents/src/one-at-a-time.ts` | One read of a conversation at a time for the whole hub, with a limit for each request |
+| `packages/agents/src/profiles.ts` | The section `agents` of the user config: the folders of each agent, their labels, and what names them in an id |
+| `packages/agents/src/claude-settings.ts` | Which config folder is read while the config names none, and whether start times are off |
+| `packages/agents/src/processes.ts` | From "is the PID there" and two start times to what the process is |
+| `packages/agents/src/start-times.ts` | What is said to the one PowerShell that knows start times on Windows, and how it lives |
+| `packages/agents/src/window.ts` | What is said to the PowerShell that shows a window or opens a folder on Windows, and what is believed of its one line |
+| `packages/agents/src/node/` | The only code that opens files and starts a program: a few lines each |
+| `packages/agents/src/index.ts` | `claudeSources()` puts the reader together for this machine, one source for each profile |
 
 What the reader of Claude Code promises is the spec `claude-sessions`.
 
 ## Rules
 
-- **Nothing here writes to a session,** starts an agent or changes a file of one. It only looks.
+- **Nothing here writes to a session,** starts an agent or changes a file of one. It only looks. What it starts for the user, and only when he asks, is in `window.ts`.
 - **It opens no port, prints nothing and logs nothing.** A fault goes to the function that the hub hands in. The text of
   an error can hold a path or a credential, so it is in no state that a client can get.
 - It imports the types of `contracts`, `core` for its errors, and Node built-ins. No zod: `pnpm boundaries` refuses it.
@@ -43,6 +44,19 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 - **A status comes from the table only.** A reader hands in facts and never a status.
 - **Only a process that is gone, or the word of the source, ends a session.** A session that is missing from a list, a
   folder that is not there and a read that failed say nothing about it.
+
+## Rules for the helper that shows a window
+
+- **There is one PowerShell for each request** (`packages/agents/src/node/window.ts`), and it ends by itself or after ten seconds. It is never the helper for
+  start times: a fault there costs the status of every tile.
+- **It asks Windows with `SetWindowVisualState` of UI Automation, and with nothing else.** Every plain request only flashed the taskbar. Inside that
+  call the code of Microsoft sends one reserved key, 0xB9. Nothing here sends a key, attaches to another thread, changes a setting or compiles code.
+- **A window is asked for the state that it has:** `Normal` makes a large one small. `shown` is about the window that has the focus, never about a process or
+  what a call returned.
+- **The folder is on its input, never on its command line,** which every program of the user can read. The check that it is a folder on a fixed disk stands right
+  before Explorer is started, because Explorer runs a file. Do not move it into the hub: a drive can hang, and only the helper can be ended.
+- **Its answer is two words from lists.** Anything else is `failed`, and nobody is told what it was.
+- Only Windows can show whether it works: `scripts/smoke-front.mjs`.
 
 ## Rules for a reader
 

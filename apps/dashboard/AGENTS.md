@@ -61,6 +61,8 @@ For work in this folder, on top of the root `AGENTS.md`. The page of m-control, 
   elements, or a text could hold up the page while somebody waits. Only `Conversation` (`hub/conversation.ts`) has the text, only while the
   session is open. Never put it into a storage, an address, a title or the console.
 - An open session says more than its tile, and never more than is known: what waits is lit by the status alone, never by the log.
+- **Of the two buttons of an open session, only the outcome `shown` says that something is in front** (`actedWords()` in `src/session/words.ts`). Every
+  word of the contract has its sentence there, and a page of the kitchen sink.
 - What covers the lane (`OpenSession.isWhole`) shows `mc-wait-line`: a wait that begins has to be seen at once.
 - **What follows the size of the window does it in the event `resize`,** and by a `ResizeObserver` only for the rest: Chrome can
   tell that one a frame or two later, and draws the old sizes until then. The event too can come a frame after the size, so a check

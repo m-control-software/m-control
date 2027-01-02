@@ -111,7 +111,7 @@ behind. A scheme for browsers and the window of B-108 need no key either, and ar
 line. It reads its input, answers one line and ends. The hub ends it after 10 s. One runs at a time.
 
 - **Measured:** a window in 490 to 550 ms, the first in 1100. A folder in 1360 to 1410 ms, the first in 3480.
-- **Its input is digits, and for a folder one line with the path.** Nothing of a session is on its command line,
+- **Its input is digits, and for a folder one line with the path, in UTF-8.** Nothing of a session is on its command line,
   where every program of the user can read it.
 - **Its answer is one line of words from lists,** read with one pattern. Anything else is `failed`.
 - _Not the helper for start times:_ a fault there costs the status of every tile.
@@ -179,7 +179,8 @@ line. It reads its input, answers one line and ends. The hub ends it after 10 s.
 - **The names:** "Show the terminal", "Show VS Code" or "Show the Claude app", by `surface`; "Show its window" when
   that is not known. "Open the folder".
 - **While it waits:** both are disabled, and a line says "Looking for the window." or "Opening the folder."
-- **One sentence below the buttons, in a live region.** `<program>` is "Windows Terminal", "VS Code", "the Claude
+- **One sentence in a live region,** in the place of "m-control only watches this session" above the buttons, so that it
+  moves neither of them away from the finger. In the whole window it is one line below the head. `<program>` is "Windows Terminal", "VS Code", "the Claude
   app", "Explorer" or "its window":
 
   | Outcome | Sentence |
@@ -258,7 +259,8 @@ Advice: **A, and the follow-up below for the window of B-108.** Going from A to 
 - **VS Code, the desktop app and a window "as administrator" were not tried.** A program that is not in the list of
   the helper is "its window".
 - **`not-found` will be common** for a terminal that was not opened as Windows Terminal first.
-- **The walk over the parents and the helper that brings a window have not run as one script.**
+- **The walk over the parents and the call that brings a window run as one script in `smoke-front`,** in a plain console and in
+  Windows Terminal. They took 0.8 to 0.9 s, and the first one 1.6 s. A folder took 1.6 s, and the first one 4.6 to 6.1 s.
 - **CI:** `Windows, checks` has 600 s. The smoke adds about 20 s. The implementer reports the time of that job.
 
 ## What the owner checks on his Windows
