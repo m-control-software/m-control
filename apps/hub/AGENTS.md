@@ -62,7 +62,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
   of an error about it goes into the log but `describeFault()`. A config that cannot be used never stops the hub. It says so with the
   notice `config-not-used`, in its log and in its `status`. A demo hub does not open the file.
 - **Of the reading, the log has words from lists, numbers and a PID:** `claude-folder`, `start-times`, `source-failed`,
-  `session-not-read`, `session-not-shown`, `config-not-used` and `session-log-not-read`, which is about the log of a chat. A profile is
+  `session-not-read`, `session-not-shown`, `config-not-used`, `claude-folder-not-read` and `session-log-not-read`, which is about the log of a chat. A profile is
   named by its source, which has the number of its entry, and never by its label. Its word `too-many-folders` comes once. No path, no folder, no title, and of an error only `describeFault()`.
 - **On Windows the reader starts one PowerShell,** with the first session. It ends when the hub ends, in whatever way, because its
   input ends then: hand that pipe to nobody. A stop waits for nothing of it.
@@ -137,7 +137,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
   update replaces a hub that runs, but one that nobody can end outlives its folder.
 - **Everything that a stop does fits into five seconds.** The store closes after the server, because requests write to
   it, and before the log says `stopped`. The process ends last, with
-  `process.exit`: that frees the names it holds.
+  `endProcess()`: that frees the names it holds. Never `process.exit` once sessions are read: it waits for a file that hangs, for ever.
 - **A stop ends the streams first,** with 1001, and cuts after half a second whoever does not answer. To the server a
   stream is an idle connection, so without that it would end without a code.
 - The commands `status` and `stop` of the channel and their fields stay as they are: an older `mctl` has to

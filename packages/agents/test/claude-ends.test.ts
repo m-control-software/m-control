@@ -398,6 +398,41 @@ describe('a dialog', () => {
     expect(await late.until(3000)).toEqual([WAITS, WAITS, WAITS]);
   });
 
+  it('that stopped a turn before the hub started is one without its call too, when that turn was young', async () => {
+    for (const [ago, tile] of [
+      [1000, WAITS],
+      [1001, 'idle?'],
+    ] as const) {
+      const chat = new Chat().answered().writes('user', undefined, { ago });
+      // The hub starts half a minute later.
+      chat.opensDialog();
+      await chat.clock.pass(30_000);
+      expect([ago, await chat.first()]).toEqual([ago, tile]);
+    }
+  });
+
+  it('is taken for a wait when it is a menu right after Esc or a denied permission', async () => {
+    for (const denied of [false, true]) {
+      const chat = new Chat().answered().says('idle');
+      await chat.first();
+      await chat.until(1000);
+      chat.prompts();
+      await chat.until(4000);
+      if (denied) chat.calls();
+      await chat.until(8500);
+      // What both leave in the log.
+      chat.says('idle').writes('user');
+      await chat.until(9200);
+      chat.opensDialog();
+      // The first read after it looks at the log twice.
+      await chat.until(10_400);
+      expect(await chat.until(13_000)).toEqual([WAITS, WAITS, WAITS]);
+      chat.says('idle');
+      await chat.until(14_000);
+      expect(await chat.until(16_000)).toEqual(['idle', 'idle']);
+    }
+  });
+
   it('that stops a turn is a wait without its call in the log, which a terminal on Windows can hold back', async () => {
     for (let offset = 0; offset < 1000; offset += 100) {
       const chat = new Chat().answered().says('idle');
