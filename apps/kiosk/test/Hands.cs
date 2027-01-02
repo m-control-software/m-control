@@ -9,7 +9,7 @@
 //   type               begins to type, a letter about every 100 ms: the looks at the keyboard in between take most of it
 //   letters            types on to 50 letters at least, stops, and says `<sent> <arrived>`. `lost-to <window>` stands for every moment without the keyboard
 //   tap <x> <y>        a finger, in real pixels
-//   mouse <x> <y>      a click
+//   mouse <x> <y>      a click. Not within half a second after a finger: Chrome takes it for one that Windows has made from the finger, and drops it
 //   drag <x> <y> <dy>  a finger that moves
 //   hold <x> <y> <ms>  a finger that stays
 //   cpu <process>      how much of the processor this process has used so far, in milliseconds

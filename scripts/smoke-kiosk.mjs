@@ -1,4 +1,3 @@
-/* eslint-disable */
 // The window that covers one screen (apps/kiosk) on a real Windows, with the real WebView2 and the built hub. `pnpm verify` runs it
 // after the build. Only here does anything touch the window: a finger, while somebody types in another window.
 //
@@ -6,6 +5,7 @@
 //   2. Only a demo hub, and then none: the window shows its own page, also after that page was ended by force. The hub starts:
 //      the dashboard comes, signed in.
 //   3. Taps and a click of the mouse, while somebody types elsewhere: the page reacts, and every letter arrives there.
+//      Left alone, neither the window nor its WebView2 keeps the processor busy.
 //   4. The page asks for another address and another window, and gets neither.
 //   5. When the window gets the keyboard all the same, its log says who had it, and it goes back.
 //   6. The hub stops and starts: the dashboard comes back, as the same device.
@@ -62,7 +62,12 @@ if (!existsSync(mctlFile)) {
 /** Longer than anything takes. */
 const LIMIT = 40_000;
 /** How long the window is left alone, to see what it does at rest. */
-const REST = 10_000;
+const REST = 3_000;
+/**
+ * How much of the processor all of them together may use in that time, in milliseconds. At rest it is about 20 in CI. Something
+ * that runs in a loop takes a whole processor, so most of REST.
+ */
+const MOST_AT_REST = 600;
 /** The only screen of a runner. It is the primary one, so it has to be named. */
 const SCREEN = '\\\\.\\DISPLAY1';
 
@@ -215,6 +220,17 @@ async function endProcess(browser, kind) {
   process.kill(processInfo.find(({ type }) => type === kind).id);
 }
 
+/** What the window and each process of its WebView2 have used of the processor so far, in milliseconds. */
+async function usedBy(window, browser, hands) {
+  const session = await browser.newBrowserCDPSession();
+  const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+  await session.detach();
+  return new Map([
+    [window.pid, Number(await hands.do(`cpu ${window.pid}`))],
+    ...processInfo.map(({ id, cpuTime }) => [id, cpuTime * 1000]),
+  ]);
+}
+
 const TYPED_IN = 'somebody types here';
 /** Every letter has arrived, and the keyboard was nowhere else for a moment. */
 function assertNoLoss(letters) {
@@ -222,43 +238,6 @@ function assertNoLoss(letters) {
   assert.ok(Number(sent) >= 50, `only ${sent} letters were typed`);
   assert.equal(`${arrived}${lost}`, sent, `of ${sent} letters: ${letters}`);
   return sent;
-}
-
-// EXPERIMENT, not for main.
-async function clicksAfterFinger(hands, page, label) {
-  await page.evaluate(() => {
-    globalThis.seen = [];
-    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click'])
-      addEventListener(
-        type,
-        (e) => globalThis.seen.push([type, e.pointerType, e.timeStamp]),
-        true
-      );
-  });
-  for (const finger of ['drag 900 600 -150', 'tap 900 600'])
-    for (const wait of [0, 150, 300, 400, 450, 500, 600, 900]) {
-      const results = [];
-      for (let i = 0; i < 3; i++) {
-        await pause(700);
-        await page.evaluate(() => globalThis.seen.splice(0));
-        await hands.do(finger);
-        await pause(wait);
-        await hands.do('mouse 900 300');
-        const seen = await page.evaluate(() => globalThis.seen.splice(0));
-        const last = seen
-          .filter(([, kind, at]) => kind === 'touch' && at)
-          .at(-1);
-        const mouse = seen.find(
-          ([type, kind]) => type === 'pointerdown' && kind === 'mouse'
-        );
-        results.push(
-          mouse ? `came after ${Math.round(mouse[2] - last?.[2])}` : 'LOST'
-        );
-      }
-      console.log(
-        `    EXP ${label} ${finger} +${wait} ms: ${results.join(', ')}`
-      );
-    }
 }
 
 async function check() {
@@ -278,26 +257,6 @@ async function check() {
   hub('start', '--demo');
   const hands = await started.add(startHands, (one) => one.end());
   assert.equal(await hands.do('click'), TYPED_IN);
-  {
-    const plain = await chromium.launch({
-      channel: 'chrome',
-      headless: false,
-      args: ['--kiosk', '--window-position=0,0'],
-    });
-    const context = await plain.newContext({ viewport: null });
-    const other = await context.newPage();
-    await other.setContent(
-      '<body style="margin:0"><div style="height:9000px">nothing of ours</div>'
-    );
-    await pause(2000);
-    console.log(
-      `    EXP size ${await other.evaluate(() => `${innerWidth}x${innerHeight} at ${screenX},${screenY}`)}`
-    );
-    await clicksAfterFinger(hands, other, 'plain Chrome');
-    await plain.close();
-    await pause(500);
-    await hands.do('click');
-  }
   await hands.do('type');
   const options = [
     `--node=${process.execPath}`,
@@ -357,36 +316,17 @@ async function check() {
     `a click and 4 taps opened what they hit, and ${taps} of ${taps} letters arrived`
   );
 
-  const cdp = await browser.newBrowserCDPSession();
-  const use = async () => {
-    const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
-    return [
-      Number(await hands.do(`cpu ${window.pid}`)),
-      ...processInfo.map(({ type, id, cpuTime }) => [
-        type,
-        id,
-        Math.round(cpuTime * 1000),
-      ]),
-    ];
-  };
-  const from0 = await use();
-  for (const second of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-    await pause(1000);
-    const now = await use();
-    console.log(
-      `    EXP rest ${second} s: window ${now[0] - from0[0]}, ${now
-        .slice(1)
-        .map(
-          ([type, id, ms]) =>
-            `${type} ${ms - (from0.slice(1).find((one) => one[1] === id)?.[2] ?? 0)}`
-        )
-        .join(', ')}`
-    );
-  }
-  done(`at rest ${REST}`);
-  await clicksAfterFinger(hands, page, 'our window');
-  done('experiment');
-  await page.evaluate(() => (location.hash = '#/settings'));
+  const before = await usedBy(window, browser, hands);
+  await pause(REST);
+  const after = await usedBy(window, browser, hands);
+  const [own, ...others] = [...after].map(([id, ms]) =>
+    Math.round(ms - (before.get(id) ?? 0))
+  );
+  const rest = `at rest the window used the processor for ${own} ms in ${REST / 1000} s, and its WebView2 for ${others.join(' + ')} ms`;
+  assert.ok(others.length > 0, 'the processes of WebView2 were not found');
+  const all = others.reduce((sum, ms) => sum + ms, own);
+  assert.ok(all < MOST_AT_REST, rest);
+  done(rest);
 
   const address = page.url();
   await page.evaluate(() => {
