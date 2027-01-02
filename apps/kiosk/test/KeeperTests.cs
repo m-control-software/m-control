@@ -94,9 +94,17 @@ namespace MControl.Kiosk.Tests
             }
         }
 
-        private static Process StartHub()
+        /// <summary>A process that stands for the hub. It ends with its test, also when that one fails.</summary>
+        private sealed class Hub : IDisposable
         {
-            return Process.Start(new ProcessStartInfo(node, "-e \"setInterval(() => {}, 1000)\"") { UseShellExecute = false, CreateNoWindow = true });
+            private readonly Process process =
+                Process.Start(new ProcessStartInfo(node, "-e \"setInterval(() => {}, 1000)\"") { UseShellExecute = false, CreateNoWindow = true });
+            public int Id { get { return process.Id; } }
+            public void Dispose()
+            {
+                if (!process.HasExited) process.Kill();
+                process.Dispose();
+            }
         }
 
         /// <summary>At rest the program does nothing. What it asks `mctl` costs another process, so its own time does not show it.</summary>
@@ -110,8 +118,9 @@ namespace MControl.Kiosk.Tests
         private static void IsNextTry(Place place)
         {
             place.UntilLogged("(2 of 3)");
-            string log = place.Logged;
-            if (log.IndexOf("(1 of 3)") != log.LastIndexOf("(1 of 3)")) throw new Exception("its own hub was taken for one of somebody else: " + log);
+            // Not in the log: a line that comes twice is written once. The next start is 15 seconds away.
+            int starts = Array.FindAll(place.Calls, delegate(string call) { return call == "hub start"; }).Length;
+            if (starts != 1) throw new Exception("its own hub was taken for one of somebody else, after " + starts + " starts");
         }
 
         private static Thread Test(string name, Action<Place> body) { return Test(name, body, 60000); }
@@ -179,7 +188,7 @@ namespace MControl.Kiosk.Tests
             }));
             all.Add(Test("a hub runs: nobody is asked again until it ends, and a stop from before is over", delegate(Place place)
             {
-                using (Process hub = StartHub())
+                using (Hub hub = new Hub())
                 {
                     place.Runs(hub.Id);
                     // The clock was set back since: the stop seems to be the later one.
@@ -189,35 +198,32 @@ namespace MControl.Kiosk.Tests
                     Thread.Sleep(RestMs);
                     IsOneQuestion(place);
                     place.HasCrashed(now);
-                    hub.Kill();
                 }
                 place.UntilLogged("(1 of 3)");
             }));
             all.Add(Test("stopped while mctl says that the hub runs: that stop counts", delegate(Place place)
             {
-                using (Process hub = StartHub())
+                using (Hub hub = new Hub())
                 {
                     place.Runs(hub.Id);
                     place.UserStopsAtQuestion(1);
                     place.Keeper.Start();
                     place.UntilLogged("is looked after");
                     place.HasCrashed(now);
-                    hub.Kill();
                 }
                 place.UntilLogged("the hub was stopped, and stays so");
             }));
             all.Add(Test("the user logs off, and Windows ends the hub: that is no crash", delegate(Place place)
             {
-                using (Process hub = StartHub())
+                using (Hub hub = new Hub())
                 {
                     place.Runs(hub.Id);
                     place.Keeper.Start();
                     place.UntilLogged("is looked after");
                     place.Keeper.Leave();
                     place.HasCrashed(now);
-                    hub.Kill();
-                    place.UntilLogged("the hub ended");
                 }
+                place.UntilLogged("the hub ended");
                 // Without the logoff it would look after three seconds.
                 Thread.Sleep(5000);
                 IsOneQuestion(place);
