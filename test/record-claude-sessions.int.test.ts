@@ -91,6 +91,7 @@ class Run {
   readonly child: ChildProcess;
   text = '';
   #read = 0;
+  readonly #closed: Promise<unknown>;
   readonly opened = path.join(dir, 'opened.txt');
 
   constructor(args: string[] = [], patch = '') {
@@ -128,6 +129,7 @@ class Run {
         },
       }
     );
+    this.#closed = new Promise((resolve) => this.child.on('close', resolve));
     for (const stream of [this.child.stdout!, this.child.stderr!])
       stream.on('data', (d: Buffer) => (this.text += d.toString('utf8')));
   }
@@ -150,9 +152,9 @@ class Run {
   press(line = '') {
     this.child.stdin!.write(`${line}\n`);
   }
+  /** With all that it said: its last words can come after its end. */
   async exit() {
-    if (this.child.exitCode === null)
-      await new Promise((resolve) => this.child.on('exit', resolve));
+    await this.#closed;
     return this.child.exitCode;
   }
   get file() {
@@ -162,17 +164,18 @@ class Run {
       'claude-code-sessions-1.jsonl'
     );
   }
+  /** Its whole lines: one can be on its way. */
   get recording(): Line[] {
     return fs
       .readFileSync(this.file, 'utf8')
-      .trim()
       .split('\n')
+      .slice(0, -1)
       .map((l) => JSON.parse(l) as Line);
   }
   /** Waits for a line of the recording. A computer that is busy can need seconds for it. */
-  async records(what: string, is: (line: Line) => boolean) {
+  async records(what: string, is: (line: Line) => boolean, count = 1) {
     for (let i = 0; i < 20 * 50; i++) {
-      if (this.recording.some(is)) return;
+      if (this.recording.filter(is).length >= count) return;
       await wait(20);
     }
     throw new Error(
@@ -249,6 +252,10 @@ class Session {
     await ended(this.#child);
   }
 }
+/** A program runs, and on Windows PowerShell has said since when. */
+const isStart = ({ alive, start }: Line) =>
+  alive === true && (!windows || start !== null);
+
 describe('the guide', () => {
   it('leads through every step in a terminal, and writes the recording', async () => {
     const run = new Run();
@@ -289,6 +296,11 @@ describe('the guide', () => {
       pids.push(mine.pid);
       return mine;
     };
+    const end = async (file: 'removed' | 'left') => {
+      // Nobody can tell the start time of a program that has ended, and PowerShell can be slow.
+      await run.records('when it was started', isStart, pids.length);
+      await mine!.end(file);
+    };
     const acts: Record<string, () => Promise<void>> = {
       'new-session': async () => {
         start('first');
@@ -308,24 +320,24 @@ describe('the guide', () => {
         mine!.newChat('second-session');
         await run.see('>> The beginning of this chat is not in the recording.');
       },
-      'normal-end': () => mine!.end('removed'),
+      'normal-end': () => end('removed'),
       'failed-turn': async () => {
         const s = start('failed');
         s.logs({ type: 'assistant', isApiErrorMessage: true });
         await run.records('the failure', (l) =>
           Boolean(l.lines?.some((of) => of.isApiErrorMessage))
         );
-        await s.end('removed');
+        await end('removed');
       },
       'window-closed': async () => {
         await turn(start('closed'), 'busy');
-        await mine!.end('removed');
+        await end('removed');
       },
       'forced-end': async () => {
         await turn(start('forced'), 'busy');
         await run.see(windows ? 'taskkill /F /PID ' : 'kill -9 ');
         await run.see(String(mine!.pid));
-        await mine!.end('left');
+        await end('left');
       },
     };
 
@@ -373,16 +385,16 @@ describe('the guide', () => {
     run.press('y');
     expect(await run.see('Keep it?')).toContain('peerToken');
     run.press('n');
-    const end = await run.see(
+    const last = await run.see(
       'Remove-Item'.slice(0, windows ? 11 : 0) || 'rm -r'
     );
     expect(await run.exit()).toBe(0);
-    expect(end.match(/: recorded$/gm)).toHaveLength(19);
-    expect(end).toContain('nothing is in it that should not be there');
-    expect(end).toContain(
+    expect(last.match(/: recorded$/gm)).toHaveLength(19);
+    expect(last).toContain('nothing is in it that should not be there');
+    expect(last).toContain(
       path.join('~', 'm-control-recording', 'claude-code-sessions-1.jsonl')
     );
-    expect(end).toContain('--part=apps');
+    expect(last).toContain('--part=apps');
 
     // Not a word of what was read, no folder, and nothing of the session elsewhere.
     const text = fs.readFileSync(run.file, 'utf8');
@@ -416,7 +428,7 @@ describe('the guide', () => {
     expect(
       lines.filter((l) => l.alive === false).map((l) => l.process)
     ).toEqual(pids.map((pid) => `P${numbers.indexOf(pid) + 1}`));
-    const starts = lines.filter((l) => l.alive === true);
+    const starts = lines.filter(isStart);
     expect(starts).toHaveLength(4);
     if (windows) {
       // Windows says itself when each was started: about when this test did it.

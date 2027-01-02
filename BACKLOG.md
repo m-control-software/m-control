@@ -1719,6 +1719,7 @@ From its verifier (#86).
 Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; the texts say what the code does; and the two points of B-208 are done or decided.
 Merged on 2027-01-02 as 7c35dde (#94), checked by the orchestrator; three full attempts of CI. A file that hangs costs its own session after a second, and the stop ends by force when a read still hangs: nothing else can take a thread back. The two failures of the recorder test had two causes, both reproduced and fixed.
 Decided and left: a folder whose list hangs takes its own sessions along; while two files hang nothing more is opened; the page says nothing about the folder of `CLAUDE_CONFIG_DIR`, only `mctl` does, because that is a new kind of notice in the contract.
+Its new recorder test had a fault of its own on Windows, seen twice in about 12 runs and once on `main` (67b2aac): a program could end before PowerShell had said when it was started. Fixed the same night as 9f1c890 (#96), with the cause made to happen on purpose; three full attempts of CI. The recorder itself was right.
 
 ### B-140 · The words "Done, not read" say too much
 `done` · S · deps: B-203
@@ -1899,6 +1900,9 @@ From its verifier and its implementers (#90).
 - In the steps, a note such as "summarised" stands above texts that came before it.
 - In the whole window a long answer with much code shows only a third more than beside the lane. Two columns of text would help, and Chrome cuts long code there: try it on the Xeneon first.
 - What the owner types in VS Code, the desktop app and Remote Control has been seen in no recording. Look at a prompt from each.
+- From B-139, which came together with it: no test notices when the patience around the `look` of a log goes, or when each profile gets a patience of its own (`claude-registry.ts`, `index.ts`). And the list of the session files counts in no limit for hanging files: with two files, a conversation and that list, all
+  four threads of Node can hang.
+- `Windows, checks` took up to 543 s of its 600 with B-211. B-142 divides it: merge the two close together, or take that part of #93 first.
 Done when: the first point is done, and each other one is done or decided.
 
 ### B-145 · The window program shows the terminal, without a key
