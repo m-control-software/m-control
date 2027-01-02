@@ -21,6 +21,7 @@ import {
   previousVersion,
 } from '../installation';
 import { getToolsRoots } from '../paths';
+import { checkAutostart } from './autostart';
 import { checkProfiles } from './doctor-profiles';
 
 /** Stand-in when there is no config: every key is missing. */
@@ -38,6 +39,7 @@ const ANSWER_MS = 10_000;
  *   5. Required runtimes available on this machine, and Python new enough
  *   6. Config keys tools declare as required are actually set
  *   7. The config folders of AI agents that the hub reads
+ *   8. On Windows, what starts the hub at logon
  *
  * A config that is not valid fails 2. Then its roots in 3 and all of 6 are
  * reported as not checked, never as a finding, and 5 tries the default commands: one
@@ -251,6 +253,14 @@ export function runDoctor(answerMs = ANSWER_MS): void {
     { ok, warn, fail },
     { home: homeFolder(), env: process.env, platform: process.platform }
   );
+
+  // -------------------------------------------------------------------------
+  // 8. What starts at logon
+  // -------------------------------------------------------------------------
+  if (process.platform === 'win32') {
+    console.log('\nAutostart');
+    checkAutostart({ ok, warn, fail });
+  }
 
   console.log('');
   if (failed) {

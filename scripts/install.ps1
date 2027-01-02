@@ -9,7 +9,10 @@
 param(
     # The registry key with the user's PATH, below HKEY_CURRENT_USER. The test of
     # this script names one of its own.
-    [string]$PathKey = 'Environment'
+    [string]$PathKey = 'Environment',
+    # The window that covers a second screen needs a download of 9 MB. `ask` asks a person, once, and is `no` where nobody can
+    # answer. An agent or a script says yes or no.
+    [ValidateSet('ask', 'yes', 'no')][string]$Window = 'ask'
 )
 
 # $PSScriptRoot = directory of this script (scripts\)
@@ -34,13 +37,40 @@ if ($LASTEXITCODE -ne 0) { exit 1 }
 
 $InstallPath = "$env:USERPROFILE\.m-control"
 
+# Before the build, so that nobody waits for a minute and finds a question.
+function Test-WindowWanted {
+    if ($Window -ne 'ask') { return $Window -eq 'yes' }
+    # There since an earlier install, where the answer was yes.
+    if (Test-Path -LiteralPath "$InstallPath\window\sdk\webview2-sdk.txt") { return $true }
+    try {
+        $config = Get-Content -LiteralPath "$InstallPath\config.json" -Raw -ErrorAction Stop | ConvertFrom-Json
+        if ($config.window.screen -eq 'none') { return $false }
+    } catch {
+        Write-Verbose 'There is no config yet, or install.mjs says what is wrong with it.'
+    }
+    if ($env:CI -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return $false }
+    Write-Host ""
+    Write-Host "Do you want the dashboard in a window that covers a second screen, such as a small touch screen?" -ForegroundColor Cyan
+    Write-Host "It needs the WebView2 SDK of Microsoft, a download of 9 MB from nuget.org. Without it, everything else works."
+    Write-Host "You can change your mind later: scripts\install.ps1 -Window yes"
+    Write-Host 'To be asked no more, put "window": { "screen": "none" } into your config.'
+    try {
+        return (Read-Host 'Download it? (y/n)') -like 'y*'
+    } catch {
+        # Started with -NonInteractive.
+        return $false
+    }
+}
+$with = @()
+if (Test-WindowWanted) { $with = @('--with-webview2') }
+
 Push-Location $RepoRoot
 
 try {
     Write-Host ""
     Write-Host "Installing to: $InstallPath" -ForegroundColor Yellow
     # Builds this commit, and installs it as a version of its own.
-    node (Join-Path $PSScriptRoot "install.mjs")
+    node (Join-Path $PSScriptRoot "install.mjs") $with
     if ($LASTEXITCODE -ne 0) { throw "The installation did not finish, see the message above" }
 
     Write-Host ""
@@ -59,6 +89,7 @@ try {
     Write-Host "  1. Restart your terminal"
     Write-Host "  2. Run 'mctl doctor' - it shows the version, and every tool's missing required config"
     Write-Host "  3. Add those keys under 'tools' in: $InstallPath\config.json (each tool's README lists its keys)"
+    Write-Host "The hub does not start by itself. To have it after each logon: 'mctl autostart on'"
     Write-Host "If this version does not work for you: 'mctl rollback' goes back to the one before it."
     Write-Host ""
 

@@ -38,7 +38,9 @@ namespace MControl.Kiosk
         /// <summary>An engine that ends sooner than this is no accident, and is not started again at once.</summary>
         private const int EngineSteadyMs = 10000;
 
-        private readonly Options options;
+        private Wish wish;
+        private readonly Mctl mctl;
+        private readonly Func<bool> isHubComing;
         private readonly string folder;
         private readonly Log log;
         private readonly Keyboard keyboard = new Keyboard();
@@ -47,6 +49,8 @@ namespace MControl.Kiosk
         private readonly Timer watching = new Timer();
         private readonly Native.WinEventProc onForeground;
         private readonly IntPtr foregroundHook;
+        /// <summary>The window that had the keyboard at the last look.</summary>
+        private IntPtr lastForeground = new IntPtr(-1);
 
         private bool mayShow;
         private string placedAs = "";
@@ -58,6 +62,8 @@ namespace MControl.Kiosk
         /// <summary>The way that the page goes now. Nothing but it and its hub may be shown.</summary>
         private Way way;
         private bool isOwnPageComing;
+        /// <summary>The engine that runs now has the own page. Another engine, or another page, does not.</summary>
+        private bool isOwnPageShown;
         private bool isDashboard;
         private bool isHubSilent;
         private string mark;
@@ -70,9 +76,12 @@ namespace MControl.Kiosk
         private DateTime engineNotBefore = DateTime.MinValue;
         private readonly int ownProcess = Process.GetCurrentProcess().Id;
 
-        public Window(Options options, string folder, Log log)
+        /// <param name="isHubComing">Whether a hub is being started, so that it is too early to say that none runs.</param>
+        public Window(Wish wish, Mctl mctl, Func<bool> isHubComing, string folder, Log log)
         {
-            this.options = options;
+            this.wish = wish;
+            this.mctl = mctl;
+            this.isHubComing = isHubComing;
             this.folder = folder;
             this.log = log;
             // Nobody sees it. Not the title of the page: a window of WebView2 has that one.
@@ -83,7 +92,6 @@ namespace MControl.Kiosk
             StartPosition = FormStartPosition.Manual;
             BackColor = ColorTranslator.FromHtml(OwnPage.Ground);
 
-            log.Write("started");
             // Windows tells only a window of changes, also one that is not shown.
             CreateHandle();
             Native.WTSRegisterSessionNotification(Handle, 0);
@@ -91,7 +99,8 @@ namespace MControl.Kiosk
             foregroundHook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
                 IntPtr.Zero, onForeground, 0, 0, 0);
             NoteForeground();
-            // Also on a timer: Windows tells of a window only when it thinks that this is news.
+            // Also on a timer: Windows tells of a window only when it thinks that this is news. At rest this is one question to
+            // Windows: who it is, is asked only after a change.
             watching.Interval = KeyboardEveryMs;
             watching.Tick += delegate { NoteForeground(); };
             watching.Start();
@@ -130,6 +139,8 @@ namespace MControl.Kiosk
         private void NoteForeground()
         {
             IntPtr window = Native.GetForegroundWindow();
+            if (window == lastForeground) return;
+            lastForeground = window;
             uint process = window == IntPtr.Zero ? 0 : Native.ProcessOf(window);
             // A list or a box of the page is a window of WebView2, and has the keyboard in the name of this one.
             bool isOurs = process != 0 && (process == ownProcess || process == engine);
@@ -178,12 +189,19 @@ namespace MControl.Kiosk
             base.SetVisibleCore(value && mayShow);
         }
 
+        /// <summary>The config can name another screen by now.</summary>
+        public void Cover(Wish now)
+        {
+            wish = now;
+            Place("started once more");
+        }
+
         // Also on a timer: Windows tells of a change before the screen is ready, or not at all.
         private void Place(string why)
         {
             // Only once the constructor is done, and not any more at the end.
             if (!placing.Enabled || isEnding) return;
-            ScreenChoice choice = ScreenChoice.Choose(Native.Screens(), options.Screen);
+            ScreenChoice choice = ScreenChoice.Choose(Native.Screens(), wish);
             string now;
             if (choice.Screen == null)
             {
@@ -233,8 +251,11 @@ namespace MControl.Kiosk
                     await CoreWebView2Environment.CreateAsync(null, Path.Combine(folder, "profile"), how);
                 await made.EnsureCoreWebView2Async(environment);
                 engine = made.CoreWebView2.BrowserProcessId;
+                // A window of it counts as this one from now on.
+                lastForeground = new IntPtr(-1);
                 log.Write("WebView2 " + environment.BrowserVersionString);
                 BeNoBrowser(made.CoreWebView2);
+                await made.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(Corner.Script);
                 Say(null);
                 LookAtHub();
             }
@@ -269,7 +290,8 @@ namespace MControl.Kiosk
             settings.IsPinchZoomEnabled = false;
             settings.IsStatusBarEnabled = false;
             settings.IsSwipeNavigationEnabled = false;
-            settings.IsWebMessageEnabled = false;
+            // For one word, that somebody holds the corner. All it can do is to ask whether to close the window.
+            settings.IsWebMessageEnabled = true;
             settings.IsZoomControlEnabled = false;
             core.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e)
             {
@@ -289,6 +311,10 @@ namespace MControl.Kiosk
             core.LaunchingExternalUriScheme += delegate(object sender, CoreWebView2LaunchingExternalUriSchemeEventArgs e) { e.Cancel = true; };
             core.PermissionRequested += delegate(object sender, CoreWebView2PermissionRequestedEventArgs e) { e.State = CoreWebView2PermissionState.Deny; };
             core.NavigationCompleted += delegate(object sender, CoreWebView2NavigationCompletedEventArgs e) { PageCame(e); };
+            core.WebMessageReceived += delegate(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+            {
+                if (e.WebMessageAsJson == "\"" + Corner.Word + "\"") AskToClose();
+            };
             core.ProcessFailed += delegate(object sender, CoreWebView2ProcessFailedEventArgs e) { EngineFailed(e.ProcessFailedKind); };
         }
 
@@ -327,6 +353,7 @@ namespace MControl.Kiosk
                 case CoreWebView2ProcessFailedKind.RenderProcessExited:
                 case CoreWebView2ProcessFailedKind.RenderProcessUnresponsive:
                     isDashboard = false;
+                    isOwnPageShown = false;
                     LookAgainIn(Pauses.After(1));
                     break;
                 // WebView2 starts the others again by itself.
@@ -337,6 +364,7 @@ namespace MControl.Kiosk
         {
             looking.Stop();
             isDashboard = false;
+            isOwnPageShown = false;
             engine = 0;
             WebView2 gone = web;
             web = null;
@@ -403,13 +431,18 @@ namespace MControl.Kiosk
         private async Task GoToDashboard()
         {
             mark = null;
+            if (isHubComing())
+            {
+                LookAgainIn(500);
+                return;
+            }
             if (!await Navigate() && !isEnding && web != null) ShowOwnPage(lastWhyNot);
         }
 
         /// <summary>Asks `mctl` for the way, and goes it. False: there is none, and the page stays as it is.</summary>
         private async Task<bool> Navigate()
         {
-            Way found = await Hub.Open(options.Node, options.Mctl);
+            Way found = await Hub.Open(mctl);
             if (isEnding || web == null) return false;
             if (found.WhyNot != null)
             {
@@ -418,6 +451,7 @@ namespace MControl.Kiosk
             }
             way = found;
             isDashboard = false;
+            isOwnPageShown = false;
             isDeviceKnown = false;
             looksForDevice = 0;
             LookAgainIn(PageMs);
@@ -427,11 +461,12 @@ namespace MControl.Kiosk
 
         private void ShowOwnPage(string why)
         {
-            bool isNew = isDashboard || failures == 0;
+            bool isNew = !isOwnPageShown;
             isDashboard = false;
             failures++;
             if (isNew)
             {
+                isOwnPageShown = true;
                 isOwnPageComing = true;
                 web.CoreWebView2.NavigateToString(OwnPage.Html);
             }
@@ -459,20 +494,63 @@ namespace MControl.Kiosk
             log.Write("signed in as the device " + id.Groups[1].Value);
         }
 
-        // ----- The end -----
+        // ----- Closed from the screen -----
 
-        /// <summary>From any thread.</summary>
-        public void End(string why)
+        private const int AskMs = 10000;
+        private Panel question;
+
+        /// <summary>
+        /// The window has no title bar and can lie over everything that there is. So a finger or the mouse that stays in its
+        /// corner gets this question, over the page. Two labels and no buttons: a button takes the keyboard.
+        /// </summary>
+        private void AskToClose()
         {
-            if (!IsHandleCreated) return;
-            BeginInvoke(new Action(delegate
+            if (question != null || isEnding) return;
+            log.Write("somebody holds the corner, and is asked whether to close the window");
+            int height = 72 * DeviceDpi / 96, part = ClientSize.Width / 4;
+            question = new Panel();
+            question.BackColor = ColorTranslator.FromHtml(OwnPage.Ink);
+            question.Bounds = new Rectangle(0, 0, ClientSize.Width, height);
+            Answer("Close this window?", new Rectangle(0, 0, 2 * part, height), null);
+            Answer("Close", new Rectangle(2 * part, 0, part, height), delegate
             {
-                log.Write("it ends, because " + why);
+                EndQuestion("closed on its screen");
                 Close();
-                // A window that was never shown has nothing that Close could end.
-                Application.ExitThread();
-            }));
+            });
+            // In the corner, where the finger is.
+            Answer("Keep it", new Rectangle(3 * part, 0, ClientSize.Width - 3 * part, height), delegate { EndQuestion("the window stays"); });
+            Controls.Add(question);
+            question.BringToFront();
+            Timer over = new Timer();
+            over.Interval = AskMs;
+            over.Tick += delegate { EndQuestion("nobody has answered, so the window stays"); };
+            question.Disposed += delegate { over.Dispose(); };
+            over.Start();
         }
+
+        private void Answer(string text, Rectangle where, EventHandler does)
+        {
+            Label label = new Label();
+            label.Text = text;
+            label.Bounds = where;
+            label.TextAlign = ContentAlignment.MiddleCenter;
+            label.Font = new Font("Segoe UI", 16, does == null ? FontStyle.Regular : FontStyle.Bold);
+            label.ForeColor = ColorTranslator.FromHtml(OwnPage.Ground);
+            if (does != null) label.Click += does;
+            question.Controls.Add(label);
+        }
+
+        private void EndQuestion(string answer)
+        {
+            if (question == null) return;
+            log.Write(answer);
+            Panel gone = question;
+            question = null;
+            // Not in the click of a label that is a part of it.
+            BeginInvoke(new Action(gone.Dispose));
+        }
+
+        // ----- The end -----
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
@@ -481,7 +559,7 @@ namespace MControl.Kiosk
             looking.Stop();
             watching.Stop();
             Native.UnhookWinEvent(foregroundHook);
-            log.Write("ended. This window had the keyboard " + keyboard.Times + " time(s)");
+            log.Write("the window ended. It had the keyboard " + keyboard.Times + " time(s)");
             base.OnFormClosed(e);
         }
 
@@ -502,6 +580,8 @@ namespace MControl.Kiosk
                 label.TextAlign = ContentAlignment.MiddleCenter;
                 label.Font = new Font("Segoe UI", 20);
                 label.ForeColor = ColorTranslator.FromHtml(OwnPage.Ink);
+                // There is no page here that could see a finger in the corner.
+                label.Click += delegate { AskToClose(); };
                 Controls.Add(label);
             }
             label.Text = sentence;

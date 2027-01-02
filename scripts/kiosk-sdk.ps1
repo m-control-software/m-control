@@ -1,18 +1,18 @@
-# Makes m-control-window.exe in a folder, with the C# compiler that is a part of Windows (ADR-0020):
-#   powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\kiosk-build.ps1 -Folder <folder>
+# Downloads what the window that covers one screen is compiled with (ADR-0020), and asks first: the WebView2 SDK of Microsoft from
+# nuget.org, 9 MB, of which three DLLs are used. install.ps1 and kiosk-try.ps1 call it.
+#   powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts\kiosk-sdk.ps1 -Folder <folder>
 #
-# It downloads one thing, and asks first: the WebView2 SDK of Microsoft from nuget.org, 9 MB, of which three DLLs are used.
 # It is the one dependency outside of pnpm. Its hash is below, and Microsoft has to have signed the DLLs. The engine itself,
 # the WebView2 Runtime, is a part of Windows 11 and is not downloaded. Nothing is installed, and the registry is not touched.
-# No window may run from that folder: a program that runs cannot be replaced.
+# scripts/launcher/window.js compiles the program.
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'People read it')]
 param(
     [Parameter(Mandatory = $true)][string]$Folder,
     # Does not ask before the download: the user has said yes already, or it is CI.
     [switch]$Yes,
-    # For scripts/smoke-kiosk.mjs, which makes a window that it can look into.
-    [string]$Define = ''
+    # Where the download is kept, for CI, which keeps it between its runs. Its hash is checked each time.
+    [string]$Package = ''
 )
 
 Set-StrictMode -Version Latest
@@ -25,7 +25,6 @@ $SdkFiles = @(
     'lib/net462/Microsoft.Web.WebView2.Core.dll',
     'lib/net462/Microsoft.Web.WebView2.WinForms.dll',
     'runtimes/win-x64/native/WebView2Loader.dll')
-$Source = Join-Path (Split-Path -Parent $PSScriptRoot) 'apps\kiosk\src'
 
 function Get-Sdk {
     # Written last, so a folder that has it has all of this version.
@@ -36,28 +35,31 @@ function Get-Sdk {
     Write-Host "The window needs the WebView2 SDK $SdkVersion of Microsoft (9 MB) from:"
     Write-Host "  $url"
     Write-Host 'It goes into the folder of the window and nowhere else. Nothing is installed.'
-    if (-not $Yes -and (Read-Host 'Download it? (y/n)') -notlike 'y*') { throw 'Not downloaded, so there is no window.' }
+    if (-not $Yes -and (Read-Host 'Download it? (y/n)') -notlike 'y*') { throw 'Not downloaded, because you said no. So there is no window.' }
 
-    $package = Join-Path $Folder 'webview2-sdk.nupkg'
+    $file = $Package
+    if (-not $file) { $file = Join-Path $Folder 'webview2-sdk.nupkg' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     # Drawing its progress makes the download of Windows PowerShell many times slower.
     $ProgressPreference = 'SilentlyContinue'
     try {
-        Invoke-WebRequest -Uri $url -OutFile $package -UseBasicParsing
-        $hash = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash
+        if (Test-Path -LiteralPath $file) { Write-Host 'It is here already.' }
+        else { Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing }
+        $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
         if ($hash -ne $SdkSha256) {
+            Remove-Item -LiteralPath $file -Force
             throw "The download is not the file that was expected (SHA-256 $hash). It was deleted, and nothing of it was used."
         }
         # A .nupkg is a zip file. Only the three files are taken out of it.
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $archive = [IO.Compression.ZipFile]::OpenRead($package)
+        $archive = [IO.Compression.ZipFile]::OpenRead($file)
         try {
             foreach ($name in $SdkFiles) {
-                $file = Join-Path $Folder (Split-Path -Leaf $name)
-                [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($name), $file, $true)
-                $signature = Get-AuthenticodeSignature -LiteralPath $file
+                $dll = Join-Path $Folder (Split-Path -Leaf $name)
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry($name), $dll, $true)
+                $signature = Get-AuthenticodeSignature -LiteralPath $dll
                 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike '*O=Microsoft Corporation*') {
-                    Remove-Item -LiteralPath $file -Force
+                    Remove-Item -LiteralPath $dll -Force
                     throw "$name is not signed by Microsoft ($($signature.Status)). It was deleted."
                 }
             }
@@ -65,28 +67,18 @@ function Get-Sdk {
             $archive.Dispose()
         }
     } finally {
-        Remove-Item -LiteralPath $package -Force -ErrorAction SilentlyContinue
+        if (-not $Package) { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
     }
     Set-Content -LiteralPath $mark -Value $SdkSha256
     Write-Host 'Downloaded. The hash is the expected one, and Microsoft has signed the three files.'
 }
 
-New-Item -ItemType Directory -Force -Path $Folder | Out-Null
-$Folder = (Resolve-Path -LiteralPath $Folder).Path
-Get-Sdk
-
-$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-if (-not (Test-Path -LiteralPath $csc)) {
-    throw "The C# compiler of Windows is missing: $csc. It comes with .NET Framework 4.8, which is a part of Windows 10 and 11."
+try {
+    New-Item -ItemType Directory -Force -Path $Folder | Out-Null
+    $Folder = (Resolve-Path -LiteralPath $Folder).Path
+    Get-Sdk
+} catch {
+    Write-Host "FAIL $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
 }
-$program = Join-Path $Folder 'm-control-window.exe'
-$arguments = @(
-    '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/warnaserror+',
-    "/out:$program", "/win32manifest:$(Join-Path $Source 'm-control-window.manifest')",
-    '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
-    "/r:$(Join-Path $Folder 'Microsoft.Web.WebView2.Core.dll')", "/r:$(Join-Path $Folder 'Microsoft.Web.WebView2.WinForms.dll')",
-    (Join-Path $Source '*.cs'))
-if ($Define) { $arguments = @("/define:$Define") + $arguments }
-& $csc $arguments | Out-Host
-if ($LASTEXITCODE -ne 0) { throw 'The window was not compiled. What the compiler said is above.' }
-Write-Host "Compiled m-control-window.exe ($((Get-Item -LiteralPath $program).Length) bytes, signed by nobody)."
+exit 0

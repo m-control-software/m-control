@@ -6,13 +6,18 @@
 // The copy has no node_modules, and the build is there already. So the pnpm that
 // install.mjs calls to build is a stand-in that does nothing.
 //
+// On Windows it also makes the program of the window and of the autostart (apps/kiosk), which has to start the hub, start it again
+// after a crash, leave it alone after a stop, and follow an update and a rollback while it runs. It has the window on the
+// screen of the runner, so that happens only in CI. What starts at logon is never changed here: apps/mctl/test/autostart.int.test.ts.
+//
 // Isolation: HOME/USERPROFILE, the commands (M_CONTROL_BIN_DIR) and the registry key
-// of chrome-bridge are throwaway, and the PATH is never changed. The system chooses the
-// ports of the hubs. Every command has a limit, because a hub that holds the output of what
+// of chrome-bridge are throwaway, and the PATH is never changed. The ports of the hubs
+// are free ones. Every command has a limit, because a hub that holds the output of what
 // started it would keep it open for ever.
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   appendFileSync,
   cpSync,
@@ -25,8 +30,13 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { request } from 'node:http';
+import { createServer } from 'node:net';
+import { tmpdir, userInfo } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { text } from 'node:stream/consumers';
+import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const isWindows = process.platform === 'win32';
@@ -40,12 +50,22 @@ for (const app of APPS) {
   process.exit(2);
 }
 
+async function freePort() {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+  server.close();
+  return port;
+}
+
 const sandbox = mkdtempSync(join(tmpdir(), 'smoke install-'));
 const checkout = join(sandbox, 'checkout');
 const home = join(sandbox, 'home');
 const cwd = join(sandbox, 'work');
 const installed = join(home, '.m-control');
 const mctlJs = join(installed, 'mctl.js');
+/** It covers the screen of this computer, so only CI does it. */
+const hasWindow = isWindows && process.env.CI === 'true';
 const regKey = `HKCU\\Software\\m-control-test\\smoke-install-${process.pid}`;
 const standIn = join(sandbox, 'pnpm');
 for (const dir of [home, cwd, standIn]) mkdirSync(dir);
@@ -62,13 +82,18 @@ const env = {
   USERPROFILE: home,
   M_CONTROL_BIN_DIR: join(sandbox, 'bin'),
   M_CONTROL_CHROME_BRIDGE_REG_KEY: regKey,
-  M_CONTROL_HUB_PORT: '0',
+  // The same for each version, as on a real computer: the window goes on with the address.
+  M_CONTROL_HUB_PORT: String(await freePort()),
+  // `mctl doctor` and `mctl autostart` look there. Nothing is ever in it here.
+  M_CONTROL_AUTOSTART_KEY: `${regKey}-autostart`,
 };
 delete env.M_CONTROL_TOOLS_ROOT;
 delete env.M_CONTROL_STATE_DIR;
 // Or its hub would read the real sessions of whoever runs this.
 delete env.CLAUDE_CONFIG_DIR;
 delete env.M_CONTROL_START_TIMES;
+// The modules of PowerShell 7 break 5.1, and it finds its own.
+delete env.PSModulePath;
 
 /** Runs a command, checks its exit code, and returns its output. */
 function run(command, args, { input = '', status = 0, ...options } = {}) {
@@ -98,10 +123,11 @@ function git(...args) {
   return run('git', [...identity, ...args], { cwd: checkout }).toString();
 }
 
-function commitAndInstall(message) {
+function commitAndInstall(message, ...options) {
   git('add', '-A');
   git('commit', '-qm', message);
-  const output = node([join(checkout, 'scripts', 'install.mjs')]).toString();
+  const script = join(checkout, 'scripts', 'install.mjs');
+  const output = node([script, ...options], { timeout: 120_000 }).toString();
   const version = /^OK Switched to (\S+)/m.exec(output)?.[1];
   assert.ok(version, output);
   assert.ok(mctl('--version').startsWith(`mctl ${version}\n`));
@@ -140,11 +166,17 @@ async function checkHubs(version, dev) {
 /** The page names the version of its hub, and every file that it names is there. */
 async function checkPage({ address, version }) {
   const get = async (path) => {
-    const answer = await fetch(new URL(path, address), {
-      signal: AbortSignal.timeout(10_000),
+    // Not fetch(): it keeps a connection, and the hub before had the same address.
+    const asked = request(new URL(path, address), {
+      agent: false,
+      timeout: 10_000,
     });
-    assert.equal(answer.status, 200, `${path} of ${version}`);
-    return answer.text();
+    asked.on('timeout', () => asked.destroy(new Error(`no answer: ${path}`)));
+    asked.end();
+    const [answer] = await once(asked, 'response');
+    const body = await text(answer);
+    assert.equal(answer.statusCode, 200, `${path} of ${version}`);
+    return body;
   };
   const page = await get('/');
   assert.ok(page.includes(`content="${version}"`), page);
@@ -187,6 +219,161 @@ function checkTrial(version) {
     renameSync(join(hub, 'away'), file);
   }
   trial(0);
+}
+
+// ----- The program of the window and of the autostart -----
+
+const windowFolder = join(installed, 'window');
+const program = join(windowFolder, 'm-control-window.exe');
+const readLog = () => {
+  const file = join(windowFolder, 'window.log');
+  return existsSync(file) ? readFileSync(file, 'utf-8') : '';
+};
+/** Waits for a line in its log, behind what was there at `from`. */
+async function logged(what, from = 0) {
+  const end = Date.now() + 60_000;
+  for (;;) {
+    const found = what.exec(readLog().slice(from));
+    if (found) return found;
+    if (Date.now() > end)
+      assert.fail(`the program does not say ${what}:\n${readLog()}`);
+    await pause(100);
+  }
+}
+const check = (status) => run(program, ['--check'], { status }).toString();
+/** The version in the program, which the sources of this test set. */
+const isMadeFrom = (number) =>
+  readFileSync(program).includes(Buffer.from(`1.0.0.${number}`, 'utf16le'));
+let step = Date.now();
+function done(what) {
+  console.log(`  ${((Date.now() - step) / 1000).toFixed(1)} s  ${what}`);
+  step = Date.now();
+}
+
+/** Looks for windows of a console from now on. What it gives ends that, and says how many came up. */
+async function lookForConsoles() {
+  const hands = join(sandbox, 'hands.exe');
+  run(
+    `${process.env.WINDIR}\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe`,
+    [
+      ...['/nologo', '/platform:x64', `/out:${hands}`],
+      join(repoRoot, 'apps', 'kiosk', 'test', 'Hands.cs'),
+    ]
+  );
+  const looking = spawn(hands, ['consoles'], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const lines = createInterface({ input: looking.stdout })[
+    Symbol.asyncIterator
+  ]();
+  assert.equal((await lines.next()).value, 'looking');
+  return async () => {
+    looking.stdin.end();
+    return (await lines.next()).value;
+  };
+}
+
+/** No hub runs when this begins, and the one of `version` when it ends. */
+async function checkKeeper(version) {
+  step = Date.now();
+  assert.match(check(1), /No window: no screen was named/);
+  assert.equal(hubOf(mctlJs), undefined);
+  const consoles = await lookForConsoles();
+  const child = spawn(program, ['--screen=\\\\.\\DISPLAY1'], {
+    cwd,
+    env,
+    stdio: 'ignore',
+  });
+  await logged(/no hub runs yet, and it is started/);
+  await logged(/the hub runs, and is looked after/);
+  await logged(/signed in as the device/);
+  assert.doesNotMatch(readLog(), /own page, because/);
+  const first = hubOf(mctlJs);
+  assert.equal(first.version, version);
+  done('it starts the hub, and then shows the dashboard without a detour');
+
+  let from = readLog().length;
+  process.kill(Number(first.pid), 'SIGKILL');
+  await logged(
+    /nobody has stopped it, so it is started again \(1 of 3\)/,
+    from
+  );
+  await logged(/the hub runs, and is looked after/, from);
+  const second = hubOf(mctlJs);
+  assert.notEqual(second.pid, first.pid);
+  done('a hub that was ended by force is back');
+  assert.equal(await consoles(), '0', 'a window of a console came up');
+
+  from = readLog().length;
+  mctl('hub', 'stop');
+  await logged(/the hub was stopped, and stays so/, from);
+  assert.equal(hubOf(mctlJs), undefined);
+  // Started by hand: it is looked after again.
+  from = readLog().length;
+  mctl('hub', 'start');
+  await logged(/the hub runs, and is looked after/, from);
+  done(
+    'after a stop it starts none, and it finds the one that the user starts'
+  );
+
+  // A start that waits is given up when the user stops the hub meanwhile.
+  from = readLog().length;
+  process.kill(Number(hubOf(mctlJs).pid), 'SIGKILL');
+  await logged(/so it is started again \(1 of 3\)/, from);
+  mctl('hub', 'stop');
+  await logged(
+    /the hub was stopped, and stays so|the hub runs, and is looked/,
+    from
+  );
+  assert.doesNotMatch(readLog().slice(from), /the hub runs, and is looked/);
+  assert.equal(hubOf(mctlJs), undefined);
+  done('a stop wins also while the next start is waiting');
+  return child;
+}
+
+/** The program is replaced while it runs, and goes on with the hub that runs. */
+async function checkSwap(number, doIt) {
+  const from = readLog().length;
+  const given = doIt();
+  await logged(
+    /it ends, because it was asked to[^]*started after an update/,
+    from
+  );
+  await logged(/the hub runs, and is looked after/, from);
+  assert.ok(isMadeFrom(number), `the program is not the one of ${number}`);
+  assert.ok(!existsSync(join(windowFolder, 'next')));
+  return given;
+}
+
+/** The versions `back` and a new one have another program each. */
+async function checkSwaps() {
+  step = Date.now();
+  const source = join(checkout, 'apps', 'kiosk', 'src', 'Program.cs');
+  const old = readFileSync(source, 'utf-8');
+  assert.ok(isMadeFrom(0));
+  writeFileSync(source, old.replace('"1.0.0.0"', '"1.0.0.1"'));
+  const third = await checkSwap(1, () => commitAndInstall('third'));
+  done('an update replaces the program while it runs');
+  await checkSwap(0, () => mctl('rollback'));
+  done('and so does a rollback');
+
+  // Nobody has the SDK any more: the hub is looked after without a window.
+  rmSync(join(windowFolder, 'sdk'), { recursive: true });
+  await checkSwap(1, () => mctl('rollback'));
+  assert.match(check(1), /this program was made without one/);
+  await logged(/there is no window: it was made without one/);
+  const hub = hubOf(mctlJs);
+  run(program, ['--stop']);
+  assert.deepEqual(hubOf(mctlJs), hub);
+  done(
+    'without the SDK it has no window, and its end is not the end of the hub'
+  );
+  const log = readLog();
+  assert.doesNotMatch(log, /FAILED|a fault|NOT SIGNED IN|#code=(?!<)/);
+  assert.doesNotMatch(log, /[a-z]:\\/i);
+  assert.ok(!log.includes(userInfo().username), 'the log names the user');
+  console.log(log.trim().replace(/^/gm, '    ').replaceAll('\r', ''));
+  return third;
 }
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf-8'));
@@ -293,7 +480,11 @@ try {
   };
   writeFileSync(config, JSON.stringify(oldConfig));
 
-  const first = commitAndInstall('first');
+  const kept = process.env.WEBVIEW2_SDK_PACKAGE;
+  const first = commitAndInstall(
+    'first',
+    ...(hasWindow ? [`--with-webview2${kept ? `=${kept}` : ''}`] : [])
+  );
   assert.deepEqual(readJson(config).paths.toolsRoots, []);
   const ids = toolIds(mctl('list'));
   assert.ok(ids.includes('hello-world') && ids.length >= 7, ids.join());
@@ -307,9 +498,12 @@ try {
   }
   // The hub of this version, next to one of the checkout.
   renameSync(join(checkout, 'apps'), join(checkout, 'apps-away'));
+  const window = hasWindow && (await checkKeeper(first));
   mctl('hub', 'start');
   renameSync(join(checkout, 'apps-away'), join(checkout, 'apps'));
-  node([checkoutMctl, 'hub', 'start']);
+  node([checkoutMctl, 'hub', 'start'], {
+    env: { ...env, M_CONTROL_HUB_PORT: '0' },
+  });
   const dev = hubOf(checkoutMctl);
   assert.ok(dev);
   await checkHubs(first, dev);
@@ -319,8 +513,17 @@ try {
 
   // An update, and back.
   appendFileSync(join(tools, 'misc', 'hello-world', 'README.md'), '\nNew.\n');
+  const from = readLog().length;
   const second = commitAndInstall('second');
   assert.notEqual(second, first);
+  if (window) {
+    // The sources of the program are the same, so it goes on. It shows the page of the new version.
+    step = Date.now();
+    await logged(/the hub (?:answers again|has another page)/, from);
+    await logged(/the dashboard is shown/, from);
+    assert.equal(window.exitCode, null);
+    done('the window goes on, and shows the page of the new version');
+  }
   // run() has read all that the installer printed, and the hub that it started goes on.
   await checkHubs(second, dev);
   checkTrial(second);
@@ -342,6 +545,8 @@ try {
   assert.deepEqual(toolIds(mctl('list')), ids);
   checkChromeHost();
 
+  const last = window ? await checkSwaps() : second;
+
   // From here on nobody wants a hub.
   mctl('hub', 'stop');
   node([checkoutMctl, 'hub', 'stop']);
@@ -350,15 +555,17 @@ try {
   writeFileSync(join(installed, 'app', 'current.json'), '{');
   node([mctlJs, '--version'], { status: 1 });
   const repaired = node([join(checkout, 'scripts', 'install.mjs')]).toString();
-  assert.ok(mctl('--version').startsWith(`mctl ${second}\n`));
+  assert.ok(mctl('--version').startsWith(`mctl ${last}\n`));
   assert.doesNotMatch(repaired, /hub/i);
   assert.equal(hubOf(mctlJs), undefined);
 
   console.log('\nsmoke-install: all checks passed');
 } catch (err) {
-  console.error(`\nsmoke-install: FAILED — ${err.stack}`);
+  console.error(`\nsmoke-install: FAILED — ${err.stack}\n${readLog()}`);
   exitCode = 1;
 } finally {
+  if (hasWindow && existsSync(program))
+    spawnSync(program, ['--stop'], { env, timeout: 60_000 });
   // Also after a fault, when neither copy may work. This ends only a hub of this home, and is
   // content when there is none.
   for (const state of ['state', 'state-dev']) {

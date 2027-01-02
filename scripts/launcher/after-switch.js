@@ -3,7 +3,7 @@
 /**
  * Part of an installed version: launch.js runs it when this version has become
  * the current one, after an install and after a rollback (ADR-0016). It exits with
- * 1 when one of its jobs could not be done; the other one is done all the same.
+ * 1 when one of its jobs could not be done; the others are done all the same.
  */
 
 const { spawnSync } = require('node:child_process');
@@ -80,5 +80,17 @@ if (hub.status !== 0) {
     'The hub of this version does not run, see above.\n' +
       '     Try it again: mctl hub start' +
       wayBack()
+  );
+}
+
+// Last: the program that looks after the hub then finds the one of this version.
+try {
+  const { whileBusy } = require(path.join(home, 'app', 'launch.js'));
+  require('./window.js').follow(home, __dirname, whileBusy);
+} catch (err) {
+  warn(
+    'The program for the window and the autostart was not replaced. What was there before stays, and the hub works without it.\n' +
+      `     Why: ${err.message}.\n` +
+      '     To try again: run the installer again'
   );
 }

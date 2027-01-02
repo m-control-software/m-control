@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'child_process';
+import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -28,11 +28,20 @@ describe.skipIf(process.platform !== 'win32')('the rules of the window', () => {
 
   it('pass every test in RulesTests.cs', () => {
     const program = path.join(folder, 'rules.exe');
-    const sources = ['src/Screens.cs', 'src/Rules.cs', 'test/RulesTests.cs'];
-    execFileSync(csc, [
-      ...['/nologo', '/warnaserror+', `/out:${program}`],
-      ...sources.map((file) => path.join(kiosk, file)),
-    ]);
+    const sources = [
+      ...['src/Screens.cs', 'src/Rules.cs', 'src/Log.cs'],
+      'test/RulesTests.cs',
+    ];
+    const compiled = spawnSync(
+      csc,
+      [
+        ...['/nologo', '/warnaserror+', '/utf8output', `/out:${program}`],
+        ...sources.map((file) => path.join(kiosk, file)),
+      ],
+      { encoding: 'utf8' }
+    );
+    expect(compiled.stdout).toBe('');
+    expect(compiled.status).toBe(0);
 
     const { status, stdout } = spawnSync(program, { encoding: 'utf8' });
 

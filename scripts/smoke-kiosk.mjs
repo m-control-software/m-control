@@ -2,23 +2,24 @@
 // after the build. Only here does anything touch the window: a finger, while somebody types in another window.
 //
 //   1. Without its screen, the script for a checkout says so, and nothing is shown or started.
-//   2. No hub: the window shows its own page. The hub starts: the dashboard comes, signed in.
+//   2. Only a demo hub, and then none: the window shows its own page, also after that page was ended by force. The hub starts:
+//      the dashboard comes, signed in.
 //   3. Taps and a click of the mouse, while somebody types elsewhere: the page reacts, and every letter arrives there.
 //   4. The page asks for another address and another window, and gets neither.
 //   5. When the window gets the keyboard all the same, its log says who had it, and it goes back.
 //   6. The hub stops and starts: the dashboard comes back, as the same device.
 //   7. The screen gets another size, and a finger scrolls there while somebody types.
 //      The engine of WebView2 is ended by force: the window is whole again.
-//   8. A second window is not started, and the log has no path, no user and no code.
+//   8. A second window is not started, a finger in the corner closes the first, and the log has no path, no user and no code.
 //   9. The script for a checkout shows the window, and removes everything again.
 //
 // It types and clicks on the real screen, so it runs only in CI. With `--here` it runs on this computer: touch nothing then.
-// It downloads the WebView2 SDK, 9 MB, by its hash (kiosk-build.ps1).
+// It downloads the WebView2 SDK, 9 MB, by its hash (kiosk-sdk.ps1).
 //
 // Isolation: as in smoke.mjs, a throwaway HOME, and a throwaway LOCALAPPDATA.
 // Exit codes: 0 fine or nothing to check here, 1 a problem, 2 the check could not run.
 
-/* global devicePixelRatio, document, innerHeight, innerWidth, location */
+/* global addEventListener, devicePixelRatio, document, innerHeight, innerWidth, location */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -59,6 +60,8 @@ if (!existsSync(mctlFile)) {
 
 /** Longer than anything takes. */
 const LIMIT = 40_000;
+/** How long the window is left alone, to see what it does at rest. */
+const REST = 10_000;
 /** The only screen of a runner. It is the primary one, so it has to be named. */
 const SCREEN = '\\\\.\\DISPLAY1';
 
@@ -76,6 +79,7 @@ const sandbox = started.add(
   () => mkdtempSync(join(tmpdir(), 'smoke kiosk ł-')),
   async (folder) => {
     hub('stop');
+    hub('stop', '--demo');
     for (let i = 0; i < 20 && existsSync(folder); i++) {
       try {
         rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
@@ -93,6 +97,7 @@ const env = {
   USERPROFILE: sandbox,
   LOCALAPPDATA: sandbox,
   M_CONTROL_HUB_PORT: String(await freePort()),
+  M_CONTROL_DEMO_PORT: String(await freePort()),
   // This script looks into the page through it. Only a window that is compiled with SMOKE reads it.
   SMOKE_BROWSER_ARGUMENTS: `--remote-debugging-port=${debugPort}`,
 };
@@ -184,6 +189,31 @@ function startHands() {
   };
 }
 
+/** The page that the window shows, and the browser it is in. It is another one after the engine was ended. */
+async function look() {
+  const end = Date.now() + LIMIT;
+  for (;;) {
+    const browser = await chromium.connectOverCDP(
+      `http://127.0.0.1:${debugPort}`
+    );
+    const page = browser.contexts()[0]?.pages()[0];
+    if (page) {
+      page.setDefaultTimeout(LIMIT);
+      return { browser, page };
+    }
+    // One that was ended by force is in no list until there is another one in its place.
+    await browser.close();
+    if (Date.now() > end) assert.fail(`the window has no page\n${readLog()}`);
+    await pause(200);
+  }
+}
+/** Ends a process of WebView2 by force. */
+async function endProcess(browser, kind) {
+  const session = await browser.newBrowserCDPSession();
+  const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+  process.kill(processInfo.find(({ type }) => type === kind).id);
+}
+
 const TYPED_IN = 'somebody types here';
 /** Every letter has arrived, and the keyboard was nowhere else for a moment. */
 function assertNoLoss(letters) {
@@ -194,13 +224,20 @@ function assertNoLoss(letters) {
 }
 
 async function check() {
+  const sdk = join(folder, 'sdk');
+  // CI keeps the package between its runs.
+  const kept = process.env.WEBVIEW2_SDK_PACKAGE;
+  if (kept) script('kiosk-sdk.ps1', ['-Folder', sdk, '-Yes', '-Package', kept]);
   const said = tryIt(['-Yes'], 1);
   assert.match(said, /No window: no screen was named/);
   assert.ok(!existsSync(logFile), 'a window was started without its screen');
   assert.match(run(process.execPath, [mctlFile, 'hub', 'status'], 1), /No hub/);
-  script('kiosk-build.ps1', ['-Folder', folder, '-Define', 'SMOKE']);
+  const compiler = join(repoRoot, 'scripts', 'launcher', 'window.js');
+  run(process.execPath, [compiler, folder, sdk, 'SMOKE']);
   done('compiled. Without its screen nothing is shown, and no hub is started');
 
+  // A demo alone is no reason to show it.
+  hub('start', '--demo');
   const hands = await started.add(startHands, (one) => one.end());
   assert.equal(await hands.do('click'), TYPED_IN);
   await hands.do('type');
@@ -216,22 +253,28 @@ async function check() {
     if (existsSync(program)) run(program, ['--stop']);
   });
   await logged(/own page, because there is no dashboard: No hub runs/);
+  hub('stop', '--demo');
+  let { browser, page } = await look();
+  const ownPage = () => page.getByText('The hub does not answer.').waitFor();
+  await ownPage();
+  done('a demo hub alone: the window shows its own page');
+
+  // What draws the page ends, and the next one has to get the page anew, also while there is no hub.
+  await endProcess(browser, 'renderer');
+  await logged(/a process of WebView2 ended: RenderProcessExited/);
+  await browser.close().catch(() => undefined);
+  ({ browser, page } = await look());
+  await ownPage();
+  await browser.close().catch(() => undefined);
+  done('the page was ended by force without a hub, and is there again');
+
   hub('start');
   await logged(/the dashboard is shown/);
   const [, device] = await logged(/signed in as the device ([0-9a-f]{8})/);
   const first = assertNoLoss(await hands.do('letters'));
   done(`own page, then the dashboard. ${first} letters arrived meanwhile`);
 
-  /** The page that the window shows, and the browser it is in. It is another one after the engine was ended. */
-  async function look() {
-    const browser = await chromium.connectOverCDP(
-      `http://127.0.0.1:${debugPort}`
-    );
-    const page = browser.contexts()[0].pages()[0];
-    page.setDefaultTimeout(LIMIT);
-    return { browser, page };
-  }
-  let { browser, page } = await look();
+  ({ browser, page } = await look());
   /** The middle of something in the page, in pixels of the screen. */
   async function at(what) {
     const box = await what.boundingBox();
@@ -254,6 +297,13 @@ async function check() {
   assert.doesNotMatch(readLog(), /HAS THE KEYBOARD/);
   done(
     `a click and 4 taps opened what they hit, and ${taps} of ${taps} letters arrived`
+  );
+
+  const used = Number(await hands.do(`cpu ${window.pid}`));
+  await pause(REST);
+  const rest = Number(await hands.do(`cpu ${window.pid}`)) - used;
+  done(
+    `at rest the window used the processor for ${rest} ms in ${REST / 1000} s`
   );
 
   const address = page.url();
@@ -325,9 +375,7 @@ async function check() {
   done(`a finger scrolled, and ${scrolled} of ${scrolled} letters arrived`);
 
   from = readLog().length;
-  const session = await browser.newBrowserCDPSession();
-  const { processInfo } = await session.send('SystemInfo.getProcessInfo');
-  process.kill(processInfo.find(({ type }) => type === 'browser').id);
+  await endProcess(browser, 'browser');
   await logged(/a process of WebView2 ended: BrowserProcessExited/, from);
   await logged(new RegExp(`signed in as the device ${device}`), from);
   await browser.close().catch(() => undefined);
@@ -339,7 +387,7 @@ async function check() {
     spawnSync(program, options, { cwd: sandbox, env, timeout: LIMIT }).status,
     0
   );
-  await logged(/not started: the window runs already/);
+  await logged(/not started: it runs already/);
   assert.equal(
     hub('devices')
       .split('\n')
@@ -347,11 +395,43 @@ async function check() {
     1
   );
   const ended = new Promise((resolve) => window.once('exit', resolve));
-  await browser.close().catch(() => undefined);
-  run(program, ['--stop']);
+  // Closed by hand, on its own screen: a finger stays in the corner, and then says so.
+  const [width] = was.split('x').map(Number);
+  await hands.do('type');
+  await page.evaluate(() => {
+    globalThis.fingers = [];
+    for (const type of 'pointerdown pointerup pointercancel contextmenu'.split(
+      ' '
+    ))
+      addEventListener(
+        type,
+        (e) =>
+          globalThis.fingers.push(
+            `${type} ${e.pointerType} ${e.pointerId} at ${e.clientX},${e.clientY} ${Math.round(e.timeStamp)}`
+          ),
+        true
+      );
+  });
+  const ask = async () => {
+    from = readLog().length;
+    await hands.do(`hold ${width - 30} 30 1900`);
+    const seen = await page.evaluate(() => globalThis.fingers.splice(0));
+    console.log(`    what the page saw of the finger: ${seen.join('; ')}`);
+    await logged(/somebody holds the corner/, from);
+  };
+  await ask();
+  await hands.do(`tap ${width - 30} 30`);
+  await logged(/the window stays/, from);
+  await ask();
+  assert.equal(window.exitCode, null, 'the window was closed by "Keep it"');
+  await browser.close();
+  await hands.do(`tap ${Math.round(width * 0.625)} 30`);
+  await logged(/closed on its screen/);
+  assertNoLoss(await hands.do('letters'));
   assert.equal(await ended, 0);
+  done('a finger that stays in the corner closes the window');
   const log = readLog();
-  assert.match(log, /ended\. This window had the keyboard 1 time\(s\)/);
+  assert.match(log, /the window ended\. It had the keyboard 1 time\(s\)/);
   assert.doesNotMatch(log, /FAILED|a fault|NOT SIGNED IN|#code=(?!<)/);
   assert.doesNotMatch(log, /[a-z]:\\/i);
   assert.ok(!log.includes(userInfo().username), 'the log names the user');
