@@ -409,6 +409,9 @@ describe('what the user said', () => {
       expect(words(ofUser(`${before}Fix it.`))).toEqual(['Fix it.']);
       expect(read(prompt(`${before}\n`))).toEqual([]);
     }
+    // Behind his words, it can be something that he pasted.
+    const pasted = `Fix it.\n${open}\nAnd that.`;
+    expect(words(prompt(pasted))).toEqual([pasted]);
     // Without its end, nobody can say where his words begin.
     const half = '<ide_opened_file>a.ts\nFix it.';
     expect(words(prompt(half))).toEqual([half]);
