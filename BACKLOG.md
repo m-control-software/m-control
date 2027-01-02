@@ -288,9 +288,12 @@ holds that item back.
   download, `mctl autostart on`, restart. Within a minute the dashboard is on the Xeneon without a step, and no black window shows at any moment. Then typing while you tap, Win+L, sleep, the cable. To turn it off: `mctl autostart off`.
 - [ ] **O-27** · **Look at the open session (B-211, #90), and try it with its two buttons (B-142, #93).** The pictures first. Then one build of the branch of #93 has both: the steps are in #93, about 20 minutes, from a checkout. **Read the paragraph about the antivirus there before the buttons:** nobody has tried them on a
   company laptop. Your yes merges #90, and #93 after it. Two questions wait for an answer: does a view that nobody closes stay open (#90), and does "Show the terminal" stay as it is (#93).
+  **2027-01-02: he has looked at the pictures of #90, and it is merged (66e0333). A view that nobody closes stays open (A).** The two buttons he tries on his private computer first. Open: his try, and whether the reserved key stays (#93).
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 - [x] **O-28** · **Answered on 2027-01-02: C, both parts of B-202, and at once.** He works most with Grok Build (Cursor) and Claude Code, and less often with GitHub Copilot and Codex. He was told that part 2 alone changes nothing on the board where a policy blocks the hooks of Claude Code, and that Grok Build has no tiles yet.
   **Also answered: the order after it is B-205, B-204, B-206.** He uses the desktop app of Grok Build, its Agents window. Codex is not on the company laptop; he plans it on his private computer, also to work on m-control, so B-206 is wanted. A hook alone may make a tile wait, marked "probably".
+- [ ] **O-29** · **Run the probe of Grok Build on the company laptop (B-205, #99), about 10 minutes.** Not the version of 24db3b2: wait until the orchestrator says that the new one has passed its check. Its report decides what B-205 can show. Then three questions of the design wait for an answer.
+- [ ] **O-30** · **Any computer: delete the branches that are done.** `git push origin --delete b-143-leftovers-of-b-108 b-108-probe b-142-probe`. The cloud may not delete branches. After the merges of #90 and #93 theirs too.
 
 ---
 
@@ -1799,6 +1802,8 @@ Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on i
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
 **2027-01-02 (the owner):** this is the agent that he uses most, in the desktop app of Grok Build, its Agents window. So that surface comes first, and the others only as far as they come for free. It comes right after B-202, with its hooks. Its proposal is written next to B-202.
+**Proposed on 2027-01-02 in #99: the local agents of the Agents window, then its two hooks. Nothing is built before O-29.** No public page says what the app writes on disk, and it has no hook event for a permission or a question, so only its files can show a wait. The `grok` CLI and the CLI of Cursor are left out. Its first probe script was checked
+and is being written again: it did not read what is only in the WAL, and names could get into its report.
 
 ### B-206 · Codex observer
 `todo` · M · deps: B-201, B-202
@@ -1873,7 +1878,7 @@ nothing for old results, but one item for every wait that is still open; Do not
 disturb ends with one summary; an open wait is repeated once, not in a stream.
 
 ### B-211 · Read-only session detail and deep links
-`doing` · M · deps: B-203 · branch: b-211-read-only-session-detail-and-deep-links
+`done` · M · deps: B-203
 A timeline of messages and tool calls, files touched, branch and diff stat.
 Links to open the terminal window, the IDE, the Remote Control URL or the
 cloud page. Transcripts are read on demand, never stored by the hub. The project, the title
@@ -1888,7 +1893,7 @@ taps.
   depend on the log of one agent. Nothing of it is stored by the hub, then as now.
 - The text appears only after a tap, on a signed-in browser of this computer.
 - He looks at the pictures before it is merged. The buttons are B-142.
-**Built on 2027-01-02 in #90, accepted by the verifier, the last time at 4c29e6d, and not merged: it waits for the owner's look at the pictures.** One open question: does a view that nobody closes stay open (A, built so), or close after ten minutes (B)?
+**Built on 2027-01-02 in #90, accepted by the verifier, the last time at 4c29e6d, merged as 66e0333 the same day, after the owner had looked at the pictures.** A view that nobody closes stays open (A, his answer).
 Cut from it, with the reason in its design: the numbers of lines changed ("+18 -41"), because git in the folder of a session can start programs that the folder names, and how long a command took, because the log counts the wait for a permission too.
 
 ### B-142 · Buttons of an open session: show the terminal, open the folder
@@ -1917,6 +1922,8 @@ From its verifier and its implementers (#90).
 - What the owner types in VS Code, the desktop app and Remote Control has been seen in no recording. Look at a prompt from each.
 - From B-139, which came together with it: no test notices when the patience around the `look` of a log goes, or when each profile gets a patience of its own (`claude-registry.ts`, `index.ts`). And the list of the session files counts in no limit for hanging files: with two files, a conversation and that list, all
   four threads of Node can hang.
+- **The check of the focus ring with long names can look too early** (`smoke-page-ring.mjs`, `ringFaults`): seen once on Windows before the merge of #90. It gives the focus to the next tile and waits for two timers, and on a slow moment the names of the tile before still lie there. `tip.ts` is right: they are moved with the next
+  drawing. Let the check wait until the names belong to the tile that has the focus and have their place.
 Done when: the first point is done, and each other one is done or decided.
 
 ### B-145 · The window program shows the terminal, without a key
