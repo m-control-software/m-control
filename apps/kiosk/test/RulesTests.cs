@@ -455,6 +455,12 @@ namespace MControl.Kiosk.Tests
                     if (!isSeen) story.Look(Next.Wait).Starts().Look(Next.Watch).Crashes();
                     story.LookAndStart(1).After(true);
                 }
+                // It comes in the pause before the next start. It can be one of the user as well, and nobody can tell: then that one has only
+                // the tries that are left. To begin anew for it would go on for ever with a hub that is late each time.
+                Story late = Running().Crashes();
+                for (int i = 1; i < Care.Most; i += 2)
+                    late.LookAndStart(i).OwnStartTakesTooLong().LookAndStart(i + 1).Starts().After(false).Look(Next.Watch).Crashes();
+                late.LookAndStart(3).OwnStartTakesTooLong().Look(Next.Wait).Says("3 times were not enough");
                 // The one before it was too slow, and the hub of that one comes last.
                 Running().Crashes().LookAndStart(1).OwnStartTakesTooLong().LookAndStart(2).OwnStartFails().Starts().Crashes().LookAndStart(3).After(true);
                 // Once it was seen, the next one that crashes before a look is of somebody else again.

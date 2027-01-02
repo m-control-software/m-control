@@ -56,7 +56,7 @@ describe.skipIf(process.platform !== 'win32')('the rules of the window', () => {
     const lines = run('RulesTests', ['Screens', 'Rules', 'Log']);
 
     expect(lines.length).toBeGreaterThan(20);
-  });
+  }, 60_000);
 
   // About 8 s, because it waits as the program does. Without it, nobody would miss a stop that the program does not hand over.
   it('pass every test in KeeperTests.cs', () => {
