@@ -585,7 +585,7 @@ describe('the whole window', () => {
     ]);
     await tap('Conversation');
     expect(page.querySelector('.session-files')).toBeNull();
-    await tap('Show the lane');
+    await tap('Lane');
     expect(page.querySelector('.session-side')).not.toBeNull();
   });
 
@@ -810,19 +810,55 @@ describe('the two buttons', () => {
     );
   });
 
-  it('are in the head of the whole window, with their sentence below it', async () => {
+  it('are in the one row of the whole window on the strip, with short names that a screen reader says in full', async () => {
     const { hub, page, all, tap, settle } = await view();
+    await tap('Whole window');
+    const buttons = () => [
+      ...page.querySelectorAll<HTMLElement>('.session-acts button'),
+    ];
+    expect(
+      buttons().map((one) => [textOf(one), one.getAttribute('aria-label')])
+    ).toEqual([
+      ['Terminal', 'Show the terminal'],
+      ['Folder', 'Open the folder'],
+    ]);
+    const told = page.querySelector('.session-told[role="status"]')!;
+    expect(textOf(told)).toBe('');
+    await tap('Terminal');
+    expect(textOf(told)).toBe('Looking for the window.');
+    await answer(hub, { outcome: 'not-found', program: null }, settle);
+    expect(textOf(told)).toMatch(/^m-control found no window for this/);
+    expect(page.querySelector('.session.is-told')).not.toBeNull();
+    expect(textOf(page.querySelector('.session-says'))).toBe('');
+
+    // The names of the session are back after a while, and beside the lane the sentence stays.
+    vi.setSystemTime(NOW + 15_000);
+    TestBed.inject(Now).read();
+    await settle();
+    expect(textOf(told)).toBe('');
+    expect(page.querySelector('.session.is-told')).toBeNull();
+    await tap('Lane');
+    expect(all('.session-side .session-acted')[0]).toMatch(/^m-control found/);
+  });
+
+  it('have their whole names in the head on a desktop, and the sentence below it', async () => {
+    const { hub, page, all, tap, settle } = await open(
+      [],
+      gantry(),
+      [],
+      [1920, 1080]
+    );
     await tap('Whole window');
     expect(all('.session-head .session-acts button')).toEqual([
       'Show the terminal',
       'Open the folder',
     ]);
-    expect(all('.session-acts')).toHaveLength(1);
     await tap('Show the terminal');
-    await answer(hub, { outcome: 'not-found', program: null }, settle);
-    expect(textOf(page.querySelector('.session-says'))).toMatch(
-      /^m-control found no window for this session\. /
+    await answer(hub, { outcome: 'behind', program: 'vscode' }, settle);
+    expect(textOf(page.querySelector('.session-says'))).toBe(
+      'Windows kept VS Code behind. Its button in the taskbar flashes.'
     );
+    expect(page.querySelector('.session-told')).toBeNull();
   });
 
   it('do nothing for a session that has ended, and while the hub does not answer', async () => {
@@ -866,7 +902,7 @@ describe('what came of a tap', () => {
       'Windows kept VS Code behind. Its button in the taskbar flashes.'
     );
     expect(actedWords({ outcome: 'not-found', program: null }, null)).toContain(
-      'open Windows Terminal first and start Claude in it'
+      'Open Windows Terminal first, and start Claude in it'
     );
     expect(actedWords({ outcome: 'unknown', program: null }, null)).toContain(
       'Nobody knows whether it was done'

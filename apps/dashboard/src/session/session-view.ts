@@ -24,6 +24,7 @@ import { WaitLine } from '../lane/wait-line';
 import { Now } from '../now';
 import { canScroll } from '../shell/arrows';
 import { Icon } from '../shell/icon';
+import { WindowLayout } from '../shell/window-layout';
 import { tileWords } from '../tile/words';
 import { timeOfDay } from '../time';
 import { Message } from './message';
@@ -35,6 +36,7 @@ import {
   MORE,
   WHY,
   actWords,
+  actShortWords,
   actedWords,
   cutWords,
   fromWords,
@@ -53,6 +55,8 @@ const LONG_NAMES = 90;
 const FILES = 6;
 /** The end is on the screen when no more than this is below it. A scrolled part is never at an exact pixel. */
 const HAIR_PX = 2;
+/** So long the names of the session make room for what came of a tap, where there is no other place for it. */
+const TOLD_MS = 15_000;
 
 /**
  * An open session: what it did since the last prompt, what it says, and what it waits for. Or all of its
@@ -68,6 +72,8 @@ const HAIR_PX = 2;
     <section
       class="session"
       [class.is-alone]="view.isWhole()"
+      [class.is-short]="isShort()"
+      [class.is-told]="headSays() !== ''"
       [attr.aria-label]="label()"
     >
       <div class="session-top" [class.has-long-names]="hasLongNames()">
@@ -108,6 +114,9 @@ const HAIR_PX = 2;
               </p>
             </div>
           }
+          @if (isShort()) {
+            <p class="session-told" role="status">{{ headSays() }}</p>
+          }
           @if (session() && view.isWhole()) {
             <div class="session-acts">
               <ng-container *ngTemplateOutlet="acts" />
@@ -135,9 +144,16 @@ const HAIR_PX = 2;
               <button
                 type="button"
                 class="btn is-line"
+                [attr.aria-label]="isShort() ? 'Show the lane' : null"
                 (click)="view.fillWindow(!view.isWhole())"
               >
-                {{ view.isWhole() ? 'Show the lane' : 'Whole window' }}
+                {{
+                  isShort()
+                    ? 'Lane'
+                    : view.isWhole()
+                      ? 'Show the lane'
+                      : 'Whole window'
+                }}
               </button>
             }
             <button type="button" class="btn is-line" (click)="view.close()">
@@ -153,7 +169,7 @@ const HAIR_PX = 2;
         @if (hasText() && why(); as reason) {
           <p>{{ whyWords[reason] }}</p>
         }
-        @if (view.isWhole() && session() && actSays()) {
+        @if (view.isWhole() && !isShort() && session() && actSays()) {
           <p class="session-acted">{{ actSays() }}</p>
         }
       </div>
@@ -311,9 +327,10 @@ const HAIR_PX = 2;
             class="btn"
             [class.is-line]="act === 'folder'"
             [attr.aria-disabled]="canAct() ? null : true"
+            [attr.aria-label]="isShort() ? actNames()[act] : null"
             (click)="doIt(act)"
           >
-            {{ actNames()[act] }}
+            {{ isShort() ? actShort()[act] : actNames()[act] }}
           </button>
         }
       </ng-template>
@@ -422,7 +439,13 @@ export class SessionView {
   /** What the hub was asked for, and has not answered yet. */
   private readonly acting = signal<Act | null>(null);
   /** What came of the last tap. It stays until the next one. */
-  private readonly acted = signal<Acted | null>(null);
+  private readonly acted = signal<(Acted & { at: number }) | null>(null);
+  private readonly layout = inject(WindowLayout).current;
+  /** The whole window on the strip is for reading, so its head has one row: short names, and no line of its own for a sentence. */
+  protected readonly isShort = computed(
+    () => this.view.isWhole() && this.layout().id === 'strip'
+  );
+  protected readonly actShort = computed(() => actShortWords(this.session()!));
   protected readonly canAct = computed(
     () =>
       this.acting() === null &&
@@ -435,15 +458,20 @@ export class SessionView {
     const acted = this.acted();
     return acted ? actedWords(acted, this.session()?.project ?? null) : '';
   });
+  /** The same in the one row, in the place of the names and the status, and not for long. */
+  protected readonly headSays = computed(() => {
+    const at = this.acted()?.at ?? -Infinity;
+    const isNew = this.acting() !== null || this.now() - at < TOLD_MS;
+    return this.isShort() && this.session() && isNew ? this.actSays() : '';
+  });
 
   protected async doIt(act: Act): Promise<void> {
     if (!this.canAct()) return;
     this.acting.set(act);
-    this.acted.set(
-      await (act === 'window'
-        ? this.hub.showSession(this.id())
-        : this.hub.openFolder(this.id()))
-    );
+    const acted = await (act === 'window'
+      ? this.hub.showSession(this.id())
+      : this.hub.openFolder(this.id()));
+    this.acted.set({ ...acted, at: this.now() });
     this.acting.set(null);
   }
 

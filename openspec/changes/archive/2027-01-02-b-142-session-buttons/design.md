@@ -177,10 +177,12 @@ line. It reads its input, answers one line and ends. The hub ends it after 10 s.
 - **Where:** in the right column, below "Answer in the terminal", and in the head of the whole window, before the
   switch (B-211, decision 7).
 - **The names:** "Show the terminal", "Show VS Code" or "Show the Claude app", by `surface`; "Show its window" when
-  that is not known. "Open the folder".
+  that is not known. "Open the folder". In the whole window on the strip: "Terminal", "VS Code", "Claude app" or "Window", and "Folder".
+  A screen reader says the whole name.
 - **While it waits:** both are disabled, and a line says "Looking for the window." or "Opening the folder."
 - **One sentence in a live region,** in the place of "m-control only watches this session" above the buttons, so that it
-  moves neither of them away from the finger. In the whole window it is one line below the head. `<program>` is "Windows Terminal", "VS Code", "the Claude
+  moves neither of them away from the finger. In the whole window it is one line below the head, and on the
+  strip, whose head has one row for reading, it stands in the place of the names and the status for 15 seconds. `<program>` is "Windows Terminal", "VS Code", "the Claude
   app", "Explorer" or "its window":
 
   | Outcome | Sentence |
@@ -190,7 +192,7 @@ line. It reads its input, answers one line and ends. The hub ends it after 10 s.
   | `shown`, else | "`<program>` is in front." |
   | `behind` | "Windows kept `<program>` behind. Its button in the taskbar flashes." |
   | `asked` | "m-control asked Windows for `<program>`, and cannot tell whether it came." |
-  | `not-found` | "m-control found no window for this session. It finds one when you open Windows Terminal first and start Claude in it. It finds none in WSL and over SSH." |
+  | `not-found` | "m-control found no window for this session. Open Windows Terminal first, and start Claude in it. In WSL and over SSH it finds none." |
   | `no-folder` | "m-control does not know the folder of this session, or it is not there any more." |
   | `not-local` | "The folder is not on a disk of this computer. m-control opens only those." |
   | `ended` | "This session has ended." |

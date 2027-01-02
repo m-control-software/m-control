@@ -96,6 +96,39 @@ mc-session {
   font-size: var(--fs-meta);
 }
 
+/* On the strip, in one row. What came of a tap stands in the place of the names and the status for a while. */
+.session.is-short .line-wait {
+  flex-basis: calc(var(--u) * 38);
+  padding: 0 var(--sp-2);
+}
+
+/* Who waits is what one has to read there, so its name gets the room. */
+.session.is-short .line-time {
+  font-size: var(--fs-text);
+}
+
+.session.is-short .session-status strong {
+  font-size: var(--fs-text);
+}
+
+.session.is-short .session-acts {
+  flex-wrap: nowrap;
+}
+
+.session-told {
+  flex: 2 1 calc(var(--u) * 58);
+  font-size: var(--fs-meta);
+}
+
+/* It is there all the time, or a screen reader would not say what comes into it. */
+.session-told:empty {
+  position: absolute;
+}
+
+.session.is-told :is(.session-names, .session-status) {
+  display: none;
+}
+
 .session-break {
   display: none;
 }
@@ -401,8 +434,9 @@ mc-session {
   margin-top: var(--sp-2);
 }
 
-/* With its ring: the keyboard scrolls to a button, and in the lowest windows nothing else is beside it. */
-.session-acts .btn {
+/* With its ring: the keyboard scrolls to a control, and in the lowest windows nothing else is beside it. */
+.session-acts .btn,
+.session-controls :is(.btn, .pick) {
   scroll-margin-block: var(--sp-2);
 }
 

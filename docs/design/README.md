@@ -244,7 +244,9 @@ It looks as in [the approved picture](images/strip-open-session.png). What diffe
 - **"Whole window" covers the lane too, and is for reading.** It has no right column: what waits says where to answer, and the files end the
   steps. A line has up to 140 characters, so a screen has 1.6 times as much running text. One row at the top has the count, the newest wait
   and the oldest one, lit, and then the session and its controls. A tap on a wait opens it. Esc leads back to the lane first, and then to the
-  tile. The two buttons are in that row, before the switch. On the strip it needs two rows then. What came of a tap is one line below.
+  tile. The two buttons are in that row, before the switch. On the strip they are called "Terminal" and "Folder" there, and the way back "Lane", so that it
+  stays one row; a screen reader says the whole names. What came of a tap stands there in the place of the names and the status, for 15 seconds. On a desktop it
+  is one line below.
 - **A link is its text and its address, and a picture is the characters that it is.** What an agent writes is not trusted.
 - **While the hub does not answer,** the text stays, the head says since when, and nothing is lit.
 - **It stays open until somebody closes it.** A page that is loaded again shows the board.

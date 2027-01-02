@@ -271,6 +271,17 @@ export const actWords = ({ surface }: Runs): Record<Act, string> => ({
   folder: 'Open the folder',
 });
 
+/** Where there is room for one word. Each is a part of the whole name, which a screen reader says. */
+export const actShortWords = ({ surface }: Runs): Record<Act, string> => ({
+  window: surface ? SHORT[surface] : 'Window',
+  folder: 'Folder',
+});
+const SHORT: Record<Place, string> = {
+  terminal: 'Terminal',
+  vscode: 'VS Code',
+  desktop: 'Claude app',
+};
+
 export const ACTING: Record<Act, string> = {
   window: 'Looking for the window.',
   folder: 'Opening the folder.',
@@ -310,7 +321,7 @@ export function actedWords(
     case 'asked':
       return `m-control asked Windows for ${its}, and cannot tell whether it came.`;
     case 'not-found':
-      return 'm-control found no window for this session. It finds one when you open Windows Terminal first and start Claude in it. It finds none in WSL and over SSH.';
+      return 'm-control found no window for this session. Open Windows Terminal first, and start Claude in it. In WSL and over SSH it finds none.';
     case 'no-folder':
       return 'm-control does not know the folder of this session, or it is not there any more.';
     case 'not-local':
