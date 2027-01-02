@@ -16,14 +16,23 @@ NOT choose a window by a title, and SHALL NOT choose a tab.
 - **WHEN** the process of a session could not be verified
 - **THEN** the outcome is `not-found`, and no window is brought to the front
 
-### Requirement: The hub asks the system once, and gets around no rule of it
-The hub SHALL ask the system to bring the window to the front with one documented request. It SHALL NOT send a key or
-any other input, attach to the input of another program, minimise a window, or change a setting of the system to make
-that request succeed.
+### Requirement: The hub asks the system with one documented call, and sends no input itself
+The hub SHALL ask the system to bring a window to the front with the window pattern of UI Automation, for the state
+that the window has: only a minimised window SHALL become a normal one. m-control itself SHALL NOT send a key or any
+other input, attach to the input of another program, or change a setting of the system. The system sends one
+reserved key inside that call, and the documentation of m-control SHALL say so.
+
+#### Scenario: A maximised window
+- **WHEN** the window of a session is maximised and behind another one
+- **THEN** it comes to the front, and is still maximised
+
+#### Scenario: A minimised window
+- **WHEN** the window of a session is minimised
+- **THEN** it comes to the front as a normal window
 
 #### Scenario: The system says no
-- **WHEN** the system does not let the hub bring a window to the front
-- **THEN** no key is sent, the window in front keeps the keyboard, and the outcome is `behind`
+- **WHEN** the system does not bring the window to the front
+- **THEN** m-control tries nothing else, the window in front keeps the keyboard, and the outcome is `behind`
 
 ### Requirement: The folder of a session never leaves the hub
 The hub SHALL read the folder of a session only to answer a request to open it, and SHALL keep it nowhere after the
@@ -34,27 +43,36 @@ message of the stream, the message of an error or an answer.
 - **WHEN** a session runs in a folder with a marked text in its name, and both actions have run for it
 - **THEN** no file of the state folder and no message that a client got has that text
 
-### Requirement: A folder is opened only when it is a folder of this machine
-The hub SHALL start the file manager only for a path that is absolute, has no control character, is on a disk of this
-machine, and is a folder that is there. A path on a network SHALL give `not-local`, without a look at it. A folder
-that is gone, and a session whose folder is not known, SHALL give `no-folder`. Nothing SHALL be started then.
+### Requirement: Only a folder on a fixed disk of this machine is opened
+The hub SHALL start the file manager only for a path that is absolute, has no control character, is on a fixed disk
+of this machine, and is a folder that is there. This SHALL be checked right before the start, by a program that can
+be ended, and never by a read of the hub itself. A path on a network, also under a drive letter, SHALL give
+`not-local`. A file, a path that is gone and a session whose folder is not known SHALL give `no-folder`. Nothing
+SHALL be started then.
 
-#### Scenario: A folder on a network
-- **WHEN** the folder of a session begins with two backslashes
-- **THEN** the outcome is `not-local`, the hub has not looked at the path, and no program is started
+#### Scenario: A drive letter of a network
+- **WHEN** the folder of a session is on a drive letter that is mapped to a network
+- **THEN** the outcome is `not-local`, and no program is started
+
+#### Scenario: A file in the place of the folder
+- **WHEN** the path of the folder of a session names a file that a system would run
+- **THEN** the outcome is `no-folder`, and the file is not run
 
 #### Scenario: A folder that was removed
 - **WHEN** the folder of a session is not there any more
-- **THEN** the outcome is `no-folder`, and no program is started
+- **THEN** the outcome is `no-folder`, and no window opens
 
-### Requirement: A program is started with a list of arguments
-What the hub starts for these actions SHALL be the file manager of the system, by its full path on Windows, and the
-helper that looks for a window. The hub SHALL hand the folder over as one argument, and SHALL NOT start anything
-through a shell. No part of the name of a folder SHALL be run, or read as an option.
+### Requirement: No part of the name of a folder is run
+The hub SHALL hand the folder to the file manager as one argument, and SHALL NOT start anything through a shell. The
+folder SHALL NOT be on the command line of the helper. No part of its name SHALL be run, or read as an option.
 
 #### Scenario: A folder with the name of a command
 - **WHEN** the folder of a session has a space, a comma, an `&` and a `;` in its name
 - **THEN** the file manager opens that folder, and nothing else is started
+
+#### Scenario: Who can read command lines
+- **WHEN** the helper for a folder runs
+- **THEN** its command line has no part of the folder
 
 ### Requirement: One of these actions runs at a time, with a limit
 The hub SHALL run one of the two actions at a time, and SHALL end a helper that has not answered after 10 seconds,
@@ -80,12 +98,11 @@ A demo hub SHALL answer both actions with `demo`, and SHALL start no program and
 - **THEN** the outcome is `demo`, and no program was started
 
 ### Requirement: A system without a way says so
-On a system where the hub cannot bring a window to the front, as on Linux, the action for the window SHALL answer
-`not-here` and start nothing. The action for the folder SHALL start the file manager there too.
+On a system where the hub cannot do this, as on Linux, both actions SHALL answer `not-here` and start nothing.
 
 #### Scenario: Linux
-- **WHEN** a browser sends the action for the window to a hub on Linux
-- **THEN** the outcome is `not-here`
+- **WHEN** a browser sends either action to a hub on Linux
+- **THEN** the outcome is `not-here`, and no program is started
 
 ### Requirement: The trial of a version tries these actions
 The trial of a version SHALL run both actions with a made-up helper and a made-up start of a program, and SHALL start

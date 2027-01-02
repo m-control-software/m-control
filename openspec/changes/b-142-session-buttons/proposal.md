@@ -6,9 +6,9 @@ An open session says "Answer in the terminal", and the owner still has to find t
 approved picture has two buttons for that, and B-211 left their place free. This change adds them: "Show the
 terminal" and "Open the folder".
 
-They are the first thing that a page can make the hub **start** on this computer. And the first one asks Windows for
-something that Windows gives only to a program that the user has just used, which the hub never is. So most of this
-change is about saying the truth: what came to the front, what did not, and why.
+They are the first thing that a page can make the hub **start** on this computer. And both ask Windows for something
+that it gives only to a program that the user has just used, which the hub never is. A probe in CI on Windows showed
+what works and what only flashes ([design](design.md), "What the probe said").
 
 ## What Changes
 
@@ -18,34 +18,35 @@ change is about saying the truth: what came to the front, what did not, and why.
   signed-in browser on this machine. The body has the id of the session and the key. No path, no command and no name
   of a program comes from the page, and none goes back.
 - **"Show the terminal" finds the window by the process of the session:** the hub knows its PID and its start time,
-  and walks up its parents to the first one that has a window. Then it asks Windows to bring that window to the front,
-  and **asks Windows afterwards whether it is there.** The answer is one word: `shown`, `behind`, `not-found` and so on.
-- **The page says what happened in a sentence under the button.** When Windows keeps the window behind, it says so,
-  and that the button in the taskbar may flash. It never says "shown" on a guess.
-- **A tab of Windows Terminal and one of two windows of a program cannot be chosen.** The page says which program is in
-  front, and to look for the project there.
-- **"Open the folder" opens the folder of the session in the file manager of the system:** Explorer on Windows,
-  `xdg-open` on Linux. The hub reads the folder from the session file at the tap, keeps it nowhere and sends it nowhere.
-  It starts the program with a list of arguments, never through a shell.
-- **On Windows one more hidden Windows PowerShell runs for a tap on "Show the terminal",** and ends by itself. It gets
-  two numbers and answers with words from a list. It compiles nothing.
-- **A probe in CI on Windows comes first.** It shows, on a real desktop after a real click, which way brings another
-  window to the front. What is built follows its table ([design](design.md), decision 2).
-- **A demo hub starts nothing,** and says so. On Linux "Show the terminal" says that m-control cannot do it there.
-- **Not in it:** the tab of a terminal, the two ways that Windows documents for this (a program that the browser
-  starts, and a permission from the window of B-108), a program for the folder that the user names in his config, and
-  any trick that gets around the rule of Windows. Each is in the design, with the reason.
+  and walks up its parents to the first one that has a window.
+- **The window is brought to the front with one documented call of Windows, the window pattern of UI Automation.**
+  Inside that call, Microsoft's own code sends one reserved key (0xB9). m-control sends no key and attaches to
+  nothing. Every plain request only flashed the taskbar in the probe. The owner can say no: open question.
+- **Then the hub asks Windows which window has the focus,** and answers `shown` or `behind`. The page says that in a
+  sentence, and never "in front" on a guess.
+- **A tab of Windows Terminal cannot be chosen, and of two windows of a program the one that was used last comes.**
+  The page says so, and names the project to look for.
+- **"Open the folder" opens the folder of the session in Explorer, in front.** The hub reads the folder from the
+  session file at the tap, keeps it nowhere and sends it nowhere. Only a folder on a fixed disk of this computer is
+  opened, and never a file: Explorer would run it.
+- **On Windows one more hidden Windows PowerShell runs for each tap,** and ends by itself. It gets two numbers or a
+  folder on its input, and answers with words from a list. It compiles nothing.
+- **A demo hub starts nothing,** and says so. **On Linux both buttons say that this is for Windows.**
+- **Not in it:** the tab of a terminal, the exact window of two, a program for the folder that the user names in his
+  config, opening a folder on Linux, and the ways without a key: the window program of B-108 after a tap in it, and
+  an address scheme for browsers. Each is in the design.
 
 ## What a user notices
 
 | Situation | Today | After |
 |---|---|---|
-| A session in Windows Terminal, "Show the terminal" | No button | Windows Terminal comes to the front, and the page says that it cannot choose the tab. Or the page says that Windows kept it behind |
+| A session in Windows Terminal, "Show the terminal" | No button | Windows Terminal comes to the front, and the page says that it cannot choose the tab |
 | A session in VS Code or in the desktop app | No button | The same, with the name of that program |
-| A session whose window cannot be found (WSL, SSH, a terminal that another program opened) | — | "m-control found no window for this session", and why that can be |
-| "Open the folder" | No button | Explorer opens the folder. On Linux the file manager does |
+| A session whose window cannot be found (WSL, SSH, a terminal that Windows opened for a program) | — | "m-control found no window for this session", and what helps |
+| Windows keeps the window behind all the same | — | The page says so, and that the taskbar flashes |
+| "Open the folder" | No button | Explorer opens the folder, in front |
 | A folder on a network, or one that is gone | — | A sentence that says so. Nothing is started |
-| A session that has ended | — | Both buttons say that it has ended |
+| A session that has ended | — | Both buttons are disabled |
 | The same request again (a page that repeats it) | — | Nothing is started again. The first answer comes back |
 | A demo | — | "A demo starts nothing." |
 | `mctl`, or a browser on another machine | — | Neither action |
@@ -59,23 +60,23 @@ None.
 ### Modified Capabilities
 
 - `hub-api`: two actions for a session, who may send them, and the words of their answers.
-- `hub`: what the hub starts for a tap, that a folder never leaves it, the limits, a demo, the trial of a version,
-  and the words of the log.
+- `hub`: how the hub finds and shows a window, what it asks of the system and what it does not do itself, that a
+  folder never leaves it, the limits, a demo, the trial of a version, and the words of the log.
 - `claude-sessions`: the folder of a session is read for a request and not kept; a second, short-lived helper on
-  Windows that looks for a window.
+  Windows.
 - `dashboard`: the two buttons, their places, and the sentences. The rule "no button that would show the terminal"
   goes.
 
 ## Impact
 
-- `packages/contracts`: `session-action.ts`, two routes, `CONTRACT_VERSION` 11.
-- `packages/agents`: what is said to the helper and how its answer is read (pure); its script in `node/`; the folder of
-  a session from its file; two methods on the sources.
-- `apps/hub`: one use case for both actions, the rules for a folder (pure), the start of a program in `adapters/`,
-  the demo, `check.ts`, new words for the log.
+- `packages/contracts`: `session-action.ts`, two routes, `CONTRACT_VERSION` one up.
+- `packages/agents`: what is said to the helper and how its answer is read (pure); its two scripts in `node/`; the
+  folder of a session from its file; two methods on the sources.
+- `apps/hub`: one use case for both actions, the demo, `check.ts`, new words for the log.
 - `apps/dashboard`: the buttons and their sentences in `session/`; `Hub` gets two methods; the kitchen sink.
-- `scripts/smoke-front.mjs`, new, a step of `pnpm verify` on Windows in CI: the probe, and then the hub end to end.
-  `apps/kiosk/test/Hands.cs` gets a few commands for it.
+- `scripts/smoke-front.mjs`, new, a step of `pnpm verify` on Windows in CI, about 20 s.
+  `apps/kiosk/test/Hands.cs` gets one command for it.
+- `probe/` and `.github/workflows/b142-probe.yml`, which are on the branch for the probe, are removed.
 - `AGENTS.md` of the hub and of `packages/agents`, `CHANGELOG.md`, `REVIEW.md`.
 - No change of the store, of `mctl`, of the config, of the window of B-108, or of the statuses.
-- `BACKLOG.md`, by the orchestrator: two follow-ups if the owner wants them (design, "Open questions").
+- `BACKLOG.md`, by the orchestrator: one follow-up ([design](design.md), "The follow-up, for the backlog").

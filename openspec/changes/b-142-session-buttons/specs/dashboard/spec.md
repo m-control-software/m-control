@@ -31,20 +31,28 @@ page SHALL send the id of the session and a new key for each tap, and nothing el
 ### Requirement: The page says what came of a tap
 After each tap the view SHALL say in one sentence what the hub answered, in the words of the design, and SHALL tell a
 screen reader. It SHALL say that the program is in front only for the outcome `shown`. For `behind` it SHALL say that
-the system kept the window behind, why, and where to look. For a program with tabs or several windows it SHALL say
-that m-control cannot choose among them, and name the project to look for.
+the system kept the window behind, and where to look. When no window was found, it SHALL say what the user can do so
+that one is found.
 
 #### Scenario: The system kept the window behind
 - **WHEN** the hub answers `behind`
 - **THEN** the view says so, names the program, and does not say that it is in front
 
-#### Scenario: Windows Terminal comes
-- **WHEN** the hub answers `shown` for Windows Terminal
-- **THEN** the view says that it is in front, and that m-control cannot choose the tab
+#### Scenario: No window was found
+- **WHEN** the hub answers `not-found`
+- **THEN** the view says so, and how to start a session so that its window is found
 
 #### Scenario: Nobody knows
 - **WHEN** the hub answers that the outcome is unknown, because it stopped in the middle
 - **THEN** the view says that nobody knows whether it was done, and the next tap is a new request
+
+### Requirement: The page says what it could not choose
+For a program with tabs or several windows, the view SHALL say which window came and that m-control cannot choose the
+tab, and SHALL name the project to look for.
+
+#### Scenario: Windows Terminal comes
+- **WHEN** the hub answers `shown` for Windows Terminal
+- **THEN** the view says that the window that was used last is in front, and that m-control cannot choose the tab
 
 ### Requirement: A button cannot be tapped twice for one answer
 While a request of one of the two buttons has no answer, both SHALL be disabled, and the view SHALL say what it waits

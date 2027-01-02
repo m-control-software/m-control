@@ -4,7 +4,7 @@
 
 ### Requirement: Two actions ask the hub to show where a session runs and to open its folder
 The hub SHALL have one action that brings the program that a session runs in to the front, and one that opens the
-folder of a session in the file manager of the system. Both SHALL need the scope `control`. The body of each SHALL be
+folder of a session in the file manager of the system, in front. Both SHALL need the scope `control`. The body of each SHALL be
 the idempotency key and the id of the session, and nothing else: a body with a path, a command, the name of a program
 or any other field SHALL be refused with `INVALID_REQUEST`, and nothing SHALL be started.
 
@@ -36,8 +36,8 @@ anything.
 
 ### Requirement: The answer says in one word what happened
 The answer to each of the two actions SHALL name the hub, the session, an outcome and a program, and every field SHALL
-always be there. The outcome SHALL be one of: `shown`, `behind`, `asked`, `not-found`, `opened`, `no-folder`,
-`not-local`, `ended`, `not-here`, `demo`, `busy`, `failed`. The program SHALL be one of `windows-terminal`, `vscode`,
+always be there. The outcome SHALL be one of: `shown`, `behind`, `asked`, `not-found`, `no-folder`, `not-local`,
+ `ended`, `not-here`, `demo`, `busy`, `failed`. The program SHALL be one of `windows-terminal`, `vscode`,
 `desktop`, `console`, `other`, `file-manager`, or null when none was found. Each of these outcomes SHALL be an answer
 and no error.
 
@@ -50,17 +50,26 @@ and no error.
 - **THEN** the outcome is `busy`, and nothing more is started
 
 ### Requirement: The answer never claims that a window is in front
-The outcome SHALL be `shown` only when the system has said, after the request, that the program of the session has
-the focus. When the system says that another program has it, the outcome SHALL be `behind`. When nobody could tell,
-it SHALL be `asked`.
+For both actions the outcome SHALL be `shown` only when the system has said, after the request, that the very window
+that was asked for has the focus: the window of the session, or the new window of the file manager. Another window
+of the same program SHALL NOT count. When the system says that another window has the focus, the outcome SHALL be
+`behind`. When nobody could tell, it SHALL be `asked`.
 
 #### Scenario: The system keeps the window behind
 - **WHEN** a browser sends the action for the window, and the system leaves another program in front
 - **THEN** the outcome is `behind`
 
 #### Scenario: The window comes
-- **WHEN** a browser sends the action for the window, and the program of the session has the focus afterwards
-- **THEN** the outcome is `shown`, with the word for that program
+- **WHEN** a browser sends the action for the window, and that window has the focus afterwards
+- **THEN** the outcome is `shown`, with the word for its program
+
+#### Scenario: A plain console
+- **WHEN** a session runs in a plain console, and that console has the focus after the request
+- **THEN** the outcome is `shown`
+
+#### Scenario: The folder opens behind
+- **WHEN** a browser sends the action for the folder, and the new window of the file manager stays behind
+- **THEN** the outcome is `behind`
 
 ### Requirement: No path and no title is in an answer
 An answer to these actions, and the message of an error about them, SHALL hold no folder, no part of a path, no title
@@ -76,4 +85,4 @@ start no program for it.
 
 #### Scenario: The same key twice
 - **WHEN** a browser sends the action for the folder twice with the same key
-- **THEN** the file manager is started once, and both answers are the same
+- **THEN** one window of the file manager opens, and both answers are the same

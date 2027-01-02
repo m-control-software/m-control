@@ -16,10 +16,10 @@ a file that cannot be read and a file without a folder, it SHALL say that it has
 - **THEN** the answer is that there is none
 
 ### Requirement: A second helper on Windows looks for a window, and ends by itself
-To find and show the window of a session on Windows, m-control SHALL start a Windows PowerShell for that one request,
-under every rule of the helper for start times, and it SHALL compile nothing. It SHALL be given two numbers, the id
-of a process and its start time, and SHALL answer with words from fixed lists and nothing else. It SHALL NOT be the
-helper for start times, which stays as it is.
+To show the window of a session or to open its folder on Windows, m-control SHALL start a Windows PowerShell for that
+one request, under every rule of the helper for start times, and it SHALL compile nothing. It SHALL get the id of a
+process and its start time, or a folder, on its input and never on its command line, and SHALL answer with words
+from fixed lists and nothing else. It SHALL NOT be the helper for start times, which stays as it is.
 
 #### Scenario: How it is started
 - **WHEN** the window of a session is looked for
@@ -29,6 +29,10 @@ helper for start times, which stays as it is.
 #### Scenario: What the helper is given
 - **WHEN** the window of a session is looked for
 - **THEN** the helper got digits only, and no folder, title or name
+
+#### Scenario: What the helper for a folder is given
+- **WHEN** the folder of a session is opened
+- **THEN** the helper got the folder on its input, and its command line is the same for every folder
 
 #### Scenario: An answer that is no answer
 - **WHEN** the helper prints anything but one line of words from its lists
