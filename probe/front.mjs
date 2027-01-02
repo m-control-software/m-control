@@ -59,7 +59,8 @@ const quietTool = compile(join(box, 'frontw.exe'), 'winexe');
 function talk(file, args, options = {}) {
   const child = spawn(file, args, {
     stdio: ['pipe', 'pipe', 'inherit'],
-    windowsHide: true,
+    // Hidden, Windows hides the first window of the program too.
+    windowsHide: file === tool,
     ...options,
   });
   ended.push(() => child.kill());
@@ -144,7 +145,13 @@ async function startHost(name) {
   say(
     `host ${name}: process ${pid}, session ${spawnSync(ps, ['-NoProfile', '-Command', `(Get-Process -Id ${pid}).SessionId`], { env, encoding: 'utf8' }).stdout.trim()}, own session ${spawnSync(ps, ['-NoProfile', '-Command', '(Get-Process -Id $PID).SessionId'], { env, encoding: 'utf8' }).stdout.trim()}`
   );
-  ended.push(() => process.kill(Number(pid)));
+  ended.push(() => {
+    try {
+      process.kill(Number(pid));
+    } catch {
+      // It has ended.
+    }
+  });
   return async (body) =>
     (
       await fetch(`http://127.0.0.1:${port}/`, {
