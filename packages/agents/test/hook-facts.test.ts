@@ -370,8 +370,10 @@ describe('a hook that adds a wait', () => {
     };
     const turn = { ...busy, since: at('08:00:02') };
     expect(take(began, turn)).toBe('awaiting-permission');
-    expect(take(watched.wait(500).now, turn)).toBe('awaiting-permission');
-    const next = { ...idle, since: at('08:00:02') };
+    // The first read that began after it. What is new there can still be from before it: 08:00:03.5.
+    const before = { ...busy, since: at('08:00:03') };
+    expect(take(watched.wait(500).now, before)).toBe('awaiting-permission');
+    const next = { ...idle, since: at('08:00:03') };
     expect(take(watched.wait(1000).now, next)).toBe('idle');
   });
 
