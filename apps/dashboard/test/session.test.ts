@@ -412,6 +412,90 @@ it('a second that goes by touches no scrolling: it would stop the one under way'
   expect(set).not.toHaveBeenCalled();
 });
 
+describe('the reader is at the end', () => {
+  /** Every place where the view puts the text. */
+  const atEnd = async () => {
+    const make = entriesFrom();
+    const start = [make.prompt(), make.answer('Well.')];
+    const opened = await open(start, gantry({ status: 'working' }));
+    const scroll = opened.page.querySelector('.session-scroll')!;
+    const puts: number[] = [];
+    let top = 4900;
+    Object.defineProperties(scroll, {
+      scrollTop: {
+        get: () => top,
+        set: (at: number) => puts.push((top = Math.min(at, 4900))),
+      },
+      scrollHeight: { value: 5000 },
+      clientHeight: { value: 100 },
+    });
+    scroll.dispatchEvent(new Event('scroll'));
+    // What moved the text on the way here is over.
+    await new Promise((done) => setTimeout(done, 350));
+    puts.length = 0;
+    return {
+      ...opened,
+      puts,
+      says: async (words: string) => {
+        opened.conversation.entries.update((all) => [
+          ...all,
+          make.answer(words),
+        ]);
+        await opened.settle();
+      },
+      goTo(at: number) {
+        top = at;
+        scroll.dispatchEvent(new Event('scroll'));
+      },
+      press: (key: string) =>
+        scroll.dispatchEvent(new KeyboardEvent('keydown', { key })),
+      still: async () => {
+        await new Promise((done) => setTimeout(done, 350));
+        await opened.settle();
+      },
+    };
+  };
+
+  it('a second that passes moves nothing', async () => {
+    const { puts, settle } = await atEnd();
+    for (let s = 1; s <= 3; s++) {
+      vi.setSystemTime(NOW + s * 1000 + s);
+      TestBed.inject(Now).read();
+      await settle();
+    }
+    expect(puts).toEqual([]);
+  });
+
+  it('what comes is on the screen at once', async () => {
+    const { puts, says } = await atEnd();
+    await says('More.');
+    expect(puts).toEqual([4900]);
+  });
+
+  it('what comes while he leaves it does not stop him, and is below', async () => {
+    const { puts, says, press, goTo, still, view } = await atEnd();
+    press('Home');
+    await says('More.');
+    goTo(2000);
+    goTo(0);
+    await still();
+    expect(puts).toEqual([]);
+    expect(textOf(view())).toContain('New below');
+  });
+
+  it('a touch that moves nothing: the end is there again when it is over', async () => {
+    const { puts, says, page, still, view } = await atEnd();
+    page
+      .querySelector('.session-scroll')!
+      .dispatchEvent(new Event('pointerdown'));
+    await says('More.');
+    expect(puts).toEqual([]);
+    await still();
+    expect(puts).toEqual([4900]);
+    expect(textOf(view())).not.toContain('New below');
+  });
+});
+
 describe('closing', () => {
   it('the button closes it, drops the text, and gives the focus back to the tile', async () => {
     const { tap, view, conversation, page } = await open([]);
