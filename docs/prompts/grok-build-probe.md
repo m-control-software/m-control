@@ -1,14 +1,30 @@
-# Probe: what the Agents window of Grok Build writes (B-205, local, read-only)
+# Probe: what the Agents window of Grok Build keeps on disk (B-205, local, read-only)
 
-Nobody knows yet what the desktop app of Grok Build writes on disk about the agents of
-its Agents window. B-024 found Cursor under its old name and no file of Grok Build 1.x.
-The proposal of B-205 (`openspec/changes/b-205-grok-build-agents-window/`) waits for
-this answer.
+Nobody knows yet what the desktop app of Grok Build (formerly Cursor) keeps on disk about the
+agents of its Agents window. The proposal of B-205
+(`openspec/changes/b-205-grok-build-agents-window/`) waits for this answer.
 
-This one is a script and no prompt for an agent: an agent that looks around in the data
-of the app reads conversations, and a script does the same each time and can be read
-first. It is one file, `scripts/probe-grok-build.mjs`, and its first 35 lines say what it
-does and what it never does.
+It is a script and no prompt for an agent: an agent that looks around in the data of the app
+reads conversations. A script does the same each time, and can be read first:
+`scripts/probe-grok-build.mjs`.
+
+## Before you run it
+
+1. It only reads. The one file that it writes is its report, in `.m-control/baseline/` of your
+   home folder. It installs nothing, starts no other program and uses no network.
+2. Keep Grok Build open the whole time. Use an empty new folder, never a real project.
+3. It takes about ten minutes and a few prompts of your plan. It leaves two test agents in the
+   list of the app, which you can delete.
+4. It has to ask before it runs a command, or the most important step is missing. So in the app, under
+   Settings > Agents > Approvals & Execution: **remember the mode that is set there, choose
+   "Allowlist"** and switch "File-Deletion Protection" on. Put both back at the end. If your
+   organization has locked the setting, leave it and go on.
+5. Do a step, press Enter once. How fast you are does not matter: the script looks every 2 s and
+   writes the time of each change. Enter only marks where a step ended.
+6. You can stop with Ctrl+C at any time. What was seen until then is in the report. If nothing reacts
+   any more, close the window of the terminal.
+7. It has never run on Windows. If you see an error, send it and repair nothing.
+8. If the computer shows a security warning, stop and tell us.
 
 ## Run it
 
@@ -18,57 +34,64 @@ On the computer where you use Grok Build, with the app open, in any terminal:
 node scripts/probe-grok-build.mjs
 ```
 
-It needs Node 22.13 or newer and nothing else. Without a checkout, the one file is
-enough: save it anywhere and run `node probe-grok-build.mjs`.
+It needs Node 22.13 or newer and nothing else. Without a checkout, the one file is enough: save it
+anywhere and run `node probe-grok-build.mjs`. The first line says whether the agents of the app were
+found. Then come six steps, one at a time:
 
-It prints nine lines, one at a time, that say what to do in the app. Press Enter when it
-is so, or `s` and Enter when it cannot be done:
+1. A new agent writes a story. Wait until it has finished.
+2. The same agent runs a harmless command. It asks you: wait 10 seconds, then approve it once.
+3. A second new agent, in Plan mode, asks you a question. Wait 10 seconds, then answer.
+4. Both write at the same time. Stop the first, let the second finish.
+5. The first asks for the command again. Wait 10 seconds, then press Stop and do not approve.
+6. Only if you can: a minute without network, so that a turn fails. Else just Enter.
 
-1. Leave the Agents window alone for 10 s.
-2. Start a local agent in an empty folder, with a prompt that only counts. Enter while it writes.
-3. Let it finish. Enter.
-4. Ask it to create and delete a file. Enter while it asks for your approval.
-5. Approve once. Enter when it has finished.
-6. A second agent, in Plan mode, that has to ask you a question. Enter while it asks.
-7. Answer. Enter.
-8. Two agents at once. Enter while both write.
-9. Stop both. Enter.
+After each Enter the screen says how many changes were seen. Zero in steps 2 to 5 is an answer
+too: go on.
 
-About ten minutes. Then read the report, in `.m-control/baseline/` of your home folder,
-and attach it in the session of the orchestrator.
+## Then
 
-## What the report holds, and what not
+1. Put the mode of the app back.
+2. Read the report and attach it in the session of the orchestrator.
+3. The screen may end with a short list such as `<word#4> = …`. These are words that the script does
+   not know, and they are **not** in the report. Send those that are words of the app. Leave
+   out a name of a person, a client, a project or a tool of yours.
 
-Structure only: the folders of the app, kinds of files, sizes and ages, names of fields,
-tables and columns, single words such as a status, and what changed between two steps.
-No text of a conversation, no prompt, no title, no command of a hook, no path, no name of
-a project, no address, no credential. A name that is no word of the app is `<name#3>`,
-an id `<uuid#1>`.
+## What the report holds
 
-What it cannot know is a word that a project and a field share. So read the report
-before you hand it on: it is some hundred lines.
+**A word that is not written in the script never gets into the report.** The last thing that
+happens to each line is a look at the text of the script itself: a word that is not in there
+becomes `<hidden>`. Before that, a field that is not on the list is `<field#1>`, a single word
+`<word#1>`, an id `<id#1>`, any other text "text, short", "medium" or "long". The same thing has
+the same number everywhere.
 
-One thing it cannot avoid: a read-only look at a database that the app has open uses the
-small file next to it that every reader shares (`-shm`), and holds a read lock for some
-milliseconds. It writes no data. B-023 reads the same way.
+So a name can be in the report only when it is also a word of the script, such as "story" or
+"probe", and even then only as the name of a field or folder, or as a word of the list of values.
 
-## What was tried, and what was not
+The rows of the agents that it reads hold your conversation. They are in memory for a moment. It
+does not open `mcp.json`, skills, plugins, permissions or any file whose name speaks of a
+credential.
 
-- Tried on Linux with Node 24, against a made-up home of the app with a name, a client, a
-  prompt, an address and a token in every place that it opens:
-  `test/probe-grok-build.int.test.ts`. Also a locked database, and a file that is none.
-- **Not run on Windows.** What only Windows does there: the list of processes
-  (one call of Windows PowerShell, some seconds at each step) and `reg.exe query` for
-  the keys of a policy and of a link scheme. Each is skipped with a line in the report
-  when it fails.
-- It has never seen the real app. The names that it expects come from Cursor as it was,
-  and from the public documentation of 2026-12.
+## What it answers
+
+- Where an agent is stored, and what changes there when it works, asks for an approval, asks a
+  question, finishes, is stopped, and is stopped while it asks. With step 6 also: when it fails.
+- Whether anything says "the turn is over" while an approval or a question is open.
+- Whether two agents at once can be told apart.
+- Which known events the hooks file of the user and that of the organization name.
+- If the agents are not in the database where we expect them: which files of the app grew in which
+  step, and which tables and kinds of keys the databases among them have.
 
 ## What it does not answer
 
-- Whether the app runs a hook of the user on this computer, and what a payload holds:
-  only a hook that is installed says that, and the probe installs nothing. It says which
-  hook files exist, which events they name, and whether a key of a policy is set.
-- Whether a link opens one agent: it says which scheme is registered. Trying one is a
-  click.
-- What a failed turn leaves: nothing harmless makes one on purpose.
+- Whether the app runs a hook of yours on this computer. Only a hook that is installed says it.
+- Which process is the app, whether a policy is set, and whether a link opens one agent.
+- What an agent in the cloud looks like: no step starts one.
+
+## What was tried, and what was not
+
+- On Linux with Node 24, against a made-up home of the app with its database in WAL mode and a name
+  of its own in every place that the script opens: `test/probe-grok-build.int.test.ts`.
+- By hand on Linux: a database of 12 GB that another process was writing to, Ctrl+C, a double
+  Enter, a kill.
+- **Not on Windows, and never against the real app.** The names that it expects come from what
+  others have written about the database of Cursor 3.18 to 3.33.

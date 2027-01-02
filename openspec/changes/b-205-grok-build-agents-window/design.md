@@ -37,11 +37,13 @@ What the vendor says in public. Read on 2027-01-02; each page was served from a 
 | The `grok` CLI has its own folder, `~/.grok`, its own hook files and its own session commands | `docs.grok.com/build/features/sessions`, 2027-01-01 | Confirmed; not part of this change |
 
 What only the machine can say, and the probe asks: where an agent of the window is stored and in which form; what
-changes there when one starts, works, asks for a permission, asks a question, finishes and is stopped; whether two
-agents can be told apart; which process is the app; which hook files exist and whether a policy key is set; which
-link scheme is registered. **What the probe cannot say either:** whether the app runs a hook of the user on that
-machine and how long that takes (only an installed hook says it), whether a link opens one agent, and what a failed
-turn leaves.
+changes there when one starts, works, asks for a permission, asks a question, finishes, is stopped, and is stopped
+while it asks; whether two agents can be told apart; which of the two hook files exist and which known events they
+name. What a failed turn leaves it says only if the owner does the last step, which needs a minute without network.
+**What the probe does not say:** which process is the app, whether a policy key is set and which link scheme is
+registered (it starts no other program and reads no registry, because that looks like an attack on a managed
+machine); whether the app runs a hook of the user there and how long that takes (only an installed hook says it); and
+whether a link opens one agent.
 
 ## Goals / Non-Goals
 
@@ -57,7 +59,7 @@ nothing else.
 
 | The report shows | What is built | What a tile can say |
 |---|---|---|
-| **A.** A store with one entry for each agent, a word for the state of its turn, and a field that is set in steps 4 and 6 and not in steps 2 and 8 | The reader, which sees everything. The hooks add only how a turn ended, if the store lacks that | Every status |
+| **A.** A store with one entry for each agent, a word for the state of its turn, and something that is set while steps 2, 3 and 5 wait for him and not while steps 1 and 4 write | The reader, which sees everything. The hooks add only how a turn ended, if the store lacks that | Every status |
 | **B.** The entry and the state of a turn, and nothing that differs between "works" and "asks" | The reader, which cannot see requests, and decision 4. The hooks as in A | There, `done`, `failed`, `ended`. While a turn runs: `unknown` |
 | **C.** Nothing that can be read: the state is only in the memory of the app, in a form that only the app can read, or in the cloud | No reader. This change is cut to the hooks, with a rule that B-202 left open: a session that only a hook knows. It is proposed again, and the owner is asked again | As B, and only while hooks run there |
 | **D.** As C, and no hook arrives on that machine | Nothing. `mctl doctor` says that this agent is not visible here, and why | Nothing |
@@ -71,9 +73,10 @@ the id of the agent.
 
 ### 2. The app is the process, and many agents live in it
 
-The reader finds the app by the name of its program and by the fact that its parent is not the same program: the
-report gives both. It takes that PID and its start time for every agent, with `perProcess: 'many'`, so that the id
-of the conversation tells two agents apart. The start time comes from the helper that Claude's reader uses on Windows.
+The reader finds the app by the name of its program and by the fact that its parent is not the same program. The probe
+does not look at processes, so both are looked up when the recording is made. It takes that PID and its start time for
+every agent, with `perProcess: 'many'`, so that the id of the conversation tells two agents apart. The start time
+comes from the helper that Claude's reader uses on Windows.
 
 - The app is closed: every session of it is `ended`, also one that waited. It is true: nothing there can be answered
   until the app is open again. Then the agents are new sessions.
@@ -114,7 +117,9 @@ without a turn. For this app a turn that has ended has no open approval: an appr
 requirement "A source that cannot see requests never looks calm" is changed to: `unknown` while a turn runs or may
 run; and when the source says that the last turn is over and how it ended, the status that follows from that. The
 recording has to show it: a `stop` never arrives, and the store never says "over", while an approval or a question is
-open. If the recording shows one case against it, this decision falls and such a tile is `unknown` always.
+open. Steps 2, 3 and 5 of the probe say it first: a request stays open for ten seconds in each, and the last one ends
+with a stop. If the report or the recording shows one case against it, this decision falls and such a tile is
+`unknown` always.
 
 A question of the agent does not stop the turn (see the table), so it is covered by the same word: `unknown`.
 
@@ -179,8 +184,8 @@ An agent that is handed from the cloud to this computer, or back, is a new sessi
   Reading it means taking the text of a conversation out of a store that nobody documents, with its own list of what
   may leave. That is an item of its own, after the recording.
 - **"Show the window" (B-142):** it would bring the app to the front, and the owner would still have to find the agent
-  among the others. No link to one agent is documented. If the report shows a registered scheme, trying a link is a
-  five-minute step for the owner in that later item.
+  among the others. No link to one agent is documented, and the probe does not look which scheme is registered. Trying
+  a link is a five-minute step for the owner in that later item.
 - **"Open the folder":** the folder is content of the store, and #93 lets a source answer it. Not in this part; it
   comes with the conversation.
 
@@ -229,8 +234,8 @@ This is open question 3.
 
 Before anything is built:
 
-1. On the computer with Grok Build: `node scripts/probe-grok-build.mjs`, and the nine steps that it names. You should
-   see a line "The report is in .m-control/baseline/". Read the file, and attach it.
+1. On the computer with Grok Build: `node scripts/probe-grok-build.mjs`, and the six steps that it names. You should
+   see "Done." and the path of the report. Read the file, and attach it, with the words that the screen asks for.
 
 After an install of a version with the reader:
 

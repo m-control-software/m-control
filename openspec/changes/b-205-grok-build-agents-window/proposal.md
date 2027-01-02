@@ -59,7 +59,7 @@ agent of the Agents window has finished, or waits for him, by looking at that wi
 | Cloud agents, and agents on another computer | They have no process here, and a list that only the vendor's API has | B-207 |
 | The providers `cursor` and `cursor-ide` of `agent-status` | The tool stays as it is until it is retired. Its reader counts every process that names `cursor`, and scans by time: nothing of it is reused but the query by key | B-213 |
 | Opening the conversation of an agent (B-211) | It reads the text of a conversation out of a store that nobody documents | An item of its own, after the recording |
-| "Show the window" and "Open the folder" (B-142) | One window holds all agents: the button could bring the app to the front and not the agent. No link to one agent is documented | The same item. The probe says which link scheme is registered |
+| "Show the window" and "Open the folder" (B-142) | One window holds all agents: the button could bring the app to the front and not the agent. No link to one agent is documented | The same item |
 | Profiles for this agent (B-208) | The app has two folders for one install. Nobody has asked for two installs | When somebody has two |
 | A wait that only a hook tells | The app has no event for it. See `design.md`, decision 5 | Nobody: it does not exist |
 
