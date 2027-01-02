@@ -102,6 +102,10 @@ export function useHubBuild(): void {
         path.join(bundle, 'index.js'),
         `require('../../test/trial-hub.js');`
       );
+      fs.cpSync(
+        path.join(REPO_ROOT, 'apps/hook/report.js'),
+        path.join(root, 'apps/hook/report.js')
+      );
       for (const [name, content] of Object.entries(DASHBOARD)) {
         const file = path.join(root, 'apps/dashboard/dist', name);
         fs.mkdirSync(path.dirname(file), { recursive: true });

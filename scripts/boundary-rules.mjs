@@ -28,7 +28,7 @@ const TESTS = `^((packages|apps)/[^/]+/${DEV}|(templates/[^/]+|tools/[^/]+/[^/]+
 const ROOT_CONFIG = '^eslint\\.config\\.mjs$';
 
 /**
- * Apps other than the three below: a client of the hub with a build of its own,
+ * Apps other than the four below: a client of the hub with a build of its own,
  * such as a Stream Deck plugin. Name its folder here, and the rule `client`
  * applies to it. `kiosk` is C#, which this check cannot read: the rule is for the
  * day when somebody puts TypeScript there.
@@ -44,6 +44,7 @@ export const KNOWN_FOLDERS = [
   'apps/hub',
   'apps/dashboard',
   'apps/mctl',
+  'apps/hook',
   ...CLIENTS.map((name) => `apps/${name}`),
 ];
 
@@ -134,8 +135,14 @@ const TABLE_RULES = [
     'apps/mctl imports only core, contracts, agents and Node built-ins: it starts the hub as a process and never imports it.'
   ),
   mayImport(
+    'hook',
+    '^(apps/hook)/',
+    { builtins: true },
+    'apps/hook imports only Node built-ins: an agent runs it on every event, so it has to start fast and by itself.'
+  ),
+  mayImport(
     'client',
-    '^(apps/(?!(?:hub|dashboard|mctl)/)[^/]+)/',
+    '^(apps/(?!(?:hub|dashboard|mctl|hook)/)[^/]+)/',
     { paths: [CONTRACTS, TOKENS, NPM], builtins: true },
     'A client imports only contracts, tokens and what its platform needs: it talks to the hub through its API.'
   ),

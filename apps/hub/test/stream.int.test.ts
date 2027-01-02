@@ -129,6 +129,9 @@ async function start(
       sessionFolder: () => {
         throw new Error('not here');
       },
+      hookEvent: () => {
+        throw new Error('not here');
+      },
     },
     onFault: (...what) => faults.push(what),
     onNotResumed: (...what) => notResumed.push(what),

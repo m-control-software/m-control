@@ -88,6 +88,9 @@ beforeEach(async () => {
       sessionFolder: () => {
         throw new Error('not here');
       },
+      hookEvent: () => {
+        throw new Error('not here');
+      },
       ...TEST_HANDLERS,
     },
     onFault: (route, fault) =>

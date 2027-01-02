@@ -75,6 +75,9 @@ function start(defaults?: { alertMin: number; takeoverMin: number }): void {
       sessionFolder: () => {
         throw new Error('not here');
       },
+      hookEvent: () => {
+        throw new Error('not here');
+      },
     },
     {
       find: (credential) => DEVICES[credential],
