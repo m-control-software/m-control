@@ -254,9 +254,16 @@ describe('openapi.json', () => {
         ...['A', 'ApiError', 'Body', 'ErrorCode', 'Health', 'Inner'],
         ...['SignIn', 'SignedIn', 'Device', 'Scope', 'Id'],
         ...['SettingsChange', 'SharedSettings', 'Word', 'Time'],
-        ...['SessionConversation', 'ConversationCursor', 'ConversationEntry'],
+        ...[
+          'SessionActed',
+          'SessionAction',
+          'SessionConversation',
+          'ConversationCursor',
+          'ConversationEntry',
+        ],
         ...['ConversationSaid', 'ConversationCall', 'ConversationQuestion'],
         ...['ConversationResult', 'ConversationNote'],
+        ...['HookEvent', 'HookEventTaken', 'HookWord'],
       ].sort()
     );
     const references = JSON.stringify(file).match(/"\$ref":"[^"]+"/g) ?? [];

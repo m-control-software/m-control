@@ -577,3 +577,122 @@ describe('a route without a scope of the contract', () => {
     }
   );
 });
+
+describe('the event of a hook', () => {
+  const { hookEvent: route } = ROUTES;
+  const event = {
+    harness: 'claude',
+    event: 'PermissionRequest',
+    sessionId: 'the-id-of-claude',
+    kind: null,
+  };
+  let taken: unknown[];
+  let keys: number;
+  const routes = { ...TEST_ROUTES, hookEvent: route };
+  const make = () =>
+    createApi(
+      routes,
+      {
+        ...TEST_HANDLERS,
+        hookEvent: (body) => {
+          taken.push(body);
+          return { taken: true, session: MARK } as { taken: true };
+        },
+      },
+      {
+        ...options,
+        actions: { run: (_device, _action, _body, act) => (keys++, act()) },
+      }
+    );
+  const say = (body: object | string, headers: Record<string, string> = {}) =>
+    ask(
+      route.path,
+      {
+        method: 'POST',
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+        headers: { ...JSON_TYPE, ...headers },
+      },
+      make()
+    );
+  beforeEach(() => {
+    taken = [];
+    keys = 0;
+    scopes = ['ingest'];
+  });
+
+  it('is taken, without a key and with one word as the answer', async () => {
+    const answer = await say(event);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ taken: true });
+    expect(taken).toEqual([event]);
+    // No action: nothing is kept of it, so there is no row in the store and none in the audit.
+    expect(keys).toBe(0);
+  });
+
+  it.each([
+    ['a text in place of a word', { ...event, event: `${MARK} x` }],
+    ['a field too many', { ...event, [MARK]: 'x' }],
+    ['a prompt', { ...event, prompt: MARK }],
+    ['a field too few', { ...event, kind: undefined }],
+    ['a harness of nobody', { ...event, harness: MARK }],
+    ['no object', `"${MARK}"`],
+    ['no JSON', `{${MARK}`],
+  ])('is refused with %s, and nothing of it is said', async (_what, body) => {
+    expect(await errorOf(say(body))).toMatchObject(INVALID);
+    expect(taken).toEqual([]);
+  });
+
+  it('is refused above one kilobyte, also when it does not say how long it is', async () => {
+    const long = `${JSON.stringify(event)}${' '.repeat(1024)}`;
+    expect(await errorOf(say(long))).toMatchObject({
+      ...INVALID,
+      message: 'A body can have 1 kB at most. Send less.',
+    });
+    expect(await errorOf(say(long, { 'content-length': '10' }))).toMatchObject(
+      INVALID
+    );
+    expect(taken).toEqual([]);
+    // The others have as much as before.
+    scopes = ['control'];
+    const other = good + ' '.repeat(60_000);
+    expect((await post(other)).status).toBe(200);
+  });
+
+  it('comes only from who has the scope for it', async () => {
+    scopes = Scope.options.filter((scope) => scope !== 'ingest');
+    expect(await errorOf(say(event))).toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
+    expect(taken).toEqual([]);
+  });
+
+  it('is all that this scope is good for', async () => {
+    for (const { method, path, scope } of Object.values<Route>({
+      ...ROUTES,
+      ...TEST_ROUTES,
+    })) {
+      if (scope === 'public' || scope === 'ingest') continue;
+      const all = { ...ROUTES, ...TEST_ROUTES };
+      const api = createApi(
+        all,
+        Object.fromEntries(
+          Object.keys(all).map((name) => [name, () => ({})])
+        ) as never,
+        options
+      );
+      const body = method === 'GET' ? undefined : '{}';
+      expect(
+        await errorOf(ask(path, { method, body, headers: JSON_TYPE }, api))
+      ).toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
+    }
+  });
+
+  it('is refused from a page of another origin, with and without a credential', async () => {
+    for (const authorization of [BEARER, ''])
+      expect(
+        await errorOf(say(event, { origin: 'http://x.example', authorization }))
+      ).toMatchObject({ status: 403 });
+    expect(taken).toEqual([]);
+  });
+});

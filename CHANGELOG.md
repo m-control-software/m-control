@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The hub takes what the hooks of Claude Code say, and `mctl hub hooks try` says how long that takes.** Nothing installs such a hook yet: that is the next step, so your
+  settings and your tiles stay as they are. Where a hook runs, it will name the kind of a wait that the files of Claude Code leave open, such as a dialog, and a notification can
+  make a tile say "probably waits" when the files show nothing. No hook ever takes a wait away that the files show.
+  `mctl hub hooks try` runs the program five times as an agent does, and says whether the hub got the event and how many milliseconds it took. Run it with the hub and without one.
+  **What a hook sends:** the name of the event, the id of the session and the type of a notification, and nothing else of what the agent hands it: no prompt, no command, no path, no name
+  of a tool. Only a hub that has proven itself gets it, and it keeps nothing of it on the disk. The program prints nothing, starts nothing, and ends within a second, whatever happens.
+  Its credential can only report an event, comes from the running hub for each event and is in no file. A demo takes no hooks.
+  The contract has version 12: `POST /api/hook-event`, with the scope `ingest`. The specs are `agent-hooks`, `hub-api`, `hub`, `agent-sessions`, `claude-sessions`, `cli` and `installation`.
+- **An open session has two buttons: "Show the terminal" and "Open the folder",** on Windows. The first one brings the window that the session
+  runs in to the front, and is called "Show VS Code" or "Show the Claude app" where it runs there. The second one opens the folder of the session
+  in Explorer, in front. Afterwards the page says what Windows says: "is in front" only when that window really has the focus, and otherwise that it stayed behind.
+  Of several windows of a program the one comes that you used last, and a tab of Windows Terminal cannot be chosen: the page names the project to look for. It finds no window
+  in WSL, over SSH, and for a terminal that Windows opened for another program. Open Windows Terminal first, and start Claude in it.
+  **What you should know, above all on a company laptop:** Windows lets only the program that you have just used bring a window to the front, and the hub never is that one. So for
+  each tap the hub starts a hidden Windows PowerShell for about a second, which uses the one documented call that works, the window pattern of UI Automation. The library of
+  Microsoft behind that call sends one reserved key (0xB9), **and it does that inside our PowerShell. So what a security product sees is a hidden PowerShell of m-control that sends a key and
+  brings the window of another program to the front.** That can look like an attack and raise an alert. No line of m-control sends a key, and that makes no difference to such a product. Nobody has tried it
+  with the antivirus of a company. Where a policy restricts PowerShell (Constrained Language Mode), both buttons only say that it did not work.
+  Only a browser that is signed in on this computer can do it. It names a session and nothing else: no path, no command and no program. m-control writes the folder
+  into no answer, no log and no audit, but Windows can record it: it is on the command line of Explorer. Only a folder on a fixed disk of this computer is opened, never a file. A demo starts
+  nothing, and on Linux both buttons say that they are for Windows. The contract has version 11: `POST /api/session-window` and
+  `POST /api/session-folder`. The specs are `hub-api`, `hub`, `claude-sessions` and `dashboard`.
 - **A tap on a tile opens its session.** In the place of the board you see what the session did since your last prompt, one short line for
   each step, and then its last answer or question, whole and formatted, with every choice of a question and what it means. What waits for you
   is lit and on the screen at once. For a permission the view says where to look, such as "The terminal shows for what.", and lists the calls

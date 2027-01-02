@@ -12,7 +12,9 @@ import {
 import {
   type ConversationQuery,
   type Device,
+  type HookEvent,
   ROUTES,
+  type SessionAction,
   type SettingsChange,
 } from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
@@ -21,8 +23,10 @@ import { Board } from '../src/app/board';
 import { Conversations } from '../src/app/conversations';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
+import type { HookEvents } from '../src/app/hook-events';
 import { SCENES } from '../src/app/demo-scenes';
 import { Refused } from '../src/app/refused';
+import { SessionActions } from '../src/app/session-actions';
 import { Settings } from '../src/app/settings';
 import { EventStream } from '../src/app/stream';
 import { MIGRATIONS } from '../src/adapters/store/migrations';
@@ -36,7 +40,9 @@ const handlers = (
   devices: Devices,
   _board: Board,
   settings: Settings,
-  conversations: Conversations
+  conversations: Conversations,
+  sessionActions: SessionActions,
+  hookEvents: Pick<HookEvents, 'take'>
 ) => ({
   health,
   signIn: ({ code }: { code: string }) => devices.signIn(code),
@@ -45,6 +51,11 @@ const handlers = (
     _body: undefined,
     { device, query }: { device: Device | null; query: ConversationQuery }
   ) => conversations.read(device, query),
+  sessionWindow: (body: SessionAction, { device }: { device: Device | null }) =>
+    sessionActions.showWindow(device, body),
+  sessionFolder: (body: SessionAction, { device }: { device: Device | null }) =>
+    sessionActions.openFolder(device, body),
+  hookEvent: (event: HookEvent) => hookEvents.take(event),
 });
 
 let root: string;
@@ -84,6 +95,14 @@ describe('checkHub', () => {
         page()
       )
     ).rejects.toThrow('it has no legs');
+  });
+
+  it('is not content when the window or the folder of a session is not shown', async () => {
+    const broken = vi.spyOn(SessionActions.prototype, 'openFolder');
+    broken.mockRejectedValue(new Refused('NOT_FOUND', 'no'));
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'The window and the folder of a session is answered with 404'
+    );
   });
 
   it('is not content with an answer that the contract does not have', async () => {
@@ -168,6 +187,49 @@ describe('checkHub', () => {
         page()
       )
     ).rejects.toThrow('A browser that changes a limit');
+  });
+
+  it('leaves no timer behind: the installer waits for the end of its process', async () => {
+    // Only those that it starts: how many the whole process has changes at any moment, and can hide one.
+    const left = new Map<unknown, string>();
+    const { setTimeout: start, clearTimeout: stop } = globalThis;
+    const starts = vi.spyOn(globalThis, 'setTimeout');
+    starts.mockImplementation(((act: () => void, ms: number) => {
+      const timer = start(() => {
+        left.delete(timer);
+        act();
+      }, ms);
+      left.set(timer, `${ms} ms`);
+      return timer;
+    }) as typeof setTimeout);
+    vi.spyOn(globalThis, 'clearTimeout').mockImplementation((timer) => {
+      left.delete(timer);
+      stop(timer);
+    });
+    await checkHub(ROUTES, handlers, page());
+    expect(starts).toHaveBeenCalledWith(expect.any(Function), 1000);
+    expect([...left.values()]).toEqual([]);
+  });
+
+  it('is not content when the event of a hook reaches no session', async () => {
+    await expect(
+      checkHub(
+        ROUTES,
+        (...parts) => ({
+          ...handlers(...parts),
+          hookEvent: () => ({ taken: true as const }),
+        }),
+        page()
+      )
+    ).rejects.toThrow('a hook says that it waits is answered with done');
+    const { hookEvent, ...without } = ROUTES;
+    await expect(checkHub(without, handlers, page())).rejects.toThrow(
+      'The event of a hook from the command line is answered with 404'
+    );
+    const open = { ...ROUTES, hookEvent: { ...hookEvent, scope: 'status' } };
+    await expect(
+      checkHub(open as unknown as typeof ROUTES, handlers, page())
+    ).rejects.toThrow();
   });
 
   it('is not content when the command line may change a setting', async () => {
@@ -294,12 +356,12 @@ describe('checkHub', () => {
       await expect(
         checkHub(
           ROUTES,
-          (devices, board, settings, conversations) => ({
-            ...handlers(devices, board, settings, conversations),
+          (...parts) => ({
+            ...handlers(...parts),
             // As if everybody was a browser.
             sessionConversation: (_body, { query }) =>
-              conversations.read(
-                devices.known().find(({ client }) => client === 'browser')!,
+              parts[3].read(
+                parts[0].known().find(({ client }) => client === 'browser')!,
                 query
               ),
           }),

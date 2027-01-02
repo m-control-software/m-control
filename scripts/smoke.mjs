@@ -199,6 +199,11 @@ async function smokeHub() {
   for (const app of ['mctl', 'hub']) {
     cpSync(bundleOf(repoRoot, app), bundleOf(alone, app), { recursive: true });
   }
+  // No bundle: an agent runs the file as it is.
+  cpSync(
+    join(repoRoot, 'apps/hook/report.js'),
+    join(alone, 'apps/hook/report.js')
+  );
   writeFileSync(join(alone, 'package.json'), '{ "version": "1.2.3" }');
   const textOf = (app) =>
     readFileSync(join(bundleOf(alone, app), 'index.js'), 'utf-8');
@@ -255,6 +260,7 @@ async function smokeHub() {
     hub(`devices remove ${id}`, 1);
     assert.ok(hub('status', 0).includes(address));
     assert.ok(hub('start', 0).includes(address));
+    assert.match(hub('hooks try', 0), /took the event, 5 times of 5/);
     // The demo next to it: the scenes are in the bundle, and each command means its own.
     assert.match(hub('start --demo', 0), /made up/);
     assert.match(hub('status', 0), /A demo hub runs too/);

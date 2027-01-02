@@ -122,6 +122,23 @@ export function parseFile(
   };
 }
 
+/**
+ * The whole folder of a session, for a request to open it, and whose file it is. Nobody keeps it: it can have the
+ * name of the user and of a client. null: the file does not say.
+ */
+export function folderIn(
+  content: string
+): { readonly startTime: string | null; readonly folder: string } | null {
+  try {
+    const { cwd, procStart } = (JSON.parse(content) ?? {}) as Raw;
+    const folder = text(cwd);
+    return folder === null ? null : { startTime: text(procStart), folder };
+  } catch {
+    // The error quotes the text.
+    return null;
+  }
+}
+
 function statusOf(value: unknown): SessionFile['status'] {
   if (value === undefined) return 'none';
   return value === 'waiting' || isWordOf(TURN_OF, value) ? value : 'other';

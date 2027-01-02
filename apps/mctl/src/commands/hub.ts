@@ -40,6 +40,7 @@ import {
   tableOf,
   wasSignedOut,
 } from './hub-devices';
+import { timesOf, tryProgram } from './hub-hooks';
 import {
   isAddressHere,
   openInBrowser,
@@ -48,7 +49,7 @@ import {
 } from './hub-open';
 
 /**
- * mctl hub start|stop|status|open|devices. The hub is a process of its own: this file starts it and
+ * mctl hub start|stop|status|open|devices|hooks. The hub is a process of its own: this file starts it and
  * talks to it through the local channel, and never imports it (ADR-0015). It loads no zod.
  *
  * Every wait below has a limit, and says what it waited for.
@@ -61,7 +62,7 @@ const CANCEL_MS = 500;
 const KILL_MS = 5_000;
 /** What `status` gives a demo hub to say that it runs too. One that hangs must not hold it up. */
 const DEMO_MS = 500;
-/** How long `open` and `devices` wait for a hub that starts or stops at this moment. */
+/** How long `open`, `devices` and `hooks` wait for a hub that starts or stops at this moment. */
 const OPEN_MS = 3_000;
 /** The exit code of a hub that found another one in its place. */
 const OTHER_HUB = 3;
@@ -74,6 +75,9 @@ const USAGE = `Usage:
   mctl hub status   Show whether a hub runs, and which one
   mctl hub open     Open the dashboard in your browser, and sign that browser in
   mctl hub devices  Show which browsers are signed in, and when each was last here
+
+  mctl hub hooks try   Run the program for the hooks of an agent, and say whether its event
+                       reaches the hub and how long it takes. It changes nothing
 
   mctl hub devices remove <id> [<id> ...]   Sign these browsers out, at once. The first four
                                             characters of an id are enough
@@ -150,7 +154,7 @@ export async function runHub(given: string[]): Promise<number> {
   };
   const run = Object.hasOwn(commands, command)
     ? commands[command]
-    : (openWith(args) ?? devicesWith(args));
+    : (openWith(args) ?? devicesWith(args) ?? hooksWith(args));
   // A scene is for `start` alone, and a switch of the version is never about the demo.
   const isDemoRight =
     demo === undefined ||
@@ -1168,4 +1172,74 @@ async function removeOne(
     `The hub did not answer, so it is not known whether ${id} was removed.\n${LOOK}`
   );
   return 'no-answer';
+}
+
+// ---------------------------------------------------------------------------
+// hooks
+// ---------------------------------------------------------------------------
+
+/** `hooks try`. undefined: this is no way to call it. */
+function hooksWith([command, action, ...more]: string[]):
+  | ((copy: Copy) => Promise<number>)
+  | undefined {
+  return command === 'hooks' && action === 'try' && more.length === 0
+    ? tryHooks
+    : undefined;
+}
+
+/**
+ * The program says nothing, whatever happens, because an agent runs it. So whether an event arrived is asked of the
+ * hub, which counts the trials.
+ */
+async function tryHooks(copy: Copy): Promise<number> {
+  if (isDemo)
+    return fail(
+      'A demo takes no hooks: its sessions are made up, and no agent is behind them. Nothing was started.'
+    );
+  const { stateDir } = copy;
+  const first = await whenRunning(async () => {
+    const answer = await askHub(stateDir, 'status');
+    return answer.outcome === 'answered' && answer.status.phase !== 'running'
+      ? ({ outcome: 'refused', reason: 'NOT_RUNNING' } as const)
+      : answer;
+  });
+  const words = {
+    none: 'no event of a hook gets anywhere',
+    older: 'takes no events of hooks',
+    nothing: 'Nothing was started.',
+  };
+  if (first.outcome === 'refused')
+    return fail(whyNoAnswer(stateDir, first, words));
+  if (isOfOtherKind(stateDir, first))
+    return fail(`${otherKind(stateDir, first)} ${words.nothing}`);
+  const isNobody = first.outcome === 'nobody';
+  const before =
+    first.outcome === 'answered' ? first.status.hookTrials : undefined;
+  if (first.outcome === 'answered' && before === undefined)
+    return fail(olderHub(words.older, words.nothing));
+  if (first.outcome !== 'answered' && !isNobody)
+    return fail(whyNoAnswer(stateDir, first, words));
+
+  const trials = await tryProgram(copy);
+  if (trials === undefined)
+    return fail(
+      'This copy of m-control does not have the program for hooks. Run the installer again.'
+    );
+  const times = timesOf(trials);
+  const fault = trials.find((trial) => trial.fault !== null)?.fault;
+  const why = fault
+    ? `\nOne time something was wrong with the program: ${fault}.`
+    : '';
+  if (isNobody)
+    return fail(`${whyNoAnswer(stateDir, first, words)}\n${times}${why}`);
+  const last = await askHub(stateDir, 'status');
+  const after = last.outcome === 'answered' ? (last.status.hookTrials ?? 0) : 0;
+  const taken = Math.max(0, Math.min(trials.length, after - (before ?? 0)));
+  const result = `The hub took the event${taken < trials.length ? ' only' : ','} ${taken} times of ${trials.length}.`;
+  if (taken < trials.length || fault)
+    return fail(
+      `${result}${why}\n${times}\nLook with: mctl hub status. Then try again.`
+    );
+  say(`OK ${result}\n${times}`);
+  return 0;
 }

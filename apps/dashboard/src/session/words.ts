@@ -6,6 +6,7 @@ import type {
   SessionStatus,
 } from '@m-control/contracts';
 import { STATUSES, wordsOf } from '@m-control/tokens';
+import type { Act, Acted } from '../hub/act-on-session';
 import { ANSWER, AGENT, PLACE, type Place } from '../tile/words';
 import { timeOf } from '../hub/words';
 
@@ -256,6 +257,93 @@ export function placeWords(status: SessionStatus, { surface }: Runs) {
     is: surface ? `Runs ${IN[surface]}` : 'Where it runs is not known',
     more: `${only}.`,
   };
+}
+
+const SHOW: Record<Place, string> = {
+  terminal: 'Show the terminal',
+  vscode: 'Show VS Code',
+  desktop: 'Show the Claude app',
+};
+
+/** The two buttons: where it runs, and its folder. */
+export const actWords = ({ surface }: Runs): Record<Act, string> => ({
+  window: surface ? SHOW[surface] : 'Show its window',
+  folder: 'Open the folder',
+});
+
+/** Where there is room for one word. Each is a part of the whole name, which a screen reader says. */
+export const actShortWords = ({ surface }: Runs): Record<Act, string> => ({
+  window: surface ? SHORT[surface] : 'Window',
+  folder: 'Folder',
+});
+const SHORT: Record<Place, string> = {
+  terminal: 'Terminal',
+  vscode: 'VS Code',
+  desktop: 'Claude app',
+};
+
+export const ACTING: Record<Act, string> = {
+  window: 'Looking for the window.',
+  folder: 'Opening the folder.',
+};
+
+const PROGRAM: Record<NonNullable<Acted['program']>, string> = {
+  'windows-terminal': 'Windows Terminal',
+  vscode: 'VS Code',
+  desktop: 'the Claude app',
+  'file-manager': 'Explorer',
+  console: 'its window',
+  other: 'its window',
+};
+const asStart = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+/**
+ * What came of a tap. Only `shown` says that something is in front, because only then has the system said so. Of a
+ * program with tabs or several windows it says what nobody could choose, and what to look for.
+ */
+export function actedWords(
+  { outcome, program }: Acted,
+  project: string | null
+): string {
+  const its = program ? PROGRAM[program] : 'its window';
+  switch (outcome) {
+    case 'shown': {
+      const inFront = `${asStart(its)} is in front`;
+      const last = `${inFront}: the window that you used last.`;
+      if (program === 'windows-terminal')
+        return `${last} m-control cannot choose the tab${project ? `: look for ${project}` : ''}.`;
+      if (program === 'vscode')
+        return project ? `${last} Look for ${project}.` : last;
+      return `${inFront}.`;
+    }
+    case 'behind':
+      return `Windows kept ${its} behind. Its button in the taskbar flashes.`;
+    case 'asked':
+      return `m-control asked Windows for ${its}, and cannot tell whether it came.`;
+    case 'not-found':
+      return 'm-control found no window for this session. Open Windows Terminal first, and start Claude in it. In WSL and over SSH it finds none.';
+    case 'no-folder':
+      return 'm-control does not know the folder of this session, or it is not there any more.';
+    case 'not-local':
+      return 'The folder is not on a disk of this computer. m-control opens only those.';
+    case 'ended':
+      return 'This session has ended.';
+    case 'not-here':
+      return 'm-control can do this on Windows only.';
+    case 'demo':
+      return 'A demo starts nothing.';
+    case 'busy':
+      return 'Something else is being opened. Try again in a moment.';
+    case 'late':
+      return 'No answer came in time. It may have come to the front all the same: look at your windows.';
+    case 'failed':
+    case 'fault':
+      return 'It did not work. The log of the hub says more.';
+    case 'unknown':
+      return 'Nobody knows whether it was done: the hub did not answer. Look at your windows first.';
+    case 'not-allowed':
+      return 'This screen may not do that.';
+  }
 }
 
 /** "Claude · work · Terminal". */

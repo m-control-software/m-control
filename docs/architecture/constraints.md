@@ -86,6 +86,10 @@ rule in an ADR. `AGENTS.md`, and the one in `packages/core`,
 - **The hub keeps no credential that it issues.** A digest of it is in `devices.json`, the one of `mctl` is
   only in memory, and a one-time code too. A credential travels in `Authorization`, or in
   the first message of the event stream, and nowhere else: never in a cookie, an address, a file, a log or an argument of a process.
+- **A hook sends three words and no content:** the name of the event, the id that the agent gives its session, and the type of a
+  notification. The payload stays in the program (`apps/hook/report.js`), and no file gets any of it. The credential of the hooks is
+  only in the memory of the hub, which hands it out over the local channel for each event. It is in no settings file of an
+  agent, so there is no hook of the type `http`.
 - **No request to the hub gets past the gate** (`apps/hub/src/domain/gate.ts`), whatever its kind, and no
   answer has a header that lets another origin in.
 - **What a device sees of a session is decided in one place,** `viewOf()` in `apps/hub/src/domain/view.ts`. A

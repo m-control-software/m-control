@@ -31,6 +31,8 @@ to people and scripts, exit codes and `--json` included, is in
   message leads from the demo to a command that ends the real hub. `isOfOtherKind()` there keeps both apart the other way too:
   no command without `--demo` touches the folder of a demo, and a new one asks it before it does anything. A new command of `mctl hub` goes into
   `withDemoCommands()` of core too.
+- `mctl hub hooks try` starts the program of `apps/hook` as an agent does, through the launcher in an installed copy, and asks the hub whether its count of trials has grown: the
+  program itself must say nothing. It has no demo, so it is not in `withDemoCommands()`. `commandOf()` in `apps/mctl/src/commands/hub-hooks.ts` is what goes into the settings of an agent.
 - `mctl autostart` writes one value below `HKEY_CURRENT_USER` with reg.exe, and its text has no name of a user in it. Nothing else may write there, and a test
   gives a key of its own (`M_CONTROL_AUTOSTART_KEY`). What `mctl doctor` says of it has no path.
 - The program of the autostart reads what `mctl hub status` prints: see `HubState` in `apps/kiosk/src/Rules.cs` before you change those words.

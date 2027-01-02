@@ -8,7 +8,16 @@ import {
   Sources,
 } from '../src/index';
 import { FakeClock } from './fake-clock';
-import { at, found, HUB, LATER, notRead, reading, request } from './readings';
+import {
+  at,
+  EIGHT,
+  found,
+  HUB,
+  LATER,
+  notRead,
+  reading,
+  request,
+} from './readings';
 
 type Read = Source['read'];
 
@@ -820,5 +829,38 @@ describe('whoever runs the sources', () => {
     expect(h.heard.map(({ at }) => at)).toEqual([
       3000, 7000, 11_000, 15_000, 19_000,
     ]);
+  });
+});
+
+describe('what a hook says', () => {
+  const now = { wall: EIGHT, elapsed: 5000 };
+  const asks = { is: 'asks', for: 'permission', adds: true } as const;
+  const busy = (agentId: string, pid: number) =>
+    source({
+      name: `claude-${pid}`,
+      profile: `profile ${pid}`,
+      read: async () => found([reading({ turn: 'running', agentId, pid })]),
+    });
+
+  it('goes to the session of that agent with that id, in whatever profile, and shows at once', async () => {
+    const h = hub(busy('a', 12), busy('b', 13), other());
+    h.all.start();
+    await h.clock.pass(0);
+    expect(h.all.hear('claude', 'b', asks, now)).toBe(true);
+    expect(h.shown()).toEqual([
+      'claude working',
+      'claude awaiting-permission',
+      'codex working',
+    ]);
+  });
+
+  it('goes to nobody when no session of that agent has the id', async () => {
+    const h = hub(busy('b', 13), other());
+    h.all.start();
+    expect(h.all.hear('claude', 'b', asks, now)).toBe(false);
+    await h.clock.pass(0);
+    // `a` is the session of the other agent.
+    expect(h.all.hear('claude', 'a', asks, now)).toBe(false);
+    expect(h.shown()).toEqual(['claude working', 'codex working']);
   });
 });

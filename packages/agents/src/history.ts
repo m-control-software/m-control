@@ -12,7 +12,7 @@ export interface Moment {
   readonly elapsed: number;
 }
 
-interface KnownOpenRequest {
+export interface KnownOpenRequest {
   readonly key: string;
   readonly kind: KnownRequest;
   readonly since: number | null;

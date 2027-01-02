@@ -276,6 +276,16 @@ const TABLE: Array<{
     },
   },
   {
+    rule: 'hook',
+    file: 'apps/hook/report.js',
+    allowed: ['node:net', 'node:http', './y'],
+    forbidden: {
+      '@m-control/core': CORE,
+      '@m-control/contracts': CONTRACTS,
+      '../../tools/misc/two/index': 'tools/misc/two/index.js',
+    },
+  },
+  {
     rule: 'tools',
     file: 'tools/misc/one/index.js',
     allowed: ['node:fs', './lib/y'],
@@ -310,6 +320,7 @@ const TARGETS = {
   'apps/hub/src/domain/y.ts': 'export const y = 1;',
   'apps/hub/src/app/y.ts': 'export const y = 1;',
   'apps/hub/src/adapters/y.ts': 'export const y = 1;',
+  'apps/hook/y.js': 'exports.y = 1;',
   'tools/misc/one/lib/y.js': 'exports.y = 1;',
   'tools/misc/two/index.js': 'exports.y = 1;',
   'templates/node-tool/y.js': 'exports.y = 1;',

@@ -17,6 +17,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import type { AgentSession } from '@m-control/contracts';
 import { STATUSES, WAIT_LIMITS } from '@m-control/tokens';
+import type { Act, Acted } from '../hub/act-on-session';
 import { Hub } from '../hub/hub';
 import { NoticesView } from '../hub/notices';
 import { dayOf } from '../hub/words';
@@ -24,6 +25,7 @@ import { WaitLine } from '../lane/wait-line';
 import { Now } from '../now';
 import { canScroll } from '../shell/arrows';
 import { Icon } from '../shell/icon';
+import { WindowLayout } from '../shell/window-layout';
 import { tileWords } from '../tile/words';
 import { timeOfDay } from '../time';
 import { Message } from './message';
@@ -31,8 +33,12 @@ import { type OpenConversation, OpenSession } from './open-session';
 import { Question } from './question';
 import { type Item, storyOf } from './steps';
 import {
+  ACTING,
   MORE,
   WHY,
+  actWords,
+  actShortWords,
+  actedWords,
   cutWords,
   fromWords,
   openWords,
@@ -52,6 +58,8 @@ const FILES = 6;
 const STEP_MS = 300;
 /** The end is on the screen when no more than this is below it. A scrolled part is never at an exact pixel. */
 const HAIR_PX = 2;
+/** So long the names of the session make room for what came of a tap, where there is no other place for it. */
+const TOLD_MS = 15_000;
 
 /**
  * An open session: what it did since the last prompt, what it says, and what it waits for. Or all of its
@@ -67,6 +75,8 @@ const HAIR_PX = 2;
     <section
       class="session"
       [class.is-alone]="view.isWhole()"
+      [class.is-short]="isShort()"
+      [class.is-told]="headSays() !== ''"
       [attr.aria-label]="label()"
     >
       <div class="session-top" [class.has-long-names]="hasLongNames()">
@@ -107,6 +117,14 @@ const HAIR_PX = 2;
               </p>
             </div>
           }
+          @if (isShort()) {
+            <p class="session-told" role="status">{{ headSays() }}</p>
+          }
+          @if (session() && view.isWhole()) {
+            <div class="session-acts">
+              <ng-container *ngTemplateOutlet="acts" />
+            </div>
+          }
           <div class="session-controls">
             @if (session()) {
               <div
@@ -129,9 +147,16 @@ const HAIR_PX = 2;
               <button
                 type="button"
                 class="btn is-line"
+                [attr.aria-label]="isShort() ? 'Show the lane' : null"
                 (click)="view.fillWindow(!view.isWhole())"
               >
-                {{ view.isWhole() ? 'Show the lane' : 'Whole window' }}
+                {{
+                  isShort()
+                    ? 'Lane'
+                    : view.isWhole()
+                      ? 'Show the lane'
+                      : 'Whole window'
+                }}
               </button>
             }
             <button type="button" class="btn is-line" (click)="view.close()">
@@ -146,6 +171,9 @@ const HAIR_PX = 2;
         }
         @if (hasText() && why(); as reason) {
           <p>{{ whyWords[reason] }}</p>
+        }
+        @if (view.isWhole() && !isShort() && session() && actSays()) {
+          <p class="session-acted">{{ actSays() }}</p>
         }
       </div>
       <div
@@ -271,7 +299,13 @@ const HAIR_PX = 2;
           <aside class="session-side">
             <div>
               <h3>{{ place()!.is }}</h3>
-              <p>{{ place()!.more }}</p>
+              <!-- In one place, so that no sentence moves the buttons away from the finger. -->
+              <p class="session-acted" role="status">
+                {{ actSays() || place()!.more }}
+              </p>
+              <div class="session-acts">
+                <ng-container *ngTemplateOutlet="acts" />
+              </div>
               @if (files().length > 0) {
                 <h3>Files of this turn</h3>
                 <ul>
@@ -289,6 +323,20 @@ const HAIR_PX = 2;
           </aside>
         }
       </div>
+      <ng-template #acts>
+        @for (act of actsOf; track act) {
+          <button
+            type="button"
+            class="btn"
+            [class.is-line]="act === 'folder'"
+            [attr.aria-disabled]="canAct() ? null : true"
+            [attr.aria-label]="isShort() ? actNames()[act] : null"
+            (click)="doIt(act)"
+          >
+            {{ isShort() ? actShort()[act] : actNames()[act] }}
+          </button>
+        }
+      </ng-template>
       <ng-template #turnFiles>
         <div class="session-row">
           <time></time>
@@ -386,6 +434,49 @@ export class SessionView {
       this.session() &&
       placeWords(this.says()!.status, { surface: this.session()!.surface })
   );
+
+  // ----- Where it runs, and its folder -----
+
+  protected readonly actsOf: readonly Act[] = ['window', 'folder'];
+  protected readonly actNames = computed(() => actWords(this.session()!));
+  /** What the hub was asked for, and has not answered yet. */
+  private readonly acting = signal<Act | null>(null);
+  /** What came of the last tap. It stays until the next one. */
+  private readonly acted = signal<(Acted & { at: number }) | null>(null);
+  private readonly layout = inject(WindowLayout).current;
+  /** The whole window on the strip is for reading, so its head has one row: short names, and no line of its own for a sentence. */
+  protected readonly isShort = computed(
+    () => this.view.isWhole() && this.layout().id === 'strip'
+  );
+  protected readonly actShort = computed(() => actShortWords(this.session()!));
+  protected readonly canAct = computed(
+    () =>
+      this.acting() === null &&
+      this.silentSince() === null &&
+      this.session()?.status !== 'ended'
+  );
+  protected readonly actSays = computed(() => {
+    const acting = this.acting();
+    if (acting !== null) return ACTING[acting];
+    const acted = this.acted();
+    return acted ? actedWords(acted, this.session()?.project ?? null) : '';
+  });
+  /** The same in the one row, in the place of the names and the status, and not for long. */
+  protected readonly headSays = computed(() => {
+    const at = this.acted()?.at ?? -Infinity;
+    const isNew = this.acting() !== null || this.now() - at < TOLD_MS;
+    return this.isShort() && this.session() && isNew ? this.actSays() : '';
+  });
+
+  protected async doIt(act: Act): Promise<void> {
+    if (!this.canAct()) return;
+    this.acting.set(act);
+    const acted = await (act === 'window'
+      ? this.hub.showSession(this.id())
+      : this.hub.openFolder(this.id()));
+    this.acted.set({ ...acted, at: this.now() });
+    this.acting.set(null);
+  }
 
   // ----- The text -----
 

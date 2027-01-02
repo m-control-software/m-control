@@ -25,6 +25,9 @@ interface Line {
   process?: string;
   alive?: boolean;
   start?: string | null;
+  hook?: string;
+  session?: string;
+  type?: string;
 }
 
 /** A FILETIME of eight o'clock, when every recording begins here. */
@@ -33,7 +36,11 @@ const CWD: Record<string, string> = { D1: 'D:\\work\\play' };
 
 /** The stand-ins of a recording, as what a machine has: P3 is the process 1003. */
 export const pidOf = (name: string) => 1000 + Number(name.slice(1));
-const filetimeOf = (start: string) => String(BEGIN + BigInt(start));
+/** On Linux a start time is no time of the day, so the recording has only which one it is: `T1`. */
+const filetimeOf = (start: string) =>
+  start.startsWith('T')
+    ? `77000${start.slice(1)}`
+    : String(BEGIN + BigInt(start));
 /** The recorded ids are too short to be looked for. */
 const sessionIdOf = (name: unknown) => `${name}-recorded`;
 const contentOf = (fields: Record<string, unknown>) => ({
@@ -81,6 +88,13 @@ export class Recording {
   /** When a file or a process was seen to change. */
   readonly changes: number[];
   private readonly written: { at: number; id: string; text: string }[];
+  /** What the hooks said, as the program for hooks sends it. */
+  readonly hooks: {
+    at: number;
+    event: string;
+    sessionId: string;
+    kind: string | null;
+  }[];
   readonly situations: { name: string; from: number; to: number }[];
 
   constructor(name: string) {
@@ -100,6 +114,16 @@ export class Recording {
             at,
             id: sessionIdOf(log),
             text: lines!.map((line) => `${lineOf(line)}\n`).join(''),
+          }
+    );
+    this.hooks = this.lines.flatMap(({ at, hook, session, type }) =>
+      hook === undefined
+        ? []
+        : {
+            at,
+            event: hook,
+            sessionId: sessionIdOf(session),
+            kind: type ?? null,
           }
     );
     const ends = this.lines.filter((l) => l.mark === 'end');
@@ -126,7 +150,9 @@ export class Recording {
         running[pid] ??= content.procStart;
       } else if (line.process !== undefined) {
         const pid = pidOf(line.process);
-        if (line.alive) running[pid] = filetimeOf(line.start as string);
+        if (line.alive && line.start) running[pid] = filetimeOf(line.start);
+        // A recorder on Linux does not ask for it, and the file has it.
+        else if (line.alive) running[pid] ??= 'not known';
         else delete running[pid];
       }
     }

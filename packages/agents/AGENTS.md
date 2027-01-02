@@ -11,12 +11,15 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/status.ts` | The table: facts in, status out. One pure function |
 | `packages/agents/src/identity.ts` | What names a session, when a reading belongs to one, and its id for the clients |
 | `packages/agents/src/history.ts` | What takes more than one reading: an unread result, a dialog, since when |
+| `packages/agents/src/hook-facts.ts` | What hooks have said about one session, laid over its reading before the table |
+| `packages/agents/src/hook-lists.ts` | The list of each agent: what an event of it says |
 | `packages/agents/src/sessions.ts` | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old |
 | `packages/agents/src/check.ts` | What a source gave, checked once and copied |
 | `packages/agents/src/sources.ts` | Reads every source by itself, each with its own timer, limit and state. What the hub uses |
 | `packages/agents/src/claude-registry.ts` | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions |
 | `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
 | `packages/agents/src/claude-log.ts` | The text of the end of a log to its last message. Every field that leaves a log is picked here |
+| `packages/agents/src/claude-events.ts` | The list of Claude Code, and why some events are not on it |
 | `packages/agents/src/claude-logs.ts` | When the end of a log is read for a status |
 | `packages/agents/src/claude-find.ts` | Which log belongs to a session, for the status and for a conversation |
 | `packages/agents/src/claude-conversation.ts` | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
@@ -29,6 +32,7 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/processes.ts` | From "is the PID there" and two start times to what the process is |
 | `packages/agents/src/patience.ts` | How long one file is waited for, and how many may hang, for all profiles together |
 | `packages/agents/src/start-times.ts` | What is said to the one PowerShell that knows start times on Windows, and how it lives |
+| `packages/agents/src/window.ts` | What is said to the PowerShell that shows a window or opens a folder on Windows, and what is believed of its one line |
 | `packages/agents/src/node/` | The only code that opens files and starts a program: a few lines each |
 | `packages/agents/src/index.ts` | `claudeSources()` puts the reader together for this machine, one source for each profile |
 
@@ -36,7 +40,7 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 
 ## Rules
 
-- **Nothing here writes to a session,** starts an agent or changes a file of one. It only looks.
+- **Nothing here writes to a session,** starts an agent or changes a file of one. It only looks. What it starts for the user, and only when he asks, is in `window.ts`.
 - **It opens no port, prints nothing and logs nothing.** A fault goes to the function that the hub hands in. The text of
   an error can hold a path or a credential, so it is in no state that a client can get.
 - It imports the types of `contracts`, `core` for its errors, and Node built-ins. No zod: `pnpm boundaries` refuses it.
@@ -45,13 +49,38 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 - **Only a process that is gone, or the word of the source, ends a session.** A session that is missing from a list, a
   folder that is not there and a read that failed say nothing about it.
 
+## Rules for what a hook says
+
+- **The files stay the base, and an event only adds:** it names the kind of a wait that they show, or adds a wait that they do not show. It never closes or changes a
+  request of theirs, and says nothing of a turn. It is laid over the last reading in `Sessions.tell()`, so the history of the files never has a word of it in it.
+- **Two lists for what asks.** Most events only name a kind. `adds` is for those that come only when a person is waited for: `PermissionRequest` of Claude Code also runs in `claude -p`, where
+  nobody can answer, and a wait by it would stay until the end of the turn.
+- **No event ends a wait.** `Stop` is about the chat and a denial about one call, and a helper can still wait for another one. Only the files say that a wait is over.
+- **For `HOOK_LIMIT_MS` after the files have shown that a wait is closed, an event adds none:** it is about that one. It is also the time limit that `mctl` writes into the settings of an
+  agent, and never raise one alone. A limit on the wait itself would be wrong: nobody can tell a long real one from a false one.
+- **An event counts from when it arrived,** and is about the requests that are open then. Its own time is not used, and the clock of the day only where nothing else can tell.
+- The join is the id that the agent gives its session. An event for an id that nobody has does nothing, which is also what makes a hook of another agent harmless.
+
+## Rules for the helper that shows a window
+
+- **There is one PowerShell for each request** (`packages/agents/src/node/window.ts`), and it ends by itself or after ten seconds. It is never the helper for
+  start times: a fault there costs the status of every tile.
+- **It asks Windows with `SetWindowVisualState` of UI Automation, and with nothing else.** Every plain request only flashed the taskbar. The
+  library of Microsoft behind it sends one reserved key, 0xB9, in our own PowerShell. No line here sends a key, attaches to another thread, changes a setting or compiles code.
+- **A window is asked for the state that it has:** `Normal` makes a large one small. `shown` is about the window that has the focus, never about a process or
+  what a call returned.
+- **The folder is on its input, never on its command line,** which every program of the user can read. The check that it is a folder on a fixed disk stands right
+  before Explorer is started, because Explorer runs a file. Do not move it into the hub: a drive can hang, and only the helper can be ended.
+- **Its answer is two words from lists.** Anything else is `failed`, and nobody is told what it was. One that is ended at the limit is `late`: the window can have come.
+- Only Windows can show whether it works: `scripts/smoke-front.mjs`.
+
 ## Rules for a reader
 
 A time limit protects the other sources only from one that waits. Nothing checks these rules, so a review has to:
 
 - **One file read open at a time.** Node reads files with four threads that the whole hub shares. Four reads that hang,
   such as on a share that does not answer, stop every other one, also after they were aborted. So a reader asks for a file
-  through `Patience`, with a second for each. What hangs is not asked again, and while two hang nothing else is opened. Only the list of
+  through `Patience`, with a second for each. The folder of a session, for a request, goes through it too. What hangs is not asked again, and while two hang nothing else is opened. Only the list of
   the session files goes around it, and a conversation: it has one place for the whole hub (`OneAtATime`) and two seconds for a request.
   In the same count, a view that hangs and one file would hide every session. So three threads can hang, and a third place for the
   reading, or a second one for conversations, would take the last one.
@@ -102,10 +131,10 @@ A time limit protects the other sources only from one that waits. Nothing checks
 ## Checks
 
 - `pnpm vitest run packages/agents`: needs no build.
-- `pnpm mutation --only=agents` changes the code here on purpose, and a pull request has to meet the threshold in
+- `pnpm mutation --only=agents`, and `--only=agents-claude` for the files `claude-*.ts`, change the code here on purpose, and a pull request has to meet the threshold in
   `stryker.agents.config.mjs`. `src/node/`, the model below and the recordings are left out of it.
 - `packages/agents/test/model.test.ts` is a small world in random order, with the rules written down a second time. After a
   change of a rule, run it with some hundred seeds: change `SEEDS` there, and change it back.
 - `packages/agents/test/situations.ts` is the table of the situations that every agent has to get right. **An item that
   brings a reader runs it on its recording.** `claude-recorded.test.ts` does it for Claude, and says what a tile shows in every
-  recorded situation. `recording.ts` gives the files and processes of a recording at any time.
+  recorded situation. `recording.ts` gives the files and processes of a recording at any time. `claude-recorded-hooks.test.ts` plays the one with the hooks, with its events and without them.

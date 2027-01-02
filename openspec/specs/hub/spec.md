@@ -1081,3 +1081,181 @@ get its entries as `hub-api` says, or when the command line gets any. It SHALL o
 #### Scenario: A version whose conversation reader is broken
 - **WHEN** a version is tried whose reader gives no entry for the made-up log
 - **THEN** `--check` exits with 1, and the installer does not switch to that version
+
+### Requirement: The hub finds the window of a session by its process
+To show where a session runs, the hub SHALL begin at the process of that session, checked by its start time, and
+SHALL go to its parents until one has a window. A parent SHALL count only when it was started before its child. A
+session whose process is not verified, and a process without such a parent, SHALL give `not-found`. The hub SHALL
+NOT choose a window by a title, and SHALL NOT choose a tab.
+
+#### Scenario: A process id that was used again
+- **WHEN** the parent of the process of a session has ended, and a younger process with a window has its id now
+- **THEN** the outcome is `not-found`, and the window of that process stays where it is
+
+#### Scenario: A session without a start time
+- **WHEN** the process of a session could not be verified
+- **THEN** the outcome is `not-found`, and no window is brought to the front
+
+### Requirement: The hub asks the system with one documented call, and its own code sends no input
+The hub SHALL ask the system to bring a window to the front with the window pattern of UI Automation, for the state
+that the window has. m-control's own code SHALL NOT send a key or any other input, attach to the input of another
+program, or change a setting of the system. The library of the system behind that call sends one reserved key from the
+helper, and the documentation of m-control SHALL say that the process that sends it is one of m-control.
+
+#### Scenario: A maximised window
+- **WHEN** the window of a session is maximised and behind another one
+- **THEN** it comes to the front, and is still maximised
+
+#### Scenario: A minimised window
+- **WHEN** the window of a session is minimised
+- **THEN** it comes to the front as a normal window
+
+#### Scenario: The system says no
+- **WHEN** the system does not bring the window to the front
+- **THEN** m-control tries nothing else, the window in front keeps the keyboard, and the outcome is `behind`
+
+### Requirement: The folder of a session never leaves the hub
+The hub SHALL read the folder of a session only to answer a request to open it, and SHALL keep it nowhere after the
+answer. No folder and no part of one SHALL be in the log of the hub, the store, the audit, the file of devices, a
+message of the stream, the message of an error or an answer.
+
+#### Scenario: A marked folder
+- **WHEN** a session runs in a folder with a marked text in its name, and both actions have run for it
+- **THEN** no file of the state folder and no message that a client got has that text
+
+### Requirement: Only a folder on a fixed disk of this machine is opened
+The hub SHALL start the file manager only for a path that is absolute, has no control character, is on a fixed disk
+of this machine, and is a folder that is there. This SHALL be checked right before the start, by a program that can
+be ended, and never by a read of the hub itself. A path on a network, also under a drive letter, SHALL give
+`not-local`. A file, a path that is gone and a session whose folder is not known SHALL give `no-folder`. Nothing
+SHALL be started then.
+
+#### Scenario: A drive letter of a network
+- **WHEN** the folder of a session is on a drive letter that is mapped to a network
+- **THEN** the outcome is `not-local`, and no program is started
+
+#### Scenario: A file in the place of the folder
+- **WHEN** the path of the folder of a session names a file that a system would run
+- **THEN** the outcome is `no-folder`, and the file is not run
+
+#### Scenario: A folder that was removed
+- **WHEN** the folder of a session is not there any more
+- **THEN** the outcome is `no-folder`, and no window opens
+
+### Requirement: No part of the name of a folder is run
+The hub SHALL hand the folder to the file manager as one argument, and SHALL NOT start anything through a shell. The
+folder SHALL NOT be on the command line of the helper. No part of its name SHALL be run, or read as an option.
+
+#### Scenario: A folder with the name of a command
+- **WHEN** the folder of a session has a space, a comma, an `&` and a `;` in its name
+- **THEN** the file manager opens that folder, and nothing else is started
+
+#### Scenario: Who can read command lines
+- **WHEN** the helper for a folder runs
+- **THEN** its command line has no part of the folder
+
+### Requirement: One of these actions runs at a time, with a limit
+The hub SHALL run one of the two actions at a time, and SHALL end a helper that has not answered after 10 seconds,
+with `late`: the window can have come before that, so the hub SHALL NOT say that it failed. A stop of the hub SHALL NOT wait for it, and no helper SHALL be left behind by a hub that ends.
+
+#### Scenario: A helper that hangs
+- **WHEN** the helper that looks for a window does not answer
+- **THEN** the outcome is `late` after 10 seconds, the helper is gone, and the tiles went on changing meanwhile
+
+### Requirement: What these actions did is in the log, without content
+The log of the hub SHALL have one line for each of these actions that ran: which of the two, the outcome, the word
+for the program, the process id and how long it took. It SHALL have no folder, no title and no id of a session.
+
+#### Scenario: A line of the log
+- **WHEN** the action for the window has run
+- **THEN** the log has its outcome and its time in milliseconds, and no title of a window
+
+### Requirement: A demo hub starts nothing for these actions
+A demo hub SHALL answer both actions with `demo`, and SHALL start no program and look at no process for them.
+
+#### Scenario: A tap in a demo
+- **WHEN** a browser sends the action for the folder to a demo hub
+- **THEN** the outcome is `demo`, and no program was started
+
+### Requirement: A system without a way says so
+On a system where the hub cannot do this, as on Linux, both actions SHALL answer `not-here` and start nothing.
+
+#### Scenario: Linux
+- **WHEN** a browser sends either action to a hub on Linux
+- **THEN** the outcome is `not-here`, and no program is started
+
+### Requirement: The trial of a version tries these actions
+The trial of a version SHALL run both actions with a made-up helper and a made-up start of a program, and SHALL start
+no program, look at no process and open no folder.
+
+#### Scenario: The trial
+- **WHEN** the installer tries a version
+- **THEN** both actions have answered in it, and no window moved
+
+### Requirement: The local channel hands out the credential of the hooks
+Over the channel that only the user's own account can use, a running hub SHALL hand out one credential for hooks,
+with its port, and SHALL hand it out in no other way. That credential SHALL have the scope `ingest` alone and the place
+`this-machine`, SHALL be valid until that hub stops, and SHALL be in no file. A hub that starts or stops SHALL hand out
+none. A hub that does not know the command SHALL answer as for any unknown command.
+
+#### Scenario: A hook asks
+- **WHEN** a program asks a running hub for the credential of the hooks, and sends a hook event with it
+- **THEN** the event is taken
+
+#### Scenario: After a restart
+- **WHEN** the hub is stopped and started, and an event carries the credential from before
+- **THEN** the answer is 401
+
+#### Scenario: Another user
+- **WHEN** another user of the machine, who is no administrator, asks the channel for the credential of the hooks
+- **THEN** that user gets none
+
+#### Scenario: The state folder
+- **WHEN** hooks have sent events for a day
+- **THEN** no file of the state folder holds that credential or a digest of it
+
+### Requirement: The hub counts the trials of the program for hooks
+The answer to `status` on the local channel SHALL have the number of events with the harness `test` that this hub got.
+Such an event SHALL do nothing else. A demo hub SHALL NOT have that number.
+
+#### Scenario: A trial
+- **WHEN** the program for hooks reports an event with the harness `test`
+- **THEN** the number is one more, and no session changes
+
+### Requirement: A hook event leaves nothing on disk
+The hub SHALL keep what a hook event says in memory only, and SHALL forget it when it stops. The log SHALL say of hook
+events only how many it could not use, with a word from a list, and at most once a minute. It SHALL NOT hold the name
+of an event, an id of a session or any other word that was sent.
+
+#### Scenario: An event with an unknown name
+- **WHEN** a thousand events with a name that the hub does not know arrive in a minute
+- **THEN** the log has one line about them, with a number, and not the name
+
+#### Scenario: A restart
+- **WHEN** a session waits only by the word of a hook, and the hub is stopped and started
+- **THEN** the session is shown as its files say
+
+### Requirement: A flood of hook events does not stop the hub
+The hub SHALL hold at most 100 events that no session belongs to yet, and each for at most 5 seconds. An event beyond
+that SHALL be dropped and counted. Events that arrive right after each other SHALL be one change for the clients of
+the hub.
+
+#### Scenario: Ten thousand events for sessions that do not exist
+- **WHEN** a program with the credential of the hooks sends ten thousand events for ids that no session has
+- **THEN** the hub goes on answering its other clients, and a minute later it holds none of them
+
+### Requirement: A demo hub takes no hook event
+A demo hub SHALL hand out no credential for hooks, and SHALL answer the command as one that it does not know. No
+session of a demo SHALL change by a hook event.
+
+#### Scenario: A hook event for a demo hub
+- **WHEN** a program sends a hook event to the port of a demo hub
+- **THEN** the answer is 401, and the board of the demo is unchanged
+
+### Requirement: The trial of a version tries a hook event
+The trial that the installer runs before it switches to a version SHALL check one made-up hook event against one
+made-up session, in memory: without a port, without the channel and without a file.
+
+#### Scenario: A version whose hook events are broken
+- **WHEN** the installer tries a version in which a hook event is not taken
+- **THEN** the trial fails, and the installed version stays

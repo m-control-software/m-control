@@ -48,6 +48,7 @@ describe('scripts/verify-steps.mjs', async () => {
         'smoke-page',
         'e2e',
         'smoke-kiosk',
+        'smoke-front',
         'smoke-install',
       ]);
     });

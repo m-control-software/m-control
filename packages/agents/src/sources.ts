@@ -12,9 +12,11 @@ import {
 } from './conversation';
 import type { EntryFault, Found, HeldSession, ObservedSession } from './facts';
 import type { Moment } from './history';
+import type { HookSays } from './hook-facts';
 import type { PerProcess } from './identity';
 import { OneAtATime } from './one-at-a-time';
 import { Sessions } from './sessions';
+import type { SessionProcess } from './window';
 
 export type { Clock } from './clock';
 
@@ -57,6 +59,11 @@ export interface Source {
     asked: ConversationAsked,
     signal: AbortSignal
   ): Promise<ConversationAnswer>;
+  /**
+   * The folder that a session runs in, for a request to open it. null: it does not know. It reads it anew,
+   * keeps it nowhere, and never throws.
+   */
+  folder?(process: SessionProcess, signal: AbortSignal): Promise<string | null>;
 }
 
 /** `late`: no answer within its limit. `invalid`: its answer is not `Found`. */
@@ -328,6 +335,22 @@ export class Sources {
   }
 
   /**
+   * Takes what a hook says of the session of this agent with that id, in whatever profile. `at` is when it arrived.
+   * What it changes is in sessions() at once. false: nobody has that session now.
+   */
+  hear(
+    agent: AgentSession['agent'],
+    agentId: string,
+    says: HookSays,
+    at: Moment
+  ): boolean {
+    return this.runners
+      .filter(({ source }) => source.agent === agent)
+      .map(({ sessions }) => sessions.hear(agentId, says, at))
+      .includes(true);
+  }
+
+  /**
    * A part of the conversation of a session. It never throws, changes nothing of a session, and keeps
    * nothing of what it gives.
    */
@@ -357,6 +380,41 @@ export class Sources {
     } catch (error) {
       this.tellOf(runner, id, 'threw', error);
       return withoutEntries('not-now');
+    }
+  }
+
+  /**
+   * The process of a session that runs. null: it has ended, there is no such session, or its source gave no start
+   * time, and a PID alone names no process. Whoever uses it compares that time with the system.
+   */
+  processOf(id: string): SessionProcess | null {
+    if (this.sessions().find((one) => one.id === id)?.status === 'ended')
+      return null;
+    for (const { sessions } of this.runners) {
+      const its = sessions.whose(id);
+      if (its && its.pid !== null && its.startTime !== null)
+        return { pid: its.pid, startTime: its.startTime };
+    }
+    return null;
+  }
+
+  /**
+   * The folder of a session, read anew and kept nowhere. null: nobody knows it, or a file that hangs is in the way.
+   * It never throws, and its answer comes within the limit of a conversation, whose place it takes.
+   */
+  async folderOf(id: string): Promise<string | null> {
+    const runner = this.runners.find(({ sessions }) => sessions.whose(id));
+    const process = this.processOf(id);
+    const folder = runner?.source.folder?.bind(runner.source);
+    if (!process || !folder) return null;
+    try {
+      const answer = await this.conversations.run(async (signal) => ({
+        folder: await folder(process, signal),
+      }));
+      return typeof answer === 'string' ? null : answer.folder;
+    } catch {
+      // A source that is broken. What was thrown can have the path, so nobody hears of it.
+      return null;
     }
   }
 
