@@ -5,8 +5,8 @@ import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
- * What the window that covers one screen decides by itself: its screen, its addresses, its log. The tests are in C#, in
- * apps/kiosk/test/RulesTests.cs, and the compiler of Windows compiles them here as the installer compiles the window.
+ * What the window that covers one screen decides by itself: its screen, its addresses, its log, and when the hub is started. The
+ * tests are in C#, in apps/kiosk/test/RulesTests.cs and KeeperTests.cs, and the compiler of Windows compiles them here as the installer compiles the window.
  * The window itself, with a finger and the real WebView2: scripts/smoke-kiosk.mjs.
  */
 describe.skipIf(process.platform !== 'win32')('the rules of the window', () => {
@@ -26,11 +26,12 @@ describe.skipIf(process.platform !== 'win32')('the rules of the window', () => {
     fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
   });
 
-  it('pass every test in RulesTests.cs', () => {
-    const program = path.join(folder, 'rules.exe');
+  /** Compiles a file of tests with what it tests, runs it, and gives the lines that it printed. */
+  function run(tests: string, tested: string[], ...args: string[]): string[] {
+    const program = path.join(folder, `${tests}.exe`);
     const sources = [
-      ...['src/Screens.cs', 'src/Rules.cs', 'src/Log.cs'],
-      'test/RulesTests.cs',
+      ...tested.map((name) => `src/${name}.cs`),
+      `test/${tests}.cs`,
     ];
     const compiled = spawnSync(
       csc,
@@ -43,11 +44,26 @@ describe.skipIf(process.platform !== 'win32')('the rules of the window', () => {
     expect(compiled.stdout).toBe('');
     expect(compiled.status).toBe(0);
 
-    const { status, stdout } = spawnSync(program, { encoding: 'utf8' });
+    const { status, stdout } = spawnSync(program, args, { encoding: 'utf8' });
 
     const lines = stdout.trim().split(/\r?\n/);
     expect(lines.filter((line) => !line.startsWith('ok '))).toEqual([]);
-    expect(lines.length).toBeGreaterThan(20);
     expect(status).toBe(0);
+    return lines;
+  }
+
+  it('pass every test in RulesTests.cs', () => {
+    const lines = run('RulesTests', ['Screens', 'Rules', 'Log']);
+
+    expect(lines.length).toBeGreaterThan(20);
   });
+
+  // About 7 s, because it waits as the program does. A hub that stays away after a crash is what it would miss.
+  it('pass every test in KeeperTests.cs', () => {
+    const tested = ['Screens', 'Rules', 'Log', 'Hub', 'Keeper'];
+
+    const lines = run('KeeperTests', tested, process.execPath);
+
+    expect(lines).toHaveLength(3);
+  }, 60_000);
 });
