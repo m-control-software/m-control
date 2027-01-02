@@ -1580,7 +1580,7 @@ Merged on 2027-01-01 as 7441e58 (#80), verified there; three full attempts of CI
 in an hour; the helper on Windows takes 83 MB. It reads once a second and watches nothing. Its files of the first look wait for the helper, at most 10 s; a session that only ever said "Starting" leaves no "Ended". What is left is B-137.
 
 ### B-137 · Leftovers of B-109
-`todo` · S · deps: B-109
+`doing` · S · deps: B-109 · branch: b-137-leftovers-of-b-109
 From its verifier (#80).
 - No test notices when the timers of the reading keep the hub alive (`.unref()` in `apps/hub/src/reading.ts`), or when a stop leaves the reading on (`reading?.stop()` in `hub.ts`). It works today, because a stop ends the process.
 - The test that the helper on Windows is gone after a stop waits 15 s, where the design says 5 s, and nothing compares a stop with and without it. Mind B-136: wait for what it means, and do not measure the runner.
@@ -1705,7 +1705,7 @@ Merged on 2027-01-01 as 382d390 (#86), verified twice; three full attempts of CI
 turn shorter than a second of which the log has nothing. What is left is B-139.
 
 ### B-139 · Leftovers of B-203
-`doing` · S · deps: B-203 · branch: b-139-leftovers-of-b-203
+`done` · S · deps: B-203
 From its verifier (#86).
 - A read of a file that hangs makes every session of Claude "No reading" after 13 s, and the stop of the hub is forced after 10 s, where a stop should fit into five. It is so since B-109; B-203 adds places where it can happen.
 - A second log of a session is looked for through all folders for 5 s after every change of a status without a write to the log. Bound it, for instance by a number in a minute.
@@ -1713,6 +1713,8 @@ From its verifier (#86).
 - From the verifier of B-208 (#87): a hub that was started with `CLAUDE_CONFIG_DIR` naming a folder that the list in the config does not name reads nothing there, and only `mctl doctor` says so. It is as specified, and the one way left for a wait to be hidden without a word. Say it in `mctl hub start` and `mctl hub status`.
 - From the implementer of B-208: `test/record-claude-sessions.int.test.ts` failed once on Windows (e9a4f1c), with the name P1 for two programs. Likely Windows gave one PID twice, as in B-136. Not proven.
 Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; the texts say what the code does; and the two points of B-208 are done or decided.
+Merged on 2027-01-02 as 7c35dde (#94), checked by the orchestrator; three full attempts of CI. A file that hangs costs its own session after a second, and the stop ends by force when a read still hangs: nothing else can take a thread back. The two failures of the recorder test had two causes, both reproduced and fixed.
+Decided and left: a folder whose list hangs takes its own sessions along; while two files hang nothing more is opened; the page says nothing about the folder of `CLAUDE_CONFIG_DIR`, only `mctl` does, because that is a new kind of notice in the contract.
 
 ### B-140 · The words "Done, not read" say too much
 `done` · S · deps: B-203
