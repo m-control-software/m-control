@@ -21,7 +21,7 @@ processes, growing into a control center for one developer's working day
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
 | `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream, the settings that all screens share, the page of the dashboard and the sessions of Claude Code. |
 | `apps/dashboard` | `@m-control/dashboard`, the page that the hub serves, in Angular. |
-| `apps/kiosk` | The window that covers one screen, on Windows: C#, no npm package. It shows the page and never takes the keyboard. |
+| `apps/kiosk` | The program that looks after the hub from the logon on, and covers one screen with the page, on Windows: C#, no npm package. It never takes the keyboard. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
 | `tools/<category>/<id>/` | Standalone tool processes in any runtime. **Not** npm packages, not workspaces. |
 | `templates/` | What `pnpm new:tool` copies. A change here changes every future tool. |
@@ -77,7 +77,7 @@ pnpm new:adr --title="…"
 pnpm backlog                # progress and what can start; also next, show, prompt, set, check
 pnpm release --version=X.Y.Z   # on main only; see the release skill
 pnpm setup:linters          # ruff + PSScriptAnalyzer at the versions in linters.json
-node apps/mctl/dist/bundle/index.js <init|list|run|doctor|hub>   # the mctl of this checkout
+node apps/mctl/dist/bundle/index.js <init|list|run|doctor|hub|autostart>   # the mctl of this checkout
 ```
 
 `pnpm verify` must pass before you push. CI runs `scripts/verify.mjs`, so add
@@ -107,7 +107,8 @@ refuses to install on an older one.
 The `mctl` that the user runs every day is a copy of one commit (ADR-0016), so
 nothing you do in a checkout changes it. To try a change, run the bundle of the
 checkout. Run the installer (`scripts/install.ps1`, `scripts/install.sh`) only when
-the user asks: it also replaces a hub that runs. On Windows, run it with `pwsh -File`, and neither it
+the user asks: it also replaces a hub that runs. It asks a question about a download, so say `-Window yes` or `-Window no`, as the user has said.
+Never run `mctl autostart on` or `off` unless the user asks. On Windows, run it with `pwsh -File`, and neither it
 nor `mctl hub start` in a pipeline or in Windows PowerShell 5.1: whoever reads the output there waits
 until the hub ends.
 Never edit files in `~/.m-control/app`.
@@ -129,6 +130,7 @@ clients send each other is `hub-api`, and its shapes are in `packages/contracts`
 - `tools.*` in the config is an open schema: no tool-specific type or key in core.
 - `agents` in the config names the config folders of AI agents. Only the hub and `mctl doctor` read it, and only from the user config.
   Its rules are in `packages/agents/src/profiles.ts`, and core knows nothing of them.
+- `window.screen` in the config names the screen for the window. Only `apps/kiosk` reads it, and its rules are in `apps/kiosk/src/Screens.cs`.
 - A breaking change to the manifest or the config needs a new `manifestVersion` or
   `configVersion` and a migration path. An additive optional field does not.
 

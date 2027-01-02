@@ -103,13 +103,45 @@ export function stepWords(
     return say(
       `${begin} ${tool}${calls.length > 1 ? ` ${calls.length} times` : ''}`
     );
-  const abouts = calls.flatMap(({ about }) => about ?? []);
+  const abouts = calls.flatMap(
+    (call) => (does === 'run' ? commandWords(call) : call.about) ?? []
+  );
   if (does === 'delegate') {
     const rest = calls.length > 1 ? ` and ${calls.length - 1} more` : '';
     return say(`${begin}${abouts.length > 0 ? `: ${abouts[0]}` : ''}${rest}`);
   }
   return say(`${begin} ${thingsOf(does, calls, abouts)}`);
 }
+
+/** The letters of a command in a step. The contract has as many for what a call is about. */
+const COMMAND = 300;
+/** A script can be some thousand lines of comment, and every step is made anew with each new entry. */
+const LOOKED_THROUGH = 4000;
+/** Its first line that does something, and whether that was all. A comment is no news of what ran. */
+function commandWords({ about, whole }: ConversationCall): string | null {
+  let first: RegExpExecArray | null = null;
+  for (const line of (whole ?? '').matchAll(/[^\n\u2028\u2029]+/g)) {
+    if (line.index > LOOKED_THROUGH) break;
+    const words = line[0].trimStart();
+    if (words === '') continue;
+    const isComment = words.startsWith('#');
+    if (first === null || !isComment) first = line;
+    if (!isComment) break;
+  }
+  if (whole === null || first === null) return about;
+  const words = startOf(first[0].trim(), COMMAND);
+  const isAll = whole.slice(first.index + first[0].length).trim() === '';
+  return isAll ? words : `${words} (more lines follow)`;
+}
+
+/** Not longer than that, and never half of a letter at its end. */
+const startOf = (line: string, most: number) =>
+  line.length <= most
+    ? line
+    : `${line
+        .slice(0, most - 1)
+        .replace(/[\ud800-\udbff]$/, '')
+        .trimEnd()}…`;
 
 /** "package.json and 11 more files". A file that was read twice is one file. */
 function thingsOf(
@@ -171,7 +203,7 @@ export const MORE = {
   left: 'Without the thinking of the agent, what the tools gave, and the work of helpers.',
   failed: 'The turn ended with an error.',
   noAnswer: 'No answer yet.',
-  nothing: 'Nothing was said in it yet.',
+  nothing: 'The newest part of this conversation has nothing to show.',
 };
 
 /** What a text lacks at its end. */

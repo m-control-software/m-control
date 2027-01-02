@@ -22,3 +22,23 @@ describe('the own page of the window', () => {
     ]);
   });
 });
+
+/**
+ * The program reads what `mctl hub status` says to people: a rollback can give it an older `mctl`, which has no other answer. So
+ * nobody may change these words in one place only.
+ */
+describe('what the program knows of `mctl hub status`', () => {
+  const read = (file: string) =>
+    fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+  const rules = read('apps/kiosk/src/Rules.cs');
+  const hub = read('apps/mctl/src/commands/hub.ts').replaceAll(
+    '${hubName()}',
+    'hub'
+  );
+
+  it.each(['NoneRuns', 'Unclean', 'WasTold', 'ProcessIs'])('%s', (name) => {
+    const word = new RegExp(`\\b${name} = "([^"]+)"`).exec(rules)?.[1];
+    expect(word).toBeDefined();
+    expect(hub).toContain(word);
+  });
+});

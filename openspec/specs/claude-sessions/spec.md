@@ -820,20 +820,27 @@ without regard to case.
 - **WHEN** the agent reads one file below the folder of the session and one in the home folder of the user
 - **THEN** the first is named from that folder, and the second by its name alone
 
+#### Scenario: The root
+- **WHEN** the agent reads `/`, which has no name
+- **THEN** the call is about `/`
+
 #### Scenario: A drive letter in another case
 - **WHEN** the folder of the session begins with `d:\` and the file of a call with `D:\`
 - **THEN** the file is named from the folder
 
 ### Requirement: What the user said is what he typed
 A message of the user SHALL be a line that Claude Code marks as typed by a person, and the prompt that he typed while
-a turn ran. A line of the user that is marked as something else SHALL be left out. One without such a mark SHALL count
-unless its text begins with a tag that Claude Code writes for a notice or for what a command printed. What an editor adds
-to a prompt in a tag of its own SHALL be left out. A command of the
-user's own SHALL be shown as the command and its arguments.
+a turn ran. A line that it marks as a notice of its own SHALL be left out. One without a mark, or with one that
+m-control does not know, SHALL count unless its text begins with a tag that Claude Code writes for a notice or for what
+a command printed. A command of the user's own SHALL be shown as the command and its arguments.
 
 #### Scenario: A helper has finished
 - **WHEN** Claude Code writes a user line that tells the agent that a helper has finished
 - **THEN** the conversation has no message of the user for it
+
+#### Scenario: A prompt from a place that nobody knows
+- **WHEN** a line of the user is marked with a word that m-control does not know, and begins with no such tag
+- **THEN** the conversation has it as a message of the user
 
 #### Scenario: A prompt while a turn runs
 - **WHEN** the user types a prompt while the agent works
@@ -842,6 +849,14 @@ user's own SHALL be shown as the command and its arguments.
 #### Scenario: A command of his own
 - **WHEN** the user runs a command of his own with two arguments
 - **THEN** the conversation has a message of the user with the name of the command and both arguments, and no tag
+
+### Requirement: What an editor adds is not the prompt
+What an editor adds before the words of a prompt, in tags of its own, SHALL be left out of the message of the user. What
+the user typed SHALL stay, also when it stands behind such a tag in the same text.
+
+#### Scenario: An open file, and the prompt behind it
+- **WHEN** a prompt is one text: the tag in which the editor names the open file, and then what the user typed
+- **THEN** the message of the user has what he typed, and nothing of the tag
 
 ### Requirement: What never leaves a log
 For a conversation m-control SHALL take nothing of: the thinking of the model, what a tool gave, a line or a log of a

@@ -1,8 +1,9 @@
 import type { ConversationPart, ConversationPlace } from '@m-control/agents';
-import type {
-  ConversationQuery,
-  Device,
-  SessionConversation,
+import {
+  ConversationEntry,
+  type ConversationQuery,
+  type Device,
+  type SessionConversation,
 } from '@m-control/contracts';
 import { mayReadConversation } from '../domain/view';
 import type { Board } from './board';
@@ -18,10 +19,21 @@ export type ReadConversation = (
   place: ConversationPlace
 ) => Promise<ConversationPart>;
 
+/**
+ * How many entries of one answer the contract refused, and of the first one which field and how. Both are words
+ * of the contract, and never of a log.
+ */
+export interface LeftOut {
+  readonly entries: number;
+  readonly field: string;
+  readonly is: string;
+}
+
 export interface ConversationsOptions {
   board: Pick<Board, 'now'>;
   devices: Pick<Devices, 'hubId' | 'known'>;
   read: ReadConversation;
+  onLeftOut(why: LeftOut): void;
 }
 
 /**
@@ -48,7 +60,29 @@ export class Conversations {
     });
     // It can have been removed, and the session can be gone, while the request waited.
     this.refuseOthers(device, id);
-    return { hubId, id, ...part };
+    return { hubId, id, ...part, entries: this.goodOf(part.entries) };
+  }
+
+  /**
+   * One entry that the contract refuses would take the whole conversation away, for as long as it is in what is
+   * asked for. What makes them reads hostile text, so it is left out, and the log says so.
+   */
+  private goodOf(entries: readonly ConversationEntry[]): ConversationEntry[] {
+    const issues: { path: PropertyKey[]; code: string }[] = [];
+    const good = entries.filter((entry) => {
+      const { success, error } = ConversationEntry.safeParse(entry);
+      if (!success) issues.push(error.issues[0]);
+      return success;
+    });
+    if (issues.length > 0) {
+      const [{ path, code }] = issues;
+      this.options.onLeftOut({
+        entries: issues.length,
+        field: path.join('.'),
+        is: code,
+      });
+    }
+    return good;
   }
 
   /** As the device and the session are right now. One message for everybody: another one would say what is there. */

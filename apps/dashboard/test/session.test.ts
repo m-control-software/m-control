@@ -291,6 +291,31 @@ describe('when there is no conversation', () => {
     expect(text('.session-main')).toContain(WHY['not-yet']);
   });
 
+  // The newest part of a log can be all blank lines, or the thinking of the agent.
+  it('nothing in the newest part, and older ones: it says so, and asks for them', async () => {
+    const opened = await open([]);
+    const { conversation, settle, button, tap, page, textOf: text } = opened;
+    conversation.why.set(null);
+    conversation.hasOlder.set(true);
+    await settle();
+    expect(text('.session-why')).toBe(MORE.nothing);
+    expect(page.textContent).not.toContain(WHY['not-yet']);
+    await tap('Show earlier');
+    expect(conversation.askOlder).toHaveBeenCalledOnce();
+    conversation.isAskingOlder.set(true);
+    await settle();
+    expect(text('.session-why')).toBe(WHY.reading);
+    expect(button('Show earlier')!.getAttribute('aria-disabled')).toBe('true');
+    await tap('Conversation');
+    expect(page.textContent).not.toContain(MORE.begins);
+    expect(button('Show earlier')).toBeDefined();
+    conversation.isAskingOlder.set(false);
+    conversation.hasOlder.set(false);
+    await settle();
+    expect(text('.session-why')).toBe(WHY['not-yet']);
+    expect(button('Show earlier')).toBeUndefined();
+  });
+
   it('a fault later keeps the text, and is said above it', async () => {
     const make = entriesFrom();
     const {

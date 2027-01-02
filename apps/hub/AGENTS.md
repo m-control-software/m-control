@@ -81,6 +81,8 @@ it are in `apps/mctl/src/commands/hub.ts`.
   everywhere else: a new place where the hub writes something down has to be in its reach.
 - **One read of a conversation at a time, for all views together.** The sources see to that. A log that hangs costs that one place, and
   never a tile. What could not be read is one line for each session and word: `session-conversation-not-read`.
+- **An entry that the contract refuses is left out, and the others are given** (`goodOf()` in `app/conversations.ts`). The line
+  `conversation-entry-left-out` in the log means a mistake in the reader: its field says where to look.
 - **What was said in a demo is in `app/demo-conversations.ts`,** as lines of a log in memory, so it goes through the reader of a real hub.
 - **A route without a scope of the contract keeps the hub from starting,** also in the trial of the installer.
 - **A credential is never in a cookie, an address, a file, a log or an error.** The hub keeps a digest. A credential

@@ -46,6 +46,38 @@ describe('calls become short steps', () => {
     ]);
   });
 
+  it.each([
+    ['one line', 'npm test\n', 'Ran npm test.'],
+    ['a comment first', '\n# clean up.\n\n  rm -r build\n', 'Ran rm -r build.'],
+    [
+      'several lines',
+      '# clean up.\nrm -r build\nnpm run build',
+      'Ran rm -r build (more lines follow).',
+    ],
+    ['one comment', '# nothing.', 'Ran # nothing.'],
+    ['only comments', '# one.\n# two.', 'Ran # one. (more lines follow).'],
+    [
+      'some thousand lines of comment before it',
+      `# one.\n${'#\n'.repeat(3000)}ls`,
+      'Ran # one. (more lines follow).',
+    ],
+    ['a long line', `# x\n${'y'.repeat(299)}😀`, `Ran ${'y'.repeat(299)}…`],
+  ])('a command: %s', (_, command, says) => {
+    const call = make.run(command);
+    expect(stepsOf([call, make.ended(call)])).toEqual([says]);
+  });
+
+  it('a command of several lines, and others after it', () => {
+    const [a, b] = [make.run('cd app\nnpm test'), make.run('ls')];
+    expect(stepsOf([a, b, make.ended(a), make.ended(b)])).toEqual([
+      'Ran cd app (more lines follow) and 1 more command.',
+    ]);
+    const failed = make.run('# look\ncd app\nnpm test');
+    expect(stepsOf([failed, make.ended(failed, 'failed')])).toEqual([
+      'Ran cd app (more lines follow). It failed.',
+    ]);
+  });
+
   it('results can come later, and in another order', () => {
     const [a, b] = [make.call('read', 'a.ts'), make.call('read', 'b.ts')];
     expect(stepsOf([a, b, make.ended(b), make.ended(a)])).toEqual([

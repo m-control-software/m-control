@@ -48,6 +48,11 @@ one. Everything outside points at launchers whose path never changes.**
 > and the installer undoes nothing. After a rollback the older hub goes on with the store as long as the newer one only
 > added to it, and what the newer one wrote stays. `--check` tries the store in memory, never the real one.
 
+> **Note, 2027-01-01 (B-108):** one program belongs to no version: `window/m-control-window.exe`, which Windows can start at logon and which needs a path
+> that never changes ([ADR-0020](0020-a-window-that-covers-one-screen-and-takes-no-keyboard.md)). A version has its sources, and its `after-switch.js`
+> compiles them, so a rollback needs no download. The same sources are not compiled again. It is made next to the old one and tried before the swap, and a fault
+> there is a warning: it undoes no switch. The WebView2 SDK, which the window needs, is kept beside it and belongs to no version either.
+
 1. **The pointer is a file**, replaced by a rename, in one step. It is written last: a version is copied
    in full, gets `install.json` as its last file, and has to start before it becomes current. Files of an
    installed version are never changed, so a running tool finishes with the files it started with.

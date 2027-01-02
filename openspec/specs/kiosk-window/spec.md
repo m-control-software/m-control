@@ -1,11 +1,11 @@
-# Spec Delta
+# kiosk-window Specification
 
 ## Purpose
 
 The dashboard in a window of its own that covers one screen of any size, which the user names, so that the screen can be touched
 while the user types somewhere else. Windows only.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A tap does not interrupt typing
 A tap or a click on the window SHALL reach the page, and SHALL NOT take the keyboard from the window that had it. The window
@@ -29,12 +29,26 @@ all the same, it SHALL give it back to the window that had it.
 - **THEN** the board scrolls, and the other window keeps the keyboard
 
 ### Requirement: The user names the screen
-The user SHALL be able to name the screen for the window, by its model or by the name that the system gives it. When he names none, the
-window SHALL take a Xeneon Edge. It SHALL cover the primary screen only when the user has named that one.
+The user SHALL be able to name the screen for the window in the config, by the id of its model, or to say there that he wants no window (see
+`config`). When he names none, the window SHALL take a Xeneon Edge. A screen of the config SHALL NOT be covered while it is the primary one,
+because the window would lie over everything there. Whoever starts the program by hand SHALL be able to name a screen for that time, also by
+the name that the system gives it, and also the primary one.
 
 #### Scenario: Any screen
 - **WHEN** the user names a screen that is no Xeneon Edge, has another size and cannot be touched
 - **THEN** the window covers it and shows the dashboard in the layout for that size
+
+#### Scenario: It becomes the primary screen
+- **WHEN** the config names a screen, and the others are unplugged so that it is the primary one
+- **THEN** the window is gone from it within 10 seconds, the hub goes on, and the window is back when the screen is not the primary one any more
+
+#### Scenario: No window
+- **WHEN** the config says that there is no window
+- **THEN** none is shown on any screen, and the hub is looked after
+
+#### Scenario: A config that cannot be used
+- **WHEN** the config is no valid JSON, or its screen is no id of a model
+- **THEN** no window is shown, the user can find out why, and no value of the config is in the message
 
 #### Scenario: Only asked
 - **WHEN** the user asks the program which screen it would take
@@ -99,7 +113,20 @@ show the page of a demo hub by itself, also when a demo hub runs and the real on
 
 #### Scenario: A second window
 - **WHEN** the window runs and is started once more
-- **THEN** the first one goes on, and there is no second one
+- **THEN** the first one goes on with the config of now, and there is no second one
+
+### Requirement: The window can be closed on its screen
+A finger or the mouse that stays for two seconds in the corner at the top on the right SHALL bring a question to the window, and the answer
+SHALL close it or keep it. Without an answer it SHALL stay. Closing the window SHALL NOT end the hub, and the hub SHALL go on being looked
+after. A start of the program by hand, and the next logon, SHALL bring the window back.
+
+#### Scenario: Closed with a finger
+- **WHEN** the user holds a finger in that corner, and taps "Close"
+- **THEN** the window is gone, every letter of somebody who types meanwhile has arrived where he types, and the hub runs
+
+#### Scenario: Kept
+- **WHEN** the user holds a finger in that corner, and taps "Keep it"
+- **THEN** the window shows the dashboard as before
 
 ### Requirement: The window says when it has no hub
 While the hub does not answer, the window SHALL say so instead of an empty or a broken page, and SHALL show the dashboard again
@@ -108,6 +135,10 @@ by itself within 15 seconds once the hub answers. What it shows then SHALL be th
 #### Scenario: No hub at the start
 - **WHEN** the window starts and no hub runs
 - **THEN** it says so and how to start one, and shows the dashboard once one runs
+
+#### Scenario: The engine or the page ends while no hub runs
+- **WHEN** the window says that no hub runs, and the browser engine or the page in it ends
+- **THEN** the window says it again, without a step of the user
 
 #### Scenario: Another version
 - **WHEN** the hub is replaced by one of another version while the window is shown
@@ -129,6 +160,14 @@ or offer the menus and the keys of a browser.
 - **WHEN** something in the page asks to open an address that is not the hub's
 - **THEN** the window keeps showing the page of the hub
 
+### Requirement: The window does nothing at rest
+While nobody touches the window and nothing changes, the program SHALL NOT start another program, and SHALL ask the system for the name of a
+program only when another window has come to the front.
+
+#### Scenario: A quiet hour
+- **WHEN** the dashboard is shown for an hour and nobody touches anything
+- **THEN** the program has started no process in that hour
+
 ### Requirement: The log of the window can be shown to anybody
 The window SHALL keep a log that says which screen it has taken or why none, whether the dashboard is shown, and each time that it had the
 keyboard: which program had it before, and when it went. The log SHALL NOT have a path, the name of the user, the title of a window or of
@@ -140,4 +179,4 @@ a session, or anything that signs somebody in.
 
 #### Scenario: The window never had the keyboard
 - **WHEN** the window is closed after a day of taps
-- **THEN** the last line of the log says that it had the keyboard 0 times
+- **THEN** the log says that it had the keyboard 0 times

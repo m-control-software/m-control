@@ -355,7 +355,13 @@ export async function runHub<Routes extends Record<string, Route>>({
         known,
         board,
         settings,
-        new Conversations({ board, devices: known, read: readConversation })
+        new Conversations({
+          board,
+          devices: known,
+          read: readConversation,
+          onLeftOut: (why) =>
+            log.write('error', 'conversation-entry-left-out', { ...why }),
+        })
       ),
       page: openPage(),
       onFault: (route, fault) =>

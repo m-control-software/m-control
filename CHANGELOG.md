@@ -35,11 +35,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nobody has to change anything. The contract has version 9: a session has `profile`, and there is a notice `config-not-used`.
   `node scripts/measure-sessions.mjs --profiles` says what three folders cost. The specs are `config`, `claude-sessions`, `agent-sessions`,
   `hub`, `hub-api`, `dashboard` and `cli`.
-- **A window that covers one screen, so far from a checkout on Windows.** You name the screen, and without a name it takes a Xeneon Edge. It shows the dashboard of the hub, signed in, and a
-  tap on it does not take the keyboard from the window that you type in. It is on its screen or nowhere, comes back after sleep, Win+L, an
-  unplugged cable and a hub that was started again, and says when no hub runs. `scripts/kiosk-try.ps1` compiles it with the compiler of Windows,
-  after it has asked to download the WebView2 SDK of Microsoft, and `-Remove` takes everything away again. It needs no administrator rights.
-  The installer does not know it yet, and nothing starts at logon. `apps/kiosk/README.md` says how to use it.
+- **The hub after each logon, on Windows.** `mctl autostart on` turns it on, `off` and `status` do what they say, and it is off until you turn it on. It is one
+  entry in the list of startup apps of your account: no administrator rights, no console window, never a demo and never the hub of a checkout. A hub that
+  crashes is started again, three times at most, and `mctl hub stop` always wins. An update and a rollback are followed by themselves. `mctl doctor` says when
+  the entry was changed, when its program or its Node is gone, and when a policy forbids it. The specs are `autostart`, `cli`, `config` and `installation`.
+- **A window that covers one screen, on Windows.** You name the screen in the config, `"window": { "screen": "DEL5678" }`; without a name it takes a Xeneon Edge, and
+  `"none"` means no window. It shows the dashboard of the hub, signed in, and a tap on it does not take the keyboard from the window that you type in. It is on its
+  screen or nowhere, never on the primary one, comes back after sleep, Win+L, an unplugged cable and a hub that was started again, and says when no hub runs.
+  A finger that stays in the corner at the top on the right closes it. The installer compiles it on your computer, and asks once before it downloads the WebView2 SDK of
+  Microsoft (9 MB). `scripts/install.ps1 -Window yes` or `-Window no` answers that for a script. Without it the hub at logon works all the same.
+  `apps/kiosk/README.md` says how to use it, and `scripts/kiosk-try.ps1` still tries it from a checkout.
 - **"Done" and "Failed" for the sessions of Claude Code.** When Claude has finished an answer, the tile says "Done" within one
   to two seconds, until your next prompt. It does not say whether you have read the answer: the hub cannot know that. When a turn ended
   with an error, such as a limit, a full context or an overloaded service, it says "Failed". After Esc or a denied permission it says

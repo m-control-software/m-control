@@ -268,6 +268,28 @@ describe('checkHub', () => {
       ).rejects.toThrow('The conversation of a session for a browser');
     });
 
+    // A real hub leaves it out and goes on. A trial is there to find it.
+    it('is not content with a reader that makes an entry without its text', async () => {
+      await expect(
+        check((of) => ({
+          ...claudeRegistry(of),
+          conversation: async () => ({
+            part: {
+              ...withoutEntries('not-yet'),
+              readable: 'yes' as const,
+              entries: [
+                {
+                  ...{ kind: 'said', id: '0.0', at: null, by: 'user' },
+                  ...{ text: '', cut: 0, failed: false },
+                } as const,
+              ],
+            },
+            because: null,
+          }),
+        }))
+      ).rejects.toThrow('because of its "text"');
+    });
+
     it('is not content when the command line gets a conversation', async () => {
       await expect(
         checkHub(

@@ -265,6 +265,11 @@ export const conversations: MadeUpConversation[] = [
     conversation: conversationOf([], why),
   })),
   {
+    name: 'nothing-in-the-newest-part',
+    sessions: [works],
+    conversation: conversationOf([], null, true),
+  },
+  {
     name: 'gone',
     sessions: [works],
     conversation: conversationOf([], 'gone'),

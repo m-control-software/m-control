@@ -7,13 +7,15 @@ namespace MControl.Kiosk
     /// <summary>The log of the window. People paste it, so Clean takes out every path, the name of the user and the code.</summary>
     public sealed class Log
     {
-        private const long MaxBytes = 1024 * 1024;
         private readonly string file;
+        private readonly long maxBytes;
         private readonly object turn = new object();
 
-        public Log(string file)
+        /// <param name="maxBytes">A full one is kept as the one before, and the one before that is gone.</param>
+        public Log(string file, long maxBytes)
         {
             this.file = file;
+            this.maxBytes = maxBytes;
         }
 
         public void Write(string line)
@@ -24,7 +26,7 @@ namespace MControl.Kiosk
                 try
                 {
                     FileInfo now = new FileInfo(file);
-                    if (now.Exists && now.Length > MaxBytes)
+                    if (now.Exists && now.Length > maxBytes)
                     {
                         File.Delete(file + ".1");
                         File.Move(file, file + ".1");

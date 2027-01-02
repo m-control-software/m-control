@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askHub, hubRecordFile } from '@m-control/core';
+import { askHub, hubRecordFile, hubStopFile } from '@m-control/core';
 import { runHub } from '../src/commands/hub';
 import { openFileOf } from '../src/commands/hub-open';
 import { findRoot } from '../src/installation';
@@ -82,6 +82,42 @@ describe('the hub before', () => {
 });
 
 describe('stop', () => {
+  // Or whatever looks after the hub would start one that the user has just stopped.
+  it('writes down that nobody wants a hub, also when the last one had crashed', async () => {
+    write(1);
+    expect(await status(() => undefined)).not.toContain('told to stop');
+    expect(await runHub(['stop'])).toBe(0);
+    output = '';
+    const after = await status(() => undefined);
+    expect(after).toContain('did not stop cleanly');
+    expect(after).toContain('It was told to stop');
+  });
+
+  it('leaves no record where there was none', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
+    expect(await runHub(['stop'])).toBe(0);
+    expect(fs.existsSync(hubRecordFile(state))).toBe(false);
+  });
+
+  // A start can be waiting then, and nothing else would tell of this stop.
+  it('writes down when it was, also where no hub and no record is', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
+    expect(fs.existsSync(hubStopFile(state))).toBe(false);
+    await runHub(['stop']);
+    const first = fs.readFileSync(hubStopFile(state), 'utf8');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await runHub(['stop']);
+    expect(fs.readFileSync(hubStopFile(state), 'utf8') > first).toBe(true);
+  });
+
+  it('makes no state folder for that', async () => {
+    vi.mocked(askHub).mockResolvedValue({ outcome: 'nobody' });
+    const nowhere = path.join(state, 'nowhere');
+    vi.stubEnv('M_CONTROL_STATE_DIR', nowhere);
+    expect(await runHub(['stop'])).toBe(0);
+    expect(fs.existsSync(nowhere)).toBe(false);
+  });
+
   it.each([
     { outcome: 'nobody' },
     { outcome: 'foreign', orHub: null },

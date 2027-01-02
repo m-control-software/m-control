@@ -77,6 +77,11 @@ export async function checkHub<
     board,
     devices,
     read: async (id, place) => shows!.readConversation(id, place),
+    onLeftOut: ({ field }) =>
+      (fault = new MControlError(
+        `The contract refuses an entry of a conversation, because of its "${field}". Correct what makes it in packages/agents/src/claude-conversation.ts.`,
+        'HUB_CHECK'
+      )),
   });
   const { api, streams, removeDevice } = compose({
     board,

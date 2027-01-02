@@ -1,5 +1,5 @@
 import type { ConversationPart } from '@m-control/agents';
-import type { KnownDevice } from '@m-control/contracts';
+import { type KnownDevice, SessionConversation } from '@m-control/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Board } from '../src/app/board';
 import { Conversations } from '../src/app/conversations';
@@ -24,6 +24,9 @@ let known: KnownDevice[];
 let asked: unknown[][];
 /** What happens while the conversation is read. */
 let meanwhile: () => void;
+/** What the source gives. */
+let given: ConversationPart;
+let leftOut: unknown[];
 let conversations: Conversations;
 
 beforeEach(() => {
@@ -32,6 +35,8 @@ beforeEach(() => {
   known = [browser];
   asked = [];
   meanwhile = () => undefined;
+  given = part;
+  leftOut = [];
   conversations = new Conversations({
     board,
     devices: { hubId: HUB, known: () => known },
@@ -39,8 +44,9 @@ beforeEach(() => {
       asked.push(what);
       await null;
       meanwhile();
-      return part;
+      return given;
     },
+    onLeftOut: (why) => leftOut.push(why),
   });
 });
 
@@ -114,4 +120,48 @@ describe('what was read is thrown away', () => {
     await expect(asking).rejects.toMatchObject(NOT_THERE);
     expect(asked).toHaveLength(1);
   });
+});
+
+// A source of an agent is code that reads what a hostile text can be in, and one mistake in it is no reason
+// to show nothing.
+it('leaves out an entry that the contract refuses, and gives all the others', async () => {
+  const MARK = 'marked text';
+  const [note] = part.entries;
+  const said = {
+    kind: 'said',
+    id: '1.0',
+    at: null,
+    by: 'agent',
+    text: MARK,
+    cut: 0,
+    failed: false,
+  } as const;
+  const refused = [
+    { ...said, text: '' },
+    { ...said, at: MARK },
+    { ...said, kind: MARK },
+    { [MARK]: MARK },
+  ] as unknown as ConversationPart['entries'];
+  given = { ...part, entries: [note, ...refused, said] };
+  const answer = await conversations.read(asBrowser, { session: ID });
+  expect(answer).toEqual({
+    ...{ hubId: HUB, id: ID },
+    ...part,
+    entries: [note, said],
+  });
+  expect(SessionConversation.parse(answer)).toEqual(answer);
+  expect(leftOut).toEqual([{ entries: 4, field: 'text', is: 'too_small' }]);
+  for (const entry of refused) {
+    given = { ...part, entries: [entry] };
+    const none = await conversations.read(asBrowser, { session: ID });
+    expect(none.entries).toEqual([]);
+  }
+  // Not one word of the text.
+  expect(leftOut).toHaveLength(5);
+  expect(JSON.stringify(leftOut)).not.toContain(MARK);
+});
+
+it('says nothing of an answer that the contract takes', async () => {
+  await conversations.read(asBrowser, { session: ID });
+  expect(leftOut).toEqual([]);
 });
