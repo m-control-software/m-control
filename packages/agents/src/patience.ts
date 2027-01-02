@@ -1,6 +1,4 @@
 import { MControlError } from '@m-control/core';
-import type { LogFiles } from './claude-logs';
-import type { SessionFiles } from './claude-registry';
 import type { Clock } from './sources';
 
 /** A file on a local disk answers within some milliseconds. */
@@ -33,28 +31,6 @@ export class Patience {
       this.hanging.delete(what);
     });
     return Promise.race([answer, limit]);
-  }
-
-  /** The files of one profile. Its list has only the limit of the whole read: nothing can be shown without it. */
-  filesOf(profile: string, files: SessionFiles): SessionFiles {
-    const key = (name: string) => `${profile} ${name}`;
-    return {
-      names: () => files.names(),
-      look: (name) => this.wait(key(name), () => files.look(name)),
-      read: (name, signal) =>
-        this.wait(key(name), () => files.read(name, signal)),
-    };
-  }
-
-  logsOf(profile: string, logs: LogFiles): LogFiles {
-    const key = (...names: string[]) => [profile, 'log', ...names].join(' ');
-    return {
-      folders: () => this.wait(key(), () => logs.folders()),
-      look: (folder, name) =>
-        this.wait(key(folder, name), () => logs.look(folder, name)),
-      readEnd: (folder, name, bytes) =>
-        this.wait(key(folder, name), () => logs.readEnd(folder, name, bytes)),
-    };
   }
 }
 

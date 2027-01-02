@@ -104,8 +104,8 @@ class Registry {
   constructor(private readonly of: RegistryOf) {
     const { name, clock, onLogNotRead: onNotRead } = of;
     const { patience = new Patience(clock) } = of;
-    this.files = patience.filesOf(name, of.files);
-    const files = patience.logsOf(name, of.logs);
+    this.files = filesWith(patience, name, of.files);
+    const files = logsWith(patience, name, of.logs);
     this.logs = new ClaudeLogs({ files, clock, onNotRead });
   }
 
@@ -340,6 +340,36 @@ function whatDialogIs(
   if (last.is === 'open') return isSoon ? 'called' : 'open';
   // Something worked until long after the end, such as a helper, and can be waiting for this dialog.
   return isSoon || !isAtWork ? last.is : 'open';
+}
+
+/** The files of one profile. Its list has only the limit of the whole read: nothing can be shown without it. */
+function filesWith(
+  patience: Patience,
+  profile: string,
+  files: SessionFiles
+): SessionFiles {
+  const key = (name: string) => `${profile} ${name}`;
+  return {
+    names: () => files.names(),
+    look: (name) => patience.wait(key(name), () => files.look(name)),
+    read: (name, signal) =>
+      patience.wait(key(name), () => files.read(name, signal)),
+  };
+}
+
+function logsWith(
+  patience: Patience,
+  profile: string,
+  logs: LogFiles
+): LogFiles {
+  const key = (...names: string[]) => [profile, 'log', ...names].join(' ');
+  return {
+    folders: () => patience.wait(key(), () => logs.folders()),
+    look: (folder, name) =>
+      patience.wait(key(folder, name), () => logs.look(folder, name)),
+    readEnd: (folder, name, bytes) =>
+      patience.wait(key(folder, name), () => logs.readEnd(folder, name, bytes)),
+  };
 }
 
 const differ = (a: string | null, b: string | null) =>

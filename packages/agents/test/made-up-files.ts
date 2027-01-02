@@ -83,7 +83,7 @@ export class MadeUp implements SessionFiles, Processes {
   };
   read = async (name: string, signal: AbortSignal) => {
     if (name.endsWith('.key')) throw new Error(`${name} was opened`);
-    if (this.hangs[name]) await this.hangs[name];
+    if (name in this.hangs) await this.hangs[name];
     if (this.isOpen) throw new Error('two files are open');
     this.opened.push(name);
     this.isOpen = true;
@@ -111,7 +111,7 @@ export class MadeUp implements SessionFiles, Processes {
     },
     readEnd: async (_folder, name) => {
       const id = name.slice(0, -'.jsonl'.length);
-      if (this.hangs[id]) await this.hangs[id];
+      if (id in this.hangs) await this.hangs[id];
       if (this.isOpen) throw new Error('two files are open');
       this.logsRead.push(id);
       this.isOpen = true;
