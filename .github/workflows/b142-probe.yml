@@ -20,6 +20,7 @@ jobs:
             facts folders,
             facts kiosk,
             facts consoles,
+            facts terminal second,
           ]
     steps:
       - uses: actions/checkout@v7

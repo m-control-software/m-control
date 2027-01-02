@@ -171,11 +171,11 @@ const shell = (script) =>
 const table = [];
 const print = () => {
   console.log(
-    '\n| Row | From | Way | In front before the helper | In front after 200 ms | after 1.2 s | Taskbar flashed | The helper said | ms |\n|---|---|---|---|---|---|---|---|---|'
+    '\n| Row | From | Way | In front before the helper | In front after 200 ms | after 1.2 s | Taskbar flashed | Keys that were sent | The helper said | ms |\n|---|---|---|---|---|---|---|---|---|---|'
   );
   for (const r of table)
     console.log(
-      `| ${r.row} | ${r.from} | ${r.way} | ${r.held.join(', ')} | ${r.soon.join(', ')} | ${r.late.join(', ')} | ${r.flash.join(', ')} | ${r.said.join(', ')} | ${r.ms.join(', ')} |`
+      `| ${r.row} | ${r.from} | ${r.way} | ${r.held.join(', ')} | ${r.soon.join(', ')} | ${r.late.join(', ')} | ${r.flash.join(', ')} | ${r.keys.join(', ')} | ${r.said.join(', ')} | ${r.ms.join(', ')} |`
     );
 };
 
@@ -216,12 +216,14 @@ async function row(name, from, way, tap, act, { target = T, before } = {}) {
     said: [],
     ms: [],
     held: [],
+    keys: [],
   };
   for (let i = 0; i < RUNS; i++) {
     await hands.ask(`show|${target.hwnd}|4`);
     await click(K);
     await before?.();
     K.flashes.length = 0;
+    await hands.ask('keys');
     const did = await tap();
     r.held.push((await front()).title.slice(0, 18));
     const got = act ? await act(did) : { out: did, ms: 0 };
@@ -235,6 +237,7 @@ async function row(name, from, way, tap, act, { target = T, before } = {}) {
           ? 'YES but minimised'
           : 'YES'
         : `no (${w.name})`;
+    r.keys.push(await hands.ask('keys'));
     r.soon.push(word(soon));
     r.late.push(word(late));
     r.flash.push(K.flashes.includes(target.hwnd) ? 'yes' : 'no');
@@ -245,7 +248,7 @@ async function row(name, from, way, tap, act, { target = T, before } = {}) {
   }
   table.push(r);
   say(
-    `${r.row} ${r.from} ${r.way}: held by ${r.held.join(', ')} | ${r.soon.join(', ')} | ${r.late.join(', ')} | flash ${r.flash.join(', ')} | ${r.said.join(', ')} | ${r.ms.join(', ')}`
+    `${r.row} ${r.from} ${r.way}: held by ${r.held.join(', ')} | ${r.soon.join(', ')} | ${r.late.join(', ')} | flash ${r.flash.join(', ')} | ${r.keys.join(', ')} | ${r.said.join(', ')} | ${r.ms.join(', ')}`
   );
 }
 
@@ -275,6 +278,26 @@ const normal =
     shell(
       `${UIA}::FromHandle([IntPtr]${t.hwnd}); $e.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Normal'); 'asked'`
     );
+const maximise =
+  (t = T) =>
+  () =>
+    hands.ask(`show|${t.hwnd}|3`);
+const same =
+  (t = T) =>
+  () =>
+    shell(
+      `${UIA}::FromHandle([IntPtr]${t.hwnd}); $p = $e.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern); $s = $p.Current.WindowVisualState; if ($s -eq 'Minimized') { $s = 'Normal' }; $p.SetWindowVisualState($s); 'asked ' + $s`
+    );
+const focusInside =
+  (t = T) =>
+  () =>
+    shell(
+      `${UIA}::FromHandle([IntPtr]${t.hwnd}); $c = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::IsKeyboardFocusableProperty, $true); $f = $e.FindFirst('Descendants', $c); $f.SetFocus(); 'asked ' + $f.Current.ClassName`
+    );
+const showWindow =
+  (how, t = T) =>
+  () =>
+    program(tool, ['showwindow', t.hwnd, String(how)]);
 const minimise =
   (t = T) =>
   () =>
@@ -344,6 +367,28 @@ async function forms() {
   await row('P11b', f, 'the same, T minimised', tapF(), normal(), {
     before: minimise(),
   });
+  await row(
+    'P11d',
+    f,
+    'the window pattern with the state that it has',
+    tapF(),
+    same()
+  );
+  await row('P11e', f, 'the same, T maximised', tapF(), same(), {
+    before: maximise(),
+  });
+  await hands.ask(`show|${T.hwnd}|9`);
+  await row(
+    'P14a',
+    f,
+    'Node starts a program: ShowWindow(T, SW_RESTORE)',
+    tapF(),
+    showWindow(9)
+  );
+  await row('P14b', f, 'the same, T minimised', tapF(), showWindow(9), {
+    before: minimise(),
+  });
+  await snapped();
   await row('P1m', f, 'P1, T minimised', tapF(), wsh(), { before: minimise() });
   await row('P2m', f, 'P2, T minimised', tapF(), vb(), { before: minimise() });
   await row('P3m', f, 'P3, T minimised', tapF(), focus(), {
@@ -360,7 +405,7 @@ async function forms() {
     'P4',
     f,
     'F starts a program: SetForegroundWindow(T)',
-    tapF(`start|${quietTool}|set ${T.hwnd}`)
+    tapF(`start|${quietTool}|set ${T.hwnd} quiet`)
   );
   await row('P5', f, 'F allows any, then P1', tapF('allow'), wsh());
   await row(
@@ -382,7 +427,7 @@ async function forms() {
     'P6b',
     q,
     'Q starts a program: SetForegroundWindow(T)',
-    tapQ(`start|${quietTool}|set ${T.hwnd}`)
+    tapQ(`start|${quietTool}|set ${T.hwnd} quiet`)
   );
   await row('P6c', q, 'Q allows any, then P1', tapQ('allow'), wsh());
   await row(
@@ -393,6 +438,35 @@ async function forms() {
     plain()
   );
   await row('P6e', q, 'P1 alone', tapQ(), wsh());
+}
+
+/** What the window pattern does to a window that the user has snapped to a side, or made as large as the screen. */
+async function snapped() {
+  for (const [name, call] of [
+    ['Normal', normal()],
+    ['the state that it has', same()],
+  ])
+    for (const state of ['snapped', 'maximised']) {
+      await hands.ask(`show|${T.hwnd}|9`);
+      await click(F, `set|${T.hwnd}`);
+      await pause(300);
+      const first = await hands.ask(`rect|${T.hwnd}`);
+      if (state === 'snapped') await hands.ask('snap');
+      else await hands.ask(`show|${T.hwnd}|3`);
+      await pause(1200);
+      const before = await hands.ask(`rect|${T.hwnd}`);
+      const got = await call();
+      await pause(700);
+      say(
+        `window pattern, ${name}, on a window that is ${state}: ${first} > ${before} > ${await hands.ask(`rect|${T.hwnd}`)} (${got.out})`
+      );
+      // Out of the way of the next click.
+      await hands.ask(`show|${T.hwnd}|9`);
+      await hands.ask(`move|${T.hwnd}|520|0|250|200`);
+      await hands.ask(
+        `close|${(await allWindows()).find((w) => /Snap/.test(w.title))?.hwnd ?? 0}`
+      );
+    }
 }
 
 // The page is one button. A tap is a request, and its answer can send the browser to an address of ours.
@@ -453,7 +527,7 @@ async function browser(name, file, policy, more) {
   reg(
     'HKCU\\Software\\Classes\\mprobe\\shell\\open\\command',
     '',
-    `"${quietTool}" set ${T.hwnd}`
+    `"${quietTool}" set ${T.hwnd} quiet`
   );
   // No person is here who could say yes to "Open this program?".
   reg(
@@ -500,6 +574,7 @@ async function browser(name, file, policy, more) {
   await row(`P9 P1 ${name}`, from, 'WScript.Shell.AppActivate', tap, wsh());
   await row(`P9 P2 ${name}`, from, 'Interaction.AppActivate', tap, vb());
   await row(`P9 P3 ${name}`, from, 'UI Automation SetFocus', tap, focus());
+  await row(`P9 P11 ${name}`, from, 'window pattern, Normal', tap, normal());
   answer = 'mprobe:now';
   await row(
     `P9 P4 ${name}`,
@@ -604,6 +679,7 @@ async function kiosk() {
   await row('P10d', from, 'P1 alone', tap, wsh());
   await row('P10e', from, 'P2 alone', tap, vb());
   await row('P10f', from, 'P3 alone', tap, focus());
+  await row('P10h', from, 'window pattern, Normal', tap, normal());
   await row(
     'P10g',
     'the same, clicked with the mouse',
@@ -681,7 +757,12 @@ async function folders(tap) {
     );
     for (const w of await allWindows())
       if (!before.has(w.hwnd)) await hands.ask(`close|${w.hwnd}`);
-    await pause(200);
+    for (
+      let i = 0;
+      i < 40 && (await allWindows()).some((w) => !before.has(w.hwnd));
+      i++
+    )
+      await pause(100);
   }
   console.log('');
 }
@@ -777,12 +858,170 @@ async function consoles() {
       { target }
     );
     await row(
+      `P7d ${name}`,
+      'F, clicked',
+      'window pattern, the state that it has',
+      () => click(F),
+      same(target),
+      { target }
+    );
+    await row(
+      `P7e ${name}`,
+      'F, clicked',
+      'UI Automation SetFocus on what is inside',
+      () => click(F),
+      focusInside(target),
+      { target }
+    );
+    if (name.startsWith('Windows Terminal'))
+      await row(
+        `P11w ${name}`,
+        'F, clicked',
+        'wt.exe -w 0 focus-tab -t 0',
+        () => click(F),
+        () =>
+          program(process.env.ComSpec, [
+            '/d',
+            '/c',
+            'wt.exe',
+            '-w',
+            '0',
+            'focus-tab',
+            '-t',
+            '0',
+          ]),
+        { target }
+      );
+    await row(
       `P7c ${name}`,
       'F, clicked',
       'the helper, with UI Automation SetFocus',
       () => click(F),
       focus(target),
       { target }
+    );
+  }
+}
+
+/** The hub that somebody starts in a terminal, as in a checkout: it runs on without that terminal. */
+async function terminal() {
+  const file = join(box, 'host-terminal');
+  const launcher = join(box, 'launch.cjs');
+  writeFileSync(
+    launcher,
+    `setTimeout(() => { require('child_process').spawn(process.execPath, [${JSON.stringify(join(here, 'host.cjs'))}, ${JSON.stringify(file)}], { detached: true, windowsHide: true, stdio: 'ignore' }).unref(); process.exit(); }, 5000)`
+  );
+  const before = new Set((await allWindows()).map((w) => w.hwnd));
+  await hosts.windows({
+    file: process.env.ComSpec,
+    args: [
+      '/d /c wt.exe -w new powershell.exe -NoProfile -NoExit -Command "node \'' +
+        launcher +
+        '\'"',
+    ],
+    loose: true,
+  });
+  await pause(3500);
+  const window = (await allWindows()).find(
+    (w) => !before.has(w.hwnd) && w.name === 'WindowsTerminal'
+  );
+  if (!window) return say('no terminal came');
+  await hands.ask(`move|${window.hwnd}|520|320|480|380`);
+  await hands.ask('click|700|500');
+  say(
+    `the terminal in front when the hub is started: ${JSON.stringify(await front())}`
+  );
+  for (let i = 0; i < 100 && !existsSync(file); i++) await pause(100);
+  await pause(300);
+  const [port, pid] = readFileSync(file, 'utf8').split(' ');
+  hosts.terminal = async (body) =>
+    (
+      await fetch(`http://127.0.0.1:${port}/`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      })
+    ).json();
+  const from = 'F, clicked. The hub was started in a terminal';
+  const way = (file_, args) => () => program(file_, args, 'terminal');
+  await row(
+    'P15a',
+    from,
+    'SetForegroundWindow(T)',
+    () => click(F),
+    way(tool, ['set', T.hwnd])
+  );
+  await row(
+    'P15b',
+    from,
+    'P1',
+    () => click(F),
+    way(ps, [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `(New-Object -ComObject WScript.Shell).AppActivate(${tPid})`,
+    ])
+  );
+  await hands.ask('click|700|500');
+  await pause(300);
+  await row(
+    'P15c',
+    `${from}, which got one more click`,
+    'SetForegroundWindow(T)',
+    () => click(F),
+    way(tool, ['set', T.hwnd])
+  );
+  await hands.ask(`close|${window.hwnd}`);
+  await pause(1500);
+  await row(
+    'P15d',
+    `${from}, which is closed`,
+    'SetForegroundWindow(T)',
+    () => click(F),
+    way(tool, ['set', T.hwnd])
+  );
+  await row(
+    'C0 child, late',
+    'F, clicked',
+    'a Node that this script started, SetForegroundWindow(T)',
+    () => click(F),
+    () => program(tool, ['set', T.hwnd], 'child')
+  );
+  process.kill(Number(pid));
+}
+
+/** A program that is started a second time and hands over to the first one, as VS Code does: Chrome, as VS Code is not here. */
+async function second() {
+  const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const args = [
+    `--user-data-dir=${join(box, 'second')}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--do-not-de-elevate',
+    '--window-position=520,320',
+    '--window-size=480,380',
+  ];
+  const first = spawn(chrome, [...args, `--app=${origin}/`], {
+    stdio: 'ignore',
+  });
+  ended.push(() =>
+    spawnSync('taskkill', ['/pid', String(first.pid), '/t', '/f'])
+  );
+  await pause(5000);
+  for (let i = 0; i < RUNS; i++) {
+    const before = new Set((await allWindows()).map((w) => w.hwnd));
+    await click(F);
+    K.flashes.length = 0;
+    await hosts.windows({
+      file: chrome,
+      args: [...args.map((a) => `"${a}"`), `--app=${origin}/`],
+      loose: true,
+    });
+    await pause(3000);
+    const made = (await allWindows()).filter((w) => !before.has(w.hwnd));
+    const now = await front();
+    say(
+      `a second start of Chrome by the host, run ${i + 1}: new windows ${made.map((w) => w.hwnd + w.name).join(' ')}, in front: ${now.hwnd} ${now.name}, flashed ${K.flashes.join(' ')}`
     );
   }
 }
@@ -822,6 +1061,8 @@ for (const [name, part] of [
   ],
   ['kiosk', kiosk],
   ['consoles', consoles],
+  ['terminal', terminal],
+  ['second', second],
 ]) {
   if (wanted.length && !wanted.includes(name)) continue;
   say(`--- ${name}`);
