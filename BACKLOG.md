@@ -1876,7 +1876,7 @@ taps.
   depend on the log of one agent. Nothing of it is stored by the hub, then as now.
 - The text appears only after a tap, on a signed-in browser of this computer.
 - He looks at the pictures before it is merged. The buttons are B-142.
-**Built on 2027-01-02 in #90, accepted by the verifier at e06cd0e, and not merged: it waits for the owner's look at the pictures.** One open question: does a view that nobody closes stay open (A, built so), or close after ten minutes (B)?
+**Built on 2027-01-02 in #90, accepted by the verifier, the last time at 4c29e6d, and not merged: it waits for the owner's look at the pictures.** One open question: does a view that nobody closes stay open (A, built so), or close after ten minutes (B)?
 Cut from it, with the reason in its design: the numbers of lines changed ("+18 -41"), because git in the folder of a session can start programs that the folder names, and how long a command took, because the log counts the wait for a permission too.
 
 ### B-142 · Buttons of an open session: show the terminal, open the folder
@@ -1897,12 +1897,13 @@ From its verifier and its implementers (#90).
 - The line `conversation-entry-left-out` comes once for each opening of such a session, and should come once for each session.
 - The page drops entries above 2,000 only while the reader is at the end. A view that is open further up for days grows.
 - A made-up line of 8 MB can hold the hub for 0.5 s, and a log of blank lines goes back in very small steps.
+- **Whoever scrolls down at the end while text arrives stops following it** and sees "To the end" instead (`follow()` and `scrolled()` in `session-view.ts`). A movement towards the end should not count as leaving it.
+- On a computer that is slowed down six to eight times, the check "the end, with a finger alone" in `smoke-page` failed once in 40. Chrome gives the page no start of a touch then. Not explained.
 - In the steps, a note such as "summarised" stands above texts that came before it.
 - In the whole window a long answer with much code shows only a third more than beside the lane. Two columns of text would help, and Chrome cuts long code there: try it on the Xeneon first.
 - What the owner types in VS Code, the desktop app and Remote Control has been seen in no recording. Look at a prompt from each.
 - From B-139, which came together with it: no test notices when the patience around the `look` of a log goes, or when each profile gets a patience of its own (`claude-registry.ts`, `index.ts`). And the list of the session files counts in no limit for hanging files: with two files, a conversation and that list, all
   four threads of Node can hang.
-- `Windows, checks` took up to 543 s of its 600 with B-211. B-142 divides it: merge the two close together, or take that part of #93 first.
 Done when: the first point is done, and each other one is done or decided.
 
 ### B-145 · The window program shows the terminal, without a key
