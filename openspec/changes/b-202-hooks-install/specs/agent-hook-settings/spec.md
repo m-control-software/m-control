@@ -35,9 +35,8 @@ A second `install` SHALL change no byte of a file and SHALL write no backup. A s
 ### Requirement: What belongs to others is left as it is
 `install` and `remove` SHALL leave every key of the file that is not `hooks`, every event that m-control does not use,
 and every handler that is not its own, also in the same event and the same group, with their values and their order.
-A key that m-control does not know SHALL stay. `remove` after `install` SHALL give back the content of before. Two things
-that hold nothing are excepted: a `hooks` or a list of an event that was empty before may be gone, and a file that `install`
-made stays, as an empty object.
+A key that m-control does not know SHALL stay. `remove` after `install` SHALL give back the content of before, except for what
+was empty: see the scenario.
 
 #### Scenario: Another tool has a hook for the same event
 - **WHEN** `hooks.Stop` has a handler of another tool, and the user runs `install` and then `remove`
@@ -52,6 +51,11 @@ made stays, as an empty object.
 - **WHEN** a file in the form that a program writes, with another indent, the line ends of Windows, a byte order mark or no
   last line, gets the hooks and loses them again
 - **THEN** it has every byte of before
+
+#### Scenario: What was empty
+- **WHEN** there was no file, or a `hooks` or a list of a used event with nothing in it, and the user runs `install` and then
+  `remove`
+- **THEN** the file stays, as an empty object when nothing else is in it, and the empty list or `hooks` can be gone
 
 ### Requirement: A backup is made before every change
 Before `install` or `remove` changes a settings file, it SHALL write a copy of the file as it was next to it, with the
@@ -85,11 +89,10 @@ of `mctl`, nothing SHALL be written, and the message SHALL say to run the comman
 - **THEN** the settings file is the old one or the new one, and never a part
 
 ### Requirement: A file that cannot be understood is left alone
-`install` and `remove` SHALL change nothing, and exit with 1, when a settings file cannot be read, may not be written to, is
-larger than a megabyte, is not text in UTF-8, is not valid JSON, which includes JSON with comments, is no object, has a
-`hooks` that is no object of lists, has something that would not be the same when it is written back, or is a link to another
-file or a second name of one. A link in the place of the folder is no reason. The message SHALL say which of these it is, and how to add or remove the hook by hand. It SHALL quote nothing of
-the file.
+`install` and `remove` SHALL change nothing, and exit with 1, when a settings file is not text in UTF-8, is not valid JSON,
+which includes JSON with comments, is no object, has a `hooks` that is no object of lists, or has something that would not be
+the same when it is written back. The message SHALL say which of these it is, and how to add or remove the hook by hand. It
+SHALL quote nothing of the file.
 
 #### Scenario: Comments
 - **WHEN** the settings file is JSON with a comment in it
@@ -100,13 +103,26 @@ the file.
   their order
 - **THEN** the file is byte for byte as before, and the message says what kind of thing it is
 
+#### Scenario: One profile of two
+- **WHEN** the file of one profile cannot be understood and the other one can
+- **THEN** the other one is changed, the first is named by its label or its number, and the exit code is 1
+
+### Requirement: A file that may not be replaced is left alone
+`install` and `remove` SHALL change nothing, say why and how to do it by hand, and exit with 1, when a settings file cannot be
+read, is protected against writing, is larger than a megabyte, or is a link to another file or a second name of one. A link in
+the place of the config folder SHALL be no reason.
+
 #### Scenario: A link
 - **WHEN** `settings.json` is a link into a folder of the user's own settings
 - **THEN** neither the link nor its target changes, and the message says that it is a link
 
-#### Scenario: One profile of two
-- **WHEN** the file of one profile cannot be understood and the other one can
-- **THEN** the other one is changed, the first is named by its label or its number, and the exit code is 1
+#### Scenario: A folder that is a link
+- **WHEN** the config folder is a link or a junction to another folder, and `settings.json` in it is a file
+- **THEN** the hooks are installed in that file, and the link stays
+
+#### Scenario: Protected
+- **WHEN** nobody may write to `settings.json`, and the user may write to its folder
+- **THEN** the file is as before, and the message says that it is protected
 
 ### Requirement: remove takes out what m-control wrote, also after an edit
 `remove` SHALL take out every handler whose `args` start the program for hooks of m-control through its launcher, whatever
@@ -160,10 +176,7 @@ agent that the hooks need.
 ### Requirement: A policy that blocks hooks is said, with what cannot be known
 When a managed setting that m-control can see keeps Claude Code from running the hooks of a user, `status` SHALL say
 "blocked by policy", which setting and where, and `install` SHALL change nothing, say the same and exit with 1. `remove`
-SHALL work, and SHALL look for no policy. Both SHALL say that what was found is no proof: with a policy, that several can
-exist and m-control does not know which one wins, and without one, that a policy on the server of the agent may not be
-visible on this machine. They SHALL say so when a place could not be read. Nothing else in m-control SHALL look for
-one, so that no program is started for it in the background.
+SHALL work. Both `status` and `install` SHALL say that what they found is no proof, and why, with a policy and without one.
 
 #### Scenario: Only managed hooks are allowed
 - **WHEN** a managed setting allows managed hooks only, and the user runs `install`
@@ -172,6 +185,18 @@ one, so that no program is started for it in the background.
 #### Scenario: Nothing is seen
 - **WHEN** no such setting is found and the hooks are installed
 - **THEN** `status` says installed, and that it cannot see a policy of the server
+
+#### Scenario: A place that cannot be read
+- **WHEN** a place where a policy can be exists and cannot be read
+- **THEN** `status` and `install` say so, and `install` goes on
+
+### Requirement: A policy is looked for only when the user asks
+Only `install` and `status` SHALL look for a policy, because that starts a program on Windows. `remove`, `mctl doctor` and the hub
+SHALL not.
+
+#### Scenario: remove
+- **WHEN** the user runs `remove`
+- **THEN** no program is started, and the registry is not read
 
 ### Requirement: An agent that is too old for a hook without a shell gets none
 When every Claude Code that runs in a config folder is older than the version that starts a command without a shell,
