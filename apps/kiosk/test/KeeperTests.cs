@@ -40,7 +40,13 @@ namespace MControl.Kiosk.Tests
             }
 
             private string At(string name) { return Path.Combine(folder, name); }
-            private string Read(string name) { return File.Exists(At(name)) ? File.ReadAllText(At(name)) : ""; }
+            /// <summary>So that the others can write meanwhile. File.ReadAllText keeps them out, and that costs the log a line.</summary>
+            private string Read(string name)
+            {
+                if (!File.Exists(At(name))) return "";
+                using (FileStream file = new FileStream(At(name), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (StreamReader reader = new StreamReader(file)) return reader.ReadToEnd();
+            }
             public string[] Calls { get { return Read("calls.txt").Split(new char[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); } }
             public string Logged { get { return Read("log.txt"); } }
 

@@ -621,7 +621,8 @@ namespace MControl.Kiosk.Tests
                 try
                 {
                     using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None)) new Log(file, 200).Write("lost");
-                    new Log(file, 200).Write("kept");
+                    // KeeperTests.cs reads like this while the program writes.
+                    using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) new Log(file, 200).Write("kept");
                     Equal(true, File.ReadAllText(file).TrimEnd().EndsWith(" kept"));
                 }
                 finally { File.Delete(file); }
