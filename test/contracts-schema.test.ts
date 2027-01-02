@@ -263,6 +263,7 @@ describe('openapi.json', () => {
         ],
         ...['ConversationSaid', 'ConversationCall', 'ConversationQuestion'],
         ...['ConversationResult', 'ConversationNote'],
+        ...['HookEvent', 'HookEventTaken', 'HookWord'],
       ].sort()
     );
     const references = JSON.stringify(file).match(/"\$ref":"[^"]+"/g) ?? [];

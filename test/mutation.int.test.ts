@@ -312,7 +312,9 @@ const TESTS: Record<string, string[]> = {
   'vitest.mutation.agents.config.mts': fs
     .readdirSync(path.join(REPO_ROOT, 'packages/agents/test'))
     .filter((name) => /(?<!\.int)\.test\.ts$/.test(name))
-    .filter((name) => !/^(model|claude-recorded)\.test\.ts$/.test(name))
+    .filter(
+      (name) => !/^(model|claude-recorded(-hooks)?)\.test\.ts$/.test(name)
+    )
     .map((name) => `packages/agents/test/${name}`)
     .sort(),
 };
