@@ -1231,7 +1231,7 @@ than a second is set aside also when the start is older than 5 s; the file is ke
 a cold store takes longer than the 15 s of `mctl hub start`, and a real one has a few MB.
 
 ### B-122 · Two packages with known vulnerabilities
-`todo` · S · deps: —
+`doing` · S · deps: — · branch: b-122-two-packages-with-known-vulnerabilities
 **Not before 2027-01-02:** the fixed versions came out on 2026-12-25, and a new version must be 7 days old. No exception is
 needed: both packages are only in development tools, not in `mctl` or the hub, and get no input from outside.
 - `minimatch` 11.0.22, moderate, CVE-2026-162207: fixed in 11.0.25. ESLint and Stryker bring it in.
@@ -1867,6 +1867,8 @@ taps.
   depend on the log of one agent. Nothing of it is stored by the hub, then as now.
 - The text appears only after a tap, on a signed-in browser of this computer.
 - He looks at the pictures before it is merged. The buttons are B-142.
+**Built on 2027-01-02 in #90, accepted by the verifier at e06cd0e, and not merged: it waits for the owner's look at the pictures.** One open question: does a view that nobody closes stay open (A, built so), or close after ten minutes (B)?
+Cut from it, with the reason in its design: the numbers of lines changed ("+18 -41"), because git in the folder of a session can start programs that the folder names, and how long a command took, because the log counts the wait for a permission too.
 
 ### B-142 · Buttons of an open session: show the terminal, open the folder
 `doing` · M · deps: B-211 · branch: b-142-buttons-of-an-open-session
@@ -1876,6 +1878,27 @@ the keyboard. Windows lets only some programs do that. Windows Terminal has many
 A button starts something on this computer because a page has asked, so it is an action of the hub with a scope, for a session that the hub knows, and takes no path
 and no command from the page.
 Done when: each button does what it says for a session in a terminal, in VS Code and in the desktop app, or says why it cannot; and the owner has tried it.
+**Windows allows it in one way that a browser can use, seen in CI on 2027-01-02 with a real Chrome, Edge and the window of B-108:** the window pattern of UI Automation. Inside, Microsoft's own code sends a reserved key (0xB9), which an antivirus may look at. Everything else only
+flashes in the taskbar. It is being built in #93 on the branch of B-211, and not merged before the owner has tried it.
+
+### B-144 · Leftovers of B-211
+`todo` · S · deps: B-211
+From its verifier and its implementers (#90).
+- **`pnpm mutation (agents)` takes 13 to 14 minutes of its 15,** and 3 is the budget in ROADMAP. Divide it over two runners, or leave files out with a reason. The next item in `packages/agents` can push it over.
+- The line `conversation-entry-left-out` comes once for each opening of such a session, and should come once for each session.
+- The page drops entries above 2,000 only while the reader is at the end. A view that is open further up for days grows.
+- A made-up line of 8 MB can hold the hub for 0.5 s, and a log of blank lines goes back in very small steps.
+- In the steps, a note such as "summarised" stands above texts that came before it.
+- In the whole window a long answer with much code shows only a third more than beside the lane. Two columns of text would help, and Chrome cuts long code there: try it on the Xeneon first.
+- What the owner types in VS Code, the desktop app and Remote Control has been seen in no recording. Look at a prompt from each.
+Done when: the first point is done, and each other one is done or decided.
+
+### B-145 · The window program shows the terminal, without a key
+`todo` · M · deps: B-108, B-142
+Found by the probe of B-142. After a tap in the window of B-108, its program may bring another window to the front by itself: no reserved key, no flash, no PowerShell, and it can find the exact one of two terminal windows. In CI 15 of 15.
+It needs: a way from the page to the program (web messages are off there on purpose), or from the hub to the program; the walk from the process to the window in C#; and the PowerShell helper stays for a tap in a browser. Worth it when the owner keeps the
+buttons, or when the antivirus of the laptop does not like the helper.
+Done when: a tap on "Show the terminal" in the window of B-108 brings the right window in an installed version, and the log of no other program sees a key.
 
 ### B-212 · Agent tiles: grouping, ordering and touch gestures
 `todo` · M · deps: B-209
