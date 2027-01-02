@@ -60,6 +60,8 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 - **Two lists for what asks.** Most events only name a kind. `adds` is for those that come only when a person is waited for: `PermissionRequest` of Claude Code also runs in `claude -p`, where
   nobody can answer, and a wait by it would stay until the end of the turn.
 - **No event ends a wait.** `Stop` is about the chat and a denial about one call, and a helper can still wait for another one. Only the files say that a wait is over.
+- **For `HOOK_LIMIT_MS` after the files have shown that a wait is closed, an event adds none:** it is about that one. It is also the time limit that `mctl` writes into the settings of an
+  agent, and never raise one alone. A limit on the wait itself would be wrong: nobody can tell a long real one from a false one.
 - **An event counts from when it arrived,** and is about the requests that are open then. Its own time is not used, and the clock of the day only where nothing else can tell.
 - The join is the id that the agent gives its session. An event for an id that nobody has does nothing, which is also what makes a hook of another agent harmless.
 

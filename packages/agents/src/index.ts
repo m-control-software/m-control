@@ -29,7 +29,7 @@ import { WindowHelpers, type Windows } from './window';
 
 export * from './facts';
 export type { Moment } from './history';
-export type { HookSays } from './hook-facts';
+export { HOOK_LIMIT_MS, type HookSays } from './hook-facts';
 export { saysOf } from './hook-lists';
 export type { PerProcess } from './identity';
 export * from './sources';

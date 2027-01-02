@@ -510,10 +510,10 @@ requests or its time, and when the session ends. Without a time, the first readi
 - **WHEN** a session waits by a hook alone, and a later reading says that its status has changed since
 - **THEN** the wait is over, and the status is what the files give
 
-#### Scenario: An event that comes after the answer was read
-- **WHEN** a request is answered, the hub reads that, and only then an event about that request arrives
-- **THEN** the session waits, marked as not verified, until its source reports anything new: the end of the turn at the
-  latest
+#### Scenario: A wait that nobody has read
+- **WHEN** an event makes a session wait by its word alone, and the hub has never read the request that it is about, such
+  as when every read failed for as long as that was open, or when a program of the user made the event up
+- **THEN** the session waits, marked as not verified, until its source says something new, which can be at the next prompt
 
 #### Scenario: Answered in the moment of the event
 - **WHEN** the files show an open request, an event about it arrives, and the next reading says that the request was
@@ -532,6 +532,26 @@ requests or its time, and when the session ends. Without a time, the first readi
 #### Scenario: The files showed the same wait a moment later
 - **WHEN** a hook reports a request, and half a second later the files report an open request too
 - **THEN** the session waits without a gap, and the request is the one of the files
+
+### Requirement: An event about a closed request makes no wait
+For 5 seconds after the hub has read that a wait of a session is closed, a hook event SHALL NOT add a wait to that
+session. That is the time limit of a hook of m-control, after which its agent ends it, so later no event about the closed
+request can come. A menu of the user SHALL NOT count as such a wait. A request that the files show SHALL be shown.
+
+#### Scenario: The notification comes after the answer was read
+- **WHEN** the files showed a request, the hub reads that it is closed, and within 5 seconds a hook event says that
+  somebody is waited for
+- **THEN** the session is shown as its files say, also when its turn is over
+
+#### Scenario: Two requests are open at once
+- **WHEN** the first of two requests is answered, its files show the second one 109 ms later, and the event about the
+  first one arrives
+- **THEN** the session waits without a gap, until the second one is closed
+
+#### Scenario: A prompt right behind the first one
+- **WHEN** a second request begins as soon as the first one is closed, the files miss it, and its event comes 6 seconds
+  later
+- **THEN** the session waits, marked as not verified
 
 ### Requirement: The time of a hook event is that of its arrival
 The hub SHALL count the time of an event from when it arrived, and SHALL NOT take a time from the event.

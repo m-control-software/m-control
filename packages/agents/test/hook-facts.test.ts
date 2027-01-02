@@ -1,7 +1,7 @@
 import { AgentSession } from '@m-control/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Reading } from '../src/facts';
-import type { HookSays } from '../src/hook-facts';
+import { HOOK_LIMIT_MS, type HookSays } from '../src/hook-facts';
 import {
   at,
   EIGHT,
@@ -438,6 +438,93 @@ describe('a hook never takes a wait away', () => {
         expect(new Story(busy, opened(kind)).hook(say).says).toBe(status);
     }
   );
+});
+
+describe('an event that comes after its request was closed', () => {
+  const answered: Partial<Reading> = { turn: 'running', since: at('08:01:00') };
+  const over: Partial<Reading> = { turn: 'over', since: at('08:01:00') };
+
+  it.each([
+    ['in a turn that runs on', answered, 'working'],
+    ['when the turn is over', over, 'idle'],
+  ] as const)('makes no wait, %s', (_when, next, says) => {
+    for (const kind of ['permission', 'input', 'unknown'] as const) {
+      const story = new Story(busy, opened(kind)).read(next).wait(5000);
+      expect(story.hook(asks()).says).toBe(says);
+      for (let n = 0; n < 5; n++) story.read(next);
+      expect(story.says).toBe(says);
+    }
+  });
+
+  it('counts again as soon as an agent would have ended the hook of that request', () => {
+    const story = new Story(busy, opened('permission'), answered);
+    expect(story.wait(HOOK_LIMIT_MS + 1).hook(asks()).says).toBe(
+      'awaiting-permission?'
+    );
+    // The time limit that is written into the settings of an agent, in seconds: see HOOK_LIMIT_MS.
+    expect(HOOK_LIMIT_MS).toBe(5 * 1000);
+  });
+
+  it('has the clock that nobody can set, and can still name what is open next', () => {
+    const story = new Story(busy, opened('permission'), answered);
+    story.watched.wall += 3_600_000;
+    expect(story.hook(asks()).read(answered).says).toBe('working');
+    expect(story.read(opened('dialog')).hook(asks()).says).toBe(
+      'awaiting-permission'
+    );
+  });
+
+  it('leaves no gap when the second of two requests is shown 109 ms later', () => {
+    const first = {
+      turn: 'running',
+      requests: [request({ key: 'one', since: at('08:00:03') })],
+    } as const;
+    const second = {
+      turn: 'running',
+      requests: [request({ key: 'two', since: at('08:01:00') })],
+    } as const;
+    // No read falls between the two, and the event of the first one comes when the second is open.
+    const story = new Story(busy, first, second).hook(asks());
+    expect(story.says).toBe('awaiting-permission');
+    expect(story.read(second).says).toBe('awaiting-permission');
+    expect(story.read(answered).says).toBe('working');
+    // And when a read does: the event makes no wait of its own, and the files have the second one in the next read.
+    const gap = new Story(busy, first, answered).hook(asks());
+    expect(gap.says).toBe('working');
+    expect(gap.wait(-1891).read(second).says).toBe('awaiting-permission');
+    expect(gap.tile.verified).toBe(true);
+  });
+
+  it('is another one 6 s after a prompt that began right behind the first, also when the files miss that', () => {
+    const story = new Story(busy, opened('permission'), answered);
+    story.hook(names());
+    for (let n = 0; n < 3; n++) story.read(answered);
+    expect(story.hook(asks()).says).toBe('awaiting-permission?');
+  });
+
+  it('is about no menu of the user, but about one that a hook has named', () => {
+    const closed = { ...idle, since: at('08:01:00') };
+    const menu = new Story(idle, opened('dialog'), closed).hook(asks());
+    expect(menu.says).toBe('awaiting-permission?');
+    const named = new Story(idle, opened('dialog')).hook(names());
+    expect(named.says).toBe('awaiting-permission');
+    expect(named.read(closed).hook(asks()).says).toBe('idle');
+  });
+
+  it('takes no wait away that stands, and is of no matter to a new chat', () => {
+    const story = new Story(busy, opened('permission'), answered);
+    story.wait(6000).hook(asks()).hook(asks());
+    expect(story.says).toBe('awaiting-permission?');
+    const next = new Story(busy, opened('permission'));
+    next.read({ ...answered, agentId: 'b' }).hook(asks(), 'b');
+    expect(next.says).toBe('awaiting-permission?');
+  });
+
+  it('is not sure about a request that the files cannot show any more', () => {
+    const blind = { ...answered, requests: null };
+    const story = new Story(busy, opened('permission'), blind).hook(asks());
+    expect(story.says).toBe('awaiting-permission?');
+  });
 });
 
 describe('whose event it is', () => {
