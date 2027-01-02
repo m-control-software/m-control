@@ -1677,7 +1677,8 @@ The tile says "The process is gone" for `ended`, which is wrong for a session th
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
-**Proposed on 2027-01-02 in #98, in two parts, and approved the same day (O-28). Part 1 is built first, in #98 and on top of the branch of #93; part 2 is a pull request of its own after it.** No `http` hooks, against the text above: they would need a credential in the settings file of the agent, and they post the whole payload to whoever has the port.
+**Proposed on 2027-01-02 in #98, in two parts, and approved the same day (O-28). Part 1 is built first, in #98 and on top of the branch of #93; part 2 is a pull request of its own after it.** **Built the same day:** part 1 in #98 (in its second check), part 2 in #100 (in its first). Both stand on the branch of #93, so they are merged after it: #93, #98, #100. Two events are used, `PermissionRequest`, which only names a wait of the files, and `Notification`, which alone may add one. In no situation that was
+played with the real Claude Code did its files miss a wait. No `http` hooks, against the text above: they would need a credential in the settings file of the agent, and they post the whole payload to whoever has the port.
 
 ### B-203 · Claude Code observer
 `done` · M · deps: B-201, B-031, B-133, O-16, O-22
@@ -1925,6 +1926,8 @@ From its verifier and its implementers (#90).
   four threads of Node can hang.
 - **The check of the focus ring with long names can look too early** (`smoke-page-ring.mjs`, `ringFaults`): seen once on Windows before the merge of #90. It gives the focus to the next tile and waits for two timers, and on a slow moment the names of the tile before still lie there. `tip.ts` is right: they are moved with the next
   drawing. Let the check wait until the names belong to the tile that has the focus and have their place.
+- **`checkMoving` in `smoke-page-session.mjs`, "who is at the end goes with what comes",** waited 30 s in vain once on Windows (run 53336015427, attempt 2). It can be the fault above, of whoever scrolls down at the end. This one, the ring, and a slow test of the helper of #93 (`claude-node.int.test.ts`, seen twice) are being looked at since 2027-01-02.
+- The first point, the time of the mutation tests, is done in #98: two jobs of about 5 minutes.
 Done when: the first point is done, and each other one is done or decided.
 
 ### B-145 · The window program shows the terminal, without a key
