@@ -1,4 +1,4 @@
-name: B-142 who sends the key
+name: B-142 on Windows while the pull request waits for main
 on:
   push:
     branches: [b-142-probe]
@@ -10,8 +10,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          node-version-file: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - timeout-minutes: 4
-        run: node probe/who.mjs
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm vitest run --reporter=verbose packages/agents/test/claude-node.int.test.ts packages/agents/test/window.test.ts test/hub-session-actions.int.test.ts
+      - run: node scripts/smoke-front.mjs
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
