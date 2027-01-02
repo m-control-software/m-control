@@ -1,5 +1,10 @@
 import type { Reading } from './facts';
-import { type KnownOpenRequest, type Seen, waits } from './history';
+import {
+  type KnownOpenRequest,
+  type Moment,
+  type Seen,
+  waits,
+} from './history';
 
 // What the hooks of an agent have said about one session, and what becomes of its reading with that. It is
 // laid over the facts before the table, and only adds: no event closes or changes a request that the files
@@ -26,6 +31,8 @@ interface Ask {
   /** When the first event arrived that said so, and when the last one did. Never a time of the event itself. */
   readonly since: number;
   readonly at: number;
+  /** The requests that were open when it arrived. It is about them, whatever the clock of the day says. */
+  readonly open: readonly string[];
 }
 
 export interface HookFacts {
@@ -55,8 +62,8 @@ const isAfter = ({ since }: Reading, at: number) =>
 const canBeNamed = ({ kind }: KnownOpenRequest) =>
   kind === 'unknown' || kind === 'menu';
 /** An event that is older than the request by more than that was about another one. */
-const isAbout = ({ at }: Ask, { since }: KnownOpenRequest) =>
-  since === null || at >= since - SAME_MS;
+const isAbout = ({ at, open }: Ask, { key, since }: KnownOpenRequest) =>
+  open.includes(key) || since === null || at >= since - SAME_MS;
 
 /** The last ask that can be about one of these requests. */
 const nameFor = (asks: readonly Ask[], request: KnownOpenRequest) =>
@@ -69,12 +76,14 @@ export function hear(
   before: HookFacts | null,
   says: HookSays,
   seen: Seen | null,
-  at: number
+  { wall: at, elapsed }: Moment
 ): HookFacts | null {
   const isOpen = isOpenIn(seen);
   // It ends only what the files do not show.
   if (says.is === 'moved-on') return isOpen ? before : null;
-  if (!isOpen && seen && isAfter(seen.reading, at)) return before;
+  // By the clock that nobody can set: one that comes now is news, whatever time a file has.
+  const isLate = seen !== null && elapsed < seen.at.elapsed;
+  if (isLate && !isOpen && isAfter(seen.reading, at)) return before;
 
   const old = before?.asks.find((ask) => ask.for === says.for);
   const ask: Ask = {
@@ -82,6 +91,7 @@ export function hear(
     adds: says.adds || old?.adds === true,
     since: old?.adds ? old.since : at,
     at,
+    open: isLate ? [] : (seen?.requests ?? []).map(({ key }) => key),
   };
   const others = before?.asks.filter((one) => one !== old) ?? [];
   return { asks: [...others, ask], files: seen && filesOf(seen) };
@@ -97,10 +107,11 @@ export function afterReading(
   const files = filesOf(seen);
   // What was asked was what the files showed, and that is closed. The event can have come a moment later.
   if (before.files?.isOpen && !files.isOpen) return null;
-  const isOther = before.files !== null && before.files.work !== files.work;
+  const isOther = before.files?.work !== files.work;
   // That it was read after the event is not enough: a turn can begin and ask between two reads.
   const isNewsAfter = ({ at }: Ask) =>
-    reading.since === null ? isOther : isAfter(reading, at);
+    isOther &&
+    (reading.since === null ? before.files !== null : isAfter(reading, at));
   // After news, what is left is the name of a request that the files show.
   const asks = before.asks.filter(
     (ask) =>

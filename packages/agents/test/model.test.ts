@@ -8,6 +8,7 @@ import type {
   Process,
   Reading,
 } from '../src/facts';
+import type { HookSays } from '../src/hook-facts';
 import type { PerProcess } from '../src/identity';
 import { type Source, Sources } from '../src/sources';
 import { FakeClock } from './fake-clock';
@@ -26,17 +27,23 @@ import { found, HUB, reading } from './readings';
  * - one session is one tile with one id, for as long as it lives, and no other one ever gets it;
  * - a session that was dismissed does not return, also when its file was missing for a while;
  * - "done" only for a turn that was seen before its end, and that a source called finished;
+ * - no event of a hook takes a wait away that was read, or changes anything but a wait;
+ * - one that says that somebody is waited for shows, until something is read that is later;
  * - the source next to it is never touched;
  * - when all is well again, the tiles are what is true.
  */
 
 const STEPS = 500;
-/** 1 to 300 were tried for both kinds. 9 has two sessions that could have got one id. */
-const SEEDS = [1, 2, 3, 9];
+/**
+ * 1 to 400 were tried for both kinds. 40 has two sessions that could have got one id. 249 breaks a rule, for an
+ * agent of which no hook has said anything: see "Found on the way" in the pull request of B-202.
+ */
+const SEEDS = [1, 2, 3, 40];
 /** A run that never had one of these shows nothing about it, and goes on until it had. */
 const WANTED = [
   ...['working', 'awaiting-permission', 'awaiting-input', 'idle', 'done'],
   ...['stale', 'ended', 'unknown'],
+  ...['a hook names', 'a hook adds', 'a hook is over'],
   ...['fault threw', 'fault late', 'fault invalid', 'fault unreadable'],
 ];
 const EVERY_MS = 2000;
@@ -88,6 +95,8 @@ class World {
   readonly clock = new FakeClock();
   readonly agents: Agent[] = [];
   readonly given = new Map<string, Given[]>();
+  /** The events of hooks, and when each came, in the time that really passed. */
+  readonly heard: { agentId: string; says: HookSays; at: number }[] = [];
   slept = 0;
   sleptAt = -1;
   setAt = -1;
@@ -306,6 +315,44 @@ class World {
   };
 }
 
+const waitsNow = ({ status, lastStatus }: ObservedSession) =>
+  /^awaiting/.test((status === 'stale' ? lastStatus : status) ?? '');
+
+const SAYS: readonly HookSays[] = [
+  ...(['permission', 'input'] as const).flatMap((kind) =>
+    [true, false].map((adds) => ({ is: 'asks' as const, for: kind, adds }))
+  ),
+  { is: 'moved-on' },
+];
+
+/** What a tile says by the word of a hook. What is in its files is as true as without one. */
+function expectHooked(tile: ObservedSession, world: World) {
+  const agent = world.agents.find((a) => a.name === tile.project)!;
+  const last = world.given.get(agent.name)!.at(-1)!;
+  const asked = world.heard.filter(
+    (h) => h.agentId === agent.agentId && h.says.is === 'asks'
+  );
+  expect(asked).not.toEqual([]);
+  expect(waitsNow(tile)).toBe(true);
+  const open = last.reading.requests!;
+  if (open.length > 0) {
+    // It has a name that an event gave it, and there are not more than were read.
+    expect(tile.openRequests).toBeGreaterThan(0);
+    expect(tile.openRequests).toBeLessThanOrEqual(open.length);
+    expect(open.some((r) => ['dialog', 'unknown'].includes(r.kind))).toBe(true);
+    return 'a hook names';
+  }
+  expect(tile.verified).toBe(false);
+  const adding = asked.filter((h) => h.says.is === 'asks' && h.says.adds);
+  expect(adding).not.toEqual([]);
+  // Whatever had a request open when it came, or after it, is over when that is closed.
+  const since = world.given
+    .get(agent.name)!
+    .filter((g) => g.at >= adding.at(-1)!.at);
+  expect(since.every((g) => g.reading.requests!.length === 0)).toBe(true);
+  return 'a hook adds';
+}
+
 /** Every rule for one tile, told by all that was ever read of its agent. */
 function expectTrue(tile: ObservedSession, world: World) {
   const agent = world.agents.find((a) => a.name === tile.project)!;
@@ -448,6 +495,8 @@ it.each(
     const agentOfId = new Map<string, string>();
     const over = new Set<string>();
     const dismissed = new Set<string>();
+    /** The tiles that say something by the word of a hook. */
+    const hooked = new Set<string>();
     /** The clock was changed, and no read has begun since. */
     let changedAt = -1;
 
@@ -465,7 +514,9 @@ it.each(
         if (over.has(tile.id)) expect(tile.status).toBe('ended');
         if (tile.status === 'ended') over.add(tile.id);
         if (tile.project === null) {
-          expect(['unknown', 'ended']).toContain(tile.status);
+          // It was never read. A hook can have spoken of it all the same.
+          if (tile.statusSource === 'hooks') expect(waitsNow(tile)).toBe(true);
+          else expect(['unknown', 'ended']).toContain(tile.status);
           continue;
         }
         const id = idOfAgent.get(tile.project) ?? tile.id;
@@ -475,6 +526,12 @@ it.each(
         expect(agentOfId.get(id) ?? tile.project).toBe(tile.project);
         agentOfId.set(id, tile.project);
         try {
+          if (tile.statusSource === 'hooks') {
+            count(expectHooked(tile, world));
+            hooked.add(tile.id);
+            continue;
+          }
+          if (hooked.delete(tile.id)) count('a hook is over');
           expectTrue(tile, world);
         } catch (error) {
           throw new Error(
@@ -497,6 +554,31 @@ it.each(
       }
     };
 
+    /** An event of an agent, also of one that is over, with what it may do at once. */
+    const hook = () => {
+      const from = below(5) ? world.living : world.agents;
+      const agent = world.oneOf(from.filter((a) => a.agentId !== null));
+      if (!agent?.agentId) return;
+      const { agentId, name } = agent;
+      const says = world.oneOf([...SAYS])!;
+      const tile = () => sources.sessions().find((t) => t.project === name);
+      const before = tile();
+      const now = { wall: clock.wall(), elapsed: clock.elapsed() };
+      const isTaken = sources.hear('claude', agentId, says, now);
+      const after = tile();
+      world.heard.push({ agentId, says, at: world.time });
+      if (!before || !after || !isTaken) return expect(after).toEqual(before);
+      if (before.status === 'ended') return expect(after).toEqual(before);
+      const files = world.given.get(name)!.at(-1)!.reading.requests!;
+      if (before.statusSource === 'registry' && waitsNow(before))
+        expect(waitsNow(after)).toBe(true);
+      if (files.length > 0 && waitsNow(before))
+        expect(waitsNow(after)).toBe(true);
+      if (says.is === 'asks' && says.adds) expect(waitsNow(after)).toBe(true);
+      if (says.is === 'moved-on' && files.length === 0)
+        expect(after.statusSource).toBe('registry');
+    };
+
     const LIFE: Record<string, () => void> = {
       begin: () => world.begin(),
       work: () => world.work(),
@@ -506,6 +588,7 @@ it.each(
       answer: () => world.answer(),
       kill: () => below(3) === 0 && world.kill(),
       close: () => below(3) === 0 && world.close(),
+      hook,
       dismiss: () => {
         const ended = world.oneOf([...over].filter((id) => !dismissed.has(id)));
         if (ended && sources.dismiss(ended)) dismissed.add(ended);

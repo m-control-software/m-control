@@ -101,8 +101,7 @@ export class Sessions {
     const its = this.list.filter(
       (h) => h.end === null && h.parts.agentId === agentId
     );
-    for (const held of its)
-      held.hooks = hear(held.hooks, says, held.seen, at.wall);
+    for (const held of its) held.hooks = hear(held.hooks, says, held.seen, at);
     return its.length > 0;
   }
 

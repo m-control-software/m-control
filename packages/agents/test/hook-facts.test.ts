@@ -115,6 +115,21 @@ describe('a hook that names the kind of a wait', () => {
     expect(other.read(near('08:00:05')).says).toBe('awaiting-input?');
   });
 
+  it('names what is open now, also when the clock of the day was set back', () => {
+    const menu = {
+      turn: 'over' as const,
+      requests: [request({ kind: 'dialog', since: at('08:00:02') })],
+    };
+    const story = new Story(idle, menu).hook(names());
+    story.watched.wall -= 60_000;
+    expect(story.hook(names()).read(menu).says).toBe('awaiting-permission');
+    // One that came before it was read has only its time.
+    const { watched } = new Story(idle, menu);
+    const early = { wall: EIGHT - 60_000, elapsed: 5001 };
+    watched.sessions.hear('a', names(), early);
+    expect(only(watched.all()).status).toBe('idle');
+  });
+
   it('never changes a kind that the files know', () => {
     const story = new Story(busy, opened('input')).hook(asks('permission'));
     expect(story.says).toBe('awaiting-input');
@@ -334,8 +349,15 @@ describe('a hook that adds a wait', () => {
     const { watched } = new Story(busy);
     watched.read({ ...busy, since: at('08:00:03') });
     const late = { wall: EIGHT + 2500, elapsed: 7500 };
+    const other = { wall: EIGHT + 2500, elapsed: watched.elapsed + 1 };
     expect(watched.sessions.hear('a', asks(), late)).toBe(true);
     expect(only(watched.all()).status).toBe('working');
+    // One that comes only now is news, also when the clock of the day was set back.
+    expect(watched.sessions.hear('a', asks(), other)).toBe(true);
+    expect(only(watched.all()).status).toBe('awaiting-permission');
+    expect(only(watched.read({ ...busy, since: at('08:00:03') })).status).toBe(
+      'awaiting-permission'
+    );
   });
 });
 
