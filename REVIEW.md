@@ -35,8 +35,19 @@ review on it. Flag these instead:
   single fields, or passes on an error of a file or of a parse: those files hold credentials.
 - Code that takes more from a log of Claude Code than the six things in `packages/agents/AGENTS.md`, or hands on a text of one: it
   is all that the user and the agent said to each other.
+- A new field that leaves a log for an open session, or a new entry of a conversation: what it can hold of a client, and whether anybody
+  needs to see it. What a tool gave and what the agent thought never leaves.
+- A text of a conversation anywhere but in the answer to a browser that asked for it, and in `session/message.ts` of the page: a field
+  that keeps it, a log, an error, a message of the stream, an address, the title of the tab.
+- An open session that says more than is known: which call waits, that a command passed, how long it took.
 - A change that lets the log of a session take a wait away, without a test that has a dialog in it that stops a turn.
 - A line in the log of the hub about a session with anything but words from a list, numbers and a PID.
+- Something new that the hub starts on the computer because a page asked for it: who can ask, what of the request gets into it, whether a file or a
+  path of a network can be started, and what ends it when it hangs. A path, a command or a program never comes from the page.
+- The folder of a session anywhere but on its way from the session file to the helper that opens it: in an answer, a log, an error, a field of a class, or on a
+  command line of m-control.
+- A word of the hub that says more than the system did, such as `shown` for a window that was not compared with the one that has the focus.
+- A key, an input or an attached thread that m-control itself uses to get a window to the front, or C# that PowerShell compiles for it.
 - The label or the path of a profile in a log, an error, a notice, the audit or the output of `mctl doctor`: a label can be the name
   of a client, and a path has the name of the user.
 - A test or a script that starts a hub and does not take `CLAUDE_CONFIG_DIR` away: it reads the sessions of whoever runs it.

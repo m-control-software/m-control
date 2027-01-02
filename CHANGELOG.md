@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **An open session has two buttons: "Show the terminal" and "Open the folder",** on Windows. The first one brings the window that the session
+  runs in to the front, and is called "Show VS Code" or "Show the Claude app" where it runs there. The second one opens the folder of the session
+  in Explorer, in front. Afterwards the page says what Windows says: "is in front" only when that window really has the focus, and otherwise that it stayed behind.
+  Of several windows of a program the one comes that you used last, and a tab of Windows Terminal cannot be chosen: the page names the project to look for. It finds no window
+  in WSL, over SSH, and for a terminal that Windows opened for another program. Open Windows Terminal first, and start Claude in it.
+  **What you should know, above all on a company laptop:** Windows lets only the program that you have just used bring a window to the front, and the hub never is that one. So for
+  each tap the hub starts a hidden Windows PowerShell for about a second, which uses the one documented call that works, the window pattern of UI Automation. The library of
+  Microsoft behind that call sends one reserved key (0xB9), **and it does that inside our PowerShell. So what a security product sees is a hidden PowerShell of m-control that sends a key and
+  brings the window of another program to the front.** That can look like an attack and raise an alert. No line of m-control sends a key, and that makes no difference to such a product. Nobody has tried it
+  with the antivirus of a company. Where a policy restricts PowerShell (Constrained Language Mode), both buttons only say that it did not work.
+  Only a browser that is signed in on this computer can do it. It names a session and nothing else: no path, no command and no program. m-control writes the folder
+  into no answer, no log and no audit, but Windows can record it: it is on the command line of Explorer. Only a folder on a fixed disk of this computer is opened, never a file. A demo starts
+  nothing, and on Linux both buttons say that they are for Windows. The contract has version 11: `POST /api/session-window` and
+  `POST /api/session-folder`. The specs are `hub-api`, `hub`, `claude-sessions` and `dashboard`.
+- **A tap on a tile opens its session.** In the place of the board you see what the session did since your last prompt, one short line for
+  each step, and then its last answer or question, whole and formatted, with every choice of a question and what it means. What waits for you
+  is lit and on the screen at once. For a permission the view says where to look, such as "The terminal shows for what.", and lists the calls
+  that are open: the log of Claude Code often has the one that waits only after your answer. "Conversation" shows everything that was said, and "Whole window"
+  gives a long answer all the room: a screen has 1.6 times as much running text, and one row at the top still names the newest and the oldest wait. It scrolls with a finger, the
+  wheel and the keys, and Esc leads back. The view only shows: you answer where the session runs. Not in it: the thinking of the agent,
+  what its tools gave, the work of helpers, how long a step took, and how many lines changed.
+  **Only a browser that is signed in on this computer gets a conversation,** and only for a session that somebody has opened. The hub reads
+  a part of the log for each request and keeps no text, not in its store, its log or the audit, and the page drops it when you close the
+  session. `mctl` and a device elsewhere get none. The text is shown as text: no HTML, no link that opens, no picture.
+  The contract has version 10: `GET /api/session-conversation`, and a `GET` can have a query that is checked. The demo has a scene for it:
+  `mctl hub start --demo=open-session`. The specs are `hub-api`, `hub`, `claude-sessions`, `agent-sessions` and `dashboard`.
+- **The lane names every session that waits,** the oldest first, with its time, its status and where it runs. A tap opens it. When more wait
+  than there is room for, a line counts the others, and the newest always has a row.
 - **Several config folders of Claude Code, each with a word of yours.** Name them in the new section `agents` of
   `~/.m-control/config.json` (`QUICKSTART.md` has an example), and start the hub again. The sessions of every folder are on the board, and a
   tile says the word in the line of the title: "work · Fix the sync", or only "work". `.claude` in your home folder is always read. Once the

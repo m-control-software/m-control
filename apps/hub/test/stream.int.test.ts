@@ -120,6 +120,15 @@ async function start(
       changeSettings: () => {
         throw new Error('not here');
       },
+      sessionConversation: () => {
+        throw new Error('not here');
+      },
+      sessionWindow: () => {
+        throw new Error('not here');
+      },
+      sessionFolder: () => {
+        throw new Error('not here');
+      },
     },
     onFault: (...what) => faults.push(what),
     onNotResumed: (...what) => notResumed.push(what),

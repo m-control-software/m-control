@@ -4,6 +4,7 @@
  * apps/hub/src/index.ts, and never outlives its tests for long, whatever goes wrong.
  */
 
+import type { Shown, Windows } from '@m-control/agents';
 import { Action, AgentSession, ROUTES } from '@m-control/contracts';
 import { describeInstallation, findRoot, hubStateDir } from '@m-control/core';
 import fs from 'fs';
@@ -68,6 +69,26 @@ function hang(): void {
   const end = Date.now() + LIFE_MS;
   while (Date.now() < end);
   process.exit(98);
+}
+
+/**
+ * The helper that shows a window, in place of a PowerShell. It writes down what it was given, in the file that the
+ * test names, and waits for as long as there is a file beside it whose name ends in `-hangs`.
+ */
+function madeUpWindows(): Windows | undefined {
+  const file = process.env['TRIAL_WINDOWS'];
+  if (!file) return undefined;
+  const answer = async (given: unknown, program: Shown['program']) => {
+    fs.appendFileSync(file, `${JSON.stringify(given)}\n`);
+    while (fs.existsSync(`${file}-hangs`))
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    return { outcome: 'shown', program } as const;
+  };
+  return {
+    show: (given) => answer(given, 'console'),
+    openFolder: (given) => answer(given, 'file-manager'),
+    stop: () => undefined,
+  };
 }
 
 async function main(): Promise<void> {
@@ -182,10 +203,15 @@ async function main(): Promise<void> {
             forgotten: { ...routes.slow, scope: undefined as never },
           }
         : routes,
-    handlersOf: (devices, board, settings) => ({
+    windows: madeUpWindows(),
+    handlersOf: (devices, board, settings, conversations, actions) => ({
       health,
       signIn: ({ code }) => devices.signIn(code),
       changeSettings: (change) => settings.change(change),
+      sessionConversation: (_body, { device, query }) =>
+        conversations.read(device, query),
+      sessionWindow: (body, { device }) => actions.showWindow(device, body),
+      sessionFolder: (body, { device }) => actions.openFolder(device, body),
       ...TEST_HANDLERS,
       hang: () => {
         setTimeout(hang, 20);

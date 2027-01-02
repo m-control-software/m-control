@@ -3,15 +3,28 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { type LogFiles, claudeRegistry } from '@m-control/agents';
-import { ROUTES, type SettingsChange } from '@m-control/contracts';
+import {
+  type LogFiles,
+  type Source,
+  claudeRegistry,
+  withoutEntries,
+} from '@m-control/agents';
+import {
+  type ConversationQuery,
+  type Device,
+  ROUTES,
+  type SessionAction,
+  type SettingsChange,
+} from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
 import { StreamSockets } from '../src/adapters/stream-ws';
 import { Board } from '../src/app/board';
+import { Conversations } from '../src/app/conversations';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { SCENES } from '../src/app/demo-scenes';
 import { Refused } from '../src/app/refused';
+import { SessionActions } from '../src/app/session-actions';
 import { Settings } from '../src/app/settings';
 import { EventStream } from '../src/app/stream';
 import { MIGRATIONS } from '../src/adapters/store/migrations';
@@ -21,10 +34,24 @@ import { PAGE_FILES, writePage } from './page-folder';
 
 /** What the installer tries before it switches to a version (`--check`). */
 
-const handlers = (devices: Devices, _board: Board, settings: Settings) => ({
+const handlers = (
+  devices: Devices,
+  _board: Board,
+  settings: Settings,
+  conversations: Conversations,
+  sessionActions: SessionActions
+) => ({
   health,
   signIn: ({ code }: { code: string }) => devices.signIn(code),
   changeSettings: (change: SettingsChange) => settings.change(change),
+  sessionConversation: (
+    _body: undefined,
+    { device, query }: { device: Device | null; query: ConversationQuery }
+  ) => conversations.read(device, query),
+  sessionWindow: (body: SessionAction, { device }: { device: Device | null }) =>
+    sessionActions.showWindow(device, body),
+  sessionFolder: (body: SessionAction, { device }: { device: Device | null }) =>
+    sessionActions.openFolder(device, body),
 });
 
 let root: string;
@@ -64,6 +91,14 @@ describe('checkHub', () => {
         page()
       )
     ).rejects.toThrow('it has no legs');
+  });
+
+  it('is not content when the window or the folder of a session is not shown', async () => {
+    const broken = vi.spyOn(SessionActions.prototype, 'openFolder');
+    broken.mockRejectedValue(new Refused('NOT_FOUND', 'no'));
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'The window and the folder of a session is answered with 404'
+    );
   });
 
   it('is not content with an answer that the contract does not have', async () => {
@@ -225,6 +260,69 @@ describe('checkHub', () => {
           claudeRegistry({ ...of, logs: { ...of.logs, ...broken } })
         )
       ).rejects.toThrow('sessions that were read');
+    });
+
+    it.each<[string, Partial<Source>]>([
+      ['cannot give a conversation', { conversation: undefined }],
+      [
+        'gives no entry of one',
+        {
+          conversation: async () => ({
+            part: withoutEntries('not-yet'),
+            because: null,
+          }),
+        },
+      ],
+      [
+        'throws while it reads one',
+        { conversation: () => Promise.reject(new Error('zebra')) },
+      ],
+    ])('is not content with a reader that %s', async (_what, broken) => {
+      await expect(
+        check((of) => ({ ...claudeRegistry(of), ...broken }))
+      ).rejects.toThrow('The conversation of a session for a browser');
+    });
+
+    // A real hub leaves it out and goes on. A trial is there to find it.
+    it('is not content with a reader that makes an entry without its text', async () => {
+      await expect(
+        check((of) => ({
+          ...claudeRegistry(of),
+          conversation: async () => ({
+            part: {
+              ...withoutEntries('not-yet'),
+              readable: 'yes' as const,
+              entries: [
+                {
+                  ...{ kind: 'said', id: '0.0', at: null, by: 'user' },
+                  ...{ text: '', cut: 0, failed: false },
+                } as const,
+              ],
+            },
+            because: null,
+          }),
+        }))
+      ).rejects.toThrow('because of its "text"');
+    });
+
+    it('is not content when the command line gets a conversation', async () => {
+      await expect(
+        checkHub(
+          ROUTES,
+          (devices, board, settings, conversations, actions) => ({
+            ...handlers(devices, board, settings, conversations, actions),
+            // As if everybody was a browser.
+            sessionConversation: (_body, { query }) =>
+              conversations.read(
+                devices.known().find(({ client }) => client === 'browser')!,
+                query
+              ),
+          }),
+          page()
+        )
+      ).rejects.toThrow(
+        'The same for the command line is answered with user: m-control-trial'
+      );
     });
 
     it('is not content when the label of the profile gets lost', async () => {

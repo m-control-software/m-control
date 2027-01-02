@@ -1,3 +1,4 @@
+import { type Windows, windowsOf } from '@m-control/agents';
 import type { Route } from '@m-control/contracts';
 import {
   ConfigError,
@@ -22,14 +23,16 @@ import { RunningServer, startServer } from './adapters/server';
 import { type Store, openStore } from './adapters/store';
 import type { Migration } from './adapters/store/migrations';
 import { Board } from './app/board';
+import { Conversations, type ReadConversation } from './app/conversations';
 import { Demo, sceneIn } from './app/demo';
 import { SCENES, type SceneName } from './app/demo-scenes';
 import { Devices } from './app/devices';
 import { noticesOf } from './app/notices';
+import { type Places, SessionActions } from './app/session-actions';
 import { Settings } from './app/settings';
 import { MINUTE_MS, cleanEveryHour, every } from './cleaning';
 import { compose } from './compose';
-import { readRealSessions } from './reading';
+import { CLOCK, readRealSessions, tellActed } from './reading';
 
 /** How long a stop lets requests run, and how long it may take in all. */
 export const REQUESTS_MS = 3000;
@@ -48,10 +51,14 @@ export interface HubOptions<Routes extends Record<string, Route>> {
   handlersOf(
     devices: Devices,
     board: Board,
-    settings: Settings
+    settings: Settings,
+    conversations: Conversations,
+    sessionActions: SessionActions
   ): Handlers<Routes>;
   /** The layouts of the store. Only a test has other ones. */
   migrations?: readonly Migration[];
+  /** What shows windows on this screen. Only a test has another one. */
+  windows?: Windows;
 }
 
 /** Where the hub of a copy runs, and as what: from its arguments and its environment. */
@@ -84,6 +91,11 @@ export async function runHub<Routes extends Record<string, Route>>({
   routes,
   handlersOf,
   migrations,
+  windows = windowsOf({
+    env: process.env,
+    platform: process.platform,
+    clock: CLOCK,
+  }) ?? undefined,
 }: HubOptions<Routes>): Promise<void> {
   const isDemo = scene !== undefined;
   const refuseFolder = () => {
@@ -234,6 +246,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     phase = 'stopping';
     demo?.stop();
     reading?.stop();
+    windows?.stop();
     log.write('info', 'stopping', { reason });
     // Everything below has to be done by then.
     setTimeout(() => {
@@ -303,8 +316,10 @@ export async function runHub<Routes extends Record<string, Route>>({
       onNotUsed: (setting) =>
         log.write('warn', 'setting-not-used', { setting }),
     });
-    // The one place where sessions come from. A demo takes it instead of a real source, and never
+    // The one place where sessions and their conversations come from. A demo takes it instead of a real source, and never
     // next to one. Before the server, so that nobody sees the board without them.
+    let readConversation: ReadConversation;
+    let places: Places | 'demo';
     if (scene !== undefined) {
       demo = new Demo({
         board,
@@ -316,15 +331,20 @@ export async function runHub<Routes extends Record<string, Route>>({
         },
       });
       demo.play(SCENES[scene]);
+      const played = demo;
+      readConversation = (id, place) => played.readConversation(id, place);
+      places = 'demo';
     } else {
-      reading = readRealSessions({
+      const real = (reading = readRealSessions({
         board,
         hubId: known.hubId,
         log,
         env: process.env,
         home: homeFolder(),
         platform: process.platform,
-      });
+      }));
+      readConversation = real.readConversation;
+      places = real.places;
     }
     const { api, streams } = (served = compose({
       board,
@@ -350,7 +370,26 @@ export async function runHub<Routes extends Record<string, Route>>({
         configNotUsed: reading?.isConfigUsed === false,
       }),
       routes,
-      handlers: handlersOf(known, board, settings),
+      handlers: handlersOf(
+        known,
+        board,
+        settings,
+        new Conversations({
+          board,
+          devices: known,
+          read: readConversation,
+          onLeftOut: (why) =>
+            log.write('error', 'conversation-entry-left-out', { ...why }),
+        }),
+        new SessionActions({
+          board,
+          devices: known,
+          places,
+          windows: windows ?? null,
+          elapsed: CLOCK.elapsed,
+          onActed: (what) => tellActed(log, what),
+        })
+      ),
       page: openPage(),
       onFault: (route, fault) =>
         log.write('error', 'request-failed', {

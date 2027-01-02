@@ -6,6 +6,8 @@ import {
   AgentSession,
   ApiError,
   CONTRACT_VERSION,
+  CONVERSATION_LIMITS,
+  ConversationEntry,
   ERROR_STATUS,
   ErrorCode,
   ROUTES,
@@ -132,6 +134,9 @@ describe('the declared scopes', () => {
       'GET /api/health: public',
       'POST /api/sign-in: public',
       'POST /api/settings: admin',
+      'GET /api/session-conversation: content',
+      'POST /api/session-window: control',
+      'POST /api/session-folder: control',
     ]);
   });
 
@@ -174,6 +179,34 @@ describe('the stream', () => {
       NOT_ALLOWED: 4000 + ERROR_STATUS.NOT_ALLOWED,
     });
     expect(others).toEqual({ STOPPED: 1001, TOO_LARGE: 1009, TOO_MANY: 1013 });
+  });
+});
+
+describe('a conversation', () => {
+  // The shapes cannot say how long a text is. Whoever makes an entry keeps to these.
+  it('has its limits in a table, for whoever makes one and whoever shows it', () => {
+    expect(CONVERSATION_LIMITS).toEqual({
+      entries: 200,
+      answer: 1_048_576,
+      said: 524_288,
+      whole: 65_536,
+      about: 300,
+      tool: 80,
+      questions: 10,
+      choices: 10,
+      question: 4_000,
+      heading: 200,
+      label: 500,
+      description: 2_000,
+    });
+  });
+
+  it('loses what an entry does not have, such as the input of a tool', () => {
+    const { valid } = SAMPLES.ConversationEntry;
+    for (const [name, sample] of Object.entries(valid)) {
+      const sent = { ...(sample as object), input: 'x', thinking: 'x' };
+      expect(ConversationEntry.parse(sent), name).toEqual(sample);
+    }
   });
 });
 

@@ -29,7 +29,8 @@ export const minutes = (n: number) => count(n, 'minute');
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-function dayOf(day: Date, now: Date): string {
+/** "30 December", and with its year when that is another one. */
+export function dayOf(day: Date, now: Date): string {
   const isThisYear = day.getFullYear() === now.getFullYear();
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -39,7 +40,7 @@ function dayOf(day: Date, now: Date): string {
 }
 
 /** "14:29", and with its day when that is not today. */
-function timeOf(at: Date, now: Date): string {
+export function timeOf(at: Date, now: Date): string {
   const time = timeOfDay(at);
   return at.toDateString() === now.toDateString()
     ? time

@@ -89,6 +89,8 @@ function measure(textMin) {
   for (const el of shell.querySelectorAll('a, button')) {
     // Below an opened view, where nobody gets to it.
     if (el.closest('[inert]')) continue;
+    // In a lane that an open session covers, which says itself what was there.
+    if (el.closest('.is-filled .lane')) continue;
     // Its left and its right end are what somebody hits there.
     const { left, right, top, height } = el.getBoundingClientRect();
     const isHit = (x) =>

@@ -16,11 +16,13 @@ import { namesOf, realPathOf, sessionFilesIn } from './node/files';
 import { logFilesIn } from './node/logs';
 import { startProgram, startTimeCommand } from './node/powershell';
 import { isThere, startedInProc } from './node/proc';
+import { openFolderCommand, showWindowCommand } from './node/window';
 import { Patience } from './patience';
 import { type Profile, USUAL } from './profiles';
 import type { Processes } from './processes';
 import type { Clock, Source } from './sources';
 import { StartTimes, type StartTimesNotice } from './start-times';
+import { WindowHelpers, type Windows } from './window';
 
 export * from './facts';
 export type { PerProcess } from './identity';
@@ -30,7 +32,21 @@ export { claudeRegistry, type SessionFiles } from './claude-registry';
 /** For scripts/measure-sessions.mjs, which asks real logs how far their last message is from the end. */
 export { lastMessageIn } from './claude-log';
 export type { LogFiles } from './claude-logs';
+export {
+  ClaudeConversations,
+  type ConversationFiles,
+} from './claude-conversations';
+export {
+  type ConversationAnswer,
+  type ConversationAsked,
+  type ConversationNotRead,
+  type ConversationPart,
+  type ConversationPlace,
+  withoutEntries,
+} from './conversation';
+export type { ConversationFault } from './sources';
 export type { Processes } from './processes';
+export type { SessionProcess, Shown, Windows } from './window';
 export {
   type Machine,
   type Profile,
@@ -107,12 +123,14 @@ export function claudeSources(given: {
   return {
     sources: folders.map(({ name, key, label, dir, from }) => {
       const isNear = from !== 'network';
+      const logs = isNear ? logFilesIn(dir) : null;
       return claudeRegistry({
         name,
         profile: key,
         label,
         files: isNear ? sessionFilesIn(dir) : NOTHING_THERE,
-        logs: isNear ? logFilesIn(dir) : NO_LOGS,
+        logs: logs ?? NO_LOGS,
+        conversations: logs && { files: logs, giveBack },
         onLogNotRead: (pid, is) =>
           onNotice({ about: 'session-log', source: name, is, pid }),
         processes,
@@ -129,6 +147,20 @@ export function claudeSources(given: {
     stop: () => helper?.stop(),
   };
 }
+
+/** What shows windows here, for the actions of the page. null: there is no way on this system. */
+export const windowsOf = (given: {
+  readonly env: NodeJS.ProcessEnv;
+  readonly platform: NodeJS.Platform;
+  readonly clock: Clock;
+}): Windows | null =>
+  given.platform === 'win32'
+    ? new WindowHelpers({
+        clock: given.clock,
+        showWindow: startProgram(showWindowCommand(given.env), 'close'),
+        openFolder: startProgram(openFolderCommand(given.env), 'close'),
+      })
+    : null;
 
 /** Each config folder that is read, and what it is called in the log: by its place in the list. */
 function foldersOf(
@@ -152,6 +184,9 @@ function foldersOf(
       : { name: `claude-${entry}`, key, label, dir, from: 'config' as const }
   );
 }
+
+/** What waits for the thread runs first: a timer, a request, the end of a read. */
+const giveBack = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const NOTHING_THERE: SessionFiles = {
   names: async () => null,

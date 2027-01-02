@@ -15,8 +15,9 @@
 //   6. What is in smoke-page-stream.mjs: the page follows a hub that ends, hangs and comes back.
 //   7. What is in smoke-page-demo.mjs: the page of a demo hub, next to the real one, says that it is one.
 //   8. What is in smoke-page-tiles.mjs: the tiles of the board, in every window.
-//   9. What is in smoke-page-limits.mjs: the limits that all screens share, in two browsers.
-//  10. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
+//   9. What is in smoke-page-session.mjs: an open session, in every window, with a hostile text, and with its scrolling.
+//  10. What is in smoke-page-limits.mjs: the limits that all screens share, in two browsers.
+//  11. What is in smoke-page-devices.mjs: a browser that is removed is out at once, and another one sees it.
 //
 // --shots=<folder> writes a picture of each layout, for somebody to look at.
 //
@@ -38,6 +39,7 @@ import { LIMIT, launchChrome } from './chrome.mjs';
 import { checkDemo } from './smoke-page-demo.mjs';
 import { checkDevices } from './smoke-page-devices.mjs';
 import { checkLimits } from './smoke-page-limits.mjs';
+import { checkSession } from './smoke-page-session.mjs';
 import { checkSettings } from './smoke-page-settings.mjs';
 import { checkShell } from './smoke-page-shell.mjs';
 import { checkStream } from './smoke-page-stream.mjs';
@@ -246,10 +248,18 @@ async function check() {
     () => launchChrome({ hasScrollBars: true, leavesSignals: true }),
     (one) => one.close()
   );
+  const inWindowed = (options) => contextIn(windowed, options);
   await checkTiles({
     address,
     hub,
-    newContext: (options) => contextIn(windowed, options),
+    newContext: inWindowed,
+    openTab,
+    openFile,
+  });
+  await checkSession({
+    hub,
+    stateDir,
+    newContext: inWindowed,
     openTab,
     openFile,
   });
@@ -259,7 +269,7 @@ async function check() {
 
   const seconds = ((Date.now() - began) / 1000).toFixed(1);
   console.log(
-    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, says when that one is a demo, shows every session in every window, is out when it is removed, and Chrome reports nothing. ${seconds} s.`
+    `smoke-page: the built page signs in with a code, has every layout, can be installed, follows its hub, says when that one is a demo, shows every session in every window and opens it, is out when it is removed, and Chrome reports nothing. ${seconds} s.`
   );
 }
 try {

@@ -16,7 +16,7 @@ const SCRIPT = [
   '[Console]::Out.Flush() }',
 ].join(' ');
 
-type Env = Readonly<Record<string, string | undefined>>;
+export type Env = Readonly<Record<string, string | undefined>>;
 
 export interface Command {
   readonly file: string;
@@ -24,8 +24,11 @@ export interface Command {
   readonly env: Env;
 }
 
+export const startTimeCommand = (env: Env): Command | null =>
+  powerShell(env, SCRIPT);
+
 /** The PowerShell that is part of every Windows. null: nothing says where Windows is. */
-export function startTimeCommand(env: Env): Command | null {
+export function powerShell(env: Env, script: string): Command | null {
   const is = (name: string) => (key: string) =>
     key.toLowerCase() === name.toLowerCase();
   const windows = env[Object.keys(env).find(is('SystemRoot')) ?? ''];
@@ -36,7 +39,7 @@ export function startTimeCommand(env: Env): Command | null {
       windows,
       'System32/WindowsPowerShell/v1.0/powershell.exe'
     ),
-    args: ['-NoProfile', '-NonInteractive', '-Command', SCRIPT],
+    args: ['-NoProfile', '-NonInteractive', '-Command', script],
     // PowerShell 7 leaves its own modules there, and 5.1 cannot load them.
     env: Object.fromEntries(
       Object.entries(env).filter(([key]) => !is('PSModulePath')(key))
@@ -44,8 +47,9 @@ export function startTimeCommand(env: Env): Command | null {
   };
 }
 
+/** `over`: when nobody is there any more to answer. With `close`, all that it has said is here by then. */
 export const startProgram =
-  (command: Command | null): StartChild =>
+  (command: Command | null, over: 'exit' | 'close' = 'exit'): StartChild =>
   (on) => {
     if (command === null)
       throw new MControlError(
@@ -60,7 +64,7 @@ export const startProgram =
     const gone = () =>
       on.gone(child.pid === undefined ? 'not-started' : 'ended');
     child.on('error', gone);
-    child.on('exit', gone);
+    child.on(over, gone);
     // It can end between two questions.
     child.stdin.on('error', gone);
     child.stdout.setEncoding('latin1').on('data', on.text);

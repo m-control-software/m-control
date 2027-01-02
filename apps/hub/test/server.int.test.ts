@@ -79,6 +79,15 @@ beforeEach(async () => {
       changeSettings: () => {
         throw new Error('not here');
       },
+      sessionConversation: () => {
+        throw new Error('not here');
+      },
+      sessionWindow: () => {
+        throw new Error('not here');
+      },
+      sessionFolder: () => {
+        throw new Error('not here');
+      },
       ...TEST_HANDLERS,
     },
     onFault: (route, fault) =>
@@ -367,8 +376,10 @@ describe('what was sent', () => {
       `${MARK} /api/health HTTP/1.1`,
       `GET /api/%zz${MARK} HTTP/1.1`,
       `POST /api/test/echo?${MARK} HTTP/1.1`,
-      `POST /api/test/fault?${MARK} HTTP/1.1`,
-      `GET /api/test/wrong?${MARK} HTTP/1.1`,
+      // A query would be refused before these two run.
+      `POST /api/test/fault HTTP/1.1`,
+      `GET /api/test/wrong HTTP/1.1`,
+      `GET /api/session-conversation?session=${MARK}&before=${MARK}&${MARK} HTTP/1.1`,
     ];
     const bodies = [
       MARK,
@@ -383,7 +394,10 @@ describe('what was sent', () => {
       if (!line.startsWith('POST')) return [''];
       return line.includes('fault') ? [...bodies, good] : bodies;
     };
-    const types = [JSON_TYPE, `Content-Type: ${MARK}/x`];
+    const marked = `Content-Type: ${MARK}/x`;
+    // Not more than it takes: Windows refuses connections when too many come at once.
+    const typesOf = (line: string) =>
+      line.startsWith('POST') ? [JSON_TYPE, marked] : [marked];
     // The first gets as far as a route, and each of the others is stopped by another check.
     const senders = [
       [signedIn()],
@@ -392,7 +406,7 @@ describe('what was sent', () => {
       [signedIn(), `Sec-Fetch-Site: ${MARK}`],
     ];
     const requests = lines.flatMap((line) =>
-      types.flatMap((type) =>
+      typesOf(line).flatMap((type) =>
         bodiesOf(line).flatMap((body) =>
           senders.map((sender) =>
             request(

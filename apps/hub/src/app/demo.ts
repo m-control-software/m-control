@@ -1,7 +1,15 @@
+import {
+  ClaudeConversations,
+  type ConversationFiles,
+  type ConversationPart,
+  type ConversationPlace,
+  withoutEntries,
+} from '@m-control/agents';
 import { AgentSession, Time } from '@m-control/contracts';
 import { ConfigError } from '@m-control/core';
 import type { Board } from './board';
 import { type MadeUp, SCENES, type Scene, type SceneName } from './demo-scenes';
+import { logOf } from './demo-talk';
 
 /**
  * The sessions of a demo hub (`mctl hub start --demo`). In such a hub nothing else puts a session on
@@ -87,8 +95,57 @@ export type Shown = { shown: true } | { error: string; message: string };
 
 export class Demo {
   private stopWaiting = () => {};
+  /** What is on the board, and when its first frame was. */
+  private shown: { scene: Scene; frame: number; begin: number } | null = null;
+  private readonly conversations: ClaudeConversations;
 
-  constructor(private readonly options: DemoOptions) {}
+  constructor(private readonly options: DemoOptions) {
+    const { now, later } = options;
+    this.conversations = new ClaudeConversations({
+      files: this.logs,
+      clock: { wall: now, elapsed: now, after: (ms, act) => later(act, ms) },
+      giveBack: () => new Promise((resolve) => void later(resolve, 0)),
+    });
+  }
+
+  /**
+   * What was said in a session of the scene, as it is at this frame. It goes through the reader of a real
+   * hub, and the log that this one reads is made here and is on no disk.
+   */
+  async readConversation(
+    id: string,
+    place: ConversationPlace
+  ): Promise<ConversationPart> {
+    const { hubId } = this.options;
+    const talks = Object.entries(this.shown?.scene.talks ?? {});
+    const talk = talks.find(([at]) => idOf(Number(at)) === id)?.[1];
+    if (!talk) return withoutEntries('no-conversation');
+    const asked = { hubId, id, agentId: talk.id, since: null, ...place };
+    // Nobody gives up: nothing here can hang.
+    const { signal } = new AbortController();
+    return (await this.conversations.read(asked, signal)).part;
+  }
+
+  /** In the place of a folder with logs. */
+  private readonly logs: ConversationFiles = {
+    folders: async () => ['demo'],
+    look: async (_folder, name) => {
+      const log = this.logNamed(name);
+      return log && { isFile: true, bytes: log.length, changedAt: 0 };
+    },
+    readAt: async (_folder, name, from, bytes) =>
+      this.logNamed(name)?.subarray(from, from + bytes) ?? null,
+  };
+
+  private logNamed(name: string): Buffer | null {
+    if (this.shown === null) return null;
+    const { scene, frame, begin } = this.shown;
+    const talk = Object.values(scene.talks ?? {}).find(
+      (one) => `${one.id}.jsonl` === name
+    );
+    const log = talk ? logOf(talk, frame, begin) : null;
+    return log === null ? null : Buffer.from(log);
+  }
 
   /** Frame after frame, and from the beginning again after the last one. */
   play(scene: Scene): void {
@@ -97,6 +154,7 @@ export class Demo {
     const begin = now();
     const go = (frame: number) => {
       const at = begin + frame * FRAME_MS;
+      this.shown = { scene, frame, begin };
       show(board, frameOf(hubId, scene, frame, new Date(at)));
       this.stopWaiting = later(
         () => {
@@ -146,6 +204,8 @@ export class Demo {
         message: 'Give the time in UTC, such as 2027-01-01T12:00:00.000Z.',
       };
     this.stop();
+    const begin = time.getTime() - wanted * FRAME_MS;
+    this.shown = { scene, frame: wanted, begin };
     show(board, sessions);
     return { shown: true };
   }

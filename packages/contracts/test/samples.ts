@@ -102,6 +102,65 @@ const error = {
   message: 'No such session. Load the list again.',
 };
 
+const PLACE = '3f9a01c2.1048576';
+const entry = { id: '1048576.0', at: TIME };
+const said = {
+  kind: 'said',
+  ...entry,
+  by: 'agent',
+  text: 'Two things are left.\n\n1. The lock file\n2. The docs',
+  cut: 0,
+  failed: false,
+};
+const call = {
+  kind: 'call',
+  ...entry,
+  id: 'call-1',
+  does: 'read',
+  tool: 'Read',
+  about: 'src/sync.ts',
+  whole: null,
+  cut: 0,
+  questions: [],
+};
+const command = {
+  ...call,
+  does: 'run',
+  tool: 'Bash',
+  about: '# clean up',
+  whole: '# clean up\nrm -r build\nnpm run build',
+};
+const question = {
+  text: 'Which one should it be?',
+  heading: 'Format',
+  choices: [
+    { label: 'Both', description: 'Larger, and nobody has to change a thing.' },
+    { label: 'Only the new one', description: null },
+  ],
+};
+const ask = {
+  ...call,
+  does: 'ask',
+  tool: 'AskUserQuestion',
+  about: 'Which one should it be?',
+  questions: [question],
+};
+const result = { kind: 'result', ...entry, of: 'call-1', outcome: 'ok' };
+const note = { kind: 'note', ...entry, is: 'interrupted' };
+const conversation = {
+  hubId: HUB,
+  id: ID,
+  readable: 'yes',
+  reset: true,
+  entries: [said, call, result, note],
+  more: false,
+  older: PLACE,
+  newer: '3f9a01c2.1050000',
+};
+/** What is said when there is nothing to read. */
+const acted = { hubId: HUB, id: ID, outcome: 'shown', program: 'vscode' };
+const unread = { ...conversation, entries: [], older: null, newer: null };
+
 /** Each value of a closed list is valid, and another one is not. */
 const closedList = (values: string[], unknown: string): Samples => ({
   valid: Object.fromEntries(values.map((v) => [v, v])),
@@ -515,6 +574,222 @@ export const SAMPLES: Record<string, Samples> = {
       ...NOT_AN_OBJECT,
       ...eachMissing(health),
       'that is not ok': { ...health, status: 'down' },
+    },
+  },
+  ConversationCursor: {
+    valid: {
+      'a place': PLACE,
+      'the beginning': '00000000.0',
+      'the last place of a large one': '3f9a01c2.999999999999999',
+    },
+    invalid: {
+      'a path': '../../x',
+      'a path behind it': `${PLACE}/../x`,
+      'a place alone': '1048576',
+      'without a place': '3f9a01c2.',
+      'a short digest': '3f9a01c.1',
+      'capital letters': '3F9A01C2.1',
+      'a place below zero': '3f9a01c2.-1',
+      'a zero in front': '3f9a01c2.01',
+      'a broken place': '3f9a01c2.1.5',
+      'a place that no number holds': `3f9a01c2.${'9'.repeat(16)}`,
+      'a line after it': `${PLACE}\n`,
+      empty: '',
+      'a number': 1048576,
+      null: null,
+    },
+  },
+  ConversationQuery: {
+    valid: {
+      'the end of it': { session: ID },
+      'what is older': { session: ID, before: PLACE },
+      'what is newer': { session: ID, after: PLACE },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      'without a session': { before: PLACE },
+      'a session that is no id': { session: '../x' },
+      'a cursor that is a path': { session: ID, before: '../../x' },
+      'an empty cursor': { session: ID, after: '' },
+      'a field that it does not know': { session: ID, path: 'x' },
+    },
+  },
+  ConversationQuestion: {
+    valid: {
+      'with two choices': question,
+      'without a heading and a choice': {
+        text: 'Which folder?',
+        heading: null,
+        choices: [],
+      },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(question),
+      'without a text in it': { ...question, text: '' },
+      'a choice without its description': {
+        ...question,
+        choices: [{ label: 'Both' }],
+      },
+      'a choice without a label': {
+        ...question,
+        choices: [{ label: null, description: 'x' }],
+      },
+    },
+  },
+  ConversationSaid: {
+    valid: {
+      'by the agent': said,
+      'by the user, at a time that nobody knows': {
+        ...said,
+        by: 'user',
+        at: null,
+      },
+      'cut at its end': { ...said, cut: 90_000 },
+      'the error that ended a turn': { ...said, failed: true },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(said),
+      'by somebody else': { ...said, by: 'system' },
+      'without a text in it': { ...said, text: '' },
+      'less than nothing cut': { ...said, cut: -1 },
+      'an empty id': { ...said, id: '' },
+      'another kind': { ...said, kind: 'thought' },
+    },
+  },
+  ConversationCall: {
+    valid: {
+      'reads a file': call,
+      'runs a command of three lines': command,
+      'a command that was cut': { ...command, cut: 12 },
+      asks: ask,
+      'a tool that nobody knows': {
+        ...call,
+        does: 'other',
+        tool: 'mcp__notes__find',
+        about: null,
+      },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(call),
+      'does something else': { ...call, does: 'write' },
+      'without a name of its tool': { ...call, tool: '' },
+      'about nothing, as an empty text': { ...call, about: '' },
+      'questions that are not there': { ...call, questions: null },
+      'half a question': { ...ask, questions: [without(question, 'text')] },
+    },
+  },
+  ConversationResult: {
+    valid: {
+      'it went well': result,
+      'it failed': { ...result, outcome: 'failed' },
+      'it was refused': { ...result, outcome: 'refused' },
+      'nobody can tell': { ...result, outcome: null },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(result),
+      'another outcome': { ...result, outcome: 'maybe' },
+      'of no call': { ...result, of: '' },
+    },
+  },
+  ConversationNote: {
+    valid: {
+      'the user interrupted': note,
+      'it was summarised': { ...note, is: 'summarised' },
+      'a part is too large': { ...note, is: 'too-large' },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(note),
+      'another note': { ...note, is: 'rewound' },
+    },
+  },
+  ConversationEntry: {
+    valid: {
+      said,
+      'a call': call,
+      'a call that asks': ask,
+      'a command': command,
+      'a result': result,
+      'a note': note,
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      'a kind that is not in the list': { ...said, kind: 'thinking' },
+      'without a kind': without(said, 'kind'),
+      'the fields of another kind': { ...said, kind: 'call' },
+    },
+  },
+  SessionConversation: {
+    valid: {
+      'the end of it': conversation,
+      'nothing new': { ...conversation, reset: false, entries: [] },
+      'with more behind it': { ...conversation, reset: false, more: true },
+      'from its beginning': { ...conversation, older: null },
+      'nobody can read it': { ...unread, readable: 'no-conversation' },
+      'not there yet': { ...unread, readable: 'not-yet' },
+      'not this time': { ...unread, readable: 'not-now', reset: false },
+      'as many entries as fit': {
+        ...conversation,
+        entries: Array.from({ length: 200 }, () => result),
+      },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(conversation),
+      'another word': { ...conversation, readable: 'no' },
+      'one entry too many': {
+        ...conversation,
+        entries: Array.from({ length: 201 }, () => result),
+      },
+      'an entry that is none': { ...conversation, entries: [{}] },
+      'a cursor that is a path': { ...conversation, older: '../../x' },
+      'an id that is none': { ...conversation, id: 'x' },
+    },
+  },
+  SessionAction: {
+    valid: { 'for a session': { idempotencyKey: ID, session: ID } },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      'without its key': { session: ID },
+      'without a session': { idempotencyKey: ID },
+      'with a path': { idempotencyKey: ID, session: ID, folder: 'C:\\work' },
+      'with a program': { idempotencyKey: ID, session: ID, program: 'vscode' },
+      'an id that is none': { idempotencyKey: ID, session: '../x' },
+    },
+  },
+  SessionActed: {
+    valid: {
+      ...Object.fromEntries(
+        [
+          ...['shown', 'behind', 'asked', 'not-found', 'no-folder'],
+          ...[
+            'not-local',
+            'ended',
+            'not-here',
+            'demo',
+            'busy',
+            'late',
+            'failed',
+          ],
+        ].map((outcome) => [`it is ${outcome}`, { ...acted, outcome }])
+      ),
+      ...Object.fromEntries(
+        [
+          ...['windows-terminal', 'vscode', 'desktop', 'console', 'other'],
+          ...['file-manager', null],
+        ].map((program) => [`of ${program}`, { ...acted, program }])
+      ),
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(acted),
+      'another outcome': { ...acted, outcome: 'opened' },
+      'a program of its own name': { ...acted, program: 'rider64.exe' },
+      'an id that is none': { ...acted, id: 'x' },
     },
   },
 };

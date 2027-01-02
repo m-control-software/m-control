@@ -5,13 +5,22 @@
  * app/demo.ts.
  */
 
-import { ROUTES, type SettingsChange, type SignIn } from '@m-control/contracts';
+import {
+  type ConversationQuery,
+  type Device,
+  ROUTES,
+  type SessionAction,
+  type SettingsChange,
+  type SignIn,
+} from '@m-control/contracts';
 import { ConfigError, describeInstallation, findRoot } from '@m-control/core';
 import { endProcess } from './adapters/ending';
 import { readWholePage } from './adapters/page';
 import type { Board } from './app/board';
+import type { Conversations } from './app/conversations';
 import type { Devices } from './app/devices';
 import { health } from './app/health';
+import type { SessionActions } from './app/session-actions';
 import type { Settings } from './app/settings';
 import { checkHub } from './check';
 import { EXIT, placeOf, runHub } from './hub';
@@ -19,10 +28,28 @@ import { EXIT, placeOf, runHub } from './hub';
 /** What the hub serves. Also what the installer tries, see checkHub(). */
 const PARTS = [
   ROUTES,
-  (devices: Devices, _board: Board, settings: Settings) => ({
+  (
+    devices: Devices,
+    _board: Board,
+    settings: Settings,
+    conversations: Conversations,
+    sessionActions: SessionActions
+  ) => ({
     health,
     signIn: ({ code }: SignIn) => devices.signIn(code),
     changeSettings: (change: SettingsChange) => settings.change(change),
+    sessionConversation: (
+      _body: undefined,
+      { device, query }: { device: Device | null; query: ConversationQuery }
+    ) => conversations.read(device, query),
+    sessionWindow: (
+      body: SessionAction,
+      { device }: { device: Device | null }
+    ) => sessionActions.showWindow(device, body),
+    sessionFolder: (
+      body: SessionAction,
+      { device }: { device: Device | null }
+    ) => sessionActions.openFolder(device, body),
   }),
 ] as const;
 

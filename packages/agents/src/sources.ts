@@ -1,10 +1,23 @@
 import type { AgentSession } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
 import { checked } from './check';
+import type { Clock } from './clock';
+import {
+  type ConversationAnswer,
+  type ConversationAsked,
+  type ConversationNotRead,
+  type ConversationPart,
+  type ConversationPlace,
+  withoutEntries,
+} from './conversation';
 import type { EntryFault, Found, HeldSession, ObservedSession } from './facts';
 import type { Moment } from './history';
 import type { PerProcess } from './identity';
+import { OneAtATime } from './one-at-a-time';
 import { Sessions } from './sessions';
+import type { SessionProcess } from './window';
+
+export type { Clock } from './clock';
 
 /** What Node takes for a timer. A larger number would run at once, again and again. */
 const LONGEST_MS = 2 ** 31 - 1;
@@ -37,16 +50,19 @@ export interface Source {
    * it does not see. It throws when it cannot read its list, and stops when the signal says so.
    */
   read(signal: AbortSignal, held: readonly HeldSession[]): Promise<Found>;
-}
-
-/** Both clocks and the timers. The hub hands in the real ones. */
-export interface Clock {
-  /** The clock of the day, in ms since 1970. */
-  wall(): number;
-  /** A clock that only runs forward, in ms. */
-  elapsed(): number;
-  /** Calls once, later. Gives a function that takes it back. */
-  after(ms: number, act: () => void): () => void;
+  /**
+   * A part of the conversation of a session that it gave. Without it, nobody can read one. It stops when
+   * the signal says so. It says with a word why it could not, and never with an error.
+   */
+  conversation?(
+    asked: ConversationAsked,
+    signal: AbortSignal
+  ): Promise<ConversationAnswer>;
+  /**
+   * The folder that a session runs in, for a request to open it. null: it does not know. It reads it anew,
+   * keeps it nowhere, and never throws.
+   */
+  folder?(process: SessionProcess, signal: AbortSignal): Promise<string | null>;
 }
 
 /** `late`: no answer within its limit. `invalid`: its answer is not `Found`. */
@@ -75,6 +91,20 @@ export interface Fault extends Omit<EntryFault, 'reason'> {
 
 type OnFault = (fault: Fault) => void;
 
+/** For the log of the hub too: a conversation that could not be read. */
+export interface ConversationFault {
+  readonly source: string;
+  readonly is: ConversationNotRead;
+  readonly pid: number | null;
+  /** What was thrown, only with `threw`. It can hold a text or a path, so it is for no client. */
+  readonly error: unknown;
+}
+
+/** A request for a conversation has its answer after that, whatever it is. */
+const CONVERSATION_MS = 2000;
+/** So many requests wait for the one that is read. */
+const MOST_WAITING = 4;
+
 /** One source with its sessions, its timer and its state. It knows of no other one. */
 class Runner {
   readonly sessions: Sessions;
@@ -91,7 +121,7 @@ class Runner {
 
   constructor(
     hubId: string,
-    private readonly source: Source,
+    readonly source: Source,
     private readonly clock: Clock,
     private readonly onFault: OnFault,
     private readonly onRead: () => void
@@ -243,6 +273,12 @@ export class Sources {
   private readonly runners: Runner[];
   private readonly clock: Clock;
   private isStarted = false;
+  private readonly hubId: string;
+  /** One for all sources: Node has four threads for files, and the whole hub shares them. */
+  private readonly conversations: OneAtATime;
+  private readonly onConversationNotRead: (fault: ConversationFault) => void;
+  /** By session, the words that the hub has heard. */
+  private readonly toldOf = new Map<string, Set<ConversationNotRead>>();
 
   constructor(given: {
     readonly hubId: string;
@@ -252,11 +288,20 @@ export class Sources {
     readonly onFault: OnFault;
     /** After every read that has ended, taken or not. When it throws, that source counts as failed. */
     readonly onRead?: () => void;
+    /** For the log: once for each session and word. */
+    readonly onConversationNotRead?: (fault: ConversationFault) => void;
   }) {
     given.sources.forEach(refuseWithoutNumbers);
     given.sources.forEach(refuseTooShort);
     refuseTwoOfOne(given.sources);
     this.clock = given.clock;
+    this.hubId = given.hubId;
+    this.onConversationNotRead = given.onConversationNotRead ?? (() => {});
+    this.conversations = new OneAtATime(
+      given.clock,
+      CONVERSATION_MS,
+      MOST_WAITING
+    );
     this.runners = given.sources.map(
       (source) =>
         new Runner(
@@ -279,12 +324,101 @@ export class Sources {
   stop(): void {
     this.isStarted = true;
     for (const runner of this.runners) runner.stop();
+    this.conversations.stop();
   }
 
   /** Every session of every source, as it is now. */
   sessions(): ObservedSession[] {
     const now = { wall: this.clock.wall(), elapsed: this.clock.elapsed() };
     return this.runners.flatMap((runner) => runner.sessions.all(now));
+  }
+
+  /**
+   * A part of the conversation of a session. It never throws, changes nothing of a session, and keeps
+   * nothing of what it gives.
+   */
+  async conversationOf(
+    id: string,
+    place: ConversationPlace
+  ): Promise<ConversationPart> {
+    const runner = this.runners.find(({ sessions }) => sessions.whose(id));
+    const conversation = runner?.source.conversation?.bind(runner.source);
+    if (!runner || !conversation) return withoutEntries('no-conversation');
+    const { hubId } = this;
+    try {
+      const answer = await this.conversations.run(async (signal) => {
+        // Only now: a new chat can have begun while it waited.
+        const session = runner.sessions.whose(id);
+        if (!session) return null;
+        const { agentId, since } = session;
+        return conversation({ hubId, id, agentId, since, ...place }, signal);
+      });
+      if (answer === null) return withoutEntries('no-conversation');
+      if (typeof answer === 'string') {
+        this.tellOf(runner, id, answer, null);
+        return withoutEntries('not-now');
+      }
+      if (answer.because) this.tellOf(runner, id, answer.because, null);
+      return answer.part;
+    } catch (error) {
+      this.tellOf(runner, id, 'threw', error);
+      return withoutEntries('not-now');
+    }
+  }
+
+  /**
+   * The process of a session that runs. null: it has ended, there is no such session, or its source gave no start
+   * time, and a PID alone names no process. Whoever uses it compares that time with the system.
+   */
+  processOf(id: string): SessionProcess | null {
+    if (this.sessions().find((one) => one.id === id)?.status === 'ended')
+      return null;
+    for (const { sessions } of this.runners) {
+      const its = sessions.whose(id);
+      if (its && its.pid !== null && its.startTime !== null)
+        return { pid: its.pid, startTime: its.startTime };
+    }
+    return null;
+  }
+
+  /**
+   * The folder of a session, read anew and kept nowhere. null: nobody knows it, or a file that hangs is in the way.
+   * It never throws, and its answer comes within the limit of a conversation, whose place it takes.
+   */
+  async folderOf(id: string): Promise<string | null> {
+    const runner = this.runners.find(({ sessions }) => sessions.whose(id));
+    const process = this.processOf(id);
+    const folder = runner?.source.folder?.bind(runner.source);
+    if (!process || !folder) return null;
+    try {
+      const answer = await this.conversations.run(async (signal) => ({
+        folder: await folder(process, signal),
+      }));
+      return typeof answer === 'string' ? null : answer.folder;
+    } catch {
+      // A source that is broken. What was thrown can have the path, so nobody hears of it.
+      return null;
+    }
+  }
+
+  private tellOf(
+    { source, sessions }: Runner,
+    id: string,
+    is: ConversationNotRead,
+    error: unknown
+  ): void {
+    const told = this.toldOf.get(id) ?? new Set();
+    if (told.has(is)) return;
+    for (const other of this.toldOf.keys())
+      if (!this.runners.some((runner) => runner.sessions.whose(other)))
+        this.toldOf.delete(other);
+    this.toldOf.set(id, told.add(is));
+    const pid = sessions.whose(id)?.pid ?? null;
+    try {
+      this.onConversationNotRead({ source: source.name, is, pid, error });
+    } catch {
+      // Whoever asked gets an answer all the same. That the log does not work shows elsewhere.
+    }
   }
 
   states(): SourceState[] {

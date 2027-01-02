@@ -48,12 +48,15 @@ export class MadeUp implements SessionFiles, Processes {
 
   readonly source = (
     platform: NodeJS.Platform = 'win32',
-    of: Partial<Pick<RegistryOf, 'name' | 'profile' | 'label'>> = {}
+    of: Partial<
+      Pick<RegistryOf, 'name' | 'profile' | 'label' | 'conversations'>
+    > = {}
   ) =>
     claudeRegistry({
       name: 'claude',
       profile: 'default',
       label: null,
+      conversations: null,
       ...of,
       files: this,
       logs: this.logFiles,

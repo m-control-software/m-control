@@ -3,8 +3,8 @@ import type { AgentSession } from '@m-control/contracts';
 import { laneWords } from './words';
 
 /**
- * The top of the lane: how many sessions need the user, or that none does, and who cannot say. The list
- * of the waits and the alerts come with B-209.
+ * The top of the lane: how many sessions need the user, or that none does, and who cannot say. Who
+ * they are is in wait-list.ts. The alerts come with B-209.
  */
 @Component({
   selector: 'mc-lane-needs',

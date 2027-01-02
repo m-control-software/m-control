@@ -8,6 +8,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { type ApiOptions, createApi } from '../src/adapters/api';
+import { describeFault } from '../src/adapters/log';
 import { health } from '../src/app/health';
 import { Refused } from '../src/app/refused';
 import { addressOf } from '../src/domain/gate';
@@ -114,6 +115,33 @@ describe('an answer', () => {
   });
 });
 
+it('a conversation that its schema refuses is a fault without a word of it', async () => {
+  const { sessionConversation: route } = ROUTES;
+  const errors: unknown[] = [];
+  const entry = { kind: 'said', id: MARK, at: MARK, by: MARK, text: MARK };
+  const broken = createApi(
+    { sessionConversation: route },
+    {
+      sessionConversation: () => ({
+        ...{ hubId: ID, id: ID, readable: 'yes', reset: true, more: false },
+        ...{ older: null, newer: null, entries: [{ ...entry, [MARK]: MARK }] },
+      }),
+    },
+    { ...options, onFault: (name, error) => errors.push(name, error) }
+  );
+  const asking = ask(`${route.path}?session=${ID}`, {}, broken);
+  expect(await errorOf(asking)).toMatchObject({
+    status: 500,
+    code: 'INTERNAL',
+  });
+  const [name, error] = errors;
+  expect(name).toBe('sessionConversation');
+  // What gets into the log of it.
+  const told = describeFault(error);
+  expect(told).toMatchObject({ error: 'ZodError' });
+  expect(JSON.stringify(told)).not.toContain(MARK);
+});
+
 describe('a fault of a route', () => {
   it('is reported with the route, and quotes nothing', async () => {
     const body = JSON.stringify({ idempotencyKey: ID, text: MARK });
@@ -121,6 +149,123 @@ describe('a fault of a route', () => {
     expect(error).toMatchObject({ status: 500, code: 'INTERNAL' });
     expect(faults).toEqual([{ route: 'fault', name: 'TypeError' }]);
   });
+});
+
+describe('a query', () => {
+  const Query = z.strictObject({
+    id: z.uuid(),
+    at: z
+      .string()
+      .regex(/^[0-9]{1,3}$/)
+      .optional(),
+  });
+  const look = {
+    method: 'GET',
+    path: '/api/test/look',
+    scope: 'content',
+    query: Query,
+    response: z.object({ asked: Query, by: z.string(), body: z.null() }),
+  } as const satisfies Route;
+  let calls: number;
+  const handler = (
+    body: undefined,
+    { device, query }: { device: Device | null; query: z.output<typeof Query> }
+  ) => {
+    calls += 1;
+    return { asked: query, by: device?.id, body: body ?? null };
+  };
+  const looking = () => createApi({ look }, { look: handler }, options);
+  const get = (query: string, to = looking()) =>
+    ask(`/api/test/look${query}`, {}, to);
+  beforeEach(() => {
+    calls = 0;
+  });
+
+  it('gets to the route as it was checked, with the device that asks', async () => {
+    const answer = await get(`?id=${ID}&at=12`);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({
+      asked: { id: ID, at: '12' },
+      by: ID,
+      body: null,
+    });
+    expect((await get(`?at=1%32&id=${ID}`)).status).toBe(200);
+  });
+
+  it.each([
+    ['a name that the route does not know', `?id=${ID}&${MARK}=1`],
+    ['the same with a name that every object has', `?id=${ID}&__proto__=1`],
+    ['a name twice', `?id=${ID}&id=${ID}`],
+    ['a name twice, with another value', `?id=${ID}&at=1&at=${MARK}`],
+    ['a name that it does not know, twice', `?id=${ID}&${MARK}&${MARK}`],
+    ['a value without its shape', `?id=${MARK}`],
+    ['another one', `?id=${ID}&at=${MARK}`],
+    ['an empty value', `?id=${ID}&at=`],
+    ['a missing one', '?at=1'],
+    ['none', ''],
+  ])('is refused, and nothing of it is quoted: %s', async (_, query) => {
+    expect(await errorOf(get(query))).toMatchObject(INVALID);
+    expect(calls).toBe(0);
+    // So the log has no line either.
+    expect(faults).toEqual([]);
+  });
+
+  it('is told by the names of the contract alone', async () => {
+    const { message } = await errorOf(get(`?id=${MARK}&at=${MARK}&${MARK}=1`));
+    expect(message).toBe(
+      'id has to be a valid uuid. at does not have its shape. The query has a parameter that this route does not know. The shape is in openapi.json.'
+    );
+  });
+
+  it('is refused for a route without one', async () => {
+    for (const query of ['?a=1', `?${MARK}`, `?=${MARK}`]) {
+      const { health: route } = ROUTES;
+      const real = createApi({ health: route }, { health }, options);
+      const error = await errorOf(ask(`/api/health${query}`, {}, real));
+      expect(error, query).toMatchObject(INVALID);
+      const act = post(good, JSON_TYPE, `/api/test/echo${query}`);
+      expect(await errorOf(act), query).toMatchObject(INVALID);
+    }
+    expect((await post(good, JSON_TYPE, '/api/test/echo?')).status).toBe(200);
+  });
+
+  it('is not looked at for who may not ask', async () => {
+    scopes = ['status'];
+    const error = await errorOf(get(`?${MARK}=1`));
+    expect(error).toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
+  });
+
+  it('has to be strict, or the hub does not start', () => {
+    for (const query of [
+      z.object({ id: z.string() }),
+      z.looseObject({ id: z.string() }),
+      z.string(),
+    ])
+      expect(() =>
+        createApi(
+          { look: { ...look, query: query as never } },
+          { look: handler },
+          options
+        )
+      ).toThrow('z.strictObject');
+  });
+});
+
+it('no answer is kept by a browser, also one that refuses', async () => {
+  const answers = await Promise.all([
+    post(good),
+    post('no JSON'),
+    ask('/api/test/wrong'),
+    ask('/api/test/wrong?a=1'),
+    ask('/api/nothing'),
+    ask('/api/test/wrong', { headers: { authorization: '' } }),
+    ask('/api/test/wrong', { headers: { origin: 'http://x' } }),
+  ]);
+  expect(answers.map(({ status }) => status)).toEqual([
+    200, 400, 500, 400, 404, 401, 403,
+  ]);
+  for (const { headers } of answers)
+    expect(headers.get('cache-control')).toBe('no-store');
 });
 
 describe('the content type', () => {

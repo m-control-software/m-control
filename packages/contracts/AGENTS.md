@@ -10,7 +10,7 @@ behaviour, so it starts as an OpenSpec change.
   `pnpm contracts` writes `packages/contracts/schemas/contracts.schema.json`, and from that
   `openapi.json` next to it. Never edit these files.
 - **Everything that `src/index.ts` exports is in that file:** the schemas, and the tables
-  (`ROUTES`, `TOPICS`, `ERROR_STATUS`, `SESSION_CONTENT`, `SETTING_DEFAULTS`). A table names a schema by its
+  (`ROUTES`, `TOPICS`, `ERROR_STATUS`, `SESSION_CONTENT`, `SETTING_DEFAULTS`, `CONVERSATION_LIMITS`). A table names a schema by its
   export, so export every schema that a route or a topic uses. A function cannot be
   exported.
 - **After a change of any of it:** raise `CONTRACT_VERSION`, run `pnpm contracts`, and
@@ -25,7 +25,11 @@ behaviour, so it starts as an OpenSpec change.
   does not: nobody is signed in yet whom a key could belong to.
 - **A second kind of one message goes into `StreamMessage` in two steps,** first by `type` and then by `topic`, as
   `changed` and `gone` do. In one list, zod throws when it checks the first message; the compiler and the generator see nothing.
-- Only what JSON Schema can say. The generator refuses the rest, such as `refine` and
+- **A `GET` can have a query: a strict object of texts, each with a shape.** It is a part of the address, so it has an id or a
+  cursor, and never a text, a name or a path. What a request asks for goes there and not into the body of a `POST`
+  when its answer is the text of a user: the answer of every action is kept for a day.
+- **`conversation.ts` knows no agent.** No word of Claude Code gets in, and no field for what a tool was given or gave.
+- Only what JSON Schema can say. How long a text is at most is not in it, so that is in a table. The generator refuses the rest, such as `refine` and
   `default`, and names the place. In `.meta()` only a description, a title and examples.
 - It imports only zod, and no Node built-in: it also runs in the browser. It throws nothing
   of its own.

@@ -10,6 +10,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -75,6 +76,7 @@ const RULER = 40;
           [limits]="limits()"
           [isCompact]="plan().density === 'compact'"
           [isJoined]="isJoined(i)"
+          (opened)="opened.emit($event)"
         />
       }
       @if (hidden(); as says) {
@@ -101,6 +103,8 @@ export class Tiles {
   readonly silentSince = input<number | null>(null);
   /** Those of the hub. Without one, those of the design. */
   readonly limits = input<WaitLimits>(WAIT_LIMITS);
+  /** The id of the session that somebody wants to see. */
+  readonly opened = output<string>();
 
   private readonly here =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

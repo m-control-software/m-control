@@ -17,12 +17,19 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/claude-registry.ts` | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions |
 | `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
 | `packages/agents/src/claude-log.ts` | The text of the end of a log to its last message. Every field that leaves a log is picked here |
-| `packages/agents/src/claude-logs.ts` | Which log belongs to a session, and when its end is read |
+| `packages/agents/src/claude-logs.ts` | When the end of a log is read for a status |
+| `packages/agents/src/claude-find.ts` | Which log belongs to a session, for the status and for a conversation |
+| `packages/agents/src/claude-conversation.ts` | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
+| `packages/agents/src/claude-conversations.ts` | A part of a log for one request: its limits, its cursors, its slices |
+| `packages/agents/src/conversation.ts` | What is asked of a source that can read conversations, and what it answers |
+| `packages/agents/src/clock.ts` | Both clocks and the timers, which the hub hands in |
+| `packages/agents/src/one-at-a-time.ts` | One read of a conversation at a time for the whole hub, with a limit for each request |
 | `packages/agents/src/profiles.ts` | The section `agents` of the user config: the folders of each agent, their labels, and what names them in an id |
 | `packages/agents/src/claude-settings.ts` | Which config folder is read while the config names none, and whether start times are off |
 | `packages/agents/src/processes.ts` | From "is the PID there" and two start times to what the process is |
 | `packages/agents/src/patience.ts` | How long one file is waited for, and how many may hang, for all profiles together |
 | `packages/agents/src/start-times.ts` | What is said to the one PowerShell that knows start times on Windows, and how it lives |
+| `packages/agents/src/window.ts` | What is said to the PowerShell that shows a window or opens a folder on Windows, and what is believed of its one line |
 | `packages/agents/src/node/` | The only code that opens files and starts a program: a few lines each |
 | `packages/agents/src/index.ts` | `claudeSources()` puts the reader together for this machine, one source for each profile |
 
@@ -30,7 +37,7 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 
 ## Rules
 
-- **Nothing here writes to a session,** starts an agent or changes a file of one. It only looks.
+- **Nothing here writes to a session,** starts an agent or changes a file of one. It only looks. What it starts for the user, and only when he asks, is in `window.ts`.
 - **It opens no port, prints nothing and logs nothing.** A fault goes to the function that the hub hands in. The text of
   an error can hold a path or a credential, so it is in no state that a client can get.
 - It imports the types of `contracts`, `core` for its errors, and Node built-ins. No zod: `pnpm boundaries` refuses it.
@@ -39,14 +46,29 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 - **Only a process that is gone, or the word of the source, ends a session.** A session that is missing from a list, a
   folder that is not there and a read that failed say nothing about it.
 
+## Rules for the helper that shows a window
+
+- **There is one PowerShell for each request** (`packages/agents/src/node/window.ts`), and it ends by itself or after ten seconds. It is never the helper for
+  start times: a fault there costs the status of every tile.
+- **It asks Windows with `SetWindowVisualState` of UI Automation, and with nothing else.** Every plain request only flashed the taskbar. The
+  library of Microsoft behind it sends one reserved key, 0xB9, in our own PowerShell. No line here sends a key, attaches to another thread, changes a setting or compiles code.
+- **A window is asked for the state that it has:** `Normal` makes a large one small. `shown` is about the window that has the focus, never about a process or
+  what a call returned.
+- **The folder is on its input, never on its command line,** which every program of the user can read. The check that it is a folder on a fixed disk stands right
+  before Explorer is started, because Explorer runs a file. Do not move it into the hub: a drive can hang, and only the helper can be ended.
+- **Its answer is two words from lists.** Anything else is `failed`, and nobody is told what it was. One that is ended at the limit is `late`: the window can have come.
+- Only Windows can show whether it works: `scripts/smoke-front.mjs`.
+
 ## Rules for a reader
 
 A time limit protects the other sources only from one that waits. Nothing checks these rules, so a review has to:
 
 - **One file read open at a time.** Node reads files with four threads that the whole hub shares. Four reads that hang,
   such as on a share that does not answer, stop every other one, also after they were aborted. So a reader asks for a file
-  through `Patience`, with a second for each. What hangs is not asked again, and while two hang nothing else is opened. Only the list of
-  the session files goes around it.
+  through `Patience`, with a second for each. The folder of a session, for a request, goes through it too. What hangs is not asked again, and while two hang nothing else is opened. Only the list of
+  the session files goes around it, and a conversation: it has one place for the whole hub (`OneAtATime`) and two seconds for a request.
+  In the same count, a view that hangs and one file would hide every session. So three threads can hang, and a third place for the
+  reading, or a second one for conversations, would take the last one.
 - **What can block runs in a process of its own,** which is ended at the limit: a foreign database, a file of unknown
   size, a path that is not on a local disk. A file of unknown size of which a fixed number of bytes is read at a place
   needs none. Code that does not give the thread back stops the hub, and then no timer
@@ -73,10 +95,16 @@ A time limit protects the other sources only from one that waits. Nothing checks
 - **They hold credentials, and so do the `.key` files next to them.** Only a name of digits and `.json` is opened. A field is
   picked by its name in `parseFile()`, and a word is taken only from a list. The error of a parse or of a file is never
   passed on: it quotes the text or the path.
-- **A log under `projects` is the whole chat of the user, and has a credential field too.** From a line of it six things are
+- **A log under `projects` is the whole chat of the user, and has a credential field too.** For a status, six things of a line are
   taken: its kind, its time, whether it is of a helper, a note of Claude Code or an error, and whether the message stopped
   with `end_turn` or `tool_use`. No text, no name of a tool, not in an error, a state or the name of a test. Only its last
   256 kB are read, only when it has changed, and never while the session file says that a turn runs.
+- **For a conversation, text leaves a log: only for a request, and only to its answer.** No field of a class and no state holds an
+  entry. A part is read at a place with fixed limits, never the whole, and the thread is given back after every 256 kB. A new field
+  that leaves a line is picked by its name in `claude-conversation.ts`, cleaned, and gets a limit in `CONVERSATION_LIMITS` of the contract.
+  Of thinking, of what a tool gave, and of a helper, nothing leaves. What fails is one word, and never an error.
+- **Neither reader of a log waits for the other.** They share the rule of `claude-find.ts` and no state. A view that hangs costs the
+  one place of `OneAtATime`, and never a tile.
 - **The last message counts only when it is later than the last prompt,** the start of the chat in this process, the
   start of the process and the last `busy` that was read. Without one of them an old answer becomes "Done".
 - **A dialog that the log does not explain is left to the model,** which makes a wait of it right after a turn. The log takes an

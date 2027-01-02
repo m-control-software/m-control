@@ -133,10 +133,15 @@ describe('CI jobs (.github/workflows/ci.yml)', async () => {
     name: string;
     run: string[];
   }
+  /** They check little by themselves, and the others need what they make. So more than one part can have them. */
+  const PREPARES = ['install', 'build'];
   const file = path.join(REPO_ROOT, 'scripts', 'verify-steps.mjs');
   const { plan, steps: allSteps } = (await import(
     pathToFileURL(file).href
   )) as { plan: (argv: string[]) => { run: Step[] }; steps: Step[] };
+  /** Every step behind the build runs what it has made. */
+  const names = allSteps.map(({ name }) => name);
+  const RUN_THE_BUILD = names.slice(names.indexOf('build') + 1);
 
   // To the letter, because there are many ways to weaken a check and YAML has several
   // spellings for each: a filter for paths, `env`, `defaults`, 'if', "continue-on-error".
@@ -271,6 +276,20 @@ describe('CI jobs (.github/workflows/ci.yml)', async () => {
       expect(parts).toHaveLength(entries.match(/^ *- /gm)!.length);
     });
 
+    // A part that runs what was built has to build it, as it has to install: no runner has anything of another one.
+    it('build where the build is run, and nowhere else', () => {
+      const building = parts.filter((part) => part.steps.includes('build'));
+      const running = parts.filter((part) =>
+        part.steps.some((name) => RUN_THE_BUILD.includes(name))
+      );
+      expect(building).toEqual(running);
+      for (const { name, steps } of running)
+        expect(
+          steps.findIndex((step) => RUN_THE_BUILD.includes(step)),
+          name
+        ).toBeGreaterThan(steps.indexOf('build'));
+    });
+
     it('each install first, because each has a runner of its own', () => {
       for (const part of parts) {
         expect(part.steps[0], part.name).toBe('install');
@@ -280,7 +299,9 @@ describe('CI jobs (.github/workflows/ci.yml)', async () => {
     it.each(
       allSteps
         .map((step) => step.name)
-        .filter((name) => name !== 'install' && name !== 'test-integration')
+        .filter(
+          (name) => !PREPARES.includes(name) && name !== 'test-integration'
+        )
     )('run %s once', (name) => {
       const having = parts.filter((part) => part.steps.includes(name));
       expect(having.map((part) => part.name)).toHaveLength(1);

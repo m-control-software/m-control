@@ -3,6 +3,7 @@ import {
   computed,
   effect,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -13,8 +14,8 @@ import { Fit } from './fit';
 import { tileWords, type WaitLimits } from './words';
 
 /**
- * One session. It is no control and does not look like one: until a tile opens something (B-212), a tap
- * does nothing. It takes the focus, so that the keyboard reaches a name that is cut.
+ * One session. A tap, a click and Enter open it. The space bar is for moving it (docs/design/README.md, "Moving a
+ * tile").
  *
  * Its texts are computed from the session and the time, and only another text changes the page.
  */
@@ -23,7 +24,7 @@ import { tileWords, type WaitLimits } from './words';
   imports: [Fit, Icon],
   host: {
     class: 'tile',
-    role: 'group',
+    role: 'button',
     tabindex: '0',
     '[attr.aria-label]': 'says().label',
     '[attr.data-status]': 'says().status',
@@ -33,7 +34,10 @@ import { tileWords, type WaitLimits } from './words';
     '[class.is-quiet]': 'isQuiet()',
     '[class.is-joined]': 'isJoined()',
     '[class.is-new]': 'isNew()',
+    '[attr.data-session]': 'session().id',
     '(animationend)': 'isNew.set(false)',
+    '(click)': 'opened.emit(session().id)',
+    '(keydown.enter)': 'opened.emit(session().id)',
   },
   template: `
     @if (!isCompact()) {
@@ -95,6 +99,7 @@ export class Tile {
   readonly isCompact = input(false);
   /** Next to a tile of the same project. */
   readonly isJoined = input(false);
+  readonly opened = output<string>();
 
   protected readonly says = computed(
     () =>
