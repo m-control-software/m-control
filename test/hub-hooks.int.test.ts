@@ -9,8 +9,8 @@ import {
   hubStateDir,
   showDemo,
 } from '@m-control/core';
-import { describe, expect, it } from 'vitest';
-import { type Box, newBox, useHubBuild } from './hub-sandbox';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { type Box, newBox, newInstalledBox, useHubBuild } from './hub-sandbox';
 import { MARK, follow, newClaude } from './made-up-claude';
 
 /**
@@ -228,6 +228,46 @@ describe('the credential of the hooks', { timeout: LIMIT }, () => {
     await hook(box, 'PermissionRequest', {}, env);
     expect((await post(hub.port, 'mctl_x', event('a'))).status).toBe(401);
     expect(client.got.slice(before)).toEqual([]);
+  });
+});
+
+describe('mctl hub hooks try', { timeout: LIMIT }, () => {
+  const TIMES =
+    /took \d+ ms in the middle of 5 times, and \d+ ms at the slowest/;
+
+  it('says that the event arrives with a hub, and how long it takes without one', async () => {
+    const box = newBox();
+    const none = await box.mctl(['hub', 'hooks', 'try']);
+    expect(none).toMatchObject({ status: 1, stdout: '' });
+    expect(none.stderr).toMatch(/^No hub runs/);
+    expect(none.stderr).toMatch(TIMES);
+    // It changes no file: not even the state folder is there.
+    expect(fs.existsSync(box.state)).toBe(false);
+
+    await box.started();
+    const some = await box.mctl(['hub', 'hooks', 'try']);
+    expect(some).toMatchObject({ status: 0, stderr: '' });
+    expect(some.stdout).toMatch(/^OK The hub took the event, 5 times of 5\./);
+    expect(some.stdout).toMatch(TIMES);
+    expect((await box.status())?.hookTrials).toBe(5);
+    expect(filesIn(box.state)).not.toContain('hook');
+  });
+
+  it('goes through the launcher in an installed copy', async () => {
+    const box = newInstalledBox(onTestFinished, ['2.0.0', '1.0.0']);
+    await box.started();
+    const good = await box.mctl(['hub', 'hooks', 'try']);
+    expect(good, good.stderr).toMatchObject({ status: 0, stderr: '' });
+    // A launcher that starts nothing: the hub, which runs already, gets nothing.
+    const launcher = box.inHome('app', 'launch.js');
+    const script = fs.readFileSync(launcher, 'utf-8');
+    const hook =
+      "if (file === '--hook') launchHook(args[0] ?? '', args.slice(1));";
+    expect(script).toContain(hook);
+    fs.writeFileSync(launcher, script.replace(hook, "if (file === '--hook');"));
+    const bad = await box.mctl(['hub', 'hooks', 'try']);
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toMatch(/took the event only 0 times of 5/);
   });
 });
 
