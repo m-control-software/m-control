@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   DOCUMENT,
   ElementRef,
   Injector,
@@ -47,6 +48,8 @@ type Row = Item & { time: string; day: string };
 const LONG_NAMES = 90;
 /** The names of this many files are there, and the others are counted. */
 const FILES = 6;
+/** For so long after a key, a touch or a step of a scroll, the next step can come. A slow frame takes some 100 ms. */
+const STEP_MS = 300;
 /** The end is on the screen when no more than this is below it. A scrolled part is never at an exact pixel. */
 const HAIR_PX = 2;
 
@@ -152,8 +155,8 @@ const HAIR_PX = 2;
         role="region"
         aria-label="Conversation"
         (keydown)="keepKey($event)"
-        (wheel)="hasMoved = true"
-        (pointerdown)="hasMoved = true"
+        (wheel)="moves()"
+        (pointerdown)="moves()"
         (scroll)="scrolled()"
       >
         <div class="session-main">
@@ -430,7 +433,9 @@ export class SessionView {
     });
   });
   /** So that the rows are not made anew every second. */
-  private readonly today = computed(() => new Date(this.now()).setHours(0, 0));
+  private readonly today = computed(() =>
+    new Date(this.now()).setHours(0, 0, 0, 0)
+  );
   protected readonly tail = computed(() => this.story().tail);
   protected readonly files = computed(() => this.story().files);
   /** Without the right column they end the steps: the row that they stand before. Empty: no row follows. */
@@ -469,6 +474,14 @@ export class SessionView {
   private seen = '';
   /** The reader has scrolled, or is about to. Until then the view stands where it opens, in every window. */
   protected hasMoved = false;
+  /**
+   * When the reader did something that scrolls, or the text moved by it. Whoever writes `scrollTop` stops a scroll
+   * that is under way, and the text would stand still in the middle of it.
+   */
+  private movedAt = -Infinity;
+  /** Where this view has put the text itself. That is no movement of the reader. */
+  private putAt = -1;
+  private whenStill: ReturnType<typeof setTimeout> | undefined;
   /** What is at the top of the screen, and how far below it. */
   private atTop: { part: Element; by: number } | null = null;
   private readonly last = computed(
@@ -483,6 +496,7 @@ export class SessionView {
       this.scrollOf().nativeElement.focus({ preventScroll: true })
     );
     this.keepPlace();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.whenStill));
   }
 
   /** Before the rows are drawn anew, it takes down where they are, and puts the reader back there. */
@@ -506,7 +520,7 @@ export class SessionView {
               this.toLastWord();
               this.seen = last;
               this.hasNew.set(false);
-            } else if (this.isAtEnd()) this.toEnd();
+            } else if (this.isAtEnd()) return this.follow();
             else {
               this.goBackTo(places);
               this.hasNew.set(last !== this.seen);
@@ -520,14 +534,16 @@ export class SessionView {
     // Another font or window gives the text another height, and the reader stays where he was in it.
     afterRenderEffect((onCleanup) => {
       const scroll = this.scrollOf().nativeElement;
-      const sizeOf = () => `${scroll.clientWidth} ${scroll.clientHeight}`;
-      let size = sizeOf();
+      let { clientWidth: width, clientHeight: height } = scroll;
       const watch = new ResizeObserver(() => {
-        const isOther = size !== sizeOf();
-        size = sizeOf();
+        const { clientWidth, clientHeight } = scroll;
+        const isOtherWidth = clientWidth !== width;
+        const isOther = isOtherWidth || clientHeight !== height;
+        [width, height] = [clientWidth, clientHeight];
         if (isOther && !this.hasMoved) this.toLastWord();
-        else if (untracked(this.isAtEnd)) this.toEnd();
-        else if (isOther) this.backToTop();
+        else if (untracked(this.isAtEnd)) this.follow();
+        // Another height moves nothing at the top. "New below" gives one, often while the reader scrolls.
+        else if (isOtherWidth) this.backToTop();
       });
       watch.observe(scroll);
       watch.observe(scroll.firstElementChild!);
@@ -555,24 +571,25 @@ export class SessionView {
     const place = places.find(({ row }) => row.isConnected);
     const moved = place ? place.row.getBoundingClientRect().top - place.top : 0;
     // Not without a reason: it stops a scroll that is under way.
-    if (moved !== 0) scroll.scrollTop += moved;
+    if (moved !== 0) this.put(scroll.scrollTop + moved);
   }
 
   /** What was at the top is there again, after the lines have got another length. */
   private backToTop(): void {
     const { atTop } = this;
     const scroll = this.scrollOf().nativeElement;
-    if (atTop?.part.isConnected)
-      scroll.scrollTop +=
-        atTop.part.getBoundingClientRect().top -
-        scroll.getBoundingClientRect().top -
-        atTop.by;
+    if (!atTop?.part.isConnected) return;
+    const moved =
+      atTop.part.getBoundingClientRect().top -
+      scroll.getBoundingClientRect().top -
+      atTop.by;
+    if (moved !== 0) this.put(scroll.scrollTop + moved);
   }
 
   /** What is lit, or else the last answer from its first line. With all of it on the screen, this is the end. */
   private toLastWord(): void {
     const scroll = this.scrollOf().nativeElement;
-    scroll.scrollTop = scroll.scrollHeight;
+    this.put(scroll.scrollHeight);
     const tail = this.tailOf()?.nativeElement;
     const first =
       tail ??
@@ -587,18 +604,40 @@ export class SessionView {
     const most = tail ? height - box.height : height;
     const above = Math.max(air, Math.min(height / 4, most));
     const over = top + above - box.top;
-    if (over > 0) scroll.scrollTop -= over;
+    if (over > 0) this.put(scroll.scrollTop - over);
+  }
+
+  /** The end stays on the screen, unless the reader is about to leave it: then that is known in a moment. */
+  private follow(): void {
+    clearTimeout(this.whenStill);
+    const still = this.movedAt + STEP_MS - performance.now();
+    if (still <= 0) return this.toEnd();
+    this.whenStill = setTimeout(() => {
+      if (this.isAtEnd()) this.follow();
+      else this.hasNew.set(this.last() !== this.seen);
+    }, still);
   }
 
   protected toEnd(): void {
-    const scroll = this.scrollOf().nativeElement;
-    scroll.scrollTop = scroll.scrollHeight;
+    this.put(this.scrollOf().nativeElement.scrollHeight);
     this.scrolled();
+  }
+
+  private put(at: number): void {
+    const scroll = this.scrollOf().nativeElement;
+    scroll.scrollTop = at;
+    this.putAt = scroll.scrollTop;
+  }
+
+  protected moves(): void {
+    this.hasMoved = true;
+    this.movedAt = performance.now();
   }
 
   protected scrolled(): void {
     const scroll = this.scrollOf().nativeElement;
     const { scrollTop, clientHeight, scrollHeight } = scroll;
+    if (scrollTop !== this.putAt) this.movedAt = performance.now();
     this.atTop = partAtTop(scroll);
     const isAtEnd = scrollTop + clientHeight >= scrollHeight - HAIR_PX;
     this.isAtEnd.set(isAtEnd);
@@ -615,7 +654,7 @@ export class SessionView {
   protected keepKey(event: KeyboardEvent): void {
     const { key, target } = event;
     const scroll = this.scrollOf().nativeElement;
-    this.hasMoved = true;
+    this.moves();
     if (canScroll(scroll, key)) return event.stopPropagation();
     if (!(target instanceof HTMLElement) || target === scroll) return;
     const { scrollLeft, scrollWidth, clientWidth } = target;

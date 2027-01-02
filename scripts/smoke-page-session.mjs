@@ -64,14 +64,18 @@ const said = (id, text, by = 'agent') => ({
   cut: 0,
   failed: false,
 });
-/** From here on the page gets this conversation for every session, as far as `log` has grown when it asks. */
-async function answerWith(tab, log) {
+/**
+ * From here on the page gets this conversation for every session, as far as `log` has grown when it is answered.
+ * `hold`: what an answer waits for.
+ */
+async function answerWith(tab, log, hold) {
   await tab.route(/\/api\/session-conversation/, async (route) => {
     const response = await route.fetch();
     const answer = await response.json();
     const after = /\.(\d+)$/.exec(
       new URL(route.request().url()).searchParams.get('after') ?? ''
     )?.[1];
+    await hold?.();
     const from = after === undefined ? 0 : Number(after);
     await route.fulfill({
       response,
@@ -292,6 +296,21 @@ async function checkRoomToRead(tab) {
   );
 }
 
+/** Runs in the page. */
+const isAtEnd = () => {
+  const one = document.querySelector('.session-scroll');
+  return one.scrollTop + one.clientHeight >= one.scrollHeight - 2;
+};
+
+async function fingerOf(tab) {
+  const cdp = await tab.context().newCDPSession(tab);
+  return (type, ...ys) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: ys.map((y) => ({ x: 1200, y })),
+    });
+}
+
 async function checkLongAnswer(tab, touchTab) {
   const title = 'Tables overflow the page';
   await resizeWindow(tab, ...STRIP);
@@ -327,10 +346,7 @@ async function checkLongAnswer(tab, touchTab) {
     () => document.querySelector('.session-scroll').scrollTop === 0
   );
   await tab.keyboard.press('End');
-  await tab.waitForFunction(() => {
-    const one = document.querySelector('.session-scroll');
-    return one.scrollTop + one.clientHeight >= one.scrollHeight - 2;
-  });
+  await tab.waitForFunction(isAtEnd);
   assert.equal((await place(tab)).page, 0, 'the page does not scroll');
   await close(tab);
 
@@ -338,12 +354,7 @@ async function checkLongAnswer(tab, touchTab) {
   await resizeWindow(touchTab, ...STRIP);
   await touchTab.locator('mc-tile', { hasText: title }).first().tap();
   await touchTab.locator('.message').first().waitFor();
-  const cdp = await touchTab.context().newCDPSession(touchTab);
-  const finger = (type, ...ys) =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: ys.map((y) => ({ x: 1200, y })),
-    });
+  const finger = await fingerOf(touchTab);
   for (let i = 0; i < 200 && !(await place(touchTab)).isAtEnd; i++) {
     await finger('touchStart', 690);
     for (const y of [660, 500, 340, 180]) await finger('touchMove', y);
@@ -353,6 +364,93 @@ async function checkLongAnswer(tab, touchTab) {
   assert.ok(last.isAtEnd, 'the end, with a finger alone');
   assert.equal(last.page, 0, 'the page does not scroll under a finger');
   await touchTab.getByRole('button', { name: 'Close' }).tap();
+}
+
+/**
+ * The agent goes on while the reader scrolls: what comes in the middle of a movement does not stop it, and does not
+ * put him back. The answer of the hub is held until the movement has begun.
+ */
+async function checkMoving(tab, touchTab) {
+  const title = 'Tables overflow the page';
+  const text = `${PROSE}\n\n`;
+  for (const one of [tab, touchTab]) {
+    const log = [said('a', 'Go on.', 'user'), said('b', text.repeat(60))];
+    let letGo = () => {};
+    let isHeld = false;
+    const comes = () => {
+      log.push(said(`n${log.length}`, text));
+      letGo();
+    };
+    await answerWith(one, log, () => {
+      isHeld = true;
+      return new Promise((go) => (letGo = go));
+    });
+    await resizeWindow(one, ...STRIP);
+    await one.locator('mc-tile', { hasText: title }).first().waitFor();
+    const opening = setInterval(() => letGo(), 50);
+    await open(one, title);
+    clearInterval(opening);
+    const toEnd = async () => {
+      await scrollerOf(one).focus();
+      await one.keyboard.press('End');
+      await one.waitForFunction(isAtEnd);
+      await one.waitForTimeout(400);
+    };
+    const held = async () => {
+      isHeld = false;
+      letGo();
+      while (!isHeld) await one.waitForTimeout(20);
+    };
+    for (const ms of [0, 15, 30, 60, 100, 150]) {
+      await toEnd();
+      await held();
+      const from = await place(one);
+      const what = `after ${ms} ms something new came`;
+      if (one === tab) {
+        await one.keyboard.press('Home');
+        await one.waitForTimeout(ms);
+        comes();
+        await one
+          .waitForFunction(
+            () => document.querySelector('.session-scroll').scrollTop === 0,
+            null,
+            { timeout: 5000 }
+          )
+          .catch(() => {});
+        assert.equal((await place(one)).at, 0, `Home, and ${what}`);
+      } else {
+        const finger = await fingerOf(one);
+        await finger('touchStart', 200);
+        for (const y of [230, 330, 430, 530, 630]) {
+          await finger('touchMove', y);
+          if (y === 230) {
+            await one.waitForTimeout(ms);
+            comes();
+          }
+          await one.waitForTimeout(20);
+        }
+        await finger('touchEnd');
+        await one.waitForTimeout(600);
+        const by = from.at - (await place(one)).at;
+        assert.ok(by > 350, `a finger moved the text by ${by}, and ${what}`);
+      }
+      await one.getByText('New below').waitFor();
+    }
+    // Who is at the end and does not move goes with what comes.
+    await toEnd();
+    await held();
+    comes();
+    await one.waitForFunction(
+      (n) =>
+        document.querySelectorAll('.session-row.is-said').length === n &&
+        document.querySelector('.session-new') === null,
+      log.length - 1
+    );
+    await one.waitForFunction(isAtEnd);
+    letGo();
+    await one.unroute(/\/api\/session-conversation/);
+    await one.getByRole('button', { name: 'Close' }).click();
+  }
 }
 
 /** Another width gives every line another length, and the reader is at the same paragraph. */
@@ -583,6 +681,7 @@ export async function checkSession({
   await checkWindows(mouse.tab);
   await checkInSight(mouse.tab);
   await checkLongAnswer(mouse.tab, touch.tab);
+  await checkMoving(mouse.tab, touch.tab);
   await checkRoomToRead(mouse.tab);
   await checkPlaces(mouse.tab);
   await checkOtherWidth(mouse.tab);
