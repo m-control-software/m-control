@@ -14,7 +14,7 @@ of the installation, without a shell, with a time limit of 5 seconds, and SHALL 
 
 #### Scenario: Empty settings
 - **WHEN** a config folder has no `settings.json`, or one without `hooks`, and the user runs `install`
-- **THEN** the file has the six handlers of m-control, and every key that it had before
+- **THEN** the file has the three handlers of m-control, and every key that it had before
 
 #### Scenario: After an update of m-control
 - **WHEN** hooks were installed with one version and another one is installed

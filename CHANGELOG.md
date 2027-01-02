@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The hub takes what the hooks of Claude Code say, and `mctl hub hooks try` says how long that takes.** Nothing installs such a hook yet: that is the next step, so your
+  settings and your tiles stay as they are. Where a hook runs, it will name the kind of a wait that the files of Claude Code leave open, such as a dialog, and a notification can
+  make a tile say "probably waits" when the files show nothing. No hook ever takes a wait away that the files show.
+  `mctl hub hooks try` runs the program five times as an agent does, and says whether the hub got the event and how many milliseconds it took. Run it with the hub and without one.
+  **What a hook sends:** the name of the event, the id of the session and the type of a notification, and nothing else of what the agent hands it: no prompt, no command, no path, no name
+  of a tool. Only a hub that has proven itself gets it, and it keeps nothing of it on the disk. The program prints nothing, starts nothing, and ends within a second, whatever happens.
+  Its credential can only report an event, comes from the running hub for each event and is in no file. A demo takes no hooks.
+  The contract has version 12: `POST /api/hook-event`, with the scope `ingest`. The specs are `agent-hooks`, `hub-api`, `hub`, `agent-sessions`, `claude-sessions`, `cli` and `installation`.
 - **An open session has two buttons: "Show the terminal" and "Open the folder",** on Windows. The first one brings the window that the session
   runs in to the front, and is called "Show VS Code" or "Show the Claude app" where it runs there. The second one opens the folder of the session
   in Explorer, in front. Afterwards the page says what Windows says: "is in front" only when that window really has the focus, and otherwise that it stayed behind.

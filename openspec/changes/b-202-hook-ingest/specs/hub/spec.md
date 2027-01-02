@@ -24,6 +24,14 @@ none. A hub that does not know the command SHALL answer as for any unknown comma
 - **WHEN** hooks have sent events for a day
 - **THEN** no file of the state folder holds that credential or a digest of it
 
+### Requirement: The hub counts the trials of the program for hooks
+The answer to `status` on the local channel SHALL have the number of events with the harness `test` that this hub got.
+Such an event SHALL do nothing else. A demo hub SHALL NOT have that number.
+
+#### Scenario: A trial
+- **WHEN** the program for hooks reports an event with the harness `test`
+- **THEN** the number is one more, and no session changes
+
 ### Requirement: A hook event leaves nothing on disk
 The hub SHALL keep what a hook event says in memory only, and SHALL forget it when it stops. The log SHALL say of hook
 events only how many it could not use, with a word from a list, and at most once a minute. It SHALL NOT hold the name
@@ -39,7 +47,8 @@ of an event, an id of a session or any other word that was sent.
 
 ### Requirement: A flood of hook events does not stop the hub
 The hub SHALL hold at most 100 events that no session belongs to yet, and each for at most 5 seconds. An event beyond
-that SHALL be dropped and counted.
+that SHALL be dropped and counted. Events that arrive right after each other SHALL be one change for the clients of
+the hub.
 
 #### Scenario: Ten thousand events for sessions that do not exist
 - **WHEN** a program with the credential of the hooks sends ten thousand events for ids that no session has

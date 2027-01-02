@@ -2,7 +2,7 @@
 
 ## Context
 
-Written against `main` as it will be after #90 and #93 (`origin/b-142-buttons-of-an-open-session`): contract version
+Written against `main` as it was going to be after #90 and #93 (`origin/b-142-buttons-of-an-open-session`): contract version
 11, three routes for a session, `isAction()` in `apps/hub/src/adapters/api.ts`, and a `Source` that answers two more
 questions. Where this builds on them is marked **(#93)**.
 
@@ -25,20 +25,21 @@ stored copy has the date of that copy.
 | Fact | Where | State |
 |---|---|---|
 | Claude Code has 35 events. Handlers: `command`, `http`, `mcp_tool`, `prompt`, `agent` | `code.claude.com/docs/en/hooks`, live | Confirmed |
-| A `command` with `args` is started without a shell. Which version brought it is not on the page | same | **Version not confirmed** |
+| A `command` with `args` is started without a shell. It came with version 2.1.139 | same, and the changelog, live | Confirmed |
 | `SessionStart` takes only `command` and `mcp_tool` | same | Confirmed |
+| `PermissionRequest` runs when Claude Code is about to ask, **or would refuse a call because nobody can be asked** | same | Confirmed, and seen |
 | `PermissionRequest` has `tool_name` and `tool_input`, and **no id of the request and no `tool_use_id`** | same | Confirmed |
 | Standard output of a `PermissionRequest` hook is read as its decision; of `UserPromptSubmit` and `SessionStart` it goes into the context | same | Confirmed |
-| `Notification` has `notification_type`: `permission_prompt`, `idle_prompt`, `elicitation_dialog`, `agent_needs_input` and ten more | same | Names confirmed. **What each one means for a wait is not:** the recording says |
-| `Stop` does not run after an interrupt; `Interrupt` and `StopFailure` do | same | Confirmed |
+| `Notification` has `notification_type`: `permission_prompt`, `idle_prompt`, `elicitation_dialog`, `agent_needs_input` and ten more. `permission_prompt` comes after about six seconds of waiting | same | Confirmed for that one. What the others mean is not on the page: see decision 8 |
+| `Stop` does not run after an interrupt; `Interrupt` and `StopFailure` do. `Interrupt` needs version 2.1.335 and is about the main chat only | same | Confirmed |
 | Default time limit 600 s; `SessionEnd` 1.5 s. A hook that fails or cannot start does not block | same | Confirmed |
 | `allowManagedHooksOnly` blocks the hooks of the user, of a project and of plugins | same | Confirmed |
 | An `http` hook takes a header from a variable only with `allowedEnvVars`; its failure does not block | same | Confirmed |
-| Whether Claude Code reads a changed settings file while it runs | not in what was read | **Not confirmed** |
-| Copilot CLI: `~/.copilot/hooks/*.json`; `http` needs HTTPS, plain `http` only to this machine with `COPILOT_HOOK_ALLOW_LOCALHOST=1`, and never for `preToolUse` and `permissionRequest`; it also reads `.claude/settings.json` of a repository | `docs.github.com/en/copilot/reference/hooks-reference`, copy of 2026-10-27 | Confirmed for that date |
-| Grok Build: `~/.grok/hooks/*.json`, handlers `command` and `http`; reads Claude's and Cursor's hook files "as well"; sets `GROK_HOOK_EVENT`, `GROK_SESSION_ID` and two more for every hook. How to turn that reading off is not on the page | `docs.grok.com/build/features/hooks.md`, copy of 2027-01-02 | Confirmed |
-| Cursor's format: `~/.cursor/hooks.json`, handlers `command` and `prompt`, no `http`. **Every payload has `user_email`,** and `cursor_version`; the environment has `CURSOR_VERSION` and also `CLAUDE_PROJECT_DIR` | `docs.grok.com/build/agents-window/hooks.md`, copy of 2027-01-01 | Confirmed |
-| Codex: `~/.codex/hooks.json`, 14 events, handlers `command` and `mcp_tool`, no `http`; a hook runs only after the user trusted it in Codex, again after each change. No field names the harness | `learn.chatgpt.com/docs/hooks.md`, copy of 2027-01-01 | Confirmed; **how to tell Codex from the payload is not** |
+| A changed settings file is "normally" picked up while Claude Code runs | same | Confirmed by the page, not tried |
+| Copilot CLI: `~/.copilot/hooks/*.json`; `http` needs HTTPS, plain `http` only to this machine with `COPILOT_HOOK_ALLOW_LOCALHOST=1`, and never for `preToolUse` and `permissionRequest`; it also reads `.claude/settings.json` of a repository. **Its `permissionRequest` runs before its own rules are checked,** so it says nothing about a wait. A payload in its own format has no name of the event | `docs.github.com/en/copilot/reference/hooks-reference`, copy of 2026-10-27 | Confirmed for that date |
+| Grok Build: `~/.grok/hooks/*.json`, handlers `command` and `http`; reads Claude's and Cursor's hook files "as well"; sets `GROK_HOOK_EVENT`, `GROK_SESSION_ID` and two more for every hook. **Its payload has other names:** `hookEventName`, `sessionId`. It has no event for a request. How to turn that reading off is not on the page | `docs.grok.com/build/features/hooks.md`, copy of 2027-01-02 | Confirmed |
+| Cursor's format, which the Agents window of Grok Build has: `~/.cursor/hooks.json`, handlers `command` and `prompt`, no `http`. **Every payload has `user_email`,** `cursor_version` and `hook_event_name`, and the id of the chat is `conversation_id`. The page does not say which event comes when it waits; the environment has `CURSOR_VERSION` and also `CLAUDE_PROJECT_DIR` | `docs.grok.com/build/agents-window/hooks.md`, copy of 2027-01-01 | Confirmed |
+| Codex: `~/.codex/hooks.json`, 14 events, handlers `command` and `mcp_tool`, no `http`; a hook runs only after the user trusted it in Codex, again after each change. No field names the harness. The names of the fields are those of Claude Code, and its hooks of a helper have the id of the chat | `learn.chatgpt.com/docs/hooks.md`, copy of 2027-01-01 | Confirmed; **how to tell Codex from the payload is not** |
 
 ## Goals / Non-Goals
 
@@ -94,8 +95,10 @@ Alternatives:
 
 ### 3. The program takes words by their shape, and the hub knows what they mean
 
-The program knows three places in a payload: the name of the event (`hook_event_name`), the id of the session
-(`session_id`) and the type of a notification (`notification_type`). It sends each only when it is letters, digits, `_`
+The program knows three places in a payload: the name of the event, the id of the session and the type of a notification.
+What they are called is a table with one line for each harness, because it differs: `hook_event_name`, `session_id` and
+`notification_type` for Claude Code, and other names for Grok Build and its Agents window. Only Claude's line is in it now.
+It sends each only when it is letters, digits, `_`
 and `-`, 128 at most. The contract has the same shape, as a pattern. What `PermissionRequest` means is a list in
 `packages/agents`, next to the reader of that agent.
 
@@ -120,13 +123,24 @@ still comes from the table only:
 | The files say | A hook says | The tile |
 |---|---|---|
 | A request of a kind they do not know, or a dialog | asks for a permission, or for an answer | Waits with that kind, as sure as the request of the files. Also where the dialog would count as a menu |
-| Nothing is open | asks for a permission, or for an answer | Waits, "probably", until the next news |
+| Nothing is open | that somebody is waited for | Waits, "probably", until the next news |
+| Nothing is open | only that the agent asks | As the files say: nobody may be there to answer |
 | A request is open | has moved on | Still waits |
 | A turn runs, or is over | has moved on | As the files say. It only ends a wait that a hook alone made |
 
+So each agent gives two lists of events that ask: those that name a kind, and those of them that may add a wait. That came
+from the recording (decision 8), and the owner's yes to question 2 stands: a hook alone may make a tile wait, marked
+"probably".
+
 - **A lie** can make a calm tile say "probably waits". It cannot make a waiting tile calm.
-- **A late event** counts from when it arrived: the hub takes no time from an event. Arriving after the files moved on,
-  it makes a "probably waits" that ends with the next change of the files.
+- **A late event** counts from when it arrived: the hub takes no time from an event. Arriving after the hub has read that
+  the files moved on, it makes a "probably waits" that ends with the next change of the files, at the end of the turn at the
+  latest. Tried 15 times with an answer 5.9 to 6.6 s after the prompt: no notification came after the answer, and three came
+  within 50 ms of it. The hub reads once a second, so it has to read in just those milliseconds. When it reads later, it sees
+  the request closed, and the mark goes with it.
+- **An event is about what is open when it comes.** A turn that began and asked between two reads is no news after the event.
+  Both are decided without the clock of the day where it can be: a model with random order found that a clock that is set back
+  hid a wait.
 - **Two requests:** an event has no id, so the hub holds at most one wait of each kind for a session by hooks. The
   number of open requests is not told (left out, see `proposal.md`).
 - **"An event never changes the text of an open request and never closes the request of another hook"** holds because
@@ -163,6 +177,11 @@ event once (decision 4).
 | The waiting events, the counters | `apps/hub/src/app/hook-events.ts` | A use case |
 | The command `hook` | `packages/core/src/hub-channel.ts`, `apps/hub/src/adapters/channel.ts` | |
 | `mctl hub hooks try` | `apps/mctl/src/commands/hub-hooks.ts`; `withDemoCommands()` of core stays as it is, because hooks have no demo | |
+| The program in a version | `scripts/install.mjs` | It copies named files only, and would have left the program out |
+
+`try` cannot learn from the program whether an event arrived, because that prints nothing and always ends with 0. So the hub
+counts the events of the harness `test`, and says the number in its `status` on the channel. It is also how `try` tells a hub
+from before.
 
 The program copies from core how the channel of a state folder is named. A test gives both the same folders and
 compares the names, on Windows and on Linux.
@@ -182,7 +201,7 @@ machine where the policy blocks Claude's.
 
 ### 8. The recording
 
-- **What:** for each of the six events and each notification type that the hub uses, the three words that the program
+- **What:** for each of seven events that say anything about a wait or the end of a turn, the three words that the program
   would send, the sorted names of the fields of the payload, without a value, and the distance in time to the lines of
   the session file and of the log around it. Together with them, because the rule is about their order.
 - **How:** `scripts/record-claude-sessions.mjs --part=hooks`. It starts Claude Code with `CLAUDE_CONFIG_DIR` set to a
@@ -199,19 +218,40 @@ machine where the policy blocks Claude's.
   `PermissionRequest`; and whether anything says that a permission was given. If the recording contradicts the
   delta of `claude-sessions`, the delta is corrected on the branch, and the owner is told.
 
+**What it said** (14 situations, `claude-code-sessions-linux-hooks.jsonl`; what was only tried is marked):
+
+| Question | Answer |
+|---|---|
+| Is `session_id` the `sessionId` of the file? | Yes, for a helper too: it has the one of its chat |
+| What do the types mean? | `permission_prompt`: a prompt stands for 6 to 7 s, also that of a question. `agent_needs_input`: the dialog of auto mode, just as late. `idle_prompt`: nobody is asked anything (tried). `elicitation_dialog` was not seen |
+| A permission in auto mode | A call that is let through: no event but `PostToolUse`. A prompt that a rule of the user forces: `PermissionRequest`, and the file shows it at the same moment. When the check cannot run: a dialog and then prompts, **none with `PermissionRequest`.** The check itself, with a yes or a no, was not seen: the made-up service cannot give its answer, and none was forged |
+| Does anything say that a permission was given? | No. The file says `busy` within 50 ms, and `PostToolUse` comes when the tool has finished |
+
+And three things that nobody had asked:
+
+- **`Stop` comes while a helper still waits,** in the recording twice. So the end of a turn is no "has moved on".
+- **`PermissionRequest` comes when nobody is asked.** In `claude -p` the call was refused by itself, the file said `busy`
+  before and after, and no event said so until the turn ended. As first proposed, the tile would have waited all that time.
+- **`PermissionRequest` comes for a question,** and so does `permission_prompt`. The file says `input needed` then, and it
+  counts. Only where a file shows a wait without a kind could a question be called a permission. That was not seen. No cheap
+  rule closes it: the one word that would help is the name of the tool, and that stays in the program.
+
 ## Risks / Trade-offs
 
-- **A permission that is given in auto mode may leave "probably waits" until the turn ends:** no event says "given", and
-  the files say `busy` before and after. → The recording shows it. If so, `PostToolUse` joins the list of "has moved
-  on", at the price of one process for each call of a tool, or open question 2 is answered with B.
+- **A permission that is given in auto mode may leave "probably waits" until the turn ends.** → The recording does not show
+  it: where somebody was asked, the file said so and said when that was over. What the check of auto mode does with a yes was
+  not seen. `PermissionRequest` adds nothing, so it could come from a notification only.
+- **The environment of an agent is inherited.** A Claude Code that is started in a shell of Grok Build can have the variables
+  by which the program tells Grok. → Nothing is sent then, and the files say all of it as before.
+- **A hook runs with the environment of its agent,** which can send HTTP through a proxy. → The program uses no agent of Node
+  that reads it, and a test has such a proxy.
 - **A program that an agent starts some times in every turn can look wrong to a security product** on a managed
   machine. → It starts nothing, opens one pipe and one connection to this machine. O-9 shows the owner of the
   organization the file.
 - **An older Claude Code may ignore `args`** and run `node` alone with the payload on standard input, which ends with
-  a syntax error and no effect. → Part 2 finds the version that brought `args` and refuses below it.
-- **Vendor pages change fast,** and four of five were stored copies. → The first task reads them again.
+  a syntax error and no effect. → It is 2.1.139. Part 2 refuses below it.
+- **Vendor pages change fast,** and four of five were stored copies, also when they were read again before the code.
 - **The name of the channel is computed twice.** → The test of decision 6.
-- **The proposal may wait on a shelf.** → Its deltas only add, apart from one sentence of `cli`.
 
 ## Steps for the owner
 
@@ -225,6 +265,9 @@ None to merge this part. After an install of a version that has it, on the machi
 With a real agent on Windows nothing can be checked there while the policy stands.
 
 ## Open questions for the owner
+
+**Both are answered, on 2027-01-02:** the first one with C, parts 1 and 2 now, and the second one with A, yes. What follows is
+what was asked.
 
 ### 1. What of B-202 is built now?
 

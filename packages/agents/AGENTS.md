@@ -11,12 +11,15 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/status.ts` | The table: facts in, status out. One pure function |
 | `packages/agents/src/identity.ts` | What names a session, when a reading belongs to one, and its id for the clients |
 | `packages/agents/src/history.ts` | What takes more than one reading: an unread result, a dialog, since when |
+| `packages/agents/src/hook-facts.ts` | What hooks have said about one session, laid over its reading before the table |
+| `packages/agents/src/hook-lists.ts` | The list of each agent: what an event of it says |
 | `packages/agents/src/sessions.ts` | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old |
 | `packages/agents/src/check.ts` | What a source gave, checked once and copied |
 | `packages/agents/src/sources.ts` | Reads every source by itself, each with its own timer, limit and state. What the hub uses |
 | `packages/agents/src/claude-registry.ts` | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions |
 | `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
 | `packages/agents/src/claude-log.ts` | The text of the end of a log to its last message. Every field that leaves a log is picked here |
+| `packages/agents/src/claude-events.ts` | The list of Claude Code, and why some events are not on it |
 | `packages/agents/src/claude-logs.ts` | When the end of a log is read for a status |
 | `packages/agents/src/claude-find.ts` | Which log belongs to a session, for the status and for a conversation |
 | `packages/agents/src/claude-conversation.ts` | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
@@ -45,6 +48,16 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 - **A status comes from the table only.** A reader hands in facts and never a status.
 - **Only a process that is gone, or the word of the source, ends a session.** A session that is missing from a list, a
   folder that is not there and a read that failed say nothing about it.
+
+## Rules for what a hook says
+
+- **The files stay the base, and an event only adds:** it names the kind of a wait that they show, or adds a wait that they do not show. It never closes or changes a
+  request of theirs, and says nothing of a turn. It is laid over the last reading in `Sessions.tell()`, so the history of the files never has a word of it in it.
+- **Two lists for what asks.** Most events only name a kind. `adds` is for those that come only when a person is waited for: `PermissionRequest` of Claude Code also runs in `claude -p`, where
+  nobody can answer, and a wait by it would stay until the end of the turn.
+- **The end of a turn is never "has moved on".** `Stop` is about the chat, and a helper of it can still wait.
+- **An event counts from when it arrived,** and is about the requests that are open then. Its own time is not used, and the clock of the day only where nothing else can tell.
+- The join is the id that the agent gives its session. An event for an id that nobody has does nothing, which is also what makes a hook of another agent harmless.
 
 ## Rules for the helper that shows a window
 
@@ -122,4 +135,4 @@ A time limit protects the other sources only from one that waits. Nothing checks
   change of a rule, run it with some hundred seeds: change `SEEDS` there, and change it back.
 - `packages/agents/test/situations.ts` is the table of the situations that every agent has to get right. **An item that
   brings a reader runs it on its recording.** `claude-recorded.test.ts` does it for Claude, and says what a tile shows in every
-  recorded situation. `recording.ts` gives the files and processes of a recording at any time.
+  recorded situation. `recording.ts` gives the files and processes of a recording at any time. `claude-recorded-hooks.test.ts` plays the one with the hooks, with its events and without them.

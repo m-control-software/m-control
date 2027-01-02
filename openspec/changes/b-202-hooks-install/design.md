@@ -38,8 +38,8 @@ Ours: a handler whose `args` name `launch.js`, `--hook` and `apps/hook/report.js
 `claude-session-hook.js`, with or without the launcher. Nothing else is a mark: no comment and no extra key, because
 Claude Code may refuse or drop a key that it does not know (not confirmed).
 
-What `install` writes for each of `PermissionRequest`, `PermissionDenied`, `Notification`, `Stop`, `StopFailure` and
-`Interrupt` is a group of its own, at the end of the list of that event:
+What `install` writes for each of `PermissionRequest`, `PermissionDenied` and `Notification` is a group of its own, at the
+end of the list of that event:
 
 ```json
 { "hooks": [ { "type": "command", "command": "node",
@@ -90,14 +90,14 @@ added then.
 
 ### 6. The version that starts a command without a shell
 
-Task 1.1 of part 1 finds it in the changelog. Where it is not known how to tell the version of the Claude Code of a
+It is 2.1.139, by the changelog of Claude Code. Where it is not known how to tell the version of the Claude Code of a
 folder without starting it, which took 5 to 9 s on the machine of B-024, `install` does not check, and `status` says
 the version that is needed. The requirement says "when m-control can tell".
 
 ## Risks / Trade-offs
 
 - **Claude Code may read its settings only at its start.** → `install` says: "sessions that run now get the hooks when
-  they are started again." Not confirmed either way.
+  they are started again." The page of Claude Code says that a changed file is "normally" picked up; not tried.
 - **A user with hooks in `settings.local.json` or in a project** is not seen by `status`. → It says "in the settings of
   the user", and looks at that file alone.
 - **Grok Build reads the same file** and runs the handler too. → Part 1: the program sends nothing then.

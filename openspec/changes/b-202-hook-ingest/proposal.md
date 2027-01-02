@@ -22,9 +22,12 @@ only live source (B-206), and an answer from the dashboard to a permission (B-21
 | Codex (B-206) | Nothing: no reader, and not installed on that machine | The way in for its only live source | The same |
 | Remote approve (B-214) | Cannot be built | The program that the owner of the organization is asked to allow (O-9), and the credential that an answer needs | The same |
 
-**So nothing in B-202 changes the board on the machine that is used today.** The advice is in the open questions of
-`design.md`: approve the design, take B-202 out of what B-204 and B-205 wait for, and build this part together with the
-first item that needs a hook.
+**So nothing in B-202 changes the board on the machine that is used today.** The owner has decided to build both parts now
+(O-28).
+
+**What the recording of 2027-01-02 adds to that:** in none of the situations that were played did the files of Claude Code
+miss a wait. What was seen in auto mode before is a `dialog open` in the file. So for Claude Code, a wait that only a hook
+knows is an insurance, and nothing that could be shown. What a hook is good for there is the kind of such a dialog.
 
 ## What Changes
 
@@ -41,7 +44,9 @@ first item that needs a hook.
 - **The rule for two sources of one session.** An event belongs to the session that the files show with the same id of
   the agent. It can name the kind of a wait, and add a wait that the files do not show. It never takes a wait away,
   never ends a session and never makes one.
-- **The events of Claude Code:** six of its 35, listed in the delta of `claude-sessions`.
+- **The events of Claude Code:** three of its 35, listed in the delta of `claude-sessions`. Only a notification may add a
+  wait, because `PermissionRequest` also runs when nobody can be asked. `Stop` is not one of them: it comes while a helper
+  still waits.
 - **`mctl hub hooks try`** runs the program as an agent would, and says whether the hub got the event and how long it
   took. It is how the 200 ms of the item are measured.
 - **A demo hub takes no hook event.**
@@ -75,6 +80,7 @@ first item that needs a hook.
 - `agent-sessions`: what a hook event may do to a session that the files show.
 - `claude-sessions`: what each event of Claude Code means.
 - `cli`: `mctl hub hooks try`.
+- `installation`: a version brings the program.
 
 ## Contract changes, classified
 
@@ -83,6 +89,7 @@ first item that needs a hook.
 | Route `hookEvent`, shapes `HookEvent` and `HookEventTaken`, `CONTRACT_VERSION` 11 to 12 | Additive |
 | "Every `POST` with a scope is an action" gets an exception for the scope `ingest` | Additive: no request of today changes |
 | Local channel: the command `hook`. An older hub answers it as any unknown command | Additive |
+| Local channel: the field `hookTrials` in the answer to `status`, by which `try` learns what the program cannot say | Additive |
 | `mctl hub hooks try` | Additive |
 | `AgentSession` | Unchanged. `statusSource` has `hooks` since B-113 |
 
@@ -95,8 +102,8 @@ and B-115 left one: a hook reaches the hub through the program alone, and its cr
   `packages/agents`, a use case and a handler in `apps/hub`, `apps/mctl/src/commands/hub-hooks.ts`.
 - Changed: `packages/core/src/hub-channel.ts` (one command), `apps/hub/src/adapters/channel.ts`, `api.ts`, `check.ts`,
   `packages/agents/src/sources.ts`, `scripts/boundary-rules.mjs`, `scripts/record-claude-sessions.mjs`,
-  `scripts/leaks-rules.mjs`.
-- It builds on #90 and #93: the contract version after them, `isAction()` and the trial of actions in the hub, and
+  `scripts/install.mjs`. `scripts/leaks-rules.mjs` needs no change: it uses the rules of the recorder.
+- It builds on #93, which has #90 in it: the contract version after them, `isAction()` and the trial of actions in the hub, and
   `Sources`, which #93 gave two more questions to a source.
 - No new dependency. No table and no column in the store.
 - No file on the computer of the owner changes: the program is a file of a version, and nothing starts it.

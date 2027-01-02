@@ -21,8 +21,8 @@ behaviour, so it starts as an OpenSpec change.
   it would hide that nobody set the value. The one exception is a change that names only what it changes, such as
   `SettingsChange`: there a field is `optional()`, and one that is left out stays as it is. Never in what the hub sends.
 - **What the hub sends is a `z.object`,** which drops a field that it does not know. **What
-  it receives is strict** and refuses it: an action extends `Action`. The sign-in is the one body that
-  does not: nobody is signed in yet whom a key could belong to.
+  it receives is strict** and refuses it: an action extends `Action`. Two bodies do not: the sign-in, because nobody is signed in yet whom a key could belong to, and
+  `HookEvent`, because it is no action. That one has words with a shape and no text, and gets none.
 - **A second kind of one message goes into `StreamMessage` in two steps,** first by `type` and then by `topic`, as
   `changed` and `gone` do. In one list, zod throws when it checks the first message; the compiler and the generator see nothing.
 - **A `GET` can have a query: a strict object of texts, each with a shape.** It is a part of the address, so it has an id or a

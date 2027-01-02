@@ -123,7 +123,12 @@ it are in `apps/mctl/src/commands/hub.ts`.
     in `open()`, so only a change that was seen may end a start as "another program is writing it".
   - `hub.db` is there in full or not at all, and never without its side files: `files.ts` moves them.
   - Try a new part of it in `tryStore()`, which `--check` runs in memory.
-- **Every `POST` with a scope is an action, and runs once for each key** (`app/actions.ts`). `api.ts` sees to that, so a
+- **What a hook reports is the one `POST` with a scope that is no action** (`app/hook-events.ts`, scope `ingest`): no key, no row in the store, none in the audit, and a
+  body of 1 kB at most. It is the word of any program of the user, so the answer is the same for a session that is there and for one that is not. It is in memory only: at
+  most 100 events wait for their session, for five seconds.
+- **Of hook events, the log has `hook-events-not-used`** with three numbers, once a minute at most. Never the name of an event or an id: both are what somebody has sent.
+- **The credential of the hooks is no device:** it is in no list, nobody can remove it, and it ends with the hub. A demo hub has none, and does not know the command `hook`.
+- **Every other `POST` with a scope is an action, and runs once for each key** (`app/actions.ts`). `api.ts` sees to that, so a
   handler has nothing to do for it, and a route of that kind whose body does not have the key of `Action` keeps the hub from starting.
   - **What an action answers is kept for a day, so it names ids and states:** never a title, a branch, a text or a
     credential. The same goes for the message of a `Refused`. An answer above 16 kB is a fault.
@@ -159,7 +164,7 @@ it are in `apps/mctl/src/commands/hub.ts`.
   stream is an idle connection, so without that it would end without a code.
 - The commands `status` and `stop` of the channel and their fields stay as they are: an older `mctl` has to
   stop a newer hub. New fields may come. `credential` and `code` hand out what a client begins with, because only
-  this account can use the channel.
+  this account can use the channel. So does `hook`. `status` counts the trials of `mctl hub hooks try`.
 - **Every answer on the channel carries the proof that is in `hub.json`, a refusal too:** `mctl` believes nothing
   else, and on Windows nobody could stop a hub that is not believed. So the record is written before the channel
   opens, written again when it is gone, and removed last. The proof is in no log, no HTTP answer and no error.
