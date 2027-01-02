@@ -1,0 +1,21 @@
+# Temporary, for the trial of B-142. Removed before the build is handed in, with the folder probe/.
+name: B-142 probe
+on:
+  push:
+    branches: [b-142-buttons-of-an-open-session]
+    paths: ['probe/**', '.github/workflows/b142-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node probe/front.mjs
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
