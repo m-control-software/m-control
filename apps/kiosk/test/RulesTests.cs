@@ -74,10 +74,137 @@ namespace MControl.Kiosk.Tests
             return made;
         }
 
+        /// <summary>
+        /// The hub of a user, and what the program does about it. Each event takes a second. So a test is a list of events, and
+        /// says what the program knows at each look and nothing in between.
+        /// </summary>
+        private sealed class Story
+        {
+            private readonly bool isOlderMctl;
+            private DateTime now = new DateTime(2027, 1, 2, 8, 0, 0, DateTimeKind.Utc), stop = DateTime.MinValue;
+            private HubIs hub = HubIs.Stopped;
+            private DateTime started;
+            public readonly Care Care;
+
+            public Story(bool startsHub, HubIs before, bool isOlderMctl)
+            {
+                this.isOlderMctl = isOlderMctl;
+                // Of the day before, when the user has stopped the hub too.
+                hub = before;
+                started = now.AddHours(-9);
+                stop = now.AddHours(-8);
+                Care = new Care(startsHub, stop, now);
+            }
+
+            public Story() : this(true, HubIs.Stopped, false) { }
+
+            private Story Then(HubIs next)
+            {
+                now = now.AddSeconds(1);
+                hub = next;
+                return this;
+            }
+
+            /// <summary>A hub comes, whoever has started it.</summary>
+            public Story Starts() { Then(HubIs.Running); started = now; return this; }
+            public Story Crashes() { return Then(HubIs.Crashed); }
+            /// <summary>By the user, with `mctl hub stop`. It marks what a hub has left, so that is "stopped" too.</summary>
+            public Story Stop() { Then(HubIs.Stopped); if (!isOlderMctl) stop = now; return this; }
+            /// <summary>The same, before its last word: the hub has just been ended by force, or could not be ended and then crashed.</summary>
+            public Story StopByForce() { Then(HubIs.Crashed); if (!isOlderMctl) stop = now; return this; }
+            public Story Is(HubIs state) { return Then(state); }
+
+            private HubState Now()
+            {
+                HubState made = new HubState();
+                made.Is = hub;
+                if (hub == HubIs.Crashed) made.Started = started;
+                return made;
+            }
+
+            public Story Look(Next expected)
+            {
+                now = now.AddSeconds(1);
+                Equal(expected, Care.After(Now(), stop));
+                return this;
+            }
+
+            /// <summary>A look that decides on a start, as this time of three.</summary>
+            public Story LookAndStart(int time)
+            {
+                Look(Next.Start);
+                Equal(time == 0 ? 0 : time == 1 ? 5000 : time == 2 ? 15000 : 30000, Care.PauseMs);
+                Equal(time != 0, Care.Line.Contains("(" + time + " of 3)"));
+                return this;
+            }
+
+            public Story After(bool mayStart)
+            {
+                Equal(mayStart, Care.MayStart(Now(), stop));
+                return this;
+            }
+
+            /// <summary>The start of the program itself, and what happens meanwhile.</summary>
+            public Story OwnStart(Action<Story> meanwhile)
+            {
+                After(true);
+                meanwhile(this);
+                now = now.AddSeconds(1);
+                Care.StartIsOver(stop, now);
+                return this;
+            }
+
+            public Story OwnStart() { return OwnStart(delegate { Starts(); }); }
+            public Story OwnStartFails() { return OwnStart(delegate { }); }
+            public Story Says(string part)
+            {
+                if (!Care.Line.Contains(part)) throw new Exception("its line is: " + Care.Line);
+                return this;
+            }
+        }
+
+        /// <summary>A hub of this program runs, and is looked after.</summary>
+        private static Story Running() { return new Story().LookAndStart(0).OwnStart().Look(Next.Watch); }
+
         private static string NodeOf(string recorded, string path, params string[] there)
         {
             Node found = Node.Find(recorded, path, "C:\\programs", delegate(string file) { return Array.IndexOf(there, file) >= 0; });
             return found == null ? null : found.File;
+        }
+
+        /// <summary>
+        /// How long the program takes in milliseconds to get these answers of `mctl hub status`, one after the other.
+        /// int.MaxValue: it does not ask that often, because it waits until hub.json changes.
+        /// </summary>
+        /// <param name="isOfUser">The hub that has crashed is one that somebody else has started meanwhile.</param>
+        private static long TimeFor(bool isFirst, bool isOfUser, HubIs[] answers)
+        {
+            DateTime begin = new DateTime(2027, 1, 2, 8, 0, 0, DateTimeKind.Utc);
+            Care care = new Care(isFirst, DateTime.MinValue, begin);
+            DateTime started = begin.AddHours(isOfUser ? 1 : -1);
+            long waited = 0;
+            for (int next = 0; next < answers.Length; )
+            {
+                HubState hub = Is(answers[next++]);
+                hub.Started = started;
+                if (care.After(hub, DateTime.MinValue) != Next.Start)
+                {
+                    if (next < answers.Length && care.LookAgainMs == int.MaxValue) return int.MaxValue;
+                    waited += care.LookAgainMs;
+                    continue;
+                }
+                waited += care.PauseMs;
+                // Without a pause it does not ask again.
+                if (care.PauseMs > 0)
+                {
+                    if (next == answers.Length) break;
+                    hub = Is(answers[next++]);
+                    hub.Started = started;
+                }
+                if (care.MayStart(hub, DateTime.MinValue)) care.StartIsOver(DateTime.MinValue, started);
+                else waited += care.LookAgainMs;
+            }
+            return waited;
         }
 
         private static void Refuses(params string[] args)
@@ -176,90 +303,162 @@ namespace MControl.Kiosk.Tests
                 Equal("A hub runs, but it does not answer.", Says(1, "", "A hub runs, but it does not answer.\nmore").Said);
                 Equal(HubIs.Unclear, Says(-1, "", "").Is);
             });
+            Test("when a hub that has crashed was started", delegate
+            {
+                string said = "No hub runs.\nThe last one, 1.0.0 (a folder), started at 2027-01-02T07:08:09.123Z and did not stop cleanly:\n";
+                Equal(new DateTime(2027, 1, 2, 7, 8, 9, 123, DateTimeKind.Utc), Says(1, said, "").Started);
+                Equal(DateTime.MinValue, Says(1, said.Replace("2027-", "yesterday "), "").Started);
+            });
             Test("after the logon a hub is started, whatever was before", delegate
             {
                 foreach (HubIs before in new HubIs[] { HubIs.Stopped, HubIs.Crashed })
-                {
-                    Care care = new Care(true);
-                    Equal(Next.Start, care.After(Is(before)));
-                    Equal(0, care.PauseMs);
-                    Equal(Next.Watch, care.After(Is(HubIs.Running)));
-                }
-                Equal(Next.Watch, new Care(true).After(Is(HubIs.Running)));
+                    new Story(true, before, false).LookAndStart(0).OwnStart().Look(Next.Watch);
+                new Story(true, HubIs.Running, false).Look(Next.Watch);
             });
             Test("a first start that fails is tried three times more", delegate
             {
-                Care care = new Care(true);
-                for (int i = 0; i < 1 + Care.Most; i++) Equal(Next.Start, care.After(Is(HubIs.Stopped)));
-                Equal(30000, care.PauseMs);
-                Equal(Next.Wait, care.After(Is(HubIs.Stopped)));
+                foreach (HubIs before in new HubIs[] { HubIs.Stopped, HubIs.Crashed })
+                {
+                    Story story = new Story(true, before, false);
+                    for (int i = 0; i <= Care.Most; i++) story.LookAndStart(i).OwnStartFails();
+                    story.Look(Next.Wait).Says("3 times were not enough").Look(Next.Wait);
+                }
+                // The same with a hub that gets so far that it leaves a record.
+                Story other = new Story();
+                for (int i = 0; i <= Care.Most; i++) other.LookAndStart(i).OwnStart(delegate { other.Starts().Crashes(); });
+                other.Look(Next.Wait).Says("3 times were not enough");
+                // Once one runs, what was before does not count.
+                new Story().LookAndStart(0).OwnStartFails().LookAndStart(1).OwnStart().Look(Next.Watch).Crashes().LookAndStart(1).After(true);
             });
-            Test("after a crash it is started again, three times at most, and then quiet", delegate
+            Test("a hub that crashes four times is started again three times, and then it is quiet", delegate
             {
-                Care care = new Care(true);
-                care.After(Is(HubIs.Stopped));
+                Story story = Running();
                 for (int i = 1; i <= Care.Most; i++)
+                    story.Crashes().LookAndStart(i).Says("the hub ended and nobody has stopped it").OwnStart().Look(Next.Watch);
+                story.Crashes().Look(Next.Wait).Says("3 times were not enough").Look(Next.Wait);
+                // The user starts one: that is a new beginning, also when it has crashed before a look.
+                story.Starts().Look(Next.Watch).Crashes().LookAndStart(1).OwnStart().Look(Next.Watch);
+                story.Crashes().LookAndStart(2).OwnStart().Crashes().LookAndStart(3).OwnStart().Crashes().Look(Next.Wait);
+                story.Starts().Crashes().LookAndStart(1).After(true);
+            });
+            Test("a hub that the user starts after three tries without any is looked after as well", delegate
+            {
+                Story story = new Story();
+                for (int i = 0; i <= Care.Most; i++) story.LookAndStart(i).OwnStartFails();
+                story.Look(Next.Wait).Starts().Look(Next.Watch).Crashes().LookAndStart(1).After(true);
+                new Story().LookAndStart(0).OwnStartFails().Starts().Crashes().LookAndStart(1).Says("the hub ended and nobody").OwnStart().Look(Next.Watch);
+            });
+
+            // Both at once, in every order: a stop by the user wins, and a hub that crashed without one is back.
+            Test("stopped: no hub, until somebody starts one", delegate
+            {
+                Running().Stop().Look(Next.Wait).Says("was stopped").Look(Next.Wait)
+                    .Starts().Look(Next.Watch).Crashes().LookAndStart(1).After(true);
+            });
+            Test("stopped, started and crashed before a look: that hub is started again", delegate
+            {
+                Running().Stop().Starts().Crashes().LookAndStart(1).OwnStart().Look(Next.Watch);
+                // After the stop was seen, and the start was not.
+                Running().Stop().Look(Next.Wait).Starts().Crashes().LookAndStart(1).OwnStart().Look(Next.Watch);
+            });
+            Test("the same again and again: each of those hubs is one of the user, with three tries of its own", delegate
+            {
+                Story story = Running();
+                for (int i = 0; i < 5; i++) story.Stop().Starts().Crashes().LookAndStart(1).OwnStart().Look(Next.Watch);
+            });
+            Test("crashed and then stopped: it is left alone", delegate
+            {
+                Running().Crashes().Stop().Look(Next.Wait);
+                Running().Stop().Starts().Crashes().Stop().Look(Next.Wait);
+            });
+            Test("stopped during the pause: that start does not happen", delegate
+            {
+                Running().Crashes().LookAndStart(1).Stop().After(false).Says("was stopped while").Look(Next.Wait);
+                // Started again and crashed as well, all in the pause: that hub is another one, so it is looked at anew.
+                Running().Crashes().LookAndStart(1).Stop().Starts().Crashes().After(false).Says("something else").LookAndStart(1).After(true);
+            });
+            Test("stopped while the first start waits for its next try: no hub, whatever the record says", delegate
+            {
+                foreach (HubIs before in new HubIs[] { HubIs.Stopped, HubIs.Crashed })
                 {
-                    Equal(Next.Watch, care.After(Is(HubIs.Running)));
-                    Equal(Next.Start, care.After(Is(HubIs.Crashed)));
-                    Equal("the hub ended and nobody has stopped it, so it is started again (" + i + " of 3)", care.Line);
-                }
-                Equal(Next.Watch, care.After(Is(HubIs.Running)));
-                Equal(Next.Wait, care.After(Is(HubIs.Crashed)));
-                Equal(Next.Wait, care.After(Is(HubIs.Crashed)));
-                Equal(true, care.Line.Contains("not started again"));
-                // The user starts one: that is a new beginning.
-                Equal(Next.Watch, care.After(Is(HubIs.Running)));
-                Equal(Next.Start, care.After(Is(HubIs.Crashed)));
-            });
-            Test("a hub that the user has stopped stays so", delegate
-            {
-                Care care = new Care(true);
-                care.After(Is(HubIs.Running));
-                Equal(Next.Wait, care.After(Is(HubIs.Stopped)));
-                // Also when he does it while it is being started again.
-                care.After(Is(HubIs.Running));
-                Equal(Next.Start, care.After(Is(HubIs.Crashed)));
-                Equal(Next.Wait, care.After(Is(HubIs.Stopped)));
-            });
-            Test("a stop wins also while the next start is waiting", delegate
-            {
-                // After a crash, and after a first start that has failed: then no record is there that could say it.
-                foreach (bool isFirst in new bool[] { false, true })
-                {
-                    Care care = new Care(true);
-                    care.After(Is(HubIs.Stopped));
-                    if (!isFirst) care.After(Is(HubIs.Running));
-                    HubIs before = isFirst ? HubIs.Stopped : HubIs.Crashed;
-                    Equal(Next.Start, care.After(Is(before)));
-                    Equal(true, care.MayStart(Is(before), false));
-                    Equal(Next.Start, care.After(Is(before)));
-                    Equal(false, care.MayStart(Is(before), true));
-                    Equal(true, care.Line.Contains("was stopped while"));
-                    Equal(Next.Wait, care.After(Is(HubIs.Stopped)));
+                    new Story(true, before, false).LookAndStart(0).OwnStartFails().LookAndStart(1).Stop().Is(before).After(false).Look(Next.Wait);
+                    new Story(true, before, false).LookAndStart(0).OwnStartFails().Stop().Is(before).Look(Next.Wait);
                 }
             });
-            Test("an older mctl says of a stop only that no hub runs", delegate
+            Test("stopped while a start of the program is under way: that hub is none that the user has started", delegate
             {
-                Care care = new Care(true);
-                care.After(Is(HubIs.Running));
-                care.After(Is(HubIs.Crashed));
-                Equal(false, care.MayStart(Is(HubIs.Stopped), false));
-                Equal(Next.Wait, care.After(Is(HubIs.Stopped)));
+                // It ends at once, without a record or with one that is younger than the stop.
+                new Story().LookAndStart(0).OwnStart(delegate(Story story) { story.Stop(); }).Look(Next.Wait);
+                new Story().LookAndStart(0).OwnStart(delegate(Story story) { story.Stop().Starts().Crashes(); }).Look(Next.Wait).Look(Next.Wait);
+                Running().Crashes().LookAndStart(1).OwnStart(delegate(Story story) { story.Stop().Starts(); }).Crashes().Look(Next.Wait)
+                    // And one that he starts then is his.
+                    .Starts().Crashes().LookAndStart(1).After(true);
+            });
+            Test("stopped by force: also before the last word of the stop", delegate
+            {
+                Running().StopByForce().Look(Next.Wait).Says("was stopped").Is(HubIs.Stopped).Look(Next.Wait);
+                Running().Crashes().LookAndStart(1).StopByForce().After(false).Look(Next.Wait);
+                // That word never comes, and the user starts one himself.
+                Running().StopByForce().Look(Next.Wait).Starts().Crashes().LookAndStart(1).After(true);
+            });
+            Test("an older mctl does not write down when it has stopped a hub, and says only that none runs", delegate
+            {
+                Story story = new Story(true, HubIs.Stopped, true).LookAndStart(0).OwnStart().Look(Next.Watch);
+                story.Crashes().LookAndStart(1).Stop().After(false).Says("was stopped while").Look(Next.Wait);
+                story.Starts().Crashes().LookAndStart(1).OwnStart().Look(Next.Watch).Stop().Look(Next.Wait);
+                // By force it looks like a crash: apps/kiosk/README.md says so.
+                story.Starts().Look(Next.Watch).StopByForce().LookAndStart(1).After(true);
             });
             Test("a hub that somebody starts while the next start is waiting is the one to look after", delegate
             {
-                Care care = new Care(true);
-                care.After(Is(HubIs.Running));
-                care.After(Is(HubIs.Crashed));
-                Equal(false, care.MayStart(Is(HubIs.Running), false));
-                Equal(Next.Watch, care.After(Is(HubIs.Running)));
+                Story story = Running().Crashes().LookAndStart(1).Starts().After(false).Look(Next.Watch);
                 // Not one of this program, so the count begins anew.
-                for (int i = 1; i <= Care.Most; i++) Equal(Next.Start, care.After(Is(HubIs.Crashed)));
-                Equal(Next.Wait, care.After(Is(HubIs.Crashed)));
+                for (int i = 1; i <= Care.Most; i++) story.Crashes().LookAndStart(i).OwnStart();
+                story.Crashes().Look(Next.Wait);
             });
-            Test("after an update no hub is started when none ran", delegate { Equal(Next.Wait, new Care(false).After(Is(HubIs.Stopped))); });
-            Test("a hub that hangs, or another program in its place, is left alone", delegate { Equal(Next.Wait, new Care(true).After(Is(HubIs.Unclear))); });
+            Test("after an update no hub is started when none ran, and one that crashes later is", delegate
+            {
+                new Story(false, HubIs.Stopped, false).Look(Next.Wait).Starts().Crashes().LookAndStart(1).After(true);
+            });
+
+            // What is not clear.
+            Test("a hub that hangs, or another program in its place, is left alone", delegate
+            {
+                Story story = new Story().Is(HubIs.Unclear).Look(Next.Wait);
+                Equal(15000, story.Care.LookAgainMs);
+                story.Look(Next.Wait);
+                Equal(30000, story.Care.LookAgainMs);
+                story.Is(HubIs.Running).Look(Next.Watch).Is(HubIs.Unclear).Look(Next.Wait);
+                Equal(15000, story.Care.LookAgainMs);
+            });
+            Test("an answer that is not clear right before a start costs no try", delegate
+            {
+                Story story = Running().Crashes();
+                for (int i = 0; i < 4; i++)
+                {
+                    story.LookAndStart(1).Is(HubIs.Unclear).After(false);
+                    // But the next look comes later each time.
+                    Equal(15000 << i, story.Care.LookAgainMs);
+                    story.Is(HubIs.Crashed);
+                }
+                for (int i = 1; i <= Care.Most; i++) story.LookAndStart(i).OwnStartFails();
+                story.Look(Next.Wait);
+            });
+            Test("no order of answers makes the program ask again and again without a longer and longer pause", delegate
+            {
+                // No hub runs in between: each of those was started by somebody. All orders of eleven answers, and then one for a day.
+                HubIs[] kinds = new HubIs[] { HubIs.Crashed, HubIs.Stopped, HubIs.Unclear }, answers = new HubIs[11];
+                long least = int.MaxValue;
+                for (int order = 0; order < 177147; order++)
+                {
+                    for (int i = 0, rest = order; i < answers.Length; i++, rest /= 3) answers[i] = kinds[rest % 3];
+                    least = Math.Min(least, Math.Min(TimeFor(true, false, answers), TimeFor(false, true, answers)));
+                }
+                if (least < 60000) throw new Exception("eleven questions within " + least + " ms");
+                HubIs[] day = new HubIs[300];
+                for (int i = 0; i < day.Length; i++) day[i] = i % 2 == 0 ? HubIs.Crashed : HubIs.Unclear;
+                Equal(true, TimeFor(false, false, day) >= 24 * 3600000);
+            });
             Test("the pauses while nothing is clear", delegate
             {
                 Equal(15000, Pauses.Unclear(0));

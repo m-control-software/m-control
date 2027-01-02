@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace MControl.Kiosk
@@ -207,11 +208,13 @@ namespace MControl.Kiosk
     /// <summary>What `mctl hub status` says. Its words are those of apps/mctl/src/commands/hub.ts: test/kiosk.test.ts compares them.</summary>
     public sealed class HubState
     {
-        public const string NoneRuns = "No hub runs.", Unclean = "did not stop cleanly", WasTold = "It was told to stop", ProcessIs = "Process:";
+        public const string NoneRuns = "No hub runs.", Unclean = "did not stop cleanly", WasTold = "It was told to stop", ProcessIs = "Process:", StartedAt = "started at";
 
         public HubIs Is;
         /// <summary>Of a hub that runs.</summary>
         public int Process;
+        /// <summary>When a hub that has crashed was started. Not known: as early as can be, so that every stop is after it.</summary>
+        public DateTime Started = DateTime.MinValue;
         /// <summary>The first line of what was said, for a hub that is not clear.</summary>
         public string Said = "";
 
@@ -221,7 +224,13 @@ namespace MControl.Kiosk
             Match process = Regex.Match(said.Output, Regex.Escape(ProcessIs) + @"\s+(\d+)");
             if (said.Code == 0 && process.Success && int.TryParse(process.Groups[1].Value, out made.Process)) made.Is = HubIs.Running;
             else if (said.Code != 0 && said.Output.Contains(NoneRuns))
+            {
                 made.Is = said.Output.Contains(Unclean) && !said.Output.Contains(WasTold) ? HubIs.Crashed : HubIs.Stopped;
+                Match started = Regex.Match(said.Output, StartedAt + @" (\S+) and " + Unclean);
+                DateTime when;
+                if (started.Success && DateTime.TryParse(started.Groups[1].Value, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out when)) made.Started = when;
+            }
             else
             {
                 made.Is = HubIs.Unclear;
@@ -243,78 +252,143 @@ namespace MControl.Kiosk
     /// <summary>
     /// When the hub is started. Once after the logon, whatever was before. Then only after a crash, three times at most, until
     /// somebody else starts one. Never after the user has stopped it.
+    ///
+    /// A stop counts until somebody has started a hub after it. Nobody tells this program of that one: it can have crashed before
+    /// the next look. So the time of the stop is compared with the time at which the hub that crashed was started.
     /// </summary>
     public sealed class Care
     {
         public const int Most = 3;
+        /// <summary>A stop by force writes its last word when the hub has ended.</summary>
+        private const int SoonMs = 1000;
         private static readonly int[] PausesMs = { 0, 5000, 15000, 30000 };
 
+        /// <summary>The last stop from before this program. It says nothing of the hub that should run after the logon.</summary>
+        private readonly DateTime stopOfBefore;
         /// <summary>No hub has run yet, and one should.</summary>
         private bool isFirst;
-        private bool hasStarted, wasFirst;
+        private bool wasFirst;
         private int again;
+        /// <summary>A hub that was started later than this is one of somebody else, and the count begins anew.</summary>
+        private DateTime known;
+        /// <summary>Of the hub that has crashed, when the next start was decided.</summary>
+        private DateTime started;
+        private DateTime stopAtStart;
+        /// <summary>A stop that came while a start of this program was under way, and when that one was over.</summary>
+        private DateTime stopMeanwhile, startOver;
+        private int unclear;
 
         /// <summary>For the log.</summary>
         public string Line { get; private set; }
         /// <summary>Before the start that was just decided.</summary>
         public int PauseMs { get; private set; }
+        /// <summary>How long to wait when no hub is started, unless hub.json changes.</summary>
+        public int LookAgainMs { get; private set; }
 
-        public Care(bool startsHub)
+        /// <param name="stop">When `mctl hub stop` was last run. MinValue: never, or by an older `mctl`, which does not write it down.</param>
+        public Care(bool startsHub, DateTime stop, DateTime now)
         {
             isFirst = startsHub;
             again = startsHub ? -1 : 0;
+            stopOfBefore = stop;
+            known = now;
         }
 
-        public Next After(HubState hub)
+        /// <param name="stop">Read after the hub was asked for, so that it is not older than the answer.</param>
+        public Next After(HubState hub, DateTime stop)
         {
+            LookAgainMs = int.MaxValue;
             switch (hub.Is)
             {
                 case HubIs.Running:
-                    // The first one, or one that the user or an update has started. What was before is over.
-                    if (isFirst || !hasStarted) again = 0;
+                    // The first one. What was before is over.
+                    if (isFirst) again = 0;
                     isFirst = false;
-                    hasStarted = false;
-                    Line = "the hub runs, and is looked after";
-                    return Next.Watch;
+                    return Until(Next.Watch, "the hub runs, and is looked after");
                 case HubIs.Unclear:
+                    LookAgainMs = Pauses.Unclear(unclear++);
                     Line = "the hub is left alone: " + hub.Said;
                     return Next.Wait;
-                case HubIs.Stopped:
-                    if (isFirst) break;
-                    Line = "the hub was stopped, and stays so until somebody starts it";
-                    return Next.Wait;
+            }
+            if (hub.Is == HubIs.Crashed && hub.Started > known)
+            {
+                again = 0;
+                isFirst = false;
+                known = hub.Started;
+            }
+            if (IsStopped(hub, stop, isFirst))
+            {
+                isFirst = false;
+                return Until(Next.Wait, "the hub was stopped, and stays so until somebody starts it");
             }
             if (again == Most)
-            {
-                Line = "the hub is not started again: " + Most + " times were not enough. 'mctl hub status' says where its log is";
-                return Next.Wait;
-            }
+                return Until(Next.Wait, "the hub is not started again: " + Most + " times were not enough. 'mctl hub status' says where its log is");
             again++;
-            hasStarted = true;
             wasFirst = isFirst;
+            started = hub.Started;
             PauseMs = PausesMs[again];
             Line = again == 0 ? "no hub runs yet, and it is started"
                 : "the hub " + (isFirst ? "did not start" : "ended and nobody has stopped it") + ", so it is started again (" + again + " of " + Most + ")";
             return Next.Start;
         }
 
+        /// <summary>Until a hub ends or another one comes. So what was unclear before is over.</summary>
+        private Next Until(Next next, string line)
+        {
+            unclear = 0;
+            Line = line;
+            return next;
+        }
+
         /// <summary>
         /// Asked once more right before the start, because the pause is long enough for the user to stop the hub, or to start one
         /// himself. False: no hub is started, and everything is looked at anew.
         /// </summary>
-        /// <param name="isStopped">`mctl hub stop` was run since a hub ran, or since this program began.</param>
-        public bool MayStart(HubState hub, bool isStopped)
+        public bool MayStart(HubState hub, DateTime stop)
         {
-            bool may = !isStopped && (hub.Is == HubIs.Crashed || (hub.Is == HubIs.Stopped && wasFirst));
-            if (may) return true;
-            hasStarted = false;
-            if (isStopped || hub.Is == HubIs.Stopped)
+            bool isNone = hub.Is == HubIs.Crashed || hub.Is == HubIs.Stopped;
+            if (isNone && IsStopped(hub, stop, wasFirst))
             {
                 isFirst = false;
+                LookAgainMs = SoonMs;
                 Line = "the hub was stopped while its start was waiting, so it is not started";
+                return false;
             }
-            else Line = "the start is given up, because something else is with the hub now";
+            // Not when another one has crashed meanwhile: that one is looked at anew.
+            if (hub.Is == HubIs.Stopped || (hub.Is == HubIs.Crashed && hub.Started == started))
+            {
+                stopAtStart = stop;
+                unclear = 0;
+                return true;
+            }
+            LookAgainMs = SoonMs;
+            if (hub.Is == HubIs.Unclear)
+            {
+                // This was no try. But the wait gets longer each time, also when the answers in between are clear. Otherwise this
+                // would go on for ever, every few seconds.
+                again--;
+                LookAgainMs = Pauses.Unclear(unclear++);
+            }
+            Line = "the start is given up, because something else is with the hub now";
             return false;
+        }
+
+        /// <summary>The start that MayStart has allowed is over, whether a hub runs now or not.</summary>
+        public void StartIsOver(DateTime stop, DateTime now)
+        {
+            known = now;
+            if (stop == stopAtStart) return;
+            stopMeanwhile = stop;
+            startOver = now;
+        }
+
+        /// <summary>Whether the user wants none. Without a hub that has crashed, its record is gone or says so.</summary>
+        private bool IsStopped(HubState hub, DateTime stop, bool isBeforeFirst)
+        {
+            if (hub.Is == HubIs.Stopped && !isBeforeFirst) return true;
+            if (stop == stopOfBefore) return false;
+            // The hub of a start that was under way is none that the user has started after his stop, also when it is the younger one.
+            return hub.Is == HubIs.Stopped || hub.Started <= (stop == stopMeanwhile ? startOver : stop);
         }
     }
 

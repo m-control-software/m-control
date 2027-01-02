@@ -36,9 +36,18 @@ describe('what the program knows of `mctl hub status`', () => {
     'hub'
   );
 
+  const word = (name: string) =>
+    new RegExp(`\\b${name} = "([^"]+)"`).exec(rules)?.[1];
+
   it.each(['NoneRuns', 'Unclean', 'WasTold', 'ProcessIs'])('%s', (name) => {
-    const word = new RegExp(`\\b${name} = "([^"]+)"`).exec(rules)?.[1];
-    expect(word).toBeDefined();
-    expect(hub).toContain(word);
+    expect(word(name)).toBeDefined();
+    expect(hub).toContain(word(name));
+  });
+
+  // Without it, a hub that has crashed is not started again once the user has stopped one.
+  it('when the hub that has crashed was started', () => {
+    expect(hub).toContain(
+      `${word('StartedAt')} \${last.since} and ${word('Unclean')}`
+    );
   });
 });
