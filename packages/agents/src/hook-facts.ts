@@ -57,13 +57,13 @@ const isOpenIn = (seen: Seen | null) => (seen?.requests ?? []).length > 0;
 
 /** Whether the files themselves are about a later moment than this one. */
 const isAfter = ({ since }: Reading, at: number) =>
-  since !== null && Date.parse(since) > at;
+  Date.parse(since ?? '') > at;
 
 const canBeNamed = ({ kind }: KnownOpenRequest) =>
   kind === 'unknown' || kind === 'menu';
 /** An event that is older than the request by more than that was about another one. */
 const isAbout = ({ at, open }: Ask, { key, since }: KnownOpenRequest) =>
-  open.includes(key) || since === null || at >= since - SAME_MS;
+  open.includes(key) || at >= (since ?? at) - SAME_MS;
 
 /** The last ask that can be about one of these requests. */
 const nameFor = (asks: readonly Ask[], request: KnownOpenRequest) =>
@@ -103,7 +103,8 @@ export function afterReading(
   seen: Seen
 ): HookFacts | null {
   if (before === null) return null;
-  const { reading, requests } = seen;
+  const { reading } = seen;
+  const open = seen.requests ?? [];
   const files = filesOf(seen);
   // What was asked was what the files showed, and that is closed. The event can have come a moment later.
   if (before.files?.isOpen && !files.isOpen) return null;
@@ -112,13 +113,12 @@ export function afterReading(
   const isNewsAfter = ({ at }: Ask) =>
     isOther &&
     (reading.since === null ? before.files !== null : isAfter(reading, at));
-  // After news, what is left is the name of a request that the files show.
-  const asks = before.asks.filter(
-    (ask) =>
-      !isNewsAfter(ask) ||
-      requests?.some((request) => canBeNamed(request) && isAbout(ask, request))
+  const asks = before.asks.filter((ask) =>
+    files.isOpen
+      ? open.some((request) => isAbout(ask, request))
+      : !isNewsAfter(ask)
   );
-  return asks.length > 0 ? { asks, files } : null;
+  return { asks, files };
 }
 
 /** The waits of a session with what its hooks say. null: they change nothing. */
@@ -129,7 +129,7 @@ export function withHooks(
   readonly requests: readonly KnownOpenRequest[];
   /** false: nobody but a hook says that it waits. */
   readonly isInFiles: boolean;
-  readonly since: number | null;
+  readonly since: number;
 } | null {
   if (facts === null) return null;
   const open = seen?.requests ?? [];
@@ -151,10 +151,7 @@ export function withHooks(
           .filter(({ adds }) => adds)
           .map(({ for: kind, since }) => ({ key: kind, kind, since }));
   if (requests.length === 0) return null;
+  // One of them has the time of an event, so there is always one.
   const times = waits(requests).flatMap(({ since }) => since ?? []);
-  return {
-    requests,
-    isInFiles: isNamed,
-    since: times.length > 0 ? Math.min(...times) : null,
-  };
+  return { requests, isInFiles: isNamed, since: Math.min(...times) };
 }

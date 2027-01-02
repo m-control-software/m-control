@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { claudeSays } from '../src/claude-events';
 import { saysOf } from '../src/hook-lists';
 
 const ask = (kind: string, adds: boolean) => ({ is: 'asks', for: kind, adds });
@@ -27,7 +28,10 @@ describe('the events of Claude Code', () => {
   // The end of a turn is about the main chat, and a helper of it can still wait: seen in the recording.
   it.each(['Stop', 'StopFailure', 'Interrupt', 'SubagentStop', 'PostToolUse'])(
     'takes %s for no news',
-    (event) => expect(saysOf('claude', event, null)).toBeNull()
+    (event) => {
+      expect(saysOf('claude', event, null)).toBeNull();
+      expect(claudeSays(event, null)).toBeNull();
+    }
   );
 
   it.each([

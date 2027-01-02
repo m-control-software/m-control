@@ -17,10 +17,8 @@ const NOTIFICATIONS = {
   agent_needs_input: 'input',
 } as const;
 
-const isNotification = (
-  type: string | null
-): type is keyof typeof NOTIFICATIONS =>
-  type !== null && Object.hasOwn(NOTIFICATIONS, type);
+const isNotification = (type: string): type is keyof typeof NOTIFICATIONS =>
+  Object.hasOwn(NOTIFICATIONS, type);
 
 export function claudeSays(
   event: string,
@@ -32,7 +30,7 @@ export function claudeSays(
     case 'PermissionRequest':
       return { is: 'asks', for: 'permission', adds: false };
     case 'Notification':
-      return isNotification(kind)
+      return kind !== null && isNotification(kind)
         ? { is: 'asks', for: NOTIFICATIONS[kind], adds: true }
         : null;
     case 'PermissionDenied':
