@@ -128,8 +128,13 @@ it('leaves out an entry that the contract refuses, and gives all the others', as
   const MARK = 'marked text';
   const [note] = part.entries;
   const said = {
-    ...{ kind: 'said', id: '1.0', at: null, by: 'agent', cut: 0 },
-    ...{ text: MARK, failed: false },
+    kind: 'said',
+    id: '1.0',
+    at: null,
+    by: 'agent',
+    text: MARK,
+    cut: 0,
+    failed: false,
   } as const;
   const refused = [
     { ...said, text: '' },
