@@ -42,6 +42,12 @@ import {
 } from './hub-devices';
 import { timesOf, tryProgram } from './hub-hooks';
 import {
+  type Asked,
+  askedWith,
+  runHookSettings,
+  thisMachine,
+} from './hub-hooks-settings';
+import {
   isAddressHere,
   openInBrowser,
   removeOpenFile,
@@ -78,6 +84,11 @@ const USAGE = `Usage:
 
   mctl hub hooks try   Run the program for the hooks of an agent, and say whether its event
                        reaches the hub and how long it takes. It changes nothing
+  mctl hub hooks status    Show whether Claude Code has the hooks of m-control in its settings
+  mctl hub hooks install   Write them there, after a copy of the file. They tell the hub at once when
+                           a session asks you something
+  mctl hub hooks remove    Take them out, and the old ones of agent-status too
+                           Each of the three with --profile=<label>, for one profile of the config alone
 
   mctl hub devices remove <id> [<id> ...]   Sign these browsers out, at once. The first four
                                             characters of an id are enough
@@ -136,12 +147,16 @@ const addressOf = ({ port }: HubStatus) =>
 const nameOf = ({ version, root }: Pick<HubStatus, 'version' | 'root'>) =>
   `${version} (${root})`;
 
+const NO_ROOT =
+  'This mctl was copied on its own, so it has no hub. Run the installer again, or use the mctl of a checkout.';
 const IS_DEMO = /^--demo(?:=|$)/;
 
 export async function runHub(given: string[]): Promise<number> {
   isDemo = false;
   const [demo, ...more] = given.filter((arg) => IS_DEMO.test(arg));
   const args = given.filter((arg) => !IS_DEMO.test(arg));
+  const settings = args[0] === 'hooks' ? askedWith(args.slice(1)) : undefined;
+  if (settings) return hookSettings(settings, demo !== undefined);
   const command = args.join(' ');
   const commands: Record<string, (copy: Copy) => Promise<number>> = {
     start,
@@ -165,11 +180,7 @@ export async function runHub(given: string[]): Promise<number> {
   isDemo = demo !== undefined;
 
   const root = findRoot();
-  if (root === null) {
-    return fail(
-      'This mctl was copied on its own, so it has no hub. Run the installer again, or use the mctl of a checkout.'
-    );
-  }
+  if (root === null) return fail(NO_ROOT);
   const copy = describeInstallation(root);
   const realStateDir = hubStateDir(copy.kind);
   const stateDir = hubStateDir(copy.kind, process.env, isDemo);
@@ -326,6 +337,8 @@ async function alreadyThere(copy: Copy, hub: HubStatus): Promise<number> {
   );
 }
 
+const NO_HOOKS_IN_DEMO =
+  'A demo takes no hooks: its sessions are made up, and no agent is behind them.';
 const MADE_UP = 'Its sessions are made up.';
 
 /**
@@ -1187,15 +1200,28 @@ function hooksWith([command, action, ...more]: string[]):
     : undefined;
 }
 
+/** `hooks install`, `remove` and `status`. They ask no hub, so it does not matter which one has the place, and no message has a path. */
+async function hookSettings(asked: Asked, isForDemo: boolean) {
+  if (isForDemo) return fail(`${NO_HOOKS_IN_DEMO} Nothing was changed.`);
+  const root = findRoot();
+  if (root === null) return fail(NO_ROOT);
+  try {
+    const machine = thisMachine(describeInstallation(root));
+    return await runHookSettings(asked, machine, USAGE);
+  } catch (err) {
+    const { code } = err as NodeJS.ErrnoException;
+    return fail(
+      `'mctl hub hooks ${asked.action}' failed${code ? ` (${code})` : ''}. Look with: mctl hub hooks status`
+    );
+  }
+}
+
 /**
  * The program says nothing, whatever happens, because an agent runs it. So whether an event arrived is asked of the
  * hub, which counts the trials.
  */
 async function tryHooks(copy: Copy): Promise<number> {
-  if (isDemo)
-    return fail(
-      'A demo takes no hooks: its sessions are made up, and no agent is behind them. Nothing was started.'
-    );
+  if (isDemo) return fail(`${NO_HOOKS_IN_DEMO} Nothing was started.`);
   const { stateDir } = copy;
   const first = await whenRunning(async () => {
     const answer = await askHub(stateDir, 'status');

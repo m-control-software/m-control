@@ -22,20 +22,27 @@ const NOTIFICATIONS = {
 const isNotification = (type: string): type is keyof typeof NOTIFICATIONS =>
   Object.hasOwn(NOTIFICATIONS, type);
 
-export function claudeSays(
+/**
+ * What each event says. `mctl hub hooks install` writes a hook for every event that is here and for no other, so
+ * an event is added or taken out in this one place.
+ */
+const EVENTS = {
+  // At once, and also when nobody is asked: in `claude -p` the call is refused by itself, and no event says so.
+  // It runs for a question of the agent too. The files say "input needed" then, and they count.
+  PermissionRequest: () => ({ is: 'asks', for: 'permission', adds: false }),
+  Notification: (kind) =>
+    kind !== null && isNotification(kind)
+      ? { is: 'asks', for: NOTIFICATIONS[kind], adds: true }
+      : null,
+} as const satisfies Record<string, (kind: string | null) => HookSays | null>;
+
+const isEvent = (name: string): name is keyof typeof EVENTS =>
+  Object.hasOwn(EVENTS, name);
+
+/** The events that need a hook. */
+export const CLAUDE_EVENTS: readonly string[] = Object.keys(EVENTS);
+
+export const claudeSays = (
   event: string,
   kind: string | null
-): HookSays | null {
-  switch (event) {
-    // At once, and also when nobody is asked: in `claude -p` the call is refused by itself, and no event says so.
-    // It runs for a question of the agent too. The files say "input needed" then, and they count.
-    case 'PermissionRequest':
-      return { is: 'asks', for: 'permission', adds: false };
-    case 'Notification':
-      return kind !== null && isNotification(kind)
-        ? { is: 'asks', for: NOTIFICATIONS[kind], adds: true }
-        : null;
-    default:
-      return null;
-  }
-}
+): HookSays | null => (isEvent(event) ? EVENTS[event](kind) : null);

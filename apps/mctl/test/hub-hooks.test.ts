@@ -134,9 +134,23 @@ describe('mctl hub hooks try', () => {
     expect(tryProgram).not.toHaveBeenCalled();
   });
 
+  it.each(['install', 'remove', 'status'])(
+    'changes nothing for %s with --demo',
+    async (action) => {
+      expect(await runHub(['hooks', action, '--demo'])).toBe(1);
+      expect(err.join('\n')).toMatch(
+        /demo takes no hooks.*Nothing was changed/
+      );
+    }
+  );
+
   it.each([
     [['hooks']],
-    [['hooks', 'install']],
+    [['hooks', 'installed']],
+    [['hooks', 'install', 'x']],
+    [['hooks', 'install', '--profile']],
+    [['hooks', 'status', '--profile=']],
+    [['hooks', 'remove', '--profile=a', '--profile=b']],
     [['hooks', 'try', 'x']],
     [['hooks', 'try', '--no-browser']],
     [['hooks', '--demo']],

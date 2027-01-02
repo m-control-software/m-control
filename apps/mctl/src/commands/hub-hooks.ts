@@ -1,3 +1,4 @@
+import { HOOK_PROGRAM } from '@m-control/agents';
 import type { Installation } from '@m-control/core';
 import { spawn } from 'child_process';
 import * as fs from 'fs';
@@ -8,8 +9,6 @@ import * as path from 'path';
  * prints. It is started here as an agent starts it, so what is measured is what an agent waits for.
  */
 
-/** In a version and in a checkout. */
-const PROGRAM = 'apps/hook/report.js';
 const TIMES = 5;
 /** The program ends within a second by itself. This is for a computer that hardly moves. */
 const MOST_MS = 20_000;
@@ -28,15 +27,20 @@ export function commandOf(
   harness: string
 ): string[] {
   return kind === 'installed'
-    ? [path.join(path.dirname(root), 'launch.js'), '--hook', PROGRAM, harness]
-    : [path.join(root, PROGRAM), harness];
+    ? [
+        path.join(path.dirname(root), 'launch.js'),
+        '--hook',
+        HOOK_PROGRAM,
+        harness,
+      ]
+    : [path.join(root, HOOK_PROGRAM), harness];
 }
 
 /** Runs it some times, one after the other. undefined: this copy does not have it. */
 export async function tryProgram(
   copy: Pick<Installation, 'kind' | 'root'>
 ): Promise<Trial[] | undefined> {
-  if (!fs.existsSync(path.join(copy.root, PROGRAM))) return undefined;
+  if (!fs.existsSync(path.join(copy.root, HOOK_PROGRAM))) return undefined;
   const trials: Trial[] = [];
   for (let n = 0; n < TIMES; n++) trials.push(await runOnce(copy));
   return trials;

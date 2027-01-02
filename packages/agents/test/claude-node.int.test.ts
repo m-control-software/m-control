@@ -11,8 +11,14 @@ import {
   startProgram,
   startTimeCommand,
 } from '../src/node/powershell';
+import {
+  fileSources,
+  registrySources,
+  registryValue,
+} from '../src/node/policy';
 import { isThere, startedInProc } from '../src/node/proc';
 import { openFolderCommand, showWindowCommand } from '../src/node/window';
+import { policyIn } from '../src/claude-policy';
 import type { Clock } from '../src/sources';
 import { StartTimes, type StartTimesNotice } from '../src/start-times';
 import { WindowHelpers } from '../src/window';
@@ -54,6 +60,73 @@ async function until<T>(what: string, check: () => T | undefined | false) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
+
+describe('a policy that may block hooks', () => {
+  const managed = () => path.join(dir, 'managed');
+  // Not the registry of whoever runs this: the last test asks for a key of its own.
+  const look = async () =>
+    policyIn(await fileSources(dir, process.env, 'linux', managed()));
+  const write = (name: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), text);
+  };
+  const POLICY = '{"allowManagedHooksOnly": true}';
+
+  it('is not there', async () => {
+    expect(await look()).toEqual({ seen: null, isUnread: false });
+    write('managed/managed-settings.d/.hidden.json', POLICY);
+    write('managed/managed-settings.d/10.json.bak', POLICY);
+    expect(await look()).toEqual({ seen: null, isUnread: false });
+  });
+
+  it.each([
+    ['remote-settings.json', 'server'],
+    ['managed/managed-settings.json', 'computer'],
+    ['managed/managed-settings.d/10-hooks.json', 'computer'],
+  ])('is found in %s', async (name, place) => {
+    write(name, POLICY);
+    const seen = { setting: 'allowManagedHooksOnly', place };
+    expect(await look()).toEqual({ seen, isUnread: false });
+  });
+
+  it.each(['managed/managed-settings.json', 'managed/managed-settings.d'])(
+    'may be in %s, which cannot be read',
+    async (name) => {
+      // A folder in the place of a file, and a file in the place of a folder: no right is needed for that.
+      if (name.endsWith('.d')) write(name, POLICY.replace('true', 'false'));
+      else fs.mkdirSync(path.join(dir, name), { recursive: true });
+      expect((await look()).seen).toBeNull();
+      if (name.endsWith('.json')) expect((await look()).isUnread).toBe(true);
+    }
+  );
+
+  it('has no registry to look at on another system than Windows', () => {
+    expect(registrySources({}, 'linux')).toEqual([]);
+    expect(registrySources({}, 'win32')).toHaveLength(2);
+  });
+
+  it.runIf(WINDOWS)('is asked of the registry only once', async () => {
+    const [one] = registrySources(process.env, 'win32');
+    expect(one.read()).toBe(one.read());
+    await one.read();
+  });
+
+  it.runIf(WINDOWS)('is read from the registry', async () => {
+    const key = `HKCU\\Software\\m-control-test-${process.pid}`;
+    expect(await registryValue(process.env, key)).toBeNull();
+    const reg = (...args: string[]) => execFileSync('reg.exe', args);
+    reg('add', key, '/v', 'Settings', '/d', '{"disableAllHooks":true}', '/f');
+    try {
+      const read = () => registryValue(process.env, key);
+      expect((await policyIn([{ place: 'registry', read }])).seen).toEqual({
+        setting: 'disableAllHooks',
+        place: 'registry',
+      });
+    } finally {
+      reg('delete', key, '/f');
+    }
+  });
+});
 
 describe('the session files', () => {
   const signal = new AbortController().signal;

@@ -12,10 +12,13 @@ import {
   isLeftOut,
 } from './claude-settings';
 import type { LogFiles, LogNotRead } from './claude-logs';
+import { type HookPolicy, policyIn } from './claude-policy';
+import { isTooOld } from './claude-version';
 import { namesOf, realPathOf, sessionFilesIn } from './node/files';
 import { logFilesIn } from './node/logs';
 import { startProgram, startTimeCommand } from './node/powershell';
 import { isThere, startedInProc } from './node/proc';
+import { fileSources, registrySources } from './node/policy';
 import { openFolderCommand, showWindowCommand } from './node/window';
 import { Patience } from './patience';
 import { type Profile, USUAL } from './profiles';
@@ -47,6 +50,17 @@ export {
   type ConversationPlace,
   withoutEntries,
 } from './conversation';
+/** For `mctl hub hooks`, which alone writes what changeHooks() makes. */
+export { CLAUDE_EVENTS } from './claude-events';
+export {
+  changeHooks,
+  claudeHook,
+  HOOK_PROGRAM,
+  type HooksChange,
+  type NotUnderstood,
+} from './claude-hooks';
+export type { HookPolicy } from './claude-policy';
+export { HOOKS_NEED } from './claude-version';
 export type { ConversationFault } from './sources';
 export type { Processes } from './processes';
 export type { SessionProcess, Shown, Windows } from './window';
@@ -150,6 +164,23 @@ export function claudeSources(given: {
     stop: () => helper?.stop(),
   };
 }
+
+/**
+ * Says for a config folder whether a policy is seen that may block the hooks of a user. On Windows it starts reg.exe, once
+ * for all folders, so only when the user asks.
+ */
+export function claudePolicies(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform
+): (configDir: string) => Promise<HookPolicy> {
+  const registry = registrySources(env, platform);
+  return async (configDir) =>
+    policyIn([...(await fileSources(configDir, env, platform)), ...registry]);
+}
+
+/** Whether only a Claude Code that is too old for the hooks runs in a config folder now. */
+export const isClaudeTooOld = (configDir: string): Promise<boolean> =>
+  isTooOld(sessionFilesIn(configDir), isThere);
 
 /** What shows windows here, for the actions of the page. null: there is no way on this system. */
 export const windowsOf = (given: {
