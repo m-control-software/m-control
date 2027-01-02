@@ -289,6 +289,8 @@ holds that item back.
 - [ ] **O-27** · **Look at the open session (B-211, #90), and try it with its two buttons (B-142, #93).** The pictures first. Then one build of the branch of #93 has both: the steps are in #93, about 20 minutes, from a checkout. **Read the paragraph about the antivirus there before the buttons:** nobody has tried them on a
   company laptop. Your yes merges #90, and #93 after it. Two questions wait for an answer: does a view that nobody closes stay open (#90), and does "Show the terminal" stay as it is (#93).
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
+- [x] **O-28** · **Answered on 2027-01-02: C, both parts of B-202, and at once.** He works most with Grok Build (Cursor) and Claude Code, and less often with GitHub Copilot and Codex. He was told that part 2 alone changes nothing on the board where a policy blocks the hooks of Claude Code, and that Grok Build has no tiles yet.
+  **Also answered: the order after it is B-205, B-204, B-206.** He uses the desktop app of Grok Build, its Agents window. Codex is not on the company laptop; he plans it on his private computer, also to work on m-control, so B-206 is wanted. A hook alone may make a tile wait, marked "probably".
 
 ---
 
@@ -1671,6 +1673,7 @@ The tile says "The process is gone" for `ended`, which is wrong for a session th
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
+**Proposed on 2027-01-02 in #98, in two parts, and approved the same day (O-28). Part 1 is built first, in #98 and on top of the branch of #93; part 2 is a pull request of its own after it.** No `http` hooks, against the text above: they would need a credential in the settings file of the agent, and they post the whole payload to whoever has the port.
 
 ### B-203 · Claude Code observer
 `done` · M · deps: B-201, B-031, B-133, O-16, O-22
@@ -1788,6 +1791,7 @@ Do not take every process with the bare word `cursor` in its command line for a 
 Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
+**2027-01-02 (the owner):** this is the agent that he uses most, in the desktop app of Grok Build, its Agents window. So that surface comes first, and the others only as far as they come for free. It comes right after B-202, with its hooks. Its proposal is written next to B-202.
 
 ### B-206 · Codex observer
 `todo` · M · deps: B-201, B-202
@@ -1800,6 +1804,7 @@ wanted before starting it.
 Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI sessions show the correct status; tested with two servers that
 share one home.
+**2027-01-02 (the owner): wanted.** Codex comes to his private computer soon, next to Claude Code, also to work on m-control. It is not on the company laptop. It comes after B-205 and B-204.
 
 ### B-207 · Cloud agent observers
 `todo` · M · deps: B-201
