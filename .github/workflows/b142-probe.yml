@@ -13,15 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part:
-          [
-            facts forms,
-            facts chrome edge,
-            facts folders,
-            facts kiosk,
-            facts consoles,
-            facts terminal second,
-          ]
+        part: [facts forms, facts folders, facts kiosk, facts wt]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

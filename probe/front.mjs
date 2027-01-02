@@ -241,6 +241,8 @@ async function row(name, from, way, tap, act, { target = T, before } = {}) {
     r.soon.push(word(soon));
     r.late.push(word(late));
     r.flash.push(K.flashes.includes(target.hwnd) ? 'yes' : 'no');
+    // A window as large as the screen would take the next click.
+    if (before) await hands.ask(`show|${target.hwnd}|9`);
     r.said.push(
       `${act && did !== 'clicked none' ? `${did}; ` : ''}${got.out.slice(0, 90)}`
     );
@@ -679,6 +681,21 @@ async function kiosk() {
   await row('P10d', from, 'P1 alone', tap, wsh());
   await row('P10e', from, 'P2 alone', tap, vb());
   await row('P10f', from, 'P3 alone', tap, focus());
+  for (let i = 0; i < RUNS; i++) {
+    const before = new Set((await allWindows()).map((w) => w.hwnd));
+    await click(K);
+    await tap();
+    const said = await it.ask('allow');
+    await hosts.windows({ file: explorer, args: [`"${box}"`], loose: true });
+    await pause(2500);
+    const made = (await allWindows()).find((w) => !before.has(w.hwnd));
+    const now = await front();
+    say(
+      `folder from the window of B-108, ${said}, then explorer.exe, run ${i + 1}: in front: ${made && now.hwnd === made.hwnd ? 'YES' : `no (${now.name})`}`
+    );
+    if (made) await hands.ask(`close|${made.hwnd}`);
+    await pause(1500);
+  }
   await row('P10h', from, 'window pattern, Normal', tap, normal());
   await row(
     'P10g',
@@ -727,6 +744,19 @@ async function folders(tap) {
     ['a shortcut to a folder', join(root, 'to-plain.lnk')],
     ['a file: note.txt', join(root, 'note.txt')],
     ['a file: file.cmd', join(root, 'file.cmd')],
+    [
+      'a file: file.cmd, with a backslash at the end',
+      `${join(root, 'file.cmd')}\\`,
+    ],
+    [
+      'a file: note.txt, with a backslash at the end',
+      `${join(root, 'note.txt')}\\`,
+    ],
+    [
+      'a shortcut, with a backslash at the end',
+      `${join(root, 'to-plain.lnk')}\\`,
+    ],
+    ['not there, with a backslash at the end', `${join(root, 'gone')}\\`],
   ];
   console.log(
     '\n| explorer.exe "<path>" | The new window | In front | ms | Something ran |\n|---|---|---|---|---|'
@@ -1008,7 +1038,7 @@ async function second() {
     spawnSync('taskkill', ['/pid', String(first.pid), '/t', '/f'])
   );
   await pause(5000);
-  for (let i = 0; i < RUNS; i++) {
+  for (let i = 0; i < 1; i++) {
     const before = new Set((await allWindows()).map((w) => w.hwnd));
     await click(F);
     K.flashes.length = 0;
@@ -1024,6 +1054,135 @@ async function second() {
       `a second start of Chrome by the host, run ${i + 1}: new windows ${made.map((w) => w.hwnd + w.name).join(' ')}, in front: ${now.hwnd} ${now.name}, flashed ${K.flashes.join(' ')}`
     );
   }
+}
+
+/** Ways to have Windows Terminal come by itself and keep its tab, and which of its windows a session is in. */
+async function wt() {
+  const host = (line) =>
+    hosts.windows({
+      file: process.env.ComSpec,
+      args: [`/d /c ${line}`],
+      loose: true,
+    });
+  const open = async (a, b) => {
+    const before = new Set((await allWindows()).map((w) => w.hwnd));
+    await host(
+      `wt.exe -w new new-tab --title ${a} --suppressApplicationTitle powershell.exe -NoProfile ; new-tab --title ${b} --suppressApplicationTitle powershell.exe -NoProfile`
+    );
+    await pause(5000);
+    const window = (await allWindows()).find(
+      (w) => !before.has(w.hwnd) && w.name === 'WindowsTerminal'
+    );
+    await hands.ask(`move|${window.hwnd}|520|320|480|380`);
+    return window;
+  };
+  const one = await open('AAA', 'BBB');
+  const two = await open('CCC', 'DDD');
+  const ways = [
+    ['focus-tab', 'focus-tab'],
+    ['next and back', 'focus-tab -n ; focus-tab -p'],
+    ['tab 0', 'focus-tab -t 0'],
+    ['move-focus', 'move-focus first'],
+  ];
+  const all = async () =>
+    `${(await allWindows())
+      .filter((w) => w.name === 'WindowsTerminal')
+      .map(
+        (w) =>
+          `${w.hwnd === one.hwnd ? 'one' : w.hwnd === two.hwnd ? 'two' : 'NEW'}:${w.title}${w.state}`
+      )
+      .join(' ')}`;
+  for (const [name, line] of ways)
+    for (const state of ['', 'minimised'])
+      for (let i = 0; i < RUNS; i++) {
+        // The user was last in window one.
+        for (const w of [two, one]) {
+          await hands.ask(`show|${w.hwnd}|9`);
+          await click(F, `set|${w.hwnd}`);
+          await pause(200);
+        }
+        if (state) await hands.ask(`show|${one.hwnd}|7`);
+        await click(F);
+        const was = await all();
+        await hands.ask('keys');
+        K.flashes.length = 0;
+        await host(`wt.exe -w 0 ${line}`);
+        await pause(1500);
+        const now = await front();
+        say(
+          `wt, ${name} ${state}, run ${i + 1}: ${was} > ${await all()}, in front: ${now.hwnd === one.hwnd ? 'ONE' : now.hwnd === two.hwnd ? 'TWO' : now.name} ${now.state}, keys ${await hands.ask('keys')}, flashed ${K.flashes.length}`
+        );
+        for (const w of await allWindows())
+          if (w.name !== 'WindowsTerminal' && !/frontw|explorer/.test(w.name))
+            say(`  also there: ${w.name} ${w.title}`);
+      }
+  const found = await shell(
+    `${UIA}::RootElement; $all = [Windows.Automation.Condition]::TrueCondition; $c = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, 'CASCADIA_HOSTING_WINDOW_CLASS'); foreach ($w in $e.FindAll('Children', $c)) { '[' + $w.Current.NativeWindowHandle + ' ' + $w.Current.Name + ':'; foreach ($x in $w.FindAll('Children', $all)) { $x.Current.ClassName + '=' + $x.Current.ProcessId }; ']' }; 'shells:'; Get-CimInstance Win32_Process -Filter 'Name=''powershell.exe'' or Name=''OpenConsole.exe''' | ForEach-Object { $_.Name + ' ' + $_.ProcessId + ' of ' + $_.ParentProcessId }`
+  );
+  say(`what UI Automation sees in the windows of the terminal: ${found.out}`);
+}
+
+/** Ways to have the window of a folder in front. */
+async function inFront(tap) {
+  const dir = join(box, 'folders');
+  mkdirSync(join(dir, 'a folder'), { recursive: true });
+  const path = join(dir, 'a folder');
+  const pattern = (hwnd) =>
+    `${UIA}::FromHandle([IntPtr]${hwnd}); $p = $e.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern); $p.SetWindowVisualState($p.Current.WindowVisualState)`;
+  const ways = [
+    [
+      'explorer.exe',
+      () => hosts.windows({ file: explorer, args: [`"${path}"`], loose: true }),
+    ],
+    [
+      'Shell.Application.Open',
+      () => shell(`(New-Object -ComObject Shell.Application).Open('${path}')`),
+    ],
+    ['Start-Process', () => shell(`Start-Process -FilePath '${path}'`)],
+    [
+      'cmd start',
+      () =>
+        hosts.windows({
+          file: process.env.ComSpec,
+          args: [`/d /c start "" "${path}"`],
+          loose: true,
+        }),
+    ],
+    [
+      'explorer.exe, then the window pattern',
+      () => hosts.windows({ file: explorer, args: [`"${path}"`], loose: true }),
+      true,
+    ],
+  ];
+  for (const [name, start, more] of ways)
+    for (let i = 0; i < RUNS; i++) {
+      const before = new Set((await allWindows()).map((w) => w.hwnd));
+      await click(K);
+      await tap();
+      await hands.ask('keys');
+      K.flashes.length = 0;
+      await start();
+      let made;
+      for (let j = 0; j < 60 && !made; j++) {
+        await pause(100);
+        made = (await allWindows()).find(
+          (w) => !before.has(w.hwnd) && w.kind === 'CabinetWClass'
+        );
+      }
+      if (more && made) await shell(pattern(made.hwnd));
+      await pause(1000);
+      const now = await front();
+      say(
+        `folder, ${name}, run ${i + 1}: ${made ? made.title : 'no window'}, in front: ${made && now.hwnd === made.hwnd ? 'YES' : `no (${now.name})`}, flashed ${made && K.flashes.includes(made.hwnd) ? 'yes' : 'no'}, keys ${await hands.ask('keys')}`
+      );
+      if (made) await hands.ask(`close|${made.hwnd}`);
+      for (
+        let j = 0;
+        j < 40 && (await allWindows()).some((w) => !before.has(w.hwnd));
+        j++
+      )
+        await pause(100);
+    }
 }
 
 let fault;
@@ -1056,12 +1215,16 @@ for (const [name, part] of [
         'edge',
         'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
         'Microsoft\\Edge',
-        folders
+        async (tap) => {
+          await inFront(tap);
+          await folders(tap);
+        }
       ),
   ],
   ['kiosk', kiosk],
   ['consoles', consoles],
   ['terminal', terminal],
+  ['wt', wt],
   ['second', second],
 ]) {
   if (wanted.length && !wanted.includes(name)) continue;
