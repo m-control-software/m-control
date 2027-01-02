@@ -272,6 +272,14 @@ function sayWhatWasWrong(hub: HubStatus, stateDir: string): void {
         `After you have corrected it: mctl hub stop, then mctl hub start`
     );
   }
+  if (hub.claudeFolderNotRead) {
+    say(
+      `One folder of Claude Code is not read: CLAUDE_CONFIG_DIR was set when this hub started, and the config does\n` +
+        `not name that folder. The sessions there are not shown, also when one of them waits for you.\n` +
+        `To see them, add an entry with that folder as its "dir" to the profiles of Claude Code in the config. It has\n` +
+        `to be on this computer. Then: mctl hub stop, then mctl hub start`
+    );
+  }
 }
 
 /** Such a hub knows no browser, and one that is signed in is in the file all the same. */

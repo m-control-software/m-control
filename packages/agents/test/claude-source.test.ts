@@ -3,7 +3,11 @@ import * as os from 'os';
 import * as path from 'path';
 import { ConfigError } from '@m-control/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { areStartTimesOff, configDirOf } from '../src/claude-settings';
+import {
+  areStartTimesOff,
+  configDirOf,
+  isLeftOut,
+} from '../src/claude-settings';
 import {
   type ClaudeNotice,
   claudeSources,
@@ -64,6 +68,51 @@ describe('the config folder', () => {
     ],
   ] as const)('with %j and the home %s on %s', (env, home, os, dir, from) => {
     expect(configDirOf(env, home, os)).toEqual({ dir, from });
+  });
+});
+
+describe('the folder of CLAUDE_CONFIG_DIR, next to a list in the config', () => {
+  const asks = (
+    dirs: string[] | null,
+    named: string | undefined,
+    platform: NodeJS.Platform = 'linux',
+    links: Record<string, string> = {}
+  ) =>
+    isLeftOut(
+      dirs && dirs.map((dir) => ({ dir })),
+      { CLAUDE_CONFIG_DIR: named },
+      { home: platform === 'win32' ? 'C:\\Users\\x' : '/home/x', platform },
+      async (dir) => links[dir] ?? dir
+    );
+
+  it('is left out when no entry has it', async () => {
+    expect(await asks(['/home/x/.claude', '/w'], '/third')).toBe(true);
+    expect(await asks(['/home/x/.claude', '/w'], '/w/')).toBe(false);
+    expect(await asks(['/home/x/.claude', '/w'], '/W')).toBe(true);
+  });
+
+  it('is not left out when a link leads to one', async () => {
+    const links = { '/link': '/w' };
+    expect(await asks(['/w'], '/link', 'linux', links)).toBe(false);
+    expect(await asks(['/link'], '/w', 'linux', links)).toBe(false);
+  });
+
+  it('is nothing without a list, or without the variable', async () => {
+    expect(await asks(null, '/third')).toBe(false);
+    expect(await asks(['/w'], undefined)).toBe(false);
+    expect(await asks(['/w'], '')).toBe(false);
+  });
+
+  it('is the same on Windows in any case of its letters', async () => {
+    expect(await asks(['D:\\Work'], 'd:/work', 'win32')).toBe(false);
+    expect(await asks(['D:\\Work'], 'D:\\third', 'win32')).toBe(true);
+  });
+
+  it('is left out on another computer, and nobody looks there', async () => {
+    const never = () => Promise.reject(new Error('looked'));
+    const env = { CLAUDE_CONFIG_DIR: '//server/share' };
+    const machine = { home: 'C:\\Users\\x', platform: 'win32' } as const;
+    expect(await isLeftOut([{ dir: 'D:\\w' }], env, machine, never)).toBe(true);
   });
 });
 

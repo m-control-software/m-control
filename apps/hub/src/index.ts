@@ -13,6 +13,7 @@ import {
   type SignIn,
 } from '@m-control/contracts';
 import { ConfigError, describeInstallation, findRoot } from '@m-control/core';
+import { endProcess } from './adapters/ending';
 import { readWholePage } from './adapters/page';
 import type { Board } from './app/board';
 import type { Conversations } from './app/conversations';
@@ -67,6 +68,6 @@ async function main(): Promise<void> {
 main().catch((err: unknown) => {
   process.stderr.write(
     `${err instanceof Error ? err.message : String(err)}\n`,
-    () => process.exit(EXIT.failed)
+    () => endProcess(EXIT.failed)
   );
 });

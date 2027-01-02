@@ -294,6 +294,31 @@ describe('a hub that could not use the config', () => {
   );
 });
 
+describe('a hub whose CLAUDE_CONFIG_DIR is no profile', () => {
+  const says = async (more: object) => {
+    const status = { port: 5, phase: 'running', pid: 1, root: 'x', ...more };
+    const answer = { outcome: 'answered', status } as never;
+    vi.mocked(askHub).mockReset().mockResolvedValue(answer);
+    output = '';
+    expect(await runHub(['status'])).toBe(0);
+    return output;
+  };
+
+  it('is told with what it means and what helps', async () => {
+    const text = await says({ claudeFolderNotRead: true });
+    expect(text).toContain('CLAUDE_CONFIG_DIR');
+    expect(text).toContain('are not shown');
+    expect(text).toContain('"dir"');
+  });
+
+  it.each([{}, { claudeFolderNotRead: false }])(
+    'is not one that says %j',
+    async (more) => {
+      expect(await says(more)).not.toContain('CLAUDE_CONFIG_DIR');
+    }
+  );
+});
+
 describe('without --demo, the folder of a demo', () => {
   it.each([
     [['status']],

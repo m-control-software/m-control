@@ -169,6 +169,16 @@ class Run {
       .split('\n')
       .map((l) => JSON.parse(l) as Line);
   }
+  /** Waits for a line of the recording. A computer that is busy can need seconds for it. */
+  async records(what: string, is: (line: Line) => boolean) {
+    for (let i = 0; i < 20 * 50; i++) {
+      if (this.recording.some(is)) return;
+      await wait(20);
+    }
+    throw new Error(
+      `The recording never had ${what}:\n${this.text.slice(-1500)}`
+    );
+  }
 }
 
 /** Claude Code, as far as its files go. */
@@ -176,6 +186,7 @@ class Session {
   #child = started(['-e', 'setInterval(() => {}, 1000)']);
   readonly pid = this.#child.pid!;
   #startedAt = Date.now();
+  #saidAt = 0;
   #id: string;
   #fields: Record<string, unknown>;
 
@@ -193,6 +204,8 @@ class Session {
   /** As Claude Code does it: the file is emptied, and then written. */
   says(more: Record<string, unknown>) {
     this.#fields = { ...this.#fields, ...more };
+    // No two are of one moment, so that each can be told from the one before.
+    this.#saidAt = Math.max(Date.now(), this.#saidAt + 1);
     fs.writeFileSync(
       this.#file(`${this.pid}.json`),
       JSON.stringify({
@@ -206,11 +219,15 @@ class Session {
         version: '2.1.358',
         name: MARK,
         peerToken: `${MARK}-credential`,
-        statusUpdatedAt: Date.now(),
+        statusUpdatedAt: this.#saidAt,
         ...this.#fields,
       })
     );
   }
+  /** Whether this line is about what it said last. A recording has only distances in time. */
+  isIn = ({ fields }: Line) =>
+    Number(fields?.statusUpdatedAt) - Number(fields?.startedAt) ===
+    this.#saidAt - this.#startedAt;
   logs(...lines: object[]) {
     const folder = path.join(config, 'projects', `-${MARK}-play`);
     fs.mkdirSync(folder, { recursive: true });
@@ -232,9 +249,6 @@ class Session {
     await ended(this.#child);
   }
 }
-/** Longer than a moment, so that a computer that is busy sees each. */
-const MOMENT = 80;
-
 describe('the guide', () => {
   it('leads through every step in a terminal, and writes the recording', async () => {
     const run = new Run();
@@ -260,7 +274,8 @@ describe('the guide', () => {
           waitingFor: status === 'waiting' ? 'permission prompt' : undefined,
         });
         elsewhere.says({ status, [`${MARK}${status}`]: 1 });
-        await wait(MOMENT);
+        // The next one would replace it, and one that nobody has seen is missing in the step.
+        await run.records(`'${status}'`, s.isIn);
       }
       s.logs(
         { type: 'user', message: { content: `${MARK} prompt` } },
@@ -268,7 +283,12 @@ describe('the guide', () => {
       );
       elsewhere.logs({ type: MARK });
     };
-    const start = (id: string) => (mine = new Session(play, `${id}-session`));
+    const pids: number[] = [];
+    const start = (id: string) => {
+      mine = new Session(play, `${id}-session`);
+      pids.push(mine.pid);
+      return mine;
+    };
     const acts: Record<string, () => Promise<void>> = {
       'new-session': async () => {
         start('first');
@@ -292,8 +312,9 @@ describe('the guide', () => {
       'failed-turn': async () => {
         const s = start('failed');
         s.logs({ type: 'assistant', isApiErrorMessage: true });
-        await run.see('');
-        await wait(1500);
+        await run.records('the failure', (l) =>
+          Boolean(l.lines?.some((of) => of.isApiErrorMessage))
+        );
         await s.end('removed');
       },
       'window-closed': async () => {
@@ -335,7 +356,7 @@ describe('the guide', () => {
         run.press('r');
         mine!.says({ status: 'idle' });
         await run.see('[Enter] start this step');
-        await wait(400);
+        await run.records('the end of it', mine!.isIn);
         run.press();
         await run.see('Recording.');
       }
@@ -387,17 +408,24 @@ describe('the guide', () => {
     });
     // The folder told of a change, and not only the timer.
     expect(lines.some((l) => l.by === 'folder')).toBe(true);
-    expect(lines.some((l) => l.name === 'P2.x.key')).toBe(true);
-    // Four programs, each with its end.
+    expect(lines.some((l) => /^P\d\.x\.key$/.test(String(l.name)))).toBe(true);
+    // Four programs, each with its end. Windows can give a later one the number of one that has ended, and
+    // both have one name then.
+    const numbers = [...new Set(pids)];
+    expect(pids).toHaveLength(4);
     expect(
       lines.filter((l) => l.alive === false).map((l) => l.process)
-    ).toEqual(['P1', 'P2', 'P3', 'P4']);
+    ).toEqual(pids.map((pid) => `P${numbers.indexOf(pid) + 1}`));
     const starts = lines.filter((l) => l.alive === true);
     expect(starts).toHaveLength(4);
     if (windows) {
       // Windows says itself when each was started: about when this test did it.
-      for (const { process: p, start: own } of starts) {
-        const session = lines.find((l) => l.file === `${p}.json` && l.fields)!;
+      for (const line of starts) {
+        const { process: p, start: own } = line;
+        const session = lines
+          .slice(0, lines.indexOf(line))
+          .reverse()
+          .find((l) => l.file === `${p}.json` && l.fields)!;
         const difference =
           Number(own) / 10_000 - Number(session.fields!.startedAt);
         expect(Math.abs(difference)).toBeLessThan(5000);
