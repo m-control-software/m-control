@@ -71,7 +71,7 @@ mc-session {
   margin-inline-start: auto;
 }
 
-.session.is-alone .session-controls .btn {
+.session.is-alone :is(.session-controls, .session-acts) .btn {
   padding: 0 var(--sp-3);
 }
 
@@ -390,6 +390,17 @@ mc-session {
   gap: var(--sp-1);
 }
 
+.session-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  max-width: 100%;
+}
+
+.session-side .session-acts {
+  margin-top: var(--sp-2);
+}
+
 .session-side h3 {
   font-size: var(--fs-text);
   font-weight: var(--fw-strong);
@@ -406,7 +417,6 @@ mc-session {
   overflow-wrap: anywhere;
 }
 
-/* B-142 puts its two buttons above the files. */
 .session-side ul,
 .session-side p + h3 {
   margin-top: var(--sp-1);

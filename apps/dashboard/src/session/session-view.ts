@@ -16,6 +16,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import type { AgentSession } from '@m-control/contracts';
 import { STATUSES, WAIT_LIMITS } from '@m-control/tokens';
+import type { Act, Acted } from '../hub/act-on-session';
 import { Hub } from '../hub/hub';
 import { NoticesView } from '../hub/notices';
 import { dayOf } from '../hub/words';
@@ -30,8 +31,11 @@ import { type OpenConversation, OpenSession } from './open-session';
 import { Question } from './question';
 import { type Item, storyOf } from './steps';
 import {
+  ACTING,
   MORE,
   WHY,
+  actWords,
+  actedWords,
   cutWords,
   fromWords,
   openWords,
@@ -104,6 +108,11 @@ const HAIR_PX = 2;
               </p>
             </div>
           }
+          @if (session() && view.isWhole()) {
+            <div class="session-acts">
+              <ng-container *ngTemplateOutlet="acts" />
+            </div>
+          }
           <div class="session-controls">
             @if (session()) {
               <div
@@ -143,6 +152,9 @@ const HAIR_PX = 2;
         }
         @if (hasText() && why(); as reason) {
           <p>{{ whyWords[reason] }}</p>
+        }
+        @if (view.isWhole() && session() && actSays()) {
+          <p class="session-acted">{{ actSays() }}</p>
         }
       </div>
       <div
@@ -269,6 +281,10 @@ const HAIR_PX = 2;
             <div>
               <h3>{{ place()!.is }}</h3>
               <p>{{ place()!.more }}</p>
+              <div class="session-acts">
+                <ng-container *ngTemplateOutlet="acts" />
+              </div>
+              <p class="session-acted" role="status">{{ actSays() }}</p>
               @if (files().length > 0) {
                 <h3>Files of this turn</h3>
                 <ul>
@@ -286,6 +302,19 @@ const HAIR_PX = 2;
           </aside>
         }
       </div>
+      <ng-template #acts>
+        @for (act of actsOf; track act) {
+          <button
+            type="button"
+            class="btn"
+            [class.is-line]="act === 'folder'"
+            [attr.aria-disabled]="canAct() ? null : true"
+            (click)="doIt(act)"
+          >
+            {{ actNames()[act] }}
+          </button>
+        }
+      </ng-template>
       <ng-template #turnFiles>
         <div class="session-row">
           <time></time>
@@ -383,6 +412,38 @@ export class SessionView {
       this.session() &&
       placeWords(this.says()!.status, { surface: this.session()!.surface })
   );
+
+  // ----- Where it runs, and its folder -----
+
+  protected readonly actsOf: readonly Act[] = ['window', 'folder'];
+  protected readonly actNames = computed(() => actWords(this.session()!));
+  /** What the hub was asked for, and has not answered yet. */
+  private readonly acting = signal<Act | null>(null);
+  /** What came of the last tap. It stays until the next one. */
+  private readonly acted = signal<Acted | null>(null);
+  protected readonly canAct = computed(
+    () =>
+      this.acting() === null &&
+      this.silentSince() === null &&
+      this.session()?.status !== 'ended'
+  );
+  protected readonly actSays = computed(() => {
+    const acting = this.acting();
+    if (acting !== null) return ACTING[acting];
+    const acted = this.acted();
+    return acted ? actedWords(acted, this.session()?.project ?? null) : '';
+  });
+
+  protected async doIt(act: Act): Promise<void> {
+    if (!this.canAct()) return;
+    this.acting.set(act);
+    this.acted.set(
+      await (act === 'window'
+        ? this.hub.showSession(this.id())
+        : this.hub.openFolder(this.id()))
+    );
+    this.acting.set(null);
+  }
 
   // ----- The text -----
 

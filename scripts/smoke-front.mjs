@@ -332,12 +332,15 @@ async function check() {
   const named = 'okapi a, b & c ł';
   mkdirSync(inBox(named));
   last.isIn(inBox(named));
-  const opened = await act('/api/session-folder', last.id);
-  assertShown(opened, 'file-manager', /^okapi a, b & c ł/);
-  shell(
-    `(New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.LocationName -like 'okapi*' } | ForEach-Object { $_.Quit() }`
-  );
-  done(`the folder: shown, and it is in front. ${opened.ms} ms`);
+  // Twice: the first one is slower by seconds, and has to fit into the limit too.
+  for (let i = 0; i < 2; i++) {
+    const opened = await act('/api/session-folder', last.id);
+    assertShown(opened, 'file-manager', /^okapi a, b & c ł/);
+    shell(
+      `(New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.LocationName -like 'okapi*' } | ForEach-Object { $_.Quit() }`
+    );
+    done(`the folder: shown, and it is in front. ${opened.ms} ms`);
+  }
 
   const ran = inBox('it-ran');
   const file = inBox('okapi.cmd');

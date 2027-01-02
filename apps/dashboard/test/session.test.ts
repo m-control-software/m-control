@@ -1,13 +1,15 @@
-import type {
-  AgentSession,
-  ConversationCall,
-  ConversationEntry,
+import {
+  type AgentSession,
+  type ConversationCall,
+  type ConversationEntry,
+  SessionActed,
 } from '@m-control/contracts';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Acted } from '../src/hub/act-on-session';
 import type { HubState } from '../src/hub/hub';
 import { Now } from '../src/now';
-import { MORE, WHY } from '../src/session/words';
+import { MORE, WHY, actedWords } from '../src/session/words';
 import { entriesFrom } from './entries';
 import { sessionOf } from './fake-hub';
 import { SIGNED_IN, conversationOf, openPage, textOf } from './page';
@@ -126,7 +128,7 @@ describe('one tap', () => {
     expect(text('.session-status')).toContain('8 min');
   });
 
-  it('says where to answer, and the files of the turn, without a button for what it cannot do', async () => {
+  it('says where to answer, and the files of the turn, with a button for the window and one for the folder', async () => {
     const make = entriesFrom();
     const { all, page } = await open([
       make.prompt(),
@@ -142,7 +144,10 @@ describe('one tap', () => {
       ...Array.from({ length: 6 }, (_, i) => `src/${i}.ts`),
       'and 2 more',
     ]);
-    expect(page.querySelector('.session-side button')).toBeNull();
+    expect(all('.session-side button')).toEqual([
+      'Show the terminal',
+      'Open the folder',
+    ]);
   });
 });
 
@@ -730,5 +735,141 @@ describe('a text that wants to be more than text', () => {
     expect(all('.message-cut')).toEqual([
       'The end is missing: 1,200 more characters.',
     ]);
+  });
+});
+
+describe('the two buttons', () => {
+  /** The hub answers the oldest request, and the page has drawn it. */
+  async function answer(
+    { acts }: Pick<Awaited<ReturnType<typeof open>>['hub'], 'acts'>,
+    acted: Acted,
+    settle: () => Promise<unknown>
+  ) {
+    acts.shift()!(acted);
+    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
+  }
+
+  const view = (more: Partial<AgentSession> = {}) => open([], gantry(more));
+  const isOff = (button: HTMLElement | undefined) =>
+    button?.getAttribute('aria-disabled') === 'true';
+
+  it.each([
+    ['terminal', 'Show the terminal'],
+    ['vscode', 'Show VS Code'],
+    ['desktop', 'Show the Claude app'],
+    [null, 'Show its window'],
+  ] as const)('of a session in %s: "%s"', async (surface, name) => {
+    const { hub, tap, button } = await view({ surface });
+    expect(button('Open the folder')).toBeDefined();
+    await tap(name);
+    expect(hub.showSession.mock.calls).toEqual([[gantry().id]]);
+    expect(hub.openFolder).not.toHaveBeenCalled();
+  });
+
+  it('send one request for two taps, and say what they wait for', async () => {
+    const { hub, tap, button, all, settle } = await view();
+    await tap('Open the folder');
+    await tap('Open the folder');
+    await tap('Show the terminal');
+    expect(hub.openFolder.mock.calls).toEqual([[gantry().id]]);
+    expect(hub.showSession).not.toHaveBeenCalled();
+    expect(all('.session-acted')).toEqual(['Opening the folder.']);
+    for (const name of ['Show the terminal', 'Open the folder'])
+      expect(isOff(button(name))).toBe(true);
+    await answer(hub, { outcome: 'shown', program: 'file-manager' }, settle);
+    expect(all('.session-acted')).toEqual(['Explorer is in front.']);
+    await tap('Show the terminal');
+    expect(hub.showSession).toHaveBeenCalledTimes(1);
+    expect(all('.session-acted')).toEqual(['Looking for the window.']);
+  });
+
+  it('keep the focus while they wait', async () => {
+    const { hub, button, settle } = await view();
+    const show = button('Show the terminal')!;
+    show.focus();
+    show.click();
+    await settle();
+    await answer(hub, { outcome: 'behind', program: 'vscode' }, settle);
+    expect(document.activeElement).toBe(show);
+  });
+
+  it('tell a screen reader what came of it, in a place that was there before', async () => {
+    const { hub, page, tap, settle } = await view();
+    const place = page.querySelector('.session-side [role="status"]')!;
+    expect(textOf(place)).toBe('');
+    await tap('Show the terminal');
+    await answer(
+      hub,
+      { outcome: 'shown', program: 'windows-terminal' },
+      settle
+    );
+    expect(place.isConnected).toBe(true);
+    expect(textOf(place)).toBe(
+      'Windows Terminal is in front: the window that you used last. m-control cannot choose the tab: look for gantry.'
+    );
+  });
+
+  it('are in the head of the whole window, with their sentence below it', async () => {
+    const { hub, page, all, tap, settle } = await view();
+    await tap('Whole window');
+    expect(all('.session-head .session-acts button')).toEqual([
+      'Show the terminal',
+      'Open the folder',
+    ]);
+    expect(all('.session-acts')).toHaveLength(1);
+    await tap('Show the terminal');
+    await answer(hub, { outcome: 'not-found', program: null }, settle);
+    expect(textOf(page.querySelector('.session-says'))).toMatch(
+      /^m-control found no window for this session\. /
+    );
+  });
+
+  it('do nothing for a session that has ended, and while the hub does not answer', async () => {
+    const { hub, change, tap, button, settle } = await view();
+    const isNothing = async () => {
+      for (const name of ['Show the terminal', 'Open the folder']) {
+        expect(isOff(button(name))).toBe(true);
+        await tap(name);
+      }
+      expect(hub.acts).toEqual([]);
+    };
+    hub.state.set(SILENT);
+    await settle();
+    await isNothing();
+    hub.state.set(SIGNED_IN);
+    await change({ status: 'ended' });
+    await isNothing();
+  });
+});
+
+describe('what came of a tap', () => {
+  const OUTCOMES = [
+    ...SessionActed.shape.outcome.options,
+    ...(['unknown', 'not-allowed', 'fault'] as const),
+  ];
+  const PROGRAMS = [...SessionActed.shape.program.unwrap().options, null];
+
+  it('has a sentence for each word and program, and only one word says "in front"', () => {
+    for (const outcome of OUTCOMES)
+      for (const program of PROGRAMS)
+        for (const project of ['gantry', null]) {
+          const says = actedWords({ outcome, program }, project);
+          expect(says).toMatch(/^[A-Zm].+\.$/);
+          expect(says).not.toMatch(/undefined|null/);
+          expect(says.includes('in front')).toBe(outcome === 'shown');
+        }
+  });
+
+  it('names the program that stays behind, and what helps when no window was found', () => {
+    expect(actedWords({ outcome: 'behind', program: 'vscode' }, 'gantry')).toBe(
+      'Windows kept VS Code behind. Its button in the taskbar flashes.'
+    );
+    expect(actedWords({ outcome: 'not-found', program: null }, null)).toContain(
+      'open Windows Terminal first and start Claude in it'
+    );
+    expect(actedWords({ outcome: 'unknown', program: null }, null)).toContain(
+      'Nobody knows whether it was done'
+    );
   });
 });

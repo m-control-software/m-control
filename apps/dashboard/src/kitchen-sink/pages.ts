@@ -150,7 +150,10 @@ export const PAGES: Record<LayoutId, PageCase[]> = {
     { name: 'silent', state: { is: 'silent' }, place: [Board] },
     { name: 'nowhere', state: LIVE, place: [NoSuchPlace], at: '/nowhere' },
   ],
-  desktop: [...EVERYWHERE, ...openIn('question', 'forms', 'whole-window')],
+  desktop: [
+    ...EVERYWHERE,
+    ...openIn('question', 'forms', 'whole-window', 'whole-window-pressed'),
+  ],
   ultrawide: [...EVERYWHERE, ...openIn('question', 'whole-window')],
 };
 
@@ -181,6 +184,9 @@ export class MadeUpPage implements OnInit {
       pressed = 'ok',
       open,
     } = this.page();
+    /** What came of the button that was pressed. Without one it waits for ever. */
+    const came = open?.pressed?.[1];
+    const acted = came ? Promise.resolve(came) : new Promise(() => undefined);
     const elementInjector = Injector.create({
       parent: this.injector,
       providers: [
@@ -198,6 +204,8 @@ export class MadeUpPage implements OnInit {
             notices: signal(notices ?? []),
             close: () => undefined,
             openConversation: () => open?.conversation,
+            showSession: () => acted,
+            openFolder: () => acted,
           },
         },
         { provide: Now, useValue: { now: signal(NOW) } },
@@ -250,7 +258,9 @@ export class MadeUpPage implements OnInit {
         );
         const press = this.page().pressed
           ? '.step .btn'
-          : open?.isWholeStory && '.session-switch .pick:last-child';
+          : open?.pressed
+            ? `.session-acts .btn:${open.pressed[0] === 'window' ? 'first' : 'last'}-child`
+            : open?.isWholeStory && '.session-switch .pick:last-child';
         if (press)
           afterNextRender(
             () => this.here.querySelector<HTMLElement>(press)?.click(),

@@ -7,6 +7,7 @@ import type {
   ConversationResult,
   ConversationSaid,
 } from '@m-control/contracts';
+import type { Act, Acted } from '../hub/act-on-session';
 import type { Reason } from '../hub/conversation';
 import type { OpenConversation } from '../session/open-session';
 import { ago, session } from './sessions';
@@ -22,6 +23,8 @@ export interface MadeUpConversation {
   isWhole?: boolean;
   /** Its other side is shown. */
   isWholeStory?: boolean;
+  /** One of the two buttons was pressed, and this came of it. null: nothing yet. */
+  pressed?: [act: Act, acted: Acted | null];
 }
 
 let count = 0;
@@ -192,6 +195,37 @@ const WHY: Reason[] = [
   'not-allowed',
 ];
 
+/** Every sentence below the two buttons. Of a program, the one with the longest name that it has. */
+const PRESSED: NonNullable<MadeUpConversation['pressed']>[] = [
+  ['window', null],
+  ['folder', null],
+  ...(
+    [
+      ...(['windows-terminal', 'vscode', 'desktop'] as const),
+      ...(['console', 'file-manager'] as const),
+    ] as const
+  ).map((program): [Act, Acted] => [
+    program === 'file-manager' ? 'folder' : 'window',
+    { outcome: 'shown', program },
+  ]),
+  ...(['behind', 'asked'] as const).map((outcome): [Act, Acted] => [
+    'window',
+    { outcome, program: 'windows-terminal' },
+  ]),
+  ...(
+    [
+      ...([
+        'not-found',
+        'no-folder',
+        'not-local',
+        'ended',
+        'not-here',
+      ] as const),
+      ...(['demo', 'busy', 'failed', 'unknown', 'not-allowed'] as const),
+    ] as const
+  ).map((outcome): [Act, Acted] => ['window', { outcome, program: null }]),
+];
+
 export const conversations: MadeUpConversation[] = [
   {
     name: 'question',
@@ -304,5 +338,25 @@ export const conversations: MadeUpConversation[] = [
     conversation: conversationOf([PROMPT]),
     isWhole: true,
     isSilent: true,
+  },
+  ...PRESSED.map((pressed) => ({
+    name: `pressed-${pressed[0]}-${pressed[1]?.outcome ?? 'waits'}-${pressed[1]?.program ?? ''}`,
+    sessions: [asks],
+    conversation: conversationOf([PROMPT, ASK]),
+    pressed,
+  })),
+  {
+    name: 'whole-window-pressed',
+    sessions: [asks, ...two],
+    conversation: conversationOf([PROMPT, ASK]),
+    isWhole: true,
+    pressed: ['window', { outcome: 'not-found', program: null }],
+  },
+  {
+    name: 'whole-window-waits',
+    sessions: [works],
+    conversation: conversationOf([PROMPT]),
+    isWhole: true,
+    pressed: ['folder', null],
   },
 ];
