@@ -73,6 +73,11 @@ export interface HubStatus {
    * each agent that it is about. An older hub does not have this field: nobody knows then.
    */
   configNotUsed?: boolean;
+  /**
+   * true: this hub was started with CLAUDE_CONFIG_DIR, and that folder is none of the profiles in its
+   * config, so nothing there is read. An older hub does not have this field: nobody knows then.
+   */
+  claudeFolderNotRead?: boolean;
   /** What this hub found when it opened its store. An older one does not have this field. */
   store?: {
     /** Where the damaged store is that this hub replaced with an empty one. */

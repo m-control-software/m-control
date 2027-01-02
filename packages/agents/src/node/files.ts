@@ -43,6 +43,10 @@ export function sessionFilesIn(configDir: string): SessionFiles {
   };
 }
 
+/** Where a path leads. One that leads nowhere is what it says. */
+export const realPathOf = async (folder: string): Promise<string> =>
+  (await orNotThere(fs.realpath(folder))) ?? path.resolve(folder);
+
 /** A folder as it is called, and as the system calls it: the first can be a link or a short name. */
 export function namesOf(folder: string): string[] {
   try {

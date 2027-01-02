@@ -12,6 +12,11 @@ const END_BYTES = 256 * 1024;
 const MOST_LOOKS = 2000;
 /** For so long after a session did something, a log that is not there is looked for. */
 const SEARCH_MS = 5000;
+/** So often in a minute a newer log than the one that is known is looked for. Two changes of a session take it. */
+const MOST_SEARCHES = 12;
+const MINUTE_MS = 60_000;
+/** A dialog that has just opened is looked for twice: see `endOf()` in claude-registry.ts. */
+const YOUNG_MS = 1000;
 /** A log can be written by so much before its session file. */
 const BEFORE_MS = 1000;
 
@@ -65,6 +70,8 @@ interface Known {
   folder: string | null;
   /** What the session was at when its log was looked for, and since when that goes on. */
   searched: { readonly since: string | null; readonly from: number } | null;
+  /** When a newer one was looked for, in the last minute. */
+  searches: number[];
   read: (LookedAt & { readonly message: LastMessage | null }) | null;
   readonly told: Set<LogNotRead>;
 }
@@ -148,6 +155,7 @@ export class ClaudeLogs {
       agentId,
       folder: null,
       searched: null,
+      searches: [],
       read: null,
       told: new Set(),
     };
@@ -176,12 +184,18 @@ export class ClaudeLogs {
     // looks for another one all the time.
     const isNew = !before || before.since !== asked.since;
     if (!isNew && now - before.from >= SEARCH_MS) return best;
+    known.searches = known.searches.filter((at) => now - at < MINUTE_MS);
+    const isSpent = best !== null && known.searches.length >= MOST_SEARCHES;
+    // The wrong log could hide a wait.
+    const isYoung = isNew || now - before.from < YOUNG_MS;
+    if (isSpent && !(asked.isDialog && isYoung)) return best;
     this.folders ??= (await this.of.files.folders()) ?? [];
     const folders = this.folders.slice(0, MOST_LOOKS);
     const isFull = this.looks > 0 && this.looks + folders.length > MOST_LOOKS;
     if (isFull && !asked.isDialog) return best;
 
     if (isNew) known.searched = { since: asked.since, from: now };
+    if (best) known.searches.push(now);
     let fault: { error: unknown } | null = null;
     for (const folder of folders) {
       signal.throwIfAborted();

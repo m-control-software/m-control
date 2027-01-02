@@ -1,6 +1,7 @@
 import { type ChildProcess, execFileSync, spawn } from 'child_process';
 import { once } from 'events';
 import * as fs from 'fs';
+import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import type { AgentSession } from '@m-control/contracts';
@@ -205,6 +206,20 @@ async function follow(state: string, { port }: HubStatus) {
       ),
   };
 }
+/** A path whose reader waits for ever: a pipe into which nobody writes. */
+async function whatNeverAnswers(box: Box): Promise<string> {
+  if (!WINDOWS) {
+    const pipe = path.join(box.work, 'never');
+    execFileSync('mkfifo', [pipe]);
+    return pipe;
+  }
+  const pipe = `\\\\.\\pipe\\m-control-never-${process.pid}-${Date.now()}`;
+  const server = net.createServer((socket) => socket.on('error', () => {}));
+  server.listen(pipe);
+  await once(server, 'listening');
+  onTestFinished(() => void server.close());
+  return pipe;
+}
 const logOf = (box: Box, event: string) =>
   box.logLines().filter((line) => line.event === event);
 
@@ -309,6 +324,79 @@ describe('the sessions of Claude Code', { timeout: LIMIT }, () => {
       ['claude-2', 'config'],
     ]);
     expect(JSON.stringify(box.logLines())).not.toContain(MARK);
+  });
+
+  it('of the folder of CLAUDE_CONFIG_DIR are missing when no profile has it, and mctl says so', async () => {
+    const box = newBox();
+    const work = path.join(box.home, `${MARK}-work`);
+    const third = path.join(box.home, `${MARK}-third`);
+    writeProfiles(box, [{ dir: work }]);
+    for (const dir of [work, third]) fs.mkdirSync(dir);
+    const said = /http:[^]*CLAUDE_CONFIG_DIR[^]*are not shown/;
+    const start = async (named: string) => {
+      const extra = { CLAUDE_CONFIG_DIR: named };
+      const { status, stdout, stderr } = await box.mctl(['hub', 'start'], {
+        extra,
+      });
+      expect(status, stderr).toBe(0);
+      return stdout;
+    };
+    const first = await start(third);
+    expect(first).toMatch(said);
+    // From a terminal without the variable, and from a start that finds it running.
+    const { stdout } = await box.mctl(['hub', 'status']);
+    expect(stdout).toContain('CLAUDE_CONFIG_DIR');
+    expect((await box.mctl(['hub', 'start'])).stdout).toMatch(said);
+    expect(logOf(box, 'claude-folder-not-read')).toHaveLength(1);
+    expect(first + stdout + JSON.stringify(box.logLines())).not.toContain(
+      `${MARK}-third`
+    );
+    await box.mctl(['hub', 'stop']);
+
+    // By another path to a folder that the list has.
+    const link = path.join(box.home, 'link');
+    fs.symlinkSync(work, link, 'junction');
+    expect(await start(link)).not.toContain('CLAUDE_CONFIG_DIR');
+  });
+
+  it('are read next to one whose file hangs, and the hub stops all the same', async () => {
+    const box = newBox();
+    const never = await whatNeverAnswers(box);
+    const hub = await box.started({
+      TRIAL_FAULT: 'hanging-file',
+      TRIAL_NEVER: never,
+    });
+    const client = await follow(box.state, hub);
+    const [one, other] = [
+      await newClaude(configOf(box)),
+      await newClaude(configOf(box)),
+    ];
+    one.says({ status: 'busy', name: 'one' });
+    other.says({ status: 'busy', name: 'other' });
+    await client.seesAll(2, { status: 'working' });
+
+    fs.writeFileSync(box.inState('hangs'), `${one.pid}.json`);
+    const sees = (title: string, status: AgentSession['status']) =>
+      until(
+        `${title} is ${status}`,
+        () =>
+          client.all().some((s) => s.title === title && s.status === status),
+        30_000
+      );
+    await sees('one', 'stale');
+    other.says({
+      status: 'waiting',
+      waitingFor: 'permission prompt',
+      name: 'other',
+    });
+    await sees('other', 'awaiting-permission');
+    expect(logOf(box, 'source-failed')).toEqual([]);
+
+    const stop = await box.mctl(['hub', 'stop']);
+    // What is ended by force is told on stderr.
+    expect(stop).toMatchObject({ status: 0, stderr: '' });
+    expect(logOf(box, 'stopped')).toHaveLength(1);
+    expect(logOf(box, 'stop-too-slow')).toEqual([]);
   });
 
   it('of whoever runs the tests are never read by a hub of a test', async () => {

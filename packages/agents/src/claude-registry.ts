@@ -10,6 +10,7 @@ import {
 import { counts, type LastMessage } from './claude-log';
 import { ClaudeLogs, type LogFiles, type LogNotRead } from './claude-logs';
 import type { Found, HeldSession, Missing, NotRead, Reading } from './facts';
+import { Patience } from './patience';
 import { type Processes, processIs, type Started } from './processes';
 import type { Clock, Source } from './sources';
 
@@ -46,6 +47,8 @@ export interface RegistryOf extends Pick<Source, 'name' | 'profile' | 'label'> {
   /** The end of the log of this process is not known. Told once for each session and word. */
   onLogNotRead(pid: number, because: LogNotRead): void;
   readonly processes: Processes;
+  /** What all profiles of a hub share. Without it, this one has its own. */
+  readonly patience?: Patience;
   readonly clock: Clock;
   readonly platform: NodeJS.Platform;
   /** Every name of the home folder of the user. */
@@ -94,11 +97,15 @@ class Registry {
   /** The files of the first look that nobody was told of yet. null: there was no look. */
   private waiting: { pids: Set<number>; readonly until: number } | null = null;
 
+  private readonly files: SessionFiles;
   private readonly logs: ClaudeLogs;
   private readonly watched = new Map<number, Watched>();
 
   constructor(private readonly of: RegistryOf) {
-    const { logs: files, clock, onLogNotRead: onNotRead } = of;
+    const { name, clock, onLogNotRead: onNotRead } = of;
+    const { patience = new Patience(clock) } = of;
+    this.files = filesWith(patience, name, of.files);
+    const files = logsWith(patience, name, of.logs);
     this.logs = new ClaudeLogs({ files, clock, onNotRead });
   }
 
@@ -148,7 +155,7 @@ class Registry {
   private async list(): Promise<number[] | null> {
     let names: readonly string[] | null;
     try {
-      names = await this.of.files.names();
+      names = await this.files.names();
     } catch (err) {
       throw cannotRead(err);
     }
@@ -194,13 +201,13 @@ class Registry {
     pid: number,
     signal: AbortSignal
   ): Promise<SessionFile | null | 'no file'> {
-    const { files, homes } = this.of;
+    const { files } = this;
     try {
       const found = await files.look(nameOf(pid));
       if (found === null) return 'no file';
       if (found.bytes > LARGEST_BYTES) return null;
       const content = await files.read(nameOf(pid), signal);
-      return content === null ? 'no file' : parseFile(content, homes);
+      return content === null ? 'no file' : parseFile(content, this.of.homes);
     } catch {
       // Which one is told by its PID. The error can hold the path.
       return null;
@@ -333,6 +340,36 @@ function whatDialogIs(
   if (last.is === 'open') return isSoon ? 'called' : 'open';
   // Something worked until long after the end, such as a helper, and can be waiting for this dialog.
   return isSoon || !isAtWork ? last.is : 'open';
+}
+
+/** The files of one profile. Its list has only the limit of the whole read: nothing can be shown without it. */
+function filesWith(
+  patience: Patience,
+  profile: string,
+  files: SessionFiles
+): SessionFiles {
+  const key = (name: string) => `${profile} ${name}`;
+  return {
+    names: () => files.names(),
+    look: (name) => patience.wait(key(name), () => files.look(name)),
+    read: (name, signal) =>
+      patience.wait(key(name), () => files.read(name, signal)),
+  };
+}
+
+function logsWith(
+  patience: Patience,
+  profile: string,
+  logs: LogFiles
+): LogFiles {
+  const key = (...names: string[]) => [profile, 'log', ...names].join(' ');
+  return {
+    folders: () => patience.wait(key(), () => logs.folders()),
+    look: (folder, name) =>
+      patience.wait(key(folder, name), () => logs.look(folder, name)),
+    readEnd: (folder, name, bytes) =>
+      patience.wait(key(folder, name), () => logs.readEnd(folder, name, bytes)),
+  };
 }
 
 const differ = (a: string | null, b: string | null) =>

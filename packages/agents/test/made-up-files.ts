@@ -2,6 +2,7 @@ import type { RegistryOf, SessionFiles } from '../src/claude-registry';
 import { claudeRegistry } from '../src/claude-registry';
 import type { LogFiles, LogNotRead } from '../src/claude-logs';
 import { type Fault, Sources } from '../src/index';
+import type { Patience } from '../src/patience';
 import type { Processes, Started } from '../src/processes';
 import { FakeClock } from './fake-clock';
 import { HUB, START } from './readings';
@@ -29,6 +30,8 @@ export class MadeUp implements SessionFiles, Processes {
   /** The start time of each process that is there. */
   running: Record<number, Started> = {};
   isStartingNow = false;
+  /** Two of them can share one, as two profiles of a hub. */
+  patience?: Patience;
   /** Every file that was read. */
   opened: string[] = [];
   listings = 0;
@@ -39,6 +42,8 @@ export class MadeUp implements SessionFiles, Processes {
   /** The id of every session whose log was read. */
   logsRead: string[] = [];
   logsNotRead: [number, LogNotRead][] = [];
+  /** By name of a file or id of a session: what a read of it waits for. */
+  hangs: Record<string, Promise<void>> = {};
   private isOpen = false;
 
   readonly source = (
@@ -54,6 +59,7 @@ export class MadeUp implements SessionFiles, Processes {
       logs: this.logFiles,
       onLogNotRead: (pid, because) => this.logsNotRead.push([pid, because]),
       processes: this,
+      patience: this.patience,
       clock: this.clock,
       platform,
       homes: ['/home/somebody'],
@@ -79,6 +85,7 @@ export class MadeUp implements SessionFiles, Processes {
   };
   read = async (name: string, signal: AbortSignal) => {
     if (name.endsWith('.key')) throw new Error(`${name} was opened`);
+    if (name in this.hangs) await this.hangs[name];
     if (this.isOpen) throw new Error('two files are open');
     this.opened.push(name);
     this.isOpen = true;
@@ -105,8 +112,9 @@ export class MadeUp implements SessionFiles, Processes {
       return { isFile: true, bytes, changedAt: Infinity };
     },
     readEnd: async (_folder, name) => {
-      if (this.isOpen) throw new Error('two files are open');
       const id = name.slice(0, -'.jsonl'.length);
+      if (id in this.hangs) await this.hangs[id];
+      if (this.isOpen) throw new Error('two files are open');
       this.logsRead.push(id);
       this.isOpen = true;
       try {
