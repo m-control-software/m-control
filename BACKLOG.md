@@ -292,7 +292,8 @@ holds that item back.
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 - [x] **O-28** · **Answered on 2027-01-02: C, both parts of B-202, and at once.** He works most with Grok Build (Cursor) and Claude Code, and less often with GitHub Copilot and Codex. He was told that part 2 alone changes nothing on the board where a policy blocks the hooks of Claude Code, and that Grok Build has no tiles yet.
   **Also answered: the order after it is B-205, B-204, B-206.** He uses the desktop app of Grok Build, its Agents window. Codex is not on the company laptop; he plans it on his private computer, also to work on m-control, so B-206 is wanted. A hook alone may make a tile wait, marked "probably".
-- [ ] **O-29** · **Run the probe of Grok Build on the company laptop (B-205, #99), about 10 minutes.** Not the version of 24db3b2: wait until the orchestrator says that the new one has passed its check. Its report decides what B-205 can show. Then three questions of the design wait for an answer.
+- [ ] **O-29** · **Run the probe of Grok Build on the company laptop (B-205, #99), about 10 minutes.** The version to run is 9154a60: written by Opus, checked by Fable with made-up data, harmless there, and never run against the real app. In the checkout, with `git status --short` empty: `git fetch origin`, `git switch --detach 9154a60`,
+  `node scripts/probe-grok-build.mjs`, then `git switch main`. The guide is `docs/prompts/grok-build-probe.md` there. He hands over the report as a file, and of the list at the end only words of the app. It decides what B-205 can show. Then three questions of the design wait for an answer.
 - [ ] **O-30** · **Any computer: delete the branches that are done.** `git push origin --delete b-143-leftovers-of-b-108 b-108-probe b-142-probe`. The cloud may not delete branches. After the merges of #90 and #93 theirs too.
 
 ---
