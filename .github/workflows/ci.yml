@@ -92,7 +92,10 @@ jobs:
       matrix:
         include:
           - part: checks
-            verify: --skip=test-integration
+            verify: --skip=test-integration --skip=smoke-kiosk --skip=smoke-install
+          # What clicks on the real screen, or opens windows there. It builds for itself.
+          - part: desktop
+            verify: --only=install --only=build --only=smoke-kiosk --only=smoke-install
           - part: tests 1 of 3
             verify: --only=install --only=test-integration --shard=1/3
           - part: tests 2 of 3
