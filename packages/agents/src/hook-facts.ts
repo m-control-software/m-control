@@ -30,6 +30,10 @@ interface Ask {
   /** When the first event arrived that said so, and when the last one did. Never a time of the event itself. */
   readonly since: number;
   readonly at: number;
+  /** The same as `at`, by the clock that nobody can set. */
+  readonly elapsed: number;
+  /** A read that began after it has been taken. What is new in the next one has happened after it, for sure. */
+  readonly isRead: boolean;
   /** The requests that were open when it arrived. It is about them, whatever the clock of the day says. */
   readonly open: readonly string[];
 }
@@ -88,6 +92,8 @@ export function hear(
     adds: says.adds || old?.adds === true,
     since: old?.adds ? old.since : at,
     at,
+    elapsed,
+    isRead: isLate,
     open: isLate ? [] : (seen?.requests ?? []).map(({ key }) => key),
   };
   const others = before?.asks.filter((one) => one !== old) ?? [];
@@ -106,15 +112,21 @@ export function afterReading(
   // What was asked was what the files showed, and that is closed. The event can have come a moment later.
   if (before.files?.isOpen && !files.isOpen) return null;
   const isOther = before.files?.work !== files.work;
-  // That it was read after the event is not enough: a turn can begin and ask between two reads.
-  const isNewsAfter = ({ at }: Ask) =>
+  // For the first read after the event, only the times can tell: a turn can begin and ask between two reads.
+  const isNewsAfter = ({ at, isRead }: Ask) =>
     isOther &&
-    (reading.since === null ? before.files !== null : isAfter(reading, at));
-  const asks = before.asks.filter((ask) =>
-    files.isOpen
-      ? open.some((request) => isAbout(ask, request))
-      : !isNewsAfter(ask)
-  );
+    (isRead ||
+      (reading.since === null ? before.files !== null : isAfter(reading, at)));
+  const asks = before.asks
+    .filter((ask) =>
+      files.isOpen
+        ? open.some((request) => isAbout(ask, request))
+        : !isNewsAfter(ask)
+    )
+    .map((ask) => ({
+      ...ask,
+      isRead: ask.isRead || seen.at.elapsed > ask.elapsed,
+    }));
   return { asks, files };
 }
 

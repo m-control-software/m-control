@@ -189,6 +189,15 @@ describe('checkHub', () => {
     ).rejects.toThrow('A browser that changes a limit');
   });
 
+  it('leaves no timer behind: the installer waits for the end of its process', async () => {
+    const timers = () =>
+      process.getActiveResourcesInfo().filter((what) => what === 'Timeout')
+        .length;
+    const before = timers();
+    await checkHub(ROUTES, handlers, page());
+    expect(timers()).toBe(before);
+  });
+
   it('is not content when the event of a hook reaches no session', async () => {
     await expect(
       checkHub(
