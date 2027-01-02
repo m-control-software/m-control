@@ -110,7 +110,7 @@ The `mctl` that the user runs every day is a copy of one commit (ADR-0016), so
 nothing you do in a checkout changes it. To try a change, run the bundle of the
 checkout. Run the installer (`scripts/install.ps1`, `scripts/install.sh`) only when
 the user asks: it also replaces a hub that runs. It asks a question about a download, so say `-Window yes` or `-Window no`, as the user has said.
-Never run `mctl autostart on` or `off` unless the user asks. On Windows, run it with `pwsh -File`, and neither it
+Never run `mctl autostart on` or `off`, or `mctl hub hooks install` or `remove`, unless the user asks: they change Windows and the settings of Claude Code. On Windows, run it with `pwsh -File`, and neither it
 nor `mctl hub start` in a pipeline or in Windows PowerShell 5.1: whoever reads the output there waits
 until the hub ends.
 Never edit files in `~/.m-control/app`.
