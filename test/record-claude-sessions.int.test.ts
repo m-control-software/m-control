@@ -28,6 +28,7 @@ interface Situation {
   name: string;
   title: string;
   app?: boolean;
+  hooks?: boolean;
   session?: boolean;
 }
 interface Script {
@@ -341,7 +342,7 @@ describe('the guide', () => {
       },
     };
 
-    const steps = script.SITUATIONS.filter((s) => !s.app);
+    const steps = script.SITUATIONS.filter((s) => !s.app && !s.hooks);
     for (const [i, s] of steps.entries()) {
       if (i > 0) await run.see(`Step ${i + 1} of 19`);
       const text = await run.see('[Enter] start this step');
@@ -483,6 +484,97 @@ describe('the guide', () => {
     ]);
   }, 120_000);
 
+  it('records what the hooks say, in a config folder of its own', async () => {
+    const mine = fs.readdirSync(config, { recursive: true });
+    const run = new Run(['--part=hooks']);
+    await run.see('Step 1 of', 90);
+    const base = path.join(home, 'm-control-recording');
+    const step = await run.see('[Enter] start this step');
+    expect(step).toContain('CLAUDE_CONFIG_DIR');
+    expect(step).toContain('config-1');
+    expect(step).not.toContain('--setting-sources');
+    run.press();
+    await run.see('Recording.');
+
+    // Claude Code, which reads the settings of that folder.
+    config = path.join(base, 'config-1');
+    fs.mkdirSync(path.join(config, 'sessions'));
+    const claude = new Session(path.join(base, 'play-1'), 'aaaaaaaa-1111');
+    await run.records('the session', isStart);
+    const settings = JSON.parse(
+      fs.readFileSync(path.join(config, 'settings.json'), 'utf8')
+    );
+    expect(Object.keys(settings)).toEqual(['hooks']);
+    /** Runs the handler of an event, with a marked text in every value. */
+    const fires = async (event: string, more: object = {}) => {
+      const [{ hooks }] = settings.hooks[event];
+      const child = started(hooks[0].args, { cwd: home });
+      let said = '';
+      for (const stream of [child.stdout!, child.stderr!])
+        stream.on('data', (d: Buffer) => (said += d));
+      child.stdin!.end(
+        JSON.stringify({
+          session_id: 'aaaaaaaa-1111',
+          hook_event_name: event,
+          cwd: `/work/${MARK}`,
+          prompt: MARK,
+          message: MARK,
+          [`/home/${MARK}`]: MARK,
+          ...more,
+        })
+      );
+      expect(await new Promise((done) => child.on('close', done))).toBe(0);
+      expect(said).toBe('');
+    };
+    await fires('PermissionRequest', { tool_input: { command: MARK } });
+    await fires('Notification', { notification_type: 'permission_prompt' });
+    await fires('Stop', { hook_event_name: `${MARK} has stopped` });
+    await fires('Stop', { session_id: 'zzzzzzzz-9999' });
+    await run.records('both events', (l) => l.hook !== undefined, 2);
+    await claude.end('removed');
+    run.press('q');
+    await run.see('Stop here?');
+    run.press('y');
+    // The names that it does not know: that of the prompt, and one from the session file.
+    for (const name of ['peerToken', 'prompt']) {
+      await run.see(name);
+      await run.see('Keep it?');
+      run.press('n');
+    }
+    expect(await run.exit()).toBe(0);
+
+    const { recording } = run;
+    expect(recording.filter((l) => l.hook)).toMatchObject([
+      {
+        hook: 'PermissionRequest',
+        session: 'S1',
+        payload: [
+          'cwd',
+          'hook_event_name',
+          'message',
+          'session_id',
+          'tool_input',
+        ],
+      },
+      { hook: 'Notification', session: 'S1', type: 'permission_prompt' },
+    ]);
+    expect(run.text + JSON.stringify(recording)).not.toContain(MARK);
+    expect(
+      script.problemsOfRecording(
+        fs.readFileSync(run.file, 'utf8'),
+        path.basename(run.file)
+      )
+    ).toEqual([]);
+    // No raw payload is in a file, and the folder of the user is as it was.
+    const written = fs
+      .readdirSync(base, { recursive: true, encoding: 'utf8' })
+      .filter((file) => fs.statSync(path.join(base, file)).isFile())
+      .map((file) => fs.readFileSync(path.join(base, file), 'utf8'));
+    expect(written.join()).not.toContain(`/work/${MARK}`);
+    const user = path.join(home, '.claude');
+    expect(fs.readdirSync(user, { recursive: true })).toEqual(mine);
+  }, 120_000);
+
   it('keeps what it has when the window is closed in the middle of a step', async () => {
     const run = new Run(['--only=turn']);
     await run.see('[Enter] start this step', 90);
@@ -576,7 +668,11 @@ describe('the parts', () => {
     expect(names('--part=terminal')).toEqual(names());
     expect(names('--part=apps')).toEqual(['desktop-app', 'vscode']);
     expect(names('--part=short')).toHaveLength(9);
-    expect(new Set(script.SITUATIONS.map((s) => s.name)).size).toBe(21);
+    expect(names('--part=hooks')).toEqual(
+      expect.arrayContaining(['permission-given', 'no-person', 'auto-mode'])
+    );
+    expect(names('--part=hooks')).toHaveLength(14);
+    expect(new Set(script.SITUATIONS.map((s) => s.name)).size).toBe(25);
   });
   it('are nothing for a name that is none', () => {
     for (const wrong of [

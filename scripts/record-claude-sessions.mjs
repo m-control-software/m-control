@@ -5,7 +5,12 @@
 //   node scripts/record-claude-sessions.mjs                 the terminal, 19 situations
 //   node scripts/record-claude-sessions.mjs --part=apps     the desktop app and VS Code
 //   node scripts/record-claude-sessions.mjs --part=short    the nine that B-109 needs
+//   node scripts/record-claude-sessions.mjs --part=hooks    what its hooks say, for B-202
 //   node scripts/record-claude-sessions.mjs --only=<name>[,<name> ...]
+//
+// For the hooks, Claude Code gets a config folder of its own, `config-<n>` next to `play-<n>`, with this
+// script as its hook. So the settings of the user stay as they are, and no session of his is in it. A hook
+// hands over three words and the names of the fields of its payload, in memory: `tellHook`.
 //
 // It needs Node 20 or newer and only this one file. It writes
 // ~/m-control-recording/claude-code-sessions-<n>.jsonl and makes the empty folder
@@ -27,7 +32,9 @@
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -69,6 +76,32 @@ export const WORDS = {
   ],
   entrypoint: ['cli', 'claude-vscode', 'claude-desktop'],
   kind: ['interactive', 'background'],
+  /** The events for which a recording of hooks has an entry in the settings. */
+  hook: [
+    'PermissionRequest',
+    'PermissionDenied',
+    'Notification',
+    'PostToolUse',
+    'Stop',
+    'StopFailure',
+    'Interrupt',
+  ],
+  notification: [
+    'permission_prompt',
+    'idle_prompt',
+    'auth_success',
+    'auth_storage_failure',
+    'elicitation_dialog',
+    'elicitation_url_dialog',
+    'elicitation_complete',
+    'elicitation_response',
+    'agent_needs_input',
+    'agent_completed',
+    'quota_auto_resume_fired',
+    'quota_auto_resume_stale',
+    'quota_auto_resume_disabled',
+    'plugin_notification',
+  ],
   type: [
     'user',
     'assistant',
@@ -172,6 +205,12 @@ export const WORDS = {
 /** The model that Claude Code names for a line that it wrote itself. */
 const OWN_MODEL = '<synthetic>';
 
+/** The names of the fields in the payload of a hook. A line has those that were there, and no value of one. */
+const HOOK_FIELDS =
+  'agent_id agent_type background_tasks context_window cwd duration_ms effort error error_details hook_event_name last_assistant_message mcp_server message model notification_type permission_mode permission_suggestions prompt_id reason scratchpad_dir session_crons session_id source stop_hook_active title tool_input tool_name tool_response tool_use_id transcript_path via'.split(
+    ' '
+  );
+
 /**
  * Names of fields that are known and dropped: the last line of a recording lists them
  * without a question. These must never become fields that are kept:
@@ -191,6 +230,8 @@ export const DROPPED = {
     'container context_management diagnostics id output_config role stop_details stop_sequence type usage'.split(
       ' '
     ),
+  /** None: each name is in the line of its event, or nobody has seen it yet. */
+  hook: [],
 };
 
 /**
@@ -314,7 +355,7 @@ const LINES = {
       format: among([1]),
       os: among(['windows', 'linux', 'macos']),
       everyMs: whole(1, 60_000),
-      part: among(['terminal', 'apps', 'short', 'only']),
+      part: among(['terminal', 'apps', 'short', 'hooks', 'only']),
       startTimes: flag,
       madeUp: listOf(like(/^[\x20-\x7e]{1,200}$/), 20),
     },
@@ -361,6 +402,15 @@ const LINES = {
       stopped: isTrue,
     },
   },
+  hook: {
+    needs: {
+      at,
+      hook: word('hook'),
+      session: like(new RegExp(`^S${P}$`)),
+      payload: listOf(among(HOOK_FIELDS), 60),
+    },
+    can: { type: word('notification') },
+  },
   notKept: { needs: { at, notKept: whole(1, 1_000_000) } },
   fault: {
     needs: { at, fault: like(/^[A-Z][A-Z0-9_]{1,40}$/) },
@@ -376,7 +426,8 @@ const LINES = {
       names: listOf(like(NAME), 500),
       dropped: (v) =>
         isPlain(v) &&
-        Object.keys(v).join() === 'file,log,message' &&
+        // The recordings from before B-202 have no hooks.
+        /^file,log,message(,hook)?$/.test(Object.keys(v).join()) &&
         Object.values(v).every(listOf(like(NAME), 1000)),
       droppedOther: whole(0, 1_000_000),
     },
@@ -504,7 +555,12 @@ class Maker {
   #starts = standIns('T');
   /** Raw word -> `{ as, field }`. */
   #others = new Map();
-  #dropped = { file: new Set(), log: new Set(), message: new Set() };
+  #dropped = {
+    file: new Set(),
+    log: new Set(),
+    message: new Set(),
+    hook: new Set(),
+  };
 
   constructor(startedAt, isPlay) {
     this.#startedAt = startedAt;
@@ -625,6 +681,7 @@ class Maker {
         file: kept('file'),
         log: kept('log'),
         message: kept('message'),
+        ...(kept('hook').length > 0 && { hook: kept('hook') }),
       },
       droppedOther: names.filter(([, keep]) => !keep).length,
     };
@@ -958,6 +1015,8 @@ export class Recorder {
   #processes = new Map();
   /** Id of a session that is in `play` now -> its log. */
   #logs = new Map();
+  /** Events of hooks whose session is not known to be ours. Nothing of them is told. */
+  #heard = [];
   #logLines = 0;
   #lastSearch = -Infinity;
   /** PID, or nothing -> the faults that were told. */
@@ -1079,6 +1138,35 @@ export class Recorder {
     });
   }
 
+  /** What `tellHook` has handed over: three words, and the names of the fields. */
+  hook({ event, session, kind, names }) {
+    const heard = { at: this.#at, event, session, kind, names };
+    // The file of its session first, as it is at this moment.
+    this.look();
+    this.#heard.push(heard);
+    if (this.#heard.length > MAX_OTHER) this.#heard.shift();
+    this.#tellHooks();
+  }
+
+  #tellHooks() {
+    this.#heard = this.#heard.filter(({ at, event, session, kind, names }) => {
+      if (!this.#logs.has(session)) return true;
+      const isKnown = (name) => HOOK_FIELDS.includes(name);
+      this.#make.drop(
+        'hook',
+        names.filter((name) => !isKnown(name))
+      );
+      this.#out({
+        at,
+        hook: this.#make.word('hook', event),
+        session: this.#make.session(session),
+        ...(kind !== null && { type: this.#make.word('notification', kind) }),
+        payload: names.filter(isKnown).sort(),
+      });
+      return false;
+    });
+  }
+
   look() {
     let names = [];
     this.#guarded(undefined, () => {
@@ -1097,6 +1185,7 @@ export class Recorder {
     for (const pid of pids) this.#guarded(pid, () => this.#look(pid, 'timer'));
     this.#lookAtLogs();
     this.#lookAtProcesses();
+    this.#tellHooks();
   }
 
   #look(pid, by) {
@@ -1414,10 +1503,14 @@ const YES =
   'choose the first line, which is only "Yes". Not a longer one that begins with "Yes".';
 const LONG = 'Write a story of 3000 words about a ship. Do not use any tool.';
 
+/** A command that nobody has to allow before in these steps, and that leaves nothing but a folder. */
+const ASKS = `--settings '{"permissions":{"ask":["Bash(mkdir:*)"]}}'`;
+
 /**
  * `steps` are what the owner does after Enter, and `sees` is what has to appear. A step
  * in a list of its own is a text to copy. `session`: the session of the first situation
- * has to run. `live` are texts for the moment in which something appears.
+ * has to run. `live` are texts for the moment in which something appears. `hooks`: only in the part for hooks.
+ * `anyMode`: the session need not be in the mode in which it asks.
  */
 export const SITUATIONS = [
   {
@@ -1571,6 +1664,21 @@ export const SITUATIONS = [
     ],
   },
   {
+    name: 'helper-in-background',
+    hooks: true,
+    title: 'A helper asks, and the answer of the chat has ended',
+    session: true,
+    sees: ['waiting', 'idle'],
+    steps: [
+      'In Claude Code, send:',
+      [
+        'Start one subagent in the background with this task: create a file named g.txt with the word test in it. Do not wait for it. Say only: started.',
+      ],
+      `It says "started", and the subagent asks for your permission. Wait 10 seconds. Then ${YES}`,
+      'Wait until it has finished.',
+    ],
+  },
+  {
     name: 'menu',
     title: 'A menu that you open and close',
     session: true,
@@ -1687,6 +1795,72 @@ export const SITUATIONS = [
       'When it has finished: close VS Code.',
     ],
   },
+  {
+    name: 'no-person',
+    hooks: true,
+    title: 'Nobody can be asked',
+    sees: ['new-file', 'busy', 'process-gone'],
+    steps: [
+      'In the second window, type these two lines:',
+      [
+        '{cd}',
+        '{claude} -p "Create a file named h.txt with the word test in it. Then write a story of 300 words about a train."',
+      ],
+      'Wait until it has ended by itself.',
+    ],
+  },
+  {
+    name: 'auto-mode',
+    hooks: true,
+    anyMode: true,
+    title: 'Auto mode, with a command that it asks about all the same',
+    sees: ['new-file', 'waiting', 'idle', 'process-gone'],
+    steps: [
+      'In the second window, type these two lines:',
+      ['{cd}', `{program} --permission-mode auto ${ASKS}`],
+      'In Claude Code, send:',
+      ['Run these two commands, one after the other: ls, and mkdir three.'],
+      'It runs the first one without a question, and asks for the second. Wait 10 seconds. Then allow it once.',
+      'When it has finished, send:',
+      ['/exit'],
+    ],
+  },
+  {
+    name: 'auto-mode-dialog',
+    hooks: true,
+    anyMode: true,
+    title: 'Auto mode cannot check, and asks what to do',
+    sees: ['new-file', 'waiting', 'waiting', 'idle', 'process-gone'],
+    steps: [
+      'This is only for a service that does not pass the check on. With any other one, skip this step.',
+      'In the second window, type these two lines:',
+      ['{cd}', '{program} --permission-mode auto'],
+      'In Claude Code, send:',
+      ['Run this command: curl -s http://127.0.0.1:9/nothing'],
+      'It says that auto mode cannot check actions. Wait 10 seconds. Then press Enter, to stay in auto mode.',
+      'It asks for your permission. Wait 10 seconds. Then allow it once.',
+      'When it has finished, send:',
+      ['/exit'],
+    ],
+  },
+];
+
+/** What is played for the hooks. */
+const HOOKS = [
+  'new-session',
+  'permission-given',
+  'permission-denied',
+  'question',
+  'esc-in-answer',
+  'two-requests',
+  'helper-permission',
+  'helper-in-background',
+  'menu',
+  'normal-end',
+  'failed-turn',
+  'no-person',
+  'auto-mode',
+  'auto-mode-dialog',
 ];
 
 const SHORT = [
@@ -1850,6 +2024,7 @@ class Guide {
   #watcher = new Watcher();
   #live = {};
   #warned = false;
+  #anyMode = false;
   #wait;
   /** Name -> 'recorded' | 'skipped', and what was not seen. */
   results = new Map();
@@ -1878,7 +2053,7 @@ class Guide {
         '\n>> The beginning of this chat is not in the recording. Go on with this step, and please say so when you hand the file over.'
       );
     const { mode } = this.#watcher;
-    if (mode && mode !== 'default' && !this.#warned) {
+    if (mode && mode !== 'default' && !this.#warned && !this.#anyMode) {
       this.#warned = true;
       this.#say(
         '\n>> This session may not ask you before it does something. Choose the mode in which it asks: in a window with PowerShell, press Shift+Tab in Claude Code until it shows the manual mode, or no mode, under the input line. Then play this step again: type r here.'
@@ -1932,6 +2107,7 @@ class Guide {
         return first;
       }
       this.#watcher.saw = [];
+      this.#anyMode = s.anyMode === true;
       this.#live = { ...s.live };
       this.#recorder.mark('begin', s.name, attempt);
       this.#say('Recording. Now do the steps.');
@@ -2010,18 +2186,19 @@ class Guide {
 // ----- The run ----------------------------------------------------------------------------------
 
 const USAGE = [
-  'Usage: node record-claude-sessions.mjs [--part=terminal|apps|short]',
+  'Usage: node record-claude-sessions.mjs [--part=terminal|apps|short|hooks]',
   '       node record-claude-sessions.mjs --only=<name>[,<name> ...]',
   `Names: ${SITUATIONS.map((s) => s.name).join(', ')}`,
 ].join('\n');
 
 /** `{ part, situations }`, or `{ wrong }` with what to say. */
 export function chosen(argv) {
-  const terminal = SITUATIONS.filter((s) => !s.app);
+  const terminal = SITUATIONS.filter((s) => !s.app && !s.hooks);
   const parts = {
     terminal,
     apps: SITUATIONS.filter((s) => s.app),
     short: terminal.filter((s) => SHORT.includes(s.name)),
+    hooks: SITUATIONS.filter((s) => HOOKS.includes(s.name)),
   };
   if (argv.length === 0) return { part: 'terminal', situations: terminal };
   const [, option, value] = /^--(part|only)=(.+)$/.exec(argv[0]) ?? [];
@@ -2061,6 +2238,66 @@ function makePlace(home) {
   }
 }
 
+// ----- Hooks ------------------------------------------------------------------------------------
+
+/**
+ * What Claude Code runs for an event in a recording of hooks: this script again. It picks three words, each only
+ * when it has the shape of one, and the names of the fields, and hands them to the recorder. Nothing of the payload
+ * is written to a file, and whatever goes wrong, Claude Code hears nothing of it.
+ */
+async function tellHook(address) {
+  let text = '';
+  for await (const chunk of process.stdin) text += chunk;
+  const payload = JSON.parse(text);
+  const wordIn = (v) =>
+    typeof v === 'string' && /^[\w-]{1,128}$/.test(v) ? v : null;
+  const said = {
+    event: wordIn(payload.hook_event_name),
+    session: wordIn(payload.session_id),
+    kind: wordIn(payload.notification_type),
+    names: Object.keys(payload)
+      .filter((name) => NAME.test(name))
+      .slice(0, 60),
+  };
+  const socket = net.connect(address);
+  await once(socket, 'connect');
+  socket.end(JSON.stringify(said));
+  await once(socket, 'close');
+}
+
+/** A config folder for Claude Code with one hook, and who listens to it. */
+function makeHooks(config, onHook) {
+  fs.mkdirSync(config);
+  const address =
+    process.platform === 'win32'
+      ? `\\\\.\\pipe\\m-control-recording-${process.pid}`
+      : path.join(config, 'hooks.sock');
+  const server = net.createServer((socket) => {
+    let text = '';
+    socket.on('data', (chunk) => (text += chunk));
+    socket.on('error', () => undefined);
+    socket.on('end', () => {
+      const said = JSON.parse(text);
+      if (said.event !== null && said.session !== null) onHook(said);
+    });
+  });
+  server.listen(address);
+  const handler = {
+    type: 'command',
+    command: process.execPath,
+    args: [fileURLToPath(import.meta.url), '--hook-to', address],
+    timeout: 5,
+  };
+  const hooks = Object.fromEntries(
+    WORDS.hook.map((event) => [event, [{ hooks: [handler] }]])
+  );
+  fs.writeFileSync(
+    path.join(config, 'settings.json'),
+    JSON.stringify({ hooks }, null, 2)
+  );
+  return server;
+}
+
 async function main() {
   const home = os.homedir();
   const windows = process.platform === 'win32';
@@ -2077,7 +2314,7 @@ async function main() {
   if (Number(process.versions.node.split('.')[0]) < 20)
     stopWith(2, 'This needs Node 20 or newer: https://nodejs.org');
 
-  const config = process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+  const isOfHooks = part === 'hooks' || situations.some((s) => s.hooks);
   let place;
   try {
     place = makePlace(home);
@@ -2088,6 +2325,9 @@ async function main() {
     );
   }
   const { play, file, fd } = place;
+  const config = isOfHooks
+    ? play.replace(/play-(\d+)$/, 'config-$1')
+    : process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
   const shown = (p) =>
     p.startsWith(home + path.sep) ? `~${p.slice(home.length)}` : p;
   const write = (text) => {
@@ -2101,12 +2341,20 @@ async function main() {
   // Not `~` on Windows: for PowerShell that can be another folder, such as one on the
   // drive of a company.
   const userFolder = windows ? '$env:USERPROFILE' : '~';
+  const ownConfig = `${userFolder}${config.slice(home.length)}`;
+  /** Claude Code alone. In a recording of hooks it has to read the settings of its own folder. */
+  const program = !isOfHooks
+    ? 'claude'
+    : windows
+      ? `$env:CLAUDE_CONFIG_DIR = "${ownConfig}"; claude`
+      : `CLAUDE_CONFIG_DIR=${ownConfig} claude`;
   const fill = (text, pid) =>
     text
+      .replace('{program}', program)
       .replace('{cd}', `cd ${userFolder}${play.slice(home.length)}`)
       .replace(
         '{claude}',
-        'claude --permission-mode default --setting-sources project'
+        `${program} --permission-mode default${isOfHooks ? '' : ' --setting-sources project'}`
       )
       .replace('{kill}', windows ? 'taskkill /F /PID' : 'kill -9')
       .replace('{pid}', String(pid ?? ''))
@@ -2132,12 +2380,14 @@ async function main() {
   let over = false;
   let timer;
   let watch;
+  let hooks;
   /** Ends the recording. Only the first call does something. */
   const finish = () => {
     if (over) return;
     over = true;
     clearInterval(timer);
     watch?.close();
+    hooks?.close();
     helper?.stop();
     recorder.end();
     fs.fsyncSync(fd);
@@ -2190,6 +2440,7 @@ async function main() {
     startOf: helper && ((pid) => helper.ask(pid)),
   });
   guide.recorder = recorder;
+  if (isOfHooks) hooks = makeHooks(config, (said) => recorder.hook(said));
   recorder.begin(part, LOOK_MS);
 
   const registry = path.join(config, 'sessions');
@@ -2358,4 +2609,8 @@ function isStarted() {
   return same(process.argv[1]) === same(fileURLToPath(import.meta.url));
 }
 
-if (isStarted()) await main();
+if (isStarted()) {
+  const [first, address] = process.argv.slice(2);
+  if (first === '--hook-to') await tellHook(address).catch(() => undefined);
+  else await main();
+}

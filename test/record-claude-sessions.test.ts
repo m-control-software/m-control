@@ -33,6 +33,12 @@ interface Recorder {
   mark(mark: string, name: string, attempt: number, more?: object): void;
   folder(event: string, name: string | null): void;
   look(): void;
+  hook(said: {
+    event: string;
+    session: string;
+    kind: string | null;
+    names: string[];
+  }): void;
   questions(names: string[]): { ask: Question[]; notAsked: number };
   end(): void;
   readonly running: number[];
@@ -1221,6 +1227,119 @@ describe('nothing personal', () => {
     w.write(4242, session(w, { status: 'busy' }));
     await w.after(250);
     expect(w.lines.at(-1)).toMatchObject({ fields: { status: 'busy' } });
+  });
+});
+
+describe('the event of a hook', () => {
+  const said = {
+    event: 'Notification',
+    session: ID,
+    kind: 'permission_prompt',
+    names: ['session_id', 'notification_type', 'message', 'hook_event_name'],
+  };
+  const hooks = (w: World) => w.lines.filter((line) => line.hook);
+
+  it('is a line with the words, the stand-in of its session and the names of its fields', async () => {
+    const w = await started();
+    w.now += 50;
+    w.recorder.hook(said);
+    w.recorder.hook({ ...said, event: 'Stop', kind: null });
+    const line = {
+      at: 150,
+      hook: 'Notification',
+      session: 'S1',
+      type: 'permission_prompt',
+      payload: [
+        'hook_event_name',
+        'message',
+        'notification_type',
+        'session_id',
+      ],
+    };
+    const { type, ...without } = line;
+    expect(type).toBe('permission_prompt');
+    expect(hooks(w)).toEqual([line, { ...without, hook: 'Stop' }]);
+    w.recorder.end();
+    expect(
+      script.problemsOfRecording(w.text, 'claude-code-sessions-1.jsonl')
+    ).toEqual([]);
+  });
+
+  it('comes behind what the file said at that moment', async () => {
+    const w = await started();
+    w.write(4242, session(w, { status: 'busy' }));
+    w.recorder.hook(said);
+    const [file, hook] = w.lines.slice(-2);
+    expect(file.fields).toMatchObject({ status: 'busy' });
+    expect(hook).toMatchObject({ hook: 'Notification' });
+  });
+
+  it('is held until its session is known to be ours, and has its own time', async () => {
+    const w = world();
+    w.recorder.hook(said);
+    expect(hooks(w)).toEqual([]);
+    w.alive.add(4242);
+    w.write(4242, session(w));
+    await w.after(100);
+    expect(hooks(w)).toMatchObject([{ at: 0, session: 'S1' }]);
+  });
+
+  it('is nothing of a session elsewhere, and not that there is one', async () => {
+    const w = await started();
+    w.alive.add(7);
+    w.write(7, session(w, { pid: 7, cwd: w.elsewhere, sessionId: 'other' }));
+    await w.after(100);
+    const before = w.text;
+    for (let n = 0; n < 100; n++)
+      w.recorder.hook({ ...said, session: 'other' });
+    w.recorder.hook({ ...said, session: `nobody-has-this` });
+    await w.after(100);
+    expect(w.text).toBe(before);
+    // And there is room for ours all the same.
+    w.recorder.hook(said);
+    expect(hooks(w)).toMatchObject([{ session: 'S1' }]);
+  });
+
+  it('has a stand-in for a word that is on no list, and asks for a new name', async () => {
+    const w = await started();
+    w.recorder.hook({
+      ...said,
+      event: 'NewEvent',
+      kind: 'zebra_prompt',
+      names: ['session_id', 'brand_new', 'C:\\zebra'],
+    });
+    expect(hooks(w)).toMatchObject([
+      { hook: 'other-1', type: 'other-2', payload: ['session_id'] },
+    ]);
+    const { ask, notAsked } = w.recorder.questions([]);
+    expect(ask.map(({ text }) => text)).toEqual([
+      'zebra_prompt',
+      'brand_new',
+      'NewEvent',
+    ]);
+    expect(notAsked).toBe(1);
+    ask.find(({ text }) => text === 'brand_new')!.keep();
+    w.recorder.end();
+    expect(w.text).not.toContain('zebra');
+    expect(w.lines.at(-1)).toMatchObject({
+      names: ['brand_new'],
+      dropped: { hook: ['brand_new'] },
+    });
+  });
+
+  it.each([
+    ['a path in place of a name', { payload: ['/srv/zebra'] }],
+    ['a name that nobody knows', { payload: ['zebra'] }],
+    ['the value of a field', { message: 'zebra' }],
+    ['an id as Claude Code has it', { session: ID }],
+    ['an event of its own', { hook: 'Zebra' }],
+    ['a type of its own', { type: 'zebra' }],
+  ])('is refused by the rules with %s', (_what, change) => {
+    const line = { at: 1, hook: 'Stop', session: 'S1', payload: [] };
+    expect(script.problemsOf(line)).toEqual([]);
+    const problems = script.problemsOf({ ...line, ...change });
+    expect(problems).toHaveLength(1);
+    expect(problems.join()).not.toMatch(/zebra/i);
   });
 });
 

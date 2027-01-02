@@ -21,3 +21,17 @@ What to know when you read them:
 - The session of the desktop app called one tool of an MCP server before it asked for a permission. The settings allowed that.
 - The number in the name of a word that the script did not know, such as `other-1`, belongs to its own file: the last line of each
   file says what it stands for, and the two files number them differently.
+
+## The recording of hooks
+
+`claude-code-sessions-linux-hooks.jsonl`: the 14 situations of `--part=hooks`, made on 2027-01-02 on Linux with Claude Code 2.1.358, in
+a config folder of its own and with a made-up service in the place of the API. An agent pressed the keys. What to know:
+
+- **The times of a turn say nothing:** the made-up service answers at once. What counts is the order of the events and the changes of the
+  session file, and how long after a prompt a notification comes.
+- A hook is a process, so its line is 30 to 60 ms later than what it is about. An event and the change of the file for it come in either
+  order.
+- `auto-mode-dialog` can be made only with a service that does not pass the safety check of auto mode on. So no recording has a call
+  that this check approved or blocked, and none has `PermissionDenied` or a question of an MCP server.
+- **Not on Windows:** the one Windows computer that runs m-control blocks these hooks.
+- There are no start times of processes, because the recorder asks for them on Windows only. The one in a session file is `T1` and so on.
