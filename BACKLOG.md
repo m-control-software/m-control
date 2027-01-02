@@ -1898,7 +1898,8 @@ From its verifier and its implementers (#90).
 - The page drops entries above 2,000 only while the reader is at the end. A view that is open further up for days grows.
 - A made-up line of 8 MB can hold the hub for 0.5 s, and a log of blank lines goes back in very small steps.
 - **Whoever scrolls down at the end while text arrives stops following it** and sees "To the end" instead (`follow()` and `scrolled()` in `session-view.ts`). A movement towards the end should not count as leaving it.
-- On a computer that is slowed down six to eight times, the check "the end, with a finger alone" in `smoke-page` failed once in 40. Chrome gives the page no start of a touch then. Not explained.
+- On a computer that is slowed down six to eight times, the check "the end, with a finger alone" in `smoke-page` failed once in 40. It is not our code: a bare page with boxes that scroll sideways does the same with made-up touches. Let the check put its finger beside the text (x outside of `.message`): 0 of 30 then. On the Xeneon, flick
+  quickly over a block of code some ten times: only a real finger can say whether anybody meets it.
 - In the steps, a note such as "summarised" stands above texts that came before it.
 - In the whole window a long answer with much code shows only a third more than beside the lane. Two columns of text would help, and Chrome cuts long code there: try it on the Xeneon first.
 - What the owner types in VS Code, the desktop app and Remote Control has been seen in no recording. Look at a prompt from each.
