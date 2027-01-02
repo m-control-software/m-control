@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { newBox, newInstalledBox, runNode, useHubBuild } from './hub-sandbox';
+import { newBox, newInstalledBox, useHubBuild } from './hub-sandbox';
 import { MARK, follow, newClaude } from './made-up-claude';
 
 /**
