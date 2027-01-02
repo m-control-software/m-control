@@ -6,7 +6,6 @@ import * as os from 'os';
 import * as path from 'path';
 import type { AgentSession } from '@m-control/contracts';
 import { type HubStatus, askHub } from '@m-control/core';
-import { openStream } from '@m-control/test-support';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   type Box,
@@ -14,11 +13,10 @@ import {
   end,
   isAlive,
   newBox,
-  signIn,
   until,
   useHubBuild,
 } from './hub-sandbox';
-import { MARK, ask, newClaude, startOf } from './made-up-claude';
+import { MARK, ask, follow, newClaude, startOf } from './made-up-claude';
 
 /**
  * The sessions of Claude Code in a real hub, that `mctl` has started. Claude Code itself is made up: a
@@ -52,69 +50,6 @@ function writeProfiles(box: Box, profiles: { label?: string; dir?: string }[]) {
   );
 }
 
-/** A client of the hub on this machine, that keeps the sessions as a page does. */
-async function follow(state: string, { port }: HubStatus) {
-  const stream = openStream(port);
-  onTestFinished(() => stream.leave());
-  await stream.hello(await signIn(state, port));
-  const all = () => {
-    const sessions = new Map<string, AgentSession>();
-    for (const message of stream.got) {
-      if (message.type === 'snapshot')
-        for (const session of message.sessions)
-          sessions.set(session.id, session);
-      if (message.type === 'changed' && message.topic === 'sessions')
-        sessions.set(message.entity.id, message.entity);
-      if (message.type === 'gone') sessions.delete(message.id);
-    }
-    return [...sessions.values()];
-  };
-  return {
-    /** Until there are so many, and each is like this. By the label of their profile. */
-    seesAll: async (
-      count: number,
-      change: Partial<AgentSession>,
-      limitMs?: number
-    ) => {
-      const keys = Object.keys(change) as (keyof AgentSession)[];
-      const found = await until(
-        `there are ${count} sessions like ${JSON.stringify(change)}`,
-        () => {
-          const sessions = all();
-          return (
-            sessions.length === count &&
-            sessions.every((one) =>
-              keys.every((key) => one[key] === change[key])
-            ) &&
-            sessions
-          );
-        },
-        limitMs
-      );
-      return new Map(found.map(({ profile, id }) => [profile, id]));
-    },
-    /** Every message that came. */
-    got: stream.got,
-    all,
-    /** Until there is one session, and it is like this. */
-    sees: (change: Partial<AgentSession>, limitMs?: number) =>
-      until(
-        `the one session is ${JSON.stringify(change)}`,
-        () => {
-          const [session, ...more] = all();
-          return (
-            more.length === 0 &&
-            session &&
-            Object.entries(change).every(
-              ([key, value]) => session[key as keyof AgentSession] === value
-            ) &&
-            session
-          );
-        },
-        limitMs
-      ),
-  };
-}
 /** A path whose reader waits for ever: a pipe into which nobody writes. */
 async function whatNeverAnswers(box: Box): Promise<string> {
   if (!WINDOWS) {

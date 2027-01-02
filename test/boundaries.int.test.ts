@@ -282,7 +282,7 @@ const TABLE: Array<{
     forbidden: {
       '@m-control/core': CORE,
       '@m-control/contracts': CONTRACTS,
-      zod: npmFile('zod'),
+      '../../tools/misc/two/index': 'tools/misc/two/index.js',
     },
   },
   {

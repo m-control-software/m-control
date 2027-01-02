@@ -1,3 +1,4 @@
+import { createRequire } from 'module';
 import * as path from 'path';
 import { HookEvent } from '@m-control/contracts';
 import { hubStateDir } from '@m-control/core';
@@ -16,8 +17,10 @@ interface Program {
   ): HookEvent | null;
   stateDirOf(root: string, env: NodeJS.ProcessEnv, home: string): string;
 }
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const program = require('../apps/hook/report.js') as Program;
+/** It has no name to import it by: an agent starts it by its path. */
+const program = createRequire(__filename)(
+  path.resolve(__dirname, '../apps/hook/report.js')
+) as Program;
 
 const MARK = 'zebra';
 /** As Claude Code sends it, with a marked text wherever one of the user can be. */
