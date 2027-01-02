@@ -289,6 +289,8 @@ holds that item back.
 - [ ] **O-27** · **Look at the open session (B-211, #90), and try it with its two buttons (B-142, #93).** The pictures first. Then one build of the branch of #93 has both: the steps are in #93, about 20 minutes, from a checkout. **Read the paragraph about the antivirus there before the buttons:** nobody has tried them on a
   company laptop. Your yes merges #90, and #93 after it. Two questions wait for an answer: does a view that nobody closes stay open (#90), and does "Show the terminal" stay as it is (#93).
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
+- [x] **O-28** · **Answered on 2027-01-02: C, both parts of B-202, and at once.** He works most with Grok Build (Cursor) and Claude Code, and less often with GitHub Copilot and Codex. He was told that part 2 alone changes nothing on the board where a policy blocks the hooks of Claude Code, and that Grok Build has no tiles yet.
+  Asked back, and open: whether B-205 comes right after it, then B-204 and B-206; which of the Cursor editor, `agent` and `grok` he uses, and whether Codex is installed there; whether a hook alone may make a tile wait.
 
 ---
 
@@ -1671,6 +1673,7 @@ The tile says "The process is gone" for `ended`, which is wrong for a session th
 Done when: install, remove and status are idempotent; hooks from other tools
 in the same files are left untouched; the old hooks are replaced; the shim
 adds under 200 ms on the work machine; harness is identified correctly in tests.
+**Proposed on 2027-01-02 in #98, in two parts, and approved the same day (O-28). Part 1 is built first, in #98 and on top of the branch of #93; part 2 is a pull request of its own after it.** No `http` hooks, against the text above: they would need a credential in the settings file of the agent, and they post the whole payload to whoever has the port.
 
 ### B-203 · Claude Code observer
 `done` · M · deps: B-201, B-031, B-133, O-16, O-22
