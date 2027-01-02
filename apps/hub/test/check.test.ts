@@ -190,12 +190,25 @@ describe('checkHub', () => {
   });
 
   it('leaves no timer behind: the installer waits for the end of its process', async () => {
-    const timers = () =>
-      process.getActiveResourcesInfo().filter((what) => what === 'Timeout')
-        .length;
-    const before = timers();
+    // Only those that it starts: how many the whole process has changes at any moment, and can hide one.
+    const left = new Map<unknown, string>();
+    const { setTimeout: start, clearTimeout: stop } = globalThis;
+    const starts = vi.spyOn(globalThis, 'setTimeout');
+    starts.mockImplementation(((act: () => void, ms: number) => {
+      const timer = start(() => {
+        left.delete(timer);
+        act();
+      }, ms);
+      left.set(timer, `${ms} ms`);
+      return timer;
+    }) as typeof setTimeout);
+    vi.spyOn(globalThis, 'clearTimeout').mockImplementation((timer) => {
+      left.delete(timer);
+      stop(timer);
+    });
     await checkHub(ROUTES, handlers, page());
-    expect(timers()).toBe(before);
+    expect(starts).toHaveBeenCalledWith(expect.any(Function), 1000);
+    expect([...left.values()]).toEqual([]);
   });
 
   it('is not content when the event of a hook reaches no session', async () => {
