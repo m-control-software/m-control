@@ -2,6 +2,7 @@ export * from './access.js';
 export * from './action.js';
 export * from './conversation.js';
 export * from './error.js';
+export * from './hook-event.js';
 export * from './routes.js';
 export * from './session.js';
 export * from './session-action.js';

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Scope } from './access.js';
 import { ConversationQuery, SessionConversation } from './conversation.js';
+import { HookEvent, HookEventTaken } from './hook-event.js';
 import { SessionActed, SessionAction } from './session-action.js';
 import { SettingsChange, SharedSettings } from './settings.js';
 import { SignIn, SignedIn } from './sign-in.js';
@@ -27,7 +28,7 @@ export interface GetRoute extends AnyRoute {
   body?: never;
 }
 
-/** A route that does something. Its body extends `Action`, but for the sign-in. */
+/** A route that does something. Its body extends `Action`, but for the sign-in and what a hook says. */
 export interface PostRoute extends AnyRoute {
   method: 'POST';
   query?: never;
@@ -86,5 +87,13 @@ export const ROUTES = {
     scope: 'control',
     body: SessionAction,
     response: SessionActed,
+  },
+  /** The only one with this scope, and no action: nothing of it is kept. */
+  hookEvent: {
+    method: 'POST',
+    path: '/api/hook-event',
+    scope: 'ingest',
+    body: HookEvent,
+    response: HookEventTaken,
   },
 } as const satisfies Record<string, Route>;

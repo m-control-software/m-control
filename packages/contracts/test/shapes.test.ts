@@ -137,6 +137,7 @@ describe('the declared scopes', () => {
       'GET /api/session-conversation: content',
       'POST /api/session-window: control',
       'POST /api/session-folder: control',
+      'POST /api/hook-event: ingest',
     ]);
   });
 

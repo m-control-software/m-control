@@ -14,6 +14,14 @@ const ID = '9b2d7f34-0c1e-4f7a-8a55-1f2e3d4c5b6a';
 const TIME = '2026-12-28T10:00:00.000Z';
 const CURSOR = 'kX3v.41';
 
+/** An event of a hook, as the program for hooks sends it. */
+const hookEvent = {
+  harness: 'claude',
+  event: 'Notification',
+  sessionId: ID,
+  kind: 'permission_prompt',
+};
+
 const without = (value: object, key: string) =>
   Object.fromEntries(Object.entries(value).filter(([k]) => k !== key));
 
@@ -791,5 +799,46 @@ export const SAMPLES: Record<string, Samples> = {
       'a program of its own name': { ...acted, program: 'rider64.exe' },
       'an id that is none': { ...acted, id: 'x' },
     },
+  },
+  HookWord: {
+    valid: {
+      'an id': ID,
+      'an event': 'PermissionRequest',
+      'a type': 'permission_prompt',
+      'the longest': 'a'.repeat(128),
+    },
+    invalid: {
+      'a list': [],
+      null: null,
+      empty: '',
+      'too long': 'a'.repeat(129),
+      'a sentence': 'Delete the folder',
+      'a path': '/home/someone',
+      'a mail address': 'me@example.com',
+      'two lines': 'Stop\nStop',
+      'a line end behind it': 'Stop\n',
+    },
+  },
+  HookEvent: {
+    valid: {
+      'a notification': hookEvent,
+      'an event without a type': { ...hookEvent, kind: null },
+      'one of no session': { ...hookEvent, sessionId: null },
+      'a name that nobody knows': { ...hookEvent, event: 'NobodyKnowsThis' },
+      'a trial': { harness: 'test', event: 'try', sessionId: null, kind: null },
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(hookEvent),
+      'a harness that is not on the list': { ...hookEvent, harness: 'vim' },
+      'a text in place of a name': { ...hookEvent, event: 'rm -r the folder' },
+      'a path in place of an id': { ...hookEvent, sessionId: '../../x' },
+      'a prompt': { ...hookEvent, prompt: 'Fix it' },
+      'a key, as an action has': { ...hookEvent, idempotencyKey: ID },
+    },
+  },
+  HookEventTaken: {
+    valid: { 'the only answer': { taken: true } },
+    invalid: { ...NOT_AN_OBJECT, 'another one': { taken: false } },
   },
 };
