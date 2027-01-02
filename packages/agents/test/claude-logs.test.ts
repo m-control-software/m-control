@@ -331,6 +331,14 @@ describe('finding a log', () => {
     }
   });
 
+  it('has no such limit for one that is gone: it is found where it went', async () => {
+    const { p, asks, searches } = await restless();
+    await searches(20);
+    p.logs = { a: {}, b: {}, c: {} };
+    p.put('c', line(1) + line(2), 60_000);
+    expect(await asks()).toEqual(['finished 2']);
+  });
+
   it('has no such limit while it knows no log at all: the first prompt can come at any time', async () => {
     const p = new Projects();
     p.logs = { a: {} };
