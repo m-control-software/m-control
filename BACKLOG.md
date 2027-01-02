@@ -1746,7 +1746,7 @@ The hub at logon without a window belongs to B-108.
 Done when: each way has been tried on Windows and is in QUICKSTART, and no text, setting or check needs a Xeneon.
 
 ### B-143 · Leftovers of B-108
-`doing` · S · deps: B-108 · branch: b-143-leftovers-of-b-108
+`done` · S · deps: B-108
 From the verifier of part 2 (#92).
 - **A way to be left without a hub:** `mctl hub stop`, then `mctl hub start`, and that hub crashes before the program has looked at it (it looks every 10 s). It is taken for a stop, three times, and then the program is quiet until the next
   logon (`stopOfBefore` in `Keeper.cs`). Found by reading, not seen. Taking the new time whenever the status says "stopped" would close it.
@@ -1756,6 +1756,13 @@ From the verifier of part 2 (#92).
 - In CI, a click of the mouse 300 ms after a drag with a finger did not reach the page, twice. The cause is open.
 - `Windows, checks` took 371 to 483 s of its 600 with this. The 10 s at rest are the first thing to cut.
 Done when: the first point is fixed with a test, and the others are done or decided.
+**Merged on 2027-01-02 as b53870d (#97),** written by Opus and checked twice by Fable with a random model of events; three full attempts of CI. A stop is over when a hub is seen running after it. For a hub that nobody saw, the time of the stop is compared with the time at which that hub was started. The remedy above was wrong: it lost a stop while a first start failed.
+- **An unclear answer** right before a start gives the try back, and each next look comes later, from 15 s to 10 minutes.
+- **The processor:** the window and its WebView2 may use 600 ms in 3 s, and use 23 to 46. That catches a loop without a pause, and no animation that never ends (about 100 ms). The questions to `mctl` at rest are counted in `KeeperTests.cs`.
+- **The tests:** four crashes in a row are a case of `RulesTests.cs`. Logging off is tested through `Leave()`, a real one stays for a person. The question of `install.ps1` gets none: it needs a real console, and O-26 answers it.
+- **The click, decided:** Chrome drops a click of the mouse within 500 ms after a finger, also in an empty page without our window. Not our code.
+- **The time of CI:** 7 s less here. What helps is the split of the jobs in #93.
+- **Left, rare:** after a start that ran into its 60 s, a hub that the user starts in the next pause has only the tries that are left. To begin anew for it would go on for ever.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
