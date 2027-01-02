@@ -58,12 +58,12 @@ describe.skipIf(process.platform !== 'win32')('the rules of the window', () => {
     expect(lines.length).toBeGreaterThan(20);
   });
 
-  // About 7 s, because it waits as the program does. A hub that stays away after a crash is what it would miss.
+  // About 8 s, because it waits as the program does. Without it, nobody would miss a stop that the program does not hand over.
   it('pass every test in KeeperTests.cs', () => {
     const tested = ['Screens', 'Rules', 'Log', 'Hub', 'Keeper'];
 
     const lines = run('KeeperTests', tested, process.execPath);
 
-    expect(lines).toHaveLength(3);
+    expect(lines).toHaveLength(7);
   }, 60_000);
 });

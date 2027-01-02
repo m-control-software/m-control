@@ -64,8 +64,9 @@ const LIMIT = 40_000;
 /** How long the window is left alone, to see what it does at rest. */
 const REST = 3_000;
 /**
- * How much of the processor all of them together may use in that time, in milliseconds. At rest it is about 20 in CI. Something
- * that runs in a loop takes a whole processor, so most of REST.
+ * How much of the processor all of them together may use in that time, in milliseconds. At rest it is about 20 in CI. It catches
+ * a loop without a pause, which takes most of REST. It does not catch an animation that never ends: one that does nothing takes
+ * about 100, and that is too close to rest for a busy runner.
  */
 const MOST_AT_REST = 600;
 /** The only screen of a runner. It is the primary one, so it has to be named. */

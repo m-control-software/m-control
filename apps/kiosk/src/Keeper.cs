@@ -19,6 +19,7 @@ namespace MControl.Kiosk
         private const int LeavingMs = 60000;
         private const int StartMs = 60000;
 
+        private readonly int startMs;
         private readonly Mctl mctl;
         private readonly string record;
         /// <summary>`mctl hub stop` writes it. An older `mctl` does not, and then `hub status` alone has to say it.</summary>
@@ -32,9 +33,10 @@ namespace MControl.Kiosk
 
         /// <param name="record">hub.json. Only whether it has changed counts here: `mctl` knows what it says.</param>
         /// <param name="startsHub">False after an update: when none runs then, the user has wanted it so.</param>
-        public Keeper(Mctl mctl, string record, Log log, bool startsHub)
+        public Keeper(Mctl mctl, string record, Log log, bool startsHub, int startMs = StartMs)
         {
             this.mctl = mctl;
+            this.startMs = startMs;
             this.record = record;
             stop = Path.Combine(Path.GetDirectoryName(record), "hub-stop.txt");
             this.log = log;
@@ -78,10 +80,11 @@ namespace MControl.Kiosk
 
         private void LookOnce()
         {
-            // Before the question, so that no change is missed. The stop after it: Care compares it, so the latest is the best.
+            // Before the question, so that no change is missed.
             string before = RecordNow();
+            DateTime stopBefore = StopNow();
             HubState hub = HubNow();
-            Next next = care.After(hub, StopNow());
+            Next next = care.After(hub, stopBefore, StopNow(), DateTime.UtcNow);
             if (care.Line != said) Write(care.Line);
             if (next != Next.Start) isStarting = false;
             switch (next)
@@ -102,8 +105,8 @@ namespace MControl.Kiosk
                         WaitForRecord(before, care.LookAgainMs);
                         return;
                     }
-                    Said answer = mctl.Run("hub start", StartMs);
-                    care.StartIsOver(StopNow(), DateTime.UtcNow);
+                    Said answer = mctl.Run("hub start", startMs);
+                    care.StartIsOver(DateTime.UtcNow, answer.Code != Mctl.NoEnd);
                     if (answer.Code != 0) log.Write("the hub did not start: " + Clean.FirstLine(answer.Errors));
                     break;
                 default:

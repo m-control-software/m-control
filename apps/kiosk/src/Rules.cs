@@ -253,8 +253,8 @@ namespace MControl.Kiosk
     /// When the hub is started. Once after the logon, whatever was before. Then only after a crash, three times at most, until
     /// somebody else starts one. Never after the user has stopped it.
     ///
-    /// A stop counts until somebody has started a hub after it. Nobody tells this program of that one: it can have crashed before
-    /// the next look. So the time of the stop is compared with the time at which the hub that crashed was started.
+    /// A stop is over when a hub is seen running after it. A hub can also crash before anybody has seen it. Only then the time of
+    /// the stop is compared with the time at which that hub was started: a clock can be set back in between.
     /// </summary>
     public sealed class Care
     {
@@ -263,19 +263,18 @@ namespace MControl.Kiosk
         private const int SoonMs = 1000;
         private static readonly int[] PausesMs = { 0, 5000, 15000, 30000 };
 
-        /// <summary>The last stop from before this program. It says nothing of the hub that should run after the logon.</summary>
-        private readonly DateTime stopOfBefore;
+        /// <summary>The last stop that does not count any more. At first the one from before this program: a hub should run after the logon.</summary>
+        private DateTime stopOver;
         /// <summary>No hub has run yet, and one should.</summary>
         private bool isFirst;
         private bool wasFirst;
         private int again;
-        /// <summary>A hub that was started later than this is one of somebody else, and the count begins anew.</summary>
+        /// <summary>The next hub that is seen running can be the one of this program.</summary>
+        private bool isOwn;
+        /// <summary>A hub that has crashed and was started later than this is one of somebody else, and the count begins anew.</summary>
         private DateTime known;
         /// <summary>Of the hub that has crashed, when the next start was decided.</summary>
         private DateTime started;
-        private DateTime stopAtStart;
-        /// <summary>A stop that came while a start of this program was under way, and when that one was over.</summary>
-        private DateTime stopMeanwhile, startOver;
         private int unclear;
 
         /// <summary>For the log.</summary>
@@ -290,37 +289,45 @@ namespace MControl.Kiosk
         {
             isFirst = startsHub;
             again = startsHub ? -1 : 0;
-            stopOfBefore = stop;
+            stopOver = stop;
             known = now;
         }
 
-        /// <param name="stop">Read after the hub was asked for, so that it is not older than the answer.</param>
-        public Next After(HubState hub, DateTime stop)
+        /// <param name="stopBefore">When the last stop was, read before the hub was asked for. Only that one is over when a hub runs.</param>
+        /// <param name="stop">The same, read after it, so that no stop is missed before a start.</param>
+        public Next After(HubState hub, DateTime stopBefore, DateTime stop, DateTime now)
         {
             LookAgainMs = int.MaxValue;
             switch (hub.Is)
             {
                 case HubIs.Running:
-                    // The first one. What was before is over.
-                    if (isFirst) again = 0;
-                    isFirst = false;
+                    // The first one, or one of somebody else. What was before is over.
+                    if (isFirst || !isOwn) again = 0;
+                    isFirst = isOwn = false;
+                    if (known == DateTime.MaxValue) known = now;
+                    stopOver = stopBefore;
                     return Until(Next.Watch, "the hub runs, and is looked after");
                 case HubIs.Unclear:
                     LookAgainMs = Pauses.Unclear(unclear++);
                     Line = "the hub is left alone: " + hub.Said;
                     return Next.Wait;
             }
-            if (hub.Is == HubIs.Crashed && hub.Started > known)
+            // None runs, so the last start of this program brings none any more. Unless nobody has seen its end.
+            if (known != DateTime.MaxValue) isOwn = false;
+            bool isNew = hub.Is == HubIs.Crashed && hub.Started > known;
+            if (isNew)
             {
                 again = 0;
                 isFirst = false;
                 known = hub.Started;
             }
-            if (IsStopped(hub, stop, isFirst))
+            bool isStopped = hub.Is == HubIs.Stopped && !isFirst;
+            if (isStopped || (stop != stopOver && !(isNew && hub.Started > stop)))
             {
                 isFirst = false;
                 return Until(Next.Wait, "the hub was stopped, and stays so until somebody starts it");
             }
+            stopOver = stop;
             if (again == Most)
                 return Until(Next.Wait, "the hub is not started again: " + Most + " times were not enough. 'mctl hub status' says where its log is");
             again++;
@@ -346,20 +353,18 @@ namespace MControl.Kiosk
         /// </summary>
         public bool MayStart(HubState hub, DateTime stop)
         {
-            bool isNone = hub.Is == HubIs.Crashed || hub.Is == HubIs.Stopped;
-            if (isNone && IsStopped(hub, stop, wasFirst))
+            // Another one can have crashed meanwhile, and that one is looked at anew.
+            if (hub.Is == HubIs.Stopped || (hub.Is == HubIs.Crashed && hub.Started == started))
             {
+                if (stop == stopOver && (hub.Is == HubIs.Crashed || wasFirst))
+                {
+                    unclear = 0;
+                    return true;
+                }
                 isFirst = false;
                 LookAgainMs = SoonMs;
                 Line = "the hub was stopped while its start was waiting, so it is not started";
                 return false;
-            }
-            // Not when another one has crashed meanwhile: that one is looked at anew.
-            if (hub.Is == HubIs.Stopped || (hub.Is == HubIs.Crashed && hub.Started == started))
-            {
-                stopAtStart = stop;
-                unclear = 0;
-                return true;
             }
             LookAgainMs = SoonMs;
             if (hub.Is == HubIs.Unclear)
@@ -374,21 +379,13 @@ namespace MControl.Kiosk
         }
 
         /// <summary>The start that MayStart has allowed is over, whether a hub runs now or not.</summary>
-        public void StartIsOver(DateTime stop, DateTime now)
+        /// <param name="isSeen">False: the program has not waited for its end, so its hub can still come, at any time.</param>
+        public void StartIsOver(DateTime now, bool isSeen)
         {
-            known = now;
-            if (stop == stopAtStart) return;
-            stopMeanwhile = stop;
-            startOver = now;
-        }
-
-        /// <summary>Whether the user wants none. Without a hub that has crashed, its record is gone or says so.</summary>
-        private bool IsStopped(HubState hub, DateTime stop, bool isBeforeFirst)
-        {
-            if (hub.Is == HubIs.Stopped && !isBeforeFirst) return true;
-            if (stop == stopOfBefore) return false;
-            // The hub of a start that was under way is none that the user has started after his stop, also when it is the younger one.
-            return hub.Is == HubIs.Stopped || hub.Started <= (stop == stopMeanwhile ? startOver : stop);
+            isOwn = true;
+            if (!isSeen) known = DateTime.MaxValue;
+            // Never earlier than before, when the clock was set back: a hub that has been counted would be a new one again.
+            else if (now > known) known = now;
         }
     }
 

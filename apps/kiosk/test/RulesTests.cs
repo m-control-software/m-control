@@ -113,6 +113,8 @@ namespace MControl.Kiosk.Tests
             /// <summary>The same, before its last word: the hub has just been ended by force, or could not be ended and then crashed.</summary>
             public Story StopByForce() { Then(HubIs.Crashed); if (!isOlderMctl) stop = now; return this; }
             public Story Is(HubIs state) { return Then(state); }
+            /// <summary>Something else sets the clock of the computer.</summary>
+            public Story Clock(int seconds) { now = now.AddSeconds(seconds); return this; }
 
             private HubState Now()
             {
@@ -125,7 +127,16 @@ namespace MControl.Kiosk.Tests
             public Story Look(Next expected)
             {
                 now = now.AddSeconds(1);
-                Equal(expected, Care.After(Now(), stop));
+                Equal(expected, Care.After(Now(), stop, stop, now));
+                return this;
+            }
+
+            /// <summary>The user stops the hub when it has just been said that it runs.</summary>
+            public Story LookAndStopByForce()
+            {
+                DateTime before = stop;
+                StopByForce();
+                Equal(Next.Watch, Care.After(new HubState(), before, stop, now));
                 return this;
             }
 
@@ -150,7 +161,16 @@ namespace MControl.Kiosk.Tests
                 After(true);
                 meanwhile(this);
                 now = now.AddSeconds(1);
-                Care.StartIsOver(stop, now);
+                Care.StartIsOver(now, true);
+                return this;
+            }
+
+            /// <summary>It takes longer than the program waits for it, so the program does not see how it ends.</summary>
+            public Story OwnStartTakesTooLong()
+            {
+                After(true);
+                now = now.AddSeconds(60);
+                Care.StartIsOver(now, false);
                 return this;
             }
 
@@ -187,7 +207,7 @@ namespace MControl.Kiosk.Tests
             {
                 HubState hub = Is(answers[next++]);
                 hub.Started = started;
-                if (care.After(hub, DateTime.MinValue) != Next.Start)
+                if (care.After(hub, DateTime.MinValue, DateTime.MinValue, begin) != Next.Start)
                 {
                     if (next < answers.Length && care.LookAgainMs == int.MaxValue) return int.MaxValue;
                     waited += care.LookAgainMs;
@@ -201,7 +221,7 @@ namespace MControl.Kiosk.Tests
                     hub = Is(answers[next++]);
                     hub.Started = started;
                 }
-                if (care.MayStart(hub, DateTime.MinValue)) care.StartIsOver(DateTime.MinValue, started);
+                if (care.MayStart(hub, DateTime.MinValue)) care.StartIsOver(started, true);
                 else waited += care.LookAgainMs;
             }
             return waited;
@@ -390,14 +410,69 @@ namespace MControl.Kiosk.Tests
                 // It ends at once, without a record or with one that is younger than the stop.
                 new Story().LookAndStart(0).OwnStart(delegate(Story story) { story.Stop(); }).Look(Next.Wait);
                 new Story().LookAndStart(0).OwnStart(delegate(Story story) { story.Stop().Starts().Crashes(); }).Look(Next.Wait).Look(Next.Wait);
-                Running().Crashes().LookAndStart(1).OwnStart(delegate(Story story) { story.Stop().Starts(); }).Crashes().Look(Next.Wait)
+                Running().Crashes().LookAndStart(1).OwnStart(delegate(Story story) { story.Stop().Starts().Crashes(); }).Look(Next.Wait)
                     // And one that he starts then is his.
                     .Starts().Crashes().LookAndStart(1).After(true);
+            });
+            Test("a stop is over once a hub is seen running after it, whoever has started that one", delegate
+            {
+                // While a start of the program is under way, so that nobody can tell whose hub it is.
+                Running().Crashes().LookAndStart(1).OwnStart(delegate(Story story) { story.Stop().Starts(); }).Look(Next.Watch).Crashes().LookAndStart(2).After(true);
+                // And when the clock was set back in between: it says that the hub is older than the stop.
+                Running().Stop().Look(Next.Wait).Clock(-120).Starts().Look(Next.Watch).Crashes().LookAndStart(1).After(true);
+                Running().Stop().Clock(-120).Starts().Look(Next.Watch).Crashes().LookAndStart(1).After(true);
+            });
+            Test("the clock is set back after three tries: a hub that the user starts then has three of its own", delegate
+            {
+                Story story = Running();
+                for (int i = 1; i <= Care.Most; i++) story.Crashes().LookAndStart(i).OwnStart().Look(Next.Watch);
+                story.Crashes().Look(Next.Wait).Clock(-3600).Starts().Look(Next.Watch).Crashes().LookAndStart(1).After(true);
+                // The same when none of the tries has brought a hub.
+                story = Running().Crashes();
+                for (int i = 1; i <= Care.Most; i++) story.LookAndStart(i).OwnStartFails();
+                story.Look(Next.Wait).Clock(-3600).Starts().Look(Next.Watch).Crashes().LookAndStart(1).After(true);
+            });
+            Test("the clock is set back after a crash: the tries are not counted anew each time", delegate
+            {
+                Story story = Running().Starts().Crashes().Clock(-3600);
+                for (int i = 1; i <= Care.Most; i++) story.LookAndStart(i).OwnStartFails();
+                story.Look(Next.Wait).Says("3 times were not enough");
+            });
+            Test("a start that takes too long and whose hub comes after all is one of the three", delegate
+            {
+                foreach (bool isSeen in new bool[] { true, false })
+                {
+                    Story story = Running().Crashes();
+                    for (int i = 1; i <= Care.Most; i++)
+                    {
+                        story.LookAndStart(i).OwnStartTakesTooLong().Starts();
+                        if (isSeen) story.Look(Next.Watch);
+                        story.Crashes();
+                    }
+                    story.Look(Next.Wait).Says("3 times were not enough");
+                    // Also when it comes only then. But the next one is of somebody else.
+                    story.Starts().Look(Next.Watch).Crashes();
+                    if (!isSeen) story.Look(Next.Wait).Starts().Look(Next.Watch).Crashes();
+                    story.LookAndStart(1).After(true);
+                }
+                // The one before it was too slow, and the hub of that one comes last.
+                Running().Crashes().LookAndStart(1).OwnStartTakesTooLong().LookAndStart(2).OwnStartFails().Starts().Crashes().LookAndStart(3).After(true);
+                // Once it was seen, the next one that crashes before a look is of somebody else again.
+                Running().Crashes().LookAndStart(1).OwnStartTakesTooLong().Starts().Look(Next.Watch).Stop().Starts().Crashes().LookAndStart(1).After(true);
+                // A stop meanwhile is not over because of it.
+                Running().Crashes().LookAndStart(1).OwnStartTakesTooLong().Stop().Starts().Crashes().Look(Next.Wait);
+            });
+            Test("stopped and started in the same moment: in doubt the stop wins", delegate
+            {
+                Running().Stop().Clock(-1).Starts().Crashes().Look(Next.Wait);
+                Running().Stop().Starts().Crashes().LookAndStart(1).After(true);
             });
             Test("stopped by force: also before the last word of the stop", delegate
             {
                 Running().StopByForce().Look(Next.Wait).Says("was stopped").Is(HubIs.Stopped).Look(Next.Wait);
                 Running().Crashes().LookAndStart(1).StopByForce().After(false).Look(Next.Wait);
+                // And when it came between the look at the time of the stop and the answer that the hub runs.
+                Running().LookAndStopByForce().Look(Next.Wait);
                 // That word never comes, and the user starts one himself.
                 Running().StopByForce().Look(Next.Wait).Starts().Crashes().LookAndStart(1).After(true);
             });
@@ -441,7 +516,11 @@ namespace MControl.Kiosk.Tests
                     Equal(15000 << i, story.Care.LookAgainMs);
                     story.Is(HubIs.Crashed);
                 }
-                for (int i = 1; i <= Care.Most; i++) story.LookAndStart(i).OwnStartFails();
+                // A start makes the wait short again.
+                story.LookAndStart(1).OwnStartFails().Is(HubIs.Unclear).Look(Next.Wait);
+                Equal(15000, story.Care.LookAgainMs);
+                story.Is(HubIs.Crashed);
+                for (int i = 2; i <= Care.Most; i++) story.LookAndStart(i).OwnStartFails();
                 story.Look(Next.Wait);
             });
             Test("no order of answers makes the program ask again and again without a longer and longer pause", delegate

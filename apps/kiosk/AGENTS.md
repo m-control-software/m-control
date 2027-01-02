@@ -15,7 +15,7 @@ specs `kiosk-window` and `autostart`.
   program is compiled with `NO_WINDOW` and without `Window.cs`, so nothing else may name a type of WebView2. CI compiles both.
 - **When the hub is started is decided in `Care`** (`src/Rules.cs`), and nowhere else. It asks `mctl hub status` and reads the words for people, because a
   rollback can give it an older `mctl`. `test/kiosk.test.ts` fails when they change. `mctl hub stop` always wins, also in the pause before a start: `Keeper.cs` asks again right before it. It never ends a hub.
-  A stop is over when the hub that crashed was started after it, by somebody else. Nobody tells the program of that start, so `Care` compares the two times.
+  A stop is over when a hub is seen running after it. Only for a hub that crashed before anybody saw it, `Care` compares when the two were: a clock can be set back.
 - **At rest it does nothing:** it waits for the end of a process, and looks at the time of `hub.json` every ten seconds. Nothing may run `mctl` on a timer while all is well.
 - **The program lies outside of the versions**, and `scripts/launcher/window.js` of a version makes and replaces it. It has to work with an older `mctl`.
 - **No screen, no window.** The user names the screen in the config, by the id of its model. The primary screen is only for `--screen`, by hand. The Xeneon Edge is only what is taken when he names
