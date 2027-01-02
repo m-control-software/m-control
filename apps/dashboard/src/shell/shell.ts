@@ -13,6 +13,7 @@ import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Hub } from '../hub/hub';
 import { NoticesView } from '../hub/notices';
+import { OpenSession } from '../session/open-session';
 import { VERSION } from '../version';
 import { Appearance } from './appearance';
 import { canScroll, isArrow, nextTo } from './arrows';
@@ -43,6 +44,7 @@ const TABS = [{ name: 'Agents', at: BOARD }];
     '[class.has-bar]': '!isStrip()',
     '[class.is-stacked]': 'layout().stacked',
     '[class.is-demo]': 'isDemo()',
+    '[class.is-filled]': 'isFilled()',
     '(document:keydown)': 'press($event)',
   },
   template: `
@@ -133,6 +135,8 @@ export class Shell {
   private readonly injector = inject(Injector);
   /** A notice lies over the place, and has the focus. */
   private readonly isCovered = inject(NoticesView).isOpen;
+  /** A session covers the lane too, and says itself who waits. */
+  protected readonly isFilled = inject(OpenSession).isWhole;
   private readonly toSettings =
     viewChild.required<ElementRef<HTMLElement>>('toSettings');
 
@@ -242,7 +246,7 @@ export class Shell {
       : null;
     const controls = [
       ...(notice ?? this.here).querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled), .tile'
+        'a[href], button:not(:disabled), .tile, .session-scroll'
       ),
       ...[...this.here.querySelectorAll<HTMLElement>('.page')].filter(
         (page) =>

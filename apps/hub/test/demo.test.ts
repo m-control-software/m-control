@@ -102,7 +102,7 @@ describe('the scenes', () => {
     expect(sceneIn(['x', '--demo=every-status'])).toBe('every-status');
     for (const name of ['', 'nope', 'toString', '__proto__'])
       expect(() => sceneIn([`--demo=${name}`]), name).toThrow(
-        'day, one, twenty, empty, every-status, long-names'
+        'day, one, twenty, empty, every-status, long-names, open-session'
       );
   });
 });

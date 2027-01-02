@@ -1,5 +1,6 @@
 import {
   type Clock,
+  type ConversationFiles,
   type LogFiles,
   type SessionFiles,
   claudeRegistry,
@@ -9,6 +10,7 @@ import {
   ROUTES,
   type Route,
   STREAM,
+  type SessionConversation,
 } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
 import { randomUUID } from 'crypto';
@@ -18,13 +20,14 @@ import { secrets } from './adapters/secrets';
 import { openMemoryStore, tryStore } from './adapters/store';
 import { MIGRATIONS } from './adapters/store/migrations';
 import { Board } from './app/board';
+import { Conversations } from './app/conversations';
 import { frameOf, framesOf, show } from './app/demo';
 import { SCENES, type Scene } from './app/demo-scenes';
 import { Devices } from './app/devices';
 import { Settings } from './app/settings';
 import { compose } from './compose';
 import { addressOf, factsOf } from './domain/gate';
-import { CLOCK, showSessionsOf } from './reading';
+import { CLOCK, type Shows, showSessionsOf } from './reading';
 
 /**
  * `--check`: whether this hub could run. The installer asks before it switches to a version,
@@ -41,7 +44,8 @@ export async function checkHub<
   handlersOf: (
     devices: Devices,
     board: Board,
-    settings: Settings
+    settings: Settings,
+    conversations: Conversations
   ) => Handlers<Routes>,
   page: readonly PageFile[],
   migrations = MIGRATIONS,
@@ -67,6 +71,18 @@ export async function checkHub<
     onNotUsed: nothing,
   });
   let fault: unknown;
+  /** There once the sessions of the trial are read. */
+  let shows: Shows | null = null;
+  const conversations = new Conversations({
+    board,
+    devices,
+    read: async (id, place) => shows!.readConversation(id, place),
+    onLeftOut: ({ field }) =>
+      (fault = new MControlError(
+        `The contract refuses an entry of a conversation, because of its "${field}". Correct what makes it in packages/agents/src/claude-conversation.ts.`,
+        'HUB_CHECK'
+      )),
+  });
   const { api, streams, removeDevice } = compose({
     board,
     devices,
@@ -76,7 +92,7 @@ export async function checkHub<
     notices: [],
     actionLog: store.actions,
     routes,
-    handlers: handlersOf(devices, board, settings),
+    handlers: handlersOf(devices, board, settings, conversations),
     page,
     onFault: (_route, err) => (fault = err),
     onNotResumed: nothing,
@@ -95,7 +111,7 @@ export async function checkHub<
         );
       }
 
-  await readTwice(board, devices.hubId, reader);
+  shows = await readTwice(board, devices.hubId, reader);
 
   // No port is opened: the API gets the requests in memory. Any address does.
   const address = addressOf(1);
@@ -165,6 +181,25 @@ export async function checkHub<
   const toldOfChange = await listen((await signIn()).credential, async () => {
     changed = await change((await signIn()).credential, 15);
   });
+  /** What a device gets of the conversation of the trial: the kinds of its entries, or why not. */
+  const readAs = async (credential: string) => {
+    const session = board
+      .all('sessions')
+      .find(({ project, status }) => project === TRIAL && status === 'done');
+    const where = `${ROUTES.sessionConversation.path}?session=${session?.id}`;
+    const authorization = `Bearer ${credential}`;
+    const answer = await get(where, { authorization });
+    if (!answer.ok) return answer.status;
+    const { entries } = (await answer.json()) as SessionConversation;
+    return entries
+      .map((entry) =>
+        entry.kind === 'said' ? `${entry.by}: ${entry.text}` : entry.kind
+      )
+      .join(', ');
+  };
+  const conversation = await readAs((await signIn()).credential);
+  const ofCommandLine = await readAs(devices.cliCredential);
+  shows.stop();
   const authorization = `Bearer ${devices.cliCredential}`;
   const { path } = routes.health;
   // As a browser that a file on this machine leads here.
@@ -205,6 +240,12 @@ export async function checkHub<
       403,
       await change(devices.cliCredential, 20),
     ],
+    [
+      'The conversation of a session for a browser',
+      `user: ${TRIAL}, call, result, agent: ${TRIAL}`,
+      conversation,
+    ],
+    ['The same for the command line', 404, ofCommandLine],
     ['The page', 200, start.status],
     [
       'A file of the page for another site',
@@ -252,20 +293,31 @@ const trialsIn = (sessions: AgentSession[]) =>
 /**
  * Two reads of two session files and one log that are only here, through everything that a hub runs for
  * them: between the two, one session finishes its turn. No folder is read, no process is looked at,
- * and no program is started.
+ * and no program is started. What it gives still reads, for the conversation of the one that is done.
  */
 async function readTwice(
   board: Board,
   hubId: string,
   reader: typeof claudeRegistry
-): Promise<void> {
+): Promise<Shows> {
   /** The end of a turn, later than the first read: an answer from before that is no news. */
-  const logNow = () =>
-    `${JSON.stringify({
-      type: 'assistant',
-      timestamp: new Date(Date.now() + 1).toISOString(),
-      message: { stop_reason: 'end_turn' },
-    })}\n`;
+  const logNow = () => {
+    const timestamp = new Date(Date.now() + 1).toISOString();
+    const text = { type: 'text', text: TRIAL };
+    const call = { type: 'tool_use', id: 'call-1', name: 'Read', input: {} };
+    const result = { type: 'tool_result', tool_use_id: 'call-1' };
+    return (
+      [
+        ['user', { content: [text] }],
+        ['assistant', { stop_reason: 'tool_use', content: [call] }],
+        ['user', { content: [result] }],
+        ['assistant', { stop_reason: 'end_turn', content: [text] }],
+      ] as const
+    )
+      .map(([type, message]) => JSON.stringify({ type, timestamp, message }))
+      .map((line) => `${line}\n`)
+      .join('');
+  };
   let log = '';
   const fileOf = (more: object) =>
     JSON.stringify({ cwd: `/${TRIAL}`, procStart: '1', ...more });
@@ -291,10 +343,12 @@ async function readTwice(
     look: async (name) => ({ bytes: contents[name].length }),
     read: async (name) => contents[name],
   };
-  const logs: LogFiles = {
+  const logs: LogFiles & ConversationFiles = {
     folders: async () => [TRIAL],
     look: async () => ({ isFile: true, bytes: log.length, changedAt: 1 }),
     readEnd: async () => ({ text: log, isWhole: true }),
+    readAt: async (_folder, _name, from, bytes) =>
+      Buffer.from(log).subarray(from, from + bytes),
   };
   const source = reader({
     name: 'claude',
@@ -304,6 +358,10 @@ async function readTwice(
     logs,
     // Whatever is wrong shows in what the stream has.
     onLogNotRead: () => undefined,
+    conversations: {
+      files: logs,
+      giveBack: () => new Promise((resolve) => setImmediate(resolve)),
+    },
     processes: {
       isThere: () => true,
       started: async (pids) => new Map(pids.map((pid) => [pid, '1'])),
@@ -314,12 +372,13 @@ async function readTwice(
     clock,
     homes: [],
   });
-  await new Promise<void>((resolve) => {
+  // Nobody has to wait a second for the second read.
+  const trial = { ...source, everyMs: 1 };
+  return new Promise((resolve) => {
     const nothing = () => undefined;
     let isLast = false;
     const reading = showSessionsOf({
-      // Nobody has to wait a second for the second read.
-      sources: [{ ...source, everyMs: 1 }],
+      sources: [trial],
       board,
       hubId,
       clock,
@@ -330,8 +389,9 @@ async function readTwice(
         contents['1.json'] = fileOf({ ...turn, status: 'idle' });
         log = logNow();
         if (isLast) {
-          reading.stop();
-          resolve();
+          // There is no third one.
+          trial.everyMs = 60_000;
+          resolve(reading);
         }
         isLast = true;
       },

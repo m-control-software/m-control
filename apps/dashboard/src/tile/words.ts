@@ -5,21 +5,21 @@ import type {
 } from '@m-control/contracts';
 import { STATUSES, durationText, readText, wordsOf } from '@m-control/tokens';
 
-/** Every sentence that a tile says, and nothing else has one. */
+/** Every sentence that a tile says. The lane and an open session say the names of a place in the same way. */
 
-const AGENT: Record<AgentSession['agent'], string> = {
+export const AGENT: Record<AgentSession['agent'], string> = {
   claude: 'Claude',
   copilot: 'Copilot',
   codex: 'Codex',
   'grok-build': 'Grok Build',
 };
-type Place = NonNullable<AgentSession['surface']>;
-const PLACE: Record<Place, string> = {
+export type Place = NonNullable<AgentSession['surface']>;
+export const PLACE: Record<Place, string> = {
   terminal: 'Terminal',
   vscode: 'VS Code',
   desktop: 'Desktop',
 };
-const ANSWER: Record<Place, Forms> = {
+export const ANSWER: Record<Place, Forms> = {
   terminal: ['Answer in the terminal'],
   vscode: ['Answer in VS Code'],
   desktop: ['Answer in the desktop app', 'Answer in the app'],

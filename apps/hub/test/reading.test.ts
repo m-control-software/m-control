@@ -1,11 +1,16 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { ClaudeNotice, Fault } from '@m-control/agents';
+import type { ClaudeNotice, ConversationFault, Fault } from '@m-control/agents';
 import { ConfigError } from '@m-control/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Board } from '../src/app/board';
-import { readRealSessions, tellFault, tellNotice } from '../src/reading';
+import {
+  readRealSessions,
+  tellConversation,
+  tellFault,
+  tellNotice,
+} from '../src/reading';
 import { HUB } from './entities';
 
 /** The lines of a log. */
@@ -69,6 +74,31 @@ describe('the log of the reading', () => {
     code: 'EACCES',
     path: '/zebra',
   });
+  it.each<[Partial<ConversationFault>, object]>([
+    [{ is: 'not-opened' }, { is: 'not-opened' }],
+    [
+      { is: 'late', pid: null },
+      { is: 'late', pid: null },
+    ],
+    // Of an error, the name and the code.
+    [
+      { is: 'threw', error: zebra },
+      { is: 'threw', error: 'Error', code: 'EACCES' },
+    ],
+  ])('has a conversation that could not be read: %j', (change, fields) => {
+    const log = newLog();
+    const all = { source: 'claude-2', is: 'busy', pid: 12, error: null };
+    tellConversation(log, { ...all, ...change } as ConversationFault);
+    expect(log.lines).toMatchObject([
+      [
+        'warn',
+        'session-conversation-not-read',
+        { source: 'claude-2', pid: 12, ...fields },
+      ],
+    ]);
+    expect(JSON.stringify(log.lines)).not.toContain('zebra');
+  });
+
   it.each<[Partial<Fault>, unknown[]]>([
     [{}, ['error', 'source-failed', { source: 'claude', reason: 'late' }]],
     [

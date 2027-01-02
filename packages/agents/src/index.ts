@@ -30,6 +30,19 @@ export { claudeRegistry, type SessionFiles } from './claude-registry';
 /** For scripts/measure-sessions.mjs, which asks real logs how far their last message is from the end. */
 export { lastMessageIn } from './claude-log';
 export type { LogFiles } from './claude-logs';
+export {
+  ClaudeConversations,
+  type ConversationFiles,
+} from './claude-conversations';
+export {
+  type ConversationAnswer,
+  type ConversationAsked,
+  type ConversationNotRead,
+  type ConversationPart,
+  type ConversationPlace,
+  withoutEntries,
+} from './conversation';
+export type { ConversationFault } from './sources';
 export type { Processes } from './processes';
 export {
   type Machine,
@@ -107,12 +120,14 @@ export function claudeSources(given: {
   return {
     sources: folders.map(({ name, key, label, dir, from }) => {
       const isNear = from !== 'network';
+      const logs = isNear ? logFilesIn(dir) : null;
       return claudeRegistry({
         name,
         profile: key,
         label,
         files: isNear ? sessionFilesIn(dir) : NOTHING_THERE,
-        logs: isNear ? logFilesIn(dir) : NO_LOGS,
+        logs: logs ?? NO_LOGS,
+        conversations: logs && { files: logs, giveBack },
         onLogNotRead: (pid, is) =>
           onNotice({ about: 'session-log', source: name, is, pid }),
         processes,
@@ -152,6 +167,9 @@ function foldersOf(
       : { name: `claude-${entry}`, key, label, dir, from: 'config' as const }
   );
 }
+
+/** What waits for the thread runs first: a timer, a request, the end of a read. */
+const giveBack = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const NOTHING_THERE: SessionFiles = {
   names: async () => null,

@@ -1,0 +1,580 @@
+/* An open session: session-view.ts, message.ts and question.ts. */
+
+mc-session-open,
+mc-session {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.session {
+  /* How long a line of running text gets: some 90 letters, and 130 where the text has the whole window. */
+  --prose: 70ch;
+  container: session / size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--c-tile);
+  color: var(--c-ink);
+}
+
+.session.is-alone {
+  --prose: 98ch;
+}
+
+.session :is(h2, h3, p, ul, ol, pre, blockquote) {
+  margin: 0;
+}
+
+/* ── the head ── */
+.session-top {
+  flex: none;
+  box-sizing: border-box;
+  max-height: 60%;
+  overflow-y: auto;
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--c-panel);
+  line-height: var(--lh-label);
+}
+
+.session-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-5);
+  min-height: calc(var(--u) * 11);
+}
+
+/*
+ * Without the lane: who waits, the session and its controls in one row, so that the text gets the rest. What has no
+ * room goes into the next row, and very long names begin one.
+ */
+.session.is-alone .session-top {
+  --fs-button: var(--fs-text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.session.is-alone :is(mc-wait-line, .session-head) {
+  display: contents;
+}
+
+.session.is-alone .line-wait {
+  flex: 1 1 calc(var(--u) * 44);
+}
+
+.session.is-alone .session-controls {
+  flex-wrap: nowrap;
+  margin-inline-start: auto;
+}
+
+.session.is-alone .session-controls .btn {
+  padding: 0 var(--sp-3);
+}
+
+.session.is-alone .session-names {
+  /* What is left is theirs first: a row of one line leaves the most for the text. */
+  flex: 4 1 calc(var(--u) * 58);
+  gap: 0 var(--sp-2);
+}
+
+.session.is-alone .session-names h2,
+.session.is-alone .session-status strong {
+  font-size: var(--fs-item);
+}
+
+.session.is-alone .session-title {
+  font-size: var(--fs-text);
+}
+
+.session.is-alone .session-from {
+  flex: 0 1 auto;
+  gap: 0 var(--sp-2);
+  font-size: var(--fs-meta);
+}
+
+.session-break {
+  display: none;
+}
+
+.has-long-names .session-break {
+  display: block;
+  flex: 1 0 100%;
+  height: 0;
+}
+
+/* Every letter of every name, on as many lines as that takes. */
+.session-names {
+  flex: 1 1 calc(var(--u) * 70);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.session-names h2 {
+  font-size: var(--fs-action);
+  font-weight: var(--fw-strong);
+}
+
+.session-title {
+  font-size: var(--fs-item);
+}
+
+.session-from {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+}
+
+.session-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 100%;
+  font-size: var(--fs-text);
+}
+
+.session-status .icon {
+  --size: var(--icon-action);
+}
+
+.session-status .icon.is-turning {
+  animation: var(--motion-spin);
+}
+
+.session-status strong {
+  display: block;
+  font-size: var(--fs-item);
+}
+
+.session-status span {
+  color: var(--c-mute);
+}
+
+.session-controls {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  max-width: 100%;
+}
+
+.session-switch {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.session-switch .pick {
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+}
+
+/* In the lowest windows the head scrolls, and the way out comes first. */
+/* tokens-ok: a container is asked for its height in pixels, and a unit has 4 of them in such a window. */
+@container session (max-height: 260px) {
+  .session-controls {
+    order: -1;
+  }
+}
+
+/* ── one sentence below the head ── */
+.session-says {
+  flex: none;
+  color: var(--c-mute);
+  background: var(--c-panel);
+  font-size: var(--fs-text);
+}
+
+.session-says p {
+  padding: 0 var(--sp-4) var(--sp-2);
+}
+
+/* ── what scrolls ── */
+.session-scroll {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  /* The page puts the reader back itself: session-view.ts. */
+  overflow-anchor: none;
+  touch-action: pan-y;
+  scrollbar-color: var(--c-edge) transparent;
+}
+
+.session-scroll:focus-visible {
+  outline: var(--line-focus) solid var(--c-focus);
+  outline-offset: calc((var(--line-focus) + var(--line-focus-halo)) * -1);
+  box-shadow: inset 0 0 0 calc(var(--line-focus) + 2 * var(--line-focus-halo))
+    var(--c-field);
+}
+
+.session-main {
+  flex: 999 1 calc(var(--u) * 100);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-4);
+  font-size: var(--fs-log);
+  line-height: var(--lh-read);
+}
+
+.session-note,
+.session-day,
+.session-none,
+.session-earlier {
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+}
+
+.session-why {
+  font-size: var(--fs-item);
+}
+
+.session-earlier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+/* A time, and what happened then: one line of letters for all of it. */
+.session-row {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 14) minmax(0, 1fr);
+  gap: var(--sp-2);
+  align-items: baseline;
+}
+
+.session-row > time {
+  color: var(--c-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-row > * {
+  min-width: 0;
+}
+
+.session-step,
+.session-files {
+  max-width: var(--prose);
+  overflow-wrap: anywhere;
+}
+
+.session-files {
+  color: var(--c-mute);
+}
+
+/* What somebody said is what one reads, so it has the air for that. */
+.session-row.is-said {
+  padding-block: var(--sp-1);
+}
+
+.session-row.is-user .session-said {
+  justify-self: start;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border-inline-start: var(--sp-1) solid var(--c-plate);
+  background: var(--c-panel);
+}
+
+.session-failed {
+  margin-bottom: var(--sp-2);
+  font-weight: var(--fw-strong);
+}
+
+/* ── what waits ── */
+.session-tail {
+  padding-block: var(--sp-3);
+}
+
+.session-tail[data-surface] {
+  margin-inline: calc(var(--sp-2) * -1);
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-2);
+  font-size: var(--fs-item);
+}
+
+.session-tail[data-surface] > time {
+  font-size: var(--fs-log);
+}
+
+.session-wait {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-2);
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.question-heading {
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+}
+
+.question-text {
+  max-width: var(--prose);
+  font-weight: var(--fw-strong);
+}
+
+/* Beside each other where there is room, so that all of them are on the screen. */
+.question ul {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--u) * 90)), 1fr)
+  );
+  gap: var(--sp-2) var(--sp-4);
+  padding: 0;
+  list-style: none;
+}
+
+.question li {
+  padding-inline-start: var(--sp-3);
+  border-inline-start: var(--line-control) solid currentColor;
+  font-size: var(--fs-log);
+}
+
+.question li span {
+  display: block;
+}
+
+.session-open-head {
+  font-weight: var(--fw-strong);
+}
+
+.session-call {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+}
+
+/* ── the right column ── */
+.session-side {
+  flex: 1 1 clamp(calc(var(--u) * 78), 38%, calc(var(--u) * 104));
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--sp-4);
+  border-inline-start: var(--line-hair) solid var(--c-edge);
+  font-size: var(--fs-text);
+  line-height: var(--lh-read);
+}
+
+.session-side > div {
+  position: sticky;
+  top: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.session-side h3 {
+  font-size: var(--fs-text);
+  font-weight: var(--fw-strong);
+}
+
+.session-side p,
+.session-rest {
+  color: var(--c-mute);
+}
+
+.session-side ul {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* B-142 puts its two buttons above the files. */
+.session-side ul,
+.session-side p + h3 {
+  margin-top: var(--sp-1);
+}
+
+.session-side p + h3 {
+  margin-top: var(--sp-4);
+}
+
+/* ── something new, and the reader is further up ── */
+.session-new {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  border-top: var(--line-hair) solid var(--c-edge);
+  background: var(--c-panel);
+  font-size: var(--fs-item);
+  font-weight: var(--fw-strong);
+}
+
+/* ── a text of a conversation: message.ts ── */
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  font-size: var(--fs-chat);
+  line-height: var(--lh-long);
+  overflow-wrap: anywhere;
+}
+
+/* Whoever opens the whole window wants to see much of it. */
+.session.is-alone .message {
+  gap: var(--sp-2);
+  line-height: var(--lh-read);
+}
+
+.session.is-alone .message-heading:not(:first-child) {
+  margin-top: var(--sp-1);
+}
+
+/* Only the running text. Code and a table have all of the column. */
+.message p {
+  max-width: var(--prose);
+}
+
+/* As it was written, with its line breaks. */
+.message :is(p, td, th) {
+  white-space: pre-wrap;
+}
+
+.message :is(strong, th) {
+  font-weight: var(--fw-strong);
+}
+
+.message-heading {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-lead);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-read);
+}
+
+.message-heading[data-level='1'] {
+  font-size: var(--fs-action);
+}
+
+.message-heading[data-level='3'] {
+  font-size: var(--fs-chat);
+}
+
+.message-heading:first-child {
+  margin-top: 0;
+}
+
+.message :is(ul, ol, li, blockquote) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.message :is(ul, ol) {
+  padding-inline-start: var(--sp-5);
+}
+
+.message li {
+  display: list-item;
+}
+
+.message li > * + * {
+  margin-top: var(--sp-1);
+}
+
+.message li::marker {
+  color: var(--c-mute);
+}
+
+.message blockquote {
+  padding-inline-start: var(--sp-3);
+  border-inline-start: var(--line-control) solid var(--c-edge);
+}
+
+.message hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: var(--line-hair) solid var(--c-edge);
+}
+
+.message code,
+.session pre {
+  border-radius: var(--r-button);
+  background: var(--c-field);
+  color: var(--c-ink);
+  font-family: var(--mono);
+  font-size: var(--fs-code);
+}
+
+.message code {
+  padding: 0 var(--sp-1);
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
+
+/* These scroll sideways in themselves, and nothing else gets wider. */
+.session pre,
+.message-table {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: auto hidden;
+  touch-action: pan-x pan-y;
+  scrollbar-color: var(--c-edge) transparent;
+}
+
+.session pre {
+  padding: var(--sp-2) var(--sp-3);
+  line-height: var(--lh-read);
+  white-space: pre;
+  tab-size: 4;
+}
+
+/* A command is read to its end, and not along. */
+.session-call pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message table {
+  border-collapse: collapse;
+  line-height: var(--lh-read);
+}
+
+.message :is(td, th) {
+  min-width: calc(var(--u) * 12);
+  padding: var(--sp-1) var(--sp-5) var(--sp-1) 0;
+  border-bottom: var(--line-hair) solid var(--c-edge);
+  text-align: start;
+  vertical-align: baseline;
+  overflow-wrap: normal;
+}
+
+.message-cut {
+  color: var(--c-mute);
+  font-size: var(--fs-text);
+}
+
+:is(.session pre, .message-table):focus-visible {
+  outline: var(--line-focus) solid var(--c-focus);
+  outline-offset: calc(var(--line-focus) * -1);
+}

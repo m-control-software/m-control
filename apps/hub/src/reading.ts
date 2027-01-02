@@ -1,6 +1,7 @@
 import {
   type ClaudeNotice,
   type Clock,
+  type ConversationFault,
   type Fault,
   type Source,
   Sources,
@@ -10,6 +11,7 @@ import {
 import { loadUserConfig } from '@m-control/core';
 import { type Log, describeFault } from './adapters/log';
 import type { Board } from './app/board';
+import type { ReadConversation } from './app/conversations';
 import { ShownSessions } from './app/sessions';
 
 /** The clocks of the machine. No timer of the reading keeps a hub alive that stops. */
@@ -29,18 +31,25 @@ interface From {
   clock: Clock;
   onFault(fault: Fault): void;
   onNotShown(pid: number | null, error: unknown): void;
+  onConversationNotRead?(fault: ConversationFault): void;
   /** After every read, when the board has what it found. */
   onRead?(): void;
 }
 
+export interface Shows {
+  readonly readConversation: ReadConversation;
+  stop(): void;
+}
+
 /** From the sources to the board: the way of every session that is read, in a hub and in its trial. */
-export function showSessionsOf(given: From): { stop(): void } {
+export function showSessionsOf(given: From): Shows {
   const { board, hubId, clock, onFault, onNotShown, onRead } = given;
   const sources: Sources = new Sources({
     hubId,
     sources: given.sources,
     clock,
     onFault,
+    onConversationNotRead: given.onConversationNotRead,
     onRead: () => {
       shown.update();
       onRead?.();
@@ -50,6 +59,7 @@ export function showSessionsOf(given: From): { stop(): void } {
   sources.start();
   shown.start();
   return {
+    readConversation: (id, place) => sources.conversationOf(id, place),
     stop: () => {
       shown.stop();
       sources.stop();
@@ -92,10 +102,9 @@ export function readRealSessions({
   home,
   platform,
   ...more
-}: RealSessionsOptions): {
+}: RealSessionsOptions): Shows & {
   readonly isConfigUsed: boolean;
   isVariableLeftOut(): Promise<boolean>;
-  stop(): void;
 } {
   const { profiles, isConfigUsed } = profilesOf(log, { home, platform });
   const claude = claudeSources({
@@ -113,9 +122,11 @@ export function readRealSessions({
     onFault: (fault) => tellFault(log, fault),
     onNotShown: (pid, error) =>
       log.write('error', 'session-not-shown', { pid, ...describeFault(error) }),
+    onConversationNotRead: (fault) => tellConversation(log, fault),
   });
   return {
     isConfigUsed,
+    readConversation: showing.readConversation,
     stop: () => {
       showing.stop();
       claude.stop();
@@ -145,6 +156,18 @@ export function tellNotice(log: Pick<Log, 'write'>, notice: ClaudeNotice) {
   log.write(isFine ? 'info' : 'warn', 'start-times', {
     is: notice.is,
     ...('pid' in notice && { helper: notice.pid }),
+  });
+}
+
+export function tellConversation(
+  log: Pick<Log, 'write'>,
+  { source, is, pid, error }: ConversationFault
+) {
+  log.write('warn', 'session-conversation-not-read', {
+    source,
+    is,
+    pid,
+    ...(error !== null && describeFault(error)),
   });
 }
 

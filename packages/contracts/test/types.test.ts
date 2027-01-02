@@ -36,6 +36,20 @@ it('a route has a body when it does something, and only then', () => {
   expect(routes).toHaveLength(3);
 });
 
+it('only a route that reads has a query, and it is texts', () => {
+  const query = z.strictObject({ a: z.string(), b: z.string().optional() });
+  const get = { ...route, scope: 'status' } as const;
+  const routes: Route[] = [
+    { ...get },
+    { ...get, query },
+    // @ts-expect-error a number, which no address has
+    { ...get, query: z.strictObject({ a: z.number() }) },
+    // @ts-expect-error a POST with a query
+    { ...get, method: 'POST', body: response, query },
+  ];
+  expect(routes).toHaveLength(4);
+});
+
 it('a topic needs a scope, and cannot be public', () => {
   const topics: Topic[] = [
     { scope: 'status', entity: response },

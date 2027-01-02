@@ -132,13 +132,31 @@ describe('openapi.json', () => {
   const A = z.object({ a: z.string() });
   const Inner = z.object({ a: A });
   const Body = z.strictObject({ list: z.array(Inner) });
+  const Word = z.string().describe('One word.');
+  const Query = z.strictObject({
+    a: Word,
+    b: z
+      .string()
+      .regex(/^[a-z]{2}$/)
+      .describe('Two letters.')
+      .optional(),
+  });
   const module = {
     ...contracts,
     A,
     Inner,
     Body,
+    Word,
+    Query,
     ROUTES: {
       ...contracts.ROUTES,
+      look: {
+        method: 'GET',
+        path: '/api/look',
+        scope: 'status',
+        query: Query,
+        response: A,
+      },
       act: {
         method: 'POST',
         path: '/api/act',
@@ -185,6 +203,39 @@ describe('openapi.json', () => {
     expect(paths['/api/health'].get).not.toHaveProperty('requestBody');
   });
 
+  it('has the parameters of a route with a query, and of no other', () => {
+    const { paths } = made();
+    expect(paths['/api/look'].get.parameters).toEqual([
+      {
+        name: 'a',
+        in: 'query',
+        required: true,
+        schema: { $ref: '#/components/schemas/Word' },
+      },
+      {
+        name: 'b',
+        in: 'query',
+        required: false,
+        description: 'Two letters.',
+        schema: { type: 'string', pattern: '^[a-z]{2}$' },
+      },
+    ]);
+    expect(paths['/api/health'].get).not.toHaveProperty('parameters');
+    expect(paths['/api/act'].post).not.toHaveProperty('parameters');
+  });
+
+  it('says what a conversation is asked for with', () => {
+    const { get } = made().paths[contracts.ROUTES.sessionConversation.path];
+    const names = get.parameters.map(
+      (p: { name: string; required: boolean }) => [p.name, p.required]
+    );
+    expect(Object.fromEntries(names)).toEqual({
+      session: true,
+      before: false,
+      after: false,
+    });
+  });
+
   it('says how a credential is sent, and which routes need none', () => {
     const { paths, components } = made();
     expect(components.securitySchemes.device).toMatchObject({
@@ -202,7 +253,10 @@ describe('openapi.json', () => {
       [
         ...['A', 'ApiError', 'Body', 'ErrorCode', 'Health', 'Inner'],
         ...['SignIn', 'SignedIn', 'Device', 'Scope', 'Id'],
-        ...['SettingsChange', 'SharedSettings'],
+        ...['SettingsChange', 'SharedSettings', 'Word', 'Time'],
+        ...['SessionConversation', 'ConversationCursor', 'ConversationEntry'],
+        ...['ConversationSaid', 'ConversationCall', 'ConversationQuestion'],
+        ...['ConversationResult', 'ConversationNote'],
       ].sort()
     );
     const references = JSON.stringify(file).match(/"\$ref":"[^"]+"/g) ?? [];
@@ -294,6 +348,20 @@ describe('a limit on the length of a list', () => {
   });
 });
 
+// Both read a small part of the patterns in the same way: letters, digits, lists of them, how
+// often, and a dot with a backslash, from the beginning to the end.
+describe('a pattern of its own', () => {
+  it('is in the file', () => {
+    const X = z.string().regex(/^[0-9a-f]{2}\.(0|[1-9][0-9]{0,3})$/);
+    const file = JSON.parse(schemaText({ ...base, X }));
+    const validate = new Ajv2020().compile({ ...file, $ref: '#/$defs/X' });
+    for (const sample of ['a1.0', 'a1.9999', 'a1.01', 'a1x0', 'a1.0\n', '', 1])
+      expect(validate(sample), JSON.stringify(sample)).toBe(
+        X.safeParse(sample).success
+      );
+  });
+});
+
 describe('what JSON Schema cannot say', () => {
   const text = z.string();
   const bad: Record<string, z.ZodType> = {
@@ -314,7 +382,12 @@ describe('what JSON Schema cannot say', () => {
     'a maximum length': text.max(9),
     'an exact length': text.length(9),
     'a minimum length above 1': text.min(2),
-    'a regular expression': text.regex(/^x/i),
+    'a regular expression with a flag': text.regex(/^x$/i),
+    'a pattern that fits anywhere': text.regex(/x/),
+    'a pattern with any character': text.regex(/^.$/),
+    'a pattern with everything but one': text.regex(/^[^x]$/),
+    'a pattern with a class': text.regex(/^\w$/),
+    'a pattern that looks ahead': text.regex(/^(?=x)x$/),
     'a custom type': z.custom(() => true),
     'a type of its own in meta': text.meta({ type: 'number' }),
     'an id in meta': text.meta({ id: 'Inner' }),

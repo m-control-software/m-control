@@ -1,4 +1,18 @@
 import type { AgentSession } from '@m-control/contracts';
+import {
+  CACHE_PLAN,
+  COLD_START,
+  EMPTY_STATES,
+  FLAKY_TEST,
+  HOSTILE,
+  NOT_YET,
+  QUEUE_METRICS,
+  RATE_LIMIT,
+  TABLES,
+  UNDO,
+  WORKSPACES,
+} from './demo-conversations';
+import type { Talk } from './demo-talk';
 
 /**
  * What a demo hub shows. Everything here is made up: the projects are those of the approved mockup
@@ -25,6 +39,11 @@ export interface Scene {
   first: readonly MadeUp[];
   /** What comes after it, in turn. */
   then?: readonly Frame[];
+  /**
+   * What was said in a session, by its place in `first`, counted from 1. One that is not here is of an
+   * agent whose conversations nobody can read.
+   */
+  talks?: Readonly<Record<number, Talk>>;
 }
 
 const MIN = 60;
@@ -349,13 +368,134 @@ const LONG_NAMES = [
   like({ project: 'a', title: 'b', branch: 'c', status: 'idle', age: 1 }),
 ];
 
+/** For the view of an open session: one of everything that it has to show. Six of them wait. */
+const OPEN_SESSION = [
+  like({
+    project: 'gantry',
+    title: 'Move the build to workspaces',
+    branch: 'chore/workspaces',
+    status: 'awaiting-input',
+    age: 8 * MIN,
+  }),
+  like({
+    project: 'gantry',
+    title: 'Cache the downloads',
+    branch: 'infra/cache',
+    status: 'awaiting-permission',
+    age: 14 * MIN,
+  }),
+  like({
+    project: 'larkspur-web',
+    title: 'Empty states for search',
+    branch: 'feature/empty-states',
+    status: 'awaiting-input',
+    age: 3 * MIN,
+  }),
+  like({
+    profile: 'private',
+    title: 'Fix the flaky sync test',
+    status: 'awaiting-permission',
+    age: 2 * MIN,
+  }),
+  like({
+    surface: 'vscode',
+    project: 'larkspur-api',
+    title: 'Rate limit headers',
+    branch: 'feature/1482-rate-limit-headers-and-retry-after',
+    status: 'awaiting-permission',
+    age: 5 * MIN,
+  }),
+  like({
+    surface: 'desktop',
+    project: 'quillbase-editor',
+    title: 'Undo after a merge',
+    branch: 'fix/undo',
+    status: 'awaiting-permission',
+    age: 1 * MIN,
+  }),
+  like({
+    profile: 'work',
+    project: 'quillbase-document-renderer-service',
+    title: 'Tables overflow the page',
+    branch: 'fix/table-overflow',
+    status: 'done',
+    age: 24 * MIN,
+  }),
+  like({
+    project: 'harbour',
+    title: 'Metrics for the queue',
+    branch: 'feature/queue-metrics',
+    age: 4 * MIN,
+  }),
+  like({
+    project: 'fernhill-mobile',
+    title: 'Crash on cold start',
+    branch: 'fix/cold-start',
+    status: 'failed',
+    age: 6 * MIN,
+  }),
+  like({
+    project: 'moss',
+    title: 'Themes that people have sent',
+    branch: 'chore/themes',
+    status: 'idle',
+    age: 32 * MIN,
+  }),
+  like({
+    agent: 'copilot',
+    surface: 'vscode',
+    project: 'larkspur-web',
+    title: 'Keyboard shortcuts',
+    branch: 'feature/shortcuts',
+    statusSource: 'log',
+    age: 9 * MIN,
+  }),
+  like({
+    project: 'harbour',
+    title: 'Clean up old queues',
+    branch: 'chore/old-queues',
+    status: 'idle',
+    age: 2 * MIN,
+  }),
+];
+
+const OPEN_SESSION_THEN: Frame[] = [
+  // Only the conversation of the one that works goes on, in the first two.
+  {},
+  {},
+  // A wait that begins while another session is open.
+  { 11: { status: 'awaiting-input', age: 0 } },
+  { 8: { status: 'done', age: 0 } },
+];
+
 export const SCENES = {
-  day: { first: DAY, then: DAY_THEN },
+  day: {
+    first: DAY,
+    then: DAY_THEN,
+    talks: { 1: FLAKY_TEST, 5: WORKSPACES, 7: TABLES },
+  },
   one: { first: DAY.slice(0, 1) },
   twenty: { first: TWENTY },
   empty: { first: [] },
   'every-status': { first: EVERY_STATUS },
   'long-names': { first: LONG_NAMES },
+  'open-session': {
+    first: OPEN_SESSION,
+    then: OPEN_SESSION_THEN,
+    talks: {
+      1: WORKSPACES,
+      2: CACHE_PLAN,
+      3: EMPTY_STATES,
+      4: FLAKY_TEST,
+      5: RATE_LIMIT,
+      6: UNDO,
+      7: TABLES,
+      8: QUEUE_METRICS,
+      9: COLD_START,
+      10: HOSTILE,
+      12: NOT_YET,
+    },
+  },
 } as const satisfies Record<string, Scene>;
 
 export type SceneName = keyof typeof SCENES;

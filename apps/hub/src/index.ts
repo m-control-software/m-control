@@ -5,11 +5,18 @@
  * app/demo.ts.
  */
 
-import { ROUTES, type SettingsChange, type SignIn } from '@m-control/contracts';
+import {
+  type ConversationQuery,
+  type Device,
+  ROUTES,
+  type SettingsChange,
+  type SignIn,
+} from '@m-control/contracts';
 import { ConfigError, describeInstallation, findRoot } from '@m-control/core';
 import { endProcess } from './adapters/ending';
 import { readWholePage } from './adapters/page';
 import type { Board } from './app/board';
+import type { Conversations } from './app/conversations';
 import type { Devices } from './app/devices';
 import { health } from './app/health';
 import type { Settings } from './app/settings';
@@ -19,10 +26,19 @@ import { EXIT, placeOf, runHub } from './hub';
 /** What the hub serves. Also what the installer tries, see checkHub(). */
 const PARTS = [
   ROUTES,
-  (devices: Devices, _board: Board, settings: Settings) => ({
+  (
+    devices: Devices,
+    _board: Board,
+    settings: Settings,
+    conversations: Conversations
+  ) => ({
     health,
     signIn: ({ code }: SignIn) => devices.signIn(code),
     changeSettings: (change: SettingsChange) => settings.change(change),
+    sessionConversation: (
+      _body: undefined,
+      { device, query }: { device: Device | null; query: ConversationQuery }
+    ) => conversations.read(device, query),
   }),
 ] as const;
 

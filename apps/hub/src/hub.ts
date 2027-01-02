@@ -22,6 +22,7 @@ import { RunningServer, startServer } from './adapters/server';
 import { type Store, openStore } from './adapters/store';
 import type { Migration } from './adapters/store/migrations';
 import { Board } from './app/board';
+import { Conversations, type ReadConversation } from './app/conversations';
 import { Demo, sceneIn } from './app/demo';
 import { SCENES, type SceneName } from './app/demo-scenes';
 import { Devices } from './app/devices';
@@ -48,7 +49,8 @@ export interface HubOptions<Routes extends Record<string, Route>> {
   handlersOf(
     devices: Devices,
     board: Board,
-    settings: Settings
+    settings: Settings,
+    conversations: Conversations
   ): Handlers<Routes>;
   /** The layouts of the store. Only a test has other ones. */
   migrations?: readonly Migration[];
@@ -303,8 +305,9 @@ export async function runHub<Routes extends Record<string, Route>>({
       onNotUsed: (setting) =>
         log.write('warn', 'setting-not-used', { setting }),
     });
-    // The one place where sessions come from. A demo takes it instead of a real source, and never
+    // The one place where sessions and their conversations come from. A demo takes it instead of a real source, and never
     // next to one. Before the server, so that nobody sees the board without them.
+    let readConversation: ReadConversation;
     if (scene !== undefined) {
       demo = new Demo({
         board,
@@ -316,15 +319,18 @@ export async function runHub<Routes extends Record<string, Route>>({
         },
       });
       demo.play(SCENES[scene]);
+      const played = demo;
+      readConversation = (id, place) => played.readConversation(id, place);
     } else {
-      reading = readRealSessions({
+      const real = (reading = readRealSessions({
         board,
         hubId: known.hubId,
         log,
         env: process.env,
         home: homeFolder(),
         platform: process.platform,
-      });
+      }));
+      readConversation = real.readConversation;
     }
     const { api, streams } = (served = compose({
       board,
@@ -350,7 +356,18 @@ export async function runHub<Routes extends Record<string, Route>>({
         configNotUsed: reading?.isConfigUsed === false,
       }),
       routes,
-      handlers: handlersOf(known, board, settings),
+      handlers: handlersOf(
+        known,
+        board,
+        settings,
+        new Conversations({
+          board,
+          devices: known,
+          read: readConversation,
+          onLeftOut: (why) =>
+            log.write('error', 'conversation-entry-left-out', { ...why }),
+        })
+      ),
       page: openPage(),
       onFault: (route, fault) =>
         log.write('error', 'request-failed', {

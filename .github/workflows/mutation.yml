@@ -27,7 +27,8 @@ jobs:
   mutation:
     name: pnpm mutation (${{ matrix.package }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # agents took 9 minutes with the 3,350 mutants that it has since B-211.
+    timeout-minutes: 15
     # Side by side: one after the other they took up to 187 s, and the budget is 3 minutes
     # (docs/ROADMAP.md §7.2).
     strategy:

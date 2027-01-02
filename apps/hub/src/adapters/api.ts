@@ -24,9 +24,14 @@ export interface Env {
   Variables: { device: Device | null };
 }
 
-/** What does the work of a route. It gets the body after it was checked. */
+/** What does the work of a route. It gets the body and the query after they were checked. */
 type Handler<R extends Route> = (
-  body: R extends { body: z.ZodType } ? z.output<R['body']> : undefined
+  body: R extends { body: z.ZodType } ? z.output<R['body']> : undefined,
+  asked: {
+    /** Who asks. null: nobody that is known, on a route without a scope. */
+    device: Device | null;
+    query: R extends { query: z.ZodType } ? z.output<R['query']> : undefined;
+  }
 ) => unknown;
 
 export type Handlers<Routes extends Record<string, Route>> = {
@@ -70,6 +75,8 @@ const send = ({ status, content }: Pick<Answer, 'status' | 'content'>) =>
     status,
     headers: {
       'content-type': 'application/json',
+      // It can hold what the user and an agent said, and that is on no disk of a browser.
+      'cache-control': 'no-store',
       // How to sign in. A browser opens no window for this scheme.
       ...(status === ERROR_STATUS.NOT_SIGNED_IN && {
         'www-authenticate': 'Bearer',
@@ -92,17 +99,22 @@ const isForWebSocket = (headers: Headers) =>
 
 const invalid = (message: string) => refuse('INVALID_REQUEST', message);
 
-/** What is wrong with a body, without a word of it. zod's own text has some. */
-function expectedInstead(issues: z.core.$ZodIssue[]): string {
+/** What is wrong with a body or a query, without a word of it. zod's own text has some. */
+function expectedInstead(
+  issues: z.core.$ZodIssue[],
+  whole = 'The body',
+  part = 'field'
+): string {
   const lines = issues.slice(0, 5).map((issue) => {
     // Known names only: a shape of the contract has no record with free keys.
-    const place = issue.path.length > 0 ? issue.path.join('.') : 'The body';
+    const place = issue.path.length > 0 ? issue.path.join('.') : whole;
     switch (issue.code) {
       case 'unrecognized_keys':
-        return `${place} has a field that this route does not know`;
+        return `${place} has a ${part} that this route does not know`;
       case 'invalid_type':
         return `${place} has to be there, as ${issue.expected}`;
       case 'invalid_format':
+        if (issue.format === 'regex') return `${place} does not have its shape`;
         return `${place} has to be a valid ${issue.format}`;
       default:
         return `${place} is not what the contract says`;
@@ -188,6 +200,27 @@ async function readBody(
     : invalid(expectedInstead(checked.error.issues));
 }
 
+/**
+ * The query for the handler, or the answer when it is not right. A query is a part of the address, so
+ * nothing of it is quoted, a name that the route does not know least of all.
+ */
+function readQuery(
+  { query }: Route,
+  url: string
+): { query: unknown } | Response {
+  const sent = [...new URL(url).searchParams];
+  if (query === undefined)
+    return sent.length === 0
+      ? { query: undefined }
+      : invalid('This route takes no query. Send the address without it.');
+  if (new Set(sent.map(([name]) => name)).size < sent.length)
+    return invalid('The query has a name twice. Send each once.');
+  const checked = query.safeParse(Object.fromEntries(sent));
+  return checked.success
+    ? { query: checked.data }
+    : invalid(expectedInstead(checked.error.issues, 'The query', 'parameter'));
+}
+
 /** Whoever is known and changes something. A public route has nobody whom a key could belong to. */
 const isAction = ({ method, scope }: Route) =>
   method === 'POST' && scope !== 'public';
@@ -228,6 +261,17 @@ function checkRoutes(routes: Record<string, Route>): void {
         `The route ${name} is an action, and its body does not have the key of every action. Make it with Action.extend({ … }).`,
         'ROUTE_WITHOUT_KEY'
       );
+    if (
+      route.query !== undefined &&
+      !(
+        route.query instanceof z.ZodObject &&
+        route.query.def.catchall instanceof z.ZodNever
+      )
+    )
+      throw new MControlError(
+        `The route ${name} has a query that drops what it does not know, or is no object. Make it with z.strictObject({ … }).`,
+        'ROUTE_WITH_OPEN_QUERY'
+      );
     const other = names.get(`${method} ${path}`);
     if (other !== undefined)
       throw new MControlError(
@@ -245,7 +289,9 @@ function checkRoutes(routes: Record<string, Route>): void {
  * - the gate stands before all of them, and before what no route has: see decide();
  * - a body is read only as `application/json`. Hono reads one whatever it says it is, and a
  *   website may send `text/plain` without asking first;
- * - an answer goes through its schema, which drops every field that is not in it;
+ * - a query is refused when the route does not declare all of it, and never quoted;
+ * - an answer goes through its schema, which drops every field that is not in it, and no browser
+ *   keeps it;
  * - an action runs once for each key, see Actions. That comes last, so a request that was refused
  *   before does not use its key up.
  *
@@ -315,12 +361,18 @@ export function createApi<Routes extends Record<string, Route>>(
   }
 
   for (const [name, route] of Object.entries<Route>(routes)) {
-    const handler = handlers[name] as (body: unknown) => unknown;
+    const handler = handlers[name] as (
+      body: unknown,
+      asked: { device: Device | null; query: unknown }
+    ) => unknown;
     /** Never rejects: whatever goes wrong is an answer too. */
-    const answerTo = async (body: unknown): Promise<Answer> => {
+    const answerTo = async (
+      body: unknown,
+      asked: { device: Device | null; query: unknown }
+    ): Promise<Answer> => {
       try {
         const content = JSON.stringify(
-          route.response.parse(await handler(body))
+          route.response.parse(await handler(body, asked))
         );
         if (isAction(route) && content.length > MAX_ACTION_ANSWER)
           throw new MControlError(
@@ -336,18 +388,21 @@ export function createApi<Routes extends Record<string, Route>>(
     };
     const run = async (context: Context<Env>) => {
       try {
+        const checked = readQuery(route, context.req.url);
+        if (checked instanceof Response) return checked;
         const read = await readBody(route, context.req.raw);
         if (read instanceof Response) return read;
         const { body } = read;
         const device = context.get('device');
+        const asked = { device, query: checked.query };
         if (!isAction(route) || device === null)
-          return send(await answerTo(body));
+          return send(await answerTo(body, asked));
         return send(
           await actions.run(
             device,
             { action: name, subject: subjectOf(route, body as Action) },
             body as Action,
-            () => answerTo(body)
+            () => answerTo(body, asked)
           )
         );
       } catch (err) {

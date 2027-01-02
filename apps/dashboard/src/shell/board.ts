@@ -13,6 +13,7 @@ import { Hub } from '../hub/hub';
 import { TodoText } from '../hub/todo';
 import { wordsFor } from '../hub/words';
 import { Now } from '../now';
+import { OpenSession } from '../session/open-session';
 import { Tiles } from '../tile/tiles';
 
 /**
@@ -31,6 +32,7 @@ import { Tiles } from '../tile/tiles';
         [now]="now()"
         [silentSince]="silentSince()"
         [limits]="limits()"
+        (opened)="view.open($event)"
       />
     }
     <div class="says" role="status">
@@ -50,6 +52,7 @@ import { Tiles } from '../tile/tiles';
 })
 export class Board {
   private readonly hub = inject(Hub);
+  protected readonly view = inject(OpenSession);
   private readonly state = this.hub.state;
   protected readonly now = inject(Now).now;
   protected readonly sessions = this.hub.sessions;

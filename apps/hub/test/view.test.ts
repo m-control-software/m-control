@@ -1,6 +1,6 @@
 import type { AgentSession, Device, Scope } from '@m-control/contracts';
 import { describe, expect, it } from 'vitest';
-import { viewOf } from '../src/domain/view';
+import { mayReadConversation, viewOf } from '../src/domain/view';
 import { HUB, deviceOf, knownOf, sessionOf } from './entities';
 
 /** Who may see what: the tables of the design of B-115, decision 4, row by row. */
@@ -91,5 +91,30 @@ describe('the settings', () => {
       expect(viewOf(deviceOf(9, place, ...scopes), 'settings', settings)).toBe(
         sees ? settings : undefined
       );
+  });
+});
+
+describe('the conversation of a session', () => {
+  const browser = {
+    ...knownOf(9),
+    scopes: ['status', 'content'] as Scope[],
+  };
+  const local = sessionOf(1, { sensitivity: 'local-only' });
+  const full = sessionOf(1, { sensitivity: 'full' });
+
+  it('is for a browser on this machine that sees the content', () => {
+    expect(mayReadConversation(browser, local)).toBe(true);
+    expect(mayReadConversation(browser, full)).toBe(true);
+  });
+
+  it.each([
+    ['the command line, which has every scope', { client: 'cli' as const }],
+    ['a kind that nobody knows', { client: 'other' as const }],
+    ['a browser elsewhere', { place: 'elsewhere' as const }],
+    ['one without content', { scopes: ['status'] as Scope[] }],
+    ['one that gets no session', { scopes: ['content'] as Scope[] }],
+  ])('is not for %s', (_, change) => {
+    expect(mayReadConversation({ ...browser, ...change }, local)).toBe(false);
+    expect(mayReadConversation({ ...browser, ...change }, full)).toBe(false);
   });
 });

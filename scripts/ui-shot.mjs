@@ -8,6 +8,9 @@
 //   pnpm ui:shot --frame=2                   a later frame of the scene. The first one is 0
 //   pnpm ui:shot --place=settings/appearance  what is after `#/` in the address. A wrong one is
 //                                            answered with all of them
+//   pnpm ui:shot --scene=open-session --open="Cache the downloads"
+//                                            the session with this title is open. --whole-window lets it
+//                                            cover the lane, and --conversation shows its other side
 //   pnpm ui:shot --out=<folder>              default: reports/ui-shot, which git ignores
 //   node scripts/ui-shot.mjs                 the same without a build
 //
@@ -39,12 +42,23 @@ function readArguments() {
         scene: text('day'),
         frame: text('0'),
         place: text(''),
+        open: text(''),
+        'whole-window': { type: 'boolean', default: false },
+        conversation: { type: 'boolean', default: false },
         out: text(reportsFolder),
       },
     });
     if (!/^\d+$/.test(values.frame))
       throw new Error(`--frame is a number from 0 on, not '${values.frame}'.`);
+    const isWhole = values['whole-window'];
+    if ((isWhole || values.conversation) && !values.open)
+      throw new Error(
+        '--whole-window and --conversation need --open=<title of a session>.'
+      );
     return {
+      open: values.open,
+      isWhole,
+      isConversation: values.conversation,
       scenes: values.scene.split(','),
       frame: Number(values.frame),
       place: values.place,
@@ -53,7 +67,7 @@ function readArguments() {
   } catch (err) {
     console.error(`ui-shot: ${err.message}`);
     console.error(
-      'Use --scene=<name>[,<name>], --frame=<number>, --place=<what is after #/> or --out=<folder>.'
+      'Use --scene=<name>[,<name>], --frame=<number>, --place=<what is after #/>, --open=<title> with --whole-window or --conversation, or --out=<folder>.'
     );
     process.exit(2);
   }
@@ -81,15 +95,30 @@ const drawn = (tab) =>
     );
   });
 
-const { scenes, frame, place, out } = readArguments();
+const { scenes, frame, place, open, isWhole, isConversation, out } =
+  readArguments();
 const fileFor = (scene, screen, colorScheme) =>
   join(
     out,
-    `${[scene, frame, place, screen, colorScheme].filter((part) => part !== '').join('-')}.png`.replace(
+    `${[scene, frame, place, open, isWhole && 'whole', isConversation && 'conversation', screen, colorScheme].filter((part) => part !== '' && part !== false).join('-')}.png`.replace(
       /[^\w.-]+/g,
       '-'
     )
   );
+/** Opens the session with this title, as a tap does, and waits until its conversation is there. */
+async function openSession(tab) {
+  const tile = tab.locator('mc-tile', { hasText: open });
+  if ((await tile.count()) === 0)
+    throw new Error(
+      `no session of this scene has the title '${open}'. It has ${(await tab.locator('mc-tile .tile-title').allInnerTexts()).join(', ')}.`
+    );
+  await tile.first().click();
+  await tab.getByText('Reading the conversation.').waitFor({ state: 'hidden' });
+  if (isConversation)
+    await tab.getByRole('radio', { name: 'Conversation' }).click();
+  if (isWhole) await tab.getByRole('button', { name: 'Whole window' }).click();
+}
+
 /** What is done for each picture, in turn. */
 async function forEachLook(act) {
   for (const [screen, size] of Object.entries(SCREENS))
@@ -147,6 +176,15 @@ async function shoot() {
       await tab.setViewportSize(size);
       await tab.emulateMedia({ colorScheme });
       await tab.locator(`html[data-layout=${screen}]`).waitFor();
+      // Anew in each window, so that it stands where it stands for whoever opens it there.
+      if (open) {
+        // Not with Esc: after a key the page draws the ring of the focus.
+        const back = tab.getByRole('button', { name: 'Close' });
+        if (await back.count()) await back.click();
+        await openSession(tab);
+        // Nothing is under the mouse, as with a finger.
+        await tab.mouse.move(0, 0);
+      }
       await drawn(tab);
       const path = fileFor(scene, screen, colorScheme);
       await tab.screenshot({ path, animations: 'disabled' });

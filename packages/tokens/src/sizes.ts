@@ -102,7 +102,13 @@ export const BUTTON_TEXT: Record<LayoutId, TextRole> = {
   ultrawide: 'text',
 };
 
-export const LINE_HEIGHT = { solid: 1, label: 1.12, read: 1.3 } as const;
+/** `long`: a text of many lines, which somebody reads from its start to its end. */
+export const LINE_HEIGHT = {
+  solid: 1,
+  label: 1.12,
+  read: 1.3,
+  long: 1.45,
+} as const;
 
 export const SPACE = {
   1: 1,

@@ -76,6 +76,14 @@ export class Sessions {
       .map(({ id, parts }) => ({ id, ...parts }));
   }
 
+  /** What a source finds its conversation by, also when it has ended. null: nobody is told of it. */
+  whose(id: string): (Parts & { readonly since: string | null }) | null {
+    const held = this.list.find((h) => h.id === id);
+    return held
+      ? { ...held.parts, since: held.seen?.reading.since ?? null }
+      : null;
+  }
+
   /**
    * Takes what one read gave that began at `at`, and says what is wrong with single sessions. It
    * has gone through checked(). A read that failed is not taken at all.

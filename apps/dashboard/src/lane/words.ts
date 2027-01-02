@@ -1,7 +1,8 @@
 import type { AgentSession, SessionStatus } from '@m-control/contracts';
-import { STATUSES } from '@m-control/tokens';
+import { STATUSES, durationText, wordsOf } from '@m-control/tokens';
+import { type Forms, PLACE } from '../tile/words';
 
-/** Every sentence that the lane says about all sessions together. */
+/** Every sentence that the lane says: about all sessions together, and about each one that waits. */
 
 export interface LaneWords {
   /** How many wait for the user. With none, the heading says so. */
@@ -77,11 +78,60 @@ function namesOf(some: readonly AgentSession[], all: readonly AgentSession[]) {
       if (project === null) return nameless(count);
       return count > 1 ? `${project} (${count})` : project;
     });
-  return some.map(({ project, title }) => {
-    const isOneOfMany = all.filter((one) => one.project === project).length > 1;
-    if (project === null) return title ?? nameless(1);
-    return isOneOfMany && title ? `${project} (${title})` : project;
-  });
+  return some.map((one) => nameOf(one, all));
+}
+function nameOf(
+  { project, title }: AgentSession,
+  all: readonly AgentSession[]
+): string {
+  const isOneOfMany = all.filter((one) => one.project === project).length > 1;
+  if (project === null) return title ?? nameless(1);
+  return isOneOfMany && title ? `${project} (${title})` : project;
 }
 const nameless = (count: number) =>
   count === 1 ? 'a session without a name' : `${count} sessions without a name`;
+
+/** What the lane says of one session that waits. */
+export interface WaitWords {
+  time: string;
+  /** A name of the user, which can lose its middle. */
+  name: string;
+  says: Forms;
+  /** All of it, for a screen reader. */
+  label: string;
+}
+
+export function waitRow(
+  session: AgentSession,
+  all: readonly AgentSession[],
+  now: number
+): WaitWords {
+  const { status, verified, statusSince, surface } = session;
+  const inferred = !verified;
+  const time =
+    statusSince === null
+      ? ''
+      : durationText(Math.max(1000, now - Date.parse(statusSince)) / 60_000);
+  const name = asStart(nameOf(session, all));
+  const words = wordsOf(status, { inferred });
+  const short = `${STATUSES[status].short}${inferred ? '?' : ''}`;
+  const place = surface && PLACE[surface];
+  return {
+    time,
+    name,
+    says: place
+      ? [`${words} · ${place}`, words, `${short} · ${place}`, short]
+      : [words, short],
+    label: [name, words, place, time].filter(Boolean).join(', '),
+  };
+}
+
+export const moreWait = (count: number) =>
+  `and ${count} more ${count === 1 ? 'waits' : 'wait'}`;
+
+/** "Newest · Needs permission · Terminal", and shorter: which of the waits it is always stays. */
+export function lineForms(which: string, says: Forms): Forms {
+  if (!which) return says;
+  const [first, ...rest] = says.map((one) => `${which} · ${one}`);
+  return [first, ...rest, which];
+}
