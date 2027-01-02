@@ -654,12 +654,12 @@ describe('a file that hangs', () => {
         return new Promise(() => {});
       };
     }
-    const patience = new Patience(usual.clock);
+    usual.patience = work.patience = new Patience(usual.clock);
     const sources = new Sources({
       hubId: HUB,
       sources: [
-        usual.source(undefined, { patience }),
-        work.source(undefined, { patience, name: 'claude-2', profile: 'b' }),
+        usual.source(),
+        work.source(undefined, { name: 'claude-2', profile: 'b' }),
       ],
       clock: usual.clock,
       onFault: () => {},

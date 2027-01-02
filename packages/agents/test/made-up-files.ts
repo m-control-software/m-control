@@ -2,6 +2,7 @@ import type { RegistryOf, SessionFiles } from '../src/claude-registry';
 import { claudeRegistry } from '../src/claude-registry';
 import type { LogFiles, LogNotRead } from '../src/claude-logs';
 import { type Fault, Sources } from '../src/index';
+import type { Patience } from '../src/patience';
 import type { Processes, Started } from '../src/processes';
 import { FakeClock } from './fake-clock';
 import { HUB, START } from './readings';
@@ -29,6 +30,8 @@ export class MadeUp implements SessionFiles, Processes {
   /** The start time of each process that is there. */
   running: Record<number, Started> = {};
   isStartingNow = false;
+  /** Two of them can share one, as two profiles of a hub. */
+  patience?: Patience;
   /** Every file that was read. */
   opened: string[] = [];
   listings = 0;
@@ -45,9 +48,7 @@ export class MadeUp implements SessionFiles, Processes {
 
   readonly source = (
     platform: NodeJS.Platform = 'win32',
-    of: Partial<
-      Pick<RegistryOf, 'name' | 'profile' | 'label' | 'patience'>
-    > = {}
+    of: Partial<Pick<RegistryOf, 'name' | 'profile' | 'label'>> = {}
   ) =>
     claudeRegistry({
       name: 'claude',
@@ -58,6 +59,7 @@ export class MadeUp implements SessionFiles, Processes {
       logs: this.logFiles,
       onLogNotRead: (pid, because) => this.logsNotRead.push([pid, because]),
       processes: this,
+      patience: this.patience,
       clock: this.clock,
       platform,
       homes: ['/home/somebody'],

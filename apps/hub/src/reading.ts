@@ -116,11 +116,11 @@ export function readRealSessions({
   });
   return {
     isConfigUsed,
-    isVariableLeftOut: claude.isVariableLeftOut,
     stop: () => {
       showing.stop();
       claude.stop();
     },
+    isVariableLeftOut: claude.isVariableLeftOut,
   };
 }
 
