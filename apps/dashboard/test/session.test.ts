@@ -797,7 +797,7 @@ describe('the two buttons', () => {
   it('tell a screen reader what came of it, in a place that was there before', async () => {
     const { hub, page, tap, settle } = await view();
     const place = page.querySelector('.session-side [role="status"]')!;
-    expect(textOf(place)).toBe('');
+    expect(textOf(place)).toMatch(/^m-control only watches this session/);
     await tap('Show the terminal');
     await answer(
       hub,

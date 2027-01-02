@@ -280,11 +280,13 @@ const HAIR_PX = 2;
           <aside class="session-side">
             <div>
               <h3>{{ place()!.is }}</h3>
-              <p>{{ place()!.more }}</p>
+              <!-- In one place, so that no sentence moves the buttons away from the finger. -->
+              <p class="session-acted" role="status">
+                {{ actSays() || place()!.more }}
+              </p>
               <div class="session-acts">
                 <ng-container *ngTemplateOutlet="acts" />
               </div>
-              <p class="session-acted" role="status">{{ actSays() }}</p>
               @if (files().length > 0) {
                 <h3>Files of this turn</h3>
                 <ul>

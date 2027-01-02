@@ -401,6 +401,11 @@ mc-session {
   margin-top: var(--sp-2);
 }
 
+/* As high as what stands there first, so that a shorter sentence does not move the buttons. */
+.session-side .session-acted {
+  min-height: 2lh;
+}
+
 .session-side h3 {
   font-size: var(--fs-text);
   font-weight: var(--fw-strong);
@@ -417,12 +422,11 @@ mc-session {
   overflow-wrap: anywhere;
 }
 
-.session-side ul,
-.session-side p + h3 {
+.session-side ul {
   margin-top: var(--sp-1);
 }
 
-.session-side p + h3 {
+.session-side .session-acts + h3 {
   margin-top: var(--sp-4);
 }
 
