@@ -19,30 +19,28 @@ namespace MControl.Kiosk
         private const int LeavingMs = 60000;
         private const int StartMs = 60000;
 
+        private readonly int startMs;
         private readonly Mctl mctl;
         private readonly string record;
         /// <summary>`mctl hub stop` writes it. An older `mctl` does not, and then `hub status` alone has to say it.</summary>
         private readonly string stop;
-        /// <summary>Its time when a hub last ran, or when this program began.</summary>
-        private string stopOfBefore;
         private readonly Log log;
         private readonly Care care;
         private readonly ManualResetEvent ending = new ManualResetEvent(false);
         private volatile bool isStarting;
         private long leavingUntil;
         private string said;
-        private int unclear;
 
         /// <param name="record">hub.json. Only whether it has changed counts here: `mctl` knows what it says.</param>
         /// <param name="startsHub">False after an update: when none runs then, the user has wanted it so.</param>
-        public Keeper(Mctl mctl, string record, Log log, bool startsHub)
+        public Keeper(Mctl mctl, string record, Log log, bool startsHub, int startMs = StartMs)
         {
             this.mctl = mctl;
+            this.startMs = startMs;
             this.record = record;
             stop = Path.Combine(Path.GetDirectoryName(record), "hub-stop.txt");
-            stopOfBefore = TimeOf(stop);
             this.log = log;
-            care = new Care(startsHub);
+            care = new Care(startsHub, StopNow(), DateTime.UtcNow);
             isStarting = startsHub;
         }
 
@@ -82,14 +80,13 @@ namespace MControl.Kiosk
 
         private void LookOnce()
         {
-            // Before the question, so that nothing is missed between the two.
-            string before = RecordNow(), stopNow = TimeOf(stop);
-            HubState hub = HubState.Of(mctl.Run("hub status", Mctl.AnswerMs));
-            Next next = care.After(hub);
-            if (hub.Is == HubIs.Running) stopOfBefore = stopNow;
+            // Before the question, so that no change is missed.
+            string before = RecordNow();
+            DateTime stopBefore = StopNow();
+            HubState hub = HubNow();
+            Next next = care.After(hub, stopBefore, StopNow(), DateTime.UtcNow);
             if (care.Line != said) Write(care.Line);
             if (next != Next.Start) isStarting = false;
-            if (hub.Is != HubIs.Unclear) unclear = 0;
             switch (next)
             {
                 case Next.Watch:
@@ -97,21 +94,24 @@ namespace MControl.Kiosk
                     break;
                 case Next.Start:
                     if (ending.WaitOne(care.PauseMs)) return;
-                    if (care.PauseMs > 0) hub = HubState.Of(mctl.Run("hub status", Mctl.AnswerMs));
-                    if (!care.MayStart(hub, TimeOf(stop) != stopOfBefore))
+                    if (care.PauseMs > 0)
+                    {
+                        before = RecordNow();
+                        hub = HubNow();
+                    }
+                    if (!care.MayStart(hub, StopNow()))
                     {
                         Write(care.Line);
-                        // A stop by force writes its last word when the hub has ended.
-                        ending.WaitOne(1000);
+                        WaitForRecord(before, care.LookAgainMs);
                         return;
                     }
-                    Said answer = mctl.Run("hub start", StartMs);
+                    Said answer = mctl.Run("hub start", startMs);
+                    care.StartIsOver(DateTime.UtcNow, answer.Code != Mctl.NoEnd);
                     if (answer.Code != 0) log.Write("the hub did not start: " + Clean.FirstLine(answer.Errors));
                     break;
                 default:
                     // Nobody tells when a hub that hangs is ended, or when another program makes room.
-                    int limit = hub.Is == HubIs.Unclear ? Pauses.Unclear(unclear++) : int.MaxValue;
-                    WaitForRecord(before, limit);
+                    WaitForRecord(before, care.LookAgainMs);
                     break;
             }
         }
@@ -160,7 +160,7 @@ namespace MControl.Kiosk
         private void WaitForRecord(string before, int limitMs)
         {
             for (long waited = 0; waited < limitMs && RecordNow() == before; waited += LookAtRecordMs)
-                if (ending.WaitOne(LookAtRecordMs)) return;
+                if (ending.WaitOne((int)Math.Min(LookAtRecordMs, limitMs - waited))) return;
         }
 
         private void Write(string line)
@@ -169,15 +169,21 @@ namespace MControl.Kiosk
             said = line;
         }
 
-        private string RecordNow()
+        private HubState HubNow()
         {
-            return TimeOf(record);
+            return HubState.Of(mctl.Run("hub status", Mctl.AnswerMs));
         }
 
-        private static string TimeOf(string file)
+        private string RecordNow()
         {
-            FileInfo now = new FileInfo(file);
+            FileInfo now = new FileInfo(record);
             return now.Exists ? now.LastWriteTimeUtc.Ticks + " " + now.Length : "none";
+        }
+
+        private DateTime StopNow()
+        {
+            FileInfo now = new FileInfo(stop);
+            return now.Exists ? now.LastWriteTimeUtc : DateTime.MinValue;
         }
     }
 }
