@@ -35,8 +35,9 @@ const payload = {
  */
 const TRAP = `
 const fs = require('fs');
-const note = fs.appendFileSync;
-const told = (what) => note(process.env.TRAP_FILE, what + '\\n');
+// Opened before: the functions below use each other.
+const trap = fs.openSync(process.env.TRAP_FILE, 'a');
+const told = (what) => fs.writeSync(trap, what + '\\n');
 const replace = (from, name) => {
   const was = from[name];
   from[name] = (...args) => (told(name), was(...args));
@@ -114,9 +115,8 @@ function hook(
     child.stdin.on('error', () => undefined);
     child.on('error', reject);
     child.on('close', (status) => {
-      expect(fs.existsSync(trap) ? fs.readFileSync(trap, 'utf-8') : '').toBe(
-        ''
-      );
+      const did = fs.existsSync(trap) ? fs.readFileSync(trap, 'utf-8') : '';
+      if (did !== '') reject(new Error(`A hook may not do this: ${did}`));
       resolve({ status, stdout, stderr, ms: performance.now() - started });
     });
     child.stdin.end(
@@ -366,6 +366,26 @@ describe('the time that it takes', () => {
     // A killed hub leaves the file of its channel too.
     if (process.platform !== 'win32')
       fs.writeFileSync(path.join(state, 'hub.sock'), '');
+    expect((await fastest(hook)) - least).toBeLessThan(200);
+  });
+
+  it('is that of Node when somebody sends more than a hub would', async () => {
+    const least = await start();
+    writeRecord();
+    const server = net.createServer((socket) => {
+      socket.on('error', () => undefined);
+      // And stays.
+      socket.write('x'.repeat(5000));
+      closing.push(() => socket.destroy());
+    });
+    const channel = openHubChannel(state);
+    await new Promise<void>((resolve) =>
+      server.listen(channel.address, resolve)
+    );
+    closing.push(() => {
+      server.close();
+      channel.close();
+    });
     expect((await fastest(hook)) - least).toBeLessThan(200);
   });
 
