@@ -71,7 +71,7 @@ mc-session {
   margin-inline-start: auto;
 }
 
-.session.is-alone .session-controls .btn {
+.session.is-alone :is(.session-controls, .session-acts) .btn {
   padding: 0 var(--sp-3);
 }
 
@@ -94,6 +94,39 @@ mc-session {
   flex: 0 1 auto;
   gap: 0 var(--sp-2);
   font-size: var(--fs-meta);
+}
+
+/* On the strip, in one row. What came of a tap stands in the place of the names and the status for a while. */
+.session.is-short .line-wait {
+  flex-basis: calc(var(--u) * 38);
+  padding: 0 var(--sp-2);
+}
+
+/* Who waits is what one has to read there, so its name gets the room. */
+.session.is-short .line-time {
+  font-size: var(--fs-text);
+}
+
+.session.is-short .session-status strong {
+  font-size: var(--fs-text);
+}
+
+.session.is-short .session-acts {
+  flex-wrap: nowrap;
+}
+
+.session-told {
+  flex: 2 1 calc(var(--u) * 58);
+  font-size: var(--fs-meta);
+}
+
+/* It is there all the time, or a screen reader would not say what comes into it. */
+.session-told:empty {
+  position: absolute;
+}
+
+.session.is-told :is(.session-names, .session-status) {
+  display: none;
 }
 
 .session-break {
@@ -390,6 +423,28 @@ mc-session {
   gap: var(--sp-1);
 }
 
+.session-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  max-width: 100%;
+}
+
+.session-side .session-acts {
+  margin-top: var(--sp-2);
+}
+
+/* With its ring: the keyboard scrolls to a control, and in the lowest windows nothing else is beside it. */
+.session-acts .btn,
+.session-controls :is(.btn, .pick) {
+  scroll-margin-block: var(--sp-2);
+}
+
+/* As high as what stands there first, so that a shorter sentence does not move the buttons. */
+.session-side .session-acted {
+  min-height: 2lh;
+}
+
 .session-side h3 {
   font-size: var(--fs-text);
   font-weight: var(--fw-strong);
@@ -406,13 +461,11 @@ mc-session {
   overflow-wrap: anywhere;
 }
 
-/* B-142 puts its two buttons above the files. */
-.session-side ul,
-.session-side p + h3 {
+.session-side ul {
   margin-top: var(--sp-1);
 }
 
-.session-side p + h3 {
+.session-side .session-acts + h3 {
   margin-top: var(--sp-4);
 }
 

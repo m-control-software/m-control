@@ -19,7 +19,7 @@ processes, growing into a control center for one developer's working day
 | `packages/contracts` | `@m-control/contracts`, what the hub and its clients send each other. |
 | `packages/agents` | `@m-control/agents`, the sessions of AI agents: what is known about each, and the status that follows. It reads Claude Code. |
 | `packages/tokens` | `@m-control/tokens`, the design as data, and the CSS made from it. |
-| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream, the settings that all screens share, the page of the dashboard and the sessions of Claude Code. |
+| `apps/hub` | `@m-control/hub`, the process that runs all day and serves the API. So far its health, the sign-in of a browser, the event stream, the settings that all screens share, the page of the dashboard, the sessions of Claude Code, and two actions that show a window and open a folder. |
 | `apps/dashboard` | `@m-control/dashboard`, the page that the hub serves, in Angular. |
 | `apps/kiosk` | The program that looks after the hub from the logon on, and covers one screen with the page, on Windows: C#, no npm package. It never takes the keyboard. |
 | `apps/mctl` | `@m-control/mctl`, the CLI. Built into `apps/mctl/dist/bundle/index.js`. |
@@ -69,6 +69,7 @@ pnpm mutation               # mutation tests of core and agents, some minutes; n
 pnpm smoke                  # the built bundle end to end, in a throwaway HOME
 node scripts/smoke-page.mjs # the built page from the built hub, in the installed Chrome
 node scripts/smoke-kiosk.mjs # the window that covers one screen, with a finger; only on the Windows of CI, see CONTRIBUTING.md
+node scripts/smoke-front.mjs # both buttons of an open session, with real windows; only on the Windows of CI, as the one before
 node scripts/measure-sessions.mjs # what reading the sessions costs on this machine; needs pnpm build
 pnpm e2e                    # journeys on the built page with the demo's sessions; needs pnpm build
 pnpm ui:shot                # builds, and writes pictures of the page: look at them after a change of its looks

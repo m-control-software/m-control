@@ -1,5 +1,6 @@
 import { MControlError } from '@m-control/core';
 import {
+  folderIn,
   isAtRest,
   isDialog,
   parseFile,
@@ -17,6 +18,7 @@ import type { Found, HeldSession, Missing, NotRead, Reading } from './facts';
 import { Patience } from './patience';
 import { type Processes, processIs, type Started } from './processes';
 import type { Clock, Source } from './sources';
+import type { SessionProcess } from './window';
 
 /** Only these are session files. The `.key` files next to them hold credentials. */
 const SESSION_FILE = /^([1-9]\d{0,9})\.json$/;
@@ -99,6 +101,7 @@ export function claudeRegistry(of: RegistryOf): Source {
     limitMs: 5000,
     freshMs: 10_000,
     read: (signal, held) => registry.read(signal, held),
+    folder: (process, signal) => registry.folder(process, signal),
     ...(conversations && {
       conversation: (asked, signal) => conversations.read(asked, signal),
     }),
@@ -162,6 +165,25 @@ class Registry {
       else notRead.push({ pid, startTime: null, agentId: null, process });
     }
     return { absent: false, sessions, notRead, missing };
+  }
+
+  /** Read anew each time, and held by nobody. It never throws: an error can have the path of the file. */
+  async folder(
+    { pid, startTime }: SessionProcess,
+    signal: AbortSignal
+  ): Promise<string | null> {
+    // With the patience of every other read: a file that hangs costs the answer to this one request.
+    const { files } = this;
+    try {
+      const found = await files.look(nameOf(pid));
+      if (found === null || found.bytes > LARGEST_BYTES) return null;
+      const content = await files.read(nameOf(pid), signal);
+      const its = content === null ? null : folderIn(content);
+      // Another process can have got the PID, and its file is there instead.
+      return its?.startTime === startTime ? its.folder : null;
+    } catch {
+      return null;
+    }
   }
 
   private async list(): Promise<number[] | null> {

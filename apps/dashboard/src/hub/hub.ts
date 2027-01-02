@@ -15,6 +15,7 @@ import {
   type StreamStart,
 } from '@m-control/contracts';
 import { EMPTY, apply } from './board';
+import { type Act, type Acted, actOnSession } from './act-on-session';
 import { BROWSER, CODE } from './browser';
 import {
   type ChangeResult,
@@ -215,6 +216,32 @@ export class Hub {
     );
     if (result !== 'no-answer' && !this.isOver) this.hears();
     return result;
+  }
+
+  /** Has the hub bring the window of this session to the front of its computer. */
+  showSession(id: string): Promise<Acted> {
+    return this.act('window', id);
+  }
+
+  /** Has the hub open the folder of this session in the file manager of its computer. */
+  openFolder(id: string): Promise<Acted> {
+    return this.act('folder', id);
+  }
+
+  private async act(act: Act, id: string): Promise<Acted> {
+    const signedIn = this.signedIn();
+    if (!signedIn) return { outcome: 'not-allowed', program: null };
+    const { credential } = signedIn;
+    const { fetch } = this.browser;
+    const acted = await actOnSession(
+      act,
+      id,
+      credential,
+      this.pageAddress,
+      fetch
+    );
+    if (acted.outcome !== 'unknown' && !this.isOver) this.hears();
+    return acted;
   }
 
   /**

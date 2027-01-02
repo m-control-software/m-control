@@ -31,6 +31,12 @@ test('one tap shows what a session did and what it asks, and Esc leads back to i
   ).toBeVisible();
   await expect(tile).toBeHidden();
 
+  // A demo says so, and nothing opens on this computer.
+  for (const name of ['Show the terminal', 'Open the folder']) {
+    await view.getByRole('button', { name }).click();
+    await expect(view.getByText('A demo starts nothing.')).toBeInViewport();
+  }
+
   await view.getByRole('radio', { name: 'Conversation' }).click();
   await expect(view.getByText('The conversation begins here.')).toBeAttached();
   await view.getByRole('button', { name: 'Whole window' }).click();

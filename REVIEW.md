@@ -42,6 +42,12 @@ review on it. Flag these instead:
 - An open session that says more than is known: which call waits, that a command passed, how long it took.
 - A change that lets the log of a session take a wait away, without a test that has a dialog in it that stops a turn.
 - A line in the log of the hub about a session with anything but words from a list, numbers and a PID.
+- Something new that the hub starts on the computer because a page asked for it: who can ask, what of the request gets into it, whether a file or a
+  path of a network can be started, and what ends it when it hangs. A path, a command or a program never comes from the page.
+- The folder of a session anywhere but on its way from the session file to the helper that opens it: in an answer, a log, an error, a field of a class, or on a
+  command line of m-control.
+- A word of the hub that says more than the system did, such as `shown` for a window that was not compared with the one that has the focus.
+- A key, an input or an attached thread that m-control itself uses to get a window to the front, or C# that PowerShell compiles for it.
 - The label or the path of a profile in a log, an error, a notice, the audit or the output of `mctl doctor`: a label can be the name
   of a client, and a path has the name of the user.
 - A test or a script that starts a hub and does not take `CLAUDE_CONFIG_DIR` away: it reads the sessions of whoever runs it.

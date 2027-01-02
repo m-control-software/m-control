@@ -414,7 +414,7 @@ The repo already follows "script, then check, then rule" (`AGENTS.md`). On top:
   pass; GitHub shows it as cancelled. Ubuntu and Windows run in full on every pull
   request, whatever it changes, because Windows is the main platform.
 - **Windows is divided over five runners** (B-117, B-131, B-142): the integration tests in three
-  parts, the two smokes that open windows on the real screen, and every other step. In one job it took 293 to 442 s. With the tests in two halves the
+  parts, the three smokes that open windows on the real screen, and every other step. In one job it took 293 to 442 s. With the tests in two halves the
   slower one took 203 s as the median of 126 runs and up to 260 s, because Vitest divides the files
   and not their seconds. In three parts they took 131 to 146 s in the first run. `Windows, checks`
   was stopped at its 600 s when its steps took 552 s. Without those smokes it took 391 s, and

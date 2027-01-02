@@ -83,6 +83,12 @@ it are in `apps/mctl/src/commands/hub.ts`.
   never a tile. What could not be read is one line for each session and word: `session-conversation-not-read`.
 - **An entry that the contract refuses is left out, and the others are given** (`goodOf()` in `app/conversations.ts`). The line
   `conversation-entry-left-out` in the log means a mistake in the reader: its field says where to look.
+- **Two actions start something on this computer** (`app/session-actions.ts`): the window of a session, and its folder. The page names a session, and nothing else
+  of a request gets any further. Who may is `mayActOn()`, asked again after every wait and before the helper starts. One runs at a time for the whole
+  hub. In a demo, for a session that has ended and on a system without a way, nothing starts.
+- **The folder of a session goes from its file to the helper, and nowhere else.** It is in no field of a class, no log, no error, no audit, no answer and no message
+  of the stream: `test/hub-session-actions.int.test.ts` looks for it. The hub looks at its text only, and never at the disk. The log has `session-window` and
+  `session-folder`, with words from lists, a PID and the milliseconds.
 - **What was said in a demo is in `app/demo-conversations.ts`,** as lines of a log in memory, so it goes through the reader of a real hub.
 - **A route without a scope of the contract keeps the hub from starting,** also in the trial of the installer.
 - **A credential is never in a cookie, an address, a file, a log or an error.** The hub keeps a digest. A credential

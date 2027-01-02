@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **An open session has two buttons: "Show the terminal" and "Open the folder",** on Windows. The first one brings the window that the session
+  runs in to the front, and is called "Show VS Code" or "Show the Claude app" where it runs there. The second one opens the folder of the session
+  in Explorer, in front. Afterwards the page says what Windows says: "is in front" only when that window really has the focus, and otherwise that it stayed behind.
+  Of several windows of a program the one comes that you used last, and a tab of Windows Terminal cannot be chosen: the page names the project to look for. It finds no window
+  in WSL, over SSH, and for a terminal that Windows opened for another program. Open Windows Terminal first, and start Claude in it.
+  **What you should know, above all on a company laptop:** Windows lets only the program that you have just used bring a window to the front, and the hub never is that one. So for
+  each tap the hub starts a hidden Windows PowerShell for about a second, which uses the one documented call that works, the window pattern of UI Automation. The library of
+  Microsoft behind that call sends one reserved key (0xB9), **and it does that inside our PowerShell. So what a security product sees is a hidden PowerShell of m-control that sends a key and
+  brings the window of another program to the front.** That can look like an attack and raise an alert. No line of m-control sends a key, and that makes no difference to such a product. Nobody has tried it
+  with the antivirus of a company. Where a policy restricts PowerShell (Constrained Language Mode), both buttons only say that it did not work.
+  Only a browser that is signed in on this computer can do it. It names a session and nothing else: no path, no command and no program. m-control writes the folder
+  into no answer, no log and no audit, but Windows can record it: it is on the command line of Explorer. Only a folder on a fixed disk of this computer is opened, never a file. A demo starts
+  nothing, and on Linux both buttons say that they are for Windows. The contract has version 11: `POST /api/session-window` and
+  `POST /api/session-folder`. The specs are `hub-api`, `hub`, `claude-sessions` and `dashboard`.
 - **A tap on a tile opens its session.** In the place of the board you see what the session did since your last prompt, one short line for
   each step, and then its last answer or question, whole and formatted, with every choice of a question and what it means. What waits for you
   is lit and on the screen at once. For a permission the view says where to look, such as "The terminal shows for what.", and lists the calls

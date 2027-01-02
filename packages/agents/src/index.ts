@@ -16,11 +16,13 @@ import { namesOf, realPathOf, sessionFilesIn } from './node/files';
 import { logFilesIn } from './node/logs';
 import { startProgram, startTimeCommand } from './node/powershell';
 import { isThere, startedInProc } from './node/proc';
+import { openFolderCommand, showWindowCommand } from './node/window';
 import { Patience } from './patience';
 import { type Profile, USUAL } from './profiles';
 import type { Processes } from './processes';
 import type { Clock, Source } from './sources';
 import { StartTimes, type StartTimesNotice } from './start-times';
+import { WindowHelpers, type Windows } from './window';
 
 export * from './facts';
 export type { PerProcess } from './identity';
@@ -44,6 +46,7 @@ export {
 } from './conversation';
 export type { ConversationFault } from './sources';
 export type { Processes } from './processes';
+export type { SessionProcess, Shown, Windows } from './window';
 export {
   type Machine,
   type Profile,
@@ -144,6 +147,20 @@ export function claudeSources(given: {
     stop: () => helper?.stop(),
   };
 }
+
+/** What shows windows here, for the actions of the page. null: there is no way on this system. */
+export const windowsOf = (given: {
+  readonly env: NodeJS.ProcessEnv;
+  readonly platform: NodeJS.Platform;
+  readonly clock: Clock;
+}): Windows | null =>
+  given.platform === 'win32'
+    ? new WindowHelpers({
+        clock: given.clock,
+        showWindow: startProgram(showWindowCommand(given.env), 'close'),
+        openFolder: startProgram(openFolderCommand(given.env), 'close'),
+      })
+    : null;
 
 /** Each config folder that is read, and what it is called in the log: by its place in the list. */
 function foldersOf(

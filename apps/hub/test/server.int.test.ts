@@ -82,6 +82,12 @@ beforeEach(async () => {
       sessionConversation: () => {
         throw new Error('not here');
       },
+      sessionWindow: () => {
+        throw new Error('not here');
+      },
+      sessionFolder: () => {
+        throw new Error('not here');
+      },
       ...TEST_HANDLERS,
     },
     onFault: (route, fault) =>

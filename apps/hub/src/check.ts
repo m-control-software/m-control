@@ -10,6 +10,7 @@ import {
   ROUTES,
   type Route,
   STREAM,
+  type SessionActed,
   type SessionConversation,
 } from '@m-control/contracts';
 import { MControlError } from '@m-control/core';
@@ -24,6 +25,7 @@ import { Conversations } from './app/conversations';
 import { frameOf, framesOf, show } from './app/demo';
 import { SCENES, type Scene } from './app/demo-scenes';
 import { Devices } from './app/devices';
+import { SessionActions } from './app/session-actions';
 import { Settings } from './app/settings';
 import { compose } from './compose';
 import { addressOf, factsOf } from './domain/gate';
@@ -45,7 +47,8 @@ export async function checkHub<
     devices: Devices,
     board: Board,
     settings: Settings,
-    conversations: Conversations
+    conversations: Conversations,
+    sessionActions: SessionActions
   ) => Handlers<Routes>,
   page: readonly PageFile[],
   migrations = MIGRATIONS,
@@ -83,6 +86,27 @@ export async function checkHub<
         'HUB_CHECK'
       )),
   });
+  /** What the made-up helper was asked for. No program is started, and no process is looked at. */
+  const asked: string[] = [];
+  const helper = async (what: string) => {
+    asked.push(what);
+    return { outcome: 'shown', program: 'other' } as const;
+  };
+  const sessionActions = new SessionActions({
+    board,
+    devices,
+    places: {
+      processOf: (id) => shows!.places.processOf(id),
+      folderOf: (id) => shows!.places.folderOf(id),
+    },
+    windows: {
+      show: ({ pid, startTime }) => helper(`${pid} ${startTime}`),
+      openFolder: helper,
+      stop: nothing,
+    },
+    elapsed: () => performance.now(),
+    onActed: nothing,
+  });
   const { api, streams, removeDevice } = compose({
     board,
     devices,
@@ -92,7 +116,13 @@ export async function checkHub<
     notices: [],
     actionLog: store.actions,
     routes,
-    handlers: handlersOf(devices, board, settings, conversations),
+    handlers: handlersOf(
+      devices,
+      board,
+      settings,
+      conversations,
+      sessionActions
+    ),
     page,
     onFault: (_route, err) => (fault = err),
     onNotResumed: nothing,
@@ -166,27 +196,32 @@ export async function checkHub<
       () => void removeDevice(removed.device.id)
     );
   });
-  /** Asks as this device for another alert limit. */
-  const change = async (credential: string, alertMin: number) => {
-    const { method, path: where } = ROUTES.changeSettings;
+  /** Sends an action as this device. */
+  const send = (
+    credential: string,
+    { method, path: where }: Route,
+    fields: object
+  ) => {
     const headers = {
       authorization: `Bearer ${credential}`,
       'content-type': 'application/json',
     };
-    const idempotencyKey = randomUUID();
-    const body = JSON.stringify({ idempotencyKey, alertMin });
-    return (await get(where, headers, { method, body })).status;
+    const body = JSON.stringify({ idempotencyKey: randomUUID(), ...fields });
+    return get(where, headers, { method, body });
   };
+  /** Asks as this device for another alert limit. */
+  const change = async (credential: string, alertMin: number) =>
+    (await send(credential, ROUTES.changeSettings, { alertMin })).status;
   let changed: number | undefined;
   const toldOfChange = await listen((await signIn()).credential, async () => {
     changed = await change((await signIn()).credential, 15);
   });
+  const session = board
+    .all('sessions')
+    .find(({ project, status }) => project === TRIAL && status === 'done')?.id;
   /** What a device gets of the conversation of the trial: the kinds of its entries, or why not. */
   const readAs = async (credential: string) => {
-    const session = board
-      .all('sessions')
-      .find(({ project, status }) => project === TRIAL && status === 'done');
-    const where = `${ROUTES.sessionConversation.path}?session=${session?.id}`;
+    const where = `${ROUTES.sessionConversation.path}?session=${session}`;
     const authorization = `Bearer ${credential}`;
     const answer = await get(where, { authorization });
     if (!answer.ok) return answer.status;
@@ -199,6 +234,18 @@ export async function checkHub<
   };
   const conversation = await readAs((await signIn()).credential);
   const ofCommandLine = await readAs(devices.cliCredential);
+  /** What came of both actions for the session of the trial, or why not. */
+  const actAs = async (credential: string) => {
+    const words: unknown[] = [];
+    for (const route of [ROUTES.sessionWindow, ROUTES.sessionFolder]) {
+      const answer = await send(credential, route, { session });
+      if (!answer.ok) return answer.status;
+      words.push(((await answer.json()) as SessionActed).outcome);
+    }
+    return words.join(', ');
+  };
+  const acted = await actAs((await signIn()).credential);
+  const actedByCommandLine = await actAs(devices.cliCredential);
   shows.stop();
   const authorization = `Bearer ${devices.cliCredential}`;
   const { path } = routes.health;
@@ -246,6 +293,9 @@ export async function checkHub<
       conversation,
     ],
     ['The same for the command line', 404, ofCommandLine],
+    ['The window and the folder of a session', 'shown, shown', acted],
+    ['What the helper was given for them', `1 1, /${TRIAL}`, asked.join(', ')],
+    ['The same by the command line', 403, actedByCommandLine],
     ['The page', 200, start.status],
     [
       'A file of the page for another site',

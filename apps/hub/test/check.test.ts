@@ -13,6 +13,7 @@ import {
   type ConversationQuery,
   type Device,
   ROUTES,
+  type SessionAction,
   type SettingsChange,
 } from '@m-control/contracts';
 import { readPage } from '../src/adapters/page';
@@ -23,6 +24,7 @@ import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
 import { SCENES } from '../src/app/demo-scenes';
 import { Refused } from '../src/app/refused';
+import { SessionActions } from '../src/app/session-actions';
 import { Settings } from '../src/app/settings';
 import { EventStream } from '../src/app/stream';
 import { MIGRATIONS } from '../src/adapters/store/migrations';
@@ -36,7 +38,8 @@ const handlers = (
   devices: Devices,
   _board: Board,
   settings: Settings,
-  conversations: Conversations
+  conversations: Conversations,
+  sessionActions: SessionActions
 ) => ({
   health,
   signIn: ({ code }: { code: string }) => devices.signIn(code),
@@ -45,6 +48,10 @@ const handlers = (
     _body: undefined,
     { device, query }: { device: Device | null; query: ConversationQuery }
   ) => conversations.read(device, query),
+  sessionWindow: (body: SessionAction, { device }: { device: Device | null }) =>
+    sessionActions.showWindow(device, body),
+  sessionFolder: (body: SessionAction, { device }: { device: Device | null }) =>
+    sessionActions.openFolder(device, body),
 });
 
 let root: string;
@@ -84,6 +91,14 @@ describe('checkHub', () => {
         page()
       )
     ).rejects.toThrow('it has no legs');
+  });
+
+  it('is not content when the window or the folder of a session is not shown', async () => {
+    const broken = vi.spyOn(SessionActions.prototype, 'openFolder');
+    broken.mockRejectedValue(new Refused('NOT_FOUND', 'no'));
+    await expect(checkHub(ROUTES, handlers, page())).rejects.toThrow(
+      'The window and the folder of a session is answered with 404'
+    );
   });
 
   it('is not content with an answer that the contract does not have', async () => {
@@ -294,8 +309,8 @@ describe('checkHub', () => {
       await expect(
         checkHub(
           ROUTES,
-          (devices, board, settings, conversations) => ({
-            ...handlers(devices, board, settings, conversations),
+          (devices, board, settings, conversations, actions) => ({
+            ...handlers(devices, board, settings, conversations, actions),
             // As if everybody was a browser.
             sessionConversation: (_body, { query }) =>
               conversations.read(

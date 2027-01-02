@@ -12,8 +12,10 @@ import {
   startTimeCommand,
 } from '../src/node/powershell';
 import { isThere, startedInProc } from '../src/node/proc';
+import { openFolderCommand, showWindowCommand } from '../src/node/window';
 import type { Clock } from '../src/sources';
 import { StartTimes, type StartTimesNotice } from '../src/start-times';
+import { WindowHelpers } from '../src/window';
 
 /** The files, the processes and the helper as they are. What is done with them: the unit tests. */
 
@@ -256,6 +258,72 @@ describe('a process', () => {
     }
   );
 });
+
+describe.runIf(WINDOWS)(
+  'the helper that shows a window, as the PowerShell of Windows',
+  () => {
+    const clock: Clock = {
+      wall: Date.now,
+      elapsed: () => performance.now(),
+      after: (ms, act) => {
+        const timer = setTimeout(act, ms);
+        return () => clearTimeout(timer);
+      },
+    };
+    /** Both of them, with a first statement of their own. */
+    const helpers = (first = '') => {
+      const made = (command: Command | null) => {
+        const { args, ...rest } = command as Command;
+        const script = first + args.at(-1);
+        return startProgram(
+          { ...rest, args: [...args.slice(0, -1), script] },
+          'close'
+        );
+      };
+      return new WindowHelpers({
+        clock,
+        showWindow: made(showWindowCommand(process.env)),
+        openFolder: made(openFolderCommand(process.env)),
+      });
+    };
+    const START = '134282370000000000';
+
+    it(
+      'says what it found, also when that is nothing',
+      async () => {
+        const { pid } = await start();
+        const its = helpers();
+        expect(await its.show({ pid, startTime: START })).toEqual({
+          outcome: 'ended',
+          program: null,
+        });
+        expect(await its.openFolder(path.join(dir, 'gone ł'))).toEqual({
+          outcome: 'no-folder',
+          program: null,
+        });
+      },
+      START_MS
+    );
+
+    // As a policy of a company sets it. Nothing gets around that, and the user hears that it did not work.
+    it(
+      'says nothing in Constrained Language Mode, and that is a failure',
+      async () => {
+        const { pid } = await start();
+        const its = helpers(
+          "$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; "
+        );
+        const began = Date.now();
+        const failed = { outcome: 'failed', program: null };
+        expect(await its.show({ pid, startTime: START })).toEqual(failed);
+        expect(await its.openFolder(dir)).toEqual(failed);
+        // Long before the limit, so he does not wait for it.
+        expect(Date.now() - began).toBeLessThan(START_MS / 3);
+      },
+      START_MS
+    );
+  }
+);
 
 describe('the helper', () => {
   const clock: Clock = {

@@ -69,6 +69,12 @@ function start(defaults?: { alertMin: number; takeoverMin: number }): void {
       sessionConversation: () => {
         throw new Error('not here');
       },
+      sessionWindow: () => {
+        throw new Error('not here');
+      },
+      sessionFolder: () => {
+        throw new Error('not here');
+      },
     },
     {
       find: (credential) => DEVICES[credential],
