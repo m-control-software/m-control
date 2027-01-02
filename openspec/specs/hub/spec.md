@@ -1094,10 +1094,9 @@ NOT choose a window by a title, and SHALL NOT choose a tab.
 
 ### Requirement: The hub asks the system with one documented call, and its own code sends no input
 The hub SHALL ask the system to bring a window to the front with the window pattern of UI Automation, for the state
-that the window has: only a minimised window SHALL become a normal one. m-control's own code SHALL NOT send a key or any
-other input, attach to the input of another program, or change a setting of the system. The library of the system
-behind that call sends one reserved key, and it runs in the helper: so the process that sends it is one of m-control,
-and the documentation of m-control SHALL say that.
+that the window has. m-control's own code SHALL NOT send a key or any other input, attach to the input of another
+program, or change a setting of the system. The library of the system behind that call sends one reserved key from the
+helper, and the documentation of m-control SHALL say that the process that sends it is one of m-control.
 
 #### Scenario: A maximised window
 - **WHEN** the window of a session is maximised and behind another one
