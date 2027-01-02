@@ -1189,6 +1189,93 @@ async function inFront(tap) {
     }
 }
 
+/** Both helpers as they would be built: the window pattern with the state that the window has, and then the question which window has the focus. */
+const COME = (hwnd) =>
+  `Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; $A = [Windows.Automation.AutomationElement]; $e = $A::FromHandle([IntPtr]${hwnd}); $p = $e.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern); $s = $p.Current.WindowVisualState; if ($s -eq 'Minimized') { $s = 'Normal' }; $p.SetWindowVisualState($s); Start-Sleep -Milliseconds 200; $f = $A::FocusedElement; $v = 'behind'; while ($null -ne $f) { if ($f.Current.NativeWindowHandle -eq ${hwnd}) { $v = 'shown'; break }; $f = [Windows.Automation.TreeWalker]::RawViewWalker.GetParent($f) }; $v`;
+const showFolder = (path) =>
+  shell(
+    `$d = '${path.replaceAll("'", "''")}'; $i = New-Object IO.DriveInfo($d.Substring(0, 1)); if ($i.DriveType -ne 'Fixed') { 'not-local'; exit }; if (-not [IO.Directory]::Exists($d)) { 'no-folder'; exit }; $w = (New-Object -ComObject Shell.Application).Windows(); $old = @($w | ForEach-Object { $_.HWND }); Start-Process -FilePath ($env:SystemRoot + '\\explorer.exe') -ArgumentList ([char]34 + $d + [char]34); $h = 0; for ($j = 0; $j -lt 30 -and $h -eq 0; $j++) { Start-Sleep -Milliseconds 100; foreach ($x in $w) { if ($old -notcontains $x.HWND) { $h = $x.HWND } } }; if ($h -eq 0) { 'asked'; exit }; ${COME('$h')}`
+  );
+async function final(tap) {
+  const honest = async (name, got, target) => {
+    const now = await front();
+    say(
+      `final, ${name}: it says "${got.out}" after ${got.ms} ms, in front: ${target && now.hwnd === target.hwnd ? 'YES' : `no (${now.name})`} ${now.state}, keys ${await hands.ask('keys')}`
+    );
+  };
+  const open = async (line) => {
+    const before = new Set((await allWindows()).map((w) => w.hwnd));
+    await hosts.windows({
+      file: process.env.ComSpec,
+      args: [`/d /c ${line}`],
+      loose: true,
+    });
+    await pause(5000);
+    return (await allWindows()).find((w) => !before.has(w.hwnd));
+  };
+  for (const [name, line] of [
+    ['conhost', 'start "" conhost.exe powershell.exe -NoProfile'],
+    ['Windows Terminal', 'wt.exe -w new powershell.exe -NoProfile'],
+  ]) {
+    const window = await open(line);
+    await hands.ask(`move|${window.hwnd}|520|320|480|380`);
+    for (const state of ['', 'minimised', 'maximised'])
+      for (let i = 0; i < RUNS; i++) {
+        await hands.ask(`show|${window.hwnd}|9`);
+        if (state === 'minimised') await hands.ask(`show|${window.hwnd}|7`);
+        if (state === 'maximised') await hands.ask(`show|${window.hwnd}|3`);
+        // The browser over it, as it was before the tap.
+        await program(tool, ['set', F.hwnd], 'child');
+        await pause(200);
+        await program(
+          tool,
+          [
+            'set',
+            (await allWindows()).find((w) => w.title.includes('the page')).hwnd,
+          ],
+          'child'
+        );
+        await pause(200);
+        const size = await hands.ask(`rect|${window.hwnd}`);
+        await tap();
+        await hands.ask('keys');
+        const got = await shell(COME(window.hwnd));
+        await honest(
+          `${name} ${state} run ${i + 1}, ${size} > ${await hands.ask(`rect|${window.hwnd}`)}`,
+          got,
+          window
+        );
+      }
+    await hands.ask(`show|${window.hwnd}|7`);
+  }
+  for (const name of ['a b, c & d; e (f)', "it's ł", 'plain'])
+    for (let i = 0; i < RUNS; i++) {
+      const path = join(box, 'final', name);
+      mkdirSync(path, { recursive: true });
+      const before = new Set((await allWindows()).map((w) => w.hwnd));
+      await click(K);
+      await tap();
+      await hands.ask('keys');
+      const got = await showFolder(path);
+      const made = (await allWindows()).find((w) => !before.has(w.hwnd));
+      await honest(
+        `folder "${name}" run ${i + 1}, window "${made?.title}"`,
+        got,
+        made
+      );
+      if (made) await hands.ask(`close|${made.hwnd}`);
+      await pause(1200);
+    }
+  writeFileSync(join(box, 'final', 'file.cmd'), '@exit');
+  say(
+    `final, a file: ${(await showFolder(join(box, 'final', 'file.cmd'))).out}; gone: ${(await showFolder(join(box, 'final', 'gone'))).out}; a letter that is not there: ${(await showFolder('Q:\\x')).out}`
+  );
+  spawnSync('net', ['use', 'X:', '\\\\127.0.0.1\\C$']);
+  say(
+    `final, a letter of a network, ${existsSync('X:\\') ? 'which is there' : 'WHICH COULD NOT BE MADE'}: ${(await showFolder('X:\\Windows')).out}`
+  );
+}
+
 let fault;
 const wanted = process.argv.slice(2);
 for (const [name, part] of [
@@ -1227,6 +1314,16 @@ for (const [name, part] of [
   ],
   ['kiosk', kiosk],
   ['consoles', consoles],
+  [
+    'final',
+    () =>
+      browser(
+        'edge',
+        'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+        'Microsoft\\Edge',
+        final
+      ),
+  ],
   ['terminal', terminal],
   ['wt', wt],
   ['second', second],
