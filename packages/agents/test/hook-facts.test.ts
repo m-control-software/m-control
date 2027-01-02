@@ -332,17 +332,47 @@ describe('a hook that adds a wait', () => {
 
   it('is not over with what was true before it, and was read only now', () => {
     // A turn can begin and ask between two reads.
-    const story = new Story(idle).hook(asks());
-    expect(story.read({ ...busy, since: at('08:00:01') }).says).toBe(
+    const turn = { ...busy, since: at('08:00:01') };
+    expect(new Story(idle).hook(asks()).read(turn).says).toBe(
       'awaiting-permission?'
     );
-    expect(
-      story.read({ turn: 'running', requests: null, since: at('08:00:02') })
-        .says
-    ).toBe('awaiting-permission?');
-    expect(
-      story.read({ ...busy, since: '2026-12-31T08:00:02.001Z' }).says
-    ).toBe('working');
+    const blind = { ...turn, requests: null, since: at('08:00:02') };
+    expect(new Story(idle).hook(asks()).read(blind).says).toBe(
+      'awaiting-permission?'
+    );
+    const later = { ...busy, since: '2026-12-31T08:00:02.001Z' };
+    expect(new Story(idle).hook(asks()).read(later).says).toBe('working');
+  });
+
+  it('is over with the files also when the clock of the day was set back', () => {
+    // An hour back right after the event, so that every later time of a file is from before it.
+    const story = new Story(busy).hook(asks());
+    story.watched.wall -= 3_600_000;
+    expect(story.read(busy).says).toBe('awaiting-permission?');
+    expect(story.read({ ...busy, since: at('07:00:09') }).says).toBe('working');
+  });
+
+  it('is over with the second thing that the files say, whatever time they have', () => {
+    // The first read can have what was so before the event. What is new in the next one is later for sure.
+    const story = new Story(idle).hook(asks());
+    story.read({ ...busy, since: at('08:00:01') });
+    expect(story.says).toBe('awaiting-permission?');
+    expect(story.read({ ...idle, since: at('08:00:01') }).says).toBe('idle');
+  });
+
+  it('is not over with a read that had begun before it, until the next one', () => {
+    const { watched } = new Story(idle);
+    const began = watched.wait(1000).now;
+    watched.wait(500).hear(asks(), 'a');
+    const take = (moment: typeof began, step: Partial<Reading>) => {
+      watched.sessions.take(found([reading(step)]), moment);
+      return only(watched.all()).status;
+    };
+    const turn = { ...busy, since: at('08:00:02') };
+    expect(take(began, turn)).toBe('awaiting-permission');
+    expect(take(watched.wait(500).now, turn)).toBe('awaiting-permission');
+    const next = { ...idle, since: at('08:00:02') };
+    expect(take(watched.wait(1000).now, next)).toBe('idle');
   });
 
   it('is over when the time of a session is not known any more, and it does something else', () => {

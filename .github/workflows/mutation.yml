@@ -30,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     # agents took 11 to 15 minutes with the 3,868 mutants of B-202, so it is two jobs now.
     timeout-minutes: 15
-    # Side by side: one after the other they took up to 187 s, and the budget is 3 minutes
-    # (docs/ROADMAP.md §7.2).
+    # Side by side: one after the other they would take more than 10 minutes. The budget of each is in
+    # docs/ROADMAP.md §7.2.
     strategy:
       fail-fast: false
       matrix:

@@ -76,8 +76,8 @@ hook event SHALL end a session, say that a turn runs, is over or has failed, or 
 
 ### Requirement: A wait that only a hook reported ends with the next news of its session
 A wait that a session has by the word of a hook alone SHALL end when a request that its files showed is closed, when a
-later reading is about a moment after the event
-arrived, or, without a time, has another turn or other requests, and when the session ends.
+reading is about a moment after the event arrived or differs from an earlier one that had begun after it, in its turn, its
+requests or its time, and when the session ends. Without a time, the first reading that differs SHALL count.
 
 #### Scenario: The permission is given and the files move
 - **WHEN** a session waits by a hook alone, and a later reading says that its status has changed since
@@ -92,6 +92,10 @@ arrived, or, without a time, has another turn or other requests, and when the se
 - **WHEN** the files show an open request, an event about it arrives, and the next reading says that the request was
   closed a moment before the event arrived
 - **THEN** the session does not wait
+
+#### Scenario: The clock of the day is set back
+- **WHEN** a session waits by a hook alone, the clock is set back by an hour, and two later readings differ
+- **THEN** the wait is over
 
 #### Scenario: A turn began and asked between two readings
 - **WHEN** an event arrives for a session that was idle in the last reading, and the next reading says that a turn has
