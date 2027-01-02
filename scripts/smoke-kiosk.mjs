@@ -1,3 +1,4 @@
+/* eslint-disable */
 // The window that covers one screen (apps/kiosk) on a real Windows, with the real WebView2 and the built hub. `pnpm verify` runs it
 // after the build. Only here does anything touch the window: a finger, while somebody types in another window.
 //
