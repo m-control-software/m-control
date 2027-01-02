@@ -23,7 +23,7 @@ reads conversations. A script does the same each time, and can be read first:
    writes the time of each change. Enter only marks where a step ended.
 6. You can stop with Ctrl+C at any time. What was seen until then is in the report. If nothing reacts
    any more, close the window of the terminal.
-7. It has never run on Windows. If you see an error, send it and repair nothing.
+7. It has never run against the real app. If you see an error, send it and repair nothing.
 8. If the computer shows a security warning, stop and tell us.
 
 ## Run it
@@ -89,9 +89,9 @@ credential.
 
 ## What was tried, and what was not
 
-- On Linux with Node 24, against a made-up home of the app with its database in WAL mode and a name
+- On Linux and on the Windows of CI with Node 24, against a made-up home of the app with its database in WAL mode and a name
   of its own in every place that the script opens: `test/probe-grok-build.int.test.ts`.
 - By hand on Linux: a database of 12 GB that another process was writing to, Ctrl+C, a double
   Enter, a kill.
-- **Not on Windows, and never against the real app.** The names that it expects come from what
+- **Never on a managed laptop, in Windows Terminal, or against the real app.** The names that it expects come from what
   others have written about the database of Cursor 3.18 to 3.33.
