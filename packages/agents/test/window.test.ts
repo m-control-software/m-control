@@ -14,6 +14,7 @@ import { MARK } from './recording';
 /** What is said to a helper, and what is believed of its answer. The helpers themselves: scripts/smoke-front.mjs. */
 
 const FAILED = { outcome: 'failed', program: null };
+const LATE = { outcome: 'late', program: null };
 const FOLDER = String.raw`C:\work\a b, c & d; e %TEMP%`;
 
 class FakeChild implements Child {
@@ -132,6 +133,7 @@ describe('an answer', () => {
     // Words of the hub itself.
     'demo -\n',
     'busy -\n',
+    'late -\n',
     'shown vscode\nshown vscode\n',
     ' shown vscode\n',
     `shown vscode ${MARK}\n`,
@@ -149,7 +151,8 @@ describe('a helper', () => {
     await clock.pass(9_999);
     expect([shown, started[0].child.isEnded]).toEqual([null, false]);
     await clock.pass(1);
-    expect([shown, started[0].child.isEnded]).toEqual([FAILED, true]);
+    // It can have shown the window before it was ended, so this is no failure.
+    expect([shown, started[0].child.isEnded]).toEqual([LATE, true]);
     // What comes later is for nobody.
     started[0].child.says('shown vscode\n');
   });

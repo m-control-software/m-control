@@ -28,10 +28,11 @@ export const SessionActed = z
         'not-here',
         'demo',
         'busy',
+        'late',
         'failed',
       ])
       .describe(
-        '"shown": the system says that this very window has the focus now. "behind": another one has it. "asked": nobody could tell. "not-found": no window belongs to the session, as far as the hub can tell. "no-folder": its folder is not known, or is no folder that is there. "not-local": it is not on a fixed disk of this computer. "ended": the session has ended. "not-here": this hub cannot do it on this system. "demo": a demo starts nothing. "busy": another one of these runs right now. "failed": no answer came, or not in time.'
+        '"shown": the system says that this very window has the focus now. "behind": another one has it. "asked": nobody could tell. "not-found": no window belongs to the session, as far as the hub can tell. "no-folder": its folder is not known, or is no folder that is there. "not-local": it is not on a fixed disk of this computer. "ended": the session has ended. "not-here": this hub cannot do it on this system. "demo": a demo starts nothing. "busy": another one of these runs right now. "late": no answer came in time, so it was given up, and the window may have come all the same. "failed": it could not be asked, or its answer was none.'
       ),
     program: z
       .enum([

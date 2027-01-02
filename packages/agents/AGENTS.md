@@ -49,13 +49,13 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 
 - **There is one PowerShell for each request** (`packages/agents/src/node/window.ts`), and it ends by itself or after ten seconds. It is never the helper for
   start times: a fault there costs the status of every tile.
-- **It asks Windows with `SetWindowVisualState` of UI Automation, and with nothing else.** Every plain request only flashed the taskbar. Inside that
-  call the code of Microsoft sends one reserved key, 0xB9. Nothing here sends a key, attaches to another thread, changes a setting or compiles code.
+- **It asks Windows with `SetWindowVisualState` of UI Automation, and with nothing else.** Every plain request only flashed the taskbar. The
+  library of Microsoft behind it sends one reserved key, 0xB9, in our own PowerShell. No line here sends a key, attaches to another thread, changes a setting or compiles code.
 - **A window is asked for the state that it has:** `Normal` makes a large one small. `shown` is about the window that has the focus, never about a process or
   what a call returned.
 - **The folder is on its input, never on its command line,** which every program of the user can read. The check that it is a folder on a fixed disk stands right
   before Explorer is started, because Explorer runs a file. Do not move it into the hub: a drive can hang, and only the helper can be ended.
-- **Its answer is two words from lists.** Anything else is `failed`, and nobody is told what it was.
+- **Its answer is two words from lists.** Anything else is `failed`, and nobody is told what it was. One that is ended at the limit is `late`: the window can have come.
 - Only Windows can show whether it works: `scripts/smoke-front.mjs`.
 
 ## Rules for a reader

@@ -99,7 +99,7 @@ it('opens the folder of the session, and tells it to nobody but the helper', asy
 
 it.each<Shown['outcome']>([
   ...(['shown', 'behind', 'asked', 'not-found', 'no-folder'] as const),
-  ...(['not-local', 'ended', 'failed'] as const),
+  ...(['not-local', 'ended', 'late', 'failed'] as const),
 ])('passes the word %s on, and the contract has it', async (outcome) => {
   says = async () => ({ outcome, program: null });
   for (const act of BOTH) {

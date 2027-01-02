@@ -20,8 +20,8 @@ what works and what only flashes ([design](design.md), "What the probe said").
 - **"Show the terminal" finds the window by the process of the session:** the hub knows its PID and its start time,
   and walks up its parents to the first one that has a window.
 - **The window is brought to the front with one documented call of Windows, the window pattern of UI Automation.**
-  Inside that call, Microsoft's own code sends one reserved key (0xB9). m-control sends no key and attaches to
-  nothing. Every plain request only flashed the taskbar in the probe. The owner can say no: open question.
+  The library of Microsoft behind that call sends one reserved key (0xB9), inside our own PowerShell. No line of
+  m-control sends a key, and a security product sees our process do it. Every plain request only flashed the taskbar in the probe. The owner can say no: open question.
 - **Then the hub asks Windows which window has the focus,** and answers `shown` or `behind`. The page says that in a
   sentence, and never "in front" on a guess.
 - **A tab of Windows Terminal cannot be chosen, and of two windows of a program the one that was used last comes.**

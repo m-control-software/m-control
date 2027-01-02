@@ -174,11 +174,16 @@ export function tellConversation(
   });
 }
 
-/** `failed` is all that the page says, so whoever looks for the reason comes here. */
+/** Of these two the page says little, so whoever looks for the reason comes here. */
 export const tellActed = (
   log: Pick<Log, 'write'>,
   { what, ...more }: ActedOnSession
-) => log.write(more.outcome === 'failed' ? 'warn' : 'info', what, more);
+) =>
+  log.write(
+    ['failed', 'late'].includes(more.outcome) ? 'warn' : 'info',
+    what,
+    more
+  );
 
 export function tellFault(log: Pick<Log, 'write'>, fault: Fault) {
   const { source, reason, pid, field, error } = fault;

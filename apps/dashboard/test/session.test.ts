@@ -897,6 +897,12 @@ describe('what came of a tap', () => {
         }
   });
 
+  it('does not say that it failed when no answer came in time', () => {
+    const says = actedWords({ outcome: 'late', program: null }, 'gantry');
+    expect(says).toMatch(/^No answer came in time\. It may have come/);
+    expect(says).not.toContain('did not work');
+  });
+
   it('names the program that stays behind, and what helps when no window was found', () => {
     expect(actedWords({ outcome: 'behind', program: 'vscode' }, 'gantry')).toBe(
       'Windows kept VS Code behind. Its button in the taskbar flashes.'

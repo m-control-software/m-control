@@ -221,7 +221,14 @@ const PRESSED: NonNullable<MadeUpConversation['pressed']>[] = [
         'ended',
         'not-here',
       ] as const),
-      ...(['demo', 'busy', 'failed', 'unknown', 'not-allowed'] as const),
+      ...([
+        'demo',
+        'busy',
+        'late',
+        'failed',
+        'unknown',
+        'not-allowed',
+      ] as const),
     ] as const
   ).map((outcome): [Act, Acted] => ['window', { outcome, program: null }]),
 ];

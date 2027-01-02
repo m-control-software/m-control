@@ -334,6 +334,8 @@ export function actedWords(
       return 'A demo starts nothing.';
     case 'busy':
       return 'Something else is being opened. Try again in a moment.';
+    case 'late':
+      return 'No answer came in time. It may have come to the front all the same: look at your windows.';
     case 'failed':
     case 'fault':
       return 'It did not work. The log of the hub says more.';

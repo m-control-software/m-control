@@ -1216,7 +1216,7 @@ anything.
 ### Requirement: The answer says in one word what happened
 The answer to each of the two actions SHALL name the hub, the session, an outcome and a program, and every field SHALL
 always be there. The outcome SHALL be one of: `shown`, `behind`, `asked`, `not-found`, `no-folder`, `not-local`,
- `ended`, `not-here`, `demo`, `busy`, `failed`. The program SHALL be one of `windows-terminal`, `vscode`,
+ `ended`, `not-here`, `demo`, `busy`, `late`, `failed`. The program SHALL be one of `windows-terminal`, `vscode`,
 `desktop`, `console`, `other`, `file-manager`, or null when none was found. Each of these outcomes SHALL be an answer
 and no error.
 

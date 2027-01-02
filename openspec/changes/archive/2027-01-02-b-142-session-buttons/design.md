@@ -6,8 +6,8 @@
   program. Measured in CI: every plain request from it left the window behind and flashed the taskbar, from Chrome,
   from Edge and from the window of B-108. Explorer opened behind the browser too.
 - **One documented call of Windows made both buttons work, in every try: the window pattern of UI Automation,**
-  asked to give the window the state that it has. **Inside, Microsoft's own code sends one reserved key (0xB9).**
-  m-control sends no key and attaches to nothing. This is said here, in the spec, in the `CHANGELOG.md` and in the
+  asked to give the window the state that it has. **The library of Microsoft behind it sends one reserved key
+  (0xB9), inside our own hidden PowerShell.** No line of m-control sends a key, and a security product sees our process do it. This is said here, in the spec, in the `CHANGELOG.md` and in the
   steps for the owner, and it is the open question for him.
 - **After asking, the hub looks which window has the focus,** and says `shown` or `behind`. The page never says more.
 - **One hidden Windows PowerShell for each tap does it,** for both buttons. It compiles nothing. A tap costs about
@@ -88,13 +88,17 @@ probe. That gives the right one of two, and is part of the follow-up below.
 that the window has.** Only a minimised window is asked to be normal.
 
 - **What it is:** an interface of Windows for programs that operate other programs, documented by Microsoft.
-- **What it does inside:** Microsoft's code sends one key, 0xB9, which is reserved and means nothing to any program,
-  so that Windows takes the caller for the one with the last input. The hook of the probe saw it each time. **That is
-  the mechanism of the well-known trick, done by Windows itself.** The taskbar also flashes for a moment.
-- **What m-control does not do:** send a key or any input, attach to the input of another program, minimise a window
+- **What it does inside:** the library of Microsoft sends one key, 0xB9, which is reserved and means nothing to any
+  program, so that Windows takes the caller for the one with the last input. The hook of the probe saw it each time. The
+  taskbar also flashes for a moment.
+- **Who sends it: our own hidden PowerShell.** The library runs in it. Shown in CI ([run](https://github.com/m-control-software/m-control/actions/runs/53236770082)):
+  with `SendInput` taken out of that one process, no key came and the window stayed behind, 3 of 3. With another function
+  taken out, both came, 3 of 3. **So this is the well-known trick, in a library of Microsoft and in a process of ours,**
+  and that is what a security product sees.
+- **What no line of m-control does:** send a key or any input, attach to the input of another program, minimise a window
   to restore it, change a setting of Windows, or compile code in PowerShell.
-- **What an antivirus may say:** a hidden PowerShell that loads UI Automation and moves a window of another program
-  can be looked at. The probe could not show it. ADR-0020, 6, holds: where a policy refuses it, nothing gets around
+- **What an antivirus may say:** a hidden PowerShell that loads UI Automation, sends a key and brings the window of
+  another program to the front can look like an attack. The probe could not show it. ADR-0020, 6, holds: where a policy refuses it, nothing gets around
   it, and the page says `failed`.
 - **It can be taken out in one line:** without that call the helper still finds the window, and says `behind`.
 
@@ -133,6 +137,10 @@ line. It reads its input, answers one line and ends. The hub ends it after 10 s.
   5. It waits up to 3 s for the new window of Explorer, and brings it to the front as in decision 2.
 - **This check is a safety rule:** Explorer runs a file. What is left is a folder that is swapped for a file within
   milliseconds, by somebody who can already write there. Accepted.
+- **What Windows itself can write down:** m-control writes the folder nowhere, but it is on the command line of
+  `explorer.exe`. Where a company records the start of each process, it is in that record. With the module logging of
+  PowerShell, the arguments of `Start-Process` are in the event log, and the folder is one of them. m-control cannot
+  prevent either, and should not.
 - **The answer is `shown`, `behind` or `asked`,** as for a window. `asked`: Explorer was started, and no new window
   was seen.
 - **A session that has ended** has no session file: `ended`. **git is not run** (B-211, decision 10).
@@ -156,7 +164,8 @@ line. It reads its input, answers one line and ends. The hub ends it after 10 s.
 | `not-here` | This hub cannot do it on this system |
 | `demo` | A demo starts nothing |
 | `busy` | Another one of these runs right now |
-| `failed` | The helper did not start, or did not answer in time |
+| `late` | The helper was ended after 10 s without an answer. The window can have come before that |
+| `failed` | The helper did not start, or what it said was no answer |
 
 `program`: `windows-terminal`, `vscode`, `desktop`, `console`, `other`, `file-manager`, or null when none was found.
 
@@ -199,6 +208,7 @@ line. It reads its input, answers one line and ends. The hub ends it after 10 s.
   | `not-here` | "m-control can do this on Windows only." |
   | `demo` | "A demo starts nothing." |
   | `busy` | "Something else is being opened. Try again in a moment." |
+  | `late` | "No answer came in time. It may have come to the front all the same: look at your windows." |
   | `failed` | "It did not work. The log of the hub says more." |
 
 - **A session that has ended, and a hub that does not answer:** the buttons are disabled.
@@ -236,7 +246,7 @@ Each can be undone later and loses nothing.
 
 ## Open question for the owner
 
-**Inside the one call that works, Windows sends a reserved key (0xB9) for us.** It is Microsoft's interface, used for
+**With the one call that works, our hidden PowerShell sends a reserved key (0xB9).** A library of Microsoft does it there. It is Microsoft's interface, used for
 what it is made for. It is also the mechanism that the rule of Windows is there to prevent, and an antivirus may
 look at it.
 
@@ -257,7 +267,9 @@ Advice: **A, and the follow-up below for the window of B-108.** Going from A to 
 
 ## Risks
 
-- **The company antivirus,** and a policy that puts PowerShell into Constrained Language Mode: `failed`, after a wait.
+- **The company antivirus.**
+- **A policy that puts PowerShell into Constrained Language Mode:** both buttons end with `failed`, as soon as PowerShell
+  has started. Tested in CI, with that mode set for the two scripts. Nothing gets around it.
 - **VS Code, the desktop app and a window "as administrator" were not tried.** A program that is not in the list of
   the helper is "its window".
 - **`not-found` will be common** for a terminal that was not opened as Windows Terminal first.
@@ -279,5 +291,5 @@ difference. A real session in each place. For each: open the session, tap, read 
 5. **In the window of B-108,** while typing in another program: 1 again.
 6. **"Open the folder"** for each: the right folder, in front. Once with a space, a comma and an `&` in its name.
 7. **The log of the hub:** `session-window` and `session-folder` with their milliseconds. No path, no title.
-8. **The company laptop: did the antivirus say a word?** The helper loads UI Automation, and Windows sends the key
-   0xB9 inside its call. If it objects, the answer to the open question is B or C.
+8. **The company laptop: did the antivirus say a word?** The helper loads UI Automation, and sends the key
+   0xB9 through it. If it objects, the answer to the open question is B or C.

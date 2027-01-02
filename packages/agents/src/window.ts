@@ -29,11 +29,14 @@ const PROGRAMS = [
 
 /** What came of it: words from lists, and nothing that the helper has seen. */
 export interface Shown {
-  readonly outcome: (typeof OUTCOMES)[number];
+  /** `late` is no word of the helper: it was ended before it said one. */
+  readonly outcome: (typeof OUTCOMES)[number] | 'late';
   readonly program: SessionActed['program'];
 }
 
 const FAILED: Shown = { outcome: 'failed', program: null };
+/** It can have brought the window before it was ended, so nobody may say that it did not work. */
+const LATE: Shown = { outcome: 'late', program: null };
 
 /** More than a helper ever needs. After it, it is ended. */
 const LIMIT_MS = 10_000;
@@ -107,7 +110,7 @@ export class WindowHelpers implements Windows {
       };
       const giveUp = () => end(FAILED);
       this.running.add(giveUp);
-      const cancelLimit = this.given.clock.after(LIMIT_MS, giveUp);
+      const cancelLimit = this.given.clock.after(LIMIT_MS, () => end(LATE));
       try {
         child = start({
           text: (chunk) => {
