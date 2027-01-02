@@ -1644,7 +1644,7 @@ says that the agent has finished (D), so until B-203 a finished turn is "Idle".
 Merged on 2026-12-31 as ef00272 (#70), verified there.
 
 ### B-202 · Hook ingest and `mctl hub hooks install`
-`todo` · M · deps: B-201
+`doing` · M · deps: B-201 · branch: b-202-hook-ingest-and-mctl-hub-hooks-install
 An ingest endpoint for hook events (direct `type: http` where the agent
 supports it, a tiny shim otherwise; Claude's `SessionStart` accepts only
 command hooks). A hook never looks up processes: starting PowerShell took
@@ -1743,7 +1743,7 @@ The hub at logon without a window belongs to B-108.
 Done when: each way has been tried on Windows and is in QUICKSTART, and no text, setting or check needs a Xeneon.
 
 ### B-143 · Leftovers of B-108
-`todo` · S · deps: B-108
+`doing` · S · deps: B-108 · branch: b-143-leftovers-of-b-108
 From the verifier of part 2 (#92).
 - **A way to be left without a hub:** `mctl hub stop`, then `mctl hub start`, and that hub crashes before the program has looked at it (it looks every 10 s). It is taken for a stop, three times, and then the program is quiet until the next
   logon (`stopOfBefore` in `Keeper.cs`). Found by reading, not seen. Taking the new time whenever the status says "stopped" would close it.
