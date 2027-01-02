@@ -12,6 +12,7 @@ import { loadUserConfig } from '@m-control/core';
 import { type Log, describeFault } from './adapters/log';
 import type { Board } from './app/board';
 import type { ReadConversation } from './app/conversations';
+import type { ActedOnSession, Places } from './app/session-actions';
 import { ShownSessions } from './app/sessions';
 
 /** The clocks of the machine. No timer of the reading keeps a hub alive that stops. */
@@ -37,6 +38,7 @@ interface From {
 }
 
 export interface Shows {
+  readonly places: Places;
   readonly readConversation: ReadConversation;
   stop(): void;
 }
@@ -60,6 +62,10 @@ export function showSessionsOf(given: From): Shows {
   shown.start();
   return {
     readConversation: (id, place) => sources.conversationOf(id, place),
+    places: {
+      processOf: (id) => sources.processOf(id),
+      folderOf: (id) => sources.folderOf(id),
+    },
     stop: () => {
       shown.stop();
       sources.stop();
@@ -124,6 +130,7 @@ export function readRealSessions({
   return {
     isConfigUsed,
     readConversation: showing.readConversation,
+    places: showing.places,
     stop: () => {
       showing.stop();
       claude.stop();
@@ -166,6 +173,12 @@ export function tellConversation(
     ...(error !== null && describeFault(error)),
   });
 }
+
+/** `failed` is all that the page says, so whoever looks for the reason comes here. */
+export const tellActed = (
+  log: Pick<Log, 'write'>,
+  { what, ...more }: ActedOnSession
+) => log.write(more.outcome === 'failed' ? 'warn' : 'info', what, more);
 
 export function tellFault(log: Pick<Log, 'write'>, fault: Fault) {
   const { source, reason, pid, field, error } = fault;

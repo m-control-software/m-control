@@ -6,8 +6,7 @@ import {
   type SessionConversation,
 } from '@m-control/contracts';
 import { mayReadConversation } from '../domain/view';
-import type { Board } from './board';
-import type { Devices } from './devices';
+import { type WhoHasIt, itsSession } from './its-session';
 import { Refused } from './refused';
 
 /**
@@ -29,9 +28,7 @@ export interface LeftOut {
   readonly is: string;
 }
 
-export interface ConversationsOptions {
-  board: Pick<Board, 'now'>;
-  devices: Pick<Devices, 'hubId' | 'known'>;
+export interface ConversationsOptions extends WhoHasIt {
   read: ReadConversation;
   onLeftOut(why: LeftOut): void;
 }
@@ -85,20 +82,7 @@ export class Conversations {
     return good;
   }
 
-  /** As the device and the session are right now. One message for everybody: another one would say what is there. */
   private refuseOthers(device: Device | null, id: string): void {
-    const { board, devices } = this.options;
-    const session = board.now('sessions', { hubId: devices.hubId, id });
-    // Somebody can have written two entries with one id into the file. Then each of them counts.
-    const its = devices.known().filter((known) => known.id === device?.id);
-    if (
-      session === undefined ||
-      its.length === 0 ||
-      !its.every((known) => mayReadConversation(known, session))
-    )
-      throw new Refused(
-        'NOT_FOUND',
-        'There is no such session. Load the list again.'
-      );
+    itsSession(this.options, device, id, mayReadConversation);
   }
 }
