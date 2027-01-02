@@ -29,6 +29,8 @@ const CLAUDE = {
 const FIELDS = { claude: CLAUDE, test: CLAUDE };
 
 const MOST_INPUT = 1024 * 1024;
+/** The record of a hub has some hundred bytes, and a path in it. */
+const MOST_RECORD = 64 * 1024;
 /** What the hub answers on its channel is far shorter. Somebody else can send without an end. */
 const MOST_ANSWER = 4096;
 const CHANNEL_MS = 300;
@@ -95,6 +97,23 @@ function channelOf(stateDir) {
   return `/proc/self/fd/${handle}/hub.sock`;
 }
 
+/**
+ * The proof in the record of a hub, or an empty text. No timer runs while this does, so nothing here may wait: a
+ * pipe is opened without waiting for who writes into it, and only a plain file that is small gets read.
+ */
+function proofIn(stateDir) {
+  const { O_RDONLY, O_NONBLOCK = 0 } = fs.constants;
+  const file = path.join(stateDir, 'hub.json');
+  // The end of the process closes it.
+  const handle = fs.openSync(file, O_RDONLY | O_NONBLOCK);
+  const stat = fs.fstatSync(handle);
+  if (!stat.isFile() || stat.size > MOST_RECORD) return '';
+  const bytes = Buffer.alloc(stat.size);
+  const length = fs.readSync(handle, bytes, 0, stat.size, 0);
+  const { proof } = JSON.parse(bytes.toString('utf8', 0, length));
+  return typeof proof === 'string' ? proof : '';
+}
+
 /** The text on standard input, or null when there is too much of it. Read to its end, so the agent can send it all. */
 async function readInput() {
   const chunks = [];
@@ -132,16 +151,15 @@ function ask(address, question) {
  * channel while no hub runs, and only the hub knows what is in its record.
  */
 async function admit(stateDir) {
-  const { proof } = JSON.parse(
-    fs.readFileSync(path.join(stateDir, 'hub.json'), 'utf8')
-  );
-  if (typeof proof !== 'string' || proof === '') return null;
+  const proof = proofIn(stateDir);
+  if (proof === '') return null;
   const answer = JSON.parse(
     await ask(channelOf(stateDir), { command: 'hook' })
   );
   const { hook: credential, port } = answer;
   const isGood =
     answer.proof === proof &&
+    typeof credential === 'string' &&
     /^[\w-]+$/.test(credential) &&
     Number.isInteger(port) &&
     port > 0 &&

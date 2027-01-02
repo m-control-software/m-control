@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as net from 'net';
@@ -48,7 +48,9 @@ for (const name of ['writeFile', 'writeFileSync', 'appendFile', 'appendFileSync'
   replace(fs, name);
 const open = fs.openSync;
 fs.openSync = (file, flags, ...more) => {
-  if (typeof flags !== 'number' && flags !== 'r') told('openSync ' + flags);
+  const { O_WRONLY, O_RDWR, O_CREAT } = fs.constants;
+  const isToRead = typeof flags === 'number' ? (flags & (O_WRONLY | O_RDWR | O_CREAT)) === 0 : flags === 'r';
+  if (!isToRead) told('openSync ' + flags);
   return open(file, flags, ...more);
 };
 `;
@@ -106,6 +108,9 @@ function hook(
           ...env,
         },
         windowsHide: true,
+        // One that hangs for good fails its test, and not the whole file.
+        timeout: 10_000,
+        killSignal: 'SIGKILL',
       }
     );
     let [stdout, stderr] = ['', ''];
@@ -338,6 +343,20 @@ describe('with somebody else in the place of the hub', () => {
     expect(place.connections).toBe(0);
   });
 
+  it.each([
+    ['no credential', {}],
+    ['one that is no text', { hook: 7 }],
+    ['an empty one', { hook: '' }],
+    ['one with the end of a line in it', { hook: `a\r\nb: c` }],
+    ['no port', { hook: CREDENTIAL, port: undefined }],
+  ])('that has the proof and %s gets no connection', async (_what, change) => {
+    const place = await onPort();
+    writeRecord();
+    await onChannel(() => line({ port: place.port, proof: PROOF, ...change }));
+    expect(await hook()).toMatchObject(silent);
+    expect(place.connections).toBe(0);
+  });
+
   it('is the hub of a version from before hooks: nothing is sent', async () => {
     writeRecord();
     const questions = await onChannel(() =>
@@ -346,6 +365,65 @@ describe('with somebody else in the place of the hub', () => {
     expect(await hook()).toMatchObject(silent);
     expect(questions).toHaveLength(1);
   });
+});
+
+describe('with something else in the place of its record', () => {
+  const record = () => hubRecordFile(state);
+  it.each<[string, boolean, () => void]>([
+    ['a folder', true, () => fs.mkdirSync(record())],
+    [
+      'a file without an end to speak of',
+      true,
+      () => {
+        // It takes no room on the disk.
+        const file = fs.openSync(record(), 'w');
+        fs.ftruncateSync(file, 3 * 1024 ** 3);
+        fs.closeSync(file);
+      },
+    ],
+    [
+      'the record, and a megabyte behind it',
+      true,
+      () => {
+        writeRecord();
+        fs.appendFileSync(record(), ' '.repeat(1024 * 1024));
+      },
+    ],
+    [
+      'a pipe into which nobody writes',
+      false,
+      () => execFileSync('mkfifo', [record()]),
+    ],
+    [
+      'a link to what never ends',
+      false,
+      () => fs.symlinkSync('/dev/zero', record()),
+    ],
+    [
+      'a link to a pipe',
+      false,
+      () => {
+        execFileSync('mkfifo', [path.join(home, 'pipe')]);
+        fs.symlinkSync(path.join(home, 'pipe'), record());
+      },
+    ],
+  ])(
+    '%s: nobody is asked, and nothing waits',
+    async (_what, isAnywhere, put) => {
+      if (!isAnywhere && process.platform === 'win32') return;
+      const place = await onPort();
+      const questions = await onChannel(() =>
+        line({ hook: CREDENTIAL, port: place.port, proof: PROOF })
+      );
+      put();
+      const run = await hook();
+      expect(run).toMatchObject(silent);
+      // A slow start of Node is no reason. One that waits takes its whole second, or ten.
+      expect(run.ms).toBeLessThan(1900);
+      expect(questions).toEqual([]);
+      expect(place.connections).toBe(0);
+    }
+  );
 });
 
 describe('the time that it takes', () => {
@@ -406,14 +484,21 @@ describe('the time that it takes', () => {
     }
   );
 
-  it('is less than a second also when the agent never ends its input', async () => {
-    const child = spawn(process.execPath, [PROGRAM, 'claude'], {
-      env: { ...process.env, HOME: home, USERPROFILE: home },
-      stdio: ['pipe', 'ignore', 'ignore'],
-      windowsHide: true,
-    });
-    child.stdin.write('{');
-    const status = await new Promise((resolve) => child.on('exit', resolve));
-    expect(status).toBe(0);
+  it('is a second on top of that when the agent never ends its input', async () => {
+    const least = await start();
+    const runs: number[] = [];
+    for (let n = 0; n < 3; n++) {
+      const started = performance.now();
+      const child = spawn(process.execPath, [PROGRAM, 'claude'], {
+        env: { ...process.env, HOME: home, USERPROFILE: home },
+        stdio: ['pipe', 'ignore', 'ignore'],
+        windowsHide: true,
+        timeout: 10_000,
+      });
+      child.stdin.write('{');
+      expect(await new Promise((done) => child.on('exit', done))).toBe(0);
+      runs.push(performance.now() - started);
+    }
+    expect(Math.min(...runs) - least).toBeLessThan(1300);
   });
 });

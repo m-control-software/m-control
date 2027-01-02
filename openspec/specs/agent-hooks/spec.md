@@ -9,8 +9,16 @@ what it never does to the agent that started it.
 
 ### Requirement: A hook never holds up or fails its agent
 The program for hooks SHALL exit with 0 and SHALL print nothing, on standard output and on standard error, whatever
-it was given and whatever goes wrong. It SHALL end within one second. When no hub runs, it SHALL end without waiting
-for anything.
+it was given and whatever goes wrong. It SHALL end within one second after it has started, as long as the disks answer
+that hold its own file and the state folder. When no hub runs, it SHALL end without waiting for anything.
+
+#### Scenario: Something else in the place of the record
+- **WHEN** the record of the hub is a folder, a pipe, a device, a link to one, or larger than 64 kB
+- **THEN** the hook asks nobody, and has ended within one second, with exit code 0 and no output
+
+#### Scenario: A disk that does not answer
+- **WHEN** the state folder is on a share that does not answer
+- **THEN** the hook prints nothing and sends nothing, and it can take until the agent ends it
 
 #### Scenario: No hub
 - **WHEN** an agent runs the hook and no hub runs in the state folder

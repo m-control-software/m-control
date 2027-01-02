@@ -15,7 +15,14 @@ m-control. What it promises is the spec `agent-hooks`. What an event may do to a
   Never send a field because it "looks harmless", never the whole payload, and never the name of a tool. Nothing of it goes into a file, also not to look for a fault.
 - **No credential is here, in an argument, a variable or a settings file.** The hub gives one for each event over the local channel, and only when its answer has the
   proof that is in `hub.json`. Before that, nothing is sent but the question. Anybody can have that channel or the port while no hub runs.
-- **Every wait has a limit,** and all of them together have one second. Whatever is read from somebody else has a limit too.
+- **Every wait has a limit,** and all of them together have one second. Whatever is read from somebody else has a limit too, files as well: the state folder can be one that
+  a variable names.
+- **No timer runs while a synchronous call does,** so such a call may never wait for somebody. `hub.json` is opened without waiting (`O_NONBLOCK`, for a pipe), and read only
+  when it is a plain file below 64 kB. The others (`existsSync`, `realpathSync`, the handle of the folder) only ask the disk. An asynchronous read would be no better: `process.exit()`
+  waits for it.
+- **What it cannot promise:** a disk or a share that does not answer holds up every call, and nothing in this process ends that. The same disk holds the launcher and this file, unless
+  `M_CONTROL_STATE_DIR` names another one. Then the agent ends the hook, after the time limit in its settings. Nor can it do anything about what the environment tells Node to do before the program
+  starts, such as `NODE_OPTIONS`.
 - **Never the usual agent of `http`:** the environment of an agent can tell it to use a proxy, which would get the credential.
 - **It knows no event.** What one means is a list in `packages/agents`, so a new event needs no new program.
 - **The next agent is a line in `FIELDS`:** the names of its three fields. They differ: the Agents window of Grok Build has `conversation_id`, and Grok Build in a
