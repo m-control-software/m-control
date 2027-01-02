@@ -28,14 +28,15 @@ import { found, HUB, reading } from './readings';
  * - a session that was dismissed does not return, also when its file was missing for a while;
  * - "done" only for a turn that was seen before its end, and that a source called finished;
  * - no event of a hook takes a wait away that was read, or changes anything but a wait;
- * - one that says that somebody is waited for shows, until something is read that is later;
+ * - one that says that somebody is waited for shows, until something is read that is later. Only within five seconds
+ *   after a wait was read as closed it does nothing: it was about that one;
  * - the source next to it is never touched;
  * - when all is well again, the tiles are what is true.
  */
 
 const STEPS = 500;
 /**
- * 1 to 400 were tried for both kinds. 40 has two sessions that could have got one id. 249 breaks a rule, for an
+ * 1 to 300 were tried for both kinds. 40 has two sessions that could have got one id. 249 breaks a rule, for an
  * agent of which no hook has said anything: see "Found on the way" in the pull request of B-202.
  */
 const SEEDS = [1, 2, 3, 40];
@@ -86,6 +87,8 @@ interface Agent {
 interface Given {
   /** When it began, in the time that really passed. */
   at: number;
+  /** The same by the clock that stands still while the machine sleeps, and the hooks with it. */
+  elapsed: number;
   readAt: string;
   reading: Reading;
   turn: number;
@@ -236,6 +239,7 @@ class World {
 
   readonly read: Source['read'] = async (signal, held) => {
     const at = this.time;
+    const elapsed = this.clock.elapsed();
     const readAt = new Date(this.clock.wall()).toISOString();
     const { mode } = this;
     if (mode === 'throws') throw new Error('it cannot be read');
@@ -282,7 +286,10 @@ class World {
         project: a.name,
       });
       sessions.push(one);
-      givenNow.push([a.name, { at, readAt, reading: one, turn: a.turn }]);
+      givenNow.push([
+        a.name,
+        { at, elapsed, readAt, reading: one, turn: a.turn },
+      ]);
     }
     const missing = held
       .filter(
@@ -436,6 +443,8 @@ const historyOf = (name: string, world: World) =>
     })
     .join('\n');
 
+/** Too rare to be in every run: an event within seconds after its request was read as closed. */
+let echoes = 0;
 const seen = new Map<string, number>();
 const neverSeen = () => WANTED.filter((what) => !seen.has(what));
 afterEach(() => seen.clear());
@@ -550,9 +559,27 @@ it.each(
       }
     };
 
+    /** Whether a request of one of these kinds was read as closed within the last five seconds. */
+    const hasJustClosed = (name: string, kinds: readonly string[]) =>
+      (world.given.get(name) ?? []).some(
+        (g, n, all) =>
+          n > 0 &&
+          clock.elapsed() - g.elapsed <= 5000 &&
+          g.reading.requests!.length === 0 &&
+          all[n - 1].reading.requests!.some((r) => kinds.includes(r.kind))
+      );
+    /** What is a wait for sure. A dialog can have been a menu. */
+    const SURE = ['permission', 'input', 'unknown'];
+
     /** An event of an agent, also of one that is over, with what it may do at once. */
     const hook = () => {
-      const from = below(5) ? world.living : world.agents;
+      const answered = world.living.filter((a) => hasJustClosed(a.name, SURE));
+      const from =
+        answered.length > 0 && below(2)
+          ? answered
+          : below(5)
+            ? world.living
+            : world.agents;
       const agent = world.oneOf(from.filter((a) => a.agentId !== null));
       if (!agent?.agentId) return;
       const { agentId, name } = agent;
@@ -570,7 +597,13 @@ it.each(
         expect(waitsNow(after)).toBe(true);
       if (files.length > 0 && waitsNow(before))
         expect(waitsNow(after)).toBe(true);
-      if (says.adds) expect(waitsNow(after)).toBe(true);
+      if (says.adds && !hasJustClosed(name, [...SURE, 'dialog']))
+        expect(waitsNow(after)).toBe(true);
+      const isCalm = files.length === 0 && before.statusSource === 'registry';
+      if (isCalm && hasJustClosed(name, SURE)) {
+        expect(after).toEqual(before);
+        echoes += 1;
+      }
     };
 
     const LIFE: Record<string, () => void> = {
@@ -662,3 +695,7 @@ it.each(
   },
   60_000
 );
+
+it('has also had events about what was closed already', () => {
+  expect(echoes).toBeGreaterThan(0);
+});

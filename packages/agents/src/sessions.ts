@@ -11,6 +11,7 @@ import type {
 import { follow, type Moment, type Seen, waits } from './history';
 import {
   afterReading,
+  hasClosed,
   hear,
   type HookFacts,
   type HookSays,
@@ -50,6 +51,8 @@ interface Held {
   seen: Seen | null;
   /** What its hooks have said since. null: nothing that counts. */
   hooks: HookFacts | null;
+  /** When the read began that found its last wait closed, by the clock that nobody can set. */
+  closedAt: number | null;
   /** The number of the read that gave it. */
   lastRead: number;
   /** Final. */
@@ -101,7 +104,8 @@ export class Sessions {
     const its = this.list.filter(
       (h) => h.end === null && h.parts.agentId === agentId
     );
-    for (const held of its) held.hooks = hear(held.hooks, says, held.seen, at);
+    for (const held of its)
+      held.hooks = hear(held.hooks, says, held.seen, at, held.closedAt);
     return its.length > 0;
   }
 
@@ -212,14 +216,17 @@ export class Sessions {
 
   private takeReading(held: Held, reading: Reading, at: Moment): void {
     held.lastRead = this.reads;
+    const before = { ...held };
     held.seen = follow(held.seen ?? undefined, reading, at);
-    const { agentId } = held.parts;
     held.parts = joined(held.parts, reading);
-    // What was said of the chat before is not about the new one.
-    held.hooks =
-      held.parts.agentId === agentId
-        ? afterReading(held.hooks, held.seen)
-        : null;
+    if (held.parts.agentId === before.parts.agentId) {
+      if (hasClosed(before, held.seen)) held.closedAt = at.elapsed;
+      held.hooks = afterReading(held.hooks, held.seen);
+    } else {
+      // What was said of the chat before is not about the new one.
+      held.hooks = null;
+      held.closedAt = null;
+    }
     if (held.seen.status === 'ended')
       held.end = { at, since: held.seen.statusSince ?? at.wall };
   }
@@ -273,6 +280,7 @@ export class Sessions {
       foundAt: at,
       seen: null,
       hooks: null,
+      closedAt: null,
       lastRead: 0,
       end: null,
     };

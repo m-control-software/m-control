@@ -94,16 +94,6 @@ describe('a hook of Claude Code', { timeout: LIMIT }, () => {
     const client = await follow(box.state, hub);
     const claude = await newClaude(configOf(box));
 
-    claude.says({ status: 'idle' });
-    await client.sees({ status: 'idle' });
-    claude.says({ status: 'waiting', waitingFor: 'dialog open' });
-    await client.sees({ status: 'idle', verified: false });
-    await hook(box, 'PermissionRequest');
-    await client.sees({
-      status: 'awaiting-permission',
-      statusSource: 'hooks',
-    });
-
     claude.says({ status: 'busy' });
     await client.sees({ status: 'working', statusSource: 'registry' });
     // It also runs when nobody is asked, so it makes no wait.
@@ -124,8 +114,25 @@ describe('a hook of Claude Code', { timeout: LIMIT }, () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(client.all()[0]).toMatchObject({ status: 'awaiting-input' });
     // Only what the files say ends it.
-    claude.says({ status: 'busy' });
-    await client.sees({ status: 'working', statusSource: 'registry' });
+    claude.says({ status: 'idle' });
+    await client.sees({ status: 'idle', statusSource: 'registry' });
+
+    claude.says({ status: 'waiting', waitingFor: 'dialog open' });
+    await client.sees({ status: 'idle', verified: false });
+    await hook(box, 'PermissionRequest');
+    await client.sees({
+      status: 'awaiting-permission',
+      statusSource: 'hooks',
+    });
+    claude.says({ status: 'idle' });
+    await client.sees({ status: 'idle', statusSource: 'registry' });
+    // The notification about that dialog, which is closed by now.
+    await notification(box, 'permission_prompt');
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(client.all()[0]).toMatchObject({
+      status: 'idle',
+      statusSource: 'registry',
+    });
 
     const credential = await secretOf(box.state);
     await box.mctl(['hub', 'stop']);

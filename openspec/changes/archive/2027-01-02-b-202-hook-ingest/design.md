@@ -132,14 +132,19 @@ from the recording (decision 8), and the owner's yes to question 2 stands: a hoo
 "probably".
 
 - **A lie** can make a calm tile say "probably waits". It cannot make a waiting tile calm.
-- **A late event** counts from when it arrived: the hub takes no time from an event. Arriving after the hub has read that
-  the files moved on, it makes a "probably waits" that ends with the next change of the files, at the end of the turn at the
-  latest. Tried 15 times with an answer 5.9 to 6.6 s after the prompt: no notification came after the answer, and three came
-  within 50 ms of it. The hub reads once a second, so it has to read in just those milliseconds. When it reads later, it sees
-  the request closed, and the mark goes with it.
+- **A late event** counts from when it arrived: the hub takes no time from an event. Tried 15 times with an answer 5.9 to
+  6.6 s after the prompt: no notification came after the answer, and three came within 50 ms of it. When the hub reads the
+  answer after the event, the mark goes with the request. When it has read it before, **an event adds nothing for 5 s:** it
+  was about that request. 5 s is the time limit that part 2 gives a hook, and both are one number (`HOOK_LIMIT_MS`).
+  The limit is on the event and never on a wait: nobody can tell a long real wait from a wrong one. What it could take
+  away is a second real wait that was open at the same time and that the files miss. Claude Code shows one prompt at a
+  time, its file has the next one 109 ms after the answer, and a helper that asks while the chat is idle is in the file too
+  (`two-requests`, `helper-in-background`).
+- **What is left:** a mark without an end is possible only when the hub never read the real wait at all, or when a program
+  of the user sends a made-up event.
 - **An event is about what is open when it comes.** A turn that began and asked between two reads is no news after the event.
   Both are decided without the clock of the day where it can be: a model with random order found that a clock that is set back
-  hid a wait.
+  hid a wait. Only the first read after an event has to compare times; what is new in the next one has happened after it.
 - **Two requests:** an event has no id, so the hub holds at most one wait of each kind for a session by hooks. The
   number of open requests is not told (left out, see `proposal.md`).
 - **"An event never changes the text of an open request and never closes the request of another hook"** holds because

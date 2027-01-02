@@ -48,6 +48,13 @@ export interface HookFacts {
 /** The time of a session file and the arrival of an event are about the same moment when they are so close. */
 const SAME_MS = 2000;
 
+/**
+ * The time limit of a hook of ours. Two things have to have the same one, so there is one number: what `mctl` writes
+ * into the settings of an agent, where it ends a hook that takes longer, and how long an event about a request can
+ * still come after that was closed.
+ */
+export const HOOK_LIMIT_MS = 5000;
+
 /** All that is news of the work of a session. Its title, for one, is none. */
 const filesOf = (seen: Seen): NonNullable<HookFacts['files']> => {
   const { turn, requests, since } = seen.reading;
@@ -74,22 +81,42 @@ const nameFor = (asks: readonly Ask[], request: KnownOpenRequest) =>
     ? asks.filter((ask) => isAbout(ask, request)).at(-1)
     : undefined;
 
-/** Takes one event that arrived at `at`, which can be before the last reading. */
+/**
+ * Whether the files showed a wait, and do not any more. A menu that the user has opened is none, unless a hook has
+ * said otherwise. Where they cannot show one, they do not say that it is closed.
+ */
+export const hasClosed = (
+  before: { readonly hooks: HookFacts | null; readonly seen: Seen | null },
+  after: Seen
+): boolean =>
+  after.requests !== null &&
+  waits(after.requests).length === 0 &&
+  (waits(before.seen?.requests ?? null).length > 0 ||
+    withHooks(before.hooks, before.seen)?.isInFiles === true);
+
+/**
+ * Takes one event that arrived at `at`, which can be before the last reading. `closedAt`: when a read began that
+ * found a wait closed, by the clock that nobody can set. null: none has.
+ */
 export function hear(
   before: HookFacts | null,
   says: HookSays,
   seen: Seen | null,
-  { wall: at, elapsed }: Moment
+  { wall: at, elapsed }: Moment,
+  closedAt: number | null
 ): HookFacts | null {
   const isOpen = isOpenIn(seen);
   // By the clock that nobody can set: one that comes now is news, whatever time a file has.
   const isLate = seen !== null && elapsed < seen.at.elapsed;
   if (isLate && !isOpen && isAfter(seen.reading, at)) return before;
 
+  // A notification is about a request that is there for seconds, so right after one was closed it is about that
+  // one. The next request would be too young for it, and when two were open at once, the files show the other.
+  const isEcho = closedAt !== null && elapsed - closedAt <= HOOK_LIMIT_MS;
   const old = before?.asks.find((ask) => ask.for === says.for);
   const ask: Ask = {
     for: says.for,
-    adds: says.adds || old?.adds === true,
+    adds: (says.adds && !isEcho) || old?.adds === true,
     since: old?.adds ? old.since : at,
     at,
     elapsed,
