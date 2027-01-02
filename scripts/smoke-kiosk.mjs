@@ -223,6 +223,43 @@ function assertNoLoss(letters) {
   return sent;
 }
 
+// EXPERIMENT, not for main.
+async function clicksAfterFinger(hands, page, label) {
+  await page.evaluate(() => {
+    globalThis.seen = [];
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click'])
+      addEventListener(
+        type,
+        (e) => globalThis.seen.push([type, e.pointerType, e.timeStamp]),
+        true
+      );
+  });
+  for (const finger of ['drag 900 600 -150', 'tap 900 600'])
+    for (const wait of [0, 150, 300, 400, 450, 500, 600, 900]) {
+      const results = [];
+      for (let i = 0; i < 3; i++) {
+        await pause(700);
+        await page.evaluate(() => globalThis.seen.splice(0));
+        await hands.do(finger);
+        await pause(wait);
+        await hands.do('mouse 900 300');
+        const seen = await page.evaluate(() => globalThis.seen.splice(0));
+        const last = seen
+          .filter(([, kind, at]) => kind === 'touch' && at)
+          .at(-1);
+        const mouse = seen.find(
+          ([type, kind]) => type === 'pointerdown' && kind === 'mouse'
+        );
+        results.push(
+          mouse ? `came after ${Math.round(mouse[2] - last?.[2])}` : 'LOST'
+        );
+      }
+      console.log(
+        `    EXP ${label} ${finger} +${wait} ms: ${results.join(', ')}`
+      );
+    }
+}
+
 async function check() {
   const sdk = join(folder, 'sdk');
   // CI keeps the package between its runs.
@@ -240,6 +277,26 @@ async function check() {
   hub('start', '--demo');
   const hands = await started.add(startHands, (one) => one.end());
   assert.equal(await hands.do('click'), TYPED_IN);
+  {
+    const plain = await chromium.launch({
+      channel: 'chrome',
+      headless: false,
+      args: ['--kiosk', '--window-position=0,0'],
+    });
+    const context = await plain.newContext({ viewport: null });
+    const other = await context.newPage();
+    await other.setContent(
+      '<body style="margin:0"><div style="height:9000px">nothing of ours</div>'
+    );
+    await pause(2000);
+    console.log(
+      `    EXP size ${await other.evaluate(() => `${innerWidth}x${innerHeight} at ${screenX},${screenY}`)}`
+    );
+    await clicksAfterFinger(hands, other, 'plain Chrome');
+    await plain.close();
+    await pause(500);
+    await hands.do('click');
+  }
   await hands.do('type');
   const options = [
     `--node=${process.execPath}`,
@@ -299,12 +356,36 @@ async function check() {
     `a click and 4 taps opened what they hit, and ${taps} of ${taps} letters arrived`
   );
 
-  const used = Number(await hands.do(`cpu ${window.pid}`));
-  await pause(REST);
-  const rest = Number(await hands.do(`cpu ${window.pid}`)) - used;
-  done(
-    `at rest the window used the processor for ${rest} ms in ${REST / 1000} s`
-  );
+  const cdp = await browser.newBrowserCDPSession();
+  const use = async () => {
+    const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
+    return [
+      Number(await hands.do(`cpu ${window.pid}`)),
+      ...processInfo.map(({ type, id, cpuTime }) => [
+        type,
+        id,
+        Math.round(cpuTime * 1000),
+      ]),
+    ];
+  };
+  const from0 = await use();
+  for (const second of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    await pause(1000);
+    const now = await use();
+    console.log(
+      `    EXP rest ${second} s: window ${now[0] - from0[0]}, ${now
+        .slice(1)
+        .map(
+          ([type, id, ms]) =>
+            `${type} ${ms - (from0.slice(1).find((one) => one[1] === id)?.[2] ?? 0)}`
+        )
+        .join(', ')}`
+    );
+  }
+  done(`at rest ${REST}`);
+  await clicksAfterFinger(hands, page, 'our window');
+  done('experiment');
+  await page.evaluate(() => (location.hash = '#/settings'));
 
   const address = page.url();
   await page.evaluate(() => {
