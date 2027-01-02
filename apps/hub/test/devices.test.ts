@@ -748,3 +748,39 @@ it('keeps the digest a SHA-256 of the whole credential', () => {
     'e0c592abd1b99e197c82c06e78eb384795c55771ac9b36238e76438f124b6527'
   );
 });
+
+describe('the credential of the hooks', () => {
+  it("may report an event and nothing else, and is this hub's alone", async () => {
+    const devices = await open();
+    const device = devices.find(devices.hookCredential);
+    expect(device).toEqual({
+      hubId: devices.hubId,
+      id: expect.any(String),
+      place: 'this-machine',
+      scopes: ['ingest'],
+    });
+    expect(devices.find(devices.hookCredential)).toEqual(device);
+    expect(devices.hookCredential).not.toBe(devices.cliCredential);
+    expect(devices.isOfCommandLine(devices.hookCredential)).toBe(false);
+    expect((await reopen()).find(devices.hookCredential)).toBeUndefined();
+  });
+
+  it('is in no list and in no file, and nobody can take it out', async () => {
+    const devices = await open();
+    const { id } = devices.find(devices.hookCredential)!;
+    await devices.signIn(devices.newCode());
+    const lists = JSON.stringify([saved, devices.known(), devices.all()]);
+    expect(lists).not.toContain(id);
+    expect(lists).not.toContain(devices.hookCredential);
+    expect(lists).not.toContain(secrets.digest(devices.hookCredential));
+    expect(lists).not.toContain('ingest');
+    expect(devices.remove(id)).toBe('NO_SUCH_DEVICE');
+    expect(devices.find(devices.hookCredential)?.id).toBe(id);
+  });
+
+  it('gives nobody the scopes that it got', async () => {
+    const devices = await open();
+    devices.find(devices.hookCredential)!.scopes.push('admin');
+    expect(devices.find(devices.hookCredential)!.scopes).toEqual(['ingest']);
+  });
+});

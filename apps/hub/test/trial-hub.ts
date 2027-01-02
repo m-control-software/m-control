@@ -204,7 +204,7 @@ async function main(): Promise<void> {
           }
         : routes,
     windows: madeUpWindows(),
-    handlersOf: (devices, board, settings, conversations, actions) => ({
+    handlersOf: (devices, board, settings, conversations, actions, hooks) => ({
       health,
       signIn: ({ code }) => devices.signIn(code),
       changeSettings: (change) => settings.change(change),
@@ -212,6 +212,7 @@ async function main(): Promise<void> {
         conversations.read(device, query),
       sessionWindow: (body, { device }) => actions.showWindow(device, body),
       sessionFolder: (body, { device }) => actions.openFolder(device, body),
+      hookEvent: (event) => hooks.take(event),
       ...TEST_HANDLERS,
       hang: () => {
         setTimeout(hang, 20);

@@ -53,7 +53,8 @@ export interface ApiOptions {
   isDemo?: boolean;
 }
 
-const MAX_BODY_KB = 64;
+/** What a body can have at most. That of a hook event is four words. */
+const maxKbOf = ({ scope }: Route) => (scope === 'ingest' ? 1 : 64);
 const FAULT = 'The hub has a fault. Its log says where.';
 /** The action had begun. Without these words somebody would try again with a new key. */
 const FAULT_AFTER = `${FAULT} This may have been done all the same. Sending the same request again is safe: it is not done a second time. Look at how things are before you send it with a new key.`;
@@ -124,10 +125,13 @@ function expectedInstead(
 }
 
 /** The text of a body, or why there is none. It never holds more than the limit. */
-async function readText(request: Request): Promise<string | Response> {
+async function readText(
+  request: Request,
+  maxKb: number
+): Promise<string | Response> {
   const tooLarge = () =>
-    invalid(`A body can have ${MAX_BODY_KB} kB at most. Send less.`);
-  const max = MAX_BODY_KB * 1024;
+    invalid(`A body can have ${maxKb} kB at most. Send less.`);
+  const max = maxKb * 1024;
   if (Number(request.headers.get('content-length')) > max) return tooLarge();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -185,7 +189,7 @@ async function readBody(
   if (route.method === 'GET') return { body: undefined };
   if (!JSON_TYPE.test(request.headers.get('content-type') ?? ''))
     return invalid('Send the body with the content type application/json.');
-  const text = await readText(request);
+  const text = await readText(request, maxKbOf(route));
   if (text instanceof Response) return text;
   let content: unknown;
   try {
@@ -221,9 +225,12 @@ function readQuery(
     : invalid(expectedInstead(checked.error.issues, 'The query', 'parameter'));
 }
 
-/** Whoever is known and changes something. A public route has nobody whom a key could belong to. */
+/**
+ * Whoever is known and changes something. A public route has nobody whom a key could belong to. What a hook
+ * reports is none: it does nothing by itself, twice is as once, and the store would get a row for each event.
+ */
 const isAction = ({ method, scope }: Route) =>
-  method === 'POST' && scope !== 'public';
+  method === 'POST' && scope !== 'public' && scope !== 'ingest';
 
 /**
  * What an action is about: the names of the fields that it has besides its key, as the schema of

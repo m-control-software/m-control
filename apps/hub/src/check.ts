@@ -7,6 +7,7 @@ import {
 } from '@m-control/agents';
 import {
   type AgentSession,
+  type HookEvent,
   ROUTES,
   type Route,
   STREAM,
@@ -25,6 +26,7 @@ import { Conversations } from './app/conversations';
 import { frameOf, framesOf, show } from './app/demo';
 import { SCENES, type Scene } from './app/demo-scenes';
 import { Devices } from './app/devices';
+import type { HookEvents } from './app/hook-events';
 import { SessionActions } from './app/session-actions';
 import { Settings } from './app/settings';
 import { compose } from './compose';
@@ -48,7 +50,8 @@ export async function checkHub<
     board: Board,
     settings: Settings,
     conversations: Conversations,
-    sessionActions: SessionActions
+    sessionActions: SessionActions,
+    hookEvents: Pick<HookEvents, 'take'>
   ) => Handlers<Routes>,
   page: readonly PageFile[],
   migrations = MIGRATIONS,
@@ -121,7 +124,8 @@ export async function checkHub<
       board,
       settings,
       conversations,
-      sessionActions
+      sessionActions,
+      { take: (event) => shows!.hookEvents.take(event) }
     ),
     page,
     onFault: (_route, err) => (fault = err),
@@ -246,7 +250,30 @@ export async function checkHub<
   };
   const acted = await actAs((await signIn()).credential);
   const actedByCommandLine = await actAs(devices.cliCredential);
-  shows.stop();
+  /** What came of the event of a hook for the session that is done, and what that says then. */
+  const reportAs = async (credential: string) => {
+    // Or for a second, when it changes nothing.
+    const isChanged = new Promise<void>((resolve) => {
+      board.listen(() => resolve());
+      setTimeout(resolve, 1000);
+    });
+    const headers = {
+      authorization: `Bearer ${credential}`,
+      'content-type': 'application/json',
+    };
+    const event = {
+      harness: 'claude',
+      event: 'Notification',
+      sessionId: TRIAL,
+      kind: 'permission_prompt',
+    } satisfies HookEvent;
+    const { method, path: where } = ROUTES.hookEvent;
+    const body = JSON.stringify(event);
+    const answer = await get(where, headers, { method, body });
+    if (!answer.ok) return answer.status;
+    await isChanged;
+    return board.all('sessions').find(({ id }) => id === session)?.status;
+  };
   const authorization = `Bearer ${devices.cliCredential}`;
   const { path } = routes.health;
   // As a browser that a file on this machine leads here.
@@ -302,7 +329,19 @@ export async function checkHub<
       403,
       await ask(named[0] ?? '/', { origin: 'http://x' }),
     ],
+    // Last: the session is not done any more then.
+    [
+      'The event of a hook from the command line',
+      403,
+      await reportAs(devices.cliCredential),
+    ],
+    [
+      'The session of which a hook says that it waits',
+      'awaiting-permission',
+      await reportAs(devices.hookCredential),
+    ],
   ] as const;
+  shows.stop();
   for (const [what, right, answer] of expected) {
     if (answer === right) continue;
     throw new MControlError(

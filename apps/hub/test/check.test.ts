@@ -12,6 +12,7 @@ import {
 import {
   type ConversationQuery,
   type Device,
+  type HookEvent,
   ROUTES,
   type SessionAction,
   type SettingsChange,
@@ -22,6 +23,7 @@ import { Board } from '../src/app/board';
 import { Conversations } from '../src/app/conversations';
 import type { Devices } from '../src/app/devices';
 import { health } from '../src/app/health';
+import type { HookEvents } from '../src/app/hook-events';
 import { SCENES } from '../src/app/demo-scenes';
 import { Refused } from '../src/app/refused';
 import { SessionActions } from '../src/app/session-actions';
@@ -39,7 +41,8 @@ const handlers = (
   _board: Board,
   settings: Settings,
   conversations: Conversations,
-  sessionActions: SessionActions
+  sessionActions: SessionActions,
+  hookEvents: Pick<HookEvents, 'take'>
 ) => ({
   health,
   signIn: ({ code }: { code: string }) => devices.signIn(code),
@@ -52,6 +55,7 @@ const handlers = (
     sessionActions.showWindow(device, body),
   sessionFolder: (body: SessionAction, { device }: { device: Device | null }) =>
     sessionActions.openFolder(device, body),
+  hookEvent: (event: HookEvent) => hookEvents.take(event),
 });
 
 let root: string;
@@ -185,6 +189,27 @@ describe('checkHub', () => {
     ).rejects.toThrow('A browser that changes a limit');
   });
 
+  it('is not content when the event of a hook reaches no session', async () => {
+    await expect(
+      checkHub(
+        ROUTES,
+        (...parts) => ({
+          ...handlers(...parts),
+          hookEvent: () => ({ taken: true as const }),
+        }),
+        page()
+      )
+    ).rejects.toThrow('a hook says that it waits is answered with done');
+    const { hookEvent, ...without } = ROUTES;
+    await expect(checkHub(without, handlers, page())).rejects.toThrow(
+      'The event of a hook from the command line is answered with 404'
+    );
+    const open = { ...ROUTES, hookEvent: { ...hookEvent, scope: 'status' } };
+    await expect(
+      checkHub(open as unknown as typeof ROUTES, handlers, page())
+    ).rejects.toThrow();
+  });
+
   it('is not content when the command line may change a setting', async () => {
     const routes = {
       ...ROUTES,
@@ -309,12 +334,12 @@ describe('checkHub', () => {
       await expect(
         checkHub(
           ROUTES,
-          (devices, board, settings, conversations, actions) => ({
-            ...handlers(devices, board, settings, conversations, actions),
+          (...parts) => ({
+            ...handlers(...parts),
             // As if everybody was a browser.
             sessionConversation: (_body, { query }) =>
-              conversations.read(
-                devices.known().find(({ client }) => client === 'browser')!,
+              parts[3].read(
+                parts[0].known().find(({ client }) => client === 'browser')!,
                 query
               ),
           }),

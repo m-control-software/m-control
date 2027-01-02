@@ -8,6 +8,7 @@
 import {
   type ConversationQuery,
   type Device,
+  type HookEvent,
   ROUTES,
   type SessionAction,
   type SettingsChange,
@@ -20,6 +21,7 @@ import type { Board } from './app/board';
 import type { Conversations } from './app/conversations';
 import type { Devices } from './app/devices';
 import { health } from './app/health';
+import type { HookEvents } from './app/hook-events';
 import type { SessionActions } from './app/session-actions';
 import type { Settings } from './app/settings';
 import { checkHub } from './check';
@@ -33,7 +35,8 @@ const PARTS = [
     _board: Board,
     settings: Settings,
     conversations: Conversations,
-    sessionActions: SessionActions
+    sessionActions: SessionActions,
+    hookEvents: Pick<HookEvents, 'take'>
   ) => ({
     health,
     signIn: ({ code }: SignIn) => devices.signIn(code),
@@ -50,6 +53,7 @@ const PARTS = [
       body: SessionAction,
       { device }: { device: Device | null }
     ) => sessionActions.openFolder(device, body),
+    hookEvent: (event: HookEvent) => hookEvents.take(event),
   }),
 ] as const;
 

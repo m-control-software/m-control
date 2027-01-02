@@ -12,6 +12,7 @@ import { loadUserConfig } from '@m-control/core';
 import { type Log, describeFault } from './adapters/log';
 import type { Board } from './app/board';
 import type { ReadConversation } from './app/conversations';
+import { HookEvents, type NotUsed } from './app/hook-events';
 import type { ActedOnSession, Places } from './app/session-actions';
 import { ShownSessions } from './app/sessions';
 
@@ -33,6 +34,8 @@ interface From {
   onFault(fault: Fault): void;
   onNotShown(pid: number | null, error: unknown): void;
   onConversationNotRead?(fault: ConversationFault): void;
+  /** Events of hooks that no session has used, once a minute at most. */
+  onHooksNotUsed?(counts: NotUsed): void;
   /** After every read, when the board has what it found. */
   onRead?(): void;
 }
@@ -40,6 +43,7 @@ interface From {
 export interface Shows {
   readonly places: Places;
   readonly readConversation: ReadConversation;
+  readonly hookEvents: HookEvents;
   stop(): void;
 }
 
@@ -53,20 +57,29 @@ export function showSessionsOf(given: From): Shows {
     onFault,
     onConversationNotRead: given.onConversationNotRead,
     onRead: () => {
+      hookEvents.lookAgain();
       shown.update();
       onRead?.();
     },
   });
   const shown = new ShownSessions({ sources, board, clock, onNotShown });
+  const hookEvents = new HookEvents({
+    sources,
+    clock,
+    onChanged: () => shown.update(),
+    onNotUsed: (counts) => given.onHooksNotUsed?.(counts),
+  });
   sources.start();
   shown.start();
   return {
+    hookEvents,
     readConversation: (id, place) => sources.conversationOf(id, place),
     places: {
       processOf: (id) => sources.processOf(id),
       folderOf: (id) => sources.folderOf(id),
     },
     stop: () => {
+      hookEvents.stop();
       shown.stop();
       sources.stop();
     },
@@ -129,11 +142,14 @@ export function readRealSessions({
     onNotShown: (pid, error) =>
       log.write('error', 'session-not-shown', { pid, ...describeFault(error) }),
     onConversationNotRead: (fault) => tellConversation(log, fault),
+    onHooksNotUsed: (counts) =>
+      log.write('info', 'hook-events-not-used', { ...counts }),
   });
   return {
     isConfigUsed,
     readConversation: showing.readConversation,
     places: showing.places,
+    hookEvents: showing.hookEvents,
     stop: () => {
       showing.stop();
       claude.stop();

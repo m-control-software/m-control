@@ -27,6 +27,7 @@ import { Conversations, type ReadConversation } from './app/conversations';
 import { Demo, sceneIn } from './app/demo';
 import { SCENES, type SceneName } from './app/demo-scenes';
 import { Devices } from './app/devices';
+import type { HookEvents } from './app/hook-events';
 import { noticesOf } from './app/notices';
 import { type Places, SessionActions } from './app/session-actions';
 import { Settings } from './app/settings';
@@ -53,13 +54,17 @@ export interface HubOptions<Routes extends Record<string, Route>> {
     board: Board,
     settings: Settings,
     conversations: Conversations,
-    sessionActions: SessionActions
+    sessionActions: SessionActions,
+    hookEvents: Pick<HookEvents, 'take'>
   ): Handlers<Routes>;
   /** The layouts of the store. Only a test has other ones. */
   migrations?: readonly Migration[];
   /** What shows windows on this screen. Only a test has another one. */
   windows?: Windows;
 }
+
+/** In a demo nobody has the scope for one, and no session of it changes by a word from outside. */
+const NO_HOOKS: Pick<HookEvents, 'take'> = { take: () => ({ taken: true }) };
 
 /** Where the hub of a copy runs, and as what: from its arguments and its environment. */
 export function placeOf(
@@ -142,6 +147,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     ...(reading && {
       configNotUsed: !reading.isConfigUsed,
       claudeFolderNotRead,
+      hookTrials: reading.hookEvents.trials,
     }),
     store: {
       replaced: store?.replaced ?? null,
@@ -293,6 +299,10 @@ export async function runHub<Routes extends Record<string, Route>>({
           : undefined,
       removeDevice: (id) =>
         phase === 'running' && served ? removeDevice(served, id) : undefined,
+      ...(!isDemo && {
+        hook: () =>
+          whileRunning(({ hookCredential }) => ({ hook: hookCredential })),
+      }),
       ...(isDemo && {
         demo: (request) =>
           phase === 'running' ? demo?.command(request) : undefined,
@@ -388,7 +398,8 @@ export async function runHub<Routes extends Record<string, Route>>({
           windows: windows ?? null,
           elapsed: CLOCK.elapsed,
           onActed: (what) => tellActed(log, what),
-        })
+        }),
+        reading?.hookEvents ?? NO_HOOKS
       ),
       page: openPage(),
       onFault: (route, fault) =>
