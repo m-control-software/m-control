@@ -512,6 +512,10 @@ try {
   const dev = hubOf(checkoutMctl);
   assert.ok(dev);
   await checkHubs(first, dev);
+  // Through the launcher, as an agent starts it, while the checkout is away.
+  const tried = mctl('hub', 'hooks', 'try');
+  assert.match(tried, /took the event, 5 times of 5/);
+  done(/The program took[^.]*/.exec(tried)[0]);
   checkClaudeHook();
   checkChromeHost();
   renameSync(`${tools}-away`, tools);
