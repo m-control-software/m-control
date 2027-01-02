@@ -1,7 +1,7 @@
 name: Mutation
 
 # Changes core and packages/agents on purpose and checks that their unit tests notice
-# (stryker.config.mjs, stryker.agents.config.mjs).
+# (stryker.config.mjs, stryker.agents.config.mjs, stryker.agents-claude.config.mjs).
 # Not a step of `pnpm verify`: a minute more in each run is not worth it.
 on:
   pull_request:
@@ -11,6 +11,7 @@ on:
       - packages/core/**
       - .github/workflows/mutation.yml
       - scripts/mutation.mjs
+      - stryker.agents-claude.config.mjs
       - stryker.agents.config.mjs
       - stryker.config.mjs
       - vitest.config.mts
@@ -27,7 +28,7 @@ jobs:
   mutation:
     name: pnpm mutation (${{ matrix.package }})
     runs-on: ubuntu-latest
-    # agents took 9 minutes with the 3,350 mutants that it has since B-211.
+    # agents took 11 to 15 minutes with the 3,868 mutants of B-202, so it is two jobs now.
     timeout-minutes: 15
     # Side by side: one after the other they took up to 187 s, and the budget is 3 minutes
     # (docs/ROADMAP.md §7.2).
@@ -39,6 +40,8 @@ jobs:
             report: reports/mutation/mutation.html
           - package: agents
             report: reports/mutation/agents.html
+          - package: agents-claude
+            report: reports/mutation/agents-claude.html
 
     # The setup is the same as in ci.yml; test/mutation.int.test.ts compares them.
     steps:

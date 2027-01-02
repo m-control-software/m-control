@@ -137,13 +137,14 @@ Locally, a step whose program is missing is skipped with a warning; in CI it fai
 
 A second workflow, `.github/workflows/mutation.yml`, runs `pnpm mutation` for a pull
 request that changes `packages/core`, `packages/agents` or the mutation setup. StrykerJS
-changes the code of core in some 500 places and the one of agents in some 900, one at a
-time, and the unit tests must notice. Each of the two has a run and a score of its own, or
-the good tests of one would hide what the other loses: a score below `break` in
-`stryker.config.mjs` or `stryker.agents.config.mjs` fails. In CI each has a job, side by
+changes the code of core in some 500 places and the one of agents in some 3,900, one at a
+time, and the unit tests must notice. agents is two runs, because one took longer than a job
+may: the files that know Claude Code, `claude-*.ts`, and the others. Each of the three has a run and a score of its own, or
+the good tests of one would hide what another loses: a score below `break` in
+`stryker.config.mjs` or `stryker.agents.config.mjs`, which both runs of agents share, fails. In CI each has a job, side by
 side. Locally, `pnpm mutation` runs one after the other and stops at the first that fails,
-and `pnpm mutation --only=agents` runs one. The reports are artifacts of the run, and locally they are
-`reports/mutation/mutation.html` and `reports/mutation/agents.html`. Never start Stryker
+and `pnpm mutation --only=agents` or `--only=agents-claude` runs one. The reports are artifacts of the run, and locally they are
+`reports/mutation/mutation.html`, `agents.html` and `agents-claude.html` next to it. Never start Stryker
 directly: the tests write a config into the home folder, and only the script moves that
 away from yours.
 

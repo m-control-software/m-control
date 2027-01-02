@@ -27,7 +27,14 @@ const RUNS = [
     stryker: 'stryker.agents.config.mjs',
     vitest: 'vitest.mutation.agents.config.mts',
   },
+  {
+    part: 'agents-claude',
+    stryker: 'stryker.agents-claude.config.mjs',
+    vitest: 'vitest.mutation.agents.config.mts',
+  },
 ];
+/** Two of them run the same tests. */
+const VITESTS = [...new Set(RUNS.map(({ vitest }) => vitest))];
 const posix = (file: string) => file.replace(/\\/g, '/');
 const read = (rel: string) =>
   fs.readFileSync(path.join(REPO_ROOT, rel), 'utf-8');
@@ -186,7 +193,9 @@ describe('scripts/mutation.mjs', () => {
     });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain(`unknown argument '${wrong}'`);
-    expect(r.stderr).toContain('--only=core or --only=agents');
+    expect(r.stderr).toContain(
+      '--only=core or --only=agents or --only=agents-claude'
+    );
     expectNothingLeft();
   });
 
@@ -261,7 +270,7 @@ describe('scripts/mutation.mjs', () => {
   );
 });
 
-describe.each(RUNS)('$vitest', ({ vitest: file }) => {
+describe.each(VITESTS)('%s', (file) => {
   const load = () =>
     createVitest('test', {
       root: REPO_ROOT,
@@ -333,9 +342,30 @@ describe('the configs of Stryker', () => {
     }
   );
 
-  it('copy the same files, so that the check below is for both', async () => {
-    const [core, agents] = await Promise.all(RUNS.map(load));
-    expect(agents.ignorePatterns).toEqual(core.ignorePatterns);
+  it('copy the same files, so that the check below is for all', async () => {
+    const [core, ...others] = await Promise.all(RUNS.map(load));
+    for (const { ignorePatterns } of others)
+      expect(ignorePatterns).toEqual(core.ignorePatterns);
+  });
+
+  it('change every file of agents in one of the two, with one threshold', async () => {
+    const [, ...both] = await Promise.all(RUNS.map(load));
+    const source = 'packages/agents/src';
+    const files = fs
+      .readdirSync(path.join(REPO_ROOT, source))
+      .filter((name) => name.endsWith('.ts') && name !== 'index.ts')
+      .map((name) => `${source}/${name}`);
+    const isIn = (patterns: string[], file: string) =>
+      patterns.some((p) => !p.startsWith('!') && path.matchesGlob(file, p)) &&
+      !patterns.some(
+        (p) => p.startsWith('!') && path.matchesGlob(file, p.slice(1))
+      );
+    for (const file of files)
+      expect(
+        both.filter(({ mutate }) => isIn(mutate, file)),
+        file
+      ).toHaveLength(1);
+    expect(new Set(both.map((c) => c.thresholds.break)).size).toBe(1);
   });
 
   // A part that has no job is never checked, and a report that nobody uploads is lost.

@@ -129,7 +129,7 @@ A time limit protects the other sources only from one that waits. Nothing checks
 ## Checks
 
 - `pnpm vitest run packages/agents`: needs no build.
-- `pnpm mutation --only=agents` changes the code here on purpose, and a pull request has to meet the threshold in
+- `pnpm mutation --only=agents`, and `--only=agents-claude` for the files `claude-*.ts`, change the code here on purpose, and a pull request has to meet the threshold in
   `stryker.agents.config.mjs`. `src/node/`, the model below and the recordings are left out of it.
 - `packages/agents/test/model.test.ts` is a small world in random order, with the rules written down a second time. After a
   change of a rule, run it with some hundred seeds: change `SEEDS` there, and change it back.

@@ -199,6 +199,11 @@ async function smokeHub() {
   for (const app of ['mctl', 'hub']) {
     cpSync(bundleOf(repoRoot, app), bundleOf(alone, app), { recursive: true });
   }
+  // No bundle: an agent runs the file as it is.
+  cpSync(
+    join(repoRoot, 'apps/hook/report.js'),
+    join(alone, 'apps/hook/report.js')
+  );
   writeFileSync(join(alone, 'package.json'), '{ "version": "1.2.3" }');
   const textOf = (app) =>
     readFileSync(join(bundleOf(alone, app), 'index.js'), 'utf-8');
