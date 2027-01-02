@@ -5,31 +5,31 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 
 ## What is in it
 
-| File | What it does |
-|---|---|
-| `packages/agents/src/facts.ts` | The shapes: what a source says about a session |
-| `packages/agents/src/status.ts` | The table: facts in, status out. One pure function |
-| `packages/agents/src/identity.ts` | What names a session, when a reading belongs to one, and its id for the clients |
-| `packages/agents/src/history.ts` | What takes more than one reading: an unread result, a dialog, since when |
-| `packages/agents/src/sessions.ts` | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old |
-| `packages/agents/src/check.ts` | What a source gave, checked once and copied |
-| `packages/agents/src/sources.ts` | Reads every source by itself, each with its own timer, limit and state. What the hub uses |
-| `packages/agents/src/claude-registry.ts` | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions |
-| `packages/agents/src/claude-file.ts` | The text of one session file to a reading. Every field that leaves a file is picked here |
-| `packages/agents/src/claude-log.ts` | The text of the end of a log to its last message. Every field that leaves a log is picked here |
-| `packages/agents/src/claude-logs.ts` | When the end of a log is read for a status |
-| `packages/agents/src/claude-find.ts` | Which log belongs to a session, for the status and for a conversation |
-| `packages/agents/src/claude-conversation.ts` | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
-| `packages/agents/src/claude-conversations.ts` | A part of a log for one request: its limits, its cursors, its slices |
-| `packages/agents/src/conversation.ts` | What is asked of a source that can read conversations, and what it answers |
-| `packages/agents/src/clock.ts` | Both clocks and the timers, which the hub hands in |
-| `packages/agents/src/one-at-a-time.ts` | One read of a conversation at a time for the whole hub, with a limit for each request |
-| `packages/agents/src/profiles.ts` | The section `agents` of the user config: the folders of each agent, their labels, and what names them in an id |
-| `packages/agents/src/claude-settings.ts` | Which config folder is read while the config names none, and whether start times are off |
-| `packages/agents/src/processes.ts` | From "is the PID there" and two start times to what the process is |
-| `packages/agents/src/start-times.ts` | What is said to the one PowerShell that knows start times on Windows, and how it lives |
-| `packages/agents/src/node/` | The only code that opens files and starts a program: a few lines each |
-| `packages/agents/src/index.ts` | `claudeSources()` puts the reader together for this machine, one source for each profile |
+| File                                          | What it does                                                                                                                                                      |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/agents/src/facts.ts`                | The shapes: what a source says about a session                                                                                                                    |
+| `packages/agents/src/status.ts`               | The table: facts in, status out. One pure function                                                                                                                |
+| `packages/agents/src/identity.ts`             | What names a session, when a reading belongs to one, and its id for the clients                                                                                   |
+| `packages/agents/src/history.ts`              | What takes more than one reading: an unread result, a dialog, since when                                                                                          |
+| `packages/agents/src/sessions.ts`             | The sessions of one source over time: which one a reading belongs to, how it ends, when it is old                                                                 |
+| `packages/agents/src/check.ts`                | What a source gave, checked once and copied                                                                                                                       |
+| `packages/agents/src/sources.ts`              | Reads every source by itself, each with its own timer, limit and state. What the hub uses                                                                         |
+| `packages/agents/src/claude-registry.ts`      | The reader of Claude Code: lists the session files, opens those of processes that are there, and answers for the held sessions                                    |
+| `packages/agents/src/claude-file.ts`          | The text of one session file to a reading. Every field that leaves a file is picked here                                                                          |
+| `packages/agents/src/claude-log.ts`           | The text of the end of a log to its last message. Every field that leaves a log is picked here                                                                    |
+| `packages/agents/src/claude-logs.ts`          | When the end of a log is read for a status                                                                                                                        |
+| `packages/agents/src/claude-find.ts`          | Which log belongs to a session, for the status and for a conversation                                                                                             |
+| `packages/agents/src/claude-conversation.ts`  | One line of a log to entries of a conversation. Every text that leaves a log is picked and cleaned here, and the names of the tools of Claude Code are here alone |
+| `packages/agents/src/claude-conversations.ts` | A part of a log for one request: its limits, its cursors, its slices                                                                                              |
+| `packages/agents/src/conversation.ts`         | What is asked of a source that can read conversations, and what it answers                                                                                        |
+| `packages/agents/src/clock.ts`                | Both clocks and the timers, which the hub hands in                                                                                                                |
+| `packages/agents/src/one-at-a-time.ts`        | One read of a conversation at a time for the whole hub, with a limit for each request                                                                             |
+| `packages/agents/src/profiles.ts`             | The section `agents` of the user config: the folders of each agent, their labels, and what names them in an id                                                    |
+| `packages/agents/src/claude-settings.ts`      | Which config folder is read while the config names none, and whether start times are off                                                                          |
+| `packages/agents/src/processes.ts`            | From "is the PID there" and two start times to what the process is                                                                                                |
+| `packages/agents/src/start-times.ts`          | What is said to the one PowerShell that knows start times on Windows, and how it lives                                                                            |
+| `packages/agents/src/node/`                   | The only code that opens files and starts a program: a few lines each                                                                                             |
+| `packages/agents/src/index.ts`                | `claudeSources()` puts the reader together for this machine, one source for each profile                                                                          |
 
 What the reader of Claude Code promises is the spec `claude-sessions`.
 

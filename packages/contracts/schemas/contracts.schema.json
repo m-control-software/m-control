@@ -11,7 +11,9 @@
           "$ref": "#/$defs/Id"
         }
       },
-      "required": ["idempotencyKey"],
+      "required": [
+        "idempotencyKey"
+      ],
       "additionalProperties": false,
       "description": "The base of every action, which adds its own fields."
     },
@@ -26,7 +28,12 @@
         },
         "agent": {
           "type": "string",
-          "enum": ["claude", "copilot", "grok-build", "codex"]
+          "enum": [
+            "claude",
+            "copilot",
+            "grok-build",
+            "codex"
+          ]
         },
         "profile": {
           "anyOf": [
@@ -44,7 +51,11 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["terminal", "vscode", "desktop"]
+              "enum": [
+                "terminal",
+                "vscode",
+                "desktop"
+              ]
             },
             {
               "type": "null"
@@ -104,7 +115,11 @@
         },
         "statusSource": {
           "type": "string",
-          "enum": ["registry", "hooks", "log"],
+          "enum": [
+            "registry",
+            "hooks",
+            "log"
+          ],
           "description": "What the status was read from."
         },
         "verified": {
@@ -137,7 +152,11 @@
         },
         "sensitivity": {
           "type": "string",
-          "enum": ["local-only", "status-only", "full"],
+          "enum": [
+            "local-only",
+            "status-only",
+            "full"
+          ],
           "description": "What may leave the machine: nothing, all but profile, title and branch, or everything."
         }
       },
@@ -172,7 +191,10 @@
           "description": "For people: what was expected and what to do next. It never quotes what was sent."
         }
       },
-      "required": ["code", "message"]
+      "required": [
+        "code",
+        "message"
+      ]
     },
     "CONVERSATION_LIMITS": {
       "const": {
@@ -330,11 +352,20 @@
         },
         "is": {
           "type": "string",
-          "enum": ["interrupted", "summarised", "too-large"],
+          "enum": [
+            "interrupted",
+            "summarised",
+            "too-large"
+          ],
           "description": "The user interrupted; the agent has summarised what was said before; a part is too large to show."
         }
       },
-      "required": ["kind", "id", "at", "is"],
+      "required": [
+        "kind",
+        "id",
+        "at",
+        "is"
+      ],
       "description": "Something about the conversation that nobody said."
     },
     "ConversationQuery": {
@@ -350,7 +381,9 @@
           "$ref": "#/$defs/ConversationCursor"
         }
       },
-      "required": ["session"],
+      "required": [
+        "session"
+      ],
       "additionalProperties": false,
       "description": "Without a cursor: the end of the conversation. \"before\": what is older. \"after\": what is newer, the oldest first. The hub refuses a request with both."
     },
@@ -394,11 +427,18 @@
                 ]
               }
             },
-            "required": ["label", "description"]
+            "required": [
+              "label",
+              "description"
+            ]
           }
         }
       },
-      "required": ["text", "heading", "choices"],
+      "required": [
+        "text",
+        "heading",
+        "choices"
+      ],
       "description": "A question of the agent, with what the user can choose from."
     },
     "ConversationResult": {
@@ -433,7 +473,11 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["ok", "failed", "refused"]
+              "enum": [
+                "ok",
+                "failed",
+                "refused"
+              ]
             },
             {
               "type": "null"
@@ -442,7 +486,13 @@
           "description": "\"refused\": the user did not allow it. null: not known."
         }
       },
-      "required": ["kind", "id", "at", "of", "outcome"],
+      "required": [
+        "kind",
+        "id",
+        "at",
+        "of",
+        "outcome"
+      ],
       "description": "How a call ended. What the tool gave is not here."
     },
     "ConversationSaid": {
@@ -470,7 +520,10 @@
         },
         "by": {
           "type": "string",
-          "enum": ["user", "agent"]
+          "enum": [
+            "user",
+            "agent"
+          ]
         },
         "text": {
           "type": "string",
@@ -488,7 +541,15 @@
           "description": "true: it is the error that ended the turn."
         }
       },
-      "required": ["kind", "id", "at", "by", "text", "cut", "failed"],
+      "required": [
+        "kind",
+        "id",
+        "at",
+        "by",
+        "text",
+        "cut",
+        "failed"
+      ],
       "description": "What the user or the agent said."
     },
     "Cursor": {
@@ -507,7 +568,10 @@
         },
         "place": {
           "type": "string",
-          "enum": ["this-machine", "elsewhere"],
+          "enum": [
+            "this-machine",
+            "elsewhere"
+          ],
           "description": "Set with the credential, never taken from an address. Only a device on this machine gets a \"local-only\" session."
         },
         "scopes": {
@@ -517,7 +581,12 @@
           }
         }
       },
-      "required": ["hubId", "id", "place", "scopes"]
+      "required": [
+        "hubId",
+        "id",
+        "place",
+        "scopes"
+      ]
     },
     "DeviceChanged": {
       "type": "object",
@@ -537,7 +606,12 @@
           "$ref": "#/$defs/KnownDevice"
         }
       },
-      "required": ["type", "topic", "cursor", "entity"],
+      "required": [
+        "type",
+        "topic",
+        "cursor",
+        "entity"
+      ],
       "description": "The whole state of one device. A new one comes as this."
     },
     "DeviceGone": {
@@ -561,7 +635,13 @@
           "$ref": "#/$defs/Id"
         }
       },
-      "required": ["type", "topic", "cursor", "hubId", "id"],
+      "required": [
+        "type",
+        "topic",
+        "cursor",
+        "hubId",
+        "id"
+      ],
       "description": "This device was removed, and its credential works no more. The device itself is not told: its stream ends with 4401."
     },
     "ERROR_STATUS": {
@@ -600,7 +680,10 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["status", "contractVersion"]
+      "required": [
+        "status",
+        "contractVersion"
+      ]
     },
     "Id": {
       "type": "string",
@@ -619,7 +702,10 @@
         },
         "place": {
           "type": "string",
-          "enum": ["this-machine", "elsewhere"],
+          "enum": [
+            "this-machine",
+            "elsewhere"
+          ],
           "description": "Set with the credential, never taken from an address. Only a device on this machine gets a \"local-only\" session."
         },
         "scopes": {
@@ -630,7 +716,11 @@
         },
         "client": {
           "type": "string",
-          "enum": ["cli", "browser", "other"],
+          "enum": [
+            "cli",
+            "browser",
+            "other"
+          ],
           "description": "\"cli\" is mctl. \"other\": a kind that this hub does not know."
         },
         "createdAt": {
@@ -645,7 +735,14 @@
           "description": "When it was added. null: not known."
         }
       },
-      "required": ["hubId", "id", "place", "scopes", "client", "createdAt"],
+      "required": [
+        "hubId",
+        "id",
+        "place",
+        "scopes",
+        "client",
+        "createdAt"
+      ],
       "description": "A device that can sign in, for who may see all of them."
     },
     "Notice": {
@@ -662,7 +759,9 @@
           "description": "\"store-replaced\": the store was damaged, and the hub began an empty one. \"devices-lost\": the same for the list of devices, so every browser has to sign in again. \"devices-not-opened\": that list could not be opened, and nobody can sign in until the hub is started again. \"config-not-used\": the user config could not be used, so only one config folder is read of each agent that it is about."
         }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "description": "What was wrong when this hub started. `mctl hub status` says more, such as the name of the file."
     },
     "ROUTES": {
@@ -711,7 +810,11 @@
       }
     },
     "SESSION_CONTENT": {
-      "const": ["profile", "title", "branch"]
+      "const": [
+        "profile",
+        "title",
+        "branch"
+      ]
     },
     "SETTING_DEFAULTS": {
       "const": {
@@ -734,7 +837,14 @@
     },
     "Scope": {
       "type": "string",
-      "enum": ["status", "content", "approve", "control", "admin", "ingest"]
+      "enum": [
+        "status",
+        "content",
+        "approve",
+        "control",
+        "admin",
+        "ingest"
+      ]
     },
     "SessionActed": {
       "type": "object",
@@ -782,7 +892,12 @@
           "description": "Whose window it is. \"other\": a program that is not in this list. null: none was found."
         }
       },
-      "required": ["hubId", "id", "outcome", "program"],
+      "required": [
+        "hubId",
+        "id",
+        "outcome",
+        "program"
+      ],
       "description": "What came of an action for a session. It has no path, no title and no name of a program of its own."
     },
     "SessionAction": {
@@ -796,7 +911,10 @@
           "$ref": "#/$defs/Id"
         }
       },
-      "required": ["idempotencyKey", "session"],
+      "required": [
+        "idempotencyKey",
+        "session"
+      ],
       "additionalProperties": false,
       "description": "Which session it is about. The hub finds the window or the folder by itself, and never tells it."
     },
@@ -818,7 +936,12 @@
           "$ref": "#/$defs/AgentSession"
         }
       },
-      "required": ["type", "topic", "cursor", "entity"],
+      "required": [
+        "type",
+        "topic",
+        "cursor",
+        "entity"
+      ],
       "description": "The whole new state of one session. One that ends comes as this, with the status \"ended\"."
     },
     "SessionConversation": {
@@ -832,7 +955,12 @@
         },
         "readable": {
           "type": "string",
-          "enum": ["yes", "no-conversation", "not-yet", "not-now"],
+          "enum": [
+            "yes",
+            "no-conversation",
+            "not-yet",
+            "not-now"
+          ],
           "description": "\"no-conversation\": nobody can read one for this kind of session. \"not-yet\": it has none so far. \"not-now\": it could not be read this time, so ask again later. With these three there is no entry."
         },
         "reset": {
@@ -907,7 +1035,13 @@
           "$ref": "#/$defs/Id"
         }
       },
-      "required": ["type", "topic", "cursor", "hubId", "id"],
+      "required": [
+        "type",
+        "topic",
+        "cursor",
+        "hubId",
+        "id"
+      ],
       "description": "The hub does not show this session any more, or this client may not see it any more."
     },
     "SessionStatus": {
@@ -945,7 +1079,9 @@
           "description": "The takeover limit, in minutes. A wait bar is full here."
         }
       },
-      "required": ["idempotencyKey"],
+      "required": [
+        "idempotencyKey"
+      ],
       "additionalProperties": false,
       "description": "Names only the settings that it changes. For each of them the latest request wins. The hub refuses it when the alert limit would not be below the takeover limit after it."
     },
@@ -967,7 +1103,12 @@
           "$ref": "#/$defs/SharedSettings"
         }
       },
-      "required": ["type", "topic", "cursor", "entity"],
+      "required": [
+        "type",
+        "topic",
+        "cursor",
+        "entity"
+      ],
       "description": "All shared settings after a change of one or more. Whoever made the change gets it too. They are never gone, so there is no other message for them."
     },
     "SharedSettings": {
@@ -989,7 +1130,11 @@
           "description": "The takeover limit, in minutes. A wait bar is full here."
         }
       },
-      "required": ["hubId", "alertMin", "takeoverMin"],
+      "required": [
+        "hubId",
+        "alertMin",
+        "takeoverMin"
+      ],
       "description": "The settings that all screens of this hub share."
     },
     "SignIn": {
@@ -1001,7 +1146,9 @@
           "description": "What the hub handed out on this machine a moment ago. It works once."
         }
       },
-      "required": ["code"],
+      "required": [
+        "code"
+      ],
       "additionalProperties": false,
       "description": "No action: it has no idempotency key."
     },
@@ -1017,7 +1164,10 @@
           "$ref": "#/$defs/Device"
         }
       },
-      "required": ["credential", "device"]
+      "required": [
+        "credential",
+        "device"
+      ]
     },
     "StreamHello": {
       "type": "object",
@@ -1043,7 +1193,11 @@
           "description": "The last one that you got. null: you have none."
         }
       },
-      "required": ["type", "credential", "cursor"],
+      "required": [
+        "type",
+        "credential",
+        "cursor"
+      ],
       "additionalProperties": false,
       "description": "The first message of a client, and the only one. Open the WebSocket without a subprotocol: the hub takes up none."
     },
@@ -1115,7 +1269,13 @@
           "description": "null: this client may not read them."
         }
       },
-      "required": ["type", "cursor", "sessions", "devices", "settings"],
+      "required": [
+        "type",
+        "cursor",
+        "sessions",
+        "devices",
+        "settings"
+      ],
       "description": "Everything that this client may see. It replaces all that the client has."
     },
     "StreamStart": {
