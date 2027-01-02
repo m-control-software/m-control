@@ -272,6 +272,74 @@ describe('finding a log', () => {
     expect(await p.asks({ since: time(11_001) })).toEqual(['finished 2']);
   });
 
+  /** A session whose own log is in the first of three folders, and that changes with every read. */
+  const restless = async () => {
+    const p = new Projects();
+    p.logs = { a: {}, b: {}, c: {} };
+    p.put('a', line(1), 10_000);
+    await p.asks({ since: time(10_000) });
+    let change = 0;
+    const asks = async (more: Partial<AskedFor> = {}) => {
+      change += 1;
+      return p.asks({ since: time(60_000 + change), ...more });
+    };
+    /** How often all folders were looked through in so many reads, one a second. */
+    const searches = async (reads: number, more?: Partial<AskedFor>) => {
+      let looks = 0;
+      for (let read = 0; read < reads; read++) {
+        expect(await asks(more)).toEqual(['finished 1']);
+        // One look is at its own log.
+        looks += p.looked.length - 1;
+      }
+      return looks / 3;
+    };
+    return { p, asks, searches };
+  };
+
+  it('looks for a newer one 12 times in a minute, however often the session changes', async () => {
+    const { searches } = await restless();
+    expect(await searches(60)).toBe(12);
+    expect(await searches(60)).toBe(12);
+    expect(await searches(600)).toBe(120);
+  });
+
+  it('looks for a newer one of a dialog that has just opened, whatever was looked for before', async () => {
+    const { p, asks, searches } = await restless();
+    await searches(20);
+    p.put('b', line(1) + line(2, 'tool_use'), 60_000);
+    expect(await asks()).toEqual(['finished 1']);
+    const since = time(70_000);
+    const dialog = { pid: 12, since, isDialog: true };
+    p.logs!.b = {};
+    expect(await p.asks(dialog)).toEqual(['finished 1']);
+    // The second look of the same read, 0.4 s later.
+    await p.clock.pass(400);
+    p.put('b', line(1) + line(2, 'tool_use'), 70_100);
+    const asked = { agentId: ID, since, isDialog: true };
+    expect(await p.of.lastMessage(12, asked, signal)).toMatchObject({
+      is: 'called',
+    });
+  });
+
+  it('looks no more often for a dialog that stays open', async () => {
+    const { p, searches } = await restless();
+    await searches(20);
+    const dialog = { since: time(70_000), isDialog: true };
+    for (const looked of [4, 1, 1]) {
+      await p.asks(dialog);
+      expect(p.looked).toHaveLength(looked);
+    }
+  });
+
+  it('has no such limit while it knows no log at all: the first prompt can come at any time', async () => {
+    const p = new Projects();
+    p.logs = { a: {} };
+    for (let read = 0; read < 30; read++) await p.asks({ since: time(read) });
+    expect(p.lists).toBe(30);
+    p.put('a');
+    expect(await p.asks({ since: time(99) })).toEqual(['finished 1']);
+  });
+
   it('keeps its own when the read has no time left to look for a newer one', async () => {
     const p = new Projects();
     p.logs = Object.fromEntries(folders(1500).map((f) => [f, {}]));

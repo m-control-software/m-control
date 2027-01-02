@@ -2,6 +2,7 @@ import { MControlError } from '@m-control/core';
 import { describe, expect, it } from 'vitest';
 import type { Found, HeldSession } from '../src/facts';
 import { Sources } from '../src/index';
+import { Patience } from '../src/patience';
 import { MadeUp, says } from './made-up-files';
 import { HUB, LATER, START } from './readings';
 
@@ -578,26 +579,118 @@ describe('what a tile says', () => {
   });
 });
 
-describe('a read that is given up', () => {
-  /** A file that says nothing until the read is given up. */
-  const hangs = (given: AbortSignal) =>
-    new Promise((_, reject) => {
-      given.addEventListener('abort', () => reject(new Error('aborted')));
-    });
+describe('a file that hangs', () => {
+  const HOUR = 3600 * SECOND;
+  /** What hangs until it is let go. */
+  const hanging = () => {
+    let letGo = () => {};
+    const hangs = new Promise<void>((resolve) => (letGo = resolve));
+    return { hangs, letGo };
+  };
+  const waits = { status: 'waiting', waitingFor: 'permission prompt' };
 
+  it('costs its own session, and a wait in another one is shown', async () => {
+    const made = new MadeUp();
+    for (const pid of [12, 13]) made.session(pid, { sessionId: `s-${pid}` });
+    const w = made.watched();
+    expect(await w.after(0)).toEqual(['working', 'working']);
+    const { hangs, letGo } = hanging();
+    made.hangs['12.json'] = hangs;
+    await w.after(SECOND);
+    made.session(13, { sessionId: 's-13', ...waits });
+    expect(await w.after(3 * SECOND)).toEqual([
+      'working',
+      'awaiting-permission',
+    ]);
+    // For good: the first one is old, and the second one is read every second.
+    made.opened = [];
+    expect(await w.after(HOUR)).toEqual(['stale', 'awaiting-permission']);
+    expect(made.opened).toHaveLength(3600);
+    expect(w.sources.states()).toMatchObject([{ state: 'ok' }]);
+
+    delete made.hangs['12.json'];
+    letGo();
+    expect(await w.after(2 * SECOND)).toEqual([
+      'working',
+      'awaiting-permission',
+    ]);
+  });
+
+  it('can be a log: its session is as its file says, and the others have theirs', async () => {
+    const made = new MadeUp();
+    const startedAt = made.clock.wall() - 9;
+    made.session(12, { startedAt, sessionId: 'chat-one' });
+    made.session(13, { startedAt, sessionId: 'chat-two' });
+    const w = made.watched();
+    await w.after(SECOND);
+    const at = made.clock.wall() + 100;
+    made.hangs['chat-one'] = new Promise(() => {});
+    for (const [pid, sessionId] of [
+      [12, 'chat-one'],
+      [13, 'chat-two'],
+    ] as const) {
+      made.logs[sessionId] = `${JSON.stringify({
+        type: 'assistant',
+        timestamp: new Date(at).toISOString(),
+        message: { stop_reason: 'end_turn' },
+      })}\n`;
+      const chat = { startedAt, sessionId, statusUpdatedAt: at };
+      made.session(pid, { ...chat, status: 'idle' });
+    }
+    expect(await w.after(5 * SECOND)).toEqual(['idle', 'done']);
+    expect(await w.after(HOUR)).toEqual(['idle', 'done']);
+    expect(made.logsNotRead).toEqual([[12, 'not-opened']]);
+  });
+
+  it('is one of two at the most, in all profiles together', async () => {
+    const usual = new MadeUp();
+    const work = new MadeUp();
+    work.clock = usual.clock;
+    const asked: string[] = [];
+    for (const [name, made] of Object.entries({ usual, work })) {
+      for (const pid of range(20)) made.session(pid);
+      made.look = async (file) => {
+        asked.push(`${name} ${file}`);
+        return new Promise(() => {});
+      };
+    }
+    const patience = new Patience(usual.clock);
+    const sources = new Sources({
+      hubId: HUB,
+      sources: [
+        usual.source(undefined, { patience }),
+        work.source(undefined, { patience, name: 'claude-2', profile: 'b' }),
+      ],
+      clock: usual.clock,
+      onFault: () => {},
+    });
+    sources.start();
+    await usual.clock.pass(60 * SECOND);
+    expect(asked).toEqual(['usual 1.json', 'work 1.json']);
+    expect(sources.states().map(({ state }) => state)).toEqual(['ok', 'ok']);
+  });
+});
+
+describe('a read that is given up', () => {
   it('opens no further file, and the next one begins', async () => {
     const made = new MadeUp();
-    made.session(12);
-    made.session(13);
-    made.folder!['12.json'] = hangs;
+    for (const pid of range(9, 12)) {
+      made.session(pid);
+      // Each one in time, and all together too late.
+      made.folder![`${pid}.json`] = () =>
+        new Promise((resolve) =>
+          made.clock.after(900, () => resolve(JSON.stringify(says())))
+        );
+    }
     const w = made.watched();
     expect(await w.after(4999)).toEqual([]);
+    expect(w.faults).toEqual([]);
     expect(await w.after(1)).toEqual([]);
-    // Neither the same one again nor the next one.
-    expect(made.opened).toEqual(['12.json']);
     expect(w.faults).toMatchObject([{ reason: 'late' }]);
-    made.session(12);
-    expect(await w.after(SECOND)).toEqual(['working', 'working']);
+    await w.after(900);
+    expect(made.opened).toHaveLength(6);
+    for (const pid of range(9, 12)) made.session(pid);
+    expect(await w.after(SECOND)).toHaveLength(9);
   });
 
   it('does not try half a file again', async () => {

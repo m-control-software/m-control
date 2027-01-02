@@ -23,6 +23,30 @@ export function configDirOf(
   return { dir, from: named ? 'variable' : 'home' };
 }
 
+/**
+ * Whether the variable names a folder that is not read, because the config has a list and it is not in there.
+ * Claude Code writes its sessions there, and nobody sees them. `realPathOf` says where a path leads.
+ */
+export async function isLeftOut(
+  profiles: readonly { readonly dir: string }[] | null,
+  env: Env,
+  { home, platform }: { home: string; platform: NodeJS.Platform },
+  realPathOf: (dir: string) => Promise<string>
+): Promise<boolean> {
+  if (profiles === null || !env['CLAUDE_CONFIG_DIR']) return false;
+  const { dir, from } = configDirOf(env, home, platform);
+  // Nothing may look at it, and no entry can name it.
+  if (from === 'network') return true;
+  const spelled = async (folder: string) => {
+    const real = await realPathOf(folder);
+    return platform === 'win32' ? real.toLowerCase() : real;
+  };
+  const named = await spelled(dir);
+  for (const profile of profiles)
+    if ((await spelled(profile.dir)) === named) return false;
+  return true;
+}
+
 const START_TIMES = 'M_CONTROL_START_TIMES';
 
 /** For a computer where a PowerShell without a window could raise an alert. */

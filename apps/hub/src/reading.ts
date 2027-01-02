@@ -92,7 +92,11 @@ export function readRealSessions({
   home,
   platform,
   ...more
-}: RealSessionsOptions): { readonly isConfigUsed: boolean; stop(): void } {
+}: RealSessionsOptions): {
+  readonly isConfigUsed: boolean;
+  isVariableLeftOut(): Promise<boolean>;
+  stop(): void;
+} {
   const { profiles, isConfigUsed } = profilesOf(log, { home, platform });
   const claude = claudeSources({
     profiles: profiles.claude,
@@ -112,6 +116,7 @@ export function readRealSessions({
   });
   return {
     isConfigUsed,
+    isVariableLeftOut: claude.isVariableLeftOut,
     stop: () => {
       showing.stop();
       claude.stop();

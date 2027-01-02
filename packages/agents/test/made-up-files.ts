@@ -39,11 +39,15 @@ export class MadeUp implements SessionFiles, Processes {
   /** The id of every session whose log was read. */
   logsRead: string[] = [];
   logsNotRead: [number, LogNotRead][] = [];
+  /** By name of a file or id of a session: what a read of it waits for. */
+  hangs: Record<string, Promise<void>> = {};
   private isOpen = false;
 
   readonly source = (
     platform: NodeJS.Platform = 'win32',
-    of: Partial<Pick<RegistryOf, 'name' | 'profile' | 'label'>> = {}
+    of: Partial<
+      Pick<RegistryOf, 'name' | 'profile' | 'label' | 'patience'>
+    > = {}
   ) =>
     claudeRegistry({
       name: 'claude',
@@ -79,6 +83,7 @@ export class MadeUp implements SessionFiles, Processes {
   };
   read = async (name: string, signal: AbortSignal) => {
     if (name.endsWith('.key')) throw new Error(`${name} was opened`);
+    if (this.hangs[name]) await this.hangs[name];
     if (this.isOpen) throw new Error('two files are open');
     this.opened.push(name);
     this.isOpen = true;
@@ -105,8 +110,9 @@ export class MadeUp implements SessionFiles, Processes {
       return { isFile: true, bytes, changedAt: Infinity };
     },
     readEnd: async (_folder, name) => {
-      if (this.isOpen) throw new Error('two files are open');
       const id = name.slice(0, -'.jsonl'.length);
+      if (this.hangs[id]) await this.hangs[id];
+      if (this.isOpen) throw new Error('two files are open');
       this.logsRead.push(id);
       this.isOpen = true;
       try {

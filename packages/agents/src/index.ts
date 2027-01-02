@@ -9,12 +9,14 @@ import {
   areStartTimesOff,
   configDirOf,
   type FolderFrom,
+  isLeftOut,
 } from './claude-settings';
 import type { LogFiles, LogNotRead } from './claude-logs';
-import { namesOf, sessionFilesIn } from './node/files';
+import { namesOf, realPathOf, sessionFilesIn } from './node/files';
 import { logFilesIn } from './node/logs';
 import { startProgram, startTimeCommand } from './node/powershell';
 import { isThere, startedInProc } from './node/proc';
+import { Patience } from './patience';
 import { type Profile, USUAL } from './profiles';
 import type { Processes } from './processes';
 import type { Clock, Source } from './sources';
@@ -68,7 +70,15 @@ export function claudeSources(given: {
   readonly platform: NodeJS.Platform;
   readonly clock: Clock;
   onNotice(notice: ClaudeNotice): void;
-}): { readonly sources: Source[]; stop(): void } {
+}): {
+  readonly sources: Source[];
+  /**
+   * Whether CLAUDE_CONFIG_DIR names a folder that is none of the profiles. false: no, or a folder has not
+   * answered within a second. It never throws.
+   */
+  isVariableLeftOut(): Promise<boolean>;
+  stop(): void;
+} {
   const { env, home, platform, clock, onNotice } = given;
   const isOff = areStartTimesOff(env);
   const folders = foldersOf(given.profiles, env, home, platform);
@@ -93,6 +103,7 @@ export function claudeSources(given: {
     isStarting: () => helper?.isStarting() ?? false,
   };
   const homes = namesOf(home);
+  const patience = new Patience(clock);
   return {
     sources: folders.map(({ name, key, label, dir, from }) => {
       const isNear = from !== 'network';
@@ -105,11 +116,16 @@ export function claudeSources(given: {
         onLogNotRead: (pid, is) =>
           onNotice({ about: 'session-log', source: name, is, pid }),
         processes,
+        patience,
         clock,
         platform,
         homes,
       });
     }),
+    isVariableLeftOut: () =>
+      isLeftOut(given.profiles, env, { home, platform }, (dir) =>
+        patience.wait(dir, () => realPathOf(dir))
+      ).catch(() => false),
     stop: () => helper?.stop(),
   };
 }
