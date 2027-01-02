@@ -81,14 +81,12 @@ function jobOf(tool: string | null): {
 
 /**
  * What a line of the user begins with when Claude Code wrote it: a notice for the agent, or what a
- * command printed. It counts only where the line does not say who it is from.
+ * command printed. It counts only where nobody knows who the line is from.
  */
 const hasTag = (text: string) =>
   /^\s*<(?:task-notification|system-reminder|local-command-(?:caveat|stdout|stderr)|command-(?:name|message|args)|bash-(?:input|stdout|stderr))>/.test(
     text
   );
-/** What an editor adds to a prompt as a part of its own. */
-const isOfEditor = (text: string) => /^\s*<ide_[a-z_]{1,40}>/.test(text);
 const isInterruption = (text: string) =>
   /^\s*\[Request interrupted by user(?: for tool use)?\]\s*$/.test(text);
 
@@ -139,11 +137,15 @@ const partsOf = (content: unknown): unknown[] =>
 const contentOf = (raw: Raw) =>
   partsOf(isRaw(raw.message) ? raw.message.content : null);
 
-/** Who a line of the user is from. null: it does not say so, as in an older version. */
-const originOf = (raw: Raw) =>
-  raw.origin === undefined || raw.origin === null
-    ? null
-    : (textIn(raw.origin, 'kind') ?? 'somebody');
+/**
+ * Who a line of the user is from. null: it does not say so, as in an older version, or a place that is not
+ * known here. A prompt that is missing is worse than one line too many, so that one counts as the user.
+ */
+const originOf = (raw: Raw): 'human' | 'nobody' | null => {
+  const kind = textIn(raw.origin, 'kind');
+  if (kind === 'task-notification') return 'nobody';
+  return kind === 'human' ? kind : null;
+};
 
 function ofAgent(raw: Raw, named: Named): ConversationEntry[] {
   return contentOf(raw).flatMap((part, i): ConversationEntry[] => {
@@ -190,27 +192,40 @@ function outcomeOf(
 /** What the user typed: one message, also when it has pictures between its texts. */
 function typed(
   content: readonly unknown[],
-  origin: string | null,
+  origin: ReturnType<typeof originOf>,
   named: Named
 ): ConversationEntry[] {
   const texts = content.flatMap((part, i) => {
-    const text = textIn(part, 'type') === 'text' ? textIn(part, 'text') : null;
-    return text === null || isOfEditor(text) ? [] : [{ text, i }];
+    const whole = textIn(part, 'type') === 'text' ? textIn(part, 'text') : null;
+    const text = whole === null ? '' : withoutEditor(whole);
+    return text === '' ? [] : [{ text, i }];
   });
   if (texts.length === 0) return [];
   const { i } = texts[0];
   const text = texts.map((part) => part.text).join('\n');
   if (isInterruption(text))
     return [{ kind: 'note', ...named(i), is: 'interrupted' }];
-  if (origin === null ? hasTag(text) : origin !== 'human') return [];
+  if (origin === 'nobody' || (origin === null && hasTag(text))) return [];
   return [said('user', commandIn(text) ?? text, false, named(i))];
 }
 
-/** A command of the user as he typed it. null: it is none. */
+/** What an editor adds stands before the words of the user, in tags of its own: in the same part, or in another. */
+function withoutEditor(text: string): string {
+  for (let rest = text; ; ) {
+    const tag = /^\s*<(ide_[a-z_]{1,40})>/.exec(rest)?.[1];
+    const end = tag ? rest.indexOf(`</${tag}>`) : -1;
+    if (!tag || end < 0) return rest;
+    rest = rest.slice(end + `</${tag}>`.length).trimStart();
+  }
+}
+
+/** A command of the user as he typed it. null: it is none, or has no name. */
 function commandIn(text: string): string | null {
   if (!hasTag(text)) return null;
   const name = inTag(text, 'command-name');
-  return name && [name, inTag(text, 'command-args')].filter(Boolean).join(' ');
+  return name
+    ? [name, inTag(text, 'command-args')].filter(Boolean).join(' ')
+    : null;
 }
 
 function inTag(text: string, tag: string): string | null {
@@ -351,9 +366,9 @@ function fileIn(file: string, folder: unknown): string {
     base !== '' &&
     parts.length > above.length &&
     above.every((part, i) => same(part, parts[i]));
-  return isInside
-    ? parts.slice(above.length).join('/')
-    : (parts.at(-1) ?? file);
+  if (isInside) return parts.slice(above.length).join('/');
+  // The root has no name.
+  return parts.at(-1) || '/';
 }
 
 /** Each control character but a line break and a tab, and each one that turns the direction of text. */

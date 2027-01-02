@@ -310,9 +310,20 @@ describe('what the user said', () => {
     expect(read(prompt([picture]))).toEqual([]);
   });
 
-  it('is no line that says it is from something else', () => {
-    for (const origin of [{ kind: 'task-notification' }, {}, MARK, { kind: 5 }])
-      expect(read(ofUser('Look here.', { origin }))).toEqual([]);
+  it('is no line that is known to be from Claude Code itself', () => {
+    const origin = { kind: 'task-notification' };
+    expect(read(ofUser('Look here.', { origin }))).toEqual([]);
+  });
+
+  // A prompt that vanishes is worse than one line too many.
+  it('is a line from a place that nobody knows, unless it begins with a tag of Claude Code', () => {
+    for (const origin of [{ kind: 'some-phone' }, {}, 'x', { kind: 5 }]) {
+      expect(words(ofUser('Go on.', { origin }))).toEqual(['Go on.']);
+      const notice = '<task-notification>x</task-notification>';
+      expect(read(ofUser(notice, { origin }))).toEqual([]);
+      const queued = { type: 'queued_command', prompt: 'Go on.', origin };
+      expect(words(added(queued))).toEqual(['Go on.']);
+    }
   });
 
   const TAGS = [
@@ -373,6 +384,13 @@ describe('what the user said', () => {
     expect(words(prompt(command('')))).toEqual(['/fix']);
   });
 
+  it('is there as it stands when its command has no name', () => {
+    for (const name of ['', ' ']) {
+      const typed = `<command-name>${name}</command-name><command-args>x</command-args>`;
+      expect(words(prompt(typed))).toEqual([typed]);
+    }
+  });
+
   it('has nothing of what an editor adds to it', () => {
     const open = '<ide_opened_file>The user opened a.ts</ide_opened_file>';
     expect(words(prompt([text(open), text('Explain it.')]))).toEqual([
@@ -380,6 +398,20 @@ describe('what the user said', () => {
     ]);
     const asked = 'What is <ide_opened_file>?';
     expect(words(prompt(asked))).toEqual([asked]);
+  });
+
+  it('keeps what he typed behind what an editor adds, in the same part', () => {
+    const open = '<ide_opened_file>The user opened a.ts</ide_opened_file>';
+    const marked = `<ide_selection>Lines 1 to 2:\n${MARK}\n</ide_selection>`;
+    for (const before of [open, `\n${open}\n\n${marked}`]) {
+      expect(words(prompt(`${before}\nFix it.\n`))).toEqual(['Fix it.\n']);
+      expect(words(prompt([text(`${before} Fix it.`)]))).toEqual(['Fix it.']);
+      expect(words(ofUser(`${before}Fix it.`))).toEqual(['Fix it.']);
+      expect(read(prompt(`${before}\n`))).toEqual([]);
+    }
+    // Without its end, nobody can say where his words begin.
+    const half = '<ide_opened_file>a.ts\nFix it.';
+    expect(words(prompt(half))).toEqual([half]);
   });
 });
 
@@ -507,6 +539,12 @@ describe('a file', () => {
     ],
   ])('%s', (_, file, folder, right) => {
     expect(named(file, folder)).toBe(right);
+  });
+
+  it('has a name also when it is the root', () => {
+    for (const file of ['/', '//', '\\\\', '/work/..'])
+      for (const folder of ['/work/app', '/', 'D:\\work', undefined])
+        expect(named(file, folder)).toBe('/');
   });
 
   it('is its name alone when nobody knows the folder', () => {
@@ -639,6 +677,66 @@ it('counts all the text of an entry', () => {
     gave(),
   ].map((line) => textOf(one(line)));
   expect(sizes).toEqual([3, 2, 2 + 4, 3 + 3 + 2 + 1 + 2, 0]);
+});
+
+// The contract refuses an empty text, and with one entry the whole answer.
+it('has no entry that the contract refuses, whatever stands in a field', () => {
+  const odd = [
+    ...['', ' ', '\n', '\t', '\u0000', '\u00a0', '\u0085', '\u2028', '\ufeff'],
+    ...[
+      '/',
+      '//',
+      '\\',
+      '\\\\',
+      '.',
+      '..',
+      './',
+      'a/..',
+      '/a/..',
+      'C:\\',
+      'C:/',
+    ],
+    ...[
+      '\u202e',
+      '\ud800',
+      '\u2028x',
+      '\n\nx',
+      '/\n',
+      ' / ',
+      FOLDER,
+      `${FOLDER}/`,
+    ],
+    ...[null, 0, true, [], {}, ['x'], undefined],
+  ];
+  const fields: [string, string][] = [
+    ['Read', 'file_path'],
+    ['Edit', 'file_path'],
+    ['Write', 'file_path'],
+    ['NotebookEdit', 'notebook_path'],
+    ['Bash', 'command'],
+    ['Grep', 'pattern'],
+    ['WebFetch', 'url'],
+    ['WebSearch', 'query'],
+    ['Agent', 'description'],
+    ['ExitPlanMode', 'plan'],
+  ];
+  for (const value of odd) {
+    for (const [tool, field] of fields)
+      for (const cwd of [FOLDER, '/', 'C:\\work', '', null])
+        read(calls(tool, { [field]: value }, 'toolu_1', { cwd }));
+    read(calls(value, {}, value));
+    const option = { label: value, description: value };
+    const asked = { question: value, header: value, options: [option] };
+    for (const question of [value, 'x'])
+      read(calls('AskUserQuestion', { questions: [{ ...asked, question }] }));
+    read(says(value as string));
+    read(prompt(value as string));
+    read(ofUser(value as string));
+    read(gave(value as string, { is_error: value } as never));
+    const tags = `<command-name>${value}</command-name><command-args>${value}</command-args>`;
+    read(prompt(tags));
+    read(prompt(`<ide_selection>x</ide_selection>${value}`));
+  }
 });
 
 // Every other value and every key has the mark, and so has what is thrown, if anything is.

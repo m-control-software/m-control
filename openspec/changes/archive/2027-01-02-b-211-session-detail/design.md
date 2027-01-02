@@ -167,10 +167,14 @@ hold and never becomes a part of a path.
   for a label and 2,000 for a description. `cut` counts what they lack. All limits are in `CONVERSATION_LIMITS`, because no
   shape can say how long a text is.
 - **What the user said** is a user line with `origin.kind` `human`, and the `attachment` of a prompt that was typed
-  while a turn ran. A line with another `origin` is left out. A line without `origin` (an older version, or another
-  surface) counts unless its text begins with one of the tags of the table above. A command of the user's own is shown
-  as he typed it: `/mycmd` and its arguments. What an editor adds to a prompt, in a tag that
-  begins with `ide_`, is left out. No run here has shown that one: it is known from VS Code.
+  while a turn ran. A line with the kind `task-notification` is left out: it is the only other one that a run has shown.
+  A line without `origin` (an older version, or another surface), or with a kind that nobody has seen, counts unless its
+  text begins with one of the tags of the table above: a prompt that vanishes is worse than one line too many. A command
+  of the user's own is shown as he typed it: `/mycmd` and its arguments. What an editor adds before a prompt, in a tag
+  that begins with `ide_`, is taken out, and the words behind it stay. No run here has shown that one: it is known from
+  VS Code.
+- **One entry that the contract refuses is left out,** by the hub, which has the contract at hand: the reader does not
+  load zod. An empty text in one entry was an `INTERNAL` for the whole conversation, for as long as its line was in reach.
 - **A file in `about`** is told from the folder of the session, with `/`, when it is inside of it, and otherwise by its
   name alone. The folder is the `cwd` of the message line. Two paths of Windows are compared without case.
 - **A result is an entry of its own,** because it can come minutes after its call. The page joins them by the id. The

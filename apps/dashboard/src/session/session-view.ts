@@ -32,7 +32,6 @@ import { type Item, storyOf } from './steps';
 import {
   MORE,
   WHY,
-  type Why,
   cutWords,
   fromWords,
   openWords,
@@ -159,30 +158,28 @@ const HAIR_PX = 2;
       >
         <div class="session-main">
           @if (!hasText()) {
-            <p class="session-why" role="status">{{ whyWords[whyEmpty()] }}</p>
-          } @else {
-            @if (isWholeStory()) {
-              <p class="session-note">{{ more.left }}</p>
-            }
-            @if (earlier(); as earlier) {
-              <div class="session-earlier">
-                @if (earlier.says) {
-                  <span>{{ earlier.says }}</span>
-                }
-                @if (conversation().hasOlder()) {
-                  <button
-                    type="button"
-                    class="btn is-line"
-                    [attr.aria-disabled]="
-                      conversation().isAskingOlder() ? true : null
-                    "
-                    (click)="conversation().askOlder()"
-                  >
-                    Show earlier
-                  </button>
-                }
-              </div>
-            }
+            <p class="session-why" role="status">{{ saysEmpty() }}</p>
+          } @else if (isWholeStory()) {
+            <p class="session-note">{{ more.left }}</p>
+          }
+          @if (earlier(); as earlier) {
+            <div class="session-earlier">
+              @if (earlier.says) {
+                <span>{{ earlier.says }}</span>
+              }
+              @if (conversation().hasOlder()) {
+                <button
+                  type="button"
+                  class="btn is-line"
+                  [attr.aria-disabled]="
+                    conversation().isAskingOlder() ? true : null
+                  "
+                  (click)="conversation().askOlder()"
+                >
+                  Show earlier
+                </button>
+              }
+            </div>
           }
           @for (row of rows(); track row.id) {
             @if (row.day) {
@@ -393,11 +390,14 @@ export class SessionView {
   protected readonly hasText = computed(
     () => this.conversation().entries().length > 0
   );
-  protected readonly whyEmpty = computed<Why>(() => {
+  protected readonly saysEmpty = computed(() => {
     const why = this.why();
-    if (this.silentSince() !== null && why !== 'gone') return 'silent';
-    // An answer without an entry: a log in which nobody has said anything yet.
-    return why ?? 'not-yet';
+    if (this.silentSince() !== null && why !== 'gone') return WHY.silent;
+    if (why !== null) return WHY[why];
+    // An answer without an entry: a log in which nobody has said anything yet, or only its newest part.
+    const { hasOlder, isAskingOlder } = this.conversation();
+    if (!hasOlder()) return WHY['not-yet'];
+    return isAskingOlder() ? WHY.reading : MORE.nothing;
   });
   private readonly story = computed(() =>
     storyOf(this.conversation().entries(), this.status())
@@ -447,6 +447,7 @@ export class SessionView {
   );
   protected readonly earlier = computed(() => {
     const hasOlder = this.conversation().hasOlder();
+    if (!this.hasText()) return hasOlder ? { says: '' } : null;
     if (this.isWholeStory()) return { says: hasOlder ? '' : MORE.begins };
     return this.story().isStartMissing && hasOlder
       ? { says: MORE.earlier }

@@ -1010,8 +1010,18 @@ answer to a device that may not get it. Such a request SHALL be no action.
   name of the source and a process id
 
 #### Scenario: An answer that the contract refuses
-- **WHEN** an entry that was read is not valid for the contract
-- **THEN** the client gets `INTERNAL` without a word of the entry, and the log names the route and the place in the code
+- **WHEN** something that was read is not valid for the contract, and it is no entry
+- **THEN** the client gets `INTERNAL` without a word of what was read, and the log names the route and the place in the
+  code
+
+### Requirement: An entry that the contract refuses costs only itself
+The hub SHALL leave an entry of a conversation that the contract refuses out of the answer, and SHALL give every other
+one. For each such answer the log of the hub SHALL have one line: how many were left out, and of the first one the
+field of the contract and what is wrong with it. It SHALL have no word of the entry.
+
+#### Scenario: One entry without its text
+- **WHEN** one of two hundred entries that were read has an empty text, which the contract refuses
+- **THEN** the client gets the other 199, and the log of the hub has one line that names the field `text`
 
 ### Requirement: A conversation that cannot be read is in the log once
 For a conversation that cannot be read the log of the hub SHALL get one line for each session and each word of the

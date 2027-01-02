@@ -112,6 +112,14 @@ step. No step SHALL say how long something took.
 - **WHEN** the agent called a tool of a server that the user added, four times in a row
 - **THEN** one step says that it used that tool 4 times
 
+### Requirement: A command is named by what it does
+A step SHALL name a command by its first line that is no comment, and SHALL say when more lines follow. A command of
+comments alone SHALL be named by the first one.
+
+#### Scenario: A command of several lines
+- **WHEN** the agent ran a command of three lines: a comment, one that removes a folder, and a build
+- **THEN** its step names the line that removes the folder, and says that more lines follow
+
 ### Requirement: The view shows the names of a session in full
 The view of an open session SHALL show the project, the title and the branch of the session in full, on as many lines
 as they need, in every font and in every window of at least 640 × 240 pixels. It SHALL also say the agent, the profile,
@@ -287,6 +295,11 @@ The view SHALL say in one sentence each, below the head: that it reads the conve
 m-control cannot read the conversation of this session; that it has none yet; that it could not be read and is tried
 again; that the hub had a fault; and that this screen may not show conversations. It SHALL NOT show an empty
 conversation as if nothing had been said.
+
+#### Scenario: Nothing in the newest part
+- **WHEN** the newest part of a conversation has no entry, and there are older ones
+- **THEN** the view says that the newest part has nothing to show, has a button that asks for what is older, and does
+  not say that the session has no conversation
 
 #### Scenario: A session before its first prompt
 - **WHEN** the user opens a session that has no log yet
