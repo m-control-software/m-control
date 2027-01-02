@@ -112,6 +112,8 @@ async function newClaude(config: string) {
         })}\n`
       );
     },
+    /** Its file can never be read. */
+    breaks: () => fs.writeFileSync(path.join(folder, `${pid}.json`), '{'),
     /** As Claude Code does it: the file is emptied, and then written. */
     says: (change: Record<string, unknown>) =>
       fs.writeFileSync(
@@ -399,6 +401,25 @@ describe('the sessions of Claude Code', { timeout: LIMIT }, () => {
     expect(logOf(box, 'stop-too-slow')).toEqual([]);
   });
 
+  it('are not read any more by a hub that stops', async () => {
+    const box = newBox();
+    // Its stop takes the whole 5 seconds, and a hub reads once a second.
+    await box.started({ TRIAL_FAULT: 'stuck' });
+    const [before, after] = [
+      await newClaude(configOf(box)),
+      await newClaude(configOf(box)),
+    ];
+    const notRead = () => logOf(box, 'session-not-read').map(({ pid }) => pid);
+    before.breaks();
+    await until('the log has the broken file', () => notRead().length > 0);
+    const stop = box.mctl(['hub', 'stop']);
+    await until('it stops', () => logOf(box, 'stopping').length > 0);
+    after.breaks();
+    expect((await stop).status).toBe(0);
+    expect(logOf(box, 'stop-too-slow')).toHaveLength(1);
+    expect(notRead()).toEqual([before.pid]);
+  });
+
   it('of whoever runs the tests are never read by a hub of a test', async () => {
     const mine = fs.mkdtempSync(path.join(os.tmpdir(), 'mine-'));
     const before = process.env.CLAUDE_CONFIG_DIR;
@@ -444,12 +465,25 @@ describe.runIf(WINDOWS)(
             ?.helper as number | undefined,
         HELPER_MS
       );
-    /** Windows gives a PID to another program at once, so the start time has to be the same. */
+    /**
+     * One that is left behind lives for ever, so the limit only ends the test: the promise is "some seconds".
+     * Windows gives a PID to another program at once, so the start time has to be the same.
+     */
     const isGone = (pid: number, start: string) =>
       until(
         `the helper ${pid} is gone`,
         () => !isAlive(pid) || startOf(pid) !== start
       );
+    /**
+     * Stops the hub, which has 5 s for that with and without a helper. How long it took is only printed:
+     * a comparison would measure the runner. That a stop waits for no helper is in start-times.test.ts.
+     */
+    const stops = async (box: Box, what: string) => {
+      const { status, ms } = await box.mctl(['hub', 'stop']);
+      expect(status).toBe(0);
+      expect(logOf(box, 'stopped')).toHaveLength(1);
+      console.log(`'mctl hub stop' ${what} a helper took ${ms} ms.`);
+    };
 
     it('starts with the first session, has no window, and ends with its hub', async () => {
       const box = newBox();
@@ -476,9 +510,8 @@ describe.runIf(WINDOWS)(
 
       // W3.
       const start = startOf(helper);
-      expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
+      await stops(box, 'with');
       await isGone(helper, start);
-      expect(logOf(box, 'stopped')).toHaveLength(1);
 
       // W4, and the file was there before the hub this time.
       const second = await box.started();
@@ -523,6 +556,7 @@ describe.runIf(WINDOWS)(
       await client.sees({ status: 'working', verified: false });
       expect(logOf(box, 'start-times')).toMatchObject([{ is: 'off' }]);
       expect(powershellsOf(hub)).toEqual([]);
+      await stops(box, 'without');
     });
   }
 );

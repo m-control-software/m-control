@@ -167,6 +167,18 @@ describe('the sessions of this machine', () => {
     expect(JSON.stringify(log.lines)).not.toContain('zebra');
   });
 
+  it('keep no hub alive that stops', () => {
+    // Only the timers that keep a process alive are in this list.
+    const timers = () =>
+      process.getActiveResourcesInfo().filter((what) => what === 'Timeout')
+        .length;
+    const before = timers();
+    const { reading } = start();
+    const during = timers();
+    reading.stop();
+    expect(during).toBe(before);
+  });
+
   it('that cannot be read are in the log by their PID', async () => {
     fs.writeFileSync(file(), '{"token":"zebra');
     const { board, log, reading } = start();
