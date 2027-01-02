@@ -1231,13 +1231,15 @@ than a second is set aside also when the start is older than 5 s; the file is ke
 a cold store takes longer than the 15 s of `mctl hub start`, and a real one has a few MB.
 
 ### B-122 · Two packages with known vulnerabilities
-`doing` · S · deps: — · branch: b-122-two-packages-with-known-vulnerabilities
-**Not before 2027-01-02:** the fixed versions came out on 2026-12-25, and a new version must be 7 days old. No exception is
+`todo` · S · deps: —
+**Not before 2027-01-03, 02:00 in Warsaw** (it was 2027-01-02): `tar` 8.2.1 got an advisory of its own, and the version that fixes it has to be 7 days old. No exception is
 needed: both packages are only in development tools, not in `mctl` or the hub, and get no input from outside.
 - `minimatch` 11.0.22, moderate, CVE-2026-162207: fixed in 11.0.25. ESLint and Stryker bring it in.
-- `tar` 8.1.10, low, CVE-2026-161970: fixed in 8.2.1. OpenSpec brings it in, through `skills`.
+- `tar` 8.1.10, low, CVE-2026-161970, and GHSA-h4px-73qx-fmc4: fixed in 8.2.2 (published 2026-12-27 00:59 UTC). OpenSpec brings it in, through `skills`.
 Raise the lower limits under `overrides` in `pnpm-workspace.yaml` where they are needed, and take out those that are not.
 Done when: `pnpm audit` finds nothing, and `pnpm verify` is green on Ubuntu and Windows.
+**Tried on 2027-01-02:** `pnpm update -r --lockfile-only --depth Infinity minimatch tar @isaacs/nonrecursive-glob-match` changes three versions and nothing else. `minimatch` 11.0.26 and its helper 1.1.13 are old enough and clear the three moderate findings; `tar` alone waits. All three `overrides` are still needed, and none
+needs a higher limit. The comment there calls Stryker 10.2.0 the newest; 10.3.0 is out and changes nothing for them. OpenSpec 2.5.0, old enough on 2027-01-05, may make `skills>tar` unneeded.
 
 ### B-105 · The dashboard's page from the hub, and its sign-in
 `done` · M · deps: B-102, B-103, B-115, B-118
@@ -1703,7 +1705,7 @@ Merged on 2027-01-01 as 382d390 (#86), verified twice; three full attempts of CI
 turn shorter than a second of which the log has nothing. What is left is B-139.
 
 ### B-139 · Leftovers of B-203
-`todo` · S · deps: B-203
+`doing` · S · deps: B-203 · branch: b-139-leftovers-of-b-203
 From its verifier (#86).
 - A read of a file that hangs makes every session of Claude "No reading" after 13 s, and the stop of the hub is forced after 10 s, where a stop should fit into five. It is so since B-109; B-203 adds places where it can happen.
 - A second log of a session is looked for through all folders for 5 s after every change of a status without a write to the log. Bound it, for instance by a number in a minute.
