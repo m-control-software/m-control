@@ -286,6 +286,8 @@ holds that item back.
   a session of each has its word in the line of the title, and the Task Manager shows one `powershell.exe` below the hub. With one folder there is nothing to do.
 - [ ] **O-26** · **Turn on the autostart on the company laptop (B-108), on `main`, about 15 minutes, with the Xeneon.** The eleven steps are in #92 under "Steps for you". Install with `pwsh -File scripts\install.ps1` and answer `y` to the
   download, `mctl autostart on`, restart. Within a minute the dashboard is on the Xeneon without a step, and no black window shows at any moment. Then typing while you tap, Win+L, sleep, the cable. To turn it off: `mctl autostart off`.
+- [ ] **O-27** · **Look at the open session (B-211, #90), and try it with its two buttons (B-142, #93).** The pictures first. Then one build of the branch of #93 has both: the steps are in #93, about 20 minutes, from a checkout. **Read the paragraph about the antivirus there before the buttons:** nobody has tried them on a
+  company laptop. Your yes merges #90, and #93 after it. Two questions wait for an answer: does a view that nobody closes stay open (#90), and does "Show the terminal" stay as it is (#93).
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 
 ---
@@ -1580,13 +1582,15 @@ Merged on 2027-01-01 as 7441e58 (#80), verified there; three full attempts of CI
 in an hour; the helper on Windows takes 83 MB. It reads once a second and watches nothing. Its files of the first look wait for the helper, at most 10 s; a session that only ever said "Starting" leaves no "Ended". What is left is B-137.
 
 ### B-137 · Leftovers of B-109
-`doing` · S · deps: B-109 · branch: b-137-leftovers-of-b-109
+`done` · S · deps: B-109
 From its verifier (#80).
 - No test notices when the timers of the reading keep the hub alive (`.unref()` in `apps/hub/src/reading.ts`), or when a stop leaves the reading on (`reading?.stop()` in `hub.ts`). It works today, because a stop ends the process.
 - The test that the helper on Windows is gone after a stop waits 15 s, where the design says 5 s, and nothing compares a stop with and without it. Mind B-136: wait for what it means, and do not measure the runner.
 - The CHANGELOG does not say that a session that only said "Starting" leaves no "Ended", and that after a start of the hub on Windows the sessions that run already can take up to 10 s.
 - A file of a running process that can never be read stays "Status unknown" for ever, without a name and with its first reading time. Decide whether it should be shown at all.
 Done when: each of the four is done or decided.
+Merged on 2027-01-02 as 67b2aac (#95), checked by the orchestrator; three full attempts of CI. Two tests are new, the limit of 15 s stays because it only ends the test (a stop took 202 ms with the helper and 154 ms without), and the CHANGELOG says both things.
+A file that can never be read goes on to say "Status unknown" until its process ends: without the tile a wait could be invisible. To hide only the ones that are provably false (the process began after the file was last written) would be an item of its own.
 
 ### B-111 · Settings page
 `done` · M · deps: B-119, B-123, B-124
