@@ -286,6 +286,8 @@ holds that item back.
   a session of each has its word in the line of the title, and the Task Manager shows one `powershell.exe` below the hub. With one folder there is nothing to do.
 - [ ] **O-26** · **Turn on the autostart on the company laptop (B-108), on `main`, about 15 minutes, with the Xeneon.** The eleven steps are in #92 under "Steps for you". Install with `pwsh -File scripts\install.ps1` and answer `y` to the
   download, `mctl autostart on`, restart. Within a minute the dashboard is on the Xeneon without a step, and no black window shows at any moment. Then typing while you tap, Win+L, sleep, the cable. To turn it off: `mctl autostart off`.
+- [ ] **O-27** · **Look at the open session (B-211, #90), and try it with its two buttons (B-142, #93).** The pictures first. Then one build of the branch of #93 has both: the steps are in #93, about 20 minutes, from a checkout. **Read the paragraph about the antivirus there before the buttons:** nobody has tried them on a
+  company laptop. Your yes merges #90, and #93 after it. Two questions wait for an answer: does a view that nobody closes stay open (#90), and does "Show the terminal" stay as it is (#93).
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 
 ---
@@ -1232,12 +1234,14 @@ a cold store takes longer than the 15 s of `mctl hub start`, and a real one has 
 
 ### B-122 · Two packages with known vulnerabilities
 `todo` · S · deps: —
-**Not before 2027-01-02:** the fixed versions came out on 2026-12-25, and a new version must be 7 days old. No exception is
+**Not before 2027-01-03, 02:00 in Warsaw** (it was 2027-01-02): `tar` 8.2.1 got an advisory of its own, and the version that fixes it has to be 7 days old. No exception is
 needed: both packages are only in development tools, not in `mctl` or the hub, and get no input from outside.
 - `minimatch` 11.0.22, moderate, CVE-2026-162207: fixed in 11.0.25. ESLint and Stryker bring it in.
-- `tar` 8.1.10, low, CVE-2026-161970: fixed in 8.2.1. OpenSpec brings it in, through `skills`.
+- `tar` 8.1.10, low, CVE-2026-161970, and GHSA-h4px-73qx-fmc4: fixed in 8.2.2 (published 2026-12-27 00:59 UTC). OpenSpec brings it in, through `skills`.
 Raise the lower limits under `overrides` in `pnpm-workspace.yaml` where they are needed, and take out those that are not.
 Done when: `pnpm audit` finds nothing, and `pnpm verify` is green on Ubuntu and Windows.
+**Tried on 2027-01-02:** `pnpm update -r --lockfile-only --depth Infinity minimatch tar @isaacs/nonrecursive-glob-match` changes three versions and nothing else. `minimatch` 11.0.26 and its helper 1.1.13 are old enough and clear the three moderate findings; `tar` alone waits. All three `overrides` are still needed, and none
+needs a higher limit. The comment there calls Stryker 10.2.0 the newest; 10.3.0 is out and changes nothing for them. OpenSpec 2.5.0, old enough on 2027-01-05, may make `skills>tar` unneeded.
 
 ### B-105 · The dashboard's page from the hub, and its sign-in
 `done` · M · deps: B-102, B-103, B-115, B-118
@@ -1578,13 +1582,15 @@ Merged on 2027-01-01 as 7441e58 (#80), verified there; three full attempts of CI
 in an hour; the helper on Windows takes 83 MB. It reads once a second and watches nothing. Its files of the first look wait for the helper, at most 10 s; a session that only ever said "Starting" leaves no "Ended". What is left is B-137.
 
 ### B-137 · Leftovers of B-109
-`todo` · S · deps: B-109
+`done` · S · deps: B-109
 From its verifier (#80).
 - No test notices when the timers of the reading keep the hub alive (`.unref()` in `apps/hub/src/reading.ts`), or when a stop leaves the reading on (`reading?.stop()` in `hub.ts`). It works today, because a stop ends the process.
 - The test that the helper on Windows is gone after a stop waits 15 s, where the design says 5 s, and nothing compares a stop with and without it. Mind B-136: wait for what it means, and do not measure the runner.
 - The CHANGELOG does not say that a session that only said "Starting" leaves no "Ended", and that after a start of the hub on Windows the sessions that run already can take up to 10 s.
 - A file of a running process that can never be read stays "Status unknown" for ever, without a name and with its first reading time. Decide whether it should be shown at all.
 Done when: each of the four is done or decided.
+Merged on 2027-01-02 as 67b2aac (#95), checked by the orchestrator; three full attempts of CI. Two tests are new, the limit of 15 s stays because it only ends the test (a stop took 202 ms with the helper and 154 ms without), and the CHANGELOG says both things.
+A file that can never be read goes on to say "Status unknown" until its process ends: without the tile a wait could be invisible. To hide only the ones that are provably false (the process began after the file was last written) would be an item of its own.
 
 ### B-111 · Settings page
 `done` · M · deps: B-119, B-123, B-124
@@ -1703,7 +1709,7 @@ Merged on 2027-01-01 as 382d390 (#86), verified twice; three full attempts of CI
 turn shorter than a second of which the log has nothing. What is left is B-139.
 
 ### B-139 · Leftovers of B-203
-`todo` · S · deps: B-203
+`done` · S · deps: B-203
 From its verifier (#86).
 - A read of a file that hangs makes every session of Claude "No reading" after 13 s, and the stop of the hub is forced after 10 s, where a stop should fit into five. It is so since B-109; B-203 adds places where it can happen.
 - A second log of a session is looked for through all folders for 5 s after every change of a status without a write to the log. Bound it, for instance by a number in a minute.
@@ -1711,6 +1717,8 @@ From its verifier (#86).
 - From the verifier of B-208 (#87): a hub that was started with `CLAUDE_CONFIG_DIR` naming a folder that the list in the config does not name reads nothing there, and only `mctl doctor` says so. It is as specified, and the one way left for a wait to be hidden without a word. Say it in `mctl hub start` and `mctl hub status`.
 - From the implementer of B-208: `test/record-claude-sessions.int.test.ts` failed once on Windows (e9a4f1c), with the name P1 for two programs. Likely Windows gave one PID twice, as in B-136. Not proven.
 Done when: a hanging file leaves the other sessions readable and the stop within five seconds, or it is decided why not; the search has a bound; the texts say what the code does; and the two points of B-208 are done or decided.
+Merged on 2027-01-02 as 7c35dde (#94), checked by the orchestrator; three full attempts of CI. A file that hangs costs its own session after a second, and the stop ends by force when a read still hangs: nothing else can take a thread back. The two failures of the recorder test had two causes, both reproduced and fixed.
+Decided and left: a folder whose list hangs takes its own sessions along; while two files hang nothing more is opened; the page says nothing about the folder of `CLAUDE_CONFIG_DIR`, only `mctl` does, because that is a new kind of notice in the contract.
 
 ### B-140 · The words "Done, not read" say too much
 `done` · S · deps: B-203
@@ -1867,6 +1875,8 @@ taps.
   depend on the log of one agent. Nothing of it is stored by the hub, then as now.
 - The text appears only after a tap, on a signed-in browser of this computer.
 - He looks at the pictures before it is merged. The buttons are B-142.
+**Built on 2027-01-02 in #90, accepted by the verifier at e06cd0e, and not merged: it waits for the owner's look at the pictures.** One open question: does a view that nobody closes stay open (A, built so), or close after ten minutes (B)?
+Cut from it, with the reason in its design: the numbers of lines changed ("+18 -41"), because git in the folder of a session can start programs that the folder names, and how long a command took, because the log counts the wait for a permission too.
 
 ### B-142 · Buttons of an open session: show the terminal, open the folder
 `doing` · M · deps: B-211 · branch: b-142-buttons-of-an-open-session
@@ -1876,6 +1886,27 @@ the keyboard. Windows lets only some programs do that. Windows Terminal has many
 A button starts something on this computer because a page has asked, so it is an action of the hub with a scope, for a session that the hub knows, and takes no path
 and no command from the page.
 Done when: each button does what it says for a session in a terminal, in VS Code and in the desktop app, or says why it cannot; and the owner has tried it.
+**Windows allows it in one way that a browser can use, seen in CI on 2027-01-02 with a real Chrome, Edge and the window of B-108:** the window pattern of UI Automation. Inside, Microsoft's own code sends a reserved key (0xB9), which an antivirus may look at. Everything else only
+flashes in the taskbar. It is being built in #93 on the branch of B-211, and not merged before the owner has tried it.
+
+### B-144 · Leftovers of B-211
+`todo` · S · deps: B-211
+From its verifier and its implementers (#90).
+- **`pnpm mutation (agents)` takes 13 to 14 minutes of its 15,** and 3 is the budget in ROADMAP. Divide it over two runners, or leave files out with a reason. The next item in `packages/agents` can push it over.
+- The line `conversation-entry-left-out` comes once for each opening of such a session, and should come once for each session.
+- The page drops entries above 2,000 only while the reader is at the end. A view that is open further up for days grows.
+- A made-up line of 8 MB can hold the hub for 0.5 s, and a log of blank lines goes back in very small steps.
+- In the steps, a note such as "summarised" stands above texts that came before it.
+- In the whole window a long answer with much code shows only a third more than beside the lane. Two columns of text would help, and Chrome cuts long code there: try it on the Xeneon first.
+- What the owner types in VS Code, the desktop app and Remote Control has been seen in no recording. Look at a prompt from each.
+Done when: the first point is done, and each other one is done or decided.
+
+### B-145 · The window program shows the terminal, without a key
+`todo` · M · deps: B-108, B-142
+Found by the probe of B-142. After a tap in the window of B-108, its program may bring another window to the front by itself: no reserved key, no flash, no PowerShell, and it can find the exact one of two terminal windows. In CI 15 of 15.
+It needs: a way from the page to the program (web messages are off there on purpose), or from the hub to the program; the walk from the process to the window in C#; and the PowerShell helper stays for a tap in a browser. Worth it when the owner keeps the
+buttons, or when the antivirus of the laptop does not like the helper.
+Done when: a tap on "Show the terminal" in the window of B-108 brings the right window in an installed version, and the log of no other program sees a key.
 
 ### B-212 · Agent tiles: grouping, ordering and touch gestures
 `todo` · M · deps: B-209

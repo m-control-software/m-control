@@ -227,12 +227,14 @@ check on, Claude Code asks "stay in auto mode or leave it". The turn stands stil
 | A menu in a session whose last turn finished or failed | As before the menu | Yes |
 | A menu typed in a turn that then finishes | Done, not read | Yes. Tried: 20 of 20 with the second look, 18 of 20 without |
 | A menu in a new session, after Esc, after `/clear` | Probably idle, as today | Yes |
+| A menu that the owner opens within a second after Esc or a denied permission (added by B-139) | Probably needs an answer | **No: a false alarm,** until he closes the menu. The last line of the log is no end of a turn then, and looks like the beginning of one |
 | A dialog stops a turn, with a call of a tool | Probably needs an answer | Yes. Tried on Linux: 20 of 20. Today 6 of 20, when the turn is 0.3 s old. Also after a start of the hub |
 | A menu is open while a helper works, and the helper ends | Probably needs an answer | Yes: Claude goes on only when the menu is closed. Tried on Linux |
 | A dialog stops a turn that no read saw, and the log has only its first line | Probably needs an answer | Yes, in 10 of 10 made-up turns of 0.2 to 0.9 s. Today 3 of 10 for a turn of 0.3 s |
 | The same, and the log has nothing of that turn | As before the dialog | **No: a wait is missed.** In all that was recorded, the prompt is in the log within 0.8 s of its time, with the 0.25 s of the recorder |
 | A real wait opens within a second after an answer, as for a helper | As the turn ended: "Done, not read" | **No: a wait is missed,** for as long as the dialog is open. Today "Probably needs an answer". Made up only: the real Claude Code said `permission prompt` for a helper |
 | The hub starts while a dialog stops a turn whose call is not in the log | Probably idle | **No.** As today |
+| The same, and the dialog opened within a second after the last line of the log (added by B-139) | Probably needs an answer | Yes |
 | A menu typed in a turn that the owner then stops himself | Probably needs an answer | **No: a false alarm,** until he closes the menu. As today. Tried on Linux with `/memory`; `/config`, `/model` and `/permissions` open at once there, and Esc closes them first |
 
 **Which way the mistakes go:** "Never lie by looking calm". The log takes an alarm away only when the dialog opened after

@@ -428,6 +428,57 @@ describe('the source of Claude Code', () => {
     expect(files.logsRead).toEqual([]);
   });
 
+  // Node has four threads for files. Two can hang for the tiles, and one for a conversation.
+  it('has a place of its own next to the two files that may hang', async () => {
+    const made = new MadeUp();
+    const log = new MadeUpLogs(`${says('here')}\n`);
+    const conversations = { files: log, giveBack: async () => undefined };
+    const all = new Sources({
+      hubId: HUB,
+      sources: [made.source('linux', { conversations })],
+      clock: made.clock,
+      onFault: () => undefined,
+    });
+    made.session(12, { sessionId: AGENT_ID });
+    for (const pid of [13, 14, 15]) made.session(pid, { sessionId: `${pid}` });
+    all.start();
+    await made.clock.pass(1000);
+    const [{ id }] = all.sessions();
+    const never = new Promise<void>(() => undefined);
+    const statuses = () => all.sessions().map(({ status }) => status);
+    const ask = async () => {
+      const answer = all.conversationOf(id, HERE);
+      await made.clock.pass(2000);
+      return (await answer).readable;
+    };
+
+    // Two hang for the tiles: no other session file is opened, and the conversation is there.
+    const letGo: (() => void)[] = [];
+    for (const name of ['14.json', '15.json'])
+      made.hangs[name] = new Promise((resolve) => letGo.push(resolve));
+    await made.clock.pass(20_000);
+    expect(statuses()).toEqual(Array(4).fill('stale'));
+    expect(await ask()).toBe('yes');
+    made.hangs = {};
+    for (const go of letGo) go();
+    await made.clock.pass(2000);
+    expect(statuses()).toEqual(Array(4).fill('working'));
+
+    // The conversation hangs, and a file with it: that is one of the two, and the others go on.
+    log.before = (what) => (what === 'read' ? never : undefined);
+    expect(await ask()).toBe('not-now');
+    made.hangs['14.json'] = never;
+    const waits = { status: 'waiting', waitingFor: 'permission prompt' };
+    made.session(15, { sessionId: '15', ...waits });
+    await made.clock.pass(20_000);
+    expect(statuses()).toEqual([
+      'working',
+      'working',
+      'stale',
+      'awaiting-permission',
+    ]);
+  });
+
   it('has no conversation where nobody reads one', async () => {
     const source = new MadeUp().source('linux', { conversations: null });
     expect(source.conversation).toBeUndefined();

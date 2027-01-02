@@ -163,6 +163,22 @@ async function main(): Promise<void> {
       return rename(from, to);
     };
   }
+  if (fault === 'hanging-file') {
+    // A session file that never answers, once the test has named it. The thread really hangs: nobody
+    // writes to what TRIAL_NEVER names.
+    const read = fs.promises.readFile;
+    const named = path.join(process.cwd(), 'hangs');
+    fs.promises.readFile = (async (...args: Parameters<typeof read>) => {
+      const name = path.basename(String(args[0]));
+      if (fs.existsSync(named) && fs.readFileSync(named, 'utf-8') === name) {
+        const never = await fs.promises.open(
+          process.env['TRIAL_NEVER'] as string
+        );
+        await never.read(Buffer.alloc(1), 0, 1);
+      }
+      return read(...args);
+    }) as typeof read;
+  }
   // Until the test lets it go on.
   const gate = process.env['TRIAL_GATE'];
   while (gate && !fs.existsSync(gate)) {

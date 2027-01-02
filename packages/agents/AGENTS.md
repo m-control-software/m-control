@@ -27,6 +27,7 @@ the one status on its tile: facts go in, a status comes out. What it promises is
 | `packages/agents/src/profiles.ts` | The section `agents` of the user config: the folders of each agent, their labels, and what names them in an id |
 | `packages/agents/src/claude-settings.ts` | Which config folder is read while the config names none, and whether start times are off |
 | `packages/agents/src/processes.ts` | From "is the PID there" and two start times to what the process is |
+| `packages/agents/src/patience.ts` | How long one file is waited for, and how many may hang, for all profiles together |
 | `packages/agents/src/start-times.ts` | What is said to the one PowerShell that knows start times on Windows, and how it lives |
 | `packages/agents/src/window.ts` | What is said to the PowerShell that shows a window or opens a folder on Windows, and what is believed of its one line |
 | `packages/agents/src/node/` | The only code that opens files and starts a program: a few lines each |
@@ -63,7 +64,11 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
 A time limit protects the other sources only from one that waits. Nothing checks these rules, so a review has to:
 
 - **One file read open at a time.** Node reads files with four threads that the whole hub shares. Four reads that hang,
-  such as on a share that does not answer, stop every other one, also after they were aborted.
+  such as on a share that does not answer, stop every other one, also after they were aborted. So a reader asks for a file
+  through `Patience`, with a second for each. The folder of a session, for a request, goes through it too. What hangs is not asked again, and while two hang nothing else is opened. Only the list of
+  the session files goes around it, and a conversation: it has one place for the whole hub (`OneAtATime`) and two seconds for a request.
+  In the same count, a view that hangs and one file would hide every session. So three threads can hang, and a third place for the
+  reading, or a second one for conversations, would take the last one.
 - **What can block runs in a process of its own,** which is ended at the limit: a foreign database, a file of unknown
   size, a path that is not on a local disk. A file of unknown size of which a fixed number of bytes is read at a place
   needs none. Code that does not give the thread back stops the hub, and then no timer

@@ -46,14 +46,40 @@ a state that is kept, or a client, but as the entries of a conversation that a c
 - **WHEN** a line of a log is half a text with a token in it
 - **THEN** the line is skipped, and no part of it is in a message, in an entry of a conversation or in the log of the hub
 
+### Requirement: A file that hangs leaves the other sessions readable
+m-control SHALL wait at most one second for one session file, or one log for the status. One that has not answered by then SHALL count as
+one that cannot be read, and SHALL NOT be asked again before it has answered. It SHALL NOT count as open for the rule
+that one file is open at a time. While two files hang, whichever profiles they belong to, no other one SHALL be opened.
+A conversation SHALL NOT count as one of the two: it has a limit of its own in `hub`.
+
+#### Scenario: A session file that hangs
+- **WHEN** the file of one session never answers, and another session begins to wait for a permission
+- **THEN** the second session is `awaiting-permission` with a new reading, and only the first one gets old
+
+#### Scenario: A log that hangs
+- **WHEN** the log of one session never answers
+- **THEN** that session is shown as its session file says, and the other sessions with what their logs say
+
+#### Scenario: A file that answers again
+- **WHEN** a file that hung for a minute answers
+- **THEN** its session is read again within two seconds
+
+#### Scenario: Many files that hang
+- **WHEN** no file of a config folder answers
+- **THEN** two reads of a file are open at the most, and its sessions get old
+
+#### Scenario: A conversation that hangs, and a session file
+- **WHEN** the read of a conversation hangs, the file of a second session hangs too, and a third one begins to wait
+- **THEN** the third session is `awaiting-permission` with a new reading
+
 ## ADDED Requirements
 
 ### Requirement: The log of a conversation is found as the log of the status is
 For a conversation m-control SHALL take the log that the session id in the session file names, by the rules by which
 the log for the status is found, in the config folder of the profile of that session and in no other. It SHALL find it
 also while the session file says `busy`, and SHALL open a regular file only. A session without a log SHALL have no
-conversation yet, and its log SHALL be looked for again only as the one for the status is. Nothing that a client sent
-SHALL become a part of a path.
+conversation yet, and its log SHALL be looked for again only as the one for a dialog is. Nothing that a client sent SHALL become a
+part of a path.
 
 #### Scenario: A session that has worked since the hub started
 - **WHEN** the conversation of a session is asked for whose file has said `busy` ever since the hub runs

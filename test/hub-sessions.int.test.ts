@@ -1,6 +1,7 @@
 import { type ChildProcess, execFileSync, spawn } from 'child_process';
 import { once } from 'events';
 import * as fs from 'fs';
+import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import type { AgentSession } from '@m-control/contracts';
@@ -111,6 +112,8 @@ async function newClaude(config: string) {
         })}\n`
       );
     },
+    /** Its file can never be read. */
+    breaks: () => fs.writeFileSync(path.join(folder, `${pid}.json`), '{'),
     /** As Claude Code does it: the file is emptied, and then written. */
     says: (change: Record<string, unknown>) =>
       fs.writeFileSync(
@@ -204,6 +207,20 @@ async function follow(state: string, { port }: HubStatus) {
         limitMs
       ),
   };
+}
+/** A path whose reader waits for ever: a pipe into which nobody writes. */
+async function whatNeverAnswers(box: Box): Promise<string> {
+  if (!WINDOWS) {
+    const pipe = path.join(box.work, 'never');
+    execFileSync('mkfifo', [pipe]);
+    return pipe;
+  }
+  const pipe = `\\\\.\\pipe\\m-control-never-${process.pid}-${Date.now()}`;
+  const server = net.createServer((socket) => socket.on('error', () => {}));
+  server.listen(pipe);
+  await once(server, 'listening');
+  onTestFinished(() => void server.close());
+  return pipe;
 }
 const logOf = (box: Box, event: string) =>
   box.logLines().filter((line) => line.event === event);
@@ -311,6 +328,98 @@ describe('the sessions of Claude Code', { timeout: LIMIT }, () => {
     expect(JSON.stringify(box.logLines())).not.toContain(MARK);
   });
 
+  it('of the folder of CLAUDE_CONFIG_DIR are missing when no profile has it, and mctl says so', async () => {
+    const box = newBox();
+    const work = path.join(box.home, `${MARK}-work`);
+    const third = path.join(box.home, `${MARK}-third`);
+    writeProfiles(box, [{ dir: work }]);
+    for (const dir of [work, third]) fs.mkdirSync(dir);
+    const said = /http:[^]*CLAUDE_CONFIG_DIR[^]*are not shown/;
+    const start = async (named: string) => {
+      const extra = { CLAUDE_CONFIG_DIR: named };
+      const { status, stdout, stderr } = await box.mctl(['hub', 'start'], {
+        extra,
+      });
+      expect(status, stderr).toBe(0);
+      return stdout;
+    };
+    const first = await start(third);
+    expect(first).toMatch(said);
+    // From a terminal without the variable, and from a start that finds it running.
+    const { stdout } = await box.mctl(['hub', 'status']);
+    expect(stdout).toContain('CLAUDE_CONFIG_DIR');
+    expect((await box.mctl(['hub', 'start'])).stdout).toMatch(said);
+    expect(logOf(box, 'claude-folder-not-read')).toHaveLength(1);
+    expect(first + stdout + JSON.stringify(box.logLines())).not.toContain(
+      `${MARK}-third`
+    );
+    await box.mctl(['hub', 'stop']);
+
+    // By another path to a folder that the list has.
+    const link = path.join(box.home, 'link');
+    fs.symlinkSync(work, link, 'junction');
+    expect(await start(link)).not.toContain('CLAUDE_CONFIG_DIR');
+  });
+
+  it('are read next to one whose file hangs, and the hub stops all the same', async () => {
+    const box = newBox();
+    const never = await whatNeverAnswers(box);
+    const hub = await box.started({
+      TRIAL_FAULT: 'hanging-file',
+      TRIAL_NEVER: never,
+    });
+    const client = await follow(box.state, hub);
+    const [one, other] = [
+      await newClaude(configOf(box)),
+      await newClaude(configOf(box)),
+    ];
+    one.says({ status: 'busy', name: 'one' });
+    other.says({ status: 'busy', name: 'other' });
+    await client.seesAll(2, { status: 'working' });
+
+    fs.writeFileSync(box.inState('hangs'), `${one.pid}.json`);
+    const sees = (title: string, status: AgentSession['status']) =>
+      until(
+        `${title} is ${status}`,
+        () =>
+          client.all().some((s) => s.title === title && s.status === status),
+        30_000
+      );
+    await sees('one', 'stale');
+    other.says({
+      status: 'waiting',
+      waitingFor: 'permission prompt',
+      name: 'other',
+    });
+    await sees('other', 'awaiting-permission');
+    expect(logOf(box, 'source-failed')).toEqual([]);
+
+    const stop = await box.mctl(['hub', 'stop']);
+    // What is ended by force is told on stderr.
+    expect(stop).toMatchObject({ status: 0, stderr: '' });
+    expect(logOf(box, 'stopped')).toHaveLength(1);
+    expect(logOf(box, 'stop-too-slow')).toEqual([]);
+  });
+
+  it('are not read any more by a hub that stops', async () => {
+    const box = newBox();
+    // Its stop takes the whole 5 seconds, and a hub reads once a second.
+    await box.started({ TRIAL_FAULT: 'stuck' });
+    const [before, after] = [
+      await newClaude(configOf(box)),
+      await newClaude(configOf(box)),
+    ];
+    const notRead = () => logOf(box, 'session-not-read').map(({ pid }) => pid);
+    before.breaks();
+    await until('the log has the broken file', () => notRead().length > 0);
+    const stop = box.mctl(['hub', 'stop']);
+    await until('it stops', () => logOf(box, 'stopping').length > 0);
+    after.breaks();
+    expect((await stop).status).toBe(0);
+    expect(logOf(box, 'stop-too-slow')).toHaveLength(1);
+    expect(notRead()).toEqual([before.pid]);
+  });
+
   it('of whoever runs the tests are never read by a hub of a test', async () => {
     const mine = fs.mkdtempSync(path.join(os.tmpdir(), 'mine-'));
     const before = process.env.CLAUDE_CONFIG_DIR;
@@ -356,12 +465,25 @@ describe.runIf(WINDOWS)(
             ?.helper as number | undefined,
         HELPER_MS
       );
-    /** Windows gives a PID to another program at once, so the start time has to be the same. */
+    /**
+     * One that is left behind lives for ever, so the limit only ends the test: the promise is "some seconds".
+     * Windows gives a PID to another program at once, so the start time has to be the same.
+     */
     const isGone = (pid: number, start: string) =>
       until(
         `the helper ${pid} is gone`,
         () => !isAlive(pid) || startOf(pid) !== start
       );
+    /**
+     * Stops the hub, which has 5 s for that with and without a helper. How long it took is only printed:
+     * a comparison would measure the runner. That a stop waits for no helper is in start-times.test.ts.
+     */
+    const stops = async (box: Box, what: string) => {
+      const { status, ms } = await box.mctl(['hub', 'stop']);
+      expect(status).toBe(0);
+      expect(logOf(box, 'stopped')).toHaveLength(1);
+      console.log(`'mctl hub stop' ${what} a helper took ${ms} ms.`);
+    };
 
     it('starts with the first session, has no window, and ends with its hub', async () => {
       const box = newBox();
@@ -388,9 +510,8 @@ describe.runIf(WINDOWS)(
 
       // W3.
       const start = startOf(helper);
-      expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
+      await stops(box, 'with');
       await isGone(helper, start);
-      expect(logOf(box, 'stopped')).toHaveLength(1);
 
       // W4, and the file was there before the hub this time.
       const second = await box.started();
@@ -435,6 +556,7 @@ describe.runIf(WINDOWS)(
       await client.sees({ status: 'working', verified: false });
       expect(logOf(box, 'start-times')).toMatchObject([{ is: 'off' }]);
       expect(powershellsOf(hub)).toEqual([]);
+      await stops(box, 'without');
     });
   }
 );

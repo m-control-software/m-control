@@ -108,3 +108,43 @@ it('has no folder from a source that is broken, or that hangs', async () => {
   await clock.pass(2000);
   expect(answer).toBeNull();
 });
+
+// A request of a person must not take one thread of Node after the other, or the tiles would stand still too.
+it('costs only its own answer when the file hangs, and is not asked a second time meanwhile', async () => {
+  const { made, sources, id } = await hub();
+  made.folder = {
+    ...made.folder,
+    '13.json': says({ cwd: '/work/other', sessionId: 'b' }),
+  };
+  made.running[13] = START;
+  await made.clock.pass(1000);
+  const other = sources.sessions().find((one) => one.id !== id)!;
+  let letGo = () => {};
+  made.hangs[FILE] = new Promise<void>((resolve) => (letGo = resolve));
+  let asked = 0;
+  const { read } = made;
+  made.read = (name, signal) => {
+    if (name === FILE) asked += 1;
+    return read(name, signal);
+  };
+
+  const answers: unknown[] = [];
+  void sources.folderOf(id).then((folder) => answers.push(folder));
+  await made.clock.pass(1000);
+  expect(answers).toEqual([null]);
+  const before = asked;
+  // The limit of the file is over, so this one waits for nothing.
+  expect(await sources.folderOf(id)).toBeNull();
+  expect(asked).toBe(before);
+  expect(await sources.folderOf(other.id)).toBe('/work/other');
+
+  made.folder['13.json'] = says({ sessionId: 'b', status: 'idle' });
+  await made.clock.pass(2000);
+  const now = sources.sessions().find((one) => one.id === other.id)!;
+  expect(now.status).not.toBe(other.status);
+
+  delete made.hangs[FILE];
+  letGo();
+  await made.clock.pass(1000);
+  expect(await sources.folderOf(id)).toBe(FOLDER);
+});

@@ -15,6 +15,7 @@ import * as fs from 'fs';
 import type { Handlers } from './adapters/api';
 import { Channel, becomeTheHub } from './adapters/channel';
 import { openDevicesFile } from './adapters/devices-file';
+import { endProcess } from './adapters/ending';
 import { describeFault, openLog } from './adapters/log';
 import { type PageFile, readPage } from './adapters/page';
 import { secrets } from './adapters/secrets';
@@ -117,6 +118,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     | undefined;
   let demo: Demo | undefined;
   let reading: ReturnType<typeof readRealSessions> | undefined;
+  let claudeFolderNotRead = false;
   /** Empty at every start. Whoever finds sessions puts them there. */
   const board = new Board();
   /** What was wrong with the list of devices: see OpenDevicesFile. */
@@ -137,7 +139,10 @@ export async function runHub<Routes extends Record<string, Route>>({
     lostDevices,
     devicesFault,
     // Nobody can say it before the config was read, and a demo does not read it.
-    ...(reading && { configNotUsed: !reading.isConfigUsed }),
+    ...(reading && {
+      configNotUsed: !reading.isConfigUsed,
+      claudeFolderNotRead,
+    }),
     store: {
       replaced: store?.replaced ?? null,
       newerBy: store?.newerBy ?? null,
@@ -246,7 +251,7 @@ export async function runHub<Routes extends Record<string, Route>>({
     // Everything below has to be done by then.
     setTimeout(() => {
       log.write('error', 'stop-too-slow');
-      process.exit(EXIT.failed);
+      endProcess(EXIT.failed, 0);
     }, STOP_MS).unref();
     await Promise.all([
       server?.stop(REQUESTS_MS),
@@ -260,14 +265,14 @@ export async function runHub<Routes extends Record<string, Route>>({
     attempt('store-not-closed', () => store?.close());
     log.write('info', 'stopped');
     channel?.clear();
-    process.exit(EXIT.clean);
+    endProcess(EXIT.clean);
   }
 
   const crash = (err: unknown) => {
     log.write('error', 'crashed', describeFault(err));
     // The message can quote data, so it goes nowhere. The place is in the log.
     process.stderr.write('The hub has crashed. Its log says where.\n');
-    process.exit(EXIT.failed);
+    endProcess(EXIT.failed);
   };
 
   fs.mkdirSync(stateDir, { recursive: true });
@@ -404,6 +409,9 @@ export async function runHub<Routes extends Record<string, Route>>({
     every(MINUTE_MS, () => void known.writeAgain());
     // Not every hour: a computer that is turned off after midnight ends no stream.
     every(MINUTE_MS, () => known.seen(streams.perDevice().keys()));
+    // Before it runs, because `mctl hub start` asks for it then. It takes a second at the most.
+    claudeFolderNotRead = (await reading?.isVariableLeftOut()) ?? false;
+    if (claudeFolderNotRead) log.write('warn', 'claude-folder-not-read');
     server = await startServer(api, port, streams, hubPortVariable(isDemo));
     // From now on somebody can hear what was lost. If this fails, the next hub says it again.
     attempt('store-not-written', opened.started);
@@ -424,7 +432,7 @@ export async function runHub<Routes extends Record<string, Route>>({
   // Ctrl+C, and on Windows also a console window that is closed. A second one ends it.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => {
-      if (phase === 'stopping') process.exit(EXIT.failed);
+      if (phase === 'stopping') return endProcess(EXIT.failed);
       void stop(signal).catch(crash);
     });
   }

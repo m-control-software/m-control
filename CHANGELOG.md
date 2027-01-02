@@ -64,9 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with an error, such as a limit, a full context or an overloaded service, it says "Failed". After Esc or a denied permission it says
   "Idle", as before. A dialog that stops a turn, as when auto mode
   cannot run its check, says "Probably needs an answer" now also when the turn was shorter than a second. After a start of the hub it does
-  so when the log has the call that waits. Claude Code on Linux writes it at once; a terminal on Windows can write it only after your answer,
-  and such a dialog says "Probably idle" after a start of the hub, as before. Your own menu, such as `/config`, almost never says it any more
-  after a turn that has ended: the tile stays as it was. A command that runs on in the background, such as a dev server, no longer makes a session
+  so when the log has the call that waits, or when the dialog opened within a second after the turn began. Claude Code on Linux writes the call at
+  once; a terminal on Windows can write it only after your answer, and there a dialog in a longer turn says "Probably idle" after a start of the
+  hub, as before. Your own menu, such as `/config`, almost never says it any more after a turn that has ended: the tile stays as it was. One that
+  you open within a second after Esc or after a denied permission does say it, until you close it: the log tells no end of the turn then. A command that runs on in the background, such as a dev server, no longer makes a session
   "Probably working": the answer is there, so the tile says so. For all this the hub looks at the end of the log of a chat, only while no
   turn runs. It takes the kind and the time of the last message and how it stopped, and no text: nothing of what was said is on a screen, in a
   message or in its log. When a log cannot be read, the session is shown from its session file, as before, and the log of the hub says so
@@ -86,9 +87,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gets any of it. The hub reads only the files that Claude Code keeps for the sessions that run, field by field, never a `.key`
   file, and changes nothing. Nothing of a session is in its log. Whether a file belongs to the process that has its PID now is
   told by the start time of that process. On Windows one hidden Windows PowerShell answers that. It starts with the first session,
-  ends with the hub, and `M_CONTROL_START_TIMES=off` turns it off. Without a start time a tile says "Probably …". The
-  page says "No sessions" where it said that no agent can be read yet. `CLAUDE_CONFIG_DIR` names another config folder. The specs are
-  `claude-sessions`, `agent-sessions`, `hub` and `dashboard`.
+  ends with the hub, and `M_CONTROL_START_TIMES=off` turns it off. Without a start time a tile says "Probably …". After a start of the
+  hub on Windows, the sessions that run already can take up to 10 seconds to show, because that PowerShell starts first. A session that
+  only ever said "Starting" goes at once when it ends, without "Ended". One whose file can never be read says "Status unknown" until its
+  process ends, and the log of the hub has its process id. The page says "No sessions" where it said that no agent can be
+  read yet. `CLAUDE_CONFIG_DIR` names another config folder. The specs are `claude-sessions`, `agent-sessions`, `hub` and `dashboard`.
 - **`pnpm leaks`, a step of `pnpm verify`:** no file has a path with the folder of a user, a mail address or a token in it. And
   `scripts/record-claude-sessions.mjs`, which records what Claude Code writes about its sessions, for the tests of its reader. A
   guide on the screen leads through it, and nothing personal and nothing about another session gets into the recording.
@@ -248,6 +251,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **One file that hangs no longer hides every session of Claude Code, and no longer holds up the stop of the hub.** A file that does not
+  answer within a second, as when a disk or a scanner hangs, costs its own session: the tile says "No reading" after some seconds, and
+  the others go on. When two hang, nothing more is opened until one of them answers. `mctl hub stop` ends such a hub within the five seconds
+  that a stop has; before, it was ended by force after ten.
+- **The hub says when it does not read the folder of `CLAUDE_CONFIG_DIR`.** Once the config names folders, that variable does not count, and
+  the sessions in a folder that is in no entry are not shown, also when one waits. `mctl hub start` and `mctl hub status` say so now, without
+  the path. The page does not say it.
+- **A session that changes all the time costs less.** When nothing was written to its log, the hub looked through all folders for a newer
+  one for five seconds after every change. Now it does so at most 12 times a minute for each session, and always for a dialog that has just opened.
 - **The keyboard on the dashboard.** The ring of the focus is whole on every control: it was cut in the list of the settings, on the
   tiles at the edge of the screen, and in the lane and the notices when they scroll. On a tile it is inside of the tile now. With an
   open notice the arrow keys stay in it, and no longer lead to "Settings". When the window changes between strip and bar, "Settings"
