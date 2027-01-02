@@ -10,12 +10,23 @@ jobs:
   probe:
     runs-on: windows-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          [
+            facts forms,
+            facts chrome edge,
+            facts folders,
+            facts kiosk,
+            facts consoles,
+          ]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: node probe/front.mjs
+      - run: node probe/front.mjs ${{ matrix.part }}
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}

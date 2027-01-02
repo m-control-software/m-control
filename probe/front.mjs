@@ -109,44 +109,76 @@ async function form(title, x, y, quiet) {
   return { ...it, hwnd: line.split(' ')[1], x: x + 120, y: y + 120 };
 }
 
-function program(file, args) {
-  const start = Date.now();
-  return new Promise((resolve) => {
-    const child = spawn(file, args, {
-      env,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let out = '';
-    child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (out += d));
-    const timer = setTimeout(() => child.kill(), 20000);
-    child.on(
-      'close',
-      () => (
-        clearTimeout(timer),
-        resolve({
-          out: out.trim().replace(/\s+/g, ' '),
-          ms: Date.now() - start,
+// Two places where the hub can stand: a child of this script, and a process that Windows starts for nobody here (WMI), as at the
+// logon. The second one is used unless a row says otherwise.
+async function startHost(name) {
+  const file = join(box, `host-${name}`);
+  const command = `"${process.execPath}" "${join(here, 'host.cjs')}" "${file}"`;
+  if (name === 'child')
+    ended.push(
+      (
+        (child) => () =>
+          child.kill()
+      )(
+        spawn(process.execPath, [join(here, 'host.cjs'), file], {
+          stdio: 'ignore',
+          windowsHide: true,
         })
       )
     );
-  });
+  else {
+    const got = spawnSync(
+      ps,
+      [
+        '-NoProfile',
+        '-Command',
+        `$s = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }; (Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = '${command}'; ProcessStartupInformation = $s }).ReturnValue`,
+      ],
+      { env, encoding: 'utf8' }
+    );
+    say(`the host that Windows starts: ${got.stdout.trim()} ${got.stderr}`);
+  }
+  for (let i = 0; i < 100 && !existsSync(file); i++) await pause(100);
+  await pause(200);
+  const [port, pid] = readFileSync(file, 'utf8').split(' ');
+  say(
+    `host ${name}: process ${pid}, session ${spawnSync(ps, ['-NoProfile', '-Command', `(Get-Process -Id ${pid}).SessionId`], { env, encoding: 'utf8' }).stdout.trim()}, own session ${spawnSync(ps, ['-NoProfile', '-Command', '(Get-Process -Id $PID).SessionId'], { env, encoding: 'utf8' }).stdout.trim()}`
+  );
+  ended.push(() => process.kill(Number(pid)));
+  return async (body) =>
+    (
+      await fetch(`http://127.0.0.1:${port}/`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      })
+    ).json();
 }
+const hosts = {
+  child: await startHost('child'),
+  windows: await startHost('windows'),
+};
+const program = (file, args, host = 'windows') => hosts[host]({ file, args });
 const shell = (script) =>
   program(ps, ['-NoProfile', '-NonInteractive', '-Command', script]);
 
 const table = [];
 const print = () => {
   console.log(
-    '\n| Row | From | Way | In front after 200 ms | after 1.2 s | Taskbar flashed | The helper said | ms |\n|---|---|---|---|---|---|---|---|'
+    '\n| Row | From | Way | In front before the helper | In front after 200 ms | after 1.2 s | Taskbar flashed | The helper said | ms |\n|---|---|---|---|---|---|---|---|---|'
   );
   for (const r of table)
     console.log(
-      `| ${r.row} | ${r.from} | ${r.way} | ${r.soon.join(', ')} | ${r.late.join(', ')} | ${r.flash.join(', ')} | ${r.said.join(', ')} | ${r.ms.join(', ')} |`
+      `| ${r.row} | ${r.from} | ${r.way} | ${r.held.join(', ')} | ${r.soon.join(', ')} | ${r.late.join(', ')} | ${r.flash.join(', ')} | ${r.said.join(', ')} | ${r.ms.join(', ')} |`
     );
 };
 
+// The terminal of the runner covers the screen. It is hidden, or every click goes there.
+for (const w of await allWindows())
+  if (w.name === 'WindowsTerminal')
+    say(
+      `the terminal of the runner is hidden: ${await hands.ask(`show|${w.hwnd}|0`)}`
+    );
+await pause(500);
 const F = await form('F is clicked', 0, 0);
 const K = await form('K has the keyboard', 260, 0);
 const T = await form('T is wanted', 520, 0);
@@ -158,6 +190,9 @@ const tPid = T.child.pid;
 async function click(it, armed = 'none', how = 'click') {
   await it.ask(armed);
   it.drop();
+  const under = read(await hands.ask(`under|${it.x}|${it.y}`));
+  if (under.hwnd !== it.hwnd)
+    throw new Error(`the click would hit ${under.name} ${under.title}`);
   await hands.ask(`${how}|${it.x}|${it.y}`);
   return it.next(3000);
 }
@@ -173,6 +208,7 @@ async function row(name, from, way, tap, act, { target = T, before } = {}) {
     flash: [],
     said: [],
     ms: [],
+    held: [],
   };
   for (let i = 0; i < RUNS; i++) {
     await hands.ask(`show|${target.hwnd}|4`);
@@ -180,9 +216,7 @@ async function row(name, from, way, tap, act, { target = T, before } = {}) {
     await before?.();
     K.flashes.length = 0;
     const did = await tap();
-    const was = await front();
-    if (was.hwnd === target.hwnd && act)
-      r.said.push('IT WAS IN FRONT BEFORE THE HELPER');
+    r.held.push((await front()).title.slice(0, 18));
     const got = act ? await act(did) : { out: did, ms: 0 };
     await pause(200);
     const soon = await front();
@@ -204,7 +238,7 @@ async function row(name, from, way, tap, act, { target = T, before } = {}) {
   }
   table.push(r);
   say(
-    `${r.row} ${r.from} ${r.way}: ${r.soon.join(', ')} | ${r.late.join(', ')} | flash ${r.flash.join(', ')} | ${r.said.join(', ')} | ${r.ms.join(', ')}`
+    `${r.row} ${r.from} ${r.way}: held by ${r.held.join(', ')} | ${r.soon.join(', ')} | ${r.late.join(', ')} | flash ${r.flash.join(', ')} | ${r.said.join(', ')} | ${r.ms.join(', ')}`
   );
 }
 
@@ -276,6 +310,13 @@ async function facts() {
 async function forms() {
   const tapF = (armed) => () => click(F, armed);
   const f = 'F, clicked';
+  await row(
+    'C0 child, must fail',
+    f,
+    'a Node that this script started, SetForegroundWindow(T)',
+    tapF(),
+    () => program(tool, ['set', T.hwnd], 'child')
+  );
   await row(
     'C0, must fail',
     f,
@@ -375,6 +416,9 @@ const hello = () =>
   );
 /** A tap on the page, until its request is here. */
 const tapPage = (how) => async () => {
+  const under = read(await hands.ask('under|250|540'));
+  if (!/the page|m-control window/.test(under.title))
+    throw new Error(`the tap would hit ${under.name} ${under.title}`);
   const came = new Promise(
     (resolve) => (
       (onTap = () => resolve('the request came')),
@@ -385,7 +429,7 @@ const tapPage = (how) => async () => {
   return came;
 };
 
-async function browser(name, file, policy) {
+async function browser(name, file, policy, more) {
   if (!existsSync(file)) return say(`${name} is not here`);
   const reg = (key, value, data) =>
     spawnSync('reg', [
@@ -434,6 +478,10 @@ async function browser(name, file, policy) {
   const from = `${name}, clicked`;
   const tap = tapPage('click');
   await tap();
+  if (more) {
+    await more(tap);
+    return hands.ask(`close|${window.hwnd}`);
+  }
   say(`${name}: in front after a click: ${JSON.stringify(await front())}`);
   await row(
     `P9 C0 ${name}`,
@@ -453,7 +501,6 @@ async function browser(name, file, policy) {
     tap
   );
   answer = 'ok';
-  if (name === 'chrome') await folders(tap);
   await hands.ask(`close|${window.hwnd}`);
   await pause(1000);
 }
@@ -611,11 +658,7 @@ async function folders(tap) {
     await click(K);
     await tap();
     const start = Date.now();
-    spawn(explorer, [`"${path}"`], {
-      windowsVerbatimArguments: true,
-      detached: true,
-      stdio: 'ignore',
-    }).unref();
+    await hosts.windows({ file: explorer, args: [`"${path}"`], loose: true });
     let made;
     while (!made && Date.now() - start < 6000) {
       await pause(100);
@@ -738,6 +781,7 @@ async function consoles() {
 }
 
 let fault;
+const wanted = process.argv.slice(2);
 for (const [name, part] of [
   ['facts', facts],
   ['forms', forms],
@@ -759,9 +803,20 @@ for (const [name, part] of [
         'Microsoft\\Edge'
       ),
   ],
+  [
+    'folders',
+    () =>
+      browser(
+        'edge',
+        'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+        'Microsoft\\Edge',
+        folders
+      ),
+  ],
   ['kiosk', kiosk],
   ['consoles', consoles],
 ]) {
+  if (wanted.length && !wanted.includes(name)) continue;
   say(`--- ${name}`);
   try {
     await part();
