@@ -9,8 +9,8 @@ import { type Env, powerShell } from './powershell';
 /**
  * Brings the window `$h` to the front, and says what came of it. WindowPattern is the interface of Windows for a
  * program that operates another one. Windows lets only the program that got the last input do this, so the code
- * of Microsoft behind SetWindowVisualState sends one reserved key, 0xB9, that no program uses. Nothing here sends
- * a key. Take that one call out, and the window stays behind and this says so.
+ * of Microsoft behind SetWindowVisualState sends one reserved key, 0xB9, that no program uses. It runs in this very
+ * PowerShell, so that is the process that sends it. Take that one call out, and the window stays behind and this says so.
  *
  * The window is asked for the state that it has: `Normal` would make a large one small. Then the focus is looked
  * for from its element up, because the focus of a console is in another process than its window.

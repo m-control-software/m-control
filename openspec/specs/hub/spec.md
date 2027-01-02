@@ -1092,11 +1092,12 @@ NOT choose a window by a title, and SHALL NOT choose a tab.
 - **WHEN** the process of a session could not be verified
 - **THEN** the outcome is `not-found`, and no window is brought to the front
 
-### Requirement: The hub asks the system with one documented call, and sends no input itself
+### Requirement: The hub asks the system with one documented call, and its own code sends no input
 The hub SHALL ask the system to bring a window to the front with the window pattern of UI Automation, for the state
-that the window has: only a minimised window SHALL become a normal one. m-control itself SHALL NOT send a key or any
-other input, attach to the input of another program, or change a setting of the system. The system sends one
-reserved key inside that call, and the documentation of m-control SHALL say so.
+that the window has: only a minimised window SHALL become a normal one. m-control's own code SHALL NOT send a key or any
+other input, attach to the input of another program, or change a setting of the system. The library of the system
+behind that call sends one reserved key, and it runs in the helper: so the process that sends it is one of m-control,
+and the documentation of m-control SHALL say that.
 
 #### Scenario: A maximised window
 - **WHEN** the window of a session is maximised and behind another one
@@ -1152,11 +1153,11 @@ folder SHALL NOT be on the command line of the helper. No part of its name SHALL
 
 ### Requirement: One of these actions runs at a time, with a limit
 The hub SHALL run one of the two actions at a time, and SHALL end a helper that has not answered after 10 seconds,
-with `failed`. A stop of the hub SHALL NOT wait for it, and no helper SHALL be left behind by a hub that ends.
+with `late`: the window can have come before that, so the hub SHALL NOT say that it failed. A stop of the hub SHALL NOT wait for it, and no helper SHALL be left behind by a hub that ends.
 
 #### Scenario: A helper that hangs
 - **WHEN** the helper that looks for a window does not answer
-- **THEN** the outcome is `failed` after 10 seconds, the helper is gone, and the tiles went on changing meanwhile
+- **THEN** the outcome is `late` after 10 seconds, the helper is gone, and the tiles went on changing meanwhile
 
 ### Requirement: What these actions did is in the log, without content
 The log of the hub SHALL have one line for each of these actions that ran: which of the two, the outcome, the word

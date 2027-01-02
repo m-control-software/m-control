@@ -42,6 +42,11 @@ that one is found.
 - **WHEN** the hub answers `not-found`
 - **THEN** the view says so, and how to start a session so that its window is found
 
+#### Scenario: No answer in time
+- **WHEN** the hub answers `late`
+- **THEN** the view says that no answer came in time and that the window may have come all the same, and does not say
+  that it did not work
+
 #### Scenario: Nobody knows
 - **WHEN** the hub answers that the outcome is unknown, because it stopped in the middle
 - **THEN** the view says that nobody knows whether it was done, and the next tap is a new request

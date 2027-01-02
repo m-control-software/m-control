@@ -766,7 +766,15 @@ export const SAMPLES: Record<string, Samples> = {
       ...Object.fromEntries(
         [
           ...['shown', 'behind', 'asked', 'not-found', 'no-folder'],
-          ...['not-local', 'ended', 'not-here', 'demo', 'busy', 'failed'],
+          ...[
+            'not-local',
+            'ended',
+            'not-here',
+            'demo',
+            'busy',
+            'late',
+            'failed',
+          ],
         ].map((outcome) => [`it is ${outcome}`, { ...acted, outcome }])
       ),
       ...Object.fromEntries(
