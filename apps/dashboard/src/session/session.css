@@ -401,6 +401,11 @@ mc-session {
   margin-top: var(--sp-2);
 }
 
+/* With its ring: the keyboard scrolls to a button, and in the lowest windows nothing else is beside it. */
+.session-acts .btn {
+  scroll-margin-block: var(--sp-2);
+}
+
 /* As high as what stands there first, so that a shorter sentence does not move the buttons. */
 .session-side .session-acted {
   min-height: 2lh;
