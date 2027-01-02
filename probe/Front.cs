@@ -126,7 +126,12 @@ public static class Front
         W.SetProcessDPIAware();
         switch (a[0])
         {
-            case "set": Console.WriteLine(W.SetForegroundWindow(W.H(a[1]))); return 0;
+            case "set":
+                bool did = W.SetForegroundWindow(W.H(a[1]));
+                // Started by a form, it has the output of that form, and that one is asked for lines.
+                if (a.Length < 3) Console.WriteLine(did);
+                return 0;
+            case "showwindow": Console.WriteLine(W.ShowWindow(W.H(a[1]), int.Parse(a[2]))); return 0;
             case "switch": W.SwitchToThisWindow(W.H(a[1]), true); return 0;
             case "allow": Console.WriteLine(W.AllowSetForegroundWindow(0xFFFFFFFF) + " " + Marshal.GetLastWin32Error()); return 0;
             case "form": return Show(a);
@@ -153,8 +158,39 @@ public static class Front
         return 0;
     }
 
+    // Every key that comes to Windows, from a person or from a program. A helper that gets its way with a key is seen here.
+    private delegate IntPtr Hook(int code, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] private static extern IntPtr SetWindowsHookEx(int id, Hook h, IntPtr m, uint t);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string n);
+    private static Hook hook;
+    private static readonly List<string> keys = new List<string>();
+    private static void Listen()
+    {
+        hook = delegate(int code, IntPtr w, IntPtr l)
+        {
+            if (code >= 0) lock (keys) keys.Add("vk" + Marshal.ReadInt32(l, 0).ToString("X2") + ((Marshal.ReadInt32(l, 8) & 0x80) != 0 ? "up" : "down") + ((Marshal.ReadInt32(l, 8) & 0x10) != 0 ? " injected" : ""));
+            return CallNextHookEx(IntPtr.Zero, code, w, l);
+        };
+        SetWindowsHookEx(13, hook, GetModuleHandle(null), 0);
+        Application.Run();
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct KI { public uint type; public ushort vk, scan; public uint flags, time; public IntPtr extra; public int pad1, pad2; }
+    [DllImport("user32.dll", EntryPoint = "SendInput")] private static extern uint SendKeys(uint n, KI[] i, int size);
+    private static string Snap()
+    {
+        KI[] k = new KI[4];
+        ushort[] vk = { 0x5B, 0x27, 0x27, 0x5B };
+        for (int i = 0; i < 4; i++) { k[i].type = 1; k[i].vk = vk[i]; k[i].flags = (uint)((i > 1 ? 2 : 0) | 1); }
+        return "sent " + SendKeys(4, k, Marshal.SizeOf(typeof(KI)));
+    }
+
     private static int Hands()
     {
+        Thread listening = new Thread(Listen);
+        listening.IsBackground = true;
+        listening.Start();
         string line;
         while ((line = Console.ReadLine()) != null)
         {
@@ -179,6 +215,9 @@ public static class Front
             case "show": W.ShowWindow(W.H(w[1]), int.Parse(w[2])); return "ok";
             case "close": return W.PostMessage(W.H(w[1]), 0x10, IntPtr.Zero, IntPtr.Zero).ToString();
             case "windows": return Windows();
+            case "keys": lock (keys) { string k = keys.Count == 0 ? "none" : string.Join(" ", keys.ToArray()); keys.Clear(); return k; }
+            case "snap": return Snap();
+            case "rect": W.RECT r; W.GetWindowRect(W.H(w[1]), out r); return r.L + "," + r.T + " " + (r.R - r.L) + "x" + (r.B - r.T);
             case "timeout": uint t = 0; W.SystemParametersInfo(0x2000, 0, ref t, 0); return t.ToString();
             case "settimeout": bool ok = W.SystemParametersInfo(0x2001, 0, new IntPtr(int.Parse(w[1])), 0); return ok + " " + Marshal.GetLastWin32Error();
             case "console": return ConsoleOf(uint.Parse(w[1]));
