@@ -225,8 +225,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A hub that crashes soon after `mctl hub stop` and `mctl hub start` comes back.** What the autostart runs looks at the hub every few seconds. When all three
   happened between two looks, it took the crash for the stop, and there was no hub until the next logon. Now it compares when the hub was stopped with when the
-  one that crashed was started. `mctl hub stop` still wins, also during a start and in the pause before one. An unclear answer of the hub right before a start
-  no longer costs one of the three tries.
+  one that crashed was started. `mctl hub stop` still wins, also in the pause before a start. An unclear answer of the hub right before a start no longer costs
+  one of the three tries.
 - **One file that hangs no longer hides every session of Claude Code, and no longer holds up the stop of the hub.** A file that does not
   answer within a second, as when a disk or a scanner hangs, costs its own session: the tile says "No reading" after some seconds, and
   the others go on. When two hang, nothing more is opened until one of them answers. `mctl hub stop` ends such a hub within the five seconds
