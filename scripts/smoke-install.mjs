@@ -419,6 +419,25 @@ function checkClaudeHook() {
   writeFileSync(pointer, content);
 }
 
+/** Written once, they run whatever version is current. Gives a check for after a switch. */
+function installHooks() {
+  // What checkClaudeHook() has just set up.
+  const removed = mctl('hub', 'hooks', 'remove');
+  assert.match(removed, /5 old hooks of agent-status taken out/);
+  mctl('hub', 'hooks', 'install');
+  const file = join(home, '.claude', 'settings.json');
+  const written = readFileSync(file, 'utf-8');
+  const [{ command, args }] = JSON.parse(written).hooks.Notification[0].hooks;
+  assert.ok(!args.join().includes(checkout), args.join());
+  return () => {
+    assert.equal(readFileSync(file, 'utf-8'), written);
+    assert.match(mctl('hub', 'hooks', 'status'), /: installed\./);
+    assert.match(mctl('hub', 'hooks', 'try'), /took the event, 5 times of 5/);
+    const ran = spawnSync(command, args, { cwd, env, input: '{}' });
+    assert.equal(`${ran.stdout}${ran.stderr}${ran.status}`, '0');
+  };
+}
+
 function checkChromeHost() {
   const origin = 'chrome-extension://dgngghofokeolbfnhajhdloajhbggalo/';
   // Refused before anything starts, so nothing leaves the machine.
@@ -517,6 +536,8 @@ try {
   assert.match(tried, /took the event, 5 times of 5/);
   done(/The program took[^.]*/.exec(tried)[0]);
   checkClaudeHook();
+  const checkHooks = installHooks();
+  checkHooks();
   checkChromeHost();
   renameSync(`${tools}-away`, tools);
 
@@ -535,6 +556,7 @@ try {
   }
   // run() has read all that the installer printed, and the hub that it started goes on.
   await checkHubs(second, dev);
+  checkHooks();
   checkTrial(second);
   // Windows refuses this while a process uses anything in the folder.
   for (const version of [first, second]) {
@@ -546,6 +568,7 @@ try {
   rmSync(join(installed, 'app', first, bundleOf('hub'), 'page-files.json'));
   mctl('rollback');
   await checkHubs(first, dev);
+  checkHooks();
   mctl('rollback');
   await checkHubs(second, dev);
   mctl('rollback');
