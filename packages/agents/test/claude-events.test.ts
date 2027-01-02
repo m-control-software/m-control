@@ -19,20 +19,19 @@ describe('the events of Claude Code', () => {
     expect(saysOf('claude', 'Notification', type)).toEqual(ask(kind, true));
   });
 
-  it('has moved on only when a permission was denied', () => {
-    expect(saysOf('claude', 'PermissionDenied', null)).toEqual({
-      is: 'moved-on',
-    });
+  // None of them ends a wait. Each is about one chat or one call, and a helper can still wait for another one:
+  // for `Stop` that is in the recording.
+  it.each([
+    'Stop',
+    'StopFailure',
+    'Interrupt',
+    'PermissionDenied',
+    'SubagentStop',
+    'PostToolUse',
+  ])('takes %s for no news', (event) => {
+    expect(saysOf('claude', event, null)).toBeNull();
+    expect(claudeSays(event, null)).toBeNull();
   });
-
-  // The end of a turn is about the main chat, and a helper of it can still wait: seen in the recording.
-  it.each(['Stop', 'StopFailure', 'Interrupt', 'SubagentStop', 'PostToolUse'])(
-    'takes %s for no news',
-    (event) => {
-      expect(saysOf('claude', event, null)).toBeNull();
-      expect(claudeSays(event, null)).toBeNull();
-    }
-  );
 
   it.each([
     ['idle_prompt'],

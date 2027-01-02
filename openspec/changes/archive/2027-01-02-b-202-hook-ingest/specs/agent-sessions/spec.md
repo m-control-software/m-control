@@ -75,17 +75,13 @@ hook event SHALL end a session, say that a turn runs, is over or has failed, or 
 - **THEN** the session waits, with the kind that the files gave it or the one that an event named
 
 ### Requirement: A wait that only a hook reported ends with the next news of its session
-A wait that a session has by the word of a hook alone SHALL end when a later hook event of that session says that it
-has moved on, when a request that its files showed is closed, when a later reading is about a moment after the event
+A wait that a session has by the word of a hook alone SHALL end when a request that its files showed is closed, when a
+later reading is about a moment after the event
 arrived, or, without a time, has another turn or other requests, and when the session ends.
 
 #### Scenario: The permission is given and the files move
 - **WHEN** a session waits by a hook alone, and a later reading says that its status has changed since
 - **THEN** the wait is over, and the status is what the files give
-
-#### Scenario: The permission is denied
-- **WHEN** a session waits by a hook alone, and a later event says that the permission was denied
-- **THEN** the wait is over
 
 #### Scenario: An event that comes after the answer was read
 - **WHEN** a request is answered, the hub reads that, and only then an event about that request arrives
@@ -113,9 +109,13 @@ The hub SHALL count the time of an event from when it arrived, and SHALL NOT tak
 - **WHEN** a session waits by a hook alone
 - **THEN** it waits since the moment in which the hub got the event
 
-### Requirement: The end of a chat's turn is no news of its helpers
-A hook event that says that the turn of a chat has ended, has failed or was stopped SHALL NOT end a wait that a hook
-reported, because a helper of that chat can still wait.
+### Requirement: No hook event ends a wait
+No hook event SHALL end a wait, also none that only a hook reported: what it is about can be another request of the same
+session, such as one of a helper.
+
+#### Scenario: A call is denied while a helper asks
+- **WHEN** a session waits by a hook alone, and then a hook event says that a call was denied
+- **THEN** the session still waits
 
 #### Scenario: The chat stops after its helper has asked
 - **WHEN** a session waits by a hook alone, and then a hook event says that the turn of the chat has ended
@@ -132,8 +132,8 @@ as not verified.
 
 ### Requirement: The rules for hook events are the same for every source
 What a hook event may do to a session SHALL depend on no agent: each agent gives only the lists of its events that say
-"asks for a permission" or "asks for an answer", those of them that say that somebody is waited for, and those that say
-"has moved on". An event that is on no list SHALL change nothing.
+"asks for a permission" or "asks for an answer", and those of them that say that somebody is waited for. An event that is
+on no list SHALL change nothing.
 
 #### Scenario: An event that no list has
 - **WHEN** an event of a known harness has a name that is on none of its lists

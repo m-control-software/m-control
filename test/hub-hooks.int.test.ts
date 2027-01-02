@@ -120,9 +120,11 @@ describe('a hook of Claude Code', { timeout: LIMIT }, () => {
     });
     // The main chat ends its turn while a helper of it waits.
     await hook(box, 'Stop');
-    await hook(box, 'PermissionDenied', {}, { GROK_SESSION_ID: 'x' });
-    expect(client.all()[0]).toMatchObject({ status: 'awaiting-input' });
     await hook(box, 'PermissionDenied');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(client.all()[0]).toMatchObject({ status: 'awaiting-input' });
+    // Only what the files say ends it.
+    claude.says({ status: 'busy' });
     await client.sees({ status: 'working', statusSource: 'registry' });
 
     const credential = await secretOf(box.state);

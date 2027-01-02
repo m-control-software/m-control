@@ -27,7 +27,6 @@ const names = (kind: 'permission' | 'input' = 'permission'): HookSays => ({
   ...(asks(kind) as HookSays & { is: 'asks' }),
   adds: false,
 });
-const movedOn: HookSays = { is: 'moved-on' };
 
 const busy: Partial<Reading> = { turn: 'running', since: at('08:00:00') };
 const idle: Partial<Reading> = { turn: 'over', since: at('08:00:00') };
@@ -88,7 +87,7 @@ describe('a hook that names the kind of a wait', () => {
 
   it('keeps the name for as long as that request is open, whatever comes', () => {
     const story = new Story(busy, opened('dialog')).hook(names());
-    for (let n = 0; n < 5; n++) story.read(opened('dialog')).hook(movedOn);
+    for (let n = 0; n < 5; n++) story.read(opened('dialog'));
     expect(story.says).toBe('awaiting-permission');
     expect(story.read(busy).says).toBe('working');
     // The next one is another one.
@@ -246,16 +245,6 @@ describe('a hook that adds a wait', () => {
     expect(story.read(untold).says).toBe('working');
   });
 
-  it('ends with an event that says that the session has moved on', () => {
-    expect(new Story(busy).hook(asks()).hook(movedOn).says).toBe('working');
-    expect(new Story(busy).hook(movedOn).hook(asks()).says).toBe(
-      'awaiting-permission?'
-    );
-    // Also when the files cannot say whether anything is open.
-    const blind = new Story({ turn: 'running', requests: null });
-    expect(blind.hook(asks()).hook(movedOn).says).toBe('unknown');
-  });
-
   it('gives its place to the same wait of the files, without a gap', () => {
     const story = new Story(busy).hook(asks());
     story.read({
@@ -404,21 +393,21 @@ describe('a hook that adds a wait', () => {
 
 describe('a hook never takes a wait away', () => {
   it.each([
-    ['permission', 'awaiting-permission'],
-    ['input', 'awaiting-input'],
-    ['unknown', 'awaiting-input?'],
-  ] as const)('that the files show as %s', (kind, says) => {
-    const story = new Story(busy, opened(kind)).hook(movedOn);
-    expect(story.says).toBe(says);
-  });
-
-  it('and says nothing of a turn', () => {
-    expect(new Story(busy).hook(movedOn).says).toBe('working');
-    expect(new Story(idle).hook(movedOn).tile).toMatchObject({
-      status: 'idle',
-      statusSource: 'registry',
-    });
-  });
+    ['permission', 'awaiting-permission', 'awaiting-permission'],
+    ['input', 'awaiting-input', 'awaiting-input'],
+    ['unknown', 'awaiting-permission', 'awaiting-input'],
+  ] as const)(
+    'that the files show as %s, whatever it asks for',
+    (kind, permission, input) => {
+      for (const [say, status] of [
+        [asks('permission'), permission],
+        [names('permission'), permission],
+        [asks('input'), input],
+        [names('input'), input],
+      ] as const)
+        expect(new Story(busy, opened(kind)).hook(say).says).toBe(status);
+    }
+  );
 });
 
 describe('whose event it is', () => {

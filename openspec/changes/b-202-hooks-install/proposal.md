@@ -23,7 +23,7 @@ so the one piece of m-control that writes there has to be small, careful and eas
 
 - **`mctl hub hooks install`, `remove` and `status`,** for Claude Code, for every profile of the user config or for one
   (`--profile=<label>`). Only `mctl` does this, with or without a hub (ADR-0015).
-- **What `install` writes:** for each of the three events of part 1, one handler in `hooks` of `settings.json` in the
+- **What `install` writes:** for each of the two events of part 1, one handler in `hooks` of `settings.json` in the
   config folder: `command` and `args`, so no shell, through `app/launch.js --hook`, with a time limit of 5 s.
 - **What it never touches:** every other key, every other handler, also in the same event, and their order.
 - **A backup before every change,** next to the file. No change, no backup.

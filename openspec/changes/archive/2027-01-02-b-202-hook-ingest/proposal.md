@@ -44,7 +44,7 @@ knows is an insurance, and nothing that could be shown. What a hook is good for 
 - **The rule for two sources of one session.** An event belongs to the session that the files show with the same id of
   the agent. It can name the kind of a wait, and add a wait that the files do not show. It never takes a wait away,
   never ends a session and never makes one.
-- **The events of Claude Code:** three of its 35, listed in the delta of `claude-sessions`. Only a notification may add a
+- **The events of Claude Code:** two of its 35, listed in the delta of `claude-sessions`. Only a notification may add a
   wait, because `PermissionRequest` also runs when nobody can be asked. `Stop` is not one of them: it comes while a helper
   still waits.
 - **`mctl hub hooks try`** runs the program as an agent would, and says whether the hub got the event and how long it

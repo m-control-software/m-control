@@ -318,20 +318,16 @@ class World {
 const waitsNow = ({ status, lastStatus }: ObservedSession) =>
   /^awaiting/.test((status === 'stale' ? lastStatus : status) ?? '');
 
-const SAYS: readonly HookSays[] = [
-  ...(['permission', 'input'] as const).flatMap((kind) =>
+const SAYS: readonly HookSays[] = (['permission', 'input'] as const).flatMap(
+  (kind) =>
     [true, false].map((adds) => ({ is: 'asks' as const, for: kind, adds }))
-  ),
-  { is: 'moved-on' },
-];
+);
 
 /** What a tile says by the word of a hook. What is in its files is as true as without one. */
 function expectHooked(tile: ObservedSession, world: World) {
   const agent = world.agents.find((a) => a.name === tile.project)!;
   const last = world.given.get(agent.name)!.at(-1)!;
-  const asked = world.heard.filter(
-    (h) => h.agentId === agent.agentId && h.says.is === 'asks'
-  );
+  const asked = world.heard.filter((h) => h.agentId === agent.agentId);
   expect(asked).not.toEqual([]);
   expect(waitsNow(tile)).toBe(true);
   const open = last.reading.requests!;
@@ -343,7 +339,7 @@ function expectHooked(tile: ObservedSession, world: World) {
     return 'a hook names';
   }
   expect(tile.verified).toBe(false);
-  const adding = asked.filter((h) => h.says.is === 'asks' && h.says.adds);
+  const adding = asked.filter((h) => h.says.adds);
   expect(adding).not.toEqual([]);
   // Whatever had a request open when it came, or after it, is over when that is closed.
   const since = world.given
@@ -574,9 +570,7 @@ it.each(
         expect(waitsNow(after)).toBe(true);
       if (files.length > 0 && waitsNow(before))
         expect(waitsNow(after)).toBe(true);
-      if (says.is === 'asks' && says.adds) expect(waitsNow(after)).toBe(true);
-      if (says.is === 'moved-on' && files.length === 0)
-        expect(after.statusSource).toBe('registry');
+      if (says.adds) expect(waitsNow(after)).toBe(true);
     };
 
     const LIFE: Record<string, () => void> = {

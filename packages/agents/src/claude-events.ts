@@ -6,6 +6,8 @@ import type { HookSays } from './hook-facts';
 // What is not here, on purpose:
 // - `Stop`, `StopFailure` and `Interrupt`. They are about the turn of the main chat, and a helper of it can go on
 //   waiting: `Stop` came a moment after the `PermissionRequest` of a helper that nobody had answered.
+// - `PermissionDenied`, for the same reason: it is about one call, and a helper can wait for another one. Where
+//   a person was asked, the files say that it is over.
 // - `PostToolUse`. It comes when the tool has finished, not when the permission was given, and costs a process for
 //   each call.
 // - the notifications `idle_prompt` and `agent_completed`: nobody is asked anything then.
@@ -33,8 +35,6 @@ export function claudeSays(
       return kind !== null && isNotification(kind)
         ? { is: 'asks', for: NOTIFICATIONS[kind], adds: true }
         : null;
-    case 'PermissionDenied':
-      return { is: 'moved-on' };
     default:
       return null;
   }

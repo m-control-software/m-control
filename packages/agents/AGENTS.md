@@ -55,7 +55,7 @@ What the reader of Claude Code promises is the spec `claude-sessions`.
   request of theirs, and says nothing of a turn. It is laid over the last reading in `Sessions.tell()`, so the history of the files never has a word of it in it.
 - **Two lists for what asks.** Most events only name a kind. `adds` is for those that come only when a person is waited for: `PermissionRequest` of Claude Code also runs in `claude -p`, where
   nobody can answer, and a wait by it would stay until the end of the turn.
-- **The end of a turn is never "has moved on".** `Stop` is about the chat, and a helper of it can still wait.
+- **No event ends a wait.** `Stop` is about the chat and a denial about one call, and a helper can still wait for another one. Only the files say that a wait is over.
 - **An event counts from when it arrived,** and is about the requests that are open then. Its own time is not used, and the clock of the day only where nothing else can tell.
 - The join is the id that the agent gives its session. An event for an id that nobody has does nothing, which is also what makes a hook of another agent harmless.
 

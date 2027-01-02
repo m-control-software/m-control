@@ -30,7 +30,7 @@ review on it. Flag these instead:
 - An action whose answer, or the message of its `Refused`, has a title, a branch, a text or a credential: it is kept for a day.
 - Something new in the store that is a title, a branch, a text of the user, a credential or made from one.
 - A new event on a list such as `packages/agents/src/claude-events.ts`: has somebody seen in a recording what it means? One that may add a wait has to come only when a
-  person is waited for, and one that means "has moved on" must not come while a helper still waits.
+  person is waited for. None may end a wait: it can be about another request of the same session.
 - A field of a payload that `apps/hook/report.js` sends besides the three words, or anything that it prints, writes or starts.
 - A source in `packages/agents` that has more than one file read open at a time, or that reads a foreign database, the whole of a file
   of unknown size or a path that is not on a local disk outside of a child process: one that hangs stops all the others.

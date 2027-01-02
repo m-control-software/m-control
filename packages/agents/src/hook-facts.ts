@@ -7,23 +7,22 @@ import {
 } from './history';
 
 // What the hooks of an agent have said about one session, and what becomes of its reading with that. It is
-// laid over the facts before the table, and only adds: no event closes or changes a request that the files
+// laid over the facts before the table, and only adds: no event ends a wait or changes a request that the files
 // show, apart from naming its kind, and none says anything about a turn. It knows no agent.
 
 type Kind = 'permission' | 'input';
 
 /** What an event says, by the list of its agent, such as claude-events.ts. */
-export type HookSays =
-  | {
-      readonly is: 'asks';
-      readonly for: Kind;
-      /**
-       * true: somebody is waited for, so the session waits also when its files show nothing. false: the agent
-       * asks, and nobody has to be there, as in a run without a person. That only names a wait of the files.
-       */
-      readonly adds: boolean;
-    }
-  | { readonly is: 'moved-on' };
+export interface HookSays {
+  /** No event says that a wait is over: it could be about another one of the same session. */
+  readonly is: 'asks';
+  readonly for: Kind;
+  /**
+   * true: somebody is waited for, so the session waits also when its files show nothing. false: the agent
+   * asks, and nobody has to be there, as in a run without a person. That only names a wait of the files.
+   */
+  readonly adds: boolean;
+}
 
 interface Ask {
   readonly for: Kind;
@@ -79,8 +78,6 @@ export function hear(
   { wall: at, elapsed }: Moment
 ): HookFacts | null {
   const isOpen = isOpenIn(seen);
-  // It ends only what the files do not show.
-  if (says.is === 'moved-on') return isOpen ? before : null;
   // By the clock that nobody can set: one that comes now is news, whatever time a file has.
   const isLate = seen !== null && elapsed < seen.at.elapsed;
   if (isLate && !isOpen && isAfter(seen.reading, at)) return before;

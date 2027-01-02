@@ -122,10 +122,13 @@ describe('an event for a session that nobody has', () => {
   it('keeps its place behind those that came before it', () => {
     const h = hub();
     h.say();
-    h.say({ event: 'PermissionDenied', kind: null });
+    h.say({ kind: 'agent_needs_input' });
     h.there.add('a');
     h.events.lookAgain();
-    expect(h.heard.map(([, says]) => says.is)).toEqual(['asks', 'moved-on']);
+    expect(h.heard.map(([, says]) => says.for)).toEqual([
+      'permission',
+      'input',
+    ]);
   });
 
   it.each([

@@ -125,8 +125,7 @@ still comes from the table only:
 | A request of a kind they do not know, or a dialog | asks for a permission, or for an answer | Waits with that kind, as sure as the request of the files. Also where the dialog would count as a menu |
 | Nothing is open | that somebody is waited for | Waits, "probably", until the next news |
 | Nothing is open | only that the agent asks | As the files say: nobody may be there to answer |
-| A request is open | has moved on | Still waits |
-| A turn runs, or is over | has moved on | As the files say. It only ends a wait that a hook alone made |
+| Whatever they say | anything else | As without it. No event ends a wait |
 
 So each agent gives two lists of events that ask: those that name a kind, and those of them that may add a wait. That came
 from the recording (decision 8), and the owner's yes to question 2 stands: a hook alone may make a tile wait, marked
@@ -144,8 +143,7 @@ from the recording (decision 8), and the owner's yes to question 2 stands: a hoo
 - **Two requests:** an event has no id, so the hub holds at most one wait of each kind for a session by hooks. The
   number of open requests is not told (left out, see `proposal.md`).
 - **"An event never changes the text of an open request and never closes the request of another hook"** holds because
-  no text is kept and no event closes anything that the files or another hook reported as a request: "has moved on"
-  ends only a wait that no file shows. B-214 gives each request an id of the hub and binds the answer to it.
+  no text is kept and no event closes anything. B-214 gives each request an id of the hub and binds the answer to it.
 
 The join is the id that the agent gives its session, `agentId` of `Parts`, across the profiles of that agent. No PID:
 the parent of the program is the agent only when no shell is between them, and the id is exact.
@@ -229,7 +227,9 @@ machine where the policy blocks Claude's.
 
 And three things that nobody had asked:
 
-- **`Stop` comes while a helper still waits,** in the recording twice. So the end of a turn is no "has moved on".
+- **`Stop` comes while a helper still waits,** in the recording twice. So the end of a turn ends no wait. In the check of
+  this item `PermissionDenied` went too, for the same reason: it is about one call, no recording has it, and where a person
+  was asked the files say that it is over. With it the whole idea of an event that says "has moved on" is gone.
 - **`PermissionRequest` comes when nobody is asked.** In `claude -p` the call was refused by itself, the file said `busy`
   before and after, and no event said so until the turn ended. As first proposed, the tile would have waited all that time.
 - **`PermissionRequest` comes for a question,** and so does `permission_prompt`. The file says `input needed` then, and it

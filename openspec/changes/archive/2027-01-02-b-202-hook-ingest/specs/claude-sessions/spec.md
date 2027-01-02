@@ -2,11 +2,11 @@
 
 ## ADDED Requirements
 
-### Requirement: Three events of Claude Code are used
+### Requirement: Two events of Claude Code are used
 Of the hook events of Claude Code, m-control SHALL take `PermissionRequest` as "asks for a permission", which names the
-kind of a wait and makes none; `Notification` as "a permission is waited for" with the type `permission_prompt`, and as
-"an answer is waited for" with the types `elicitation_dialog` and `agent_needs_input`; and `PermissionDenied` as "has
-moved on". Every other event, `Stop`, `StopFailure` and `Interrupt` too, and every other type SHALL change nothing.
+kind of a wait and makes none; and `Notification` as "a permission is waited for" with the type `permission_prompt`, and as
+"an answer is waited for" with the types `elicitation_dialog` and `agent_needs_input`. Every other event, `Stop`,
+`StopFailure`, `Interrupt` and `PermissionDenied` too, and every other type SHALL change nothing.
 
 #### Scenario: A permission in a terminal
 - **WHEN** Claude Code runs the hook for `PermissionRequest` in a session whose file says `dialog open`

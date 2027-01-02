@@ -38,7 +38,7 @@ Ours: a handler whose `args` name `launch.js`, `--hook` and `apps/hook/report.js
 `claude-session-hook.js`, with or without the launcher. Nothing else is a mark: no comment and no extra key, because
 Claude Code may refuse or drop a key that it does not know (not confirmed).
 
-What `install` writes for each of `PermissionRequest`, `PermissionDenied` and `Notification` is a group of its own, at the
+What `install` writes for each of `PermissionRequest` and `Notification` is a group of its own, at the
 end of the list of that event:
 
 ```json
