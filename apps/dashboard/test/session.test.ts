@@ -130,7 +130,7 @@ describe('one tap', () => {
 
   it('says where to answer, and the files of the turn, with a button for the window and one for the folder', async () => {
     const make = entriesFrom();
-    const { all, page } = await open([
+    const { all } = await open([
       make.prompt(),
       ...Array.from({ length: 8 }, (_, i) =>
         make.did('edit', `src/${i}.ts`)
