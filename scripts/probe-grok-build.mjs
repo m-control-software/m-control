@@ -31,10 +31,11 @@ const COMMAND =
 const STORY = '"Write a story of 1500 words. Use no tool."';
 const START = `
 Before you begin:
-  - Keep Grok Build open all the time, with its Agents window. Leave your other agents alone.
+  - Run this when no other agent is working. Keep Grok Build open, with its Agents window.
   - Make an empty new folder, for example "probe" in your temp folder. Never use a real project.
-  - In the app: Settings > Agents > Approvals & Execution. Remember the mode that is set there.
-    Choose "Allowlist", and switch "File-Deletion Protection" on. Put both back at the end.
+  - If the app already asks before it runs a command, change nothing. If it does not: in Settings >
+    Agents > Approvals & Execution, remember the mode and choose "Allowlist". It is the mode of
+    all your agents, so put it back at the end.
 Do a step, then press Enter once. It does not matter how fast you are. Ctrl+C stops; if nothing
 reacts any more, close this window. What was seen until then is in the report.`;
 const STEPS = [
@@ -51,8 +52,9 @@ const STEPS = [
    While both write, press Stop in the first. Let the second one finish.`,
   `First agent. Send: ${COMMAND}
    When it asks you to approve, wait 10 seconds and press Stop. Do not approve.`,
-  `Only if you can do without the network for a minute: switch it off, send "Say hello" to the
-   second agent, wait for the error, switch it on again. If not, just press Enter.`,
+  `You can skip this one: just press Enter. Do it only without a VPN, a call or a working agent:
+   switch the network off, send "Say hello" to the second agent, wait for the error, and switch
+   the network on again.`,
 ];
 
 // ----- The list: what the app may say in the report ---------------------------
@@ -63,7 +65,7 @@ const FIELDS =
   words(`ItemTable cursorDiskKV composerHeaders remoteAgentHeaders conversations key value
   composerId workspaceId createdAt lastUpdatedAt isArchived isSubagent recency checkpointAt subagentTypeName
   sessionId hostKey updatedAtMs source scope id is_archived updated_at agentId meta blobs data
-  composerData bubbleId agentKv blob checkpointId messageRequestContext ofsContent codeBlockDiff inlineDiff
+  allComposers composerData bubbleId agentKv blob checkpointId messageRequestContext ofsContent codeBlockDiff inlineDiff
   codeBlockPartialInlineDiffFates composerRootWriterDiagnostic composerConvHeaders composerDraft
   composerTranscriptHeightTail composerTranscriptHeightTailIde composer glass agent cursor thinkTime turnEnds
   planRegistry version _v type status state phase text name richText subtitle hasLoaded isAgentic agentBackend
@@ -103,7 +105,8 @@ const HOOK_EVENTS =
   subagentStop beforeShellExecution afterShellExecution beforeMCPExecution afterMCPExecution beforeReadFile
   afterFileEdit beforeSubmitPrompt preCompact stop afterAgentResponse afterAgentThought beforeTabFileRead
   afterTabFileEdit workspaceOpen`);
-const APP = /^[.]?(cursor|grok|grok build|xai|anysphere)$/i;
+/** Also GrokBuild and grok-build. */
+const APP = /^[.]?(cursor|grok|grok[ -]?build|xai|anysphere)$/i;
 const SECRET =
   /auth|token|secret|credential|passw|cookie|api.?key|encrypt|private|bearer|jwt|machineid/i;
 /** Folders that are never looked into: large, or full of names of yours. */
@@ -111,6 +114,14 @@ const SKIP =
   /^(extensions|skills.*|plugins|commands|rules|mcps?|permissions.*|node_modules|history|backups|.*cache.*|crashpad|network|worktrees)$/i;
 
 // ----- The report -------------------------------------------------------------
+
+// The text of an error can hold a path with your name, so only its kind is said.
+process.on('uncaughtException', (error) => {
+  console.error(
+    `\nThe probe has stopped: ${error?.code ?? error?.name}. Tell us this word. What was seen until then is in\n.m-control/baseline/ of your home folder.`
+  );
+  process.exit(1);
+});
 
 const QUICK = process.argv.includes('--quick'); // for its test: no waiting
 const home = os.homedir();
@@ -197,6 +208,22 @@ function facts(value, at = '', known = true, depth = 0, out = new Map()) {
   }
   return out;
 }
+/** The size and time of a file, or undefined: not there, or not ours to look at. */
+function sizeOf(file) {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false });
+  } catch {
+    return undefined;
+  }
+}
+/** The text of a file, or undefined: not there, or not ours to read. */
+function textOf(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+}
 /** JSON as text or as bytes. Undefined when it is none. */
 function json(value) {
   try {
@@ -235,6 +262,14 @@ const isCheap = (db, sql) =>
     JSON.stringify(db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all())
   );
 
+/** The entry of an agent. One that cannot be read says so, and the others go on. */
+function entryOf(row) {
+  if (!row) return facts('none');
+  const why = row.value === null ? 'too large' : 'no JSON';
+  const entry = json(row.value);
+  return entry ? facts(entry) : new Map([['not read', why]]);
+}
+
 /** The newest agents: header, entry, messages and transcript, each as [name, facts]. */
 function readAgents(db) {
   // By the index on the time, and by the order in which they came: one of the two may be missing.
@@ -261,7 +296,7 @@ function readAgents(db) {
       const data = entry.get(`composerData:${id}`);
       return [
         [`${agent} header`, facts({ ...row, value: json(row.value) ?? null })],
-        [`${agent} composerData`, facts(data ? json(data.value) : null)],
+        [`${agent} composerData`, entryOf(data)],
         ...messages
           .all(`bubbleId:${id}:`, `bubbleId:${id};`)
           .map((m) => [
@@ -287,10 +322,10 @@ function transcript(id) {
   for (const { name } of where ? [{ name: where }] : list(projects))
     for (const end of [`${id}.jsonl`, `${id}/${id}.jsonl`]) {
       const file = path.join(projects, name, 'agent-transcripts', end);
-      const size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+      const size = sizeOf(file)?.size ?? 0;
       if (size > 0) searched.set(id, { where: name });
       if (size > 0 && size < 2e6)
-        return fs.readFileSync(file, 'utf8').trim().split('\n');
+        return (textOf(file) ?? '').trim().split('\n');
     }
   return [];
 }
@@ -332,6 +367,11 @@ function describe(db) {
       );
     }
     write(`    other beginnings of keys: ${others}`);
+    // Where older versions keep the headers of all agents: then this is the answer, so all of it.
+    const headers = get.get('composer.composerHeaders');
+    if (headers) write('    key composer.composerHeaders, its last agent:');
+    for (const [k, v] of headers ? entryOf(headers) : [])
+      write(`      ${k}: ${v}`);
   }
 }
 
@@ -356,7 +396,8 @@ function compare(records) {
     const old = before.get(name);
     before.set(name, now);
     // Of the agents that were there at the start, one is enough to see the form.
-    if (first && !/<id#1> (header|composerData)/.test(name)) continue;
+    const isShown = /<id#1> (header|composerData)/.test(name);
+    if (first && !isShown && !now.has('not read')) continue;
     const other = [...now].filter(([k, v]) => old?.get(k) !== v);
     const gone = [...(old?.keys() ?? [])].filter((k) => !now.has(k));
     if (other.length + gone.length === 0) continue;
@@ -412,7 +453,7 @@ function growth() {
       const shown = `${dir.shown}/${known ? e.name : `<name>${ending[0]}`}`;
       const real = path.join(dir.real, e.name);
       if (e.isDirectory()) queue.push({ shown, real });
-      const stat = e.isFile() && fs.statSync(real, { throwIfNoEntry: false });
+      const stat = e.isFile() && sizeOf(real);
       if (!stat) continue;
       const old = files.get(real);
       files.set(real, { shown, size: stat.size, time: stat.mtimeMs });
@@ -428,9 +469,7 @@ function growth() {
 /** Of a hooks file: the known events and how many entries. Nothing else. */
 function sayHooks(whose, file) {
   if (!fs.existsSync(file)) return write(`hooks ${whose}: no file`);
-  const hooks = json(
-    fs.readFileSync(file, 'utf8').replace('\uFEFF', '')
-  )?.hooks;
+  const hooks = json(textOf(file)?.replace('\uFEFF', ''))?.hooks;
   const events = Object.entries(hooks ?? {});
   const known = events.filter(([e]) => HOOK_EVENTS.has(e.toLowerCase()));
   const counts = known.map(([e, all]) => `${e} ${[all].flat().length}`);
@@ -471,10 +510,21 @@ sayHooks(
 growth();
 grown.clear();
 
+/** Read at least once: a lock of a moment later on ends nothing. */
+const isFound = () => before.size > 0;
+/** If the agents are not there: what else is in the databases, at once and again at the end. */
+const describeAll = (all) => {
+  for (const file of all) {
+    write(`database ${files.get(file)?.shown ?? ''}`);
+    write(`  ${withDatabase(file, describe)}`);
+  }
+};
+if (!isFound()) describeAll(stores);
 console.log(
-  [...states.values()].includes('read')
+  isFound()
     ? 'The agents of the app were found.'
-    : 'The agents were NOT found where we expect them. Is the app open? If not, press Ctrl+C, open it, and start again.\nIf it is, go on: the report will say where to look.'
+    : `The agents were NOT found where we expect them. Is the app open? If not, press Ctrl+C, open it, and
+start again. If it is open, do step 1 only. Then this ends by itself, and the report says what is there.`
 );
 console.log(START);
 const rl = readline.createInterface({
@@ -500,7 +550,8 @@ rl.on('line', () => {
   console.log(`    Noted. Changes seen in this step: ${changes}`);
   changes = 0;
   pressed = Date.now();
-  if (step < STEPS.length) show();
+  // Without the agents the other steps would show nothing.
+  if (step < STEPS.length && isFound()) show();
   else rl.close();
 });
 while (open) {
@@ -512,17 +563,14 @@ note('===== the end: what else is there =====');
 const databases = [...grown]
   .map((file) => file.replace(/-(wal|shm)$/, ''))
   .filter((file) => /\.(vscdb|db|sqlite)$/.test(file));
-for (const file of [...new Set([...stores, ...databases])].slice(0, 6)) {
-  write(`database ${files.get(file)?.shown ?? ''}`);
-  write(`  ${withDatabase(file, describe)}`);
-}
+describeAll([...new Set([...stores, ...databases])].slice(0, 6));
 console.log(`
-Done. Put the mode of the app back. Then read the report and attach it:
-${report}`);
+Done. If you changed the mode of the app, put it back. Then read the report and attach it. It is in
+your home folder: .m-control/baseline/${path.basename(report)}`);
 if (asked.size)
   console.log(`
 One thing more, which is only on this screen and not in the report. These numbers in it stand for
 words that the script does not know. Write us those that are words of the app. Leave out a name of
-a person, a client, a project or a tool of yours:
+a person, a client, a project, a file or a tool of yours. If unsure, leave it out:
 ${[...asked].map((pair) => `  ${pair.join(' = ')}`).join('\n')}`);
 process.stdin.destroy(); // or it keeps this process alive

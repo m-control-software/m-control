@@ -12,13 +12,14 @@ reads conversations. A script does the same each time, and can be read first:
 
 1. It only reads. The one file that it writes is its report, in `.m-control/baseline/` of your
    home folder. It installs nothing, starts no other program and uses no network.
-2. Keep Grok Build open the whole time. Use an empty new folder, never a real project.
+2. Run it when no other agent is working. Keep Grok Build open the whole time. Use an empty new
+   folder, never a real project.
 3. It takes about ten minutes and a few prompts of your plan. It leaves two test agents in the
    list of the app, which you can delete.
-4. It has to ask before it runs a command, or the most important step is missing. So in the app, under
-   Settings > Agents > Approvals & Execution: **remember the mode that is set there, choose
-   "Allowlist"** and switch "File-Deletion Protection" on. Put both back at the end. If your
-   organization has locked the setting, leave it and go on.
+4. **If the app already asks before it runs a command, change nothing.** If it does not, the most
+   important step would be missing: under Settings > Agents > Approvals & Execution, remember the
+   mode that is set there and choose "Allowlist". It is the mode of all your agents, so put it
+   back at the end. If your organization has locked the setting, leave it and go on.
 5. Do a step, press Enter once. How fast you are does not matter: the script looks every 2 s and
    writes the time of each change. Enter only marks where a step ended.
 6. You can stop with Ctrl+C at any time. What was seen until then is in the report. If nothing reacts
@@ -36,25 +37,27 @@ node scripts/probe-grok-build.mjs
 
 It needs Node 22.13 or newer and nothing else. Without a checkout, the one file is enough: save it
 anywhere and run `node probe-grok-build.mjs`. The first line says whether the agents of the app were
-found. Then come six steps, one at a time:
+found. If not, and the app is open, do step 1 only: the script then ends by itself, and the report
+says what is there. Else there are six steps, one at a time:
 
 1. A new agent writes a story. Wait until it has finished.
 2. The same agent runs a harmless command. It asks you: wait 10 seconds, then approve it once.
 3. A second new agent, in Plan mode, asks you a question. Wait 10 seconds, then answer.
 4. Both write at the same time. Stop the first, let the second finish.
 5. The first asks for the command again. Wait 10 seconds, then press Stop and do not approve.
-6. Only if you can: a minute without network, so that a turn fails. Else just Enter.
+6. You can skip this one with Enter: a minute without network, so that a turn fails. Do it only
+   without a VPN, a call or a working agent.
 
 After each Enter the screen says how many changes were seen. Zero in steps 2 to 5 is an answer
 too: go on.
 
 ## Then
 
-1. Put the mode of the app back.
+1. If you changed the mode of the app, put it back.
 2. Read the report and attach it in the session of the orchestrator.
 3. The screen may end with a short list such as `<word#4> = …`. These are words that the script does
    not know, and they are **not** in the report. Send those that are words of the app. Leave
-   out a name of a person, a client, a project or a tool of yours.
+   out a name of a person, a client, a project, a file or a tool of yours. If unsure, leave it out.
 
 ## What the report holds
 

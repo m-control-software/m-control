@@ -297,8 +297,7 @@ describe('probe-grok-build.mjs on the store of the app', () => {
 
   it('the screen names the unknown words of a state once, at the end, and nothing else that was planted', () => {
     const [before, asked] = screen.split('One thing more');
-    const lines = before.split('\n').filter((l) => !l.includes('.m-control'));
-    expect(lines.join('\n').match(PLANTED) ?? []).toEqual([]);
+    expect(before.match(PLANTED) ?? []).toEqual([]);
     expect(asked).toMatch(/<word#\d+> = zqtoolstatus/);
     expect(asked).toMatch(/<field#\d+> = zqflag/);
     expect(asked).not.toMatch(/mango|zqtitle|zqcommand|zqnested|sk-live/);
@@ -391,6 +390,76 @@ describe('probe-grok-build.mjs when something is not as expected', () => {
     await app.probe({});
     expect(app.reports[0]).toContain('not readable, no agents');
     expect(app.reports[0]).toContain('table cursorDiskKV: key, value');
+  });
+
+  it.each([
+    ['too large', JSON.stringify({ text: 'x'.repeat(4_100_000) })],
+    ['no JSON', 'zq is no JSON'],
+  ])(
+    'an entry that is %s says so, and the other agents are still followed',
+    async (why, entry) => {
+      app = new App();
+      const here = app;
+      app.agent(FIRST, 'completed', false);
+      app.agent(SECOND, 'completed', false);
+      app.item('cursorDiskKV', `composerData:${SECOND}`, entry);
+      const screen = await app.probe({
+        2: () => here.agent(FIRST, 'generating', true),
+      });
+      expect(screen).toContain('The agents of the app were found');
+      expect(app.reports[0]).toContain(`not read: ${why}`);
+      expect(app.reports[0]).toContain('status: "completed" -> "generating"');
+    }
+  );
+
+  it('headers that are a key of ItemTable are shown, and the probe ends after step 1', async () => {
+    app = new App();
+    app.db.exec('DROP TABLE composerHeaders');
+    app.item('ItemTable', 'composer.aFirstKey', 'true');
+    app.item('ItemTable', 'composer.composerHeaders', {
+      allComposers: [
+        { name: 'zqtitle', hasBlockingPendingActions: false, zqfield: 1 },
+      ],
+    });
+    const screen = await app.probe({});
+    const [atOnce, atTheEnd] = app.reports[0].split('Enter after step 1');
+    for (const part of [atOnce, atTheEnd])
+      expect(part).toContain(
+        'allComposers[last].hasBlockingPendingActions: false'
+      );
+    expect(app.reports[0].match(PLANTED) ?? []).toEqual([]);
+    expect(screen).toContain('do step 1 only');
+    expect(screen).not.toContain('>>> 2 of');
+  });
+
+  it('a folder with the new name of the app is one of the app', async () => {
+    app = new App();
+    for (const name of ['GrokBuild', 'grok-build'])
+      fs.mkdirSync(path.join(app.home, name));
+    await app.probe({});
+    const [, folders] = app.reports[0].split('\n');
+    expect(folders).toContain('GrokBuild');
+    expect(folders).toContain('grok-build');
+  });
+
+  it('an error says its kind and no path', async () => {
+    app = new App();
+    app.write('.m-control', 'a file where the folder should be');
+    const screen = await app.probe({});
+    expect(screen).toMatch(/The probe has stopped: E[A-Z]+\./);
+    expect(screen.match(PLANTED) ?? []).toEqual([]);
+    expect(screen).not.toContain(app.root);
+  });
+
+  it('a hooks file that cannot be read stops nothing', async () => {
+    app = new App();
+    app.agent(FIRST, 'completed', false);
+    fs.mkdirSync(path.join(app.home, '.cursor', 'hooks.json'), {
+      recursive: true,
+    });
+    await app.probe({});
+    expect(app.reports[0]).toContain('hooks of the user: not readable');
+    expect(app.reports[0]).toContain('Enter after step 6');
   });
 
   it('a second run writes a second report', async () => {
