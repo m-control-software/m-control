@@ -4,6 +4,7 @@ export * from './conversation.js';
 export * from './error.js';
 export * from './routes.js';
 export * from './session.js';
+export * from './session-action.js';
 export * from './settings.js';
 export * from './sign-in.js';
 export * from './stream.js';

@@ -158,6 +158,7 @@ const conversation = {
   newer: '3f9a01c2.1050000',
 };
 /** What is said when there is nothing to read. */
+const acted = { hubId: HUB, id: ID, outcome: 'shown', program: 'vscode' };
 const unread = { ...conversation, entries: [], older: null, newer: null };
 
 /** Each value of a closed list is valid, and another one is not. */
@@ -747,6 +748,40 @@ export const SAMPLES: Record<string, Samples> = {
       'an entry that is none': { ...conversation, entries: [{}] },
       'a cursor that is a path': { ...conversation, older: '../../x' },
       'an id that is none': { ...conversation, id: 'x' },
+    },
+  },
+  SessionAction: {
+    valid: { 'for a session': { idempotencyKey: ID, session: ID } },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      'without its key': { session: ID },
+      'without a session': { idempotencyKey: ID },
+      'with a path': { idempotencyKey: ID, session: ID, folder: 'C:\\work' },
+      'with a program': { idempotencyKey: ID, session: ID, program: 'vscode' },
+      'an id that is none': { idempotencyKey: ID, session: '../x' },
+    },
+  },
+  SessionActed: {
+    valid: {
+      ...Object.fromEntries(
+        [
+          ...['shown', 'behind', 'asked', 'not-found', 'no-folder'],
+          ...['not-local', 'ended', 'not-here', 'demo', 'busy', 'failed'],
+        ].map((outcome) => [`it is ${outcome}`, { ...acted, outcome }])
+      ),
+      ...Object.fromEntries(
+        [
+          ...['windows-terminal', 'vscode', 'desktop', 'console', 'other'],
+          ...['file-manager', null],
+        ].map((program) => [`of ${program}`, { ...acted, program }])
+      ),
+    },
+    invalid: {
+      ...NOT_AN_OBJECT,
+      ...eachMissing(acted),
+      'another outcome': { ...acted, outcome: 'opened' },
+      'a program of its own name': { ...acted, program: 'rider64.exe' },
+      'an id that is none': { ...acted, id: 'x' },
     },
   },
 };
