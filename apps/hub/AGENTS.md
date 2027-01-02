@@ -7,11 +7,11 @@ it are in `apps/mctl/src/commands/hub.ts`.
 
 ## Where things go
 
-| In `apps/hub/src/` | What it has                                                                                                                                  | May import                                |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `domain/`          | Logic without files, network or agents: `gate.ts`, who gets in; `view.ts`, who sees what; `changes.ts`, what one change means for one device | `contracts`                               |
-| `app/`             | Use cases, such as the health, the devices, the board and the stream. What needs a Node built-in is handed in                                | the domain, `core`, `contracts`, `agents` |
-| `adapters/`        | HTTP, the local channel, the log, and in `store/` SQLite: everything with a Node built-in or an npm package                                  | everything but `mctl`                     |
+| In `apps/hub/src/` | What it has | May import |
+|--------|-------------|------------|
+| `domain/` | Logic without files, network or agents: `gate.ts`, who gets in; `view.ts`, who sees what; `changes.ts`, what one change means for one device | `contracts` |
+| `app/` | Use cases, such as the health, the devices, the board and the stream. What needs a Node built-in is handed in | the domain, `core`, `contracts`, `agents` |
+| `adapters/` | HTTP, the local channel, the log, and in `store/` SQLite: everything with a Node built-in or an npm package | everything but `mctl` |
 
 `pnpm boundaries` matches exactly these folders. In a `domain/` below another one it reports nothing.
 
