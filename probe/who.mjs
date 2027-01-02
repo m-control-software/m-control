@@ -26,7 +26,7 @@ function talk(file, args, hide) {
   const child = spawn(file, args, { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: hide });
   const lines = [], waiting = [];
   createInterface({ input: child.stdout }).on('line', (l) => l.startsWith('flash ') || (waiting.length ? waiting.shift()(l) : lines.push(l)));
-  const next = () => (lines.length ? Promise.resolve(lines.shift()) : new Promise((r) => waiting.push(r)));
+  const next = () => (lines.length ? Promise.resolve(lines.shift()) : new Promise((r) => (waiting.push(r), setTimeout(() => r('NOTHING'), 8000))));
   return { child, next, ask: (l) => (child.stdin.write(`${l}\n`), next()) };
 }
 const hands = talk(tool, ['hands'], true);
@@ -36,7 +36,7 @@ const F = await form('F is clicked', 0), T = await form('T is wanted', 520);
 // A host that Windows starts, related to nobody here.
 const file = join(box, 'host');
 const line = `"${process.execPath}" "${join(here, 'host.cjs')}" "${file}"`;
-spawnSync(ps, ['-NoProfile', '-Command', `(Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = '${line}' }).ReturnValue`], { env });
+spawnSync(ps, ['-NoProfile', '-Command', `$s = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }; (Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = '${line}'; ProcessStartupInformation = $s }).ReturnValue`], { env });
 for (let i = 0; i < 100 && !existsSync(file); i++) await pause(100);
 await pause(200);
 const port = readFileSync(file, 'utf8').split(' ')[0];
@@ -51,8 +51,9 @@ for (const [name, before] of [
 ])
   for (let i = 0; i < 3; i++) {
     await F.ask('none');
+    console.log(`under the click: ${await hands.ask('under|120|120')}`);
     await hands.ask('click|120|120');
-    await F.next();
+    console.log(await F.next());
     await hands.ask('keys');
     const got = await shell(before + COME);
     await pause(400);
