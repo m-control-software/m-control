@@ -1,0 +1,422 @@
+import { AgentSession } from '@m-control/contracts';
+import { describe, expect, it } from 'vitest';
+import type { Reading } from '../src/facts';
+import type { HookSays } from '../src/hook-facts';
+import {
+  at,
+  EIGHT,
+  found,
+  notRead,
+  only,
+  reading,
+  request,
+  START,
+  Watched,
+} from './readings';
+
+// What a hook event may do to a session that the files show: the delta of agent-sessions in B-202.
+
+/** The agent asks, and that alone makes the session wait. */
+const asks = (kind: 'permission' | 'input' = 'permission'): HookSays => ({
+  is: 'asks',
+  for: kind,
+  adds: true,
+});
+/** It says for what, and not that somebody is waited for. */
+const names = (kind: 'permission' | 'input' = 'permission'): HookSays => ({
+  ...(asks(kind) as HookSays & { is: 'asks' }),
+  adds: false,
+});
+const movedOn: HookSays = { is: 'moved-on' };
+
+const busy: Partial<Reading> = { turn: 'running', since: at('08:00:00') };
+const idle: Partial<Reading> = { turn: 'over', since: at('08:00:00') };
+const opened = (kind: 'dialog' | 'unknown' | 'permission' | 'input') => ({
+  turn: null,
+  requests: [request({ key: kind, kind })],
+});
+
+/** One session, and its tile after everything that happens to it. */
+class Story {
+  readonly watched = new Watched();
+  constructor(...steps: Partial<Reading>[]) {
+    for (const step of steps) this.read(step);
+  }
+  read(step: Partial<Reading>) {
+    this.watched.read(step);
+    return this;
+  }
+  hook(says: HookSays, agentId = 'a') {
+    this.watched.hear(says, agentId);
+    return this;
+  }
+  wait(ms: number) {
+    this.watched.wait(ms);
+    return this;
+  }
+  get tile() {
+    return only(this.watched.all());
+  }
+  /** `?`: probably. */
+  get says() {
+    const { status, verified } = this.tile;
+    return verified ? status : `${status}?`;
+  }
+}
+
+describe('a hook that names the kind of a wait', () => {
+  it('makes a question of a dialog in an idle session', () => {
+    const story = new Story(idle, opened('dialog'));
+    expect(story.says).toBe('idle?');
+    expect(story.hook(names('input')).says).toBe('awaiting-input');
+    expect(story.tile.openRequests).toBe(1);
+  });
+
+  it.each([
+    ['permission', 'awaiting-permission'],
+    ['input', 'awaiting-input'],
+  ] as const)('says %s for a wait of an unknown kind', (kind, status) => {
+    const story = new Story(busy, opened('unknown'));
+    expect(story.says).toBe('awaiting-input?');
+    expect(story.hook(names(kind)).says).toBe(status);
+  });
+
+  it('is only as sure as the request of the files', () => {
+    const story = new Story(busy, { ...opened('unknown'), verified: false });
+    expect(story.hook(names()).says).toBe('awaiting-permission?');
+  });
+
+  it('keeps the name for as long as that request is open, whatever comes', () => {
+    const story = new Story(busy, opened('dialog')).hook(names());
+    for (let n = 0; n < 5; n++) story.read(opened('dialog')).hook(movedOn);
+    expect(story.says).toBe('awaiting-permission');
+    expect(story.read(busy).says).toBe('working');
+    // The next one is another one.
+    story.read({
+      turn: null,
+      requests: [request({ key: 'next', kind: 'unknown' })],
+    });
+    expect(story.says).toBe('awaiting-input?');
+  });
+
+  it('names a dialog that opened within two seconds of it, since the earlier of the two', () => {
+    const near = (since: string) => ({
+      turn: null,
+      requests: [request({ kind: 'dialog', since: at(since) })],
+    });
+    // The event is from 08:00:02, and the read from 08:00:04.
+    const early = new Story(busy).hook(names()).read(near('08:00:04'));
+    expect(early.says).toBe('awaiting-permission');
+    expect(early.tile.statusSince).toBe(at('08:00:02'));
+    const late = new Story(busy).hook(names()).read(near('08:00:01'));
+    expect(late.says).toBe('awaiting-permission');
+    expect(late.tile.statusSince).toBe(at('08:00:01'));
+    const other = new Story(busy).hook(names()).wait(1000);
+    expect(other.read(near('08:00:05')).says).toBe('awaiting-input?');
+  });
+
+  it('never changes a kind that the files know', () => {
+    const story = new Story(busy, opened('input')).hook(asks('permission'));
+    expect(story.says).toBe('awaiting-input');
+    expect(story.tile).toMatchObject({
+      openRequests: 1,
+      statusSource: 'registry',
+    });
+  });
+
+  it('takes the last word when two events name one request', () => {
+    const story = new Story(busy, opened('unknown')).hook(names('input'));
+    expect(story.wait(10).hook(names('permission')).says).toBe(
+      'awaiting-permission'
+    );
+    expect(story.wait(10).hook(names('input')).says).toBe('awaiting-input');
+  });
+
+  it('makes no wait by itself', () => {
+    const story = new Story(busy).hook(names());
+    expect(story.says).toBe('working');
+    expect(story.tile).toMatchObject({
+      openRequests: 0,
+      statusSource: 'registry',
+    });
+    expect(story.hook(names()).read(busy).says).toBe('working');
+  });
+});
+
+describe('a hook that adds a wait', () => {
+  it.each([
+    ['permission', 'awaiting-permission?'],
+    ['input', 'awaiting-input?'],
+  ] as const)('of the kind %s, and only probably', (kind, says) => {
+    const story = new Story(busy).wait(500).hook(asks(kind));
+    expect(story.says).toBe(says);
+    expect(story.tile).toMatchObject({
+      statusSource: 'hooks',
+      statusSince: '2026-12-31T08:00:02.500Z',
+      openRequests: 1,
+    });
+    // A tile of the contract all the same.
+    const { openRequests, pid, ...tile } = story.tile;
+    expect([openRequests, pid]).toEqual([1, 12]);
+    expect(() =>
+      AgentSession.parse({ ...tile, sensitivity: 'full' })
+    ).not.toThrow();
+  });
+
+  it('whatever the files say of the turn', () => {
+    const states: Partial<Reading>[] = [
+      busy,
+      idle,
+      { turn: 'failed' },
+      { turn: 'starting' },
+      { turn: null },
+      { turn: 'running', requests: null },
+      { turn: null, requests: null },
+    ];
+    for (const state of states)
+      expect(new Story(state).hook(asks()).says).toBe('awaiting-permission?');
+  });
+
+  it('is there until the files say something new', () => {
+    const story = new Story(busy).hook(asks());
+    for (let n = 0; n < 5; n++) story.read(busy);
+    expect(story.says).toBe('awaiting-permission?');
+    // The names of a session are no news of its work.
+    expect(story.read({ ...busy, title: 'Another' }).says).toBe(
+      'awaiting-permission?'
+    );
+    expect(story.read({ ...busy, since: at('08:00:20') }).says).toBe('working');
+    expect(story.tile.statusSource).toBe('registry');
+    // And does not come back.
+    expect(story.read(busy).says).toBe('working');
+  });
+
+  it('ends also when only the turn is another one, and with a request that has gone', () => {
+    const untold = { turn: 'running' } as const;
+    expect(new Story(untold).hook(asks()).read({ turn: 'over' }).says).toBe(
+      'idle'
+    );
+    const story = new Story(untold).hook(asks()).read(opened('permission'));
+    expect(story.says).toBe('awaiting-permission');
+    expect(story.read(untold).says).toBe('working');
+  });
+
+  it('ends with an event that says that the session has moved on', () => {
+    expect(new Story(busy).hook(asks()).hook(movedOn).says).toBe('working');
+    expect(new Story(busy).hook(movedOn).hook(asks()).says).toBe(
+      'awaiting-permission?'
+    );
+  });
+
+  it('gives its place to the same wait of the files, without a gap', () => {
+    const story = new Story(busy).hook(asks());
+    story.read({
+      turn: 'running',
+      requests: [request({ since: at('08:00:03') })],
+    });
+    expect(story.tile).toMatchObject({
+      status: 'awaiting-permission',
+      verified: true,
+      statusSource: 'registry',
+      statusSince: at('08:00:03'),
+    });
+  });
+
+  it('counts as one, however often it comes, since the first time', () => {
+    const story = new Story(busy).hook(asks()).wait(700).hook(asks());
+    expect(story.tile).toMatchObject({
+      openRequests: 1,
+      statusSince: at('08:00:02'),
+    });
+    // One that only names does not take it back.
+    expect(story.hook(names()).says).toBe('awaiting-permission?');
+  });
+
+  it('does so after one that only named: then since that second one', () => {
+    const story = new Story(busy).hook(names()).wait(1000).hook(asks());
+    expect(story.tile.statusSince).toBe(at('08:00:03'));
+  });
+
+  it('holds one of each kind, and a permission stands before an answer', () => {
+    const story = new Story(busy).hook(asks('input')).wait(500).hook(asks());
+    expect(story.says).toBe('awaiting-permission?');
+    expect(story.tile).toMatchObject({
+      openRequests: 2,
+      statusSince: at('08:00:02'),
+    });
+  });
+
+  it('is over with a menu that the user has opened', () => {
+    const menu = {
+      turn: 'over' as const,
+      requests: [request({ kind: 'dialog', since: at('08:01:00') })],
+    };
+    const story = new Story(idle).hook(asks()).read(menu);
+    expect(story.says).toBe('idle?');
+    expect(story.read(idle).says).toBe('idle');
+  });
+
+  it('gets old with its session', () => {
+    const story = new Story(busy).hook(asks()).wait(10_001);
+    expect(story.tile).toMatchObject({
+      status: 'stale',
+      lastStatus: 'awaiting-permission',
+      verified: false,
+    });
+  });
+
+  it('waits also for a session that could never be read', () => {
+    const { watched } = new Story();
+    watched.took(found([], { notRead: [notRead({ agentId: 'a' })] }));
+    watched.hear(asks(), 'a');
+    expect(only(watched.all())).toMatchObject({
+      status: 'awaiting-permission',
+      verified: false,
+    });
+    // What was so before the event is no news.
+    expect(only(watched.read(busy)).status).toBe('awaiting-permission');
+    expect(only(watched.read({ ...idle, since: at('08:00:09') })).status).toBe(
+      'idle'
+    );
+  });
+
+  it('is over with the request that the files showed when it came, whatever the times say', () => {
+    // A notification about a prompt that is answered in the same moment: 08:00:04 is before its arrival.
+    const story = new Story(busy, opened('permission')).wait(50).hook(asks());
+    expect(story.read({ ...busy, since: at('08:00:04') }).says).toBe('working');
+    const dialog = new Story(busy, opened('dialog')).wait(50).hook(asks());
+    expect(dialog.read({ ...busy, since: at('08:00:04') }).says).toBe(
+      'working'
+    );
+    // Also when it was not read at once, and came first.
+    const first = new Story(busy).hook(asks()).read(opened('permission'));
+    expect(first.read(busy).says).toBe('working');
+  });
+
+  it('is not over with what was true before it, and was read only now', () => {
+    // A turn can begin and ask between two reads.
+    const story = new Story(idle).hook(asks());
+    expect(story.read({ ...busy, since: at('08:00:01') }).says).toBe(
+      'awaiting-permission?'
+    );
+    expect(
+      story.read({ turn: 'running', requests: null, since: at('08:00:02') })
+        .says
+    ).toBe('awaiting-permission?');
+    expect(
+      story.read({ ...busy, since: '2026-12-31T08:00:02.001Z' }).says
+    ).toBe('working');
+  });
+
+  it('is over when the time of a session is not known any more, and it does something else', () => {
+    const story = new Story(busy).hook(asks()).read({ ...busy, since: null });
+    expect(story.says).toBe('working');
+    const other = new Story(idle).hook(asks()).read(busy).read(busy);
+    expect(other.says).toBe('awaiting-permission?');
+    expect(other.read({ turn: 'over', since: null }).says).toBe('idle');
+  });
+
+  it('is over when the first reading of such a session is from after it, or of another chat', () => {
+    for (const next of [
+      { ...busy, since: at('08:00:03') },
+      { ...busy, agentId: 'b' },
+    ]) {
+      const { watched } = new Story();
+      watched.took(
+        found([], { notRead: [notRead({ agentId: 'a', startTime: START })] })
+      );
+      watched.hear(asks(), 'a');
+      expect(only(watched.read(next)).status).toBe('working');
+    }
+  });
+
+  it('is no news when the files have moved on since it arrived', () => {
+    const { watched } = new Story(busy);
+    watched.read({ ...busy, since: at('08:00:03') });
+    const late = { wall: EIGHT + 2500, elapsed: 7500 };
+    expect(watched.sessions.hear('a', asks(), late)).toBe(true);
+    expect(only(watched.all()).status).toBe('working');
+  });
+});
+
+describe('a hook never takes a wait away', () => {
+  it.each([
+    ['permission', 'awaiting-permission'],
+    ['input', 'awaiting-input'],
+    ['unknown', 'awaiting-input?'],
+  ] as const)('that the files show as %s', (kind, says) => {
+    const story = new Story(busy, opened(kind)).hook(movedOn);
+    expect(story.says).toBe(says);
+  });
+
+  it('and says nothing of a turn', () => {
+    expect(new Story(busy).hook(movedOn).says).toBe('working');
+    expect(new Story(idle).hook(movedOn).tile).toMatchObject({
+      status: 'idle',
+      statusSource: 'registry',
+    });
+  });
+});
+
+describe('whose event it is', () => {
+  it('is that of the session with its id, and of no other one', () => {
+    const { watched } = new Story();
+    watched.read(busy, { ...busy, pid: 13, agentId: 'b' });
+    expect(watched.hear(asks(), 'b')).toBe(true);
+    expect(watched.hear(asks(), 'c')).toBe(false);
+    expect(watched.all().map(({ status }) => status)).toEqual([
+      'working',
+      'awaiting-permission',
+    ]);
+  });
+
+  it('is that of both when two processes have one chat', () => {
+    const { watched } = new Story();
+    watched.read(busy, { ...busy, pid: 13 });
+    watched.hear(asks(), 'a');
+    for (const { status } of watched.all())
+      expect(status).toBe('awaiting-permission');
+  });
+
+  it("is nobody's after a new chat in the same terminal, and that one does not wait", () => {
+    const story = new Story(busy).hook(asks());
+    story.read({ ...busy, agentId: 'b' });
+    expect(story.says).toBe('working');
+    expect(story.watched.hear(asks(), 'a')).toBe(false);
+    expect(story.says).toBe('working');
+    expect(story.hook(asks(), 'b').says).toBe('awaiting-permission?');
+  });
+
+  it('is no news for one whose reading does not say the id this time', () => {
+    const story = new Story(busy).hook(asks()).read({ ...busy, agentId: null });
+    expect(story.says).toBe('awaiting-permission?');
+  });
+
+  it('changes nothing of a session that has ended', () => {
+    const story = new Story(busy).hook(asks()).read({ process: 'gone' });
+    expect(story.tile).toMatchObject({
+      status: 'ended',
+      statusSource: 'registry',
+      openRequests: 0,
+    });
+    expect(story.watched.hear(asks(), 'a')).toBe(false);
+    expect(story.says).toBe('ended');
+  });
+
+  it('ends with a session that is only missing and whose process is gone', () => {
+    const story = new Story(busy).hook(asks());
+    const { id } = story.tile;
+    story.watched.took(found([], { missing: [{ id, process: 'gone' }] }));
+    expect(story.tile).toMatchObject({
+      status: 'ended',
+      statusSource: 'registry',
+    });
+  });
+
+  it('makes no session', () => {
+    const { watched } = new Story();
+    watched.took(found([reading(busy)].slice(1)));
+    expect(watched.hear(asks(), 'a')).toBe(false);
+    expect(watched.all()).toEqual([]);
+  });
+});

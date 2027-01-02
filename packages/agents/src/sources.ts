@@ -12,6 +12,7 @@ import {
 } from './conversation';
 import type { EntryFault, Found, HeldSession, ObservedSession } from './facts';
 import type { Moment } from './history';
+import type { HookSays } from './hook-facts';
 import type { PerProcess } from './identity';
 import { OneAtATime } from './one-at-a-time';
 import { Sessions } from './sessions';
@@ -331,6 +332,22 @@ export class Sources {
   sessions(): ObservedSession[] {
     const now = { wall: this.clock.wall(), elapsed: this.clock.elapsed() };
     return this.runners.flatMap((runner) => runner.sessions.all(now));
+  }
+
+  /**
+   * Takes what a hook says of the session of this agent with that id, in whatever profile. `at` is when it arrived.
+   * What it changes is in sessions() at once. false: nobody has that session now.
+   */
+  hear(
+    agent: AgentSession['agent'],
+    agentId: string,
+    says: HookSays,
+    at: Moment
+  ): boolean {
+    return this.runners
+      .filter(({ source }) => source.agent === agent)
+      .map(({ sessions }) => sessions.hear(agentId, says, at))
+      .includes(true);
   }
 
   /**
