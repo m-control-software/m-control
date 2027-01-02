@@ -290,7 +290,7 @@ holds that item back.
   company laptop. Your yes merges #90, and #93 after it. Two questions wait for an answer: does a view that nobody closes stay open (#90), and does "Show the terminal" stay as it is (#93).
 - [x] **O-23** · **Answered on 2027-01-01 (B-208, #87): A.** The word of a profile is in the line of the title, on every tile.
 - [x] **O-28** · **Answered on 2027-01-02: C, both parts of B-202, and at once.** He works most with Grok Build (Cursor) and Claude Code, and less often with GitHub Copilot and Codex. He was told that part 2 alone changes nothing on the board where a policy blocks the hooks of Claude Code, and that Grok Build has no tiles yet.
-  Asked back, and open: whether B-205 comes right after it, then B-204 and B-206; which of the Cursor editor, `agent` and `grok` he uses, and whether Codex is installed there; whether a hook alone may make a tile wait.
+  **Also answered: the order after it is B-205, B-204, B-206.** He uses the desktop app of Grok Build, its Agents window. Codex is not on the company laptop; he plans it on his private computer, also to work on m-control, so B-206 is wanted. A hook alone may make a tile wait, marked "probably".
 
 ---
 
@@ -1746,7 +1746,7 @@ The hub at logon without a window belongs to B-108.
 Done when: each way has been tried on Windows and is in QUICKSTART, and no text, setting or check needs a Xeneon.
 
 ### B-143 · Leftovers of B-108
-`doing` · S · deps: B-108 · branch: b-143-leftovers-of-b-108
+`done` · S · deps: B-108
 From the verifier of part 2 (#92).
 - **A way to be left without a hub:** `mctl hub stop`, then `mctl hub start`, and that hub crashes before the program has looked at it (it looks every 10 s). It is taken for a stop, three times, and then the program is quiet until the next
   logon (`stopOfBefore` in `Keeper.cs`). Found by reading, not seen. Taking the new time whenever the status says "stopped" would close it.
@@ -1756,6 +1756,13 @@ From the verifier of part 2 (#92).
 - In CI, a click of the mouse 300 ms after a drag with a finger did not reach the page, twice. The cause is open.
 - `Windows, checks` took 371 to 483 s of its 600 with this. The 10 s at rest are the first thing to cut.
 Done when: the first point is fixed with a test, and the others are done or decided.
+**Merged on 2027-01-02 as b53870d (#97),** written by Opus and checked twice by Fable with a random model of events; three full attempts of CI. A stop is over when a hub is seen running after it. For a hub that nobody saw, the time of the stop is compared with the time at which that hub was started. The remedy above was wrong: it lost a stop while a first start failed.
+- **An unclear answer** right before a start gives the try back, and each next look comes later, from 15 s to 10 minutes.
+- **The processor:** the window and its WebView2 may use 600 ms in 3 s, and use 23 to 46. That catches a loop without a pause, and no animation that never ends (about 100 ms). The questions to `mctl` at rest are counted in `KeeperTests.cs`.
+- **The tests:** four crashes in a row are a case of `RulesTests.cs`. Logging off is tested through `Leave()`, a real one stays for a person. The question of `install.ps1` gets none: it needs a real console, and O-26 answers it.
+- **The click, decided:** Chrome drops a click of the mouse within 500 ms after a finger, also in an empty page without our window. Not our code.
+- **The time of CI:** 7 s less here. What helps is the split of the jobs in #93.
+- **Left, rare:** after a start that ran into its 60 s, a hub that the user starts in the next pause has only the tries that are left. To begin anew for it would go on for ever.
 
 ### B-204 · GitHub Copilot observer, CLI and VS Code
 `todo` · M · deps: B-201, B-202
@@ -1791,6 +1798,7 @@ Do not take every process with the bare word `cursor` in its command line for a 
 Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI and IDE sessions show up; each surface is labelled with what it can
 tell; a broken IDE-state read shows as a failed source, not as zero sessions.
+**2027-01-02 (the owner):** this is the agent that he uses most, in the desktop app of Grok Build, its Agents window. So that surface comes first, and the others only as far as they come for free. It comes right after B-202, with its hooks. Its proposal is written next to B-202.
 
 ### B-206 · Codex observer
 `todo` · M · deps: B-201, B-202
@@ -1803,6 +1811,7 @@ wanted before starting it.
 Run the table of situations of B-201 (`packages/agents/test/situations.ts`) on its recording.
 Done when: CLI sessions show the correct status; tested with two servers that
 share one home.
+**2027-01-02 (the owner): wanted.** Codex comes to his private computer soon, next to Claude Code, also to work on m-control. It is not on the company laptop. It comes after B-205 and B-204.
 
 ### B-207 · Cloud agent observers
 `todo` · M · deps: B-201

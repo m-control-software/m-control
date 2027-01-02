@@ -5,6 +5,7 @@
 //   2. Only a demo hub, and then none: the window shows its own page, also after that page was ended by force. The hub starts:
 //      the dashboard comes, signed in.
 //   3. Taps and a click of the mouse, while somebody types elsewhere: the page reacts, and every letter arrives there.
+//      Left alone, neither the window nor its WebView2 keeps the processor busy.
 //   4. The page asks for another address and another window, and gets neither.
 //   5. When the window gets the keyboard all the same, its log says who had it, and it goes back.
 //   6. The hub stops and starts: the dashboard comes back, as the same device.
@@ -61,7 +62,13 @@ if (!existsSync(mctlFile)) {
 /** Longer than anything takes. */
 const LIMIT = 40_000;
 /** How long the window is left alone, to see what it does at rest. */
-const REST = 10_000;
+const REST = 3_000;
+/**
+ * How much of the processor all of them together may use in that time, in milliseconds. At rest it is about 20 in CI. It catches
+ * a loop without a pause, which takes most of REST. It does not catch an animation that never ends: one that does nothing takes
+ * about 100, and that is too close to rest for a busy runner.
+ */
+const MOST_AT_REST = 600;
 /** The only screen of a runner. It is the primary one, so it has to be named. */
 const SCREEN = '\\\\.\\DISPLAY1';
 
@@ -214,6 +221,17 @@ async function endProcess(browser, kind) {
   process.kill(processInfo.find(({ type }) => type === kind).id);
 }
 
+/** What the window and each process of its WebView2 have used of the processor so far, in milliseconds. */
+async function usedBy(window, browser, hands) {
+  const session = await browser.newBrowserCDPSession();
+  const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+  await session.detach();
+  return new Map([
+    [window.pid, Number(await hands.do(`cpu ${window.pid}`))],
+    ...processInfo.map(({ id, cpuTime }) => [id, cpuTime * 1000]),
+  ]);
+}
+
 const TYPED_IN = 'somebody types here';
 /** Every letter has arrived, and the keyboard was nowhere else for a moment. */
 function assertNoLoss(letters) {
@@ -299,12 +317,17 @@ async function check() {
     `a click and 4 taps opened what they hit, and ${taps} of ${taps} letters arrived`
   );
 
-  const used = Number(await hands.do(`cpu ${window.pid}`));
+  const before = await usedBy(window, browser, hands);
   await pause(REST);
-  const rest = Number(await hands.do(`cpu ${window.pid}`)) - used;
-  done(
-    `at rest the window used the processor for ${rest} ms in ${REST / 1000} s`
+  const after = await usedBy(window, browser, hands);
+  const [own, ...others] = [...after].map(([id, ms]) =>
+    Math.round(ms - (before.get(id) ?? 0))
   );
+  const rest = `at rest the window used the processor for ${own} ms in ${REST / 1000} s, and its WebView2 for ${others.join(' + ')} ms`;
+  assert.ok(others.length > 0, 'the processes of WebView2 were not found');
+  const all = others.reduce((sum, ms) => sum + ms, own);
+  assert.ok(all < MOST_AT_REST, rest);
+  done(rest);
 
   const address = page.url();
   await page.evaluate(() => {

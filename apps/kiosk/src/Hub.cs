@@ -28,6 +28,9 @@ namespace MControl.Kiosk
         /// <summary>How long what was said may still be on its way when the program has ended.</summary>
         private const int OutputMs = 5000;
 
+        /// <summary>The code when nobody has seen how it ended, or whether it began. Something that it has started can go on.</summary>
+        public const int NoEnd = -1;
+
         private readonly string recorded;
         private readonly string script;
         private readonly Log log;
@@ -43,13 +46,13 @@ namespace MControl.Kiosk
             this.log = log;
         }
 
-        /// <summary>Code -1: it could not be run, and Errors says why.</summary>
+        /// <summary>Code NoEnd: it could not be run, and Errors says why.</summary>
         public Said Run(string arguments, int limitMs)
         {
             lock (turn)
             {
                 Said said = new Said();
-                said.Code = -1;
+                said.Code = NoEnd;
                 try
                 {
                     RunNow(arguments, limitMs, said);
