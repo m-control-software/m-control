@@ -479,13 +479,10 @@ describe.runIf(WINDOWS)(
      * a comparison would measure the runner. That a stop waits for no helper is in start-times.test.ts.
      */
     const stops = async (box: Box, what: string) => {
-      expect((await box.mctl(['hub', 'stop'])).status).toBe(0);
-      const [from, to] = ['stopping', 'stopped'].map((event) => {
-        const lines = logOf(box, event);
-        expect(lines).toHaveLength(1);
-        return Date.parse(String(lines[0].time));
-      });
-      console.log(`The stop of a hub ${what} a helper took ${to - from} ms.`);
+      const { status, ms } = await box.mctl(['hub', 'stop']);
+      expect(status).toBe(0);
+      expect(logOf(box, 'stopped')).toHaveLength(1);
+      console.log(`'mctl hub stop' ${what} a helper took ${ms} ms.`);
     };
 
     it('starts with the first session, has no window, and ends with its hub', async () => {
