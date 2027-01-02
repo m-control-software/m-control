@@ -282,8 +282,12 @@ const normal =
     );
 const maximise =
   (t = T) =>
-  () =>
-    hands.ask(`show|${t.hwnd}|3`);
+  async () => {
+    await hands.ask(`show|${t.hwnd}|3`);
+    // It covers the one that is clicked next. This program may bring that one back: row C0 child.
+    await program(tool, ['set', F.hwnd], 'child');
+    await pause(300);
+  };
 const same =
   (t = T) =>
   () =>
